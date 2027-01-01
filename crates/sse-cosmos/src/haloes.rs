@@ -29,6 +29,7 @@ use sse_chronicle::{Chronicle, Event, EventBody, Evidence, Payload, Publisher, U
 use sse_core::cbor::Value;
 use sse_core::draw::{Draws, Stream};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::{Address, ContentHash, Seed};
 use std::collections::BTreeMap;
 
@@ -768,7 +769,7 @@ impl Haloes<'_> {
                 evs.push((UniverseTime::seconds(s), h, mg));
             }
         }
-        evs.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.address.cmp(&b.1.address)));
+        evs.order_by(|a, b| a.0.cmp(&b.0).then(a.1.address.cmp(&b.1.address)));
         let mut ids = vec![];
         for (at, h, mg) in evs {
             let mut data = BTreeMap::new();

@@ -135,7 +135,11 @@
 
   let width = $state(0);
   let track: HTMLDivElement | undefined = $state();
-  const compact = $derived(width > 0 && width < 520);
+  // Compact leaves the track more room than it had (a smaller date, less padding: some 40 to 90 px), so it is left only
+  // when the track has clearly room for both. One edge for in and out flipped the bar's height on every frame at a window
+  // 1100 wide, and the buttons over it could not be pressed (31 Dec 2026).
+  let wasCompact = false;
+  const compact = $derived((wasCompact = width > 0 && width < (wasCompact ? 620 : 520)));
   const tk = $derived(universe ? universeTicks(w, bigBang!, compact ? 4 : 8) : calendarTicks(w.from, w.to, cal, compact ? 4 : 8));
   const pct = (yr: number) => `${drawn(fraction(yr, w.from, w.to) * 100, 3)}%`;
   const inView = (yr: number) => yr >= w.from && yr <= w.to;

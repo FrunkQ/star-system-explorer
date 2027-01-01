@@ -25,12 +25,12 @@ export interface DockPlace {
   place: MountPlace;
 }
 
-interface Skin {
+export interface Skin {
   /** Triangles' corners, nine numbers each. */
   tri: Float64Array;
 }
 const skins = new WeakMap<SpaceModel, Skin>();
-function skinOf(m: SpaceModel): Skin {
+export function skinOf(m: SpaceModel): Skin {
   let s = skins.get(m);
   if (!s) {
     const all: number[] = [];

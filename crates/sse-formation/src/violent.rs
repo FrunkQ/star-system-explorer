@@ -26,6 +26,7 @@ use crate::growth::{BandLeftover, Growth, GrowthEntry, GrowthLedger, MSUN_IN_EAR
 use crate::laws::UpheavalLaws;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::{Address, Draws, Seed, Stream};
 use std::sync::Arc;
 
@@ -929,7 +930,7 @@ impl Ctx<'_> {
         matches!(&self.worlds[i + 1].resonance, Some((id, _, _)) if *id == self.worlds[i].id)
     }
     fn sort(&mut self) {
-        self.worlds.sort_by(|x, y| x.a_au.total_cmp(&y.a_au));
+        self.worlds.order_by(|x, y| x.a_au.total_cmp(&y.a_au));
     }
     fn push(&mut self, e: UpheavalEvent) -> usize {
         self.events.push(e);
@@ -1979,7 +1980,7 @@ pub fn upheave(seed: &Seed, system: &Address, disc: &Disc, g: &Growth) -> Upheav
         } else {
             None
         };
-        pending.sort_by(|x, y| x.0.total_cmp(&y.0));
+        pending.order_by(|x, y| x.0.total_cmp(&y.0));
         let trig = pending.first().copied();
         let t_pair = pair.map_or(f64::INFINITY, |p| p.0);
         let t_trig = trig.map_or(f64::INFINITY, |p| p.0);

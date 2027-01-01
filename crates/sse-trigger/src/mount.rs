@@ -54,6 +54,7 @@ use crate::templates::fields;
 use sse_chronicle::UniverseTime;
 use sse_chronicle::{Chronicle, Event, EventBody, Evidence, Payload, Publisher, State};
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 use sse_core::{Address, ContentHash};
 use std::collections::BTreeMap;
 
@@ -729,7 +730,7 @@ pub fn mount(
             lines.push(l.clone());
         }
     }
-    lines.sort();
+    lines.order();
     let mut notes = vec![];
     let others = carried_by(&st, h);
     // Ports: the carrier's must exist, be free, sit at this place and carry these lines.
@@ -822,6 +823,8 @@ pub fn mount(
             bay_id = Some(bays[0].clone());
         }
         match &bay_id {
+            // Berthed inside by its door, it was measured against the build's own opening and room.
+            None if bays.is_empty() && ask.berth.is_some() => {}
             None if bays.is_empty() => notes.push(format!(
                 "{h} has no bay part, so whether {c} fits inside is not checked"
             )),

@@ -2,7 +2,7 @@
 // `sse.base.ground-drive`: how hard its wheels grip, how far they sink, the slope it climbs, how hard it turns and
 // stops, from its own design and this world's gravity, air and ground. What is here is the motion between those limits,
 // for the hand on the keys: it is feel, may differ from screen to screen, and nothing reads it but the path it leaves.
-import { PICTURE_DRAWN } from "../../ui-contract/src/index.ts";
+import { constant, PICTURE_DRAWN } from "../../ui-contract/src/index.ts";
 import { builtPoint, lifted, type BuiltModel, type BuiltStand } from "./ground-built.ts";
 import { frameOf, type PlacedPart } from "./ship-build.ts";
 
@@ -149,8 +149,11 @@ export interface DriveState {
   gone_m: number;
   used_j: number;
   /** What holds it, for the words on the screen. */
-  held: "" | "blocked" | "steep" | "side" | "empty";
+  held: "" | "blocked" | "steep" | "side" | "empty" | "thin" | "wet";
 }
+
+/** How heavy air is, kg/m3, by its pressure, what a mole of it weighs in grams (as the air's own page gives it), and how warm it is. */
+export const airDensity = (pressure_pa: number, molar_g: number, t_k: number): number => (pressure_pa > 0 && molar_g > 0 && t_k > 0 ? (pressure_pa * molar_g) / 1000 / (constant("R_gas") * t_k) : 0);
 
 export const startDrive = (x: number, y: number, z: number, faces_deg: number): DriveState => ({ x, y, z, heading: (faces_deg * Math.PI) / 180, speed: 0, up: 0, steer: 0, load: 1, gone_m: 0, used_j: 0, held: "" });
 
@@ -213,7 +216,8 @@ export function stepDrive(s0: DriveState, keys: DriveKeys, f: DriveFigures, L: D
       if (keys.go !== 0 && !braking && !empty && keys.go * s.speed < L.top_speed) {
         const power = (f.wheel_count * f.wheel_power * f.drive_efficiency) / mass_kg;
         // The motors' power at this speed, never more than the wheels grip.
-        force = keys.go * Math.min(hold, power / Math.max(0.3, Math.abs(s.speed)));
+        // From rest its push is that at walking pace, or at its best speed where it never reaches one (a rover geared to crawl).
+        force = keys.go * Math.min(hold, power / Math.max(Math.min(0.3, L.top_speed), Math.abs(s.speed), 1e-3));
       }
       if (empty) s.held = "empty";
       const slow = drag + (braking || (keys.go === 0 && Math.abs(s.speed) < 0.3) ? hold : 0);

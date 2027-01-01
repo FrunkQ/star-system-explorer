@@ -52,6 +52,25 @@ export interface ViewRecord {
   /** Which flight it shows (travelogues TL1): part of what the view is, so a still card of a flight chart draws the
    * same track with no travel part at all. A pointer into the kernel's flight log, never solved numbers. */
   route?: RouteRef;
+  /** Watched from inside a world's air (HL1): the pose's craft is held there. */
+  aloft?: AirSeat;
+}
+
+/** How a craft held in a world's air is watched (HL1). Its camera is the pose, about the craft, in directions east, north and up. */
+export interface AirSeat {
+  /** Beside her, on her hull, or beside what hangs on her line. */
+  seat: "beside" | "aboard" | "end";
+  /** The star's hour angle, degrees: nothing at noon. */
+  hour_deg: number;
+  /** Seconds into her shaking. */
+  t_s: number;
+}
+/** One read leniently: null when it is not one. */
+export function airSeatFrom(raw: unknown): AirSeat | null {
+  const o = (raw ?? {}) as Partial<AirSeat>;
+  if (o.seat !== "beside" && o.seat !== "aboard" && o.seat !== "end") return null;
+  if (!Number.isFinite(o.hour_deg) || Math.abs(o.hour_deg!) > 180 || !Number.isFinite(o.t_s) || o.t_s! < 0) return null;
+  return { seat: o.seat, hour_deg: o.hour_deg!, t_s: o.t_s! };
 }
 
 /** A ship's flight as a view shows it (travelogues design section 3): the ship and the stretch of its log, in seconds
@@ -111,6 +130,12 @@ export interface Card extends ViewRecord {
    */
   travel?: Approach;
   /**
+   * A card of a route whose view is a picture picked along it (Alex, 31 Dec 2026: "the user is able to select any
+   * picture from the journey, and that becomes the default place/time you arrive"): that picture is its front and a
+   * press on it opens there. Left out, its front is the whole route. The route and the ride stay as they are.
+   */
+  picked?: true;
+  /**
    * "Hide from store" (Alex, 26 Dec 2026): a postcard only the game master is told of. They use it and show it like any
    * other; the store page, the pictures offered to it, the counts and the postcards that turn by themselves on a held
    * screen leave it out. Not a lock: whoever opens the file it is saved in can find it.
@@ -143,6 +168,7 @@ export interface Whereabouts {
   /** The route the view in front shows (TL2): the ship selected and the dates of its track as drawn. The shutter keeps
    * it on the card by itself. */
   route?: RouteRef | null;
+  aloft?: AirSeat | null;
 }
 
 const ID = /^b(\d+)$/;
@@ -182,7 +208,13 @@ export function makeCard(list: readonly Card[], at: Whereabouts, what: string, i
     selected: at.selected,
     ...(at.pose && poseFrom(at.pose) ? { pose: poseFrom(at.pose)! } : {}),
     ...(at.route && routeFrom(at.route) ? { route: routeFrom(at.route)! } : {}),
+    ...(at.aloft && airSeatFrom(at.aloft) ? { aloft: airSeatFrom(at.aloft)! } : {}),
   };
+}
+
+/** A card of a place at no date of its own: it shows whatever the campaign's now is. */
+export function makePlaceCard(list: readonly Card[], at: Pick<Whereabouts, "scope" | "instrument" | "scale" | "selected">, what: string): Card {
+  return { schema: CARD_SCHEMA, id: nextCardId(list), name: cardName(list, what, ""), scope: at.scope, at_yr: null, instrument: at.instrument, ...(at.scale ? { scale: at.scale } : {}), selected: at.selected };
 }
 
 export function addCard(list: readonly Card[], b: Card): Card[] {
@@ -221,6 +253,23 @@ export function withTravel(list: readonly Card[], id: string, travel: Approach |
     if (b.id !== id) return b;
     const { travel: _old, ...rest } = b;
     return t ? { ...rest, travel: t } : rest;
+  });
+}
+
+/** The view in front, picked along a card's route, made that card's own: its picture, and where a press on it goes. Its
+ * name, route and way of arriving stay. A card that is not the campaign's own (a pack's) is kept as a new one. */
+export function withPicture(list: readonly Card[], of: Card, here: Card): { list: Card[]; id: string } {
+  const mine = list.some((b) => b.id === of.id && b.scope === of.scope);
+  const { stamp: _s, route: _r, travel: _t, gm_only: _g, ...view } = here;
+  const card: Card = { ...view, id: mine ? of.id : here.id, name: of.name, picked: true, ...(of.route ? { route: of.route } : {}), ...(of.travel ? { travel: of.travel } : {}), ...(of.gm_only ? { gm_only: true as const } : {}) };
+  return { list: mine ? list.map((b) => (b.id === of.id ? card : b)) : addCard(list, card), id: card.id };
+}
+/** The whole route on a card's front again; the view it was picked at stays where it opens. */
+export function withRouteFront(list: readonly Card[], id: string): Card[] {
+  return list.map((b) => {
+    if (b.id !== id) return b;
+    const { picked: _p, stamp: _s, ...rest } = b;
+    return rest;
   });
 }
 
@@ -288,6 +337,9 @@ export function cardsFrom(raw: unknown): Card[] {
     if (travel) out[out.length - 1]!.travel = travel;
     const route = o.route === undefined ? null : routeFrom(o.route);
     if (route) out[out.length - 1]!.route = route;
+    const aloft = o.aloft === undefined ? null : airSeatFrom(o.aloft);
+    if (aloft) out[out.length - 1]!.aloft = aloft;
+    if (o.picked === true && route) out[out.length - 1]!.picked = true;
     if (o.gm_only === true) out[out.length - 1]!.gm_only = true;
   }
   return out;

@@ -8,7 +8,7 @@
   import { tick } from "svelte";
   import { FrameSteps, Picker, opensFrom } from "../../../chart-grammar/src/index.ts";
   import PlaceNotes from "./PlaceNotes.svelte";
-  import { lastOf, LEVELS, LEVEL_WORDS, LEVEL_SCALE, levelLine, waysOf, PLACE_WORDS, SUBJECT_KIND_ORDER, subjectItems, subjectKinds, insideOf, trailRoot, campaignAddress, webId, WEB_SLICES_MPC, type ElsewhereItem, type Level, type LevelCell, type PickItem, type Place, type PlaceNote, type PlaceScale, type PlaceStep, type RailGroup, type RailLine, type RailScale, type SceneSubject, type ViewSession, type Framing, type FrameStep } from "../../../ui-contract/src/index.ts";
+  import { lastOf, LEVELS, LEVEL_WORDS, LEVEL_SCALE, levelLine, waysOf, PLACE_WORDS, SUBJECT_KIND_ORDER, subjectItems, subjectKinds, insideOf, trailRoot, campaignAddress, webId, WEB_SLICES_MPC, type ElsewhereItem, type Level, type LevelCell, type PickItem, type Place, type PlaceNote, type PlaceScale, type PlaceStep, type RailGroup, type RailLine, type RailScale, type SceneSubject, type ViewSession, type Framing, type FrameStep, findWords, groupOf, litChoices, plainTag, sameLit, tagColour, tagCounts, tagLabel, type LitTags, type TagsRead, type FoundSystem } from "../../../ui-contract/src/index.ts";
 
   type Rail = { group: RailGroup; words: string; lines: RailLine[] }[];
   let {
@@ -45,6 +45,14 @@
     back,
     forward,
     depths = false,
+    tags = null,
+    litTags = null,
+    onlighttags,
+    findAsk = null,
+    found = null,
+    ownSystem = "",
+    finding = $bindable(false),
+    onfound,
   }: {
     railScale: RailScale;
     place: Place | null;
@@ -97,6 +105,20 @@
     forward?: () => void;
     /** The world in view has no ground: its last level reads Depths (21.2), as the view there says (`FrameFill.depths`). */
     depths?: boolean;
+    /** TG10: every tag in the campaign, for "#" in Find; what is lit; and the press that lights. */
+    tags?: TagsRead | null;
+    litTags?: LitTags | null;
+    onlighttags?: (lit: LitTags | null) => void;
+    /** Find opened with something typed in it. */
+    findAsk?: { q?: string; n: number; from?: HTMLElement | null } | null;
+    /** Everything in the campaign, by system (find-index.ts); null until it is read. */
+    found?: readonly FoundSystem[] | null;
+    /** The address of the campaign's own first system, which places name "". */
+    ownSystem?: string;
+    /** Find has opened (or closed): the list is read afresh. */
+    finding?: boolean;
+    /** Go straight to something the list found that is not a world of the system in view. */
+    onfound?: (id: string) => void;
   } = $props();
 
   const pressBody = (v: string) => (pickBody ?? goTo)(v);
@@ -131,9 +153,11 @@
   let lineEl = $state<HTMLElement | undefined>();
   let listEl = $state<HTMLElement | undefined>();
   let opener = $state<HTMLElement | null>(null);
+  // Going somewhere closes the list. The place is handed in new when its picture has loaded and names what it shows, with
+  // nobody gone anywhere: the list stays open then, or it shuts under a press.
+  const gone = $derived(`${railScale} ${place?.scale ?? ""} ${place?.screen ?? ""}`);
   $effect(() => {
-    // Going somewhere closes the list.
-    void place?.scale, void place?.screen, void railScale;
+    void gone;
     open = null;
   });
   $effect(() => {
@@ -254,10 +278,10 @@
     return p.label ?? PLACE_WORDS[p.scale];
   }
   function findPick(v: string) {
-    if (v.startsWith("at:")) {
-      const [s, world] = v.slice(3).split("|", 2) as [string, string];
-      return goPlace({ scale: "world", system: s, world });
-    }
+    if (v.startsWith("pack:")) return onoffered?.(v.slice(5));
+    const there = found?.flatMap((f) => f.items).find((i) => i.id === v);
+    // A world of the system in view is framed in the view in front; anything else is gone to.
+    if (there && (there.at !== "world" || !atBodies || there.system !== systemAddress)) return onfound?.(v);
     if (v.startsWith("scale:")) return goPlace({ scale: v.slice(6) as PlaceScale, system: sys });
     if (v.startsWith("sys:")) return goPlace({ scale: "system", system: v.slice(4) });
     if (v.startsWith("up:")) {
@@ -276,40 +300,65 @@
     pressBody(v);
   }
   const pickSystems = $derived(systems.map((s) => ({ id: `sys:${s.id}`, label: s.label })));
+  // Tags (TG10): each thing is found by its tags' words as well as its name.
+  function withTags<T extends PickItem>(items: readonly T[]): T[] {
+    const t = tags;
+    return t ? items.map((i) => (t.things[i.id]?.on.length ? { ...i, tags: [...(i.tags ?? []), ...findWords(t, i.id)] } : i)) : [...items];
+  }
+  // What the picture's own list leaves out (FA1): the craft here, each with what it is doing, and the places marked on the ground.
+  const foundHere = $derived(atBodies ? (found?.find((f) => f.system === systemAddress)?.items ?? []) : []);
+  function withFound(items: PickItem[]): PickItem[] {
+    const have = new Map(items.map((i) => [i.id, i]));
+    const more = foundHere.filter((i) => i.at !== "world" && !have.has(i.id)).map((i) => ({ ...i, parent: i.parent ?? root?.address ?? null }));
+    const doing = new Map(foundHere.filter((i) => i.at !== "world" && i.caption).map((i) => [i.id, i.caption!]));
+    return [...items.map((i) => (doing.has(i.id) ? { ...i, caption: doing.get(i.id)! } : i)), ...more];
+  }
+  // A ship here that carries a tag is known from the tags already, so "#" finds it before the campaign's list is read.
+  function withTagged(items: PickItem[]): PickItem[] {
+    const have = new Set(items.map((i) => i.id));
+    return [...items, ...Object.entries(tags?.things ?? {}).filter(([a, x]) => x.on.length && !have.has(a) && a.startsWith(`${systemAddress}/`)).map(([a, x]) => ({ id: a, label: x.name ?? plainTag(lastOf(a)), parent: root?.address ?? null, kinds: subjectKinds({ kind: "construct" }), caption: "ship or station" }))];
+  }
+  const tagOffers = $derived.by(() => {
+    const t = tags;
+    if (!t) return [];
+    const n = tagCounts(t);
+    return [
+      ...litChoices(t).map((g) => ({ find: `#${g.label}/`, label: `${g.label}: all`, count: g.count })),
+      ...[...n].map(([id, count]) => ({ find: `#${tagLabel(t, id)}`, label: groupOf(t, id) ? `${groupOf(t, id)!.label}: ${tagLabel(t, id)}` : tagLabel(t, id), colour: tagColour(t, id), count })).sort((a, b) => a.label.localeCompare(b.label)),
+    ];
+  });
+  /** The tag or group a "#" search names in full, so it is lit in its own colours; any other search is lit as found. */
+  function named(q: string): LitTags | null {
+    const t = tags;
+    const w = q.replace(/^#/, "").toLowerCase();
+    if (!t || !w) return null;
+    const g = t.groups.find((x) => w === `${x.label.toLowerCase()}/`);
+    const id = [...tagCounts(t).keys()].find((x) => tagLabel(t, x).toLowerCase() === w || x.toLowerCase() === w);
+    return g ? { group: g.id } : id ? { tag: id } : null;
+  }
   const pickItems = $derived.by<PickItem[]>(() => {
-    if (atBodies) return subjectItems(subjects);
-    if (railScale === "galaxy") return pickSystems.map((x) => ({ ...x, kinds: [] }));
+    if (atBodies) return withTags(withTagged(withFound(subjectItems(subjects))));
+    // The galaxy holds the campaign's systems: the whole list below.
+    if (railScale === "galaxy") return [];
     return [...(downScale ? [{ id: `scale:${downScale}`, label: PLACE_WORDS[downScale], kinds: [] }] : []), ...(downScale ? (belowNote?.children ?? []).map((c, j) => ({ id: `child:${j}`, label: c.name, kinds: [] })) : [])];
   });
-  // Search covers the whole campaign (V3 gap 37): its systems by name, and the bodies of every system read this session.
-  let seen = $state<Record<string, { title: string; items: PickItem[] }>>({});
-  $effect(() => {
-    const key = viewing?.system ?? "";
-    const items = subjectItems(subjects);
-    const t = title;
-    if (seen[key]?.items.length === items.length && seen[key]?.title === t) return;
-    seen = { ...seen, [key]: { title: t, items } };
-  });
+  // The rest of the campaign (FA1): every other system with everything in it, folded, and the systems its packs carry.
+  // Until the list is read, the systems by name.
   const pickElsewhere = $derived.by<ElsewhereItem[]>(() => {
-    const here = viewing?.system ?? "";
-    const out: ElsewhereItem[] = [];
-    for (const s of pickSystems) {
-      const key = s.id.slice(4);
-      if (!(atBodies && key === here)) out.push({ id: s.id, label: s.label, kinds: ["Systems"], where: "a system in this campaign" });
-    }
-    for (const [key, v] of Object.entries(seen)) {
-      if (atBodies && key === here) continue;
-      for (const i of v.items) out.push({ ...i, id: `at:${key}|${i.id}`, where: `in ${v.title}` });
-    }
-    return out;
+    const here = atBodies ? systemAddress : null;
+    if (!found) return pickSystems.filter((x) => !(atBodies && x.id === `sys:${sys}`)).map((x) => ({ ...x, kinds: ["Systems"], where: "a system in this campaign" }));
+    return found.filter((f) => f.system !== here).flatMap((f): ElsewhereItem[] => {
+      const id = f.pack ? `pack:${f.system}` : f.system ? `sys:${f.system === ownSystem ? "" : f.system}` : "between";
+      const caption = f.pack ? `not opened yet, from ${f.pack.title}` : undefined;
+      const head: ElsewhereItem[] = f.system ? [{ id, label: f.title, kinds: ["Systems"], where: caption ?? "a system in this campaign", ...(caption ? { caption } : {}) }] : [];
+      return [...head, ...withTags(f.items).map((i) => ({ ...i, parent: i.parent ?? (f.system ? id : null) }))];
+    });
   });
   // Light up a tag (V3 gap 41): everything a "#tag" search found is marked wherever it is drawn (data-address).
   let lit = $state<{ tag: string; ids: string[] } | null>(null);
   const litCss = $derived(lit?.ids.length ? `${lit.ids.map((a) => `[data-address="${CSS.escape(a)}"]:not([data-pick-row])`).join(",\n")} { filter: drop-shadow(0 0 3px var(--sse-accent)) drop-shadow(0 0 1px var(--sse-accent)); }` : "");
   const pickAbove = $derived(steps.filter((x) => !x.current && !x.below).reverse().map((u) => ({ id: `up:${u.local ? "local" : u.scale}`, label: u.label, caption: u.local || PLACE_WORDS[u.scale] === u.label ? undefined : PLACE_WORDS[u.scale] })));
   const pickSections = $derived([
-    ...(atBodies && adoptedSystems.length ? [{ label: "Other systems in this campaign", entries: pickSystems.filter((x) => x.id !== `sys:${sys}`) }] : []),
-    ...(!atBodies && railScale !== "galaxy" ? [{ label: "Systems in this campaign", entries: pickSystems }] : []),
     { label: "Recent", entries: recentElsewhere.map((r, j) => ({ id: `recent:${j}`, label: placeWords(r) })) },
   ]);
 
@@ -394,11 +443,19 @@
       above={pickAbove}
       top={atBodies ? { id: "@system", label: "The whole system", caption: title } : undefined}
       sections={pickSections}
-      placeholder={atBodies ? "Find a body…" : "Find…"}
+      placeholder="Find anything in the campaign…"
       heading={!atBodies && belowNote?.children?.length ? `In ${belowNote.name}` : undefined}
       elsewhere={pickElsewhere}
-      lit={lit?.tag ?? null}
-      onlight={(tag, ids) => (lit = tag ? { tag, ids } : null)}
+      elsewhereHead={atBodies ? "Other systems in this campaign" : "Systems in this campaign"}
+      onopen={(open) => (finding = open)}
+      lit={litTags && tags ? ("tag" in litTags ? `#${tagLabel(tags, litTags.tag).toLowerCase()}` : `#${(tags.groups.find((g) => g.id === (litTags as { group: string }).group)?.label ?? "").toLowerCase()}/`) : (lit?.tag ?? null)}
+      onlight={(tag, ids) => {
+        const l = tag ? named(tag) : null;
+        lit = tag && !l ? { tag, ids } : null;
+        if (!sameLit(l, litTags)) onlighttags?.(l);
+      }}
+      tags={tagOffers}
+      ask={findAsk}
       onpick={findPick}
     />
   </span>
@@ -757,6 +814,36 @@
     }
     .word {
       font-size: 9px;
+    }
+  }
+  /* The level in view keeps room for its name, which opens its list: squeezed evenly with the rest it fell to nothing
+     at 1000 px on air. The other seven share what is left, and the camera's marker follows. */
+  @media (min-width: 761px) and (max-width: 1180px) {
+    .cells {
+      grid-template-columns: repeat(var(--n), minmax(auto, 1fr));
+    }
+    .lv.current {
+      box-sizing: border-box;
+      min-width: 72px;
+    }
+    .marker {
+      left: calc(var(--at) * (100% - 72px) / (var(--n) - 1) + 36px);
+    }
+  }
+  /* A small window: everything on the line draws in, so it stays clear of Find and of Out and In on Play. */
+  @media (min-width: 761px) and (max-width: 1000px) {
+    .place {
+      gap: 3px;
+    }
+    .lv-btn {
+      padding: 2px 0;
+    }
+    .bf {
+      width: 24px;
+      padding: 0;
+    }
+    .oi {
+      padding: 0 4px;
     }
   }
   @media (max-width: 760px) {

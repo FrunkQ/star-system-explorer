@@ -30,6 +30,9 @@ export type LevelAnswer = { state: "proper" } | { state: "coarse"; things: numbe
 export interface PlayHow {
   early: boolean;
   film: boolean;
+  /** The levels, by entry, the camera goes on into though they are not read: the level above is drawn there until they
+   * are (`lateLight`). No picture waits for the kernel (Alex and DraigLlofrudd, 31 Dec 2026). A film still waits. */
+  through?: readonly boolean[];
 }
 const WAITS: PlayHow = { early: false, film: false };
 
@@ -98,13 +101,35 @@ export function journeyStep(plan: JourneyPlan, t: number, dt_s: number): number 
  */
 export function readyHold(plan: JourneyPlan, t: number, ready: readonly (boolean | LevelAnswer | undefined)[], how: PlayHow = WAITS): { t: number; waiting: number | null } {
   for (let i = 0; i < plan.path.length; i++) {
-    if (levelPasses(ready[i], how)) continue;
+    if (levelPasses(ready[i], how) || (!how.film && how.through?.[i])) continue;
     const e = plan.path[i]!;
     const cap = i === 0 ? 0 : Math.max(0, e.t_in - SEAM_HOLD_S);
     if (t >= cap) return { t: cap, waiting: i };
     return { t, waiting: null };
   }
   return { t, waiting: null };
+}
+
+/**
+ * The levels' shares of the picture where some are not in yet: what a level is late with is the level's above it, so the
+ * rough picture stays until the finer one comes and the light is never short. `lit`: how far each has come up, 0 to 1.
+ */
+export function lateLight(shares: readonly number[], lit: readonly number[]): number[] {
+  const out = [...shares];
+  for (let i = out.length - 1; i > 0; i--) {
+    const late = out[i]! * (1 - Math.max(0, Math.min(1, lit[i]!)));
+    out[i]! -= late;
+    out[i - 1]! += late;
+  }
+  return out;
+}
+
+/** The web stays behind the galaxies nearby and behind ours, and goes little by little until the picture is in among our own
+ * stars. Metres across: whole, then gone (fudge UR4-web-sinks). */
+export const WEB_SINKS = { whole: 1e23, gone: 3e19 } as const;
+export function webSinks(width_m: number): number {
+  const k = Math.max(0, Math.min(1, Math.log(width_m / WEB_SINKS.gone) / Math.log(WEB_SINKS.whole / WEB_SINKS.gone)));
+  return k * k * (3 - 2 * k);
 }
 
 // --- warming up the way down (FL7's journey use, design 6A) ------------------------------------------------------
@@ -350,21 +375,6 @@ export function endingOn(p: Pose, card: Pose, width_m: number, from_m: number): 
 }
 
 /**
- * The galaxies nearby's camera for a journey: the reach that shows the picture's width across the drawing (it is
- * drawn flat, `size` across with `pad` kept clear), and the turn whose line of sight is the journey's. The inverse of
- * `projectNearby`'s turn: tipped `tilt` from straight above our disc, turned `yaw` about its axis; the page's up is
- * the disc's axis as seen, the same up the web cube's camera keeps (z up, no roll), so the two agree at a seam.
- */
-export function nearbyAim(cam: Pick<JourneyCamera, "width_m" | "eye_dir" | "pan">, size: number, pad = 24): { reach_mpc: number; turn: NearbyTurn; pan?: [number, number] } {
-  const reach = ((cam.width_m / MPC) * (size / 2 - pad)) / size;
-  const [x, y, z] = cam.eye_dir;
-  const tilt = (Math.acos(Math.max(-1, Math.min(1, z))) * 180) / Math.PI;
-  const flat = Math.hypot(x, y);
-  const yaw = flat < 1e-9 ? 0 : (Math.atan2(-x, -y) * 180) / Math.PI;
-  return { reach_mpc: reach, turn: { yaw_deg: yaw, tilt_deg: Math.max(0, Math.min(90, tilt)) }, ...(cam.pan ? { pan: cam.pan } : {}) };
-}
-
-/**
  * Our galaxy in the web cube (the web port's target). The cube's galaxies are the catalogue's haloes, each moved by
  * the cube's own Zel'dovich step from where it collapsed; the home galaxy is a catalogued halo at its place before
  * that step. So home in the cube is the cube galaxy with home's mass now that sits nearest home's own place: the same
@@ -462,8 +472,9 @@ export function worldAside(cam: Pick<JourneyCamera, "eye_dir" | "up">, apart: Ve
 
 /** Where the room can only show the world up close (a view framed on it), all the widths out to the stars are crossed in one
  * fade, and by the widths alone the star was gone in a quarter of a second. So the two take turns over the fade instead, as
- * shares of it: the star slides off, then the world comes in; and how far off, in picture heights from the middle. */
-export const TURNS = { slide: [0.15, 0.7], world: [0.55, 1], off: 1.1 } as const;
+ * shares of it: the star slides off, then the world comes in, as soon as it is out and quickly (spread to the fade's end,
+ * the middle was nearly empty: 30 Dec 2026); and how far off, in picture heights from the middle. */
+export const TURNS = { slide: [0.15, 0.7], world: [0.53, 0.8], off: 1.1 } as const;
 const share = (s: number, [a, b]: readonly [number, number]) => {
   const k = Math.max(0, Math.min(1, (s - a) / (b - a)));
   return k * k * (3 - 2 * k);

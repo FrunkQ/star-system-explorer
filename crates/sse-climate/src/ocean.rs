@@ -84,6 +84,9 @@ pub struct OceanSettings {
     /// Speer 2012). 0: no overturning.
     #[serde(default)]
     pub overturning_share: f64,
+    /// EV2: the drag on the top water the wind drives, 1/s (Zebiak and Cane
+    /// 1987: two days).
+    pub top_water_drag_per_s: f64,
     /// Charnock's constant: the sea's roughness z₀ = α u*² / g.
     pub charnock: f64,
     /// Fixed-point steps of the sea's roughness (quadrature, not physics).
@@ -282,7 +285,6 @@ pub fn layout(cs: &ClimateSettings, c: &Conditions) -> Option<Gyres> {
     // sensible ρ c_p C_H U (c_p of the air's own gases, `air_heat::air_cp`), latent ρ L C_H U dq_sat/dT at the sea's own
     // temperature (from the liquid's vapour curve on the data sheet), and
     // the longwave slope B; C_H U is the band's own wind's (`sea_air`).
-    let p_pa = (c.pressure_bar * 1.0e5).max(1e-9);
     // RB2: the laws are blocks, held for the bands.
     let held = |id: &str| sse_physics::law(id).ok();
     let (Some(haney), Some(beta_law), Some(sverdrup), Some(munk), Some(reach_law), Some(eddies)) = (
@@ -299,8 +301,7 @@ pub fn layout(cs: &ClimateSettings, c: &Conditions) -> Option<Gyres> {
     let exchange = crate::sea_air::steady_exchange(cs, c, &circ);
     let lambda_at = |k: usize, t: f64| {
         let rho_a = crate::saltation::air_density_of(c, t);
-        let q = |x: f64| liquid.molar_kg / c.mean_molar_kg.max(1e-6) * ebm::p_sat(liquid, x) / p_pa;
-        let dq = (q(t + 0.5) - q(t - 0.5)).clamp(0.0, 1.0);
+        let dq = saturation_slope(liquid, c, t);
         let ex = 0.5 * (exchange[k] + exchange[(k + 1).min(n - 1)]);
         let cp = crate::air_heat::air_cp(cs, c, t);
         haney
@@ -888,6 +889,14 @@ pub fn round_current(
         speed_m_s: out[0],
         transport_m2_s: out[1],
     })
+}
+
+/// How fast the share of `liquid` in air full of it rises with the sea's temperature `t`, per kelvin.
+// plumbing: the slope of the vapour curve (`ebm::p_sat`) over a kelvin.
+pub fn saturation_slope(liquid: &crate::settings::Substance, c: &Conditions, t: f64) -> f64 {
+    let p_pa = (c.pressure_bar * 1.0e5).max(1e-9);
+    let q = |x: f64| liquid.molar_kg / c.mean_molar_kg.max(1e-6) * ebm::p_sat(liquid, x) / p_pa;
+    (q(t + 0.5) - q(t - 0.5)).clamp(0.0, 1.0)
 }
 
 /// How much more a sea `depth_m` deep swings through the year than the

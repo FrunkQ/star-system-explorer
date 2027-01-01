@@ -2,7 +2,7 @@
 // selection made on the chart reaches the card and the ruler.
 import { withChoice, type AppliedEdit, type ChangeRequest, type DeriveRef, type Workspace } from "../../ui-contract/src/index.ts";
 import { untrack } from "svelte";
-import { pictureNow, ageYears, atAge, clockRate, clockStarting, emptyPlaybook, followTime, fromYears, lookAt, makeNowAt, PRESENT_S, stepBy, stoppedAt, withRate, YEAR_SECONDS, type SessionClock } from "../../ui-contract/src/index.ts";
+import { pictureNow, ageYears, atAge, clockRate, clockStarting, emptyPlaybook, emptyConsoles, followTime, fromYears, lookAt, makeNowAt, PRESENT_S, stepBy, stoppedAt, withRate, YEAR_SECONDS, type SessionClock } from "../../ui-contract/src/index.ts";
 
 // The picture time (CLK4), so a held, stepped picture and the campaign clock stay one.
 const wallNow = () => pictureNow();
@@ -27,7 +27,16 @@ export function createWorkspace(age_yr: number): Workspace {
     const t = ws.time!;
     (t.now_s = c.now_s), (t.view_s = c.view_s), (t.epoch_s = c.epoch_s), (t.rate = c.rate), (t.pace = c.pace);
   };
+  // Read whole each time and never changed in place, so it need not be watched field by field (TG10).
+  let tags = $state.raw<Workspace["tags"]>(null);
   const ws: Workspace = $state({
+    get tags() {
+      return tags;
+    },
+    set tags(t: Workspace["tags"]) {
+      tags = t;
+    },
+    litTags: null,
     selection: null,
     // The session clock, sse.clock/2 (clock.ts): every time the screens keep, in whole seconds. The years below are
     // read from it, never kept beside it, so nothing can drift.
@@ -56,6 +65,7 @@ export function createWorkspace(age_yr: number): Workspace {
     zoom: null,
     zoomAsk: null,
     airAsk: null,
+    airSeat: null,
     blendAsk: null,
     yardAsk: null,
     requests: [],
@@ -113,6 +123,7 @@ export function createWorkspace(age_yr: number): Workspace {
     },
     bookmarks: [],
     playbook: emptyPlaybook(),
+    consoles: emptyConsoles(),
     unit_choices: {},
     could_quiet: [],
     drafts: [],

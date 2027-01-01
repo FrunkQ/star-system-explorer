@@ -251,6 +251,61 @@ pub fn shares(
     Some(total)
 }
 
+/// How full of water the air is over a place that gets `share` of its band's
+/// yearly rain, over what it is above a sea there: the same law as [`shares`]
+/// (block `sse.surface.rain_by_fullness`) read the other way, so that air over
+/// a desert is as dry as its rain says. 1 where the climate has no liquid.
+// plumbing: undoes the block's power by halving; the law is the block's.
+pub fn fullness(
+    cs: &ClimateSettings,
+    climate: &Climate,
+    lapse_k_km: f64,
+    lat_deg: f64,
+    share: f64,
+) -> f64 {
+    let read = || -> Option<f64> {
+        let sub = ebm::liquid(cs, &climate.conditions)?;
+        let (water, rains) = (
+            sse_physics::law("sse.surface.column_water").ok()?,
+            sse_physics::law("sse.surface.rain_by_fullness").ok()?,
+        );
+        let column = |t: f64| {
+            let x = [
+                cs.moisture.humidity,
+                ebm::p_sat(sub, t),
+                t,
+                sub.latent_j_kg,
+                lapse_k_km / 1000.0,
+            ];
+            water.run1(&x).unwrap_or(0.0).max(1.0e-9)
+        };
+        let year = &climate.annual;
+        let held: Vec<f64> = year.t_k.iter().map(|t| column(*t)).collect();
+        let world_s = climate.mean_of(&held) / climate.mean_of(&year.precip).max(1.0e-30);
+        let band = climate.lerp(&year.precip, lat_deg).max(1.0e-30);
+        let stays = column(climate.lerp(&year.t_k, lat_deg)) / band / world_s;
+        let rain = |f: f64| {
+            let mut o = [0.0; 2];
+            rains.run_into(&[1.0, f, stays], &mut o).ok().map(|()| o[0])
+        };
+        let (mut lo, mut hi) = (0.0, 1.0);
+        for _ in 0..40 {
+            let mid = 0.5 * (lo + hi);
+            if rain(mid)? < share {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        Some(hi)
+    };
+    if share >= 1.0 {
+        1.0
+    } else {
+        read().unwrap_or(1.0)
+    }
+}
+
 /// The ground the air feels: each land cell's height averaged with its land
 /// neighbours', m. A bump one cell wide is not resolved by the solver's
 /// upwind steps, which would dry the air at each one it crossed.
@@ -285,10 +340,7 @@ fn smooth(on: &Ground) -> Vec<f64> {
 // plumbing: moves the climate's own wind along its circulation cell.
 fn wind_under(climate: &Climate, rises: f64, lat: f64) -> f64 {
     let under = climate.circulation.under(rises, lat);
-    let u = match climate.wind10_at(under) {
-        (0.0, _) => climate.wind_at(under),
-        (u, _) => u,
-    };
+    let u = climate.circulation.pattern_wind(under);
     if rises.min(0.0) < lat && lat < rises.max(0.0) {
         -u
     } else {

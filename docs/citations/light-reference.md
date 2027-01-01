@@ -291,3 +291,12 @@ relies on each.
 |---|---|---|---|---|
 | renderer/src/lights.ts `lampGlow`, gpu-lights.ts `glowAlong` (LT1) | Kulla and Fajardo 2012, Importance Sampling Techniques for Path Tracing in Production Rendering (equiangular sampling of a point light in a medium), SIGGRAPH 2012 course notes | stepping a beam's in-scattering by the angle seen from the lamp, t = t_c + h tan θ, so the inverse square cancels against dt | unverified (from memory; the closed form for a line past a point lamp is checked in lights.test.ts) | a sampling method, not physics: the integral marched is single scattering |
 | renderer/src/lights.ts `luminousEfficacy` (LT1) | CIE 1931 2° observer through Wyman, Sloan and Shirley 2013 (as aurora.ts `cieXyz`); the candela's definition, 683 lm/W at 540 THz | a thermal source's luminous efficacy from its temperature, so a lamp's lumens are weighed against the star's lux | the curve fit as aurora.ts; 683 lm/W is the SI definition | the Sun comes out near 93 lm/W, the tables' value for a 5,800 K blackbody |
+
+## Eclipse light (EC3, 1 Jan 2027)
+
+| Where | Reference as written (short) | Relied on (number as used) | Status | What was checked (URL read) |
+|---|---|---|---|---|
+| `sse.shadow.sky_left`, `crates/sse-light/src/eclipse.rs` | Shaw, G. E. 1975, Applied Optics 14, 388 | overhead sky falls by about 10^4 in totality (1973) | unverified | Read from search summaries of the abstract, not the paper |
+| `sse.shadow.sight_weight`, `.sky_left` | Shaw, G. E. 1978, Applied Optics 17, 272 | the model: single scattering outside the shadow, second scattering inside it | unverified | Abstract only |
+| `eclipse.rs` tests, `EC3.md` | Shaw, J. A. and Shaw, G. E. 2026, Applied Optics 65, C66, doi 10.1364/AO.582020 | the overhead sky slightly bluer than by day in the 2017 totality | unverified | Title, authors and year read from OpenAlex; the colour finding from the abstract |
+| `sse.shadow.apparent_discs`, `.light_left` | Winn 2010, arXiv:1001.2010 | overlap of two discs, evenly bright | textbook | Plane geometry of two circles |

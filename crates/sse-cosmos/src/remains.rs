@@ -38,6 +38,7 @@ use crate::infall::{coast, Coast, Host, Leaving, OrbitParams, GYR};
 use crate::rings::RingParams;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::{Address, Seed};
 use sse_physics::Law;
 use std::cell::RefCell;
@@ -404,6 +405,8 @@ pub struct Satellite {
     /// Half its stars' light lies inside this, kpc (1.68 disc scale lengths,
     /// an exponential disc's half-light radius).
     pub half_kpc: f64,
+    /// The axis its own disc turns about, right-handed, in its host's frame.
+    pub spin: [f64; 3],
     /// GH6: its own disc and pull as it fell in, for one heavy enough to
     /// throw tails out (`tails`).
     pub own: Option<crate::tails::Own>,
@@ -450,6 +453,7 @@ pub fn satellites(
             births,
             infall_msun: mb.progenitor.mass_at_infall_msun,
             half_kpc,
+            spin: mb.spin,
             own: None,
         });
     }
@@ -948,7 +952,7 @@ fn shapes(comps: &[Component], op: &OrbitParams, rp: &RemainsParams, t: f64) -> 
         })
         .map(|m| (*m, 0.0))
         .collect();
-    faintest.sort_by(|a, b| a.0.total_cmp(&b.0));
+    faintest.order_by(|a, b| a.0.total_cmp(&b.0));
     let mut so_far = 0.0;
     for (most, with_fainter) in &mut faintest {
         so_far += *most;

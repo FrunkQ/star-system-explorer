@@ -7,12 +7,13 @@
 // as a visit, read-only, marked as one; a damaged link is refused in plain words. A sent postcard that carries its world,
 // pasted on a fresh page, is drawn live from a visiting universe. On a phone the card fits. A saved picture (PC9) carries
 // its postcard inside the PNG: dropped back on the app it returns to the view, and on someone else's it opens as a visit.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import { copyFileSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 import { trueOnly } from "./true.mjs";
+keepGlobe();
 
 trueOnly();
 
@@ -100,7 +101,7 @@ try {
   await wall.waitFor();
   const tiles = wall.locator('[data-postcard-row="campaign"] [data-postcard-tile]');
   assert.equal(await tiles.count(), 1, "one postcard on the wall");
-  assert.equal(await tiles.locator("img").count(), 1, "its stamp shows at once");
+  assert.equal(await wall.locator('[data-postcard-row="campaign"] [data-postcard-press] img').count(), 1, "its stamp shows at once");
   await shot(gm, "desk-1-wall");
   await tiles.first().click();
   await gm.locator("[data-postcard-drawn]").waitFor({ timeout: 60000 });
@@ -274,7 +275,7 @@ try {
   await guest.getByRole("button", { name: "All postcards" }).click();
   const baseSet = guest.locator('[data-postcard-row="set:sse.base"] [data-postcard-tile]');
   assert.ok((await baseSet.count()) >= 3, "the base set is on the wall");
-  assert.equal(await baseSet.locator("img").count(), await baseSet.count(), "every postcard of the set has its stamp");
+  assert.equal(await guest.locator('[data-postcard-row="set:sse.base"] [data-postcard-press] img').count(), await baseSet.count(), "every postcard of the set has its stamp");
   await baseSet.first().click();
   await guest.waitForSelector("[data-postcard-drawn], [data-postcard-why]", { state: "attached", timeout: 90000 });
   const setWhy = await guest.locator("[data-postcard-why]").allInnerTexts();

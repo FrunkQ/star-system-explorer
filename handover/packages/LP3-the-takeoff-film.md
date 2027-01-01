@@ -42,6 +42,39 @@
   of the ground's levels meet (`gpu-ground.ts`, one cell of the coarser now runs on under the finer's rim).
 - The flame tears before it ends only if the jets lying over one another count as one; a puff's lumps must be gone before the
   square it is drawn on ends, or the smoke has straight edges.
+- The whole film in 4K on the RTX 4070 (30 Dec 2026) showed three faults after 57 s. The escape tower fell back through the
+  rocket: what is shed off the front now has its own push, ahead and to one side. The picture jumped at the parting: the
+  camera's place was read from what is left of the rocket, which shortens in one picture; it now goes over in 6 s. The
+  high flame shrank in one picture: between a burning sample and a shut one the jet's width went to nothing halfway.
+- From high up the sea had wide rings and the horizon hard dark lines. The view tables (`ground-air.ts`, every ground view)
+  stepped the air from the eye outward, and from 92 km the air is all at the far end: 43% out there, 113% from 200 km. The
+  steps now start where a look meets the air, and the tables' rows crowd to the eye's own horizon (8% and 7%). Near the
+  ground nothing changes to speak of.
+- A flame going out thins as it dims, and is out by the parting: at its old thickness it stood there as a dark shadow (the
+  second 4K film, 30 Dec 2026).
+- The third film was stopped (30 Dec 2026): white all the way up. The deck's pattern starts at a lump, so every site stood
+  under cloud on every day with any cloud at all. A dry site now stands at a place in the pattern picked by the day and the
+  site (`standsAt` in `ground-weather.ts`), under cloud as often as the share says; where rain falls it stays under the lump.
+  The weather card says what stands overhead. The film's day is 5 March 2027 (`--from-day 99`): open over the pad and along
+  the whole look of the camera 3.5 km off.
+- Seen through cloud the flame was a dark streak: it hid all behind it, the cloud in front too. It hides as much as is seen
+  of it (`seen` in the paint). The picture fell from 4K to 1080p in stills taken with the picture's time running: the film
+  script now holds it for every picture, and on a card stops at once if a picture is not the size asked for.
+- The fourth was stopped too (30 Dec 2026): the orbit view's cloud picture is laid some way into the landing and closed the
+  open sky. That picture's pattern is placed by the world's name alone (`coverOffsets(seed)`), so its banks lie over the same
+  ground every day, and one lies over the Cape on every day with cloud. Not mended here: it is every world's picture from
+  orbit. `data-cloud-from` says `laying` while the picture is read, and a film may ask for the site's own sky (`sse-film-sky`),
+  as this one does.
+- Alex, 30 Dec 2026: "the gantry looks all wrong... attached to the spaceship rather than the gantry as they swing away". Each
+  arm is fixed at the middle of the tower's face but turned about the tower's corner, 6 m to one side, so its root left the
+  tower. It now turns about a pin at its own root's side (`moves.arms` in `launch-pad.ts`), through a right angle, until it
+  lies along the face. All go east: the camera at the tower's top stands to the west, and an arm swung that way hid the
+  rocket. The test follows every arm of every pad's tower all the way round. `--stills 0.155@pad` looks from another camera.
+- From above, the ground kept clear round a pad was a smooth dark disc (Starbase from 2 km on the RTX 4070, 31 Dec 2026): it
+  kept the colour of the trees taken off it, and ended at an exact circle. Ground people keep is now a meadow, lighter than a
+  wood, and the wood thins toward it by the plants' own cover, so its trees, its far carpet and its colour go together
+  (`keptAt` in `ground-clipmap.ts`, `keptOpen` in `living-look.ts`). A craft's own small landing place is as it was. Seen in
+  software drawing at the Cape; Starbase on the card is still to look at.
 
 ## Not done
 

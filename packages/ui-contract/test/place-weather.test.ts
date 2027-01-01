@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { bareGroundK, groundUnder, latLonOf, latLonWords, outsideFigures, placeOnGlobe, placeWeatherForPlayers, placeWeatherOf, stormAt, stormCard, viewToWorld, waitWords, weatherWords, type PlaceWeather, type StormMark } from "../src/index.ts";
+import { bareGroundK, groundUnder, latLonOf, latLonWords, outsideFigures, placeOnGlobe, placeWeatherForPlayers, placeWeatherOf, readPlaceWeather, stormAt, stormCard, viewToWorld, waitWords, weatherWords, type PlaceWeather, type StormMark } from "../src/index.ts";
 
 const golden = readFileSync(new URL("../../../tests/golden/areas/place-weather.jsonl", import.meta.url), "utf8").trim().split("\n").map((l) => JSON.parse(l) as { world: string; data: unknown });
 const at = (i: number): PlaceWeather => placeWeatherOf(golden[i]!.data)!;
@@ -41,7 +41,7 @@ test("cloud is the area's share, and what stands over the place itself where the
 });
 
 test("the world's own liquids and its own day", () => {
-  assert.match(line(at(0), "falling")!, /^Rain, 8\.\d mm a day$/);
+  assert.match(line(at(0), "falling")!, /^Rain, 5\.\d mm a day$/);
   const methane = { ...at(0), now: { ...at(0).now, falling_of: "methane" } };
   assert.match(line(methane, "falling")!, /^Methane rain/);
   // FE3f: a day's trace of snow, whose word from the kernel is "none", and Titan's dry day are not named; 3 mm of snow is.
@@ -172,7 +172,16 @@ test("the ground under a press comes from the world's own tiles", () => {
   const tile = { key: { face: 0, level: 0, x: 0, y: 0 }, samples: 1, elevation_dm: [12_340], cover: [0] };
   assert.deepEqual(groundUnder([tile as never], 0, 0), { height_m: 1234, sea: false });
   assert.deepEqual(groundUnder([{ ...tile, elevation_dm: [-40_000], cover: [1] } as never], 0, 0), { height_m: -4000, sea: true });
+  // Ice is named: over a sea it stands on, the kernel must not read the air down at the floor (WX0c).
+  assert.deepEqual(groundUnder([{ ...tile, elevation_dm: [-8_717_626], cover: [4] } as never], 0, 0), { height_m: -871_762.6, sea: false, ice: true });
   assert.equal(groundUnder([], 0, 0), null);
+});
+
+test("the ice over a press reaches the kernel", async () => {
+  const asked: unknown[] = [];
+  const reads = { weather: async (a: unknown) => (asked.push(a), { ok: false as const, message: "" }) };
+  await readPlaceWeather(reads, { system: "s", body: "b", lat: 1, lon: 2, day: 3, ground: { height_m: -4000, sea: false, ice: true } });
+  assert.deepEqual(asked, [{ want: "place", system: "s", body: "b", lat: 1, lon: 2, day: 3, height_m: -4000, sea: false, ice: true }]);
 });
 
 test("a pressed storm says its size, winds and way, and is where its track has it", () => {
@@ -197,4 +206,11 @@ test("the box over the ground says the air at this place as its card does, and t
   const day = { ...warm, airless: { ground_k: [100, 390], sun_w_m2: [0, 1300] }, solar_day_days: 29.5 } as unknown as PlaceWeather;
   assert.equal(outsideFigures(day, world, 12), "no air, ground 117 °C");
   assert.equal(outsideFigures(day, world, 0), "no air, ground −173 °C");
+});
+
+test("where it seldom rains the card says where the next storm is; players are not told", () => {
+  const titan: PlaceWeather = { ...at(0), solar_day_days: 15.9, ahead_days: 10, coming: [], storm_away: { lat_deg: -71, lon_deg: 161, in_days: 2, away_km: 1234 } };
+  assert.match(weatherWords(titan).calm, /seldom rains.*comes in .*1,?2\d\d km away at 71° south, 161° east/);
+  assert.match(weatherWords({ ...titan, storm_away: { ...titan.storm_away!, in_days: 0 } }).calm, /nearest storm is today/);
+  assert.equal(placeWeatherForPlayers(titan, false).storm_away, undefined);
 });

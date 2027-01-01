@@ -15,7 +15,8 @@
 // lifts faint light as a camera left open would, to the station's own light. The Eye stop waits on the eye blocks
 // (FH5). The sun's height dims the scattered light by its sine and slants the beam (fudge register).
 
-import { sayNumber } from "../../ui-contract/src/index.ts";
+import { sayNumber, type FallsRow, type WayDown } from "../../ui-contract/src/index.ts";
+import { cloudLetsThrough, deepest, rowAt } from "./ground-weather.ts";
 
 export type Rgb = [number, number, number];
 
@@ -47,6 +48,17 @@ export interface FromHereDeck {
   albedo: Rgb;
   asymmetry: number;
   haze: boolean;
+  /** What falls out of it, heights from the one bar level; absent where nothing does. */
+  falls?: DeckFalls;
+}
+
+export interface DeckFalls {
+  kind: "rain" | "snow";
+  of: string;
+  rate_mm_h: number;
+  /** Share of the deck it falls from at any one time. */
+  share: number;
+  way: WayDown;
 }
 
 export interface FromHereNamed {
@@ -137,6 +149,18 @@ export function pressureAt(fh: FromHere, z_m: number): number {
 /** The deck the station is inside, if any. */
 export function deckAround(fh: FromHere, p_bar: number): FromHereDeck | null {
   return fh.decks.find((d) => !d.haze && p_bar >= d.top_bar && p_bar <= d.base_bar) ?? null;
+}
+
+/** What goes by an eye at a level on its way down: what falls, its deck, and its drops or flakes there. Null where nothing does. (It falls through whatever other cloud lies under its own.) */
+export function fallsPast(fh: FromHere, p_bar: number): { deck: FromHereDeck; kind: "rain" | "snow"; of: string; row: FallsRow } | null {
+  const z = levelAt(fh, p_bar).z_m;
+  for (const deck of fh.decks) {
+    const falls = deck.falls;
+    if (!falls || z >= deck.base_z_m || z <= (falls.way.dries_m ?? falls.way.rows.at(-1)!.height_m)) continue;
+    const row = rowAt(falls.way, z);
+    if (row.left > 0) return { deck, kind: row.flake > 0.5 ? "snow" : "rain", of: falls.of, row };
+  }
+  return null;
 }
 
 /** The star's light on a surface square to it at a level, for the star `mu0` from straight up: the overhead beam slanted. */
@@ -394,6 +418,111 @@ export function billow(x: number, y: number): number {
   return Math.min(1, Math.max(0, (v - 0.5) * 2.2 + 0.5));
 }
 
+/** Where a deck's billows are laid from: one that something falls from has its thickest over the eye, so what falls is there to be seen (the ground's rule too). */
+const laidFrom = new WeakMap<FromHereDeck, readonly [number, number]>();
+function laid(d: FromHereDeck, i: number): readonly [number, number] {
+  let at = laidFrom.get(d);
+  if (!at) {
+    const from: [number, number] = [i * 31.7, -i * 11.3];
+    at = from;
+    if (d.falls) for (let k = 0, best = 0; k < 400 && best < 0.97; k++) {
+      const [x, y] = [from[0] + 0.25 * Math.sqrt(k) * Math.cos(2.4 * k), from[1] + 0.25 * Math.sqrt(k) * Math.sin(2.4 * k)];
+      const b = billow(x, y);
+      if (b > best) [best, at] = [b, [x, y]];
+    }
+    laidFrom.set(d, at);
+  }
+  return at;
+}
+/** How big a deck's billows are, m. */
+const billowSize = (d: FromHereDeck) => Math.max(200, (d.top_z_m - d.base_z_m) * 1.5);
+/** How soft a billow's edge is, as a share of the pattern's range. */
+const BILLOW_EDGE = 0.12;
+
+/** Shafts under a deck are felt for in this many rings round the eye, each so many times wider than the last, out to this many billows; beyond, their mean. */
+const RINGS = 7;
+const RING_WIDER = 1.8;
+const RINGS_TO = 9;
+
+/** How deep the shafts under a deck are along a look from height z0, and how far off the most of them: what falls, in the lumps of cloud it falls from. */
+function shaftsOn(d: FromHereDeck, i: number, z0: number, dir: readonly [number, number, number], at: readonly [number, number]): [number, number] {
+  const way = d.falls!.way;
+  const foot = way.dries_m ?? way.rows.at(-1)!.height_m;
+  const [dx, dy, dz0] = dir;
+  const dz = Math.abs(dz0) < LEAST_SINE ? (dz0 < 0 ? -LEAST_SINE : LEAST_SINE) : dz0;
+  if (z0 >= d.base_z_m || (z0 <= foot && dz < 0)) return [0, 0];
+  let t = Math.max(0, (foot - z0) / dz);
+  const end = dz > 0 ? (d.base_z_m - z0) / dz : (foot - z0) / dz;
+  const flat = Math.max(1e-4, Math.hypot(dx, dy));
+  const size = billowSize(d);
+  const [ox, oy] = laid(d, i);
+  const share = d.cover * d.falls!.share;
+  let [deep, far] = [0, 0];
+  for (let k = 0, ring = size * RINGS_TO * RING_WIDER ** (1 - RINGS); k <= RINGS && t < end; k++, ring *= RING_WIDER) {
+    const to = k === RINGS ? end : Math.min(end, Math.max(t, ring / flat));
+    const mid = (t + to) / 2;
+    let there = share;
+    if (k < RINGS) {
+      const b = billow((dx * mid + at[0]) / size + ox, (dy * mid + at[1]) / size + oy);
+      there = Math.min(1, Math.max(0, (b - (1 - share) + BILLOW_EDGE) / (2 * BILLOW_EDGE)));
+      if (there > 0) there *= 0.4 + 1.2 * noise(((dx * mid + at[0]) / size) * 11, ((dy * mid + at[1]) / size) * 11);
+    }
+    if (there > 0 && to > t) {
+      const tau = there * rowAt(way, z0 + dz * mid).extinction_m * (to - t);
+      deep += tau;
+      far += tau * mid;
+    }
+    t = to;
+  }
+  return [deep, deep > 0 ? far / deep : 0];
+}
+
+/** One drop or flake near the eye as a stroke on the picture: its ends in pixels, its width, and how strongly it shows. */
+export interface Stroke {
+  a: [number, number];
+  b: [number, number];
+  wide: number;
+  shows: number;
+}
+/** The boxes drops near the eye wrap in, m a side, and the most drawn in each. */
+const NEAR_BOXES = [4, 12] as const;
+const NEAR_DRAWN = 450;
+/** The picture is taken through an opening this wide, for this long (the ground's rain, gpu-weather.ts). */
+const OPEN_M = 0.01;
+const TAKEN_S = 1 / 48;
+
+/** What falls past the eye at a moment, as strokes: as many as there are at that level, falling at their own speed there, each as faint as its own width over the blur of it. */
+export function strokesPast(past: NonNullable<ReturnType<typeof fallsPast>>, view: Pick<InsideView, "yaw" | "pitch" | "fov">, time_s: number, w: number, h: number): Stroke[] {
+  const { width_m, fall_m_s, extinction_m, flake } = past.row;
+  const [fwd, right, up] = facing(view);
+  const px = h / 2 / Math.tan(view.fov / 2);
+  // A drop hides twice its own face (gas laws' large-drop limit, the kernel's own sum turned round).
+  const count_m3 = extinction_m / ((Math.PI / 2) * width_m * width_m);
+  const out: Stroke[] = [];
+  const see = (p: readonly number[]): [number, number, number] => [0, 1, 2].map((k) => [right, up, fwd][k]!.reduce((s, v, j) => s + v * p[j]!, 0)) as Rgb;
+  NEAR_BOXES.forEach((box, n) => {
+    const real = count_m3 * box ** 3;
+    const drawn = Math.min(NEAR_DRAWN, Math.ceil(real));
+    for (let i = 0; i < drawn; i++) {
+      const wrap = (v: number) => v - Math.floor(v) - 0.5;
+      const sway = flake * 0.12 * Math.sin(time_s * (0.8 + hash2(i, 91 + n)) + 6.3 * hash2(i, 17));
+      const p = [box * wrap(hash2(i, 7 + n)) + sway, box * wrap(hash2(i, 31 + n)) - sway, box * wrap(hash2(i, 53 + n) - (fall_m_s * time_s) / box)];
+      const a = see(p);
+      const b = see([p[0]!, p[1]!, p[2]! - fall_m_s * TAKEN_S]);
+      const m = Math.max(...p.map(Math.abs)) / box;
+      if (a[2] < 0.3 || b[2] < 0.3 || (n > 0 && m < 0.5 * (NEAR_BOXES[n - 1]! / box))) continue;
+      const wide = Math.max(1, ((width_m + OPEN_M) * px) / a[2]);
+      const own = (width_m * px) / a[2];
+      const [ax, ay, bx, by] = [w / 2 + (a[0] / a[2]) * px, h / 2 - (a[1] / a[2]) * px, w / 2 + (b[0] / b[2]) * px, h / 2 - (b[1] / b[2]) * px];
+      if (Math.max(ax, bx) < 0 || Math.min(ax, bx) > w || Math.max(ay, by) < 0 || Math.min(ay, by) > h) continue;
+      // One drawn stands for the real ones round it, and fades at its box's sides.
+      const shows = Math.min(0.9, (own / wide) * Math.min(6, real / drawn)) * Math.min(1, (0.5 - m) * 8);
+      if (shows > 0.01) out.push({ a: [ax, ay], b: [bx, by], wide, shows });
+    }
+  });
+  return out;
+}
+
 export interface InsideView {
   /** Facing, radians east of north, and looking up (positive) or down. */
   yaw: number;
@@ -405,10 +534,24 @@ export interface InsideView {
   /** Angular radius of the star's disc, radians. */
   sun_radius: number;
   exposure: "as-lit" | "long";
+  /** How far east and north the eye has gone from where the billows are laid out from, m (HL1's ride down a line). */
+  at?: readonly [number, number];
 }
 
 /** How far a deck thins between its billows as seen from inside it (drawn detail, fudge register FH9). */
 const THINS = 0.45;
+
+/** The light about at a level, as a white thing that is not in the star's own beam sends it on. */
+const lightAbout = (l: FromHereLevel, mu0: number, from_above = 1): Rgb =>
+  [0, 1, 2].map((k) => (((l.sky_rgb[k]! - l.glow_down_rgb[k]!) * Math.max(0, mu0) + l.glow_down_rgb[k]!) * from_above + (l.below_rgb[k]! - l.glow_up_rgb[k]!) * Math.max(0, mu0) + l.glow_up_rgb[k]!) / (2 * Math.PI)) as Rgb;
+/** It falls from the deepest of its cloud: a shaft stands in that shade. */
+const shade = (d: FromHereDeck): number => cloudLetsThrough(deepest(d.falls!.share) * d.optical_depth) / cloudLetsThrough(d.optical_depth);
+/** The colour a drop or flake beside the eye is drawn in, 0 to 255 each. */
+export function dropInk(fh: FromHere, p_bar: number, mu0: number, mode: InsideView["exposure"]): Rgb {
+  const exposure = mode === "as-lit" ? 1 : longExposure(fh, p_bar, mu0);
+  // Brighter than the murk behind by what it turns on from the brighter sides (the ground's drops are drawn the same).
+  return lightAbout(levelAt(fh, p_bar), mu0).map((v) => shown(1.5 * v, exposure)) as Rgb;
+}
 
 /** What "Long exposure" multiplies by: the station's own light brought to mid-grey; where it is brighter than Earth's noon (the clouds of a world nearer its star), stopped down so the cloud keeps its shape. */
 export function longExposure(fh: FromHere, p_bar: number, mu0: number): number {
@@ -449,7 +592,11 @@ export function drawInside(fh: FromHere, table: SkyTable, view: InsideView, w: n
   const z0 = l.z_m;
   const nearUp = nearestDeck(fh, z0, 1);
   const nearDown = nearestDeck(fh, z0, -1);
+  const [ox, oy] = view.at ?? [0, 0];
   const enc = (v: number) => shown(v, exposure);
+  // What falls from the deck next above, under it: lit from all round by the light about, its own cloud keeping the star off it.
+  const wet = nearUp && !nearUp.inside && fh.decks[nearUp.i]!.falls ? nearUp.i : -1;
+  const white = lightAbout(l, table.mu0, wet >= 0 ? shade(fh.decks[wet]!) : 1);
   const sample = (arr: Float32Array, e: number, a: number, k: number) => {
     const e0 = Math.max(0, Math.min(TABLE_E - 1, Math.floor(e)));
     const e1 = Math.min(TABLE_E - 1, e0 + 1);
@@ -482,22 +629,24 @@ export function drawInside(fh: FromHere, table: SkyTable, view: InsideView, w: n
         const d = fh.decks[di]!;
         if (near.inside) {
           // Inside a deck: its mean cover all round, thinner here and there where what lies beyond it shows through.
-          c = d.cover * (1 - THINS * billow(dx * 4 + dz * 3.1 + di * 31.7, dy * 4 - dz * 2.7 - di * 11.3));
+          c = d.cover * (1 - THINS * billow(dx * 4 + dz * 3.1 + di * 31.7 + ox / (d.top_z_m - d.base_z_m + 1), dy * 4 - dz * 2.7 - di * 11.3 + oy / (d.top_z_m - d.base_z_m + 1)));
         } else {
           // Billows the size of the deck's own thickness, where the line of sight meets its face.
           const reach = Math.abs(near.z - z0) / Math.max(Math.abs(dz), LEAST_SINE);
-          const size = Math.max(200, (d.top_z_m - d.base_z_m) * 1.5);
-          const b = billow((dx * reach) / size + di * 31.7, (dy * reach) / size - di * 11.3);
-          const edge = 0.12;
-          c = Math.min(1, Math.max(0, (b - (1 - d.cover) + edge) / (2 * edge)));
+          const size = billowSize(d);
+          const [bx, by] = laid(d, di);
+          const b = billow((dx * reach + ox) / size + bx, (dy * reach + oy) / size + by);
+          c = Math.min(1, Math.max(0, (b - (1 - d.cover) + BILLOW_EDGE) / (2 * BILLOW_EDGE)));
         }
       }
+      const [deep, far] = wet >= 0 ? shaftsOn(fh.decks[wet]!, wet, z0, [dx, dy, dz], [ox, oy]) : [0, 0];
       const o = (py * w + px) * 4;
       for (let k = 0; k < 3; k++) {
         let v = sample(table.before, e, a, k);
         if (di >= 0) v += sample(table.through, e, a, k) * (c * sample(table.cloud, e, a, k) + (1 - c) * sample(table.gap, e, a, k));
         // The star's disc, dimmed by the air above as the kernel's beam is, hidden behind cloud.
         if (cs > sunCos && table.mu0 > 0) v += discLight[k]! * (di >= 0 && dz > 0 ? 1 - c : 1);
+        if (deep > 0) v += (white[k]! - v) * (1 - Math.exp(-deep)) * Math.exp(-l.gas_per_m[k]! * far);
         out[o + k] = enc(v);
       }
       out[o + 3] = 255;

@@ -5,6 +5,7 @@
 //! hit can always show its evidence.
 
 use crate::cbor::Value;
+use crate::order::Order as _;
 use crate::Address;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -144,7 +145,7 @@ impl Predicate {
     pub fn eval(&self, s: &Subject, staying: bool) -> Eval {
         let mut read = Vec::new();
         let holds = self.go(s, staying, &mut read);
-        read.sort_by(|a, b| a.field.cmp(&b.field));
+        read.order_by(|a, b| a.field.cmp(&b.field));
         read.dedup();
         Eval { holds, read }
     }

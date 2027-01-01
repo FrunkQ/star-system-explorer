@@ -28,6 +28,15 @@ export function keepStamp(scope: string, id: string, uri: string): void {
   }
 }
 
+/** Forget a card's kept picture: its front is another now. */
+export function dropStamp(scope: string, id: string): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(read().filter(([k]) => k !== `${scope}|${id}`)));
+  } catch {
+    // Blocked: nothing was kept.
+  }
+}
+
 /** A small kept picture from a drawn still: WebP (PNG where the browser has no WebP), at most STAMP_SIDE across. */
 export function stampOf(canvas: HTMLCanvasElement, side: number): string | null {
   const k = Math.min(1, side / Math.max(canvas.width, canvas.height, 1));

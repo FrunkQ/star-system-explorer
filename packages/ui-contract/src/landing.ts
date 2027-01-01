@@ -1,4 +1,4 @@
-import type { LandingTime, Place } from "./place.ts";
+import { siteLaunchOf, type LandingTime, type Place } from "./place.ts";
 import type { Json } from "./json.ts";
 import { constant } from "./sheet.ts";
 
@@ -287,6 +287,8 @@ export interface LandingBuilt {
   /** Which way it is turned, degrees clockwise from north, and how much of a wreck is in the ground (0 to 1). */
   faces_deg?: number;
   buried?: number;
+  /** A vehicle: how far it has been driven, m. */
+  driven_m?: number;
   /** Only the game master knows of it: never sent to a seat. */
   gm_only?: boolean;
   model: BuiltFrom;
@@ -302,16 +304,53 @@ export interface LandingDeck {
 
 /** A rocket on its pad at the site, or leaving it (LP3): what a seat needs to draw and fly the same one. */
 export interface LaunchShow {
+  /** Which of the packs' rockets it is, as the launch panel lists it. */
+  id?: string;
   name: string;
   /** Its build, and the parts of it the app's own parts pack does not have. */
   build: Json;
   parts?: Json[];
   /** Which pad it stands on (renderer launch-pad.ts). */
   look: string;
+  /** The way it goes, degrees from north; missing: east, with the world's own spin. */
+  heading_deg?: number;
+  /** A stage of it that flies back to the pad's arms: worked out on the game master's screen. */
+  home?: import("./launching.ts").StageHome;
   /** Leaving: how far through the film, how it is watched and how fast. Absent: it stands on the pad. */
   fly?: { u: number; camera: string; pace: number };
   /** It has gone. */
   gone?: boolean;
+}
+
+/** The other worlds over a landing site and an eclipse's light there, in the site's frame (x east, y north, z up). */
+export interface GroundSky {
+  worlds: {
+    /** Toward its middle, and half the angle it spans, radians. */
+    dir: [number, number, number];
+    half: number;
+    /** From it toward its star, and how strongly the star lights it over how strongly it lights the site. */
+    to_star: [number, number, number];
+    sunlit: number;
+    /** The share of its light it sends back, per colour. */
+    albedo: [number, number, number];
+  }[];
+  /** What is left of the star's light and the sky's (renderer ground-worlds.ts `EclipseLight`); null with nothing before the star. */
+  eclipse: {
+    light: [number, number, number];
+    ground: [number, number, number];
+    total: boolean;
+    up: number[];
+    mean: [number, number, number][];
+    east: [number, number, number][];
+    north: [number, number, number][];
+    corona: [number, number][];
+  } | null;
+}
+
+/** The tower a craft comes down to be caught by: its pad is sized for the rocket that craft flew up on. */
+export interface CatchShow extends Pick<LaunchShow, "name" | "build" | "parts" | "look"> {
+  /** How far up the craft the arms take it, over its lowest point, metres. */
+  held_m: number;
 }
 
 /** One landing as the table watches it. */
@@ -334,6 +373,8 @@ export interface LandingShow {
   film?: { camera: string; pace: number; /** The game master called a red alert on the ship's own screen, or called it off; absent: its instruments decide. */ alert?: boolean };
   pose?: LandingPose;
   launch?: LaunchShow;
+  /** Arms wait for it here. */
+  arms?: CatchShow;
   /**
    * Where the lander set down, metres east and north of the site (LR7: off the aim when the aimed spot was too steep
    * or rough for it), so every seat stands it on the same spot; each seat settles it on its own drawn ground there.
@@ -357,11 +398,15 @@ export interface LandingShow {
    * the forecast and the year only when the game master shows them (place-weather.ts `placeWeatherForPlayers`).
    */
   weather?: import("./place-weather.ts").PlaceWeather | null;
+  /** How the air there carries sound (`weather { want: "sound" }`), so every screen hears the same. */
+  sound_air?: import("./sound-air.ts").SoundAir;
   /** How the GM's screen draws the ground (true, 3d or wireframe); a seat draws the same. */
   look?: "true" | "3d" | "wireframe";
   /** The plants the GM's world is set to (VG7), as one text: a seat reads what grows again when it changes. */
   plants?: string;
   world: LandingWorld;
+  /** The other worlds in the sky wide enough that nobody there could miss them, unnamed, and an eclipse's light: each seat draws the same. */
+  sky?: GroundSky | null;
   /** GD1: the date the GM looks ahead to, as this world sees its star and has its sea then (world-then.ts). Absent: today. */
   then?: import("./world-then.ts").WorldAtDate | null;
   /** GD2: what the GM's screen read of the ground's air at that date (renderer ground-then.ts `ThenAir`): its warmth, pressure and optics, and whether its plants burn. */
@@ -374,6 +419,10 @@ export interface LandingShow {
   works_at_s?: number;
   /** The dams among them with their lakes, by the work's id. */
   dams?: Record<string, import("./groundworks.ts").Dam>;
+  /** The vehicle under her deck (GV6), and whether she has let it down; once it is on the ground in its own right it is one of `built`. */
+  cargo?: { id: string; name: string; model: LandingBuilt["model"]; let_down?: true };
+  /** She has taken off again and left the landing place. */
+  left?: true;
   /**
    * The party's ship's own model on the ground (LR6b), when it is the lander: its numbers, the kernel's `ship_sums`
    * needs of it (SS1, asked by the GM, since a seat does not read the data sheet) and the design kept with the
@@ -419,6 +468,7 @@ export interface LandingGround {
   surfaceTilesAt: import("./session.ts").ViewSession["surfaceTilesAt"];
   planDescent: import("./session.ts").ViewSession["planDescent"];
   planAscent?: import("./session.ts").ViewSession["planAscent"];
+  planHop?: import("./session.ts").ViewSession["planHop"];
   surveyCaves?: import("./session.ts").ViewSession["surveyCaves"];
   groundCharacter?: import("./session.ts").ViewSession["groundCharacter"];
   livingCover?: import("./session.ts").ViewSession["livingCover"];
@@ -478,8 +528,9 @@ export function landingLinkSite(show: unknown): Place["site"] | null {
   if (!s) return null;
   const time = landingTimeOf(s.hour_deg);
   const lander = typeof s.lander === "object" && "ship" in s.lander ? "party" : typeof s.design === "string" ? s.design : null;
+  const launch = siteLaunchOf({ rocket: s.launch?.id, pad: s.launch?.look, heading_deg: s.launch?.heading_deg });
   const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
-  return { lat_deg: r4(s.site.lat_deg), lon_deg: r4(s.site.lon_deg), ...(time ? { time } : {}), ...(lander ? { lander } : {}) };
+  return { lat_deg: r4(s.site.lat_deg), lon_deg: r4(s.site.lon_deg), ...(time ? { time } : {}), ...(lander ? { lander } : {}), ...(launch ? { launch } : {}) };
 }
 
 /** A landing as the table and the Playbook name it: "Mars, landing at Dribeque Planitia, midday". */

@@ -2,11 +2,12 @@
 // added as a file; the lander the app suggests is landed on the sample Earth and its face follows its readings all the way down, on the
 // GM's own seat. Then the pack's own walk is played to its end: from the face, in one press, to the rule behind it, where
 // changing one number changes the face. Usage: node tests/ui/ships-with-faces.e2e.mjs [--screens DIR]
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const shot = shooter(screens, { settle: 2500 });

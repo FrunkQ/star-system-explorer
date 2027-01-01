@@ -17,6 +17,7 @@
 #![forbid(unsafe_code)]
 
 use serde::{Deserialize, Serialize};
+use sse_core::order::Order as _;
 use sse_core::Address;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -305,7 +306,7 @@ impl WorldStack {
         }
         // Global shells must not overlap.
         let mut global: Vec<&Shell> = self.shells.iter().filter(|s| s.within.is_none()).collect();
-        global.sort_by(|a, b| b.top_m.total_cmp(&a.top_m));
+        global.order_by(|a, b| b.top_m.total_cmp(&a.top_m));
         for w in global.windows(2) {
             if w[1].top_m > w[0].bottom_m + 1e-6 {
                 issue(
@@ -416,7 +417,7 @@ impl WorldStack {
             .iter()
             .filter(|f| f.altitude_m > 0.0)
             .collect();
-        above.sort_by(|a, b| {
+        above.order_by(|a, b| {
             b.altitude_m
                 .total_cmp(&a.altitude_m)
                 .then(a.key.cmp(&b.key))
@@ -508,7 +509,7 @@ impl WorldStack {
             .iter()
             .filter(|s| s.within.is_none() && s.bottom_m < 0.0)
             .collect();
-        global.sort_by(|a, b| b.top_m.total_cmp(&a.top_m));
+        global.order_by(|a, b| b.top_m.total_cmp(&a.top_m));
         let mut boundary: BTreeMap<i64, (f64, LadderLine)> = BTreeMap::new();
         for (i, s) in global.iter().enumerate() {
             let innermost = i + 1 == global.len();
@@ -563,7 +564,7 @@ impl WorldStack {
         for (_, (at, line)) in boundary {
             below.push((at, at, line));
         }
-        below.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)));
+        below.order_by(|a, b| b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)));
         lines.extend(below.into_iter().map(|(_, _, l)| l));
         lines
     }

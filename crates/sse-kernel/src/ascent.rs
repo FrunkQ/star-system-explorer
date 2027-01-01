@@ -6,7 +6,7 @@
 use crate::err;
 use crate::protocol::Response;
 use crate::survey::{surveyed, From};
-use sse_nav::ascent::{ascend, hazards, spin_along, AirAt, Rocket, Site};
+use sse_nav::ascent::{ascend_from, hazards, spin_along, AirAt, Rocket, Site, Wet};
 use sse_surface::site::{site_over, SiteLimits};
 
 pub(crate) struct Ask<'a> {
@@ -19,6 +19,8 @@ pub(crate) struct Ask<'a> {
     pub heading_deg: f64,
     pub orbit_m: Option<f64>,
     pub pad_height_m: f64,
+    /// It leaves from the liquid there, floating on its own hull (FL2).
+    pub afloat: bool,
     pub works: &'a dyn Fn(f64) -> sse_record::groundlay::Groundworks,
 }
 
@@ -93,8 +95,8 @@ pub(crate) fn plan_ascent(a: Ask) -> Result<serde_json::Value, Response> {
     let ground = site_over(&sv.atlas, a.lat_deg, a.lon_deg, &limits, &|d, h| {
         works.over(d, h)
     });
-    // Over a sea or a lake the pad stands on a platform at its surface.
-    let stands_m = ground.liquid_level_m.unwrap_or(ground.height_m);
+    // Over a sea or a lake the pad stands on a platform at its surface, or on its ice.
+    let stands_m = ground.surface_m;
     let g = sv.envelope.gravity_m_s2;
     let air_fn = air_over(&layers.air, &sv.settings.cover, g);
     // The day the climate reads, its sense with it.
@@ -102,17 +104,53 @@ pub(crate) fn plan_ascent(a: Ask) -> Result<serde_json::Value, Response> {
         let h = c.climate.conditions.rotation_hours;
         spin_along(radius, h * 3600.0, a.lat_deg, a.heading_deg)
     });
+    let liquid = crate::afloat::liquid_here(&sv, &ground);
+    let hull = rocket.hull();
+    let stood = match (a.afloat, &liquid) {
+        (false, _) => None,
+        (true, None) => {
+            return Err(err(
+                "no_liquid",
+                format!(
+                    "there is no open liquid at this place on {} to launch from",
+                    body.label
+                ),
+            ))
+        }
+        (true, Some(q)) => {
+            let s = crate::afloat::stand(&hull, q).map_err(|e| err("cannot_float", e))?;
+            if q.depth_m.is_some_and(|d| d < s.mouth_m) {
+                return Err(err(
+                    "too_shallow",
+                    format!(
+                        "it needs {:.0} m of {} to stand in, and there are {:.0} m here",
+                        s.mouth_m,
+                        q.name,
+                        q.depth_m.unwrap_or(0.0)
+                    ),
+                ));
+            }
+            Some((q, s))
+        }
+    };
+    let pad_height_m = if a.afloat { 0.0 } else { a.pad_height_m };
     let site = Site {
         name: body.label.clone(),
         radius_m: radius,
         gravity_m_s2: g,
-        ground_m: stands_m + a.pad_height_m,
+        ground_m: stands_m + pad_height_m,
         spin_m_s: spin,
         air: &air_fn,
     };
-    let out = ascend(&nav.ascent, &site, &rocket, a.orbit_m).map_err(bad)?;
+    let wet = stood.as_ref().map(|(q, s)| Wet {
+        liquid: q,
+        hull: &hull,
+        mouth_m: s.mouth_m,
+        float: &nav.float,
+    });
+    let out = ascend_from(&nav.ascent, &site, wet.as_ref(), &rocket, a.orbit_m).map_err(bad)?;
     let mut hz = hazards(&nav.ascent, &rocket, &out.outcome);
-    if let Some(l) = &ground.under_liquid {
+    if let (Some(l), None) = (&ground.under_liquid, &stood) {
         hz.push(sse_nav::descent::Hazard {
             kind: "liquid".into(),
             level: "caution".into(),
@@ -140,6 +178,12 @@ pub(crate) fn plan_ascent(a: Ask) -> Result<serde_json::Value, Response> {
         "verdict": out.outcome.result,
         "ascent": out,
     });
+    if let Some((q, s)) = &stood {
+        o["afloat"] = serde_json::json!({
+            "liquid": q, "hull": hull, "rest": s.rest, "mouth_m": s.mouth_m, "ballast_kg": s.ballast_kg,
+            "ballasted": s.hull,
+        });
+    }
     if let Some(t) = at_s {
         o["at_s"] = t.into();
     }

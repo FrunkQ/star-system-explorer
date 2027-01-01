@@ -14,6 +14,11 @@ SOURCES = {
     "photo-orion": "NASA photographs art001e000670 and art001e001713, Artemis I's Orion from its own array camera, https://images.nasa.gov/details/art001e001713 (public domain)",
     "photo-dragon": "NASA photograph ISS063-E-021563, Crew Dragon Endeavour arriving, https://images.nasa.gov/details/iss063e021563 (public domain)",
     "photo-falcon-9": "NASA photograph KSC-20260927-PH-SPX01_0007, a Falcon 9 and its Dragon on the pad, https://images.nasa.gov (public domain)",
+    "photo-cassini": "NASA photograph KSC-97pc732 and JPL's drawings of Cassini, https://images.nasa.gov/details/KSC-97pc732 (public domain)",
+    "photo-juno": "NASA/JPL-Caltech pictures PIA16869 and PIA19639, Juno at Jupiter, https://images.nasa.gov/details/PIA16869 (public domain)",
+    "photo-dawn": "NASA/JPL-Caltech pictures PIA20919, PIA18922 and PIA12027, Dawn at Ceres and its core, https://images.nasa.gov/details/PIA20919 (public domain)",
+    "photo-webb": "NASA/JPL-Caltech picture PIA25790 with Webb in its working shape, and NASA's figures for its mirror and sunshield, https://images.nasa.gov/details/PIA25790 (public domain)",
+    "photo-curiosity": "NASA/JPL-Caltech/MSSS photographs PIA16239 and PIA16027, Curiosity by its own cameras, https://images.nasa.gov/details/PIA16239 (public domain)",
     "photo-voyager": "NASA/JPL photographs PIA21477 and PIA21734, Voyager's proof test model, https://images.nasa.gov/details/PIA21477 (public domain)",
     "photo-iss": "NASA photographs S134-E-010593, -010658 and -010665, the station from Endeavour, https://images.nasa.gov/details/s134e010593 (public domain)",
 }
@@ -336,6 +341,187 @@ def voyager_dish():
     ], None, "photo-voyager: 3.66 m across")
 
 
+def cassini_body():
+    twelve = [[math.sin(2 * math.pi * (k + 0.5) / 12), math.cos(2 * math.pi * (k + 0.5) / 12)] for k in range(12)]
+    # The boom out one side, the three radio antennas another way.
+    return form(4.9, 1.1, [
+        # The tanks in their gold blankets, the engines' skirt below, the electronics' twelve bays above.
+        hull([(0, 0.75), (0.25, 1.0, {"hard": True}), (0.9, 1.0, {"hard": True}), (0.95, 0.8, {"hard": True}), (3.5, 0.8, {"hard": True}), (3.7, 0.95), (4.0, 0.95), (4.9, 0.6)], material="foil-gold", colour="#b98a3a", ends=["film-black", None]),
+        hull([(3.95, 1.0), (4.55, 1.0)], outline=twelve, material="film-black"),
+        # Huygens, a gold saucer face out.
+        hull([(0, 0.5), (0.1, 1.0), (0.25, 1.3), (0.35, 1.35, {"hard": True}), (0.42, 1.3), (0.95, 0.35), (1.0, 0.1)], curved=True, at=[2.3, 0.8, 0], aim=[0, 1, 0], material="foil-gold", colour="#c07a2c"),
+        # The three generators at its foot.
+        hull([(0, 0.21), (1.13, 0.21)], at=[0.5, 0, 1.0], aim=[-0.25, 0, 0.968], material="paint-smooth", colour="#3a3b3d", array=[{"n": 3, "step_deg": 90, "about": [1, 0, 0]}]),
+        # The cameras' pallet.
+        hull([(-0.55, [0.42, 0.28], {"square": 0.9}), (0.55, [0.42, 0.28], {"square": 0.9})], at=[3.3, -1.1, 0.1], material="film-black"),
+        hull([(-0.2, 0.17), (1.0, 0.17)], at=[3.3, -1.45, 0.35], aim=[0, 0, 1], material="paint-smooth", colour="#cfcec6", ends=[None, "dark-opening"], array=[{"n": 2, "step": [0.42, 0, 0]}]),
+        {"family": "lattice", "truss": {"from": [4.2, -0.7, -0.8], "to": [4.2, -5.6, -10.6], "r": 0.12, "sides": 3, "bay_m": 0.45}, "rod_m": 0.009, "material": "truss-metal", "colour": "#c9b26a"},
+        rods([[[3.7, -0.9, -0.2], [5.2, -7.0, 5.2]], [[3.7, -0.9, -0.2], [0.4, -6.4, 6.0]], [[3.7, -0.9, -0.2], [1.6, -9.6, -1.2]]], 0.014, material="truss-metal", colour="#d5d3c8"),
+    ], [{"kind": "rib", "on": 0, "from": 1.1, "to": 3.4, "high_m": 0.02, "wide_m": 0.06, "n": 4}, {"kind": "patches", "on": 1, "at": [4.25, 45], "run_deg": 270, "material": "radiator-white", "n": 4, "step_deg": 90, "list": [{"box": [-0.2, -0.22, 0.4, 0.44], "colour": "#c9cac6"}]}], "photo-cassini: 6.7 m tall, 4 m across its dish")
+
+
+def cassini_dish():
+    return form(1.0, 2.0, [
+        {"family": "dish", "at": [0.16, 0, 0], "r": 2.0, "depth": 0.55, "material": "paint-smooth", "colour": "#ebeae4"},
+        hull([(-0.35, 0.95), (0.1, 1.0), (0.24, 0.9)], material="paint-smooth", colour="#dcdbd4"),
+        # The small mirror at the focus on its struts, and the horn it feeds.
+        hull([(1.35, 0.1), (1.42, 0.36), (1.52, 0.36), (1.66, 0.16)], material="paint-smooth", colour="#e4e3dc"),
+        hull([(0.18, 0.2), (0.6, 0.13)], material="paint-smooth", colour="#c9c8c0", ends=[None, "dark-opening"]),
+        rods([[[0.42, 0, 1.35], [1.45, 0, 0.32]]], 0.03, material="paint-smooth", colour="#dcdbd4", array=[around(3)]),
+    ], None, "photo-cassini: 4 m across")
+
+
+def juno_body():
+    six = [[math.sin(math.pi * k / 3), math.cos(math.pi * k / 3)] for k in range(6)]
+    return form(3.5, 1.75, [
+        hull([(0.5, 1.5), (2.2, 1.5)], outline=six, material="film-black"),
+        # The titanium vault its electronics hide in, and the engine's skirt.
+        hull([(2.2, [0.5, 0.5], {"square": 0.95}), (3.5, [0.5, 0.5], {"square": 0.95})], material="film-creased", colour="#a9a49a"),
+        hull([(0, 0.5), (0.5, 0.9)], material="film-black"),
+        rods([[[1.5, 0, 0.8], [1.5, 0, 1.9], 0.05], [[1.0, 0.4, 1.2], [1.5, 0.5, 1.9]], [[1.0, -0.4, 1.2], [1.5, -0.5, 1.9]]], 0.04, material="truss-metal", colour="#b8b8b4", array=[around(3)]),
+        # The microwave radiometer's flat white panel on one side.
+        hull([(0.55, [0.78, 0.04], {"square": 0.96}), (2.15, [0.78, 0.04], {"square": 0.96})], at=[0, 0, -1.36], material="paint-smooth", colour="#dddcd4"),
+    ], None, "photo-juno: the bus 3.5 m tall and across")
+
+
+def juno_wings():
+    """Three wings a third of a turn apart, faces to the Sun with the dish: four leaves each, the first a little narrower,
+    and one wing's last leaf is the magnetometers' frame. Drawn over the bus, in the same place."""
+    out = {"at": [1.5, 0, 0], "aim": [0, 0, 1], "roll_deg": 90}
+    leaf = lambda a, b, w, n: {"family": "panel", "outline": [[a, -w], [b, -w], [b, w], [a, w]], "thick_m": 0.05, "material": "paint-smooth", "colour": "#7d605b",
+                               "back": {"material": "paint-smooth", "colour": "#7d605b"}, "array": [around(n, 120)], **out}
+    mag = [[[8.15, -1.1, 0], [10.2, -0.5, 0]], [[8.15, 1.1, 0], [10.2, 0.5, 0]], [[8.15, -1.1, 0], [8.15, 1.1, 0]], [[9.2, -0.8, 0], [9.2, 0.8, 0]], [[10.2, -0.5, 0], [11.6, -0.2, 0]],
+           [[10.2, 0.5, 0], [11.6, 0.2, 0]], [[10.2, -0.5, 0], [10.2, 0.5, 0]], [[11.6, -0.3, 0], [11.6, 0.3, 0]]]
+    return form(2.9, 10.3, [
+        leaf(1.75, 3.7, 1.1, 3), leaf(3.78, 5.9, 1.32, 3), leaf(5.98, 8.1, 1.32, 3), leaf(8.18, 10.3, 1.32, 2),
+        # The hinges between the leaves, and the arm each wing stands out on.
+        rods([[[a, y, 0], [b, y, 0]] for a, b in ((1.2, 1.9), (3.6, 3.9), (5.8, 6.1), (8.0, 8.3)) for y in (-0.8, 0.8)], 0.05, material="truss-metal", colour="#b8b8b4", array=[around(3, 120)], **out),
+        rods(mag, 0.07, material="paint-smooth", colour="#c9c7bd", at=[1.5, 0, 0], aim=[0, -0.866025, -0.5], roll_deg=90),
+    ], None, "photo-juno: about 20 m across its three wings")
+
+
+def juno_dish():
+    return form(0.7, 1.25, [
+        {"family": "dish", "at": [0.12, 0, 0], "r": 1.25, "depth": 0.35, "material": "blanket-white", "colour": "#dcd9cf"},
+        hull([(0, 0.55), (0.2, 0.6)], material="film-black"),
+        hull([(0.55, 0.16), (0.7, 0.16)], material="paint-smooth", colour="#dcdbd4"),
+        rods([[[0.3, 0, 0.8], [0.6, 0, 0.14]]], 0.02, material="paint-smooth", colour="#dcdbd4", array=[around(3)]),
+    ], None, "photo-juno: 2.5 m across")
+
+
+def dawn_body():
+    box = {"square": 0.96}
+    ion = {"material": "drive-metal", "colour": "#8c8d8f", "ends": [None, "dark-opening"]}
+    return form(1.77, 0.82, [
+        hull([(0.12, [0.635, 0.82], box), (1.77, [0.635, 0.82], box)], material="film-black"),
+        # The ring it rode its rocket on.
+        hull([(-0.12, 0.52), (0.12, 0.52)], material="foil-gold", colour="#a8894e", ends=["film-black", None]),
+        # Three ion engines: one down the middle, one tilted out from the foot of either broad face.
+        hull([(-0.42, 0.13), (-0.1, 0.2), (0.0, 0.2)], at=[-0.28, 0, 0], aim=[-1, 0, 0], **ion),
+        hull([(-0.42, 0.13), (-0.1, 0.2), (0.0, 0.2)], at=[-0.12, 0, 0.98], aim=[-0.8, 0, 0.6], mirror="z", **ion),
+        # The big dish on one broad face, and the cameras and spectrometer on the end away from the engines.
+        {"family": "dish", "at": [0.98, 0, 0.9], "aim": [0, 0, 1], "r": 0.76, "depth": 0.22, "material": "paint-smooth", "colour": "#e6e5de"},
+        rods([[[0.98, 0.45, 1.05], [0.98, 0, 1.45]], [[0.75, -0.39, 1.05], [0.98, 0, 1.45]], [[1.2, -0.39, 1.05], [0.98, 0, 1.45]]], 0.014, material="paint-smooth", colour="#dcdbd4"),
+        hull([(0, 0.11), (0.5, 0.11)], at=[1.72, 0.3, 0.35], material="film-creased", ends=[None, "dark-opening"], array=[{"n": 2, "step": [0, -0.34, 0]}]),
+        hull([(0, [0.2, 0.16], box), (0.42, [0.2, 0.16], box)], at=[1.75, 0.1, -0.35], material="foil-gold", colour="#b98a3a"),
+    ], None, "photo-dawn: 1.64 by 1.27 by 1.77 m, its dish 1.52 m")
+
+
+def dawn_wings():
+    return form(1.77, 9.85, [
+        {"family": "panel", "outline": [[-1.13, 1.62], [1.13, 1.62], [1.13, 3.2], [-1.13, 3.2]], "thick_m": 0.03, "at": [1.0, 0, 0], "mirror": "y", "array": [{"n": 5, "step": [0, 1.65, 0]}],
+         "material": "solar-cells", "colour": "#1f2230", "back": {"material": "paint-smooth", "colour": "#c9c5b8"}},
+        rods([[[1.0, 0.6, 0], [1.0, 1.7, 0], 0.05], [[0.35, 1.62, 0], [1.65, 1.62, 0], 0.03]], 0.04, material="truss-metal", colour="#b8b8b4", mirror="y"),
+        rods([[[x, 3.1, 0], [x, 3.4, 0]] for x in (0.3, 1.7)], 0.03, material="truss-metal", colour="#b8b8b4", mirror="y", array=[{"n": 4, "step": [0, 1.65, 0]}]),
+        rods([[[0.2, 0.25, 0.75], [0.12, 0.12, 1.0]], [[0.2, -0.25, 0.75], [0.12, -0.12, 1.0]]], 0.03, material="truss-metal", colour="#b06a3c", mirror="z"),
+        hull([(0.3, [0.5, 0.02], {"square": 0.96}), (1.65, [0.5, 0.02], {"square": 0.96})], at=[0, 0, -0.84], material="radiator-white"),
+    ], None, "photo-dawn: 19.7 m across its wings")
+
+
+# Webb as it works: the shield lies level and the mirror stands on its cold side, looking level too. x is where it looks.
+WEBB_UP = 4.6
+
+
+def webb_mirror():
+    # Eighteen six-sided mirrors, 1.32 m from flat to flat, round the gap in the middle: three rings of six.
+    s, about = 1.33, {"about": [1, 0, 0], "through": [0, 0, WEBB_UP]}
+    six = [[math.sin(math.radians(60 * k + 30)), math.cos(math.radians(60 * k + 30))] for k in range(6)]
+    ring = lambda y, z: hull([(0, 0.7), (0.05, 0.755, {"hard": True}), (0.09, 0.755)], outline=six, at=[round(0.0125 * (y * y + z * z), 3), round(y, 3), round(WEBB_UP + z, 3)], material="paint-smooth", colour="#e0a52e", array=[around(6, **about)])
+    return form(3.0, 3.3, [
+        ring(0, s), ring(0, 2 * s), ring(s * 0.866025, s * 1.5),
+        # The frame behind the mirrors with the instruments' box, on its short tower.
+        hull([(-0.35, 2.6), (-0.05, 2.9)], outline=six, at=[0, 0, WEBB_UP], material="film-black"),
+        hull([(-2.4, [1.0, 1.1], {"square": 0.96}), (-0.4, [1.15, 1.25], {"square": 0.96})], at=[0, 0, WEBB_UP - 0.2], material="film-black"),
+        hull([(-1.2, 0.55), (2.6, 0.55)], at=[-0.9, 0, 0.1], aim=[0, 0, 1], material="film-black"),
+        # The small mirror out in front on its three long legs.
+        rods([[[0.1, 0, WEBB_UP + 3.2], [7.2, 0, WEBB_UP + 0.1]], [[0.1, 2.7, WEBB_UP - 1.7], [7.2, 0.1, WEBB_UP - 0.08]], [[0.1, -2.7, WEBB_UP - 1.7], [7.2, -0.1, WEBB_UP - 0.08]]], 0.055, material="paint-smooth", colour="#8a8b90"),
+        hull([(0, 0.37), (0.12, 0.37), (0.3, 0.2)], at=[7.12, 0, WEBB_UP], material="film-black", ends=["chrome", None]),
+    ], None, "photo-webb: 6.5 m across, its small mirror 7.2 m out")
+
+
+def webb_shield():
+    # The kite, five skins a hand apart, each a little smaller than the one below; the pallets that hold it, and the trim flap.
+    kite = [[10.6, 1.6], [10.6, -1.6], [2.2, -7.08], [-3.4, -7.08], [-10.6, -1.4], [-10.6, 1.4], [-3.4, 7.08], [2.2, 7.08]]
+    skin = lambda i: {"family": "panel", "outline": [[round(x * (1 - 0.018 * i), 3), round(y * (1 - 0.025 * i), 3)] for x, y in kite], "thick_m": 0.02, "at": [0, 0, round(-0.75 + 0.2 * i, 3)], "material": "paint-smooth", "colour": "#c9c2d6" if i else "#c9a9bd"}
+    return form(3.0, 11.0, [
+        *[skin(i) for i in range(5)],
+        rods([[[x, y, -0.95], [(8.3 if x > 0 else 8.95) * x, y, -0.95]] for x in (1.2, -1.2) for y in (0.9, -0.9)], 0.09, material="truss-metal", colour="#8b8b88"),
+        {"family": "panel", "outline": [[-12.4, -1.1], [-10.6, -1.3], [-10.6, 1.3], [-12.4, 1.1]], "thick_m": 0.03, "at": [0, 0, -0.95], "material": "film-silver"},
+    ], None, "photo-webb: the shield 21.2 by 14.2 m")
+
+
+def webb_bus():
+    # The warm side: the bus, its cells leaning back and its dish to Earth; and the light's way in at the mirror's middle.
+    return form(3.0, 3.3, [
+        hull([(-1.4, [1.4, 0.55], {"square": 0.96}), (1.4, [1.4, 0.55], {"square": 0.96})], at=[0, 0, -1.6], material="film-silver", colour="#c9b9c4"),
+        {"family": "panel", "outline": [[0.1, -0.65], [1.25, -0.65], [1.25, 0.65], [0.1, 0.65]], "thick_m": 0.03, "at": [1.3, 0, -2.0], "aim": [0.94, 0, -0.34], "material": "solar-cells", "colour": "#232a4a", "array": [{"n": 5, "step": [1.128, 0, -0.408]}]},
+        rods([[[-0.6, 0, -2.1], [-0.6, 0, -2.6]]], 0.05, material="truss-metal", colour="#8b8b88"),
+        {"family": "dish", "at": [-0.6, 0, -2.6], "aim": [0, 0, -1], "r": 0.3, "depth": 0.1, "material": "paint-smooth", "colour": "#e6e5de"},
+        hull([(0, 0.45), (1.6, 0.26)], at=[0, 0, WEBB_UP], material="film-black", ends=[None, "dark-opening"]),
+    ], None, "photo-webb")
+
+
+def rover_body():
+    box = {"square": 0.96}
+    white = {"material": "paint-smooth", "colour": "#e6e5df"}
+    return form(2.2, 0.6, [
+        # The warm box: white deck, a wider lid over it.
+        hull([(0.35, [0.5, 0.2], box), (2.15, [0.5, 0.2], box)], **white),
+        hull([(0.3, [0.62, 0.035], box), (2.2, [0.62, 0.035], box)], at=[0, 0, 0.22], material="paint-smooth", colour="#f0efea"),
+        # The generator, tilted up behind, between its two white heat plates.
+        hull([(0, 0.2), (0.62, 0.2)], at=[0.3, 0, 0.12], aim=[-0.9, 0, 0.436], material="paint-smooth", colour="#8b8d8e"),
+        hull([(-0.72, [0.02, 0.27], box), (0.0, [0.02, 0.27], box)], at=[0.36, 0.34, 0.14], aim=[0.9, 0, -0.436], mirror="y", **white),
+        # The mast at the front right corner, its head's two boxes and the big round eye.
+        rods([[[1.95, -0.42, 0.24], [1.95, -0.42, 1.02], 0.05], [[1.95, -0.42, 0.3], [1.75, -0.42, 0.24], 0.04], [[2.2, 0.15, -0.02], [2.62, 0.55, 0.18], 0.065], [[2.62, 0.55, 0.18], [2.72, -0.35, 0.1], 0.055], [[1.0, 0.42, 0.24], [1.0, 0.42, 0.62], 0.03], [[0.7, -0.45, 0.24], [0.7, -0.45, 0.7], 0.035]], 0.05, material="paint-smooth", colour="#b9bab8"),
+        hull([(-0.13, [0.24, 0.12], box), (0.16, [0.24, 0.12], box)], at=[1.95, -0.42, 1.16], **white),
+        # The arm's turret of tools, folded before the nose.
+        hull([(-0.17, 0.15), (0.17, 0.15)], at=[2.74, -0.42, 0.08], aim=[0, 1, 0], material="paint-smooth", colour="#77797a"),
+        # The dish to Earth, a flat six-sided plate on its post.
+        hull([(0, 0.17), (0.05, 0.17)], sides=6, at=[1.0, 0.42, 0.64], aim=[0.3, 0.2, 0.93], material="paint-smooth", colour="#d8d7cf"),
+    ], [
+        {"kind": "band", "on": 0, "from": 0.35, "to": 2.15, "clock": [100, 260], "material": "paint-smooth", "colour": "#5a5b5c"}], "photo-curiosity: 3 m long, 2.1 m to the top of its mast")
+
+
+def rover_wheels():
+    # Drawn over the body, in the same place: x to the rover's nose, z up. The belly rides 60 cm off the ground.
+    y, z = 1.12, -0.62
+    legs = [
+        # The rocker to the front wheel and to the pivot of the bogie behind, the bogie to the other two.
+        [[1.35, 0.56, 0.02], [2.45, 0.92, -0.12], 0.05], [[2.45, 0.92, -0.12], [2.45, 0.95, z], 0.045],
+        [[1.35, 0.56, 0.02], [0.72, 0.92, -0.2], 0.05],
+        [[0.72, 0.92, -0.2], [1.22, 0.95, z + 0.12], 0.045], [[1.22, 0.95, z + 0.12], [1.22, 0.95, z], 0.045],
+        [[0.72, 0.92, -0.2], [0.0, 0.92, -0.22], 0.045], [[0.0, 0.92, -0.22], [0.0, 0.95, z], 0.045],
+    ]
+    return form(2.2, 1.3, [
+        hull([(-0.2, 0.235), (-0.18, 0.25, {"hard": True}), (0.18, 0.25, {"hard": True}), (0.2, 0.235)], at=[0.0, y, z], aim=[0, 1, 0], material="paint-aluminium", colour="#8a8c8e", mirror="y", ends=["dark-opening", "dark-opening"], array=[{"n": 3, "step": [1.225, 0, 0]}]),
+        hull([(-0.22, 0.07), (0.22, 0.07)], at=[0.0, y, z], aim=[0, 1, 0], material="paint-smooth", colour="#c9c9c4", mirror="y", array=[{"n": 3, "step": [1.225, 0, 0]}]),
+        rods(legs, 0.045, material="paint-smooth", colour="#2e2f31", mirror="y"),
+        # The mast's big laser eye, and the two cameras under it.
+        hull([(0, 0.085), (0.05, 0.085)], at=[2.1, -0.36, 1.19], material="paint-smooth", colour="#c9c9c4", ends=[None, "dark-opening"]),
+        hull([(0, 0.035), (0.05, 0.035)], at=[2.1, -0.6, 1.12], material="film-black", array=[{"n": 2, "step": [0, 0.1, 0]}]),
+    ], [{"kind": "rib", "on": 0, "from": -0.18, "to": 0.18, "high_m": 0.012, "wide_m": 0.012, "along": True, "n": 24}], "photo-curiosity: wheels 50 cm across, 40 cm wide")
+
+
 def hubble():
     R = 2.13
     return form(13.2, R, [
@@ -388,7 +574,8 @@ FORMS = {
     "cap-dragon2": crew_dragon, "sc-engine-superdraco": superdraco, "trunk-dragon2": dragon_trunk, "cap-orion": orion_capsule, "esm-orion": orion_service,
     **{f"lv-stage-falcon-9-st-1-1d{v}": falcon_first(L) for v, L in (("", 42), ("-4", 43.5), ("-5", 43.5), ("-ft", 43.5))},
     **{f"lv-stage-falcon-9-st-2{v}": falcon_second(L) for v, L in (("-1d", 12.6), ("-1d-4", 12.6), ("-1d-5", 12.6))},
-    "voyager-bus": voyager_bus, "voyager-dish": voyager_dish, "hubble-body": hubble,
+    "juno-body": juno_body, "juno-wings": juno_wings, "juno-dish": juno_dish, "dawn-body": dawn_body, "dawn-wings": dawn_wings, "webb-mirror": webb_mirror, "webb-shield": webb_shield, "webb-bus": webb_bus,
+    "cassini-body": cassini_body, "cassini-dish": cassini_dish, "rover-msl-body": rover_body, "rover-msl-wheels": rover_wheels, "voyager-bus": voyager_bus, "voyager-dish": voyager_dish, "hubble-body": hubble,
     **{f"iss-{k}": us_module(L, R) for k, L, R in (("unity", 5.47, 2.285), ("destiny", 8.53, 2.135), ("quest", 5.5, 2.0), ("harmony", 7.2, 2.2), ("columbus", 6.9, 2.25), ("elm-ps", 4.2, 2.2), ("jem-pm", 11.2, 2.2), ("tranquility", 6.7, 2.24), ("leonardo", 6.4, 2.285))},
     "iss-zarya": russian_module([(0, 0.7), (0.5, 1.45), (0.9, 1.45), (3.4, 2.05), (9.4, 2.05), (10.2, 1.45), (11.6, 1.1), (12.6, 0.7)]),
     "iss-nauka": russian_module([(0, 1.3), (0.5, 2.0), (6.4, 2.125), (7.6, 1.5), (11.2, 1.45), (12.4, 1.1), (13.12, 0.7)]),

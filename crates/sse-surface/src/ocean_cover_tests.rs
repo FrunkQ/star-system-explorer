@@ -64,6 +64,24 @@ fn a_place_off_the_cold_coast_is_colder_than_across_its_basin() {
     );
 }
 
+/// EV2: easterlies along the equator blow a wide sea's warm water to its west and draw cold water up at its east. Real
+/// seas, year means of ERA5 from 1990 to 2019 between 8 S and 2 N: 170 E is 4.6 K warmer than 90 W, and 30 W is 0.8 K
+/// warmer than 0 E. Here 1.4 and 0.3 K. Without the wind's drift the Pacific's cold end is not there at all.
+#[test]
+fn the_easterlies_pile_warm_water_in_the_west() {
+    let mean = |lo: f64| {
+        (-4..=1)
+            .map(|k| anomaly(2.0 * f64::from(k), lo))
+            .sum::<f64>()
+            / 6.0
+    };
+    let (west, east) = (mean(170.0), mean(-90.0));
+    let (brazil, guinea) = (mean(-30.0), mean(0.0));
+    eprintln!("Pacific {west:.2} {east:.2}, Atlantic {brazil:.2} {guinea:.2}");
+    assert!(west > east + 1.0, "{west:.2} {east:.2}");
+    assert!(brazil > guinea, "{brazil:.2} {guinea:.2}");
+}
+
 /// In late winter the ice edge is not a circle of latitude: the first ice
 /// north along each meridian lies across many degrees, and the sea just
 /// below its freezing point is broken floes and open leads together, the
@@ -312,10 +330,18 @@ fn seasons_swing_as_measured_inland_and_on_coasts() {
     // temperature to a latitude, no cold air pooled on the ground: fudges SE1-one-sea-per-band, SE1-no-cold-pool).
     let [january, july] = [north[0], north[1]].map(|e| m::sqrt(e / north[2]));
     eprintln!("inland from 60 N, January off by {january:.1} K, July {july:.1} K");
-    assert!(january < 19.0 && july < 5.0, "{january} {july}");
+    // July's limit was 5.0 until the winds slowed (EV2; Alex, 30 Dec 2026: "Yes, allow 5.3 for now"); January came down from
+    // 18.7 to 16.8 with it, and its own limit with it.
+    assert!(january < 17.5 && july < 5.3, "{january} {july}");
     // The American middle west, where the wind dies between two belts.
-    for name in ["OklahomaCity", "Nashville", "Dallas", "Omaha"] {
-        assert!(kept[name].abs() < 5.0, "{name} {}", kept[name]);
+    // Omaha's limit was 5.0 until the winds slowed (EV2; Alex, 30 Dec 2026: "Yes, allow 5.6 for now").
+    for (name, limit) in [
+        ("OklahomaCity", 5.0),
+        ("Nashville", 5.0),
+        ("Dallas", 5.0),
+        ("Omaha", 5.6),
+    ] {
+        assert!(kept[name].abs() < limit, "{name} {}", kept[name]);
     }
 }
 

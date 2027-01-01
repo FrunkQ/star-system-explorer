@@ -6,6 +6,7 @@
 use crate::protocol::Response;
 use crate::{err, nav};
 use serde_json::{json, Map, Value as J};
+use sse_core::order::Order as _;
 use sse_nav::build::{self, Alloy, ShipParts};
 use sse_nav::sums::{self, Leg, StoredPart, Stores, SumsIn};
 use std::collections::BTreeMap;
@@ -415,7 +416,7 @@ impl crate::Kernel {
                     )
                 });
         };
-        let v: J = serde_json::from_str(&r.design)
+        let v: J = sse_core::json::value(&r.design)
             .map_err(|e| err("bad_value", format!("design {id:?}: {e}")))?;
         sse_nav::design::Design::read(&v).map_err(|m| err("bad_value", m))
     }
@@ -482,7 +483,7 @@ fn sensors_of(
         .map(|b| b.id.as_str())
         .chain(vb.fields.values().map(String::as_str))
         .collect();
-    seen.sort_by_key(|b| order.iter().position(|o| o == b).unwrap_or(usize::MAX));
+    seen.order_by_key(|b| order.iter().position(|o| o == b).unwrap_or(usize::MAX));
     (out, seen)
 }
 
@@ -726,7 +727,7 @@ impl crate::Kernel {
     /// What a world's own record says of its open ground (BM1): the climate's
     /// conditions and the field stage's dose. A deep envelope has no ground
     /// to say anything of but its sunlight.
-    fn open_ground(
+    pub(crate) fn open_ground(
         &mut self,
         world: &str,
         latitude_deg: f64,
@@ -788,7 +789,7 @@ impl crate::Kernel {
 /// A world's open ground as [`crate::Kernel::base_sums`] fills in what was not
 /// said of the spot.
 #[derive(Default)]
-struct OpenGround {
+pub(crate) struct OpenGround {
     pressure_pa: Option<f64>,
     temperature_k: Option<f64>,
     dose_sv_s: Option<f64>,

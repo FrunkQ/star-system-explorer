@@ -47,6 +47,10 @@ pub struct SiteReport {
     /// level for a lake.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub liquid_level_m: Option<f64>,
+    /// How high what a craft meets stands from the datum, m: the top of the sea or of its ice, a lake's level, else the
+    /// ground (`height_m`, which under a sea is its floor). The kernel's own; not in the answer.
+    #[serde(skip)]
+    pub surface_m: f64,
     pub ok: bool,
     pub why: Vec<String>,
 }
@@ -134,17 +138,28 @@ pub fn site_over(
     // below the sea's level on dry land stays dry.
     let here = from_lat_lon(lat_deg, lon_deg);
     let own = heights.borrow_mut().at(here);
+    // Only a world with a sea has one over its low ground: elsewhere the datum
+    // is a mark to measure from (Titan's lakes stand at levels of their own).
     let sea = a.sea_stands_m(here, a.octaves_at(level));
-    let liquid_level = if own < sea {
+    let liquid_level = if a.has_sea() && own < sea {
         Some(sea)
     } else {
         a.lake_over(here, own)
     }
     .filter(|level| h0 < *level);
+    // A lake that is a landform (Titan's seas) stands at its own level.
+    let basin = a.basin_liquid(here, own).filter(|(_, level)| h0 < *level);
+    // A sea frozen over has no liquid to name, and is still what a craft comes down on.
+    let surface_m = if let Some((_, level)) = basin {
+        level
+    } else {
+        liquid_level.unwrap_or(h0)
+    };
     let liquid = liquid_level.and_then(|level| {
         let name = a.layers()?.climate.liquid.clone()?;
         Some((name, level))
     });
+    let liquid = basin.map(|(n, level)| (n.to_string(), level)).or(liquid);
     let mut why = vec![format!(
         "read at atlas level {level} ({:.0} m samples) across {:.0} m",
         spacing, lim.site_radius_m
@@ -187,6 +202,7 @@ pub fn site_over(
         relief_m: hi - lo,
         liquid_level_m: liquid.as_ref().map(|l| l.1),
         under_liquid: liquid.map(|l| l.0),
+        surface_m,
         ok,
         why,
     }

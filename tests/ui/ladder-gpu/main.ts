@@ -1,20 +1,22 @@
 // The detail ladder's GPU node against its processor twin (VP6): each noise kind drawn into a float target and read
 // back, then compared pixel by pixel with ladderAt. Built and run by tests/ui/ladder-gpu.e2e.mjs.
 import { FloatType, Mesh, NearestFilter, OrthographicCamera, PlaneGeometry, RGBAFormat, RenderTarget, Scene } from "three";
-import { MeshBasicNodeMaterial, WebGPURenderer } from "three/webgpu";
+import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, WebGPURenderer } from "three/webgpu";
 import { float, uv, vec3, vec4 } from "three/tsl";
 import { ladderNode } from "../../../packages/renderer/src/ladder-node.ts";
 import { ladderAt, ladderLayer, resolveLayer, rungs, type NoiseKind, type ResolvedLayer } from "../../../packages/renderer/src/ladder.ts";
 
 import { composeFaces, composePatch, faceDirection, reliefNormal, sampleFaces, samplePatch, texelAngle, tilesNear } from "../../../packages/renderer/src/texture-ladder.ts";
 import { createTextureBaker, facesToDraw, stackNodes } from "../../../packages/renderer/src/texture-ladder-gpu.ts";
+import { dropLayer, layFaces } from "../../../packages/renderer/src/lay-faces-gpu.ts";
 import { cubeTexture, floor, normalize, sRGBTransferEOTF, uniform } from "three/tsl";
 import { DirectionalLight, PerspectiveCamera, SphereGeometry, Vector3 } from "three";
 import { ringLookNode } from "../../../packages/renderer/src/ring-look-gpu.ts";
+import { makeShade } from "../../../packages/renderer/src/gpu-shade.ts";
 import { ringLook } from "../../../packages/renderer/src/rings.ts";
 import type { SurfaceTile } from "../../../packages/ui-contract/src/index.ts";
 
-type Out = { ring?: { levels: number; brightest: number }; backend?: string; rungs?: number; results?: Record<string, { maxErr: number; maxVal: number }>; bake?: { colourErr: number; normalErr: number; tiltMax: number; lit: number; dark: number }; part?: { partErr: number; moved: number; kept: boolean; drawn: unknown }; kept?: { remade: number; both: boolean; after: boolean }; patch?: { colourErr: number; weightErr: number; normalErr: number; tiltMax: number; texels: number }; error?: string };
+type Out = { veil?: { clear: number; half: number; want: number }; ring?: { levels: number; brightest: number }; backend?: string; rungs?: number; results?: Record<string, { maxErr: number; maxVal: number }>; bake?: { colourErr: number; normalErr: number; tiltMax: number; lit: number; dark: number; longest: number }; part?: { partErr: number; moved: number; kept: boolean; drawn: unknown }; kept?: { remade: number; both: boolean; after: boolean }; patch?: { colourErr: number; weightErr: number; normalErr: number; tiltMax: number; texels: number; rim: { colourErr: number; between: number } }; error?: string };
 
 /** Made-up deep tiles (level 6, 64 samples) round a point: rolling hills a few hundred metres high. */
 function deepTiles(toward: [number, number, number]): SurfaceTile[] {
@@ -62,10 +64,17 @@ const normalize3 = (v: [number, number, number]): [number, number, number] => {
 };
 
 (async () => {
-  const out: Out = {};
+  const out: Out & { lay?: Record<string, number> } = {};
   try {
     const r = new WebGPURenderer({ canvas: document.getElementById("c") as HTMLCanvasElement, forceWebGL: location.search.includes("gl") });
     await r.init();
+    // The longest shader given to WebGL while tiles are laid: Direct3D takes seconds over a long one, and holds every page still meanwhile.
+    let longest = 0;
+    const gl = (r.backend as unknown as { gl?: WebGL2RenderingContext }).gl;
+    if (gl) {
+      const give = gl.shaderSource.bind(gl);
+      gl.shaderSource = (sh, source) => (longest = Math.max(longest, source.length), give(sh, source));
+    }
     out.backend = (r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl2";
     const W = 64;
     const X = 2e7;
@@ -149,13 +158,39 @@ const normalize3 = (v: [number, number, number]): [number, number, number] => {
       }
       look.dispose();
     }
+    // A world's haze layer gives back its own share of the star's light and nothing more: none at all where it is clear.
+    {
+      const shade = makeShade();
+      const toStar = [0.6, 0, 0.8] as const;
+      shade.set({ rel: [0, 0, 0], radius: 1, toStar: [...toStar] });
+      const light = new DirectionalLight(0xffffff, 3);
+      light.position.set(...toStar);
+      const cam = new OrthographicCamera(-0.1, 0.1, 0.1, -0.1, 0.1, 5);
+      cam.position.z = 3;
+      const rt = new RenderTarget(9, 9, { type: FloatType, format: RGBAFormat, minFilter: NearestFilter, magFilter: NearestFilter });
+      const middle = async (share: number) => {
+        const m = new MeshStandardNodeMaterial({ roughness: 1, metalness: 0 });
+        m.colorNode = vec4(share, share, share, 1);
+        shade.veil(m);
+        const scene = new Scene();
+        scene.add(new Mesh(new SphereGeometry(1, 128, 96), m), light);
+        r.setRenderTarget(rt);
+        await r.renderAsync(scene, cam);
+        return ((await r.readRenderTargetPixelsAsync(rt, 4, 4, 1, 1)) as Float32Array)[0]!;
+      };
+      out.veil = { clear: await middle(0), half: await middle(0.5), want: (0.5 * 3 * toStar[2]) / Math.PI };
+    }
     // VP3: bake the made-up world's faces, read the cubes back along a grid of directions, compare with the processor.
     {
       const comp = composeFaces(fakeTiles());
       const size = 128;
       const R = 6.4e6;
       const baker = createTextureBaker(r);
+      const before = longest;
+      longest = 0;
       const b = baker.get("test", comp, size, R);
+      const baked = longest;
+      longest = Math.max(before, baked);
       const H = 32;
       const dirs: [number, number, number][] = [];
       for (let j = 0; j < H; j++) for (let i = 0; i < 2 * H; i++) {
@@ -222,7 +257,7 @@ const normalize3 = (v: [number, number, number]): [number, number, number] => {
           else dark++;
         }
       }
-      out.bake = { colourErr, normalErr, tiltMax, lit, dark };
+      out.bake = { colourErr, normalErr, tiltMax, lit, dark, longest: baked };
       // Finer ground on one face, then on another at the same fineness: the first changes the atlas (all drawn again),
       // the second only that face and its neighbours' rims. Either way the world keeps its two cubes, and they hold
       // what a bake from nothing holds: every direction near and far from the seams, sharp and in a small copy.
@@ -279,6 +314,44 @@ const normalize3 = (v: [number, number, number]): [number, number, number] => {
         out.part = { partErr, moved, kept: part.colour === kept[0] && part.normal === kept[1], drawn: facesToDraw({ faces: [1, 2, 3, 4, 5, 6], radius_m: R }, { faces: [9, 2, 3, 4, 5, 6], radius_m: R }) };
         other.dispose();
       }
+      // DL12: tiles of three levels laid into the atlas, every kind of edge among them, against `lay` texel by texel.
+      // A rough edge's winner can turn on the last figure, so a few texels there may take the other side of it.
+      {
+        const kinds = (face: number, level: number, x: number, y: number, s = 32): SurfaceTile => {
+          const t = { ...fakeTiles()[face]!, key: { face, level, x, y }, samples: s, hash: `k${face}${level}${x}${y}` };
+          const k = Array.from({ length: s * s }, (_, q) => Math.floor(((q % s) * 7 + Math.floor(q / s) * 5 + level * 3) / 23) + ((q * 31) % 11 === 0 ? 1 : 0));
+          return { ...t, elevation_dm: k.map((q, o) => (q % 9) * 9000 - 30000 + (o % 13) * 700), cover: k.map((q) => (q % 3 ? 0 : 1 + ((q / 3) % 4))), material: k.map((q) => q % 5), albedo: k.map((q) => 200 + (q % 7) * 80) };
+        };
+        const tiles = [0, 1, 2, 3, 4].map((f) => kinds(f, 0, 0, 0)).concat([kinds(0, 1, 1, 0), kinds(0, 2, 0, 3), kinds(2, 1, 0, 1), kinds(3, 1, 0, 0), kinds(5, 1, 1, 1)]);
+        const c = composeFaces(tiles);
+        // One face with no tiles of its own, only a picture, as a worn world's.
+        c.faces[4] = { n: c.faces[4]!.n, rgba: c.faces[4]!.rgba, height_m: c.faces[4]!.height_m, wet: c.faces[4]!.wet, level: 0 };
+        const before = longest;
+        longest = 0;
+        // Its materials made anew, so their shaders are given again and can be measured.
+        dropLayer(r);
+        const a = layFaces(r, c);
+        const laid = longest;
+        longest = Math.max(before, laid);
+        const read = async (rt: RenderTarget) => (await r.readRenderTargetPixelsAsync(rt, 0, 0, 3 * a.m, 2 * a.m)) as Uint8Array;
+        const [rgb, high] = [await read(a.colour), await read(a.height)];
+        const got = { texels: 0, edges: 0, colour: 0, off: 0, wet: 0, height_m: 0, span_m: a.span };
+        c.faces.forEach((f, face) => {
+          for (let y = 0; y < f!.n; y++) for (let x = 0; x < f!.n; x++) {
+            const row = Math.floor(face / 3) * a.m + y;
+            const o = ((flip ? row : 2 * a.m - 1 - row) * 3 * a.m + (face % 3) * a.m + x) * 4;
+            const k = y * f!.n + x;
+            const d = Math.max(...[0, 1, 2].map((ch) => Math.abs(rgb[o + ch]! - f!.rgba[k * 4 + ch]!)));
+            got.texels++;
+            if (d > 1) got.edges++;
+            else ((got.colour = Math.max(got.colour, d)), (got.off += d));
+            if (rgb[o + 3] !== f!.rgba[k * 4 + 3]) got.wet++;
+            got.height_m = Math.max(got.height_m, Math.abs(((high[o]! * 65536 + high[o + 1]! * 256 + high[o + 2]!) / (2 ** 24 - 1)) * a.span + a.low - f!.height_m[k]!));
+          }
+        });
+        a.dispose();
+        out.lay = { ...got, longest: laid };
+      }
       baker.dispose();
 
       // DN1: the stack's read on the GPU against samplePatch, at texel centres inside its eased edge (one level laid in
@@ -334,7 +407,22 @@ const normalize3 = (v: [number, number, number]): [number, number, number] => {
         pTilt = Math.max(pTilt, Math.acos(Math.min(1, cpu.normal[0] * d[0] + cpu.normal[1] * d[1] + cpu.normal[2] * d[2])));
         texels++;
       }
-      out.patch = { colourErr: pColour, weightErr: pWeight, normalErr: pNormal, tiltMax: pTilt, texels };
+      // Where the ground read ends, between a texel read and one not: the colour stays the ground's own (a black line
+      // ran round it, 30 Dec 2026). One even grey over the left part, nothing over the rest.
+      const half = { ...p, rgba: new Uint8Array(p.n * p.n * 4) };
+      for (let y = 0; y < p.n; y++) for (let x = 0; x < p.n * 0.55; x++) half.rgba.set([200, 200, 200, 255], (y * p.n + x) * 4);
+      const across = stackNodes(normalize(uC.add(uE.mul(uv().x.mul(8).sub(4).add(p.n * 0.05).mul(stepP))).add(uN.mul(uv().y.sub(0.5).mul(p.half)))), { screenFade: false });
+      across.set({ levels: [null, null, half, null, null, null], signature: "rim" });
+      const rc = await readG(vec4(across.colour, 1));
+      const rw = await readG(vec4(across.weight, 0, 0, 1));
+      const rim = { colourErr: 0, between: 0 };
+      for (let o = 0; o < G * G * 4; o += 4) {
+        if (rw[o]! < 0.02) continue;
+        rim.colourErr = Math.max(rim.colourErr, Math.abs(rc[o]! - 200 / 255));
+        if (rw[o]! < 0.98) rim.between++;
+      }
+      across.dispose();
+      out.patch = { rim, colourErr: pColour, weightErr: pWeight, normalErr: pNormal, tiltMax: pTilt, texels };
       nodes.dispose();
     }
   } catch (e) {

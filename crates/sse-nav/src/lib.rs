@@ -32,8 +32,11 @@ pub mod entry;
 pub mod fleet;
 pub mod flightlog;
 pub mod flightplan;
+pub mod float;
 pub mod forms;
 pub mod ftl;
+pub mod ground;
+pub mod hang;
 pub mod hazards;
 pub mod hop;
 pub mod insystem;
@@ -54,10 +57,12 @@ pub mod star_burns;
 pub mod states;
 pub mod station;
 pub mod sums;
+pub mod tow;
 pub mod voyage;
 
 use kepler::{Elements, V3};
 use serde::{Deserialize, Serialize};
+use sse_core::order::Order as _;
 use sse_core::quantity::consts::{AU, G, L_SUN, R_SUN};
 use std::collections::BTreeMap;
 
@@ -100,6 +105,8 @@ pub struct NavSettings {
     pub ascent: ascent::AscentPack,
     /// What a jet and feet do to open ground (LB1).
     pub blast: blast::BlastPack,
+    /// How a hull floats, in any liquid (FL1).
+    pub float: float::FloatPack,
     /// A landed craft's hop to another place on its world (HP1).
     pub hop: hop::HopPack,
     /// A ship at a world: aerocapture, entry, landing and take-off.
@@ -1011,7 +1018,7 @@ fn order(mut c: Vec<Course>, p: Prefer) -> Vec<Course> {
             Prefer::Balanced => x.days * x.dv_m_s,
         }
     };
-    c.sort_by(|a, b| {
+    c.order_by(|a, b| {
         let fa = a.difficulty.label == "impossible";
         let fb = b.difficulty.label == "impossible";
         fa.cmp(&fb)
@@ -1036,7 +1043,11 @@ mod fleet_tests;
 #[cfg(test)]
 mod flightlog_tests;
 #[cfg(test)]
+mod float_tests;
+#[cfg(test)]
 mod ftl_tests;
+#[cfg(test)]
+mod hang_tests;
 #[cfg(test)]
 mod hop_tests;
 #[cfg(test)]

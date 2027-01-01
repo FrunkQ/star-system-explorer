@@ -285,7 +285,7 @@ fn chain(
     let e = envelope(s, body);
     let rotation = day_hours(&e, body, opts.rotation_hours);
     let oceans = body.oceans > 0.0;
-    let air = Air::guess(&s.cover, &e, body.pressure_bar, oceans);
+    let air = Air::of(s, &e, body, opts.gases.as_ref());
     let aerostat = aerostat_band(&s.cover, &e, &air, opts.wind_m_s);
     let regime_in = |f, c| RegimeInputs {
         rotation_hours: rotation,
@@ -331,19 +331,17 @@ fn chain(
         &e,
         seed,
         water.oceans,
+        epoch_gyr * crate::GYR_S,
         &opts.extra(opts.rotation_hours),
         &orbit_run,
         measured.as_deref(),
     );
     let h: &crate::plates::PlateHistory = &h;
+    let now = epoch_gyr * 1000.0;
     let climate = wet_climate(
-        s,
-        body,
-        &e,
-        &water,
+        s, body, &e, &water,
         // The climate locks the spin itself from the year (as the weather does).
-        &x,
-        epoch_gyr * 1000.0,
+        &x, now,
     );
     let mut climate = climate;
     if let Some(track) = &opts.orbit_track {
@@ -353,7 +351,7 @@ fn chain(
             &climate,
             track,
             &opts.moons,
-            epoch_gyr * 1000.0,
+            now,
         ));
     }
     let w = wear_world(s, &e, seed, h, &water, &climate, body.magma_end_myr);

@@ -5,6 +5,8 @@
 import survey from "./editions/survey.edition.json" with { type: "json" };
 import guide from "./editions/guide.edition.json" with { type: "json" };
 import company from "./editions/company.edition.json" with { type: "json" };
+import scientific from "./editions/scientific.edition.json" with { type: "json" };
+import estate from "./editions/estate.edition.json" with { type: "json" };
 
 export const EDITION_SCHEMA = "sse.edition/1";
 
@@ -25,6 +27,10 @@ export interface TemplateTable {
   columns: string[];
   /** One fact field per column. */
   lines: string[];
+  /** Lists only children with these kinds of page (a world's moons, not its rings); absent, every child. */
+  kinds?: PageKind[];
+  /** Left out with fewer rows than this (one star needs no table of stars). */
+  at_least?: number;
 }
 
 /** One section of a page: a key (its title is the voice's label for it) and what it holds. */
@@ -35,6 +41,12 @@ export interface TemplateSection {
   /** Fact fields: rows for `facts`, the facts spoken for `prose`. */
   lines?: string[];
   table?: TemplateTable;
+  /**
+   * Which of its lines (or table columns) are printed only when this audience knows them, and otherwise left out with
+   * no gap: what most things do not have, or a table is rarely told. Said by the template, so a missing line tells a
+   * reader nothing about whether there is a value.
+   */
+  when_known?: string[];
 }
 
 export interface EditionVoice {
@@ -64,6 +76,12 @@ export interface EditionDoc {
   sources?: SourcesStyle;
   margin?: { sets: string[]; max?: number; signature?: string };
   templates?: Partial<Record<PageKind, TemplateSection[]>>;
+  /** Lines added to the end of sections it already has, by page kind and section key; always `when_known`. */
+  adds?: Partial<Record<PageKind, Record<string, string[]>>>;
+  /** The order of the sections it already has, by page kind: those named come first, in this order, then the rest. */
+  order?: Partial<Record<PageKind, string[]>>;
+  /** Section headings are numbered in order as printed, so a section that is not there leaves no hole. */
+  numbered?: boolean;
   print?: { running_head?: string; footer?: string; save_ink_look?: string };
   /** A cover shown once each time the edition is opened (14A note 4): big words, a title line, a strap line, a publisher. Words only. */
   cover?: EditionCover;
@@ -112,6 +130,7 @@ export interface Edition {
   letterhead: { use: "brand" | "masthead" | "none"; lines: string[]; stamp?: string };
   margin: { sets: string[]; max: number; signature: string } | null;
   templates: Record<PageKind, TemplateSection[]>;
+  numbered: boolean;
   print: { running_head?: string; footer?: string; save_ink_look?: string };
   cover: EditionCover | null;
   device: EditionDevice | null;
@@ -123,7 +142,9 @@ export interface Edition {
 export const SURVEY_EDITION = survey as unknown as EditionDoc;
 export const GUIDE_EDITION = guide as unknown as EditionDoc;
 export const COMPANY_EDITION = company as unknown as EditionDoc;
-export const SHIPPED_EDITIONS: readonly EditionDoc[] = [SURVEY_EDITION, GUIDE_EDITION, COMPANY_EDITION];
+export const SCIENTIFIC_EDITION = scientific as unknown as EditionDoc;
+export const ESTATE_EDITION = estate as unknown as EditionDoc;
+export const SHIPPED_EDITIONS: readonly EditionDoc[] = [SURVEY_EDITION, GUIDE_EDITION, COMPANY_EDITION, SCIENTIFIC_EDITION, ESTATE_EDITION];
 export const DEFAULT_EDITION = SURVEY_EDITION.id;
 
 /** Why a document is not an edition by its shape alone, or null (loader check 1, before `extends` is followed). */
@@ -141,6 +162,10 @@ export function checkEditionShape(x: unknown): string | null {
       if (!s || typeof s.key !== "string") return `a section of the ${kind} template has no key`;
       if (s.block === "table" && (!s.table || s.table.columns.length !== s.table.lines.length)) return `the ${s.key} table needs one column heading per line`;
     }
+  }
+  for (const [kind, adds] of Object.entries(d.adds ?? {})) {
+    if (!PAGE_KINDS.includes(kind as PageKind)) return `there is no page kind "${kind}" (${PAGE_KINDS.join(", ")})`;
+    for (const [key, lines] of Object.entries(adds ?? {})) if (!Array.isArray(lines)) return `what ${key} adds to the ${kind} page is a list of fields`;
   }
   return null;
 }
@@ -182,6 +207,7 @@ export function resolveEdition(id: string, docs: readonly EditionDoc[] = []): Ed
     letterhead: { use: root.letterhead?.use ?? "none", lines: [...(root.letterhead?.lines ?? [])], ...(root.letterhead?.stamp ? { stamp: root.letterhead.stamp } : {}) },
     margin: null,
     templates: Object.fromEntries(PAGE_KINDS.map((k) => [k, root.templates?.[k] ?? []])) as Record<PageKind, TemplateSection[]>,
+    numbered: root.numbered ?? false,
     print: { ...(root.print ?? {}) },
     cover: root.cover ? { ...root.cover } : null,
     device: root.device ? { ...root.device } : null,
@@ -200,6 +226,16 @@ export function resolveEdition(id: string, docs: readonly EditionDoc[] = []): Ed
     if (d.voice?.gap_short) out.voice.gap_short = d.voice.gap_short;
     if (d.letterhead) out.letterhead = { use: d.letterhead.use, lines: [...(d.letterhead.lines ?? out.letterhead.lines)], ...(d.letterhead.stamp ?? out.letterhead.stamp ? { stamp: d.letterhead.stamp ?? out.letterhead.stamp } : {}) };
     for (const k of PAGE_KINDS) if (d.templates?.[k]) out.templates[k] = d.templates[k]!;
+    for (const k of PAGE_KINDS) {
+      const adds = d.adds?.[k];
+      if (adds) out.templates[k] = out.templates[k].map((s) => (adds[s.key] ? { ...s, lines: [...(s.lines ?? []), ...adds[s.key]!], when_known: [...(s.when_known ?? []), ...adds[s.key]!] } : s));
+    }
+    for (const k of PAGE_KINDS) {
+      const order = d.order?.[k];
+      const at = (s: TemplateSection) => (order!.includes(s.key) ? order!.indexOf(s.key) : order!.length);
+      if (order) out.templates[k] = [...out.templates[k]].sort((a, b) => at(a) - at(b));
+    }
+    if (d.numbered !== undefined) out.numbered = d.numbered;
     if (d.print) out.print = { ...out.print, ...d.print };
     if (d.cover) out.cover = { ...(out.cover ?? {}), ...d.cover };
     if (d.device) out.device = { ...(out.device ?? {}), ...d.device };

@@ -171,7 +171,9 @@ export interface Workspace {
   zoomAsk?: { mm: number; n: number } | null;
   /** UR8: something afloat in a world's air to be seen from beside it there: the ground view goes down into the air to
    * it, on a world with ground too. Null or absent: the ground. */
-  airAsk?: { id: string; body: string } | null;
+  airAsk?: { id: string; body: string; /** From a card: where to watch it from and which way. */ from?: { seat: import("./bookmark.ts").AirSeat; pose: import("./pose.ts").Pose } } | null;
+  /** How the ground view watches a craft held in the air now (HL1), kept current by it for a card, with `camera`. */
+  airSeat?: (() => import("./bookmark.ts").AirSeat) | null;
   /** The sensor panel asks the Workshop's Sensors maker (CB3) to open on a new blend started from a lens (`from`), or on
    * a blend of the viewer's own to edit; each ask is new (`n`). Null or absent: the maker opens on its own list. */
   blendAsk?: { from: string; edit: boolean; n: number } | null;
@@ -191,6 +193,8 @@ export interface Workspace {
   aim?: import("./pose.ts").Pose | null;
   /** The Playbook (PB3): the GM's presets in chapters, pages and sections, kept with the campaign. */
   playbook?: import("./playbook.ts").Playbook;
+  /** What is on each role's console (CN1), kept with the campaign. */
+  consoles?: import("./console.ts").Consoles;
   /** Whose work is in the campaign (credits.ts), saved with it. */
   credits?: import("./credits.ts").Credit[];
   /** Where each of the campaign's things was published (push to the store, PS3: one home), saved with it. */
@@ -200,14 +204,22 @@ export interface Workspace {
    * entering a system): views hold their heavy kernel reads (True faces, the sky) until it clears. Set by the shell.
    */
   held?: boolean;
+  /** A ride is carrying the date along (TL9): the sky fills in at its rests, so each date's ships are read at once. */
+  rides?: boolean;
   /** Layouts the GM made (PB13): players' screen documents with `mine.` ids, kept with the campaign. */
   layouts?: import("./screen.ts").ScreenDoc[];
   /** How the campaign's old screens look (tube.ts), kept with the campaign and sent to players' screens. */
   old_screens?: import("./tube.ts").OldScreens;
+  /** False: films don't say how fast they run (speed-mark.ts). Kept with the campaign and sent to players' screens. */
+  speed_marks?: boolean;
   /** The table, for the Switchboard (PB2): the board, roles and screens, and the ways to change what they show. */
   table?: import("./board.ts").TablePort;
   /** A site a link asked to land at (`~surface?site=lat,lon`): the Land screen takes it once its world is read, then clears it. */
-  landing_site?: { body: string; lat_deg: number; lon_deg: number; time?: "dawn" | "midday" | "dusk" | "night"; lander?: string; arrive?: import("./place.ts").Arrive; /** Only where to land next, by this name (a set was put down there): nobody on the ground is moved for it. */ next?: string } | null;
+  landing_site?: { body: string; lat_deg: number; lon_deg: number; time?: "dawn" | "midday" | "dusk" | "night"; lander?: string; launch?: import("./place.ts").SiteLaunch; arrive?: import("./place.ts").Arrive; /** Only where to land next, by this name (a set was put down there): nobody on the ground is moved for it. */ next?: string; /** The landing starts by itself once its way down is planned (a postcard that flies its landing, TL8), or the launch once its rocket stands (LP6). */ fly?: "landing" | "launch" } | null;
+  /** TG10: every tag in the campaign, as last read (the shell keeps it current); null for a player, or until it is read. */
+  tags?: import("./tags.ts").TagsRead | null;
+  /** The tag or group lit on the map now (the `light_tags` command); null: none. */
+  litTags?: import("./tags.ts").LitTags | null;
   /** Values applied by intents in this session, keyed "address#field", shown until scenes come from the kernel. */
   applied: Record<string, { value: Json; display: string; event_id: string }>;
   /** Bumped whenever an intent is applied, so views can refresh history. */
@@ -276,6 +288,9 @@ export interface ViewContext {
   workspace: Workspace;
   params: Record<string, Json>;
   mark(subject: SceneSubject): Mark;
+  /** The one picture behind the levels (renderer `LevelPicture`), which a view that has it draws into in place of a canvas
+   * of its own. Absent: a still, a page with several views. */
+  picture?: object;
   /** The symbols in force, their legend and (on the symbols screen) the choice of grammar. */
   symbology?: import("./symbology.ts").SymbologyHost;
   /** Style documents (H8.9) this shell knows, the device tier they are checked for, and a way to keep an edited one. */
@@ -301,10 +316,15 @@ export interface ViewContext {
   /** Go to the Edit desk, staying on the screen in front (the `desk` command), where what a view shows can be changed. */
   toEdit?(): void;
   /** A pack's pages (track PP): the screens a page may open, and the one way a page acts (a screen, a desk or one of
-   * the pack's walks, through the same door as the front page). Absent where pages are only read. */
-  pages?: { screens: ReadonlySet<string>; open(a: import("./pack-pages.ts").PageOpens | { walk: string }): void };
+   * the pack's walks, through the same door as the front page), and the way back to where they were opened from. Absent
+   * where pages are only read. */
+  pages?: { screens: ReadonlySet<string>; open(a: import("./pack-pages.ts").PageOpens | { walk: string }): void; back?: { to: string; go(): void } };
   /** CT2: put a chain of the campaign's own, or a new start for one, in the draft (the `start_chain` command). */
   startChain?(a: import("./own-chains.ts").ChainAsk): void;
+  /** TG10: light a tag or a whole group on the map, or turn it off (the `light_tags` command). */
+  lightTags?(lit: import("./tags.ts").LitTags | null): void;
+  /** TG10: open Find on a search ("#water"), as the card's "Find others" does (the `find` command). */
+  find?(query: string): void;
   /** CT4: work a world out from the start again (the `redo_world` command). */
   redoWorld?(world: string): void;
   /** CT3b: put other starts for a shipped flow in the draft (the `change_starts` command). */
@@ -379,6 +399,8 @@ export interface PlayerContext {
    * in the kit's look read it (chart-grammar KitControl). Absent: the plain set, as before.
    */
   control_set?: import("./atlas/controlset.ts").ControlSet;
+  /** The brand the role wears (its card): whose paper a book is on. Read it in an effect: it changes. */
+  brand?(): import("./brand.ts").SeatBrand | null;
   /** What the GM sent this screen now (seat.ts `Shown`), or null. Read it in an effect: it changes. */
   shown?(): import("./seat.ts").Shown | null;
   /**

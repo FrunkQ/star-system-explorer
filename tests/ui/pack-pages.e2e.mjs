@@ -54,6 +54,9 @@ const server = await serve();
 const files = [join(tmpdir(), `blakes-7-${server.port}.json`), join(tmpdir(), `pages-check-${server.port}.json`)];
 writeFileSync(files[0], JSON.stringify(shipped));
 writeFileSync(files[1], JSON.stringify(own));
+// A label pack, which writes no page: it is still in the list, with the labels it adds (a user met a blank, 30 Dec 2026).
+files.push("packs/world-hooks/pack.json");
+const labels = JSON.parse(readFileSync(files[2], "utf8")).provides.other;
 
 let failed = false;
 try {
@@ -63,17 +66,23 @@ try {
   // The kernel's answers to `ship_sums` can be held back (the Shipyard check below), as a slow machine would.
   await page.addInitScript(() => {
     const held = [];
-    window.__letShipSums = () => ((window.__holdShipSums = false), held.splice(0).forEach((f) => f()));
+    const ships = [];
+    window.__letShipSums = () => ((window.__holdShipSums = false), ships.splice(0).forEach((f) => f()), held.splice(0).forEach((f) => f()));
+    // The catalogue ship itself is a kernel answer too (`ship_at_world`), and can be late in the same way.
+    window.__letShip = () => ships.splice(0).forEach((f) => f());
+    window.__shipsHeld = () => ships.length;
     const W = window.Worker;
     window.Worker = class extends W {
       #asked = new Set();
+      #ship = new Set();
       postMessage(m, ...rest) {
         if (JSON.stringify(m ?? null).includes('"ship_sums"') && m?.id !== undefined) this.#asked.add(m.id);
+        if (JSON.stringify(m ?? null).includes("ship_at_world") && m?.id !== undefined) this.#ship.add(m.id);
         return super.postMessage(m, ...rest);
       }
       addEventListener(type, f, ...rest) {
         if (type !== "message") return super.addEventListener(type, f, ...rest);
-        return super.addEventListener(type, (e) => (window.__holdShipSums && this.#asked.has(e.data?.id) ? held.push(() => f(e)) : f(e)), ...rest);
+        return super.addEventListener(type, (e) => (window.__holdShipSums && this.#asked.has(e.data?.id) ? held.push(() => f(e)) : window.__holdShip && this.#ship.has(e.data?.id) ? ships.push(() => f(e)) : f(e)), ...rest);
       }
     };
   });
@@ -111,6 +120,72 @@ try {
   assert.equal(await about.locator("[data-about-licence]").innerText(), shipped.licence);
   assert.equal(await about.locator("[data-about-faults]").count(), 0);
   await shot(page, "shipped-pack");
+
+  // The way out (30 Dec 2026: Alex was stuck here, the browser's Back did nothing): the button, Escape and the browser's
+  // Back each lead to the front page it was opened from; Forward opens it again. On a phone the button is in sight.
+  const readMore = async () => {
+    await card.locator("[data-pack-about]").click();
+    await about.waitFor({ timeout: 30000 });
+    assert.equal(await sheet.count(), 0, "the front page is put away");
+  };
+  const outAtFront = async (how) => {
+    await sheet.waitFor({ timeout: 10000 });
+    await about.waitFor({ state: "detached", timeout: 10000 });
+    assert.ok(await card.isVisible(), `${how}: the front page, with the pack's card`);
+  };
+  const wayOut = page.locator("[data-about-back]");
+  assert.equal(await wayOut.innerText(), "‹ Back to the start sheet");
+  await wayOut.click();
+  await outAtFront("the button");
+  await readMore();
+  await page.keyboard.press("Escape");
+  await outAtFront("Escape");
+  await readMore();
+  await page.goBack();
+  await outAtFront("the browser's Back");
+  await page.goForward();
+  await about.waitFor({ timeout: 10000 });
+  await wayOut.click();
+  await outAtFront("the button, after Forward");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await readMore();
+  await page.waitForTimeout(300);
+  assert.ok(await wayOut.evaluate((b) => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), "the way back is in sight on a phone");
+  await shot(page, "phone");
+  await wayOut.click();
+  await outAtFront("the button on a phone");
+  // Read to the end on a short window, it is still in sight.
+  await page.setViewportSize({ width: 1440, height: 600 });
+  await readMore();
+  await about.locator("[data-about-licence]").scrollIntoViewIfNeeded();
+  assert.ok(await wayOut.evaluate((b) => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), "the way back is in sight at the foot of the page");
+  await wayOut.click();
+  await outAtFront("the button at the foot of the page");
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  // Opened from the chart, it leads back to the chart; left by a level instead, the browser's Back comes to it again.
+  await page.keyboard.press("Escape");
+  await go(page, "about-pack");
+  await about.waitFor({ timeout: 30000 });
+  await page.keyboard.press("Escape");
+  await about.waitFor({ state: "detached", timeout: 10000 });
+  assert.equal(await sheet.count(), 0, "back at the chart, not the front page");
+  await page.locator('nav.place .lv[data-level="system"][data-current]').waitFor({ timeout: 10000 });
+  await go(page, "about-pack");
+  await about.waitFor({ timeout: 30000 });
+  await page.locator('nav.place [data-level-go="system"]').click();
+  await about.waitFor({ state: "detached", timeout: 10000 });
+  await page.goBack();
+  await about.waitFor({ timeout: 10000 });
+
+  // The pack that wrote no page: what it is, and every label it adds with what the label says.
+  await about.locator('[data-about-pick="sse.world-hooks"]').click();
+  await page.waitForSelector('[data-about-pack="sse.world-hooks"] [data-page="intro"]');
+  text = await about.innerText();
+  assert.ok(text.includes(labels.about.text ?? labels.about.summary), "what the label pack is");
+  assert.equal(await about.locator('[data-block="table"] tbody tr').count(), labels.tags.tags.length, "every label is listed");
+  assert.ok(text.includes(labels.tags.tags[0].about), "with what it says");
+  await shot(page, "label-pack");
 
   // The pack with pages of its own.
   await about.locator('[data-about-pick="fan.pages-check"]').click();
@@ -159,6 +234,25 @@ try {
   await page.evaluate(() => window.__letShipSums());
   await page.waitForTimeout(2500);
   assert.equal(await yard.locator("[data-name]").inputValue(), "Liberator", "the craft pressed early is still the one open after the catalogue ship's answer came");
+  // The same on a machine slow enough that the catalogue ship itself has not arrived when the craft is pressed
+  // (seen on a cloud machine, 30 Dec 2026): the ship comes, then its sums, and the craft is still the one open.
+  await page.evaluate(() => ((window.__holdShipSums = true), (window.__holdShip = true)));
+  await go(page, "about-pack");
+  await go(page, "ship-builder");
+  await yard.locator("[data-example-ships]").waitFor({ timeout: 30000 });
+  await yard.locator("[data-example-ships]").click();
+  await page.locator("[data-craft]").filter({ hasText: "Liberator" }).first().click();
+  await page.waitForFunction(() => document.querySelector("[data-builder] [data-name]")?.value === "Liberator", null, { timeout: 30000 });
+  assert.ok((await page.evaluate(() => window.__shipsHeld())) > 0, "the catalogue ship's answer was held back until after the press");
+  await page.evaluate(() => ((window.__holdShip = false), window.__letShip()));
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => window.__letShipSums());
+  await page.waitForTimeout(2500);
+  assert.equal(await yard.locator("[data-name]").inputValue(), "Liberator", "the craft pressed before the catalogue ship arrived is still the one open");
+  // A pack's station opens in the Shipyard too, turning as it was made to (until 31 Dec 2026 only its ships were listed).
+  await yard.locator("[data-example-ships]").click();
+  await page.locator('[data-catalogue-ship="pack:fan.blakes-7.space-command"]').click();
+  await page.waitForFunction(() => document.querySelector("[data-builder] [data-name]")?.value === "Federation Space Command", null, { timeout: 30000 });
 
   // Pages of your own (PP2), on the Edit desk. Off it there is only the way there.
   await go(page, "about-pack");

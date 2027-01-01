@@ -17,6 +17,7 @@
 use sse_chronicle::{Chronicle, EventBody};
 use sse_core::cbor::Value;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::Address;
 use sse_time::earth::EarthOrientation;
 use sse_time::series::Series;
@@ -117,7 +118,7 @@ fn with_model(ch: &Chronicle, a: &Address) -> Option<(Row, Row)> {
             p.set.contains_key(a) || p.unset.contains_key(a)
         })
         .collect();
-    events.sort_by_key(|e| e.order_key());
+    events.order_by_key(|e| e.order_key());
     let mut row = Row::new();
     let mut came_with = None;
     for e in events {
@@ -185,6 +186,28 @@ pub fn spins_backwards(id: &str) -> bool {
         .and_then(|r| r.strip_prefix(':'))
         .and_then(|b| t.body(b))
         .is_some_and(|e| e.w_per_day < 0.0)
+}
+
+/// The pole of the orbit the motion model `id` is on at J2000.0, in the
+/// frame it gives (worked out once): what its moons' planes lean toward.
+// plumbing: the arrow square to a place and its motion, from the table.
+pub(crate) fn orbit_pole(id: &str) -> Option<[f64; 3]> {
+    static CELL: std::sync::Mutex<BTreeMap<String, [f64; 3]>> =
+        std::sync::Mutex::new(BTreeMap::new());
+    if let Some(p) = CELL.lock().expect("pole lock").get(id) {
+        return Some(*p);
+    }
+    let s = model(id)?;
+    let (r, v) = s.state_m(s.clamp(sse_time::series::J2000_JD), 0.01);
+    let h = [
+        r[1] * v[2] - r[2] * v[1],
+        r[2] * v[0] - r[0] * v[2],
+        r[0] * v[1] - r[1] * v[0],
+    ];
+    let n = m::sqrt(h[0] * h[0] + h[1] * h[1] + h[2] * h[2]);
+    let p = h.map(|x| x / n);
+    CELL.lock().expect("pole lock").insert(id.to_string(), p);
+    Some(p)
 }
 
 /// Whether the kernel holds the spin model `id`.

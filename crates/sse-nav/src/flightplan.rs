@@ -22,6 +22,7 @@ use crate::kepler::{add, cross, dot, lambert, norm, scale, sub, V3};
 use crate::star_burns::{carrying_on, leaves_of, stopping, Leaves, Stops};
 use serde::Serialize;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::time::Instant;
 
 pub(crate) const DAY_S: f64 = sse_core::sheet::DAY;
@@ -1246,6 +1247,92 @@ pub fn star_course(leg: &serde_json::Value, p: &Piece, t_s: i64) -> Option<StarC
     })
 }
 
+/// A coast shorter than this share of a leg is the time its turn round takes, not a stretch of its own.
+// plumbing: which moments of a leg get a mark; no figure of the flight depends on it
+const TURN_SHARE: f64 = 0.01;
+
+/// The moments of a leg between the stars worth a mark on its track: setting out, each change of its engines (a long
+/// coast begun and ended, the turn round, a stop before it turns), and arriving, with its speed and both clocks. None
+/// for a jump, and for a leg that does not say where its ends are.
+fn star_marks(leg: &serde_json::Value, p: &Piece) -> Vec<TrackMark> {
+    let read = |t: i64| star_course(leg, p, t);
+    let Some(whole) = read(p.from_s).filter(|c| !c.stretches.is_empty()) else {
+        return vec![];
+    };
+    let light_year_m = sse_physics::in_force().constants().c * 365.25 * DAY_S;
+    let years = |s: f64| crate::voyage::span_words(s / DAY_S);
+    let speed = |t: i64| {
+        read(t).and_then(|c| c.of_light).map_or(String::new(), |b| {
+            format!(" at {:.1}% of light's speed", b * 100.0)
+        })
+    };
+    let aboard = |s: f64, t: i64| {
+        let home = (t - p.from_s) as f64;
+        format!("{} at home and {} aboard", years(home), years(s))
+    };
+    let mark = |at_s: i64, kind: &str, words: String| TrackMark {
+        at_s,
+        kind: kind.into(),
+        r_m: None,
+        words,
+        mark: p.mark,
+        dv_m_s: None,
+    };
+    let mut out = vec![mark(
+        whole.from_s,
+        "depart",
+        format!(
+            "{:.1} light years to go{}",
+            whole.whole_m / light_year_m,
+            if leaves_of(leg).is_some() {
+                format!(", under way{}", speed(whole.from_s))
+            } else {
+                String::new()
+            }
+        ),
+    )];
+    // Short coasts are part of the turn they are flown for.
+    let span = (whole.to_s - whole.from_s) as f64;
+    let long: Vec<&StarStretch> = whole
+        .stretches
+        .iter()
+        .filter(|s| s.kind != "coast" || (s.to_s - s.from_s) as f64 > TURN_SHARE * span)
+        .collect();
+    for w in long.windows(2) {
+        let (was, now) = (w[0], w[1]);
+        let at = was.to_s + (now.from_s - was.to_s) / 2;
+        let clocks = aboard(
+            read(at).and_then(|c| c.aboard_s).unwrap_or(now.aboard_s),
+            at,
+        );
+        out.push(match (was.kind.as_str(), now.kind.as_str()) {
+            ("brake", _) => mark(
+                at,
+                "stop",
+                format!("at rest, and turns for its star: {clocks}"),
+            ),
+            (_, "coast") => mark(
+                at,
+                "burn",
+                format!("engines off, coasting{}: {clocks}", speed(at)),
+            ),
+            _ => mark(
+                at,
+                "turnover",
+                format!("turns and brakes{}: {clocks}", speed(at)),
+            ),
+        });
+    }
+    if let Some(s) = whole.aboard_whole_s {
+        out.push(mark(
+            whole.to_s,
+            "arrive",
+            format!("at rest at its star: {}", aboard(s, whole.to_s)),
+        ));
+    }
+    out
+}
+
 /// A push of a leg along the way the craft moves: above zero speeds it up, below zero slows it. The stop before a turn
 /// comes first and slows it whatever way it lies.
 fn signed(leg: &serde_json::Value, all: &[StarPush], k: usize) -> f64 {
@@ -1965,7 +2052,18 @@ impl FlightLog {
                 }
             }
         }
-        marks.sort_by(|a, b| a.at_s.cmp(&b.at_s).then(a.kind.cmp(&b.kind)));
+        for (i, p) in self.pieces.iter().enumerate() {
+            if let State::BetweenStars { leg } = &p.state {
+                // One called off on the way has only the marks it reached.
+                let until = self.pieces.get(i + 1).map_or(i64::MAX, |n| n.from_s);
+                marks.extend(
+                    star_marks(leg, p)
+                        .into_iter()
+                        .filter(|k| k.at_s >= from_s && k.at_s <= to_s.min(until)),
+                );
+            }
+        }
+        marks.order_by(|a, b| a.at_s.cmp(&b.at_s).then(a.kind.cmp(&b.kind)));
         let step = tick_step((to_s - from_s).max(1) as f64, 24.0);
         let mut ticks = vec![];
         let first = from_s.div_euclid(step) * step + step;

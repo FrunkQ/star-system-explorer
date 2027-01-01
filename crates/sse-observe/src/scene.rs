@@ -1,7 +1,7 @@
 //! Scene building: plain, serialisable data made from state after the data
 //! view's filter (H8.1). Views see only this; they never read kernel state.
 
-use crate::known::{except_field, gm_only_view, Landmark, GM_ONLY_VIEW};
+use crate::known::{covers, except_field, gm_only_view, Cover, Landmark, GM_ONLY_VIEW};
 use crate::view::{
     effective_view_tagged, Campaign, DataView, Disclosure, Precision, TagMode, Target, UnknownStyle,
 };
@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use sse_chronicle::{Chronicle, Evidence, State};
 use sse_core::cbor::Value;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::{Address, ContentHash};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -162,6 +163,18 @@ fn gm_view(d: &Disclosure) -> DataView {
     }
 }
 
+/// Facts that say only what the GM did to a thing: who chose a system's place
+/// among the stars and whether it suits it, what was written over, what was
+/// asked for. Whatever a data view says, they are for the GM alone.
+pub const THE_GMS_DOING: [&str; 6] = [
+    "galaxy.history_edits",
+    "star.authored_over",
+    "star.drawn",
+    "system.age_impossible",
+    "system.star_slot_by",
+    "system.star_slot_fits",
+];
+
 fn subject(inp: &SceneInput, a: &Address, v: &DataView, audience: &str) -> Option<SceneSubject> {
     let d = inp.disclosure;
     // SV1: GM only means nothing at all, not even a note or a tag.
@@ -178,8 +191,19 @@ fn subject(inp: &SceneInput, a: &Address, v: &DataView, audience: &str) -> Optio
     };
     let mut facts = Vec::new();
     let mut real = 0;
+    let told = told_instead(inp, a, audience);
+    let say = |f: &String, c: &Cover| SceneFact {
+        field: f.clone(),
+        value: Some(c.told.clone()),
+        band: None,
+        placeholder: None,
+        marks: Vec::new(),
+    };
     for (f, val) in inp.state.facts.get(a).into_iter().flatten() {
-        if d.is_internal(f) {
+        if d.is_internal(f)
+            || told.contains_key(f)
+            || (audience != GM && THE_GMS_DOING.contains(&f.as_str()))
+        {
             continue;
         }
         let tier = d.field_tier(f);
@@ -250,6 +274,12 @@ fn subject(inp: &SceneInput, a: &Address, v: &DataView, audience: &str) -> Optio
             });
         }
     }
+    // SV5: what they are told stands where the fact would, with no mark.
+    if !told.is_empty() {
+        real += told.len();
+        facts.extend(told.iter().map(|(f, c)| say(f, c)));
+        facts.order_by(|x, y| x.field.cmp(&y.field));
+    }
     // Tags: the one redaction point (TG5). A tag sits at a tier exactly as a
     // fact does: its declared tier, or this object's own override.
     let tag_tier = |t: &str| -> &str {
@@ -258,8 +288,24 @@ fn subject(inp: &SceneInput, a: &Address, v: &DataView, audience: &str) -> Optio
             _ => d.tag_tier(t),
         }
     };
+    // The GM's word to this audience about this tag on this thing: told, or
+    // kept from them, whatever everyone else knows.
+    let tag_told = |t: &str| -> Option<bool> {
+        match inp
+            .state
+            .get(a, &except_field(audience, &format!("tag.{t}")))
+        {
+            Some(Value::Text(x)) if audience != GM => {
+                Landmark::parse(x).map(|l| l == Landmark::Known)
+            }
+            _ => None,
+        }
+    };
     // Shown, held back one rung (the marker), or nothing.
     let tag_seen = |t: &String| -> (bool, bool) {
+        if let Some(told) = tag_told(t) {
+            return (told, false);
+        }
         let ov = v
             .overrides
             .iter()
@@ -273,6 +319,13 @@ fn subject(inp: &SceneInput, a: &Address, v: &DataView, audience: &str) -> Optio
             TagMode::Listed => v.tags.list.contains(t),
         };
         let tier = tag_tier(t);
+        // TG10: who knows this tag on this thing, said by the GM, is the
+        // answer: the view's own list of tags does not take it back.
+        let said = inp
+            .state
+            .get(a, &format!("{TAG_TIER_PREFIX}{t}"))
+            .is_some_and(|x| matches!(x, Value::Text(x) if d.ladder.rank(x).is_some()));
+        let listed = listed || said;
         if v.show_tiers.iter().any(|x| x == tier) {
             return (listed, false);
         }
@@ -311,6 +364,7 @@ fn subject(inp: &SceneInput, a: &Address, v: &DataView, audience: &str) -> Optio
                 .iter()
                 .filter(|t| {
                     let tiered = d.tags.contains_key(*t)
+                        || tag_told(t).is_some()
                         || inp.state.get(a, &format!("{TAG_TIER_PREFIX}{t}")).is_some();
                     !tiered || tag_seen(t).0
                 })
@@ -334,6 +388,23 @@ fn subject(inp: &SceneInput, a: &Address, v: &DataView, audience: &str) -> Optio
         notes,
         undisclosed,
     })
+}
+
+/// SV5: what `audience` is told in place of facts of `a` now, by field. The
+/// one answer to "is a cover in force": a player's scene and anything else
+/// sent to them puts these in the true values' place. None for the GM.
+pub fn told_instead(inp: &SceneInput, a: &Address, audience: &str) -> BTreeMap<String, Cover> {
+    if audience == GM {
+        return BTreeMap::new();
+    }
+    covers(inp.state, a, audience)
+        .into_iter()
+        .filter(|(f, (_, c))| {
+            let waits = c.until.as_ref().is_none_or(|u| kept_back(inp, u, audience));
+            waits && !inp.disclosure.is_internal(f)
+        })
+        .map(|(f, (_, c))| (f, c))
+        .collect()
 }
 
 /// Is `a` kept GM only from `audience`: a note about two things never names

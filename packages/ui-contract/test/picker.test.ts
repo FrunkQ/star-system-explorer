@@ -29,6 +29,14 @@ test("a kind filter keeps the path to a match, quiet and not pickable", () => {
   assert.deepEqual(rows.map((r) => [r.label, !!r.context]), [["Sun", true], ["Earth", true], ["ISS", false]]);
 });
 
+test("a long list stays folded under a kind filter, each fold counting the matches in it", () => {
+  const all: PickItem[] = [{ id: "sys:sol", label: "Sol", kinds: ["Systems"] }, ...sol.map((i) => ({ ...i, parent: i.parent ?? "sys:sol" }))];
+  const see = (ask: object) => pickerRows(all, { levels: 1, keepFolds: true, childWords: childWordsFor, ...ask }).rows.map((r) => [r.label, r.folded ? `${r.folded.count} ${r.folded.words}` : ""]);
+  assert.deepEqual(see({}), [["Sol", "1 star"]]);
+  assert.deepEqual(see({ kinds: ["Moons"] }), [["Sol", "2 moons"]]);
+  assert.deepEqual(see({ kinds: ["Moons"], open: ["sys:sol", "sun"] }), [["Sol", ""], ["Sun", ""], ["Earth", "1 moon"], ["Jupiter", "1 moon"]]);
+});
+
 test("chips add together; none pressed shows everything; counts never move", () => {
   assert.equal(pickerRows(sol, { kinds: ["Moons", "Belts and rings"] }).rows.filter((r) => !r.context).length, 3);
   assert.deepEqual(kindChips(sol, ["Stars", "Planets", "Moons"]), [
@@ -82,6 +90,9 @@ test("a search starting with # finds a tag, from its start, ignoring case", () =
   assert.equal(matchesQuery({ label: "Tarn", tags: ["class:planet/ocean"] }, "#ocean"), true);
   assert.equal(matchesQuery({ label: "Tarn", tags: ["class:planet/ocean"] }, "#class:planet"), true);
   assert.equal(matchesQuery({ label: "Tarn", tags: ["class:planet/ocean"] }, "#cean"), false);
+  // SSE4's own tags are parted by dots ("status.damaged").
+  assert.equal(matchesQuery({ label: "Tarn", tags: ["status.damaged"] }, "#damaged"), true);
+  assert.equal(matchesQuery({ label: "Tarn", tags: ["status.damaged"] }, "#status.dam"), true);
   assert.equal(matchesQuery({ label: "Ruins Hill" }, "#ruins"), false, "a # search does not match names");
   assert.equal(matchesQuery({ label: "Ruins Hill" }, "#"), false);
 });
@@ -95,6 +106,7 @@ test("searching also finds places elsewhere in the campaign, after this level's,
   assert.deepEqual(elsewhereRows(away, "", sol).rows, [], "nothing while browsing");
   assert.deepEqual(elsewhereRows(away, "ar", sol).rows.map((r) => [r.label, r.caption]), [["Tarn", "in Kestrel"]], "this level's Earth is not listed twice");
   assert.deepEqual(elsewhereRows(away, "#ruins", sol).rows.map((r) => r.id), ["k/tarn"]);
+  assert.deepEqual(elsewhereRows(away, "e", sol, ["Systems"]).rows.map((r) => r.id), ["kestrel"], "of the kinds pressed");
   const many: ElsewhereItem[] = Array.from({ length: 60 }, (_, i) => ({ id: `x${i}`, label: `Rock ${i}`, kinds: [], where: "in Sol" }));
   assert.deepEqual([elsewhereRows(many, "rock").rows.length, elsewhereRows(many, "rock").more], [50, 10]);
 });

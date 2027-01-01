@@ -1,0 +1,7 @@
+[
+  {"op": "load_stack", "packs": ["$pack:base-physics"]},
+  {"op": "hang_line", "world": "Earth", "end_bar": 0.05, "design": "kittiwake", "hull": {"length_m": 20, "width_m": 5}, "line": {"length_m": 2000, "radius_m": 0.01, "density_kg_m3": 1500, "strength_j_kg": 2e6, "end_mass_kg": 50}, "lean_deg": 10},
+  {"op": "hang_line", "world": "Earth", "design": "kittiwake", "hull": {"length_m": 20, "width_m": 5}, "line": {"length_m": 2000, "radius_m": 0.01, "density_kg_m3": 1500, "strength_j_kg": 2e6, "end_mass_kg": 50}, "lean_deg": 10},
+  {"op": "tow_line", "design": "kittiwake", "load": {}, "line": {"length_m": 1000, "radius_m": 0.02, "density_kg_m3": 1500, "strength_j_kg": 2e6, "end_mass_kg": 0}, "burn_s": 30, "run_s": 60},
+  {"op": "tow_line", "design": "kittiwake", "load": {"mass_t": 1000}, "line": {"length_m": 1000, "radius_m": 0.02, "density_kg_m3": 1500, "strength_j_kg": 2e6, "end_mass_kg": 0}, "burn_s": 0.5, "run_s": 1}
+]

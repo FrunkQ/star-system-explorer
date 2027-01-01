@@ -14,6 +14,7 @@
 use serde::{Deserialize, Serialize};
 use sse_atoms::light::MU0;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::quantity::consts::{DAY, JULIAN_YEAR};
 use sse_flow::Reference;
 
@@ -142,6 +143,10 @@ pub struct Body {
     /// below the belt's limit).
     #[serde(default)]
     pub radial_diffusion_d0_per_s: f64,
+    /// The star's everyday wind here, when `wind` is a storm's: what the
+    /// aurora's drive is reckoned against.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calm_wind: Option<Wind>,
     /// Which way the dipole points against the spin: +1 along it (Jupiter,
     /// Saturn), -1 against it (Earth); 0 if unknown, taken as along it.
     /// It sets which way trapped electrons drift against the plasma.
@@ -267,9 +272,81 @@ pub struct Oval {
     /// 1 + b cos φ: this is b (same block). Absent for a spin oval.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub midnight_bias: Option<f64>,
+    /// How its light gathers into curtains (block `sse.glow.curtains`).
+    /// Absent without a power.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub curtains: Option<Curtains>,
     /// Its power, lines, heights and colour (absent without a power).
     #[serde(flatten, default, skip_serializing_if = "Option::is_none")]
     pub glow: Option<Glow>,
+}
+
+/// The narrow bright curtains in an oval's even glow.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Curtains {
+    /// Share of the oval's power that comes down in them.
+    pub share: f64,
+    /// One curtain's width, degrees of latitude.
+    pub width_deg: f64,
+    /// Side by side across the oval.
+    pub count: f64,
+    /// A curtain's brightness over the oval's mean, the even glow not counted.
+    pub contrast: f64,
+}
+
+/// A star's ejection on its way past a world.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Ejection {
+    pub speed_m_s: f64,
+    pub mass_kg: f64,
+    pub half_width_rad: f64,
+    /// Seconds since its front reached the world (negative: still to come).
+    pub arrived_s: f64,
+}
+
+/// The star's wind at a world while an ejection blows past it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Storm {
+    pub wind: Wind,
+    /// Seconds since the front arrived, and how long it takes to pass.
+    pub arrived_s: f64,
+    pub lasts_s: f64,
+}
+
+/// The strongest storm at a world `distance_m` from its star, among the
+/// ejections given: the one that pushes hardest of those blowing past it
+/// now. None in the everyday wind (block `sse.glow.storm_wind`).
+pub fn storm_of(
+    wind: &Wind,
+    distance_m: f64,
+    ejections: &[Ejection],
+) -> Result<Option<Storm>, String> {
+    let mut best: Option<Storm> = None;
+    for e in ejections {
+        let x = [
+            e.mass_kg,
+            e.speed_m_s,
+            e.half_width_rad,
+            distance_m,
+            wind.speed_m_s,
+            wind.density_kg_m3,
+        ];
+        let o = glow::run("sse.glow.storm_wind", &x)?;
+        let s = Storm {
+            wind: Wind {
+                density_kg_m3: o[0],
+                speed_m_s: o[1],
+                bz_t: wind.bz_t,
+            },
+            arrived_s: e.arrived_s,
+            lasts_s: o[2],
+        };
+        let passing = e.arrived_s >= 0.0 && e.arrived_s < s.lasts_s;
+        if passing && s.wind.ram() > best.map_or(wind.ram(), |b| b.wind.ram()) {
+            best = Some(s);
+        }
+    }
+    Ok(best)
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -385,6 +462,9 @@ const FIELD_BLOCKS: &[&str] = &[
     "sse.glow.wind_power",
     "sse.glow.spin_power",
     "sse.glow.line_survival",
+    "sse.glow.split_oxygen",
+    "sse.glow.curtains",
+    "sse.glow.storm_wind",
     "sse.plasma.hot_energy",
     "sse.plasma.hot_ion_energy",
     "sse.plasma.hot_ion_flux",
@@ -743,7 +823,7 @@ fn shine(
     };
     let g = glow::glow(power, ev, air, glow_base(b))?;
     let mut lines: Vec<&Emission> = g.emissions.iter().collect();
-    lines.sort_by(|x, y| y.power_w.total_cmp(&x.power_w));
+    lines.order_by(|x, y| y.power_w.total_cmp(&x.power_w));
     let said: Vec<String> = lines
         .iter()
         .filter(|e| e.colour != [0.0; 3])
@@ -773,6 +853,27 @@ fn shine(
         ));
     }
     Ok(Some(g))
+}
+
+/// How an oval's light gathers into curtains, for its power over its
+/// everyday power.
+fn curtains_of(
+    glow: &Option<Glow>,
+    drive: f64,
+    width_deg: f64,
+    used: &mut Vec<&'static str>,
+) -> Result<Option<Curtains>, String> {
+    if glow.is_none() {
+        return Ok(None);
+    }
+    used.push("sse.glow.curtains");
+    let c = glow::run("sse.glow.curtains", &[drive])?;
+    Ok(Some(Curtains {
+        share: c[0],
+        width_deg: c[1] * width_deg,
+        count: c[2],
+        contrast: c[3],
+    }))
 }
 
 /// Ovals from each driver that lands inside the bubble, moon spots, or a
@@ -847,6 +948,8 @@ fn aurora_of(
         None => format!("Aurora: an oval at {:.0}° magnetic latitude, where the field line through the bubble's nose comes down.", lat),
     });
     let mut wind_glow = None;
+    // The wind's power now over its everyday power: 1 but for a storm.
+    let mut drive = 1.0;
     if !inside && b.wind.ram() > 0.0 {
         used.extend([
             "sse.glow.wind_power",
@@ -857,6 +960,19 @@ fn aurora_of(
             "sse.glow.wind_power",
             &[b.wind.density_kg_m3, b.wind.speed_m_s, nose],
         )?[0];
+        if let Some(calm) = &b.calm_wind {
+            let quiet = glow::run(
+                "sse.glow.wind_power",
+                &[
+                    calm.density_kg_m3,
+                    calm.speed_m_s,
+                    nose_of(b.moment_a_m2, calm, 1.0)?,
+                ],
+            )?[0];
+            used.push("sse.glow.storm_wind");
+            drive = p / quiet;
+            why.push(format!("A storm: the star's ejection is blowing past at {:.0} km/s, so the aurora takes in {:.0} times its everyday power.", b.wind.speed_m_s / 1e3, drive));
+        }
         wind_glow = Some(match shine(b, p, ev, "wind's oval", why, stand_ins)? {
             Some(g) => g,
             None => Glow {
@@ -876,8 +992,13 @@ fn aurora_of(
     let night = glow::run("sse.glow.oval_night_side", &[mid * m::PI / 180.0])?;
     let (night_shift, bias) = (deg(night[0]), night[1]);
     why.push(format!("The star's wind stretches the field into a tail on the night side, so the oval's centre sits about {:.1}° toward midnight and it shines brightest there.", night_shift));
+    let wind_curtains = curtains_of(&wind_glow, drive, we[1] - we[0], used)?;
+    if let Some(c) = &wind_curtains {
+        why.push(format!("About {:.0} % of its power comes down in narrow curtains about {:.0} km wide, each {:.0} times as bright as the oval's mean; the rest is an even glow.", 100.0 * c.share, c.width_deg * m::PI / 180.0 * r / 1e3, c.contrast));
+    }
     ovals.push(Oval {
         driver: "wind".into(),
+        curtains: wind_curtains,
         maps_to_m: nose,
         magnetic_latitude_deg: lat,
         latitude_range_deg: range,
@@ -929,8 +1050,10 @@ fn aurora_of(
                     "no spin period, so the spin-driven oval has a place but no power".into(),
                 );
             }
+            let curtains = curtains_of(&spin_glow, 1.0, se[1] - se[0], used)?;
             ovals.push(Oval {
                 driver: "spin".into(),
+                curtains,
                 maps_to_m: h,
                 magnetic_latitude_deg: l,
                 latitude_range_deg: None,
@@ -1154,7 +1277,7 @@ pub struct Read;
 
 impl sse_kept::Stage for Read {
     const ID: &'static str = "field.read";
-    const VERSION: u32 = 1;
+    const VERSION: u32 = 2;
     type Ask<'a> = (&'a Body, &'a Settings);
     type Out = Result<FieldRead, String>;
     const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = |(b, set)| read(b, set);

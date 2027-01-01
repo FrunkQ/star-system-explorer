@@ -16,11 +16,15 @@
   import SiteUpdate from "./SiteUpdate.svelte";
   import FillScreen from "./FillScreen.svelte";
   import SeatFrame from "./players/SeatFrame.svelte";
+  import { tagPictures } from "../../chart-grammar/src/tag-pictures.ts";
+  import ConsoleTabs from "./players/ConsoleTabs.svelte";
+  import ConsoleList from "./players/ConsoleList.svelte";
+  import { seenKeys, type ConsoleEntry } from "../../ui-contract/src/index.ts";
   import Journey from "./journey/Journey.svelte";
-  import { lastOf, DEFAULT_VIEW, seatLevel, type SeatFill, type ViewChoice } from "../../ui-contract/src/index.ts";
+  import { findIndex, lastOf, DEFAULT_VIEW, seatLevel, systemFromPlayer, type SeatFill, type ViewChoice } from "../../ui-contract/src/index.ts";
   import { screenJourney, travelKey } from "../../ui-contract/src/index.ts";
   import { controlSetOf, kitScreen, resolveKit, reroot, SAMPLE_UNIVERSE, screenFor, SHIP_DISPLAY, situationOf, sentPart, withSentPart, DEFAULT_FREEDOM, FREEDOM_WORDS } from "../../ui-contract/src/index.ts";
-  import { sayNumber, checkPlayerScene, checkScreen, screenKey, landingViewKey, enterFacts, gmSeat, markerFor, observeOf, playerSubjectOf, subjectName, type AuthoredFacts, type CheckedScreen, type PlayerScene, type ScreenDoc, type Vocab, type ViewSession } from "../../ui-contract/src/index.ts";
+  import { refPicture, sayNumber, checkPlayerScene, checkScreen, screenKey, landingViewKey, enterFacts, gmSeat, markerFor, observeOf, playerSubjectOf, subjectName, type AuthoredFacts, type CheckedScreen, type PlayerScene, type ScreenDoc, type Vocab, type ViewSession } from "../../ui-contract/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { PlayerReplica, SealedReplica, audienceOf, broadcastHub, relayHub, sharedTableSeat, type Hub, type OwnRequest, type ReplicaStatus, type Shown, type HeldGround } from "../../ui-contract/src/index.ts";
   import { APP_VERSION } from "./share.svelte.ts";
@@ -32,7 +36,7 @@
   import { PLAYER_STACK, ScreenRuntime } from "../../views/player-stack/src/index.ts";
   import { themeCss } from "../../skins/chart-room/src/index.ts";
   import { ALL_THEMES, PLAYER_THEMES, filterLayers } from "../../skins/player/src/index.ts";
-  import { crtGlass, curvedGlass, oldScreens, FilterChain, GlassSlider, Segmented, onPhone, opensFrom } from "../../chart-grammar/src/index.ts";
+  import { crtGlass, curvedGlass, oldScreens, speedMarks, FilterChain, GlassSlider, Segmented, onPhone, opensFrom } from "../../chart-grammar/src/index.ts";
   import { PartyShipCard } from "../../views/manifest/src/index.ts";
   import { deliver, deliverOut } from "../../chart-grammar/src/deliver.ts";
   import { resolveDelivery, type DeliveryPlan } from "../../ui-contract/src/index.ts";
@@ -278,6 +282,41 @@
   /** What a request asks for, in words. */
   const askWords = (i: OwnRequest["intent"]) => (i.kind !== "set_value" ? i.kind : i.field === STATE_FIELD ? (craftStateOf(i.value)?.state ?? "a change of state").replaceAll("-", " ") : `"${i.value}"`);
   const seatId = new URLSearchParams(location.search).get("seat") ?? "table";
+  // This role's console (CN1): its tabs, the one open and, in a tag's list, the thing opened from it.
+  let tabs = $state.raw<readonly ConsoleEntry[]>([]);
+  let open = $state.raw<{ tab: string; row?: string } | null>(null);
+  let sentKey: string | null = null;
+  let turn: string | undefined;
+  let follow: () => void = () => {};
+  const seenAt = () => `${screenKey(room, new URLSearchParams(location.search).get("part"))}.console.${seatId}`;
+  let seen = $state.raw<ReadonlySet<string>>(readSeen());
+  function readSeen(): Set<string> {
+    try {
+      return new Set(JSON.parse(sessionStorage.getItem(seenAt()) ?? "[]") as string[]);
+    } catch {
+      return new Set();
+    }
+  }
+  function markSeen(e: ConsoleEntry) {
+    const keys = seenKeys(e);
+    if (keys.every((k) => seen.has(k))) return;
+    seen = new Set([...seen, ...keys]);
+    try {
+      sessionStorage.setItem(seenAt(), JSON.stringify([...seen]));
+    } catch {
+      /* a private window: it lasts this visit */
+    }
+  }
+  function openTab(tab: string | null, row?: string) {
+    const e = tabs.find((x) => x.id === tab);
+    open = e ? { tab: e.id, ...(row !== undefined ? { row } : {}) } : null;
+    if (e) markSeen(e);
+    // Opened again, a travelogue plays again.
+    travelEnded = "";
+    follow();
+  }
+  /** The tag's list in front, when one is open and nothing has been opened from it. */
+  const listOpen = $derived(open && open.row === undefined ? (tabs.find((x) => x.id === open!.tab && x.rows) ?? null) : null);
   // The seat's join key from its link: without it the game master's machine joins this screen as the table.
   const seatKey = seatKeyOf(location.hash);
   // This screen (Switchboard, PB1): an id kept in this tab, so a reload comes back as the same screen, and a name the
@@ -328,7 +367,27 @@
   // A window the GM opened on one of their own displays (PB9) says so: the board marks it "this computer".
   const hello = { id: screenId, name: screenName, role: seatId, ...(new URLSearchParams(location.search).get("clean") === "1" ? { output: true } : {}), ...(new URLSearchParams(location.search).get("local") === "1" ? { local: true } : {}) };
   // What this screen is shown: its own line if the GM gave it one, else its seat's, else the table's.
-  const shownFor = (r: PlayerReplica) => r.shown();
+  // A tab of its console the player opened (CN1) is in front of that until the game master shows something else.
+  const shownFor = (r: PlayerReplica): Shown | undefined => {
+    const s = r.shown();
+    const seat = r.seats().find((x) => x.id === seatId);
+    tabs = seat?.console ?? [];
+    const key = JSON.stringify(s ?? null);
+    const again = !!seat?.turn && !!turn && seat.turn !== turn;
+    turn = seat?.turn;
+    if (key !== sentKey || again) {
+      sentKey = key;
+      const t = s && "scope" in s ? tabs.find((x) => x.id === s.console) : undefined;
+      open = t ? { tab: t.id } : null;
+      if (t) markSeen(t);
+    }
+    const tab = open ? tabs.find((x) => x.id === open!.tab) : undefined;
+    const row = open?.row !== undefined ? tab?.rows?.find((x) => x.address === open!.row) : undefined;
+    // Taken off while it was open: back to what the game master shows.
+    if (open && (!tab || (open.row !== undefined && !row?.shown))) open = null;
+    const mine = open ? (open.row !== undefined ? row!.shown : tab!.shown) : undefined;
+    return mine && s && "scope" in s && "scope" in mine ? { ...mine, ...(s.freedom ? { freedom: s.freedom } : {}) } : s;
+  };
   if (isSealed) {
     const id = `player-${Math.random().toString(36).slice(2, 10)}`;
     void roomHub(id).then((hub) => {
@@ -339,6 +398,7 @@
       let first = true;
       replica.onScene = (sc, hash) => {
         oldScreens.now = replica.oldScreens;
+        speedMarks.on = replica.speedMarks;
         const seat = replica.seat!;
         audience = audienceOf(seat);
         seatLabel = seat.label;
@@ -407,6 +467,7 @@
       let layoutKey = "";
       replica.onSession = (s) => {
         oldScreens.now = replica.oldScreens;
+        speedMarks.on = replica.speedMarks;
         session = s;
         readFrom = null;
         viewsTold = replica.dataViews;
@@ -428,12 +489,15 @@
         return `${asked ?? ""}|${kitWay}|${sentPart(shown) ?? ""}|${asked?.startsWith("mine.") ? JSON.stringify(replica.layouts.find((d) => (d as unknown as ScreenDoc).id === asked) ?? null) : ""}`;
       };
       replica.onUpdate = () => {
+        sentPictures = replica.pictures;
         oldScreens.now = replica.oldScreens;
+        speedMarks.on = replica.speedMarks;
         viewsTold = replica.dataViews;
         const mine = replica.seats().find((x) => x.id === seatId);
         if (!new URLSearchParams(location.search).get("screen")) seatScreen = mine ? (mine.screens?.[0] ?? null) : seatScreen;
         if (mine && mine.kit !== seatKit) seatKit = mine.kit;
         if (mine && mine.palette !== seatPalette) seatPalette = mine.palette;
+        if (mine && JSON.stringify(mine.brand ?? null) !== JSON.stringify(brand)) brand = mine.brand ?? null;
         if (JSON.stringify(mine?.live ?? null) !== JSON.stringify(live ?? null)) live = mine?.live;
         clockWords = replica.clockWords();
         const clock = replica.clockTold();
@@ -457,6 +521,7 @@
         }
         if (session && screenDoc) void refresh();
       };
+      follow = () => replica.onUpdate();
       replica.join(hello, seatKey);
       // Ask again until the GM answers (the GM's page may open after this one).
       const ask = setInterval(() => (link.state === "joining" ? replica.join(hello, seatKey) : clearInterval(ask)), 1500);
@@ -540,6 +605,17 @@
     focusSent = key;
     if (f) selection = f;
   });
+  // Find on a player's screen (FA1): this seat's own scene and nothing else, read as the picture beside it reads it.
+  const found = $derived.by(() => {
+    const drawn = scene ? systemFromPlayer(scene) : null;
+    if (!scene || !drawn) return [];
+    const system = scene.scope;
+    const have = new Set(scene.subjects.map((x) => x.address));
+    const ships = seatSystem?.craft;
+    return findIndex({ scene, systems: [{ system, title: drawn.title }], drawn: { [system]: drawn.subjects }, ...(ships ? { ships, ships_of: system } : {}) })
+      .flatMap((s) => s.items)
+      .filter((i) => have.has(i.id));
+  });
   // The Scanned control acts on the body in focus; the kernel says which view each tap left in force.
   const target = $derived(scene ? focusOf(scene, selection) : undefined);
   let scanned = $state<Record<string, boolean>>({});
@@ -562,7 +638,32 @@
   const wornLook = $derived(kitLook ?? (isOldScreen(picked) ? oldScreenLook(picked, oldScreens.now) : null));
   const themeDoc = $derived(wornLook?.doc ?? picked);
   const vocabId = $derived(themeDoc.vocab && VOCABS[themeDoc.vocab] ? themeDoc.vocab : screenDoc && screenDoc.vocab in VOCABS ? screenDoc.vocab : "plain");
-  const vocab = $derived(VOCABS[vocabId]!);
+  // Tags by the words their pack or the game master gave them (TG10), read again with each scene that brings a new one.
+  let tagWords = $state.raw<Record<string, string>>({});
+  const tagKey = $derived([...new Set(scene?.subjects.flatMap((x) => x.tags) ?? [])].sort().join(" "));
+  $effect(() => {
+    void scene;
+    if (tagKey) void session?.tagWords?.().then((w) => JSON.stringify(w) !== JSON.stringify(tagWords) && (tagWords = w));
+  });
+  // And what each wears (TG16): a colour, and a picture that ships or that the game master's machine has sent.
+  let sentPictures = $state.raw<Readonly<Record<string, string>>>({});
+  let tagLooks = $state.raw<NonNullable<Vocab["tag_looks"]>>({});
+  $effect(() => {
+    void scene;
+    const keys = tagKey.split(" ").filter(Boolean);
+    const sent = sentPictures;
+    if (!keys.length) return;
+    void session?.tagLooks?.().then(async (all) => {
+      const mine = keys.flatMap((t) => (all[t] ? [[t, all[t]!] as const] : []));
+      const held = await tagPictures(mine.flatMap(([, l]) => l.image ?? []), Object.fromEntries(Object.entries(sent).map(([ref, src]) => [ref, { src }])));
+      const next = Object.fromEntries(mine.map(([t, l]) => {
+        const picture = refPicture({ things: {}, tags: [], groups: [], tiers: [], images: held }, l.image);
+        return [t, { ...(l.colour && /^#[0-9a-f]{3,6}$/i.test(l.colour) ? { colour: l.colour } : {}), ...(picture ? { picture } : {}), ...(l.mute ? { mute: l.mute } : {}), ...(l.off ? { off: true as const } : {}) }];
+      }));
+      if (JSON.stringify(next) !== JSON.stringify(tagLooks)) tagLooks = next;
+    });
+  });
+  const vocab = $derived({ ...VOCABS[vocabId]!, tags: { ...tagWords, ...VOCABS[vocabId]!.tags }, tag_looks: tagLooks });
   // Symbols are the player's choice, apart from the theme; the theme says what it can carry.
   const savedSym = loadPref("player-symbology");
   let symbology = $state(SHIPPED.some((d) => d.id === savedSym) ? savedSym! : SHIPPED[0]!.id);
@@ -686,8 +787,8 @@
   {#if bare}
     {@render stage()}
   {:else}
-    <SeatFrame at={level} names={levelNames} {standBy} {fill} words={screenDoc?.label ?? ""} kicker="{screenDoc?.label ?? "…"}{screenDoc?.data_view ? ` · seen through ${screenDoc.data_view}` : ""} · audience {scene?.audience ?? "…"}" {freedom} {choice} onchoice={(c) => (seatView = c)} date={clockWords} notes={steeredNotes}>
-      {#snippet lead()}{#if brand}<span class="brand" data-brand>{#if brand.logo}<img src={brand.logo} alt="" />{/if}{brand.name}</span>{/if}{/snippet}
+    <SeatFrame at={level} names={levelNames} {standBy} {fill} words={screenDoc?.label ?? ""} kicker="{screenDoc?.label ?? "…"}{screenDoc?.data_view ? ` · seen through ${screenDoc.data_view}` : ""} · audience {scene?.audience ?? "…"}" {freedom} {choice} onchoice={(c) => (seatView = c)} date={clockWords} notes={steeredNotes} {found} selected={selection} onfound={(a) => (selection = a)}>
+      {#snippet lead()}{#if brand}<span class="brand" data-brand>{#if brand.logo && brand.mono}<span class="mono" style="--logo: url('{brand.logo}')"></span>{:else if brand.logo}<img src={brand.logo} alt="" />{/if}{brand.name}</span>{/if}{/snippet}
       {#snippet ship()}
         {#if party}<button type="button" class="ship" aria-expanded={partyOpen} onclick={() => (partyOpen = !partyOpen)} data-party-ship={party.ship} data-party-at={party.at} title={party.voyage ? `Last voyage: ${placeName(party.voyage.from)} to ${placeName(party.voyage.to)}, ${dayWords(party.voyage.days)}` : undefined}>Aboard <strong>{party.name}</strong>{!party.at && party.flight ? `, on its way to ${placeName(party.flight.stops[party.flight.stops.length - 1] ?? "")}` : !party.at ? "" : party.at === scopeNow() ? ", in this system" : `, at ${placeName(party.at)}`}</button>{/if}
         <!-- The party's ship card (track MC, MC8): what the table knows of it, opened from the line above. -->
@@ -730,7 +831,11 @@
       {#snippet sound()}
         {#if scene}<div class="soundbar"><SoundControl scene={orbitScene(scene.scope, voicesFromPlayers(scene))} key="sound.players" /></div>{/if}
       {/snippet}
+      {#snippet tabstrip()}
+        {#if tabs.length}<ConsoleTabs {tabs} open={open?.tab ?? null} {seen} locked={readOnly} onopen={openTab} />{/if}
+      {/snippet}
       {@render stage()}
+      {#if listOpen && !standBy}<ConsoleList entry={listOpen} onopen={(a) => openTab(listOpen!.id, a)} />{/if}
     </SeatFrame>
   {/if}
   {#if travelling && travelSent}
@@ -789,7 +894,7 @@
   {:else}
     <div class="tube" use:curvedGlass={{ strength: glass, presses: true }}>
     {#key vocabId}
-      <main class="grid" use:deliver={arrival} out:deliverOut|global={powerOff()} class:read-only={readOnly} data-read-only={readOnly ? "" : undefined} data-freedom={freedom}><ScreenRuntime screen={checked.screen} {scene} {vocab} {mark} {live} landing={landingNow} {landingView} picture={seatSystem ? () => seatSystem.picture : undefined} flight={seatFlight ? () => seatFlight.view : undefined} {ground} shown={shownNow} {controlSet} still={clean} {freedom} {places} {...bare ? {} : { frame: (f: SeatFill | null) => (fill = f), ownView: () => seatView, panel: panelHead, ...(canAsk ? { foot: askGm } : {}) }} bind:panelOpen bind:selection /></main>
+      <main class="grid" use:deliver={arrival} out:deliverOut|global={powerOff()} class:read-only={readOnly} data-read-only={readOnly ? "" : undefined} data-freedom={freedom}><ScreenRuntime screen={checked.screen} {scene} {vocab} {mark} {live} landing={landingNow} {landingView} picture={seatSystem ? () => seatSystem.picture : undefined} flight={seatFlight ? () => seatFlight.view : undefined} {ground} shown={shownNow} brand={() => brand} {controlSet} still={clean} {freedom} {places} {...bare ? {} : { frame: (f: SeatFill | null) => (fill = f), ownView: () => seatView, panel: panelHead, ...(canAsk ? { foot: askGm } : {}) }} bind:panelOpen bind:selection /></main>
       {#if bare}{@render steeredNotes()}{/if}
     {/key}
     </div>
@@ -847,6 +952,13 @@
     font-family: var(--sse-font-display);
     font-weight: 600;
     color: var(--sse-ink);
+  }
+  /* A light mark, drawn in the screen's ink, as the letterhead draws it. */
+  .brand .mono {
+    width: 48px;
+    height: 24px;
+    background: currentColor;
+    mask: var(--logo) center / contain no-repeat luminance;
   }
   .brand img {
     height: 24px;

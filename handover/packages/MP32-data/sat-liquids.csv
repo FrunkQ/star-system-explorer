@@ -1,4 +1,5 @@
 # CoolProp 8.1.0; columns: substance,t_k,p_pa,density_kg_m3,viscosity_pa_s,surface_tension_n_m
+# the so2 rows were made with CoolProp 8.2.0 on 30 Dec 2026; every other row is as 8.1.0 gave it
 # h2o Water eos=Wagner-JPCRD-2002 viscosity=Huber-JPCRD-2009 surface_tension=Mulero-JPCRD-2012 t_triple=273.16 t_crit=647.096
 # ch4 Methane eos=Setzmann-JPCRD-1991 viscosity=Sotiriadou-IJT-2025-methane surface_tension=Mulero-JPCRD-2012 t_triple=90.6941 t_crit=190.564
 # c2h6 Ethane eos=Buecker-JPCRD-2006 viscosity=Friend-JPCRD-1991 surface_tension=Mulero-JPCRD-2012 t_triple=90.368 t_crit=305.322
@@ -8,6 +9,7 @@
 # co2 CarbonDioxide eos=Span-JPCRD-1996 viscosity=Laesecke-JPCRD-2017-CO2 surface_tension=Mulero-JPCRD-2012 t_triple=216.592 t_crit=304.128
 # ar Argon eos=Tegeler-JPCRD-1999 viscosity=Lemmon-IJT-2004 surface_tension=Mulero-JPCRD-2012 t_triple=83.806 t_crit=150.687
 # c3h8 Propane eos=Lemmon-JCED-2009 viscosity=Vogel-JPCRD-1998 surface_tension=Mulero-JPCRD-2012 t_triple=85.525 t_crit=369.89
+# so2 SulfurDioxide eos=Gao-JCED-2016 viscosity=VDI-PPDS9 surface_tension=Mulero-JPCRD-2012 t_triple=197.7 t_crit=430.64
 substance,t_k,p_pa,density_kg_m3,viscosity_pa_s,surface_tension_n_m
 h2o,273.17,612.099,999.793,0.00179073,0.0757041
 h2o,315.86,8520.81,991.112,0.000620792,0.0692357
@@ -90,3 +92,12 @@ c3h8,251.69,231922.0,556.257,0.000157153,0.0129217
 c3h8,284.93,669278.0,512.18,0.000111299,0.00864403
 c3h8,318.16,1534660.0,458.386,7.83873e-05,0.00469544
 c3h8,351.4,3030610.0,379.239,5.03385e-05,0.00131868
+so2,197.7,1666.14,1627.95,0.00105059,0.0415823
+so2,224.13,12318.7,1561.36,0.000730034,0.0362599
+so2,250.55,55845.6,1494.21,0.000509712,0.0309926
+so2,276.98,181433.0,1424.99,0.000356856,0.0257816
+so2,303.4,465811.0,1351.88,0.000250107,0.0206384
+so2,329.83,1009660.0,1272.07,0.000175044,0.0155716
+so2,356.26,1931570.0,1181.07,0.000122036,0.0106052
+so2,382.68,3366610.0,1070.0,8.44913e-05,0.0057893
+so2,409.11,5480060.0,914.009,5.7836e-05,0.00127603

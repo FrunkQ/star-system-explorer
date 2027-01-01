@@ -34,6 +34,24 @@ try {
     if (!rel || rel.includes("..") || !existsSync(file) || statSync(file).isDirectory()) return route.fulfill({ status: 404, body: "" });
     await route.fulfill({ status: 200, contentType: "application/json", body: readFileSync(file) });
   });
+  // A flight's track can be held back (below), as a slow machine would.
+  await page.addInitScript(() => {
+    const held = [];
+    window.__tracksHeld = () => held.length;
+    window.__letTracks = () => ((window.__holdTrack = false), held.splice(0).forEach((f) => f()));
+    const W = window.Worker;
+    window.Worker = class extends W {
+      #asked = new Set();
+      postMessage(m, ...rest) {
+        if (window.__holdTrack && m?.id !== undefined && JSON.stringify(m).includes("flight_track")) this.#asked.add(m.id);
+        return super.postMessage(m, ...rest);
+      }
+      addEventListener(type, f, ...rest) {
+        if (type !== "message") return super.addEventListener(type, f, ...rest);
+        return super.addEventListener(type, (e) => (window.__holdTrack && this.#asked.has(e.data?.id) ? held.push(() => f(e)) : f(e)), ...rest);
+      }
+    };
+  });
   await page.goto(`${server.base}?spaceflight=/sol-today/`);
   const panel = page.locator("[data-rollcall]");
   await panel.waitFor({ timeout: 60000 });
@@ -56,8 +74,10 @@ try {
   await page.locator("[aria-roledescription='3D chart']").waitFor({ timeout: 30000 });
   // The wall opens on the card once Chart 3D has a camera to keep (before that the shutter says it has none).
   let walled = false;
+  let taken = 0;
   for (let i = 0; i < 30 && !walled; i++) {
     const took = await page.evaluate(() => window.sse.drive("take_postcard", {}));
+    if (took.status === "done") taken++;
     walled = took.status === "done" && (await page.waitForSelector("[data-postcard-back]", { state: "attached", timeout: 2000 }).then(() => true, () => false));
   }
   assert.ok(walled, "the postcard was taken and the wall opened on it");
@@ -91,10 +111,13 @@ try {
   const date0 = await page.locator("[data-ruler-date]").first().innerText();
   await shot(page, "2-ride-waits");
   await page.keyboard.press("Space");
+  const rides = await page.locator("[data-ride] [data-speed-mark]").getAttribute("data-speed-mark", { timeout: 20000 });
   await page.waitForFunction(() => document.querySelector("[data-ride]")?.getAttribute("data-ride-stop") === "1", null, { timeout: 60000 });
   const at1 = Number(await ride.getAttribute("data-ride-at"));
   assert.ok(at1 > at0, `the date moved on (${at0} to ${at1})`);
   await page.waitForFunction((d) => document.querySelector("[data-ruler-date]")?.textContent !== d, date0, { timeout: 10000 });
+  assert.match(rides, /^\d.* a second$/, `it says how fast the date goes by: ${rides}`);
+  assert.equal(await page.locator("[data-ride] [data-speed-mark]").count(), 0, "and nothing at a stop");
   const caption = await page.locator("[data-ride-caption]").innerText();
   assert.match(caption, /\((recorded|estimated|authored|stated)\)/, `the event's own words and source mark: ${caption}`);
   // What it says covers none of the view's own buttons.
@@ -112,11 +135,36 @@ try {
   await shot(page, "3-ride-first-stop");
   // The campaign's clock never moved: only the screen's date did.
   assert.equal(await page.locator("[data-campaign-now]").first().getAttribute("data-campaign-now"), campaignNow);
+  // Any picture along the way may be the card's (Alex 31 Dec 2026): the one in front becomes its face and where a press
+  // on it opens, the ride waits there, and the card keeps its name, its route and its ride.
+  const picked = await page.locator("[data-ruler-date]").first().innerText();
+  const named = await page.locator("[data-ride] .what").innerText();
+  await page.locator("[data-ride-pick]").click();
+  assert.match(await page.locator("[data-ride-picked]").innerText(), /^Its picture now\./);
+  await shot(page, "3b-picture-picked");
   // Back up returns to the start; Leave ends the ride.
   await page.locator("[data-ride-back]").click();
   await page.waitForFunction(() => document.querySelector("[data-ride]")?.getAttribute("data-ride-stop") === "0", null, { timeout: 10000 });
   await page.locator("[data-ride-leave]").click();
   await ride.waitFor({ state: "detached", timeout: 10000 });
+
+  // A press on it is straight there, at the moment picked, with no ride; Go there still plays the journey.
+  await go(page, "postcards");
+  const mine = page.locator('[data-postcard-row="campaign"]');
+  assert.equal(await mine.locator("[data-postcard-tile]").count(), taken, "the same card, not another");
+  await mine.getByRole("button", { name: `Go to ${named}`, exact: true }).click();
+  await page.locator("[aria-roledescription='3D chart']").waitFor({ timeout: 30000 });
+  await page.waitForTimeout(1500);
+  assert.equal(await page.locator("[data-ride]").count(), 0, "it opens where it was picked; it does not ride");
+  assert.equal(await page.locator("[data-ruler-date]").first().innerText(), picked, "at the date it was picked");
+  await go(page, "postcards");
+  await mine.locator("[data-postcard-tile]").filter({ has: page.getByText(new RegExp(`${named}$`)) }).click();
+  await page.locator("[data-postcard-turn]").first().click();
+  await page.locator("[data-postcard-front='picked']").waitFor({ timeout: 10000 });
+  assert.equal(await page.locator("[data-postcard-route='voyager-2']").count(), 1, "its route is still on its back");
+  await page.locator("[data-postcard-route-front]").click();
+  await page.locator("[data-postcard-front='route']").waitFor({ timeout: 10000 });
+  await page.locator("[data-postcard-close]").click();
 
   // TL7: sent outside, a route held from a pack goes as that pack named, never as a copy of its log.
   await go(page, "postcards");
@@ -133,14 +181,30 @@ try {
   assert.equal(sent.bookmark.route.ship, "voyager-2");
   await box.getByRole("button", { name: "Close" }).click();
 
+  // A card put down while its route is still being read is let go of quietly: the late answer asks nothing of it.
+  await page.evaluate(() => (window.__holdTrack = true));
+  await page.locator("[data-postcard-back]").getByRole("button", { name: "Turn over" }).click();
+  await page.locator("[data-postcard-turn]").first().click();
+  await page.waitForFunction(() => window.__tracksHeld() > 0, null, { timeout: 30000 });
+  await page.locator("[data-postcard-close]").click();
+  await page.locator("[data-postcard-back]").waitFor({ state: "detached", timeout: 10000 });
+  await page.evaluate(() => window.__letTracks());
+  await page.waitForTimeout(200);
+  assert.deepEqual(errors, [], "a late route finds its card gone");
+
+  // A card put down while its picture is still drawing: the picture lands on nothing, and says nothing (1 Jan 2027).
+  await page.locator('[data-postcard-row="campaign"] [data-postcard-tile]').first().click();
+  await page.locator("[data-postcard-close]").click();
+  await page.waitForTimeout(6000);
+  assert.deepEqual(errors, [], "a card closed while it draws");
+
   // TL6: the pack's Missions set is on the wall, placed in this campaign's Sol: a card per flight worth riding, each
   // with its stamp. Voyager 2's card can be gone to here, and arrives along its whole route.
-  await page.locator("[data-postcard-close]").click();
   const missions = page.locator('[data-postcard-row="set:sse.sol-today.missions"] [data-postcard-tile]');
   await missions.first().waitFor({ timeout: 30000 });
   const shown = await missions.count();
   assert.ok(shown >= 2, `the Missions set shows its cards (${shown})`);
-  assert.equal(await page.locator('[data-postcard-row="set:sse.sol-today.missions"] [data-postcard-tile] img').count(), shown, "each with its stamp");
+  assert.equal(await page.locator('[data-postcard-row="set:sse.sol-today.missions"] [data-postcard-press] img').count(), shown, "each with its stamp");
   await page.locator('[data-postcard-row="set:sse.sol-today.missions"] [data-postcard-tile="sse.sol-today.missions.voyager-2"]').click();
   await page.locator("[data-postcard-go]").waitFor({ timeout: 15000 });
   assert.match(await page.locator("[data-postcard-go]").innerText(), /▶ Go there/, "a travelogue, reachable in this campaign");

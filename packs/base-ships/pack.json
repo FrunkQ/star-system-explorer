@@ -513,6 +513,33 @@
       },
       "base_design": {
         "about": "The base maker (renderer base-maker.ts, BM1): how many people a base is for, what they are and what it is for choose its rooms; the world's own air, light, radiation, wind and day decide how it is built. The numbers here feed the kernel's base_sums op; the rooms, purposes and looks are the maker's to arrange. Any pack may give its own: more kinds of people, more rooms, more purposes.",
+        "fleet": {
+          "about": "The vehicles a base on the ground keeps (renderer base-vehicles.ts, GV5; Alex 31 Dec 2026: \"sprinkle a correct set of vehicles in reasonable places as a base grows\"). A job has one vehicle for every so many people once there are `from` of them, never more than `most`, and all of them together never more than one and one more for every `after_first` people, on land and afloat (Alex 31 Dec 2026: \"just have one or two for a small base\"); `for` keeps it to some purposes and `more` asks for more of it in some. `by` says where they are parked, and `at` the places their work is, likeliest first. Which vehicle does which job is each pack's to say (`base_vehicles`), in the look the base is built in.",
+          "looks": [
+            {"id": "plain", "styles": {"prefab": 1, "drum": 0.7, "dome": 1, "printed": 1, "inflatable": 1, "frontier": 0.6, "bunker": 0.35, "facet": 0.5, "salvage": 0.4, "monolith": 0.5}},
+            {"id": "retro", "styles": {"streamline": 1, "facet": 0.5, "dome": 0.3}},
+            {"id": "soviet", "styles": {"bunker": 0.65, "drum": 0.3, "frontier": 0.4, "salvage": 0.6}}
+          ],
+          "jobs": [
+            {"id": "crew", "name": "to get about in", "people_each": 12, "from": 1, "most": 4, "by": "door", "at": ["garage", "door"]},
+            {"id": "survey", "name": "for long trips out", "people_each": 14, "from": 4, "most": 3, "by": "door", "at": ["out", "pad", "door"], "for": ["science", "outpost", "terraforming", "surveillance"], "more": {"science": 2}},
+            {"id": "guard", "name": "to guard it", "people_each": 12, "from": 1, "most": 4, "by": "gate", "at": ["out", "gate"], "for": ["garrison", "surveillance", "hideout"]},
+            {"id": "haul", "name": "to carry loads", "people_each": 30, "from": 8, "most": 4, "by": "gate", "at": ["works", "pad", "fuel", "gate"], "more": {"mining": 1.5, "foundry": 1.5, "port": 2}},
+            {"id": "bus", "name": "to carry its people", "people_each": 60, "from": 25, "most": 3, "by": "pad", "at": ["pad", "door"], "more": {"port": 2, "settlement": 1.5}},
+            {"id": "dig", "name": "to haul rock", "people_each": 15, "from": 3, "most": 5, "by": "pit", "only_there": true},
+            {"id": "fuel", "name": "to fuel ships", "people_each": 40, "from": 10, "most": 4, "by": "fuel", "only_there": true, "more": {"gas": 2, "refinery": 2, "fuelling": 3, "port": 2}},
+            {"id": "soil", "name": "to work the ground", "people_each": 40, "from": 6, "most": 2, "by": "out", "for": ["mining", "outpost", "foundry", "fuelling"]},
+            {"id": "build", "name": "to build with", "people_each": 100, "from": 40, "most": 2, "by": "works", "at": ["works", "out"], "for": ["settlement", "port", "foundry", "mining", "terraforming", "refinery"]},
+            {"id": "fly", "name": "to fly where no road goes", "people_each": 60, "from": 20, "most": 2, "by": "pad", "at": ["pad", "out"], "more": {"port": 2, "science": 1.5}},
+            {"id": "hop", "name": "for one person to hop about in", "people_each": 25, "from": 6, "most": 3, "by": "door", "at": ["door", "pad"], "for": ["science", "outpost", "mining", "garrison", "surveillance", "terraforming"]},
+            {"id": "boat", "name": "to go out on the sea, the lake or the river", "people_each": 15, "from": 3, "most": 3, "by": "dock", "only_there": true, "more": {"science": 1.5, "terraforming": 1.5}},
+            {"id": "workboat", "name": "to work afloat", "people_each": 45, "from": 15, "most": 2, "by": "dock", "only_there": true, "more": {"port": 2, "refinery": 2, "fuelling": 1.5, "terraforming": 1.5}},
+            {"id": "ferry", "name": "to carry people and loads across", "people_each": 90, "from": 40, "most": 2, "by": "dock", "only_there": true, "for": ["settlement", "port", "refinery", "foundry"], "more": {"port": 2}}
+          ],
+          "after_first": {"land": 40, "afloat": 80},
+          "src": "authored",
+          "why": "how many of each is for the picture: a small base keeps one or two (Alex, 31 Dec 2026), a town of two hundred six"
+        },
         "people": [
           {
             "id": "human",
@@ -3456,6 +3483,28 @@
       ],
       "built_forms": {
         "about": "Things too big for the shipyard (MG1, crates/sse-nav/src/forms.rs): each kind is a list of parts (cable, band, panels, shade, mirror, shell, swarm, globe, ball, cap, engine) and the figures that may be set. A setting starts at v, times the host's own scale where times names one: radius (the world's), hold (how far out it keeps hold of what circles it) warm_orbit (where the star's light is the Earth's), one_g (where its own pull is the Earth's) or near (close by, whatever it is). The ends of a slider steer; a typed figure past them stands. Everything else about a structure is worked out from these by the kernel.",
+        "ground": {
+          "about": "How ground people live on is made (MG16): the air is the Earth's; two figures in each pair are the most efficient plan and the most varied. Shares of the land are authored rules, in the fudge register.",
+          "sends_back": 0.3,
+          "air_holds": 0.78,
+          "air_pa": {"sheet": "constants/atm"},
+          "air_molecule_kg": 4.81e-26,
+          "air_heat": {"sheet": "mixtures/dry-air", "property": "heat_capacity"},
+          "lapse_share": 0.66,
+          "lives_to": 0.5,
+          "sea_deep_m": 500.0,
+          "edge_dim": 0.5,
+          "farm": [0.62, 0.08],
+          "city": [0.05, 0.015],
+          "industry": [0.12, 0.04],
+          "wet": [0.3, 0.4],
+          "dry": [0.1, 0.2],
+          "damp": {"farm": 0.95, "wet": 0.95, "mid": 0.6, "dry": 0.12},
+          "gets_through": 0.75,
+          "eaten": 0.3,
+          "food_j_kg": 39000000.0,
+          "person_w": 140.0
+        },
         "types": [
           {
             "id": "space-elevator", "name": "Space elevator", "on": "world",
@@ -3480,7 +3529,12 @@
               {"id": "gravity_g", "name": "Gravity on its floor", "unit": "g", "v": 1.0, "min": 0.05, "max": 3.0, "what": "Made by its spin."},
               {"id": "squares", "name": "Shadow panels", "unit": "1", "v": 10.0, "min": 0.0, "max": 60.0, "whole": true, "what": "How many panels pass between the ring and the star. More of them make shorter days; none leaves it always noon."},
               {"id": "night_share", "name": "Share of the day that is night", "unit": "1", "v": 0.6, "min": 0.0, "max": 0.9, "what": "How wide the panels are."},
-              {"id": "squares_at", "name": "Panels' distance", "unit": "1", "v": 0.4, "min": 0.05, "max": 0.95, "what": "How far out the panels circle, as a share of the ring's own distance."}
+              {"id": "squares_at", "name": "Panels' distance", "unit": "1", "v": 0.4, "min": 0.05, "max": 0.95, "what": "How far out the panels circle, as a share of the ring's own distance."},
+              {"id": "sea_share", "name": "Seas", "unit": "1", "v": 0.35, "min": 0.0, "max": 0.95, "what": "Share of its ground under water. The rest is laid out round it."},
+              {"id": "varied", "name": "From farms to wild country", "unit": "1", "v": 0.5, "min": 0.0, "max": 1.0, "what": "At one end it feeds as many people as it can. At the other most of it is left wild, and its climates run from warm to cold."},
+              {"id": "natural", "name": "How natural it looks", "unit": "1", "v": 0.6, "min": 0.0, "max": 1.0, "what": "At one end round seas and square fields on a grid. At the other coasts that look as if nobody planned them."},
+              {"id": "industry_out", "name": "Industry kept outside", "unit": "1", "v": 0.8, "min": 0.0, "max": 1.0, "what": "Share of its heavy industry put on its far face, where the cold is and ships come in."},
+              {"id": "roll", "name": "Another layout", "unit": "1", "v": 1.0, "min": 1.0, "max": 9999.0, "whole": true, "what": "The same ground laid out another way."}
             ],
             "fixed": {"thick_m": 30.0, "load_over_shell": 0.0, "safety": 1.0}
           },
@@ -3527,9 +3581,15 @@
               {"id": "radius_m", "name": "Distance from the star", "unit": "m", "v": 2.0, "times": "warm_orbit", "min": 1000000000.0, "max": 10000000000000.0, "log": true, "what": "The bigger it is the cooler it runs: at the Earth's distance a closed one is hotter than boiling water."},
               {"id": "cover", "name": "How much is closed", "unit": "1", "v": 1.0, "min": 0.0, "max": 1.0, "what": "Share of the star's sky it fills."},
               {"id": "efficiency", "name": "Share turned into power", "unit": "1", "v": 0.25, "min": 0.0, "max": 1.0, "what": "The rest is heat at once."},
-              {"id": "sent_away", "name": "Share of the power sent away", "unit": "1", "v": 0.0, "min": 0.0, "max": 1.0, "what": "Power used here ends as heat here. Only what is beamed out of the system is gone."}
+              {"id": "sent_away", "name": "Share of the power sent away", "unit": "1", "v": 0.0, "min": 0.0, "max": 1.0, "what": "Power used here ends as heat here. Only what is beamed out of the system is gone."},
+              {"id": "gravity_g", "name": "Gravity round its middle", "unit": "g", "v": 0.0, "min": 0.0, "max": 3.0, "what": "Made by turning the whole sphere. Air and water run down to its middle, and people can live in a strip there. None leaves it a bare collector."},
+              {"id": "sea_share", "name": "Seas", "unit": "1", "v": 0.35, "min": 0.0, "max": 0.95, "what": "Share of its ground under water. The rest is laid out round it."},
+              {"id": "varied", "name": "From farms to wild country", "unit": "1", "v": 0.5, "min": 0.0, "max": 1.0, "what": "At one end it feeds as many people as it can. At the other most of it is left wild, and its climates run from warm to cold."},
+              {"id": "natural", "name": "How natural it looks", "unit": "1", "v": 0.6, "min": 0.0, "max": 1.0, "what": "At one end round seas and square fields on a grid. At the other coasts that look as if nobody planned them."},
+              {"id": "industry_out", "name": "Industry kept outside", "unit": "1", "v": 0.8, "min": 0.0, "max": 1.0, "what": "Share of its heavy industry put on its far face, where the cold is and ships come in."},
+              {"id": "roll", "name": "Another layout", "unit": "1", "v": 1.0, "min": 1.0, "max": 9999.0, "whole": true, "what": "The same ground laid out another way."}
             ],
-            "fixed": {"kg_per_m2": 1000.0}
+            "fixed": {"kg_per_m2": 1000.0, "load_over_shell": 0.0, "safety": 1.0}
           },
           {
             "id": "dyson-swarm", "name": "Dyson swarm", "on": "star",
@@ -3599,7 +3659,13 @@
             "parts": ["globe"],
             "settings": [
               {"id": "radius_m", "name": "Radius of its ground", "unit": "m", "v": 1.0, "times": "one_g", "min": 1000000.0, "max": 1e+16, "log": true, "what": "It starts where the pull is the Earth's."},
-              {"id": "load_kg_m2", "name": "Weight of ground, water and air", "unit": "kg/m2", "v": 1000000.0, "min": 100.0, "max": 10000000000.0, "log": true, "what": "What the shell carries on each square metre. It adds to the pull."}
+              {"id": "load_kg_m2", "name": "Weight of ground, water and air", "unit": "kg/m2", "v": 1000000.0, "min": 100.0, "max": 10000000000.0, "log": true, "what": "What the shell carries on each square metre. It adds to the pull."},
+              {"id": "lamps_w_m2", "name": "Light from its lamps", "unit": "W/m2", "v": 340.0, "min": 0.0, "max": 1500.0, "what": "No star shines on its ground. Lamps hung over it do."},
+              {"id": "sea_share", "name": "Seas", "unit": "1", "v": 0.35, "min": 0.0, "max": 0.95, "what": "Share of its ground under water. The rest is laid out round it."},
+              {"id": "varied", "name": "From farms to wild country", "unit": "1", "v": 0.5, "min": 0.0, "max": 1.0, "what": "At one end it feeds as many people as it can. At the other most of it is left wild, and its climates run from warm to cold."},
+              {"id": "natural", "name": "How natural it looks", "unit": "1", "v": 0.6, "min": 0.0, "max": 1.0, "what": "At one end round seas and square fields on a grid. At the other coasts that look as if nobody planned them."},
+              {"id": "industry_out", "name": "Industry kept outside", "unit": "1", "v": 0.8, "min": 0.0, "max": 1.0, "what": "Share of its heavy industry put on its far face, where the cold is and ships come in."},
+              {"id": "roll", "name": "Another layout", "unit": "1", "v": 1.0, "min": 1.0, "max": 9999.0, "whole": true, "what": "The same ground laid out another way."}
             ],
             "fixed": {}
           }

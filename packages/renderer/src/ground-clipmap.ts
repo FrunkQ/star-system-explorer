@@ -20,7 +20,8 @@
 // (gpu-ground.ts), so the triangles cost no memory of their own.
 import type { Hole } from "./ground-solids.ts";
 import { cubeDirection as direction, type LiquidOptics, type LivingLook, type SurfaceTile } from "../../ui-contract/src/index.ts";
-import { PLANT_REACH } from "./ground-plants.ts";
+import { grove, GROVE_M, PLANT_REACH } from "./ground-plants.ts";
+import { keptOpen } from "./living-look.ts";
 import { offStrip, type WornStrip } from "./ground-tracks.ts";
 import { nearestRuts, rutGroups, type RutGroup, type RutRun } from "./ground-tracks.ts";
 import { bareAt, groundColours, isSea, openGround, plantsAt, siteFrame, wetCover, type GroundPoint } from "./surface-patch.ts";
@@ -41,7 +42,7 @@ function smooth(a: number, b: number, x: number): number {
 import { LANDFORM_RESOLVE_NODES, LandformStamps, NONE16, NONE8, type GroundCharacterTile, type Landform } from "./ground-landforms.ts";
 import { RiverCarves, type River } from "./ground-rivers.ts";
 import { GroundWorks, changedShapes, stoneSwept, workReach, workWidth, type DrawnWork } from "./ground-works.ts";
-import { cliffOf, packRecipe, recipeOf, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
+import { cliffOf, packRecipe, recipeOf, reflectanceTable, MATT, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
 import { rockOfCell, cellsOver, CELL_HI, cellGround, ROCK_TALL, rockClasses, rockProfile, ROCK_MIN_M, rocksIn, stampWeight, type CellAt, type CellGround, type Rock, type RockGround } from "./ground-rocks.ts";
 
 type V3 = [number, number, number];
@@ -214,6 +215,8 @@ export interface ClipmapSetup {
   drowned?: (x: number, y: number) => boolean;
   /** How far from the site the levels may centre, m (the walk's reach; a descent far off sees the site's ground). */
   reach_m?: number;
+  /** The middle the levels may centre round, m east and north of the site; it moves as the ground follows someone (`feed`). Absent: the site. */
+  middle?: readonly [number, number];
   /**
    * Kernel facts cut into the drawn ground after the bake (lava tube openings, TRUE6): boxes in local metres, and how
    * far the ground falls at a point. Applied to what is drawn and walked on, never to the chain of levels.
@@ -227,13 +230,20 @@ export interface ClipmapSetup {
   /** Ground cleared for what stands on it (ground-built.ts `footprint`): discs in site metres where nothing grows and no rock lies. */
   clear?: readonly { x: number; y: number; r: number }[];
   /** Ground kept clear of trees and bushes round what is built and where a craft stands (ground-built.ts `clearing`): grass
-   * and stones may lie there, but nothing at all grows within `low`. */
-  woods?: readonly { x: number; y: number; r: number; low?: number }[];
+   * and stones may lie there, but nothing at all grows within `low`. `kept`: people keep it open, so it is a meadow, and
+   * the wood round it thins toward it (`keptAt`). */
+  woods?: readonly { x: number; y: number; r: number; low?: number; kept?: boolean }[];
   /** Ground worn bare between and round what is built (ground-tracks.ts): nothing grows there, and rain makes mud of it. */
   worn?: readonly WornStrip[];
   /** What this world's plants look like (VG4), when its tiles carry a living cover: drawn round the eye (ground-plants.ts). */
   living?: LivingLook;
 }
+
+/** The wood round ground people keep open thins over this much of the clearing's own reach, half to one and a half times it (fudge register, LP2-cleared). */
+const KEPT_EDGE = 0.8;
+/** Mown and driven over, a kept meadow is thinner by up to this share here and there, in patches of this many level-0 nodes (fudge register, LP2-cleared). */
+const KEPT_WORN = 0.1;
+const KEPT_PATCH = 2.5;
 
 /** The site's face has nodes closer together toward its corners than its nominal spacing, by up to this. */
 const WORK_BOX_SLACK = 1.5;
@@ -307,9 +317,9 @@ export class GroundClipmap {
   readonly dipDeg: Uint8Array;
   readonly dipDir: Uint8Array;
   /** The landforms as stamps (null: none read). */
-  readonly stamps: LandformStamps | null;
+  stamps: LandformStamps | null = null;
   /** The rivers' channels as carves (null: none read). */
-  readonly carves: RiverCarves | null;
+  carves: RiverCarves | null = null;
   /** Level 0's ground recipe per node (GU4, ground-materials.ts packRecipe): two RGBA bytes, toroidal like its heights. */
   readonly recipe0: Uint8Array;
   readonly recipe1: Uint8Array;
@@ -320,11 +330,11 @@ export class GroundClipmap {
   readonly rockMax: Float32Array;
   readonly rockRound: Uint8Array;
   /** The rock size classes drawn (cell levels; empty: no rocks known anywhere round the site). */
-  readonly rockClasses: number[];
+  rockClasses: number[] = [];
   /** Level 0's plants per node (VG3), four bytes: canopy closed, low cover, moisture (255ths), canopy height (half metres). Null: nothing grows here. */
   readonly plants: Uint8Array | null;
   /** Whether anything is drawn on top of the chain of levels (landforms, rivers, rocks). */
-  private onTop: boolean;
+  private onTop = false;
   /** What was dug out or filled in, laid last. Each work alone, with the width a level must resolve to show it. */
   private works: LaidWork[] = [];
   /** Each work as it is laid, kept while its shape is: a drive adds one every few metres and the rest are as they were. */
@@ -343,11 +353,6 @@ export class GroundClipmap {
   constructor(setup: ClipmapSetup) {
     if (setup.n % 2 !== 1) throw new Error("clipmap nodes a side must be odd");
     this.s = setup;
-    for (const t of setup.tiles) this.byKey.set(`${t.key.face}/${t.key.level}/${t.key.x}/${t.key.y}`, t);
-    this.liquid = setup.tiles.find((t) => t.liquid)?.liquid;
-    // The character may be read coarser than the tiles (the kernel reads it at a few samples a tile): each node takes
-    // the character sample it falls in.
-    for (const t of setup.character ?? []) if (t.samples > 0 && t.samples <= setup.samples && setup.samples % t.samples === 0) this.charByKey.set(`${t.key.face}/${t.key.level}/${t.key.x}/${t.key.y}`, t);
     this.frame = siteFrame(setup.site.lat, setup.site.lon);
     this.face = faceOfDir(this.frame.up).face;
     this.N0 = 2 ** setup.level * setup.samples;
@@ -369,10 +374,22 @@ export class GroundClipmap {
     this.rockShare = new Float32Array(nn);
     this.rockMax = new Float32Array(nn);
     this.rockRound = new Uint8Array(nn);
+    this.plants = setup.tiles.some((t) => t.living) ? new Uint8Array(nn * 4) : null;
+    this.take(setup);
+    this.setWorks(setup.works ?? []);
+  }
+
+  /** What it bakes from: the kernel's tiles, their character, and the landforms and rivers round its middle. */
+  private take(setup: ClipmapSetup): void {
+    this.byKey = new Map(setup.tiles.map((t) => [`${t.key.face}/${t.key.level}/${t.key.x}/${t.key.y}`, t]));
+    this.liquid ??= setup.tiles.find((t) => t.liquid)?.liquid;
+    this.charByKey = new Map();
+    // The character may be read coarser than the tiles (the kernel reads it at a few samples a tile): each node takes
+    // the character sample it falls in.
+    for (const t of setup.character ?? []) if (t.samples > 0 && t.samples <= setup.samples && setup.samples % t.samples === 0) this.charByKey.set(`${t.key.face}/${t.key.level}/${t.key.x}/${t.key.y}`, t);
     // Rocks are drawn where the kernel's ground character says so (or the site's, where no tile was read).
     const anyRocks = (setup.character ?? []).some((t) => t.channels.rock_share_pm?.some((v) => v > 0 && v !== NONE16)) || (setup.detail.rock_share ?? 0) > 0;
-    this.rockClasses = anyRocks ? rockClasses(setup.spacing_m, ROCK_CLASSES_UP_TO_M) : [];
-    this.plants = setup.tiles.some((t) => t.living) ? new Uint8Array(nn * 4) : null;
+    if (!this.rockClasses.length) this.rockClasses = anyRocks ? rockClasses(setup.spacing_m, ROCK_CLASSES_UP_TO_M) : [];
     this.stamps = setup.landforms?.length || setup.stamped?.length
       ? new LandformStamps(
           setup.landforms ?? [],
@@ -397,7 +414,17 @@ export class GroundClipmap {
     // Layered rock anywhere in the ground character: its ledges are drawn on top as well.
     const layered = (setup.character ?? []).some((t) => (t.channels.layer_dm as Uint16Array | undefined)?.some((v) => v !== NONE16 && v > 0));
     this.onTop = !!(this.stamps || this.carves || this.rockClasses.length || layered);
-    this.setWorks(setup.works ?? []);
+  }
+
+  /**
+   * The ground further on (GV8): what is baked from now on is baked from these, about a new middle. Every node already
+   * baked is a pure function of the same kernel samples, so it stays, and one that comes back is what it was. What is
+   * given must cover every node within reach of the new middle.
+   */
+  feed(more: Pick<ClipmapSetup, "tiles" | "character" | "landforms" | "stamped" | "rivers" | "living" | "middle">): void {
+    Object.assign(this.s, more);
+    this.opens = undefined;
+    this.take(this.s);
   }
 
   /** Spacing of level k, m (nominal: the kernel's spacing halved k times). */
@@ -502,7 +529,8 @@ export class GroundClipmap {
   update(eye_x: number, eye_y: number, finest = this.levels.length - 1, budget = Infinity): number {
     const before = this.baked;
     const reach = this.s.reach_m ?? Infinity;
-    const [ex, ey] = this.nodeOfLocal(Math.max(-reach, Math.min(reach, eye_x)), Math.max(-reach, Math.min(reach, eye_y)));
+    const [mx, my] = this.s.middle ?? [0, 0];
+    const [ex, ey] = this.nodeOfLocal(mx + Math.max(-reach, Math.min(reach, eye_x - mx)), my + Math.max(-reach, Math.min(reach, eye_y - my)));
     const n = this.s.n;
     const half = (n - 1) / 2;
     for (let k = 0; k < this.levels.length; k++) {
@@ -562,25 +590,31 @@ export class GroundClipmap {
 
   /**
    * Level 0's grain as a whole, for the coarser ground round it: bare rock's colour over the ground's, less 1, the
-   * share mantled, and the roughness (`grain`). Over its dry nodes; the roughness over those that have any (NO_SLOPE where none has).
+   * share mantled, the roughness (`grain`), and how its structures give back the sun (`reflectanceTable`'s first two
+   * rows, mixed as the shader mixes them at a node). Over its dry nodes; the roughness over those that have any (NO_SLOPE where none has).
    */
-  meanGrain(): { contrast: [number, number, number]; over: number; log2_slope: number; hurst: number; grit: number } {
+  meanGrain(): { contrast: [number, number, number]; over: number; log2_slope: number; hurst: number; grit: number; numbers: number[] } {
     const c: [number, number, number] = [0, 0, 0];
     let over = 0;
     let slope = 0;
     let of = 0;
     let rough = 0;
     let grit = 0;
+    const table = reflectanceTable();
+    const numbers = new Array<number>(8).fill(0);
     for (let q = 0; q < this.first.length; q++) {
       if (this.look[q * 4 + 3]! > 0.5) continue;
       of++;
       const s = this.grain[q * 4 + 3]!;
       if (s > NO_SLOPE) ((slope += s), (grit += Math.tan(((STRUCTURES[this.recipe0[q * 4]!]?.rough_deg ?? 0) * Math.PI) / 180)), rough++);
-      over += this.recipe0[q * 4 + 3]! / 255;
+      const [own, second, wb, w] = [this.recipe0[q * 4]!, this.recipe0[q * 4 + 1]!, this.recipe0[q * 4 + 2]! / 510, this.recipe0[q * 4 + 3]! / 255];
+      const top = this.recipe1[q * 4]!;
+      over += w;
+      for (let r = 0; r < 8; r++) numbers[r] = numbers[r]! + (table[own * 12 + r]! * (1 - wb) + table[second * 12 + r]! * wb) * (1 - w) + table[top * 12 + r]! * w;
       for (let b = 0; b < 3; b++) c[b] = c[b]! + this.grain[q * 4 + b]! / Math.max(1e-3, this.look[q * 4 + b]!);
     }
-    if (!of) return { contrast: [0, 0, 0], over: 0, log2_slope: NO_SLOPE, hurst: this.hurst, grit: 0 };
-    return { contrast: [c[0] / of, c[1] / of, c[2] / of], over: over / of, log2_slope: rough ? slope / rough : NO_SLOPE, hurst: this.hurst, grit: rough ? grit / rough : 0 };
+    if (!of) return { contrast: [0, 0, 0], over: 0, log2_slope: NO_SLOPE, hurst: this.hurst, grit: 0, numbers: [...MATT] };
+    return { contrast: [c[0] / of, c[1] / of, c[2] / of], over: over / of, log2_slope: rough ? slope / rough : NO_SLOPE, hurst: this.hurst, grit: rough ? grit / rough : 0, numbers: numbers.map((v) => v / of) };
   }
 
   /**
@@ -727,10 +761,18 @@ export class GroundClipmap {
       const lv = t.living;
       if (this.plants && lv) {
         const tall = lv.canopy_dm[a]! / 10;
-        this.plants.set([lv.closure[a]!, lv.ground[a]!, lv.moist[a]!, Math.min(255, Math.round(tall * 2))], q * 4);
+        let [closure, low] = [lv.closure[a]!, lv.ground[a]!];
+        const open = cover === 0 && s.living ? this.keptAt(i, j) : 0;
+        if (open > 0) {
+          const k = keptOpen(s.living!, closure / 255, low / 255, lv.moist[a]! / 255, open);
+          const thin = 1 - KEPT_WORN * open * grove(s.seed + 1, i / KEPT_PATCH, j / KEPT_PATCH);
+          [closure, low] = [Math.round(k.closure * 255), Math.round(k.low * thin * 255)];
+          plants = [k.rgba[0], k.rgba[1], k.rgba[2], Math.round(k.rgba[3] * thin)];
+        }
+        this.plants.set([closure, low, lv.moist[a]!, Math.min(255, Math.round(tall * 2))], q * 4);
         // No carpet of far crowns over what is built. The plants themselves are asked one by one (ground-plants.ts): a
         // node here is tens of metres across, and clearing the whole of it for a track left a bare field either side.
-        if (!this.unwooded(...this.localOfNode(i, j), s.spacing_m / 2) && !((s.clear?.length || s.worn?.length || this.works.length || s.drowned) && this.cleared(...this.localOfNode(i, j), s.spacing_m / 2))) canopy = (tall * lv.closure[a]!) / 255;
+        if (!this.unwooded(...this.localOfNode(i, j), s.spacing_m / 2) && !((s.clear?.length || s.worn?.length || this.works.length || s.drowned) && this.cleared(...this.localOfNode(i, j), s.spacing_m / 2))) canopy = (tall * closure) / 255;
       }
       const gt = this.charByKey.get(`${this.face}/${s.level}/${Math.floor(i / S)}/${Math.floor(j / S)}`);
       const g = gt;
@@ -1056,6 +1098,27 @@ export class GroundClipmap {
   /** Is this spot kept clear of trees and bushes, or (`low`) of everything that grows? `more`: how far a plant here reaches. */
   unwooded(x: number, y: number, more = 0, low = false): boolean {
     return !!this.s.woods?.some((c) => Math.hypot(x - c.x, y - c.y) < (low ? (c.low ?? -Infinity) : c.r) + more);
+  }
+
+  /**
+   * How far people have opened the wood at a level-0 node, 0..1: wholly inside the ground they keep, then less and less
+   * over KEPT_EDGE of its size past that, here sooner and there later. A clearing cut to a circle showed from above as one
+   * (Starbase, 31 Dec 2026).
+   */
+  private keptAt(i: number, j: number): number {
+    const kept = this.s.woods?.filter((c) => c.kept);
+    if (!kept?.length) return 0;
+    const [x, y] = this.localOfNode(i, j);
+    let open = 0;
+    for (const c of kept) {
+      const past = Math.hypot(x - c.x, y - c.y) - c.r;
+      const edge = KEPT_EDGE * c.r;
+      if (past >= 1.5 * edge) continue;
+      const m = this.s.spacing_m / (3 * GROVE_M);
+      const t = Math.max(0, Math.min(1, past / (edge * (0.5 + grove(this.s.seed, i * m, j * m)))));
+      open = Math.max(open, 1 - t * t * (3 - 2 * t));
+    }
+    return open;
   }
 
   /** Is this spot (and `more` metres round it) on ground cleared for something built? Worn ground asks only for `foot`. */

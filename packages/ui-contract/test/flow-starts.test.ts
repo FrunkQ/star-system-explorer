@@ -8,6 +8,7 @@ import { gmSeat } from "../src/seat.ts";
 import { deriveScene, type DerivationDoc } from "../src/derivation.ts";
 import { ASKED, CRAFT_DRAWN, PAGE_BUILT, PICTURE_DRAWN, lastRan, runFlowNow, startsWhen } from "../src/flow-starts.ts";
 import { driveLimits, readWheelGround } from "../../renderer/src/drive.ts";
+import { flyLimits } from "../../renderer/src/fly.ts";
 import { readTrueShape, type ShapeReader } from "../../renderer/src/true-shape.ts";
 import type { SystemScene } from "../src/scene.ts";
 import type { Workspace } from "../src/view.ts";
@@ -48,11 +49,23 @@ test("the screen's two start points run exactly the flows that declare them", as
     const can = await driveLimits({ readMatter: s.readMatter.bind(s), derive: spy as never }, rover, 650, { gravity: 1.62, air_density: 0 }, soil!, at);
     assert.ok(typeof can !== "string" && can.steepest_climb > 0.36 && can.steepest_climb < 0.43, `20 to 23 degrees, as NASA measured: ${JSON.stringify(can)}`);
 
-    // Absolute: the seven by name.
+    // A small craft about to be flown (GV3): Ingenuity in Mars's air.
+    const ingenuity = { blade_area: 0.17, disc_area: 1.15, tip_speed: 160, sweep_share: 1 / 3, lift_coefficient: 0.7, flight_power: 350, figure_of_merit: 0.45, jet_thrust: 0, exhaust_speed: 0, drag_area: 0.03, steady_speed: 10, store_j: 1e5, fuel_kg: 0, load_kg: 0 };
+    const flies = await flyLimits({ readMatter: s.readMatter.bind(s), derive: spy as never }, ingenuity, 1.8, { gravity: 3.71, air_density: 0.017, air_pressure: 650 }, at);
+    assert.ok(typeof flies !== "string" && flies.most_lift > flies.weight && flies.most_lift < 1.5 * flies.weight, `it only just flies, as NASA's did: ${JSON.stringify(flies)}`);
+
+    // The sky over a place as the Moon hides half the Sun (EC3): the kernel runs these two itself when True draws.
+    const sky = ["sse.base.eclipse-sky", "sse.base.star-covered"];
+    const eclipse = await s.readEclipse([{ id: "half", star: { radius_m: 6.957e8, at_m: [0, 0, 1.496e11] }, bodies: [{ radius_m: 1.7374e6, at_m: [1.8e6, 0, 3.8e8] }], world_radius_m: 6.4e6, air: { tau: [0.05, 0.1, 0.25], scale_height_m: 8000 } }]);
+    assert.ok(eclipse.ok, eclipse.ok ? "" : eclipse.message);
+    const seen = eclipse.items[0] as { covered: number; light: number[] };
+    assert.ok(seen.covered > 0.3 && seen.covered < 0.7 && Math.abs(seen.light[1]! - (1 - seen.covered)) < 1e-9, JSON.stringify(seen));
+
+    // Absolute: the ten by name.
     const page = ["sse.base.orbit-basics", BULK, "sse.base.planet-climate", "sse.base.star-main-sequence"];
-    const picture = ["sse.base.body-shape", "sse.base.body-tidal-shape", "sse.base.ground-drive"];
+    const picture = ["sse.base.body-shape", "sse.base.body-tidal-shape", "sse.base.ground-drive", "sse.base.small-flight"];
     assert.deepEqual(declared(PAGE_BUILT), page);
-    assert.deepEqual(declared(PICTURE_DRAWN), picture);
+    assert.deepEqual(declared(PICTURE_DRAWN), [...picture, ...sky].sort());
     // Nothing here has a face; a pack's flow that starts there is run by craft-mood.test.ts.
     assert.deepEqual(declared(CRAFT_DRAWN), []);
     assert.deepEqual([...ran].sort(), [...page.map((f) => `${PAGE_BUILT} ${f}`), ...picture.map((f) => `${PICTURE_DRAWN} ${f}`)].sort());

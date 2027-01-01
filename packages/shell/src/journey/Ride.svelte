@@ -9,7 +9,8 @@
 -->
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import { journeyHold, pictureFrame, rideAt, ridePlan, routeSpan, sayNumber, stopBefore, stopCaption, undrawnAt, type Approach, type RidePlan, type RouteRef, type Track, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { SpeedMark } from "../../../chart-grammar/src/index.ts";
+  import { journeyHold, pictureFrame, rideAt, ridePlan, rideSpeed, routeSpan, sayNumber, stopBefore, stopCaption, undrawnAt, type Approach, type RidePlan, type RouteRef, type Track, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -18,11 +19,15 @@
     name,
     approach = {},
     start = false,
+    ready = true,
     from_s,
     setDate,
     dateWords,
     nameOf = (id) => id,
+    onpick,
+    onmoving,
     onclose,
+    onend,
   }: {
     session: ViewSession;
     route: RouteRef;
@@ -33,6 +38,8 @@
     approach?: Approach;
     /** Go at once (after a zoom: the zoom's last Go on started the ride). */
     start?: boolean;
+    /** The view has come to where the ride is seen from: one that goes at once waits for it, a while. */
+    ready?: boolean;
     /** The screen's date when the ride opens, seconds from the universe's present: the route's start when it names none. */
     from_s: number;
     /** Put the screen's date (seconds from the universe's present); never the campaign's clock. */
@@ -40,8 +47,16 @@
     dateWords: (at_s: number) => string;
     /** What another craft on the route is called (a stage let go), from its id in the log. */
     nameOf?: (construct: string) => string;
+    /** Make the view in front the postcard's picture, and where it opens; what to say of it. */
+    onpick?: () => string;
+    /** Whether the date is running now, so that what can wait (the sky filling in) does not hold the ship's picture back. */
+    onmoving?: (is: boolean) => void;
     onclose: () => void;
+    /** The ride has come to its end. */
+    onend?: () => void;
   } = $props();
+
+  let picked = $state<{ words: string; at_s: number } | null>(null);
 
   const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   let plan = $state.raw<RidePlan | null>(null);
@@ -97,8 +112,12 @@
   });
   // After a zoom the ride goes at once: its start is released as the zoom's last Go on.
   let started = false;
+  const READY_MOST_MS = 40_000;
+  let waited = $state(false);
+  const patience = setTimeout(() => (waited = true), READY_MOST_MS);
+  onDestroy(() => clearTimeout(patience));
   $effect(() => {
-    if (!plan || started) return;
+    if (!plan || started || (start && !ready && !waited)) return;
     started = true;
     if (start) untrack(() => (released = 1));
   });
@@ -106,6 +125,12 @@
   const waits = $derived(plan ? plan.stops.filter((s) => s.hold_s === null) : []);
   const atStop = $derived(!!frame?.stop && frame.stop.hold_s === null && released <= waits.indexOf(frame.stop));
   const done = $derived(!!frame?.done);
+  $effect(() => {
+    if (done) untrack(() => onend?.());
+  });
+  const runs = $derived(!!frame?.moving && playing);
+  $effect(() => onmoving?.(runs));
+  onDestroy(() => onmoving?.(false));
   function goOn() {
     if (!plan) return;
     if (done) return void ((t = 0), (released = 0), (playing = true));
@@ -118,6 +143,12 @@
     t = b.t;
     released = b.released;
   }
+  // The ride waits where the picture was picked, so what was picked is what is still in front; Go on carries on.
+  function pick() {
+    if (!frame || !onpick) return;
+    playing = false;
+    picked = { words: onpick(), at_s: frame.at_s };
+  }
   function key(e: KeyboardEvent) {
     if (e.key === "Escape") return void (e.preventDefault(), onclose());
     if (e.key === " " || e.key === "Enter") {
@@ -126,7 +157,7 @@
       goOn();
     }
   }
-  const caption = $derived(frame?.stop && frame.hud !== false ? stopCaption(frame.stop, frame.words) : "");
+  const caption = $derived(frame && frame.hud !== false ? stopCaption(frame, frame.words) : "");
   const undrawn = $derived(!!plan && !!frame && !frame.done && frame.hud !== false && undrawnAt(gaps, frame.at_s));
   const tickAt = (s: number) => (plan ? `${(100 * (s - plan.from_s)) / (plan.to_s - plan.from_s)}%` : "0%");
   const stopNo = $derived(frame?.stop ? frame.stop.index : null);
@@ -139,6 +170,7 @@
     <span class="what">{name}</span>
     <div class="way">
       {#if failed}<p class="said" role="status" data-ride-failed>{failed}</p>{:else if caption}<p class="said" role="status" data-ride-caption>{caption}</p>{/if}
+      {#if picked && picked.at_s === frame?.at_s}<p class="said" role="status" data-ride-picked>{picked.words}</p>{/if}
       {#if undrawn}<p class="said" role="status" data-ride-undrawn>Not drawn here: the log tells this stretch in words.</p>{/if}
       <span class="track" role="progressbar" aria-label="Along the route" aria-valuemin="0" aria-valuemax="100" aria-valuenow={frame ? Math.round(frame.along * 100) : 0}>
         {#if plan}
@@ -147,9 +179,11 @@
         {/if}
       </span>
     </div>
+    {#if plan && playing}<SpeedMark rate={rideSpeed(plan, t)} inline />{/if}
     <span class="date" data-ride-date>{frame ? dateWords(frame.at_s) : failed ? "" : "Reading the route…"}</span>
     <button type="button" class="quiet" onclick={backUp} disabled={!plan} data-ride-back>Back up</button>
     <button type="button" class="go" onclick={goOn} disabled={!plan} data-ride-go>{!plan ? "Reading…" : done ? "Again" : atStop ? (t === 0 ? "Ride" : "Go on") : playing ? "Riding…" : "Go on"}</button>
+    {#if onpick}<button type="button" class="quiet" onclick={pick} disabled={!plan} title="The postcard shows this view, and a press on it opens here" data-ride-pick>Use as its picture</button>{/if}
     <button type="button" class="quiet" onclick={onclose} aria-label="Leave the ride" data-ride-leave>Leave</button>
   </nav>
 </section>

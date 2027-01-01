@@ -12,6 +12,7 @@
 
 use serde_json::{json, Value};
 use sse_core::cbor::Value as Fact;
+use sse_core::order::Order as _;
 use sse_sift::classify::AxisFit;
 use sse_sift::{Atlas, Subject};
 use std::collections::BTreeMap;
@@ -77,7 +78,7 @@ pub(crate) fn verdict(atlas: &Atlas, spot: &Spot) -> Option<Value> {
         return None;
     }
     // Easiest (deepest) first.
-    fits.sort_by(|a, b| b.1.depth.cmp(&a.1.depth).then(a.0.id.cmp(&b.0.id)));
+    fits.order_by(|a, b| b.1.depth.cmp(&a.1.depth).then(a.0.id.cmp(&b.0.id)));
     let ruled_out = |axes: &[AxisFit]| -> Vec<AxisFit> {
         let mut out: Vec<AxisFit> = vec![];
         for a in axes {

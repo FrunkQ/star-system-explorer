@@ -19,13 +19,14 @@
 // `--every N` takes one picture in N, 100 at most (a quick look). Writes DIR/<take>/00000.jpg..., DIR/<take>.json (each picture's
 // `data-film-now`: height, speed, heat, face temperature, camera and craft), DIR/<take>.mp4 and DIR/report.json.
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import "../../tests/ui/chart-first.mjs";
 import { flashesBetween } from "../../packages/ui-contract/src/flash.ts";
 import { startAt } from "../../tests/ui/harness.mjs";
 import { go, more, view } from "../../tests/ui/nav.mjs";
+import { FilmSound } from "./film-sound.mjs";
 import { GPU_ARGS } from "./match-frame.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -173,8 +174,9 @@ try {
     });
     sheet = await page.addStyleTag({
       content: `html,body{background:#000!important} body *{visibility:hidden!important}
+        ${surface} [data-speed-mark]{right:calc(var(--h) * 0.035)!important}
         ${surface} .picture{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;z-index:9999!important}
-        ${surface} .picture canvas,${surface} [data-film-screen],${surface} [data-film-screen] *,${surface} [data-landing-display],${surface} [data-landing-display] *,${surface} [data-falling],${surface} [data-falling] *{visibility:visible!important}`,
+        ${surface} .picture canvas,${surface} [data-speed-mark],${surface} [data-speed-mark] *,${surface} [data-film-screen],${surface} [data-film-screen] *,${surface} [data-landing-display],${surface} [data-landing-display] *,${surface} [data-falling],${surface} [data-falling] *{visibility:visible!important}`,
     });
   };
   const picture = async (file) => {
@@ -296,6 +298,7 @@ try {
     await settled(`${take}'s start`);
     const records = [];
     let after = 0;
+    const sound = new FilmSound(page);
     for (let i = 0, k = 0; i < (flightS * fps * 1.3) / every; i++) {
       if (i) await wind((1000 / fps) * every);
       // Down: a few seconds more, the first of them on the same camera, the rest from the ground with no figures of the flight.
@@ -309,12 +312,15 @@ try {
       const file = `${String(k++).padStart(5, "0")}.jpg`;
       await picture(join(out, take, file));
       records.push({ file, ...s, ...((await page.evaluate(() => !!document.querySelector("[data-red-alert]"))) ? { alert: true } : {}) });
+      await sound.take(((k - 1) * every) / fps);
       if (s && k % 100 === 0) log(take, k, "u", s.u.toFixed(3), (s.altitude_m / 1000).toFixed(1), "km", s.camera, s.quality);
     }
     writeFileSync(join(out, `${take}.json`), JSON.stringify(records));
     report.takes[take] = records.length;
     log(take, records.length, "pictures");
     encode(take);
+    const video = join(out, `${take}.mp4`);
+    sound.save(join(out, take), (records.length * every) / fps, existsSync(video) ? video : undefined, arg("--ffmpeg", "ffmpeg"));
   }
   // The hottest moment with the flight stopped there: only the fire and the lamps move.
   if (heatS > 0) {

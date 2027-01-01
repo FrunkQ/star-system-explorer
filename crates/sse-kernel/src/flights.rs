@@ -11,6 +11,7 @@
 
 use crate::{err, record_err, Response};
 use sse_chronicle::{Chronicle, Publisher, State as ChronicleState, UniverseTime};
+use sse_core::order::Order as _;
 use sse_core::time::Instant;
 use sse_core::{cbor::Value, Address};
 use sse_nav::flightlog::{
@@ -72,7 +73,7 @@ pub(crate) fn assemble(
                 }
             }
             Entry::About => {
-                if let Ok(v) = serde_json::from_str::<serde_json::Value>(&e.body) {
+                if let Ok(v) = sse_core::json::value(&e.body) {
                     if let Some(n) = v["name"].as_str() {
                         log.name = n.to_string();
                     }
@@ -85,8 +86,8 @@ pub(crate) fn assemble(
         }
     }
     // By time; pieces written for the same start keep the order written.
-    log.pieces.sort_by_key(|p| p.from_s);
-    log.events.sort_by_key(|e| e.at_s);
+    log.pieces.order_by_key(|p| p.from_s);
+    log.events.order_by_key(|e| e.at_s);
     (log, es)
 }
 
@@ -94,7 +95,7 @@ pub(crate) fn assemble(
 pub(crate) fn entry_json(e: &FlightEntry) -> serde_json::Value {
     let mut v = serde_json::json!({
         "event": e.event, "entry": e.entry, "written_s": e.written_s, "writer": e.writer,
-        "body": serde_json::from_str::<serde_json::Value>(&e.body).unwrap_or(serde_json::Value::Null),
+        "body": sse_core::json::value(&e.body).unwrap_or(serde_json::Value::Null),
     });
     if !e.also.is_empty() {
         v["also"] = e
@@ -151,8 +152,8 @@ pub(crate) fn write(
         if piece.to_s.is_some_and(|t| t < piece.from_s) {
             return Err(bad("a piece ends after it starts"));
         }
-        if let State::Landed { drove, .. } = &piece.state {
-            if let Some(why) = sse_nav::flightlog::drive_fault(drove) {
+        if let State::Landed { drove, flew_m, .. } = &piece.state {
+            if let Some(why) = sse_nav::flightlog::drive_fault(drove, flew_m) {
                 return Err(bad(why));
             }
         }
@@ -644,6 +645,7 @@ fn part_from_dock(
             faces_deg: None,
             buried: None,
             drove: vec![],
+            flew_m: vec![],
             drove_mj: None,
         })
     } else {
@@ -1493,15 +1495,18 @@ fn ground_json(p: &Piece, at_s: i64) -> Option<serde_json::Value> {
         faces_deg,
         buried,
         drove,
+        flew_m,
         ..
     } = &p.state
     else {
         return None;
     };
     if let Some([lat, lon, faces]) = sse_nav::flightlog::driven(drove, (at_s - p.from_s) as f64) {
-        return Some(
-            serde_json::json!({ "lat_deg": lat, "lon_deg": lon, "faces_deg": faces, "driving": true }),
-        );
+        let mut g = serde_json::json!({ "lat_deg": lat, "lon_deg": lon, "faces_deg": faces, "driving": true });
+        if let Some(up) = sse_nav::flightlog::flown_m(drove, flew_m, (at_s - p.from_s) as f64) {
+            g["up_m"] = up.into();
+        }
+        return Some(g);
     }
     let mut g = serde_json::json!({ "lat_deg": lat_deg, "lon_deg": lon_deg });
     if let Some(x) = place {
@@ -1556,6 +1561,7 @@ fn aloft_json(p: &Piece, at_s: i64) -> Option<serde_json::Value> {
         z_m,
         drift_deg_day,
         implausible,
+        held,
         ..
     } = &p.state
     else {
@@ -1566,6 +1572,9 @@ fn aloft_json(p: &Piece, at_s: i64) -> Option<serde_json::Value> {
         serde_json::json!({ "lat_deg": lat_deg, "lon_deg": lon, "p_bar": p_bar, "z_m": z_m });
     if let Some(x) = implausible {
         a["implausible"] = x.as_str().into();
+    }
+    if let Some(h) = held {
+        a["held"] = serde_json::to_value(h).expect("plain");
     }
     Some(a)
 }
@@ -2051,7 +2060,7 @@ fn beside_between_stars(
             .push((row, is_it, r, v));
     }
     for (_, mut these) in by {
-        these.sort_by_key(|(row, is_it, _, _)| (!is_it, *row));
+        these.order_by_key(|(row, is_it, _, _)| (!is_it, *row));
         let mut firsts: Vec<(String, V3, V3)> = vec![];
         for (row, _, r, v) in these {
             let there = firsts
@@ -2172,6 +2181,7 @@ pub(crate) fn ships_at(
     system: Option<&str>,
     at_s: i64,
     shown: Option<&[String]>,
+    follow: Option<&str>,
 ) -> (
     Vec<serde_json::Value>,
     Vec<serde_json::Value>,
@@ -2447,6 +2457,13 @@ pub(crate) fn ships_at(
             {
                 continue;
             }
+            // The one followed is told by itself, with where it is about its world, called as this system calls it.
+            let followed = follow == Some(l.construct.as_str());
+            let near = world
+                .as_deref()
+                .filter(|_| followed && cur.kind == "orbit")
+                .and_then(|w| Some((w.to_string(), near_json(&cur, Some(w), at_s, &eph)?)));
+            let world = world.filter(|_| near.is_none());
             match world {
                 Some(w) => {
                     let g = gathered.entry(w).or_default();
@@ -2469,6 +2486,20 @@ pub(crate) fn ships_at(
                         v["ended"] = true.into();
                         if e.mark != sse_nav::flightlog::Mark::Recorded {
                             v["ended_guess"] = e.why.clone().unwrap_or_default().into();
+                        }
+                    }
+                    if followed {
+                        if let Some((w, mut n)) = near {
+                            n["with"] = w.into();
+                            v["near"] = n;
+                        }
+                        flying_json(&mut v, l, &at, at_s, &eph);
+                        let beside = v["near"]["with"].as_str().map(str::to_string);
+                        if let Some(w) = beside.and_then(|w| {
+                            eph.moon(&w)
+                                .or_else(|| Some(nav.body(&eph.resolve(&w)?.0)?.address.clone()))
+                        }) {
+                            v["near"]["with"] = w.into();
                         }
                     }
                     ships.push(v);
@@ -2958,6 +2989,7 @@ fn leg_pieces(
                     faces_deg: None,
                     buried: None,
                     drove: vec![],
+            flew_m: vec![],
                     drove_mj: None,
                 },
                 ..raw.clone()
@@ -3009,7 +3041,7 @@ fn kept_caused_by(record: &Chronicle, c: &Address, ids: &[String]) -> Vec<Undo> 
             (!kinds.is_empty()).then_some((e.body.occurred_at.s, kinds, e.id))
         })
         .collect();
-    out.sort();
+    out.order();
     out
 }
 

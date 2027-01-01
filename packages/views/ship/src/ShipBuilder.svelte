@@ -11,7 +11,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { modelOfPose, poseOfModel, type OrbitCam } from "../../../renderer/src/index.ts";
-  import { PAINT_SWATCHES, SIMPLE_LIGHTS, lightsSetting, assemblyAt, assemblySteps, heldBuilds, rocketLine, rocketRecipe, type CraftDesign, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, ShipStand, turnsSummed, withFloors, sectionAxis, type ShipFrame, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily, hullIs, addCrewWheel, crewWheelOf, setCrewWheel, spinCrewWheel, wheelLimits, wheelSection, WHEEL_ACROSS_M, WHEEL_PODS, movingHits, type CrewWheel, type MovingHit, type WheelAt, type WheelSettings, PARTS_YEAR, brokerDoors } from "../../../renderer/src/index.ts";
+  import { PAINT_SWATCHES, SIMPLE_LIGHTS, indoorLights, lightsSetting, windowed, assemblyAt, assemblySteps, heldBuilds, rocketLine, rocketRecipe, type CraftDesign, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, ShipStand, turnsSummed, withFloors, sectionAxis, type ShipFrame, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily, hullIs, addCrewWheel, crewWheelOf, setCrewWheel, spinCrewWheel, wheelLimits, wheelSection, WHEEL_ACROSS_M, WHEEL_PODS, movingHits, type CrewWheel, type MovingHit, type WheelAt, type WheelSettings, PARTS_YEAR, brokerDoors, DOOR_POSES, doorAsBuilt, doorLimits, doorStates, leafOf, takesDoor, usualDoor, withoutDoors, type BuiltDoor, type DoorOpens, type DoorPose, type DoorSide } from "../../../renderer/src/index.ts";
   import { pictureFrame, pictureNow, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, readPartsFile, type PartsFile, rangeRings, sayNumber, shipRecordOf, stackPalette, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords, sensorWords, seenFromPresent, statesFor, spinSection, stateName, type ShipState, type ShipSpin, type WheelKit } from "../../../ui-contract/src/index.ts";
   import { CALM, FACE_IRIS, FACE_STYLES, FACE_STYLE_WORDS, FacePlay, poseOf, type FacePose, type FaceWear, type PoseData } from "../../../renderer/src/index.ts";
   import { facesHere } from "../../../ui-contract/src/index.ts";
@@ -50,7 +50,7 @@
     /** The picture alone: a card off its edit desk. */
     readonly?: boolean;
     /** Example ships to open (the catalogue, the default start), and how to open one ("" for a blank build). */
-    catalogue?: readonly { id: string; name: string; drive?: string }[];
+    catalogue?: readonly { id: string; name: string; drive?: string; vehicle?: boolean }[];
     onopen?: (id: string) => void;
     /** The system on the chart: the ship broker's places, and the worlds its verdict is asked at. */
     scene?: SystemScene | null;
@@ -70,6 +70,7 @@
     /** UR8: this one is in orbit now, and True goes there to see it beside its world. */
     ontrue?: (() => void) | undefined;
   } = $props();
+  const vehicles = $derived(catalogue.filter((c) => c.vehicle));
 
   type Pack = { rules: DesignRules; styles: Record<string, ShipStyle> };
   let pack = $state<Pack | null>(null);
@@ -186,12 +187,12 @@
   };
 
   // Example ships assembled from parts (the parts pack's, as the mock-up's): each is only a recipe, opened as it is.
-  type Example = { id: string; name: string; about: string; year?: number; build: BuildRecipe };
+  type Example = { id: string; name: string; about: string; year?: number; build: BuildRecipe; states?: ShipState[] };
   let examples = $state<Example[]>([]);
   function openExample(e: Example) {
     push();
     recipe = structuredClone($state.snapshot(e.build) as BuildRecipe);
-    openStates([]);
+    openStates(e.states ?? []);
     notes = [];
     opened = `example:${e.id}`;
     selected = null;
@@ -220,6 +221,10 @@
   let partSources = $state<Record<string, string>>({});
 
   // Open the ship as parts once the palette is here (convert on open); a saved build wins.
+  // What was open when each ship was asked for: for the first, what the builder began with, since its record may come
+  // only after something was pressed.
+  const began = untrack(() => opened);
+  let asked: { ship: DesignShip; was: string | null } | null = null;
   $effect(() => {
     const s = ship;
     if (!s || !pack || !palette || saved) return;
@@ -230,7 +235,10 @@
     // The old generator's layout needs the ship's needs, which are the kernel's (ship_sums).
     // Whatever is opened while the kernel answers (a pack's craft, an example, a rocket: pressed in the first moments)
     // stays: before 30 Dec 2026 this answer replaced it with the catalogue ship, and the press looked dead.
-    const was = untrack(() => opened);
+    // Read once a ship: the palette can grow meanwhile and bring us here again.
+    if (asked?.ship !== s) asked = { ship: s, was: asked ? untrack(() => opened) : began };
+    const was = asked.was;
+    if (untrack(() => opened) !== was) return;
     void ctx.session.shipSums({ ship: $state.snapshot(s) }).then((r) => {
       if (!r.ok || ship !== s || untrack(() => opened) !== was) return;
       const style = Object.keys(styles)[0]!;
@@ -381,7 +389,9 @@
   function setLights(k: number) {
     recipe = { ...recipe, running_lights: k };
   }
-  const lightsNow = $derived(layout ? lightsSetting(recipe, layout.placed) : 0);
+  const lightsNow = $derived(indoorLights(recipe));
+  /** Nothing said, and no engines: its rooms are lit, and it wears no lights outside. */
+  const roomsOnly = $derived(lightsNow > 0 && !!layout && lightsSetting(recipe, layout.placed) === 0);
   function setFitting(id: string, n: number) {
     const f = { ...(recipe.fittings ?? {}) };
     if (n > 0) f[id] = Math.round(n);
@@ -408,6 +418,8 @@
     selected = null;
     report = null;
   }
+  /** A part's keys with its door's leaves, which are drawn as parts of their own. */
+  const withLeaves = (keys: string[], placed: readonly { key: string }[]) => (keys.length ? [...keys, ...placed.filter((q) => keys.includes(leafOf(q.key) ?? "")).map((q) => q.key)] : keys);
   let n = 0;
   const keyFor = (id: string) => {
     let k: string;
@@ -521,6 +533,31 @@
   function setOut(keys: string[], m: number) {
     edit(keys, ({ out_m: _, ...own }) => (m < 0.01 ? own : { ...own, out_m: m }));
   }
+  // --- a door for craft to go through (doors.ts): one record on the part, and a pose for it in the ship's states ---
+  const DOOR_SIDES: readonly [DoorSide, string][] = [["nose", "Front end"], ["stern", "Back end"], ["top", "Top"], ["underside", "Underside"], ["starboard", "Starboard side"], ["port-side", "Port side"]];
+  const DOOR_WAYS: readonly [DoorOpens, string][] = [["leaves", "Two leaves"], ["slide", "Slides apart"], ["ramp", "Ramp"]];
+  function addDoor(keys: string[], p: Part) {
+    push();
+    edit(keys, (b) => ({ ...b, door: usualDoor(p) }));
+    const got = doorStates(ownStates, keys, shownState);
+    ownStates = got.states;
+    showState(got.shown);
+  }
+  function removeDoor(keys: string[]) {
+    push();
+    edit(keys, ({ door: _d, shut: _s, ...own }) => own);
+    ownStates = withoutDoors(ownStates, keys, recipe.parts.some((b) => b.door));
+    if (!ownStates.some((s) => s.id === shownState)) shownState = ownStates[0]?.id ?? null;
+  }
+  const setDoor = (keys: string[], to: Partial<BuiltDoor>) => edit(keys, (b) => (b.door ? { ...b, door: { ...b.door, ...to } } : b));
+  /** Whether a door stands shut in the state shown. */
+  const doorShut = (b: BuiltPart): boolean => ((p) => (p ? p === "shut" : b.shut === true))(states.find((s) => s.id === shownState)?.poses?.[b.key]);
+  function standDoor(keys: string[], pose: DoorPose) {
+    push();
+    if (!ownStates.length) return void edit(keys, (b) => ({ ...b, shut: pose === "shut" }));
+    const at = shownState ?? ownStates[0]!.id;
+    ownStates = ownStates.map((s) => (s.id === at ? { ...s, poses: { ...s.poses, ...Object.fromEntries(keys.map((k) => [k, pose])) } } : s));
+  }
   function removeSel() {
     if (readonly || !selected) return;
     push();
@@ -530,7 +567,12 @@
       grew = false;
       for (const b of recipe.parts) if (b.on && gone.has(b.on) && !gone.has(b.key)) (gone.add(b.key), (grew = true));
     }
+    const doors = recipe.parts.filter((b) => b.door && gone.has(b.key)).map((b) => b.key);
     recipe = { ...recipe, parts: recipe.parts.filter((b) => !gone.has(b.key)) };
+    if (doors.length) {
+      ownStates = withoutDoors(ownStates, doors, recipe.parts.some((b) => b.door));
+      if (!ownStates.some((s) => s.id === shownState)) shownState = ownStates[0]?.id ?? null;
+    }
     toast(`Removed ${gone.size} part${gone.size > 1 ? "s" : ""}.`);
     selected = null;
     report = null;
@@ -879,9 +921,11 @@
     if (!s || !l || !l.pieces.length) return;
     const paints: Record<string, string> = {};
     for (const b of recipe.parts) if (b.paint) paints[b.key] = b.paint;
+    // A door's leaves are the part's own wall.
+    for (const q of l.placed) if (leafOf(q.key) && q.built.paint) paints[q.key] = q.built.paint;
     const frame = reframe !== lastFrame;
     lastFrame = reframe;
-    s.show({ layout: l, placed: l.placed, name: recipe.name, ghost: hover !== null ? "ghost" : null, selected: groupOf(selected), paints, ...(recipe.looks ? { looks: recipe.looks } : {}), markers, hover, wire: viewStyle === "wire" ? wireLook : false, ...(stageGround ? { wireGround: stageGround } : {}), cut, face: faceNow, lights: lightsSetting(recipe, l.placed), frame, ...(ink ? { ink } : {}) });
+    s.show({ layout: l, placed: l.placed, name: recipe.name, ghost: hover !== null ? "ghost" : null, selected: withLeaves(groupOf(selected), l.placed), paints, ...(recipe.looks ? { looks: recipe.looks } : {}), markers, hover, wire: viewStyle === "wire" ? wireLook : false, ...(stageGround ? { wireGround: stageGround } : {}), cut, face: faceNow, indoor: indoorLights(recipe), windows: windowed(recipe), lights: lightsSetting(recipe, l.placed), frame, ...(ink ? { ink } : {}) });
     standFresh = true;
     world?.invalidate();
   });
@@ -975,7 +1019,10 @@
     const r = stage!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top, inside: e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom };
   };
-  const pickAt = (x: number, y: number) => scene?.pick(x, y, box.w, box.h) ?? { marker: null, part: null };
+  const pickAt = (x: number, y: number) => {
+    const h = scene?.pick(x, y, box.w, box.h) ?? { marker: null, part: null };
+    return h.part ? { ...h, part: leafOf(h.part) ?? h.part } : h;
+  };
   const placeWords = (f: FreePoint): SaidWords => {
     const on = layout?.placed.find((q) => q.key === f.key)?.part.name.toLowerCase() ?? "";
     // A part's name comes from whichever pack supplied it, so it stays plain words (Words), never markup.
@@ -1129,6 +1176,7 @@
       const p = partOf(b.part);
       const i = (seen.get(b.part) ?? 0) + 1;
       seen.set(b.part, i);
+      if (b.door && p) return { key: b.key, part: { ...p, id: `${p.id}.door`, motion: { kind: "hinge" as const, axis: [1, 0, 0] as [number, number, number], poses: { open: 0, shut: 0 } } }, name: `${p.name}${many.get(b.part)! > 1 ? ` ${i}` : ""}`, ...(b.on !== undefined ? { on: b.on } : {}) };
       return { key: b.key, part: p, name: `${p?.name ?? b.part}${many.get(b.part)! > 1 ? ` ${i}` : ""}`, ...(b.on !== undefined ? { on: b.on } : {}) };
     });
   });
@@ -1177,7 +1225,7 @@
 
 {#snippet stageView()}
   <section class="stage" bind:this={stage} data-builder-stage>
-      <canvas bind:this={canvas} data-ship-model data-standing={shownState ?? undefined} data-parts={shown?.placed.length ?? 0} data-markers={markers.length} onpointermove={stageHover} onpointerleave={() => (tip = null)} onwheelcapture={stageWheel}></canvas>
+      <canvas bind:this={canvas} data-ship-model data-standing={shownState ?? undefined} data-parts={shown?.placed.filter((q) => !leafOf(q.key)).length ?? 0} data-markers={markers.length} onpointermove={stageHover} onpointerleave={() => (tip = null)} onwheelcapture={stageWheel}></canvas>
       {#if noGpu}<p class="nogpu">This device cannot draw 3D, so the build is told in words.</p>{/if}
     <div class="viewbar">
       <div class="vgroup"><span class="lbl">View style</span>
@@ -1359,6 +1407,28 @@
                 {#if !base.scale.stretch && !base.scale.widen}<p class="note">Real hardware: it comes in the sizes its pack offers.</p>{:else}<p class="note">Over the part, the mouse wheel stretches it and Shift + wheel widens it. The figures follow.</p>{/if}
               </div>
             {/if}
+            {#if !readonly && takesDoor(chosen.whole ?? chosen.part)}
+              {@const whole = chosen.whole ?? chosen.part}
+              <div class="sect" data-door={chosen.built.door?.side ?? "none"}>
+                <span class="lbl">Door for craft</span>
+                {#if chosen.built.door}
+                  {@const d = doorAsBuilt(whole, chosen.built.door)}
+                  {@const most = doorLimits(whole, d.side)}
+                  {@const end = d.side === "nose" || d.side === "stern"}
+                  <div class="row"><label for="d-side">In its</label><select id="d-side" class="inp" value={d.side} onchange={(e) => { push(); const u = usualDoor(whole, e.currentTarget.value as DoorSide); setDoor(grp, { side: u.side, long_m: u.long_m, across_m: u.across_m }); }} data-door-side>{#each DOOR_SIDES as [id, name] (id)}<option value={id}>{name}</option>{/each}</select></div>
+                  {#if !end}<label class="check"><input type="checkbox" checked={d.floor === "stern"} onchange={(e) => { const on = e.currentTarget.checked; push(); edit(grp, (b) => { if (!b.door) return b; const { floor: _f, ...own } = b.door; return { ...b, door: on ? { ...own, floor: "stern" } : own }; }); }} data-door-stands-up /> It stands on its back end, as a building does</label>{/if}
+                  <div class="row"><label for="d-long">{end ? "Wide" : d.floor ? "High" : "Long"}</label><input id="d-long" type="range" min="0.5" max={most.long_m} step="0.05" value={d.long_m} onpointerdown={push} oninput={(e) => setDoor(grp, { long_m: +e.currentTarget.value })} data-door-long /><output>{sayNumber(d.long_m, 0, { decimals: 1 })} m</output></div>
+                  <div class="row"><label for="d-across">{end || (!d.floor && (d.side === "starboard" || d.side === "port-side")) ? "High" : "Wide"}</label><input id="d-across" type="range" min="0.5" max={most.across_m} step="0.05" value={d.across_m} onpointerdown={push} oninput={(e) => setDoor(grp, { across_m: +e.currentTarget.value })} data-door-across /><output>{sayNumber(d.across_m, 0, { decimals: 1 })} m</output></div>
+                  <div class="seg" role="group" aria-label="How it opens">{#each DOOR_WAYS as [id, name] (id)}<button type="button" aria-pressed={d.opens === id} onclick={() => (push(), setDoor(grp, { opens: id }))} data-door-opens={id}>{name}</button>{/each}</div>
+                  <div class="seg" role="group" aria-label="The door in the state shown">{#each DOOR_POSES as p (p)}<button type="button" aria-pressed={doorShut(chosen.built) === (p === "shut")} onclick={() => standDoor(grp, p)} data-door-stands={p}>{p === "open" ? "Open" : "Shut"}</button>{/each}</div>
+                  <p class="note">{shownState ? `Open or shut in the state shown: ${stateName(states.find((s) => s.id === shownState) ?? { id: shownState })}. ` : ""}Attach another craft to this one and it can stand inside, if its own size fits.</p>
+                  <div><button type="button" class="btn small" onclick={() => removeDoor(grp)} data-door-remove>Remove the door</button></div>
+                {:else}
+                  <div><button type="button" class="btn small" onclick={() => addDoor(grp, whole)} data-door-add>Add a door</button></div>
+                  <p class="note">It opens and shuts, and another craft can dock or park inside.</p>
+                {/if}
+              </div>
+            {/if}
             <div class="sect">
               <dl class="kv">
                 {#each Object.entries(chosen.part.figures) as [k, f] (k)}
@@ -1386,8 +1456,8 @@
           <ShipStates {states} hits={hits.filter((h) => h.state === shownState)} rows={stateRows} sums={sums?.states ?? []} shown={shownState} {selected} picked={groupOf(selected)} axisOf={(keys) => (layout ? sectionAxis(layout.placed, keys) : [1, 0, 0])} onshow={showState} onselect={(k) => (selected = k)} onchange={(s, fresh) => { if (fresh) push(); ownStates = s; }} />
         {:else if tab === "fit"}
           <div class="sect" data-fit-lights>
-            <div class="row"><label for="b-lights">Running lights</label><input id="b-lights" type="range" min="0" max="1" step="0.05" value={lightsNow} onpointerdown={push} oninput={(e) => setLights(+e.currentTarget.value)} data-lights /><output>{lightsNow === 0 ? "none" : lightsNow < SIMPLE_LIGHTS ? "sparse" : lightsNow === SIMPLE_LIGHTS ? "usual" : lightsNow < 1 ? "more" : "full rows"}</output></div>
-            <p class="note">Red to port, green to starboard, white low on the sides and aft, and beacons that flash: white on top, orange beneath. Each has a row of its own, longer on a longer ship. Turn it down for fewer, up for full rows. They find their own places as the ship changes.</p>
+            <div class="row"><label for="b-lights">Lights</label><input id="b-lights" type="range" min="0" max="1" step="0.05" value={lightsNow} onpointerdown={push} oninput={(e) => setLights(+e.currentTarget.value)} data-lights /><output>{lightsNow === 0 ? "none" : roomsOnly ? "rooms only" : lightsNow < SIMPLE_LIGHTS ? "sparse" : lightsNow === SIMPLE_LIGHTS ? "usual" : lightsNow < 1 ? "more" : "full rows"}</output></div>
+            <p class="note">Red to port, green to starboard, white low on the sides and aft, and beacons that flash: white on top, orange beneath. Each has a row of its own, longer on a longer ship. Turn it down for fewer, up for full rows. They find their own places as the ship changes. The same setting lights the rooms behind the windows: more of them as you turn it up, and a ship with none is dark inside and out.</p>
           </div>
           <div class="sect" data-fit-crew>
             <div class="row fitrow"><label for="b-crew">Crew aboard</label><input id="b-crew" type="number" class="inp num" min="0" max="10000" step="1" value={recipe.crew ?? 0} onfocus={push} oninput={(e) => setCrew(+e.currentTarget.value)} data-fit-crew-count /></div>
@@ -1548,8 +1618,10 @@
               <input type="search" class="find" placeholder="Find a craft: Soyuz, Voyager, Dragon..." bind:value={craftFind} aria-label="Find a craft" data-craft-find />
               {#each craftShown as d (d.id)}<button type="button" onclick={() => ((pop = null), openCraft(d))} data-craft={d.id}><b>{d.name}</b><span>{d.year ?? ""}{d.class ? ` · ${d.class}` : ""}</span></button>{/each}
             {/if}
-            {#if catalogue.length}<span class="lbl">From the catalogue (converted from the old layout)</span>{/if}
-            {#each catalogue as c (c.id)}<button type="button" onclick={() => ((pop = null), onopen?.(c.id))} data-catalogue-ship={c.id}><b>{c.name}</b>{#if c.drive}<span>{c.drive}</span>{/if}</button>{/each}
+            {#if vehicles.length}<span class="lbl" data-ground-vehicles>Ground vehicles: put one down and drive it from the ground, with Put something here</span>{/if}
+            {#each vehicles as c (c.id)}<button type="button" onclick={() => ((pop = null), onopen?.(c.id))} data-catalogue-ship={c.id}><b>{c.name}</b>{#if c.drive}<span>{c.drive}</span>{/if}</button>{/each}
+            {#if catalogue.length > vehicles.length}<span class="lbl">From the catalogue (converted from the old layout)</span>{/if}
+            {#each catalogue.filter((c) => !c.vehicle) as c (c.id)}<button type="button" onclick={() => ((pop = null), onopen?.(c.id))} data-catalogue-ship={c.id}><b>{c.name}</b>{#if c.drive}<span>{c.drive}</span>{/if}</button>{/each}
             <button type="button" onclick={() => ((pop = null), onopen?.(""))} data-catalogue-ship=""><b>Nothing</b><span>a blank build</span></button>
           </div>
         {:else if pop === "broker"}

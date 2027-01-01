@@ -5,24 +5,25 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { knownAt, stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, DEFAULT_VIEW, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, levelOfPlace, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingMoved, landingTitle, orbitTitle, ORBIT_SCREEN, safeHref, besideable } from "../../ui-contract/src/index.ts";
+  import { setPictureBudget, pictureBudgetFor, knownAt, stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, DEFAULT_VIEW, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, levelOfPlace, type Level, LEVEL_SCALE, WHOLE_WEB_ID, FILAMENT_WEB_ID, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, viewByLevel, VIEW_BY_LEVEL, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingMoved, landingTitle, orbitTitle, ORBIT_SCREEN, safeHref, besideable } from "../../ui-contract/src/index.ts";
   import { PLACE_SCREENS } from "./documents/scales.ts";
   import FlightFollower from "./run/FlightFollower.svelte";
   import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewContext, type ViewSession } from "../../ui-contract/src/index.ts";
-  import { airFactsOf, airFromOptics, airRequest } from "../../renderer/src/index.ts";
+  import { airFactsOf, airFromOptics, airRequest, createLevelPicture, isPhone, type LevelPicture } from "../../renderer/src/index.ts";
+  import { GALAXY_TRUE } from "../../renderer/src/recipes.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { APP_VERSION, createShare, type Share } from "./share.svelte.ts";
   import SiteUpdate from "./SiteUpdate.svelte";
   import { partMissing } from "./site-update.ts";
-  import { cameFromExplorers, campaignUniverse, chooseNextUniverse, clearStored, download, downloadRescue, fileSave, fullSave, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, readStored, setAside } from "./campaign-store.ts";
+  import { cameFromExplorers, campaignUniverse, chooseNextUniverse, clearStored, download, downloadRescue, fileSave, fullSave, isLeaving, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, recordOf, readStored, setAside } from "./campaign-store.ts";
   import Publish from "./publish/Publish.svelte";
   import { PublishSheet } from "./publish/publish.svelte.ts";
   import OldScreens from "./OldScreens.svelte";
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, latestProblem, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { SAMPLE_UNIVERSE, mintUniverse, reroot, listAssets, keepAsset, assetId, type Asset, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
-  import { clockFromSave, clockSaved, type SessionClock, ageYears, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
-  import { CONVERTER_URL, NEEDS_CHOICE_KEY, askNeeds, choicePlan, unmetNeeds, fileText, checkPackDoc, fetchPlanned, needRowWords, readNeedsChoice, stackWith, type NeedRow, type NeedsChoice, type NeedsSheet, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
+  import { STARTER_IDS, clockFromSave, clockSaved, type SessionClock, ageYears, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
+  import { CONVERTER_URL, NEEDS_CHOICE_KEY, askNeeds, choicePlan, unmetNeeds, fileText, checkPackDoc, heldVersion, fetchPlanned, needRowWords, readNeedsChoice, stackWith, type NeedRow, type NeedsChoice, type NeedsSheet, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
   import LensPanel from "./LensPanel.svelte";
   import SoundControl from "../../sound/src/SoundControl.svelte";
@@ -46,8 +47,9 @@
   import LookAhead from "./LookAhead.svelte";
   import Journey from "./journey/Journey.svelte";
   import Ride from "./journey/Ride.svelte";
-  import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, overToWorld, journeyPose, endingOn, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
+  import { canLand, canLaunch, fliesAt, travelFor, galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, overToWorld, journeyPose, endingOn, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
   import { enterSol, packSystemAddress, packSystems, packSystemsOffered, readSol, unverifiedRows, SOL_TITLE, type SheetEntered, type SolSheet } from "../../ui-contract/src/index.ts";
+  import { aboutOf, findIndex, groundPlace, packWorlds, rootOf, standBeside, type FoundSystem, type ShipsAt } from "../../ui-contract/src/index.ts";
   import { fmtAge, formerNames, heldName, isCampaignSystem, listedTitle, typedName, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, reachStart, thingsOf, draftChain, draftStarts, PAGE_BUILT, WORLD_RESOLVED, SYSTEM_FORMED, type LookedAhead, type OwnFrom, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { viewOptions, describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, levelLens, levelLensKey, withLevelHud, levelHudKey, deviceHud, hudChosen, LENS_PICKED, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
   import AgentsPanel from "../../agents/src/AgentsPanel.svelte";
@@ -75,7 +77,7 @@
   import { ATLAS_CONTROLS } from "../../views/atlas/src/controls.ts";
   import { partsOf } from "../../ui-contract/src/index.ts";
   import { dataViewEntries, dataViewTarget, lookEntries, screenTarget, styleTarget, symbologyTarget } from "../../agents/src/orac-looks.ts";
-  import { orbitScene, voicesFromSystem, cardReachable, cardRefusal, cardsFrom, layoutsFrom, oldScreensArgs, readOldScreens, makeCard, playbookFrom, sendOf, reachWords, PHOTO_MOST_CHARS, access, type SentPhoto, type Card, type ViewRecord, type Whereabouts } from "../../ui-contract/src/index.ts";
+  import { orbitScene, voicesFromSystem, cardReachable, cardRefusal, cardsFrom, layoutsFrom, oldScreensArgs, readOldScreens, makeCard, playbookFrom, consolesFrom, emptyConsoles, sendOf, reachWords, PHOTO_MOST_CHARS, access, type SentPhoto, type Card, type ViewRecord, type Whereabouts } from "../../ui-contract/src/index.ts";
   import { anchorOf, skyCalendar, universeSecondOf, yearsToSeconds, epochSecond, seenSecond, tableClock } from "../../ui-contract/src/index.ts";
   import { compareScenes, dropWhatIf, keepWhatIf, onWhatIf, openWhatIf } from "../../ui-contract/src/index.ts";
   import { readStarFacts, withStarFacts, type StarFacts } from "../../ui-contract/src/index.ts";
@@ -87,7 +89,7 @@
   import { watchObjectMenu } from "./object-menu.ts";
   import { themeCss, THEMES } from "../../skins/chart-room/src/index.ts";
   import { ALL_THEMES } from "../../skins/player/src/index.ts";
-  import { CampaignClock, oldScreens, Segmented, TimeBar, ToolButton, ViewControls, ageClock, ageWords, dateWords, defaultCalendar, defaultCalendarAt, fromPackCalendar, pictureNotes, readDate, setNotesAlways, starsOf } from "../../chart-grammar/src/index.ts";
+  import { CampaignClock, oldScreens, speedMarks, Segmented, TimeBar, ToolButton, ViewControls, ageClock, ageWords, dateWords, defaultCalendar, defaultCalendarAt, fromPackCalendar, pictureNotes, readDate, setNotesAlways, starsOf } from "../../chart-grammar/src/index.ts";
   import LevelLine from "./nav/LevelLine.svelte";
   import Stage from "./chart/Stage.svelte";
   import { develop, expose, photograph } from "./run/photograph.ts";
@@ -101,10 +103,11 @@
   import bodyDoc from "./documents/body.gm.json";
   import compareDoc from "./documents/compare.gm.json";
   import { POSTCARD_SCREENS } from "./postcards/screens.postcards.svelte.ts";
-  import { visit, openOwn, GO_BOOKMARK_EVENT, PASTE_CLIP_EVENT } from "./postcards/visits.svelte.ts";
+  import { visit, openOwn, GO_POSTCARD_EVENT, PASTE_CLIP_EVENT, ROUTE_FRONT_EVENT, type GoPostcard } from "./postcards/visits.svelte.ts";
   import { loadSets, postcardSets, setsHere } from "./postcards/sets.svelte.ts";
-  import { checkPostcard, isPng, type Postcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addCard, envelope, campaignHolds, campaignSketch } from "../../ui-contract/src/index.ts";
+  import { checkPostcard, isPng, type Postcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addCard, withPicture, withRouteFront, dropStamp, envelope, campaignHolds, campaignSketch } from "../../ui-contract/src/index.ts";
   import { drawStill } from "./postcards/still.ts";
+  import { arrival, cardHere, howToOpen, lacksWords, putThere, type Lacks, yardDesign } from "./postcards/arrive.ts";
   import lifeDoc from "./documents/life.gm.json";
   import stylesScreenDoc from "./documents/styles.gm.json";
   import windowDoc from "./documents/window.gm.json";
@@ -136,12 +139,18 @@
   import { trying } from "./scenarios/trying.svelte.ts";
   import { draftsFrom, MakingDesk } from "../../ui-contract/src/index.ts";
   import { makeKinds } from "./making/kinds.ts";
+  import { canLight, deskTries } from "../../ui-contract/src/index.ts";
+  import LitKey from "./tags/LitKey.svelte";
+  import TagGroups from "../../chart-grammar/src/TagGroups.svelte";
+  import { TAG_SCREENS } from "./tags/your-tags.svelte.ts";
+  import { followTags } from "./tags/feed.svelte.ts";
   import { planHere } from "./scenarios/here.svelte.ts";
   import { folderRead, heldRoll, packFolder } from "./rollcall/feed.ts";
   import { ShipsFeed } from "./chart/ships-feed.svelte.ts";
   import { OrbitsFeed } from "./chart/orbits-feed.svelte.ts";
   import Bookmarks from "./run/Bookmarks.svelte";
   import OnAir from "./run/OnAir.svelte";
+  import BigScreen from "./run/BigScreen.svelte";
   import { tablePort } from "./run/table-port.ts";
   import { createWorkspace } from "./workspace.svelte.ts";
   import { loadPref, savePref } from "./prefs.ts";
@@ -190,6 +199,14 @@
   syncBlends();
   // Wireframe's look (WF1) is one per device too: every Wireframe everywhere draws the look last chosen.
   ws.view = withDeviceWire(readViewChoice(loadPref("view"), firstView()), loadPref("wire"), loadPref("wire-detail"));
+  // One view through every level, or each level's own (view-by-level, in More): off until the viewer asks for it.
+  let eachLevelView = $state(viewByLevel(loadPref));
+  function setViewByLevel(on: boolean) {
+    eachLevelView = on;
+    savePref(VIEW_BY_LEVEL, on ? "1" : "");
+    // The view in front stays: it becomes this level's own, or the one view for every level.
+    setView($state.snapshot(ws.view!) as ViewChoice);
+  }
   function setView(c: ViewChoice) {
     const level = deskLevelOf(railScale);
     const lens = JSON.stringify(deviceLens(c));
@@ -198,8 +215,8 @@
     // The HUD is each level's own too, kept once something about it is chosen there.
     if (level && hudChosen(c)) savePref(levelHudKey(level), JSON.stringify(deviceHud(c)));
     ws.view = c;
-    // Kept for this desk at this level (TM6), and as the latest choice anywhere, which a desk's first visit starts from.
-    for (const k of keepForDesk(desk, "view", level)) savePref(k, JSON.stringify(c));
+    // Kept for this desk (and this level, when each has its own view), and as the latest choice anywhere, which a desk's first visit starts from.
+    for (const k of keepForDesk(desk, "view", level, eachLevelView)) savePref(k, JSON.stringify(c));
     if (c.wire) savePref("wire", c.wire);
     if (c.wireDetail !== undefined) savePref("wire-detail", String(c.wireDetail));
   }
@@ -215,7 +232,7 @@
   const ownTitle = $derived(String(typedName(ws.applied, base.system) ?? base.title));
 
   // Each screen document is checked before anything mounts; the GM switches between them.
-  const SCREENS: Record<string, ScreenDoc> = { system: workspaceDoc as unknown as ScreenDoc, physics: physicsDoc as unknown as ScreenDoc, packs: packsDoc as unknown as ScreenDoc, reference: referenceDoc as unknown as ScreenDoc, screens: screensDoc as unknown as ScreenDoc, data: dataDoc as unknown as ScreenDoc, symbols: symbolsDoc as unknown as ScreenDoc, body: bodyDoc as unknown as ScreenDoc, compare: compareDoc as unknown as ScreenDoc, life: lifeDoc as unknown as ScreenDoc, styles: stylesScreenDoc as unknown as ScreenDoc, window: windowDoc as unknown as ScreenDoc, stories: storiesDoc as unknown as ScreenDoc, cutaway: cutawayDoc as unknown as ScreenDoc, ...Object.fromEntries(MORE_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(GAME_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(RENDER_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(RUN_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ATLAS_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ROLLCALL_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SCENARIO_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ABOUT_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(POSTCARD_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(EXOTIC_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(FORMATION_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SMALL_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(BLEND_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SYSTEM_EDIT_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(BUILDER_SCREENS.map((m) => [m.value, m.doc])), ...PLACE_SCREENS };
+  const SCREENS: Record<string, ScreenDoc> = { system: workspaceDoc as unknown as ScreenDoc, physics: physicsDoc as unknown as ScreenDoc, packs: packsDoc as unknown as ScreenDoc, reference: referenceDoc as unknown as ScreenDoc, screens: screensDoc as unknown as ScreenDoc, data: dataDoc as unknown as ScreenDoc, symbols: symbolsDoc as unknown as ScreenDoc, body: bodyDoc as unknown as ScreenDoc, compare: compareDoc as unknown as ScreenDoc, life: lifeDoc as unknown as ScreenDoc, styles: stylesScreenDoc as unknown as ScreenDoc, window: windowDoc as unknown as ScreenDoc, stories: storiesDoc as unknown as ScreenDoc, cutaway: cutawayDoc as unknown as ScreenDoc, ...Object.fromEntries(MORE_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(GAME_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(RENDER_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(RUN_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ATLAS_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ROLLCALL_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SCENARIO_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ABOUT_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(TAG_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(POSTCARD_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(EXOTIC_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(FORMATION_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SMALL_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(BLEND_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SYSTEM_EDIT_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(BUILDER_SCREENS.map((m) => [m.value, m.doc])), ...PLACE_SCREENS };
   // What can be made by hand (track MK); a page may open any of these screens, named as the rail names them.
   const MAKE_KINDS = makeKinds(Object.entries(SCREENS).map(([value, d]) => ({ value, word: d.label ?? value })).sort((a, b) => a.word.localeCompare(b.word)), () => planHere);
   const checks = Object.fromEntries(Object.entries(SCREENS).map(([k, d]) => [k, checkScreen(d, REGISTRY)]));
@@ -364,13 +381,13 @@
   /**
    * The world rail's In space: the system's 3D view framed on the world, where it truly is with its neighbours and the
    * stars behind (ERISE3; 9 Dec 2026 the Moon's world view was its globe alone, so Earth could not be framed from it). A
-   * flat chart turns to True, a picture like the Globe beside it; the view's own rest of the system does the rest.
+   * flat chart is turned (Chart 3D); any other style is kept, as the view follows through every level.
    */
   async function inSpace() {
     const w = ws.selection;
     if (!w) return;
     const v = ws.view ?? DEFAULT_VIEW;
-    if (v.style !== "3d" && v.style !== "true") setView({ ...v, style: "true", seen: v.seen === "above" ? "tilted" : v.seen });
+    if (v.style === "chart") setView({ ...v, style: "3d", seen: v.seen === "above" ? "tilted" : v.seen });
     for (let i = 0; i < 4; i++) await tick();
     ws.frameAsk = { id: w, n: ++frameAsks };
   }
@@ -426,6 +443,34 @@
     const here = scalesOf(SCREENS[lastInstrument] ?? {}).includes(railScale as PlaceScale);
     ws.screen = here ? lastInstrument : (firstScreen(railScale) ?? "system");
   }
+  // About this pack leads back to where it was opened from: the front page, or the view that was in front. Opening it is
+  // a step in the browser's history, though the Workshop has no place of its own, so the browser's Back leaves it too.
+  let beforeAbout: { screen: string; scale: RailScale } = { screen: "system", scale: "system" };
+  const inAbout = $derived(ws.screen === ABOUT_SCREEN);
+  const aboutEntry = () => typeof history !== "undefined" && !!(history.state as { sseAbout?: boolean } | null)?.sseAbout;
+  $effect(() => {
+    // Only a screen that is on the scale in view: on the way between two, one has changed before the other.
+    if (!inAbout && scalesOf(SCREENS[ws.screen] ?? {}).includes(railScale as PlaceScale)) beforeAbout = { screen: ws.screen, scale: railScale };
+  });
+  $effect(() => {
+    if (!inAbout) return;
+    untrack(() => {
+      if (aboutEntry()) return;
+      navTop = ++navAt;
+      history.pushState({ ...(history.state ?? {}), sseNav: navAt, sseAbout: true }, "", location.href);
+    });
+    return () => (about.start = false);
+  });
+  function putAboutAway() {
+    if (about.start) startOpen = true;
+    railScale = beforeAbout.scale;
+    ws.screen = beforeAbout.screen;
+  }
+  function leaveAbout() {
+    // Through the browser's own Back, so the step is not left behind in its history.
+    if (aboutEntry()) history.back();
+    else putAboutAway();
+  }
   // The camera goes on the bookmark only while the view that keeps it is in front (PC1).
   const cameraNow = () => (ws.camera && ws.screen !== "switchboard" ? ws.camera : instrumentNow() === lastCameraScreen ? lastCamera : null);
   let lastCamera: Whereabouts["pose"] = null;
@@ -439,7 +484,7 @@
   /** An instrument as a record keeps it (its screen document's own id), and the screen for one: a record never keeps the shell's key. */
   const instrumentOf = (screenKey: string): string => SCREENS[screenKey]?.id ?? screenKey;
   const screenOf = (instrument: string): string | undefined => Object.keys(SCREENS).find((k) => SCREENS[k]!.id === instrument);
-  const whereabouts = (): Whereabouts => ({ scope: scene.system, now_yr: ws.now_yr, ...(ws.time ? { now_s: sincePresent(ws.time.view_s) } : {}), instrument: instrumentOf(instrumentNow()), scale: railScale, ...(place?.id ? { above: place.id } : {}), ...(place?.site && !place.site.arrive ? { site: place.site } : {}), ...(ws.view ? { view: ws.view } : {}), selected: ws.selection, pose: cameraNow(), route: routeNow() });
+  const whereabouts = (): Whereabouts => ({ scope: scene.system, now_yr: ws.now_yr, ...(ws.time ? { now_s: sincePresent(ws.time.view_s) } : {}), instrument: instrumentOf(instrumentNow()), scale: railScale, ...(place?.id ? { above: place.id } : {}), ...(place?.site && !place.site.arrive && !(instrumentNow() === "surface" && ws.airSeat) ? { site: place.site } : {}), ...(ws.view ? { view: ws.view } : {}), selected: ws.selection, pose: cameraNow(), route: routeNow(), ...(instrumentNow() === "surface" && ws.airSeat ? { aloft: ws.airSeat() } : {}) });
   /**
    * The route the view in front shows (travelogues TL2): the ship selected, over its track as the chart draws it; on
    * Voyages, the party's ship while it flies a committed flight. The shutter keeps it on the card by itself.
@@ -463,6 +508,11 @@
   /** This view as a postcard: its date fixed, and the weather drawn on it now (never one left on the view by a card opened before). */
   function postcardHere(): Card & { at_yr: number } {
     const b = fixDate(markHere(), ageYears(seenSecond(ws), ws.birth_s ?? PRESENT_S));
+    // Taken on the way down (TL8), it comes back by that landing: the moment itself is nowhere else to be found.
+    const seen = lastLanding as { phase?: string; launch?: { fly?: unknown } } | null;
+    if (canLand(b) && seen?.phase === "flying") b.travel = travelFor({ by: "landing" }, undefined)!;
+    // One taken as a rocket leaves is of that launch (LP6), from the start of it.
+    else if (canLaunch(b) && seen?.launch?.fly) b.travel = travelFor({ by: "launch" }, undefined)!;
     const { weather: _was, ...look } = b.view ?? DEFAULT_VIEW;
     const view = ws.weatherOn ? { ...look, weather: ws.weatherOn } : look;
     return b.view || ws.weatherOn ? { ...b, view } : b;
@@ -474,7 +524,8 @@
    * instrument, the landing site, the date, the view style and the camera. Refused in words, before anything moves, when it
    * cannot be reached from here.
    */
-  function go(to: ViewRecord): string | void {
+  function go(to: ViewRecord, fly: "landing" | "launch" | null = null): string | void {
+    dropNext();
     // The system as the place line names it: "" is the campaign's own first system.
     const sys = to.scope === base.system ? "" : to.scope;
     if (!cardReachable(to, scene.system)) return "That place is in another universe, not this campaign's";
@@ -510,12 +561,14 @@
       if (railScale === "world" && key === "system" && !(exact && to.pose)) void inSpace();
     }
     // A landing site (Voyages' "Land here"): the Land screen picks it up once it has read the world.
-    if (to.site && world) ((ws.landing_site = { body: world, ...to.site }), (lastLanding = toldLanding = null));
+    if (to.site && world) ((ws.landing_site = { body: world, ...to.site, ...(fly ? { fly } : {}) }), (lastLanding = toldLanding = null));
+    // Watched from inside a world's air (HL1): the ground view goes down to the craft the camera is about.
+    if (to.aloft && to.pose && world) ws.airAsk = { id: to.pose.about, body: world, from: { seat: to.aloft, pose: to.pose } };
     if (typeof to.at_s === "number" && ws.time) ws.setClock!(lookAt(ws.time, fromPresent(to.at_s)));
     else if (typeof to.at_yr === "number") ws.setTime(to.at_yr);
     if (to.view) setView({ ...to.view, framed: (ws.view?.framed ?? 0) + 1 });
     // The camera, through the view's camera port (the view takes the aim when it can).
-    if (exact) ws.aim = to.pose ?? null;
+    if (exact) ws.aim = to.aloft ? null : (to.pose ?? null);
   }
   /** A place, as the record it writes: its screen (the shell's key, as a link writes it) becomes the instrument. */
   const placeRecord = (p: Place): ViewRecord => {
@@ -525,25 +578,106 @@
   };
   // Postcards (PC3, PC4): the wall's Go there and Keep this system, and a postcard opened from outside as a visit.
   $effect(() => {
-    const go = (e: Event) => {
-      const r = checkPostcard({ schema: "sse.postcard/1", id: "go", name: "go", bookmark: (e as CustomEvent<unknown>).detail, world: { how: "here" } });
-      if (r.ok) void drive("travel", { to: r.postcard.bookmark });
-    };
+    const go = (e: Event) => ((wentOn = false), void goPostcardTo((e as CustomEvent<GoPostcard>).detail));
     const paste = (e: Event) => {
       const t = (e as CustomEvent<unknown>).detail;
       if (typeof t === "string") void drive("keep_clip", { text: t });
     };
     // FC4: Take a postcard from the camera's menu: this view, its camera, zoom, lens and date, kept on a card.
     const take = () => void drive("take_postcard");
-    window.addEventListener(GO_BOOKMARK_EVENT, go);
+    window.addEventListener(GO_POSTCARD_EVENT, go);
     window.addEventListener(PASTE_CLIP_EVENT, paste);
+    const whole = (e: Event) => void drive("postcard_picture", { front: "route", id: (e as CustomEvent<string>).detail });
+    window.addEventListener(ROUTE_FRONT_EVENT, whole);
     window.addEventListener("sse:take-postcard", take);
     return () => {
-      window.removeEventListener(GO_BOOKMARK_EVENT, go);
+      window.removeEventListener(GO_POSTCARD_EVENT, go);
       window.removeEventListener(PASTE_CLIP_EVENT, paste);
+      window.removeEventListener(ROUTE_FRONT_EVENT, whole);
       window.removeEventListener("sse:take-postcard", take);
     };
   });
+  // A postcard pressed anywhere (the wall, a pack's own page): its system is opened first where it never has been, and
+  // what it shows that the campaign does not hold is offered, never added unasked (postcards/arrive.ts).
+  let lacking = $state.raw<{ card: Postcard; from: Card; to: Card; pack: string | null; lacks: Lacks } | null>(null);
+  let putting = $state(false);
+  let lackWhy = $state<string | null>(null);
+  let lackDialog: HTMLDialogElement | undefined = $state();
+  let going = 0;
+  /** The second a card is of; the date in view where it keeps none. */
+  const dateOfCard = (to: Card): bigint => (typeof to.at_s === "number" ? fromPresent(to.at_s) : typeof to.at_yr === "number" ? atAge(ws.birth_s ?? PRESENT_S, to.at_yr) : seenSecond(ws));
+  async function goPostcardTo(g: GoPostcard) {
+    const s = session;
+    if (!s) return;
+    const turn = ++going;
+    const pack = g.set?.pack ?? null;
+    let card = g.card;
+    // A set kept for its pack's own world (the History of spaceflight) is placed once the Solar System is open.
+    if (g.set?.here && card.bookmark.scope === g.set.here) {
+      await drive("sol");
+      const placed = () => postcardSets.list.find((x) => x.id === g.set!.id)?.cards.find((c) => c.id === card.id);
+      for (let i = 0; i < 100 && placed()?.bookmark.scope !== SOL; i++) await new Promise((r) => setTimeout(r, 100));
+      card = placed() ?? card;
+    }
+    const stack = s.stack().base as readonly PackDoc[];
+    const r = checkPostcard({ schema: "sse.postcard/1", id: "go", name: "go", bookmark: cardHere(card.bookmark, base.universe.id, stack, STARTER_IDS), world: { how: "here" } });
+    if (!r.ok) return void (clipNote = r.why);
+    // A picture picked along a route is where a press goes; the journey plays when it is asked for.
+    const { travel: way, ...still } = r.postcard.bookmark;
+    const to: Card = way && !(still.picked && !g.play) ? { ...still, travel: way } : still;
+    if (to.scope !== base.system && !adoptedSystems.some((x) => x.system === to.scope)) {
+      const o = howToOpen(to.scope, stack, STARTER_IDS);
+      if (!o) return void (clipNote = `“${card.name}” is of a system that is not in this campaign. ${card.world.how === "clip" ? "Open the card and press Keep this system to put it in." : ""}`);
+      await drive(o.command, "id" in o ? { id: o.id } : {});
+    }
+    const a = await arrival(s, card, to, pack, dateOfCard(to), ws.birth_s ?? PRESENT_S);
+    if (turn !== going) return;
+    if (!a.lacks) return void setOff(a.to);
+    lackWhy = null;
+    lacking = { card, from: to, to: a.to, pack, lacks: a.lacks };
+    lackDialog?.showModal();
+  }
+  /** Whether a camera stands by a ship: the campaign's, or one a pack flies, which goes by its log's own name and no address. */
+  const flownBy = (about: string | undefined): boolean => !!about && (!about.includes("/") || /\/ship:[^/]+$/.test(about));
+  async function setOff(to: Card) {
+    const r = await drive("travel", { to });
+    if (r.status === "refused") return void (clipNote = r.why);
+    // A camera beside a ship cannot be aimed before the view has the ship (one just put there, or in a system just
+    // opened), so it is asked again until it is there, or somebody takes the view in hand.
+    const beside = to.pose?.about;
+    // A card of a ship on the Shipyard's stage opens that ship.
+    const built = beside && yardDesign(beside);
+    if (built) return void (ws.yardAsk = { design: built, n: (ws.yardAsk?.n ?? 0) + 1 });
+    if (!beside || !flownBy(beside)) return;
+    const turn = going;
+    const hands = new AbortController();
+    for (const e of ["pointerdown", "wheel", "keydown"]) window.addEventListener(e, () => hands.abort(), { capture: true, once: true, signal: hands.signal });
+    // Each asking starts the going there again, so one is given time: a slow page takes seconds to read the ship's build.
+    for (let i = 0, asked = -16; i < 120 && turn === going && !hands.signal.aborted; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      if (ws.camera?.about === beside && ws.aim === null) break;
+      if (i - asked >= 16 && shipsFeed.now?.ships.some((x) => x.construct === beside)) ((asked = i), (ws.aim = { ...to.pose! }));
+    }
+    hands.abort();
+  }
+  /** The answer: put it there first, or go and see the place as it is. */
+  async function answerLack(put: boolean) {
+    const l = lacking;
+    if (!l || !session || putting) return;
+    let to = l.to;
+    if (put) {
+      putting = true;
+      lackWhy = null;
+      const r = await putThere(session, ws, l.card, l.from, l.lacks, dateOfCard(l.from), l.pack, ws.birth_s ?? PRESENT_S);
+      putting = false;
+      if (!r.ok) return void (lackWhy = `It could not be put there: ${r.message}.`);
+      if (r.note) clipNote = r.note;
+      ws.revision++;
+      to = r.to;
+    }
+    lackDialog?.close();
+    void setOff(to);
+  }
   // What the last shutter press says beside "Postcard kept": why its front cannot be drawn here, or nothing.
   let takenNote: string | null = null;
   function shutter(): string | null {
@@ -714,9 +848,13 @@
     const t = travelFrom(card.travel);
     // A card that rides its route (TL3) opens as kept, then rides; after a zoom, the ride follows the zoom's end.
     const rides = ridesRoute({ travel: t ?? undefined, ...(card.route ? { route: card.route } : {}) });
+    // One of a landing (TL8) or a launch (LP6) flies it: at once, or when the zoom to its site has ended.
+    const flies = fliesAt(card);
     const cut = () => {
-      const why = go(to);
-      if (!why && rides) openRide(card, false);
+      const why = go(to, flies);
+      if (!why && rides) openRide(card, wentOn);
+      wentOn = false;
+      if (!why) nextAfter(card);
       return why;
     };
     if (!t || t.from === undefined || t.from === "here") return cut();
@@ -736,6 +874,7 @@
     if (rungRank(from) >= rungRank(end)) return cut();
     journeyGoes = { to: end, system: card.scope, world: rungRank(end) >= rungRank("world") ? (card.world ?? card.pose?.about ?? card.selected ?? null) : null, handover: false, card, approach: { ...t, from }, room: cardRoom(card), ...(framesItself(card) ? { end: framesItself(card)! } : {}) };
     rideAfter = rides ? card : null;
+    flyAfter = flies ? card : null;
     journeyOpen = true;
   }
 
@@ -743,6 +882,79 @@
   // or when its zoom has ended; the zoom's last Go on starts it.
   let riding = $state.raw<{ card: Card; start: boolean; from_s: number } | null>(null);
   let rideAfter: Card | null = null;
+  let flyAfter: Card | null = null;
+  // One travelogue over several cards (LP6): a card whose flight or ride has ended goes on to the card it names, after a
+  // few seconds to look at how it ended. Going anywhere else, or Stay here, ends it.
+  const NEXT_MS = 7000;
+  let onward: { card: Card; by: "landing" | "launch" | "ride"; next: string } | null = null;
+  let coming = $state.raw<{ id: string; name: string } | null>(null);
+  let comingIn: ReturnType<typeof setTimeout> | undefined;
+  /** The card being gone to was gone on to: its ride sets off without a press. */
+  let wentOn = false;
+  function dropNext() {
+    clearTimeout(comingIn);
+    onward = null;
+    coming = null;
+  }
+  function nextAfter(card: Card) {
+    const by = fliesAt(card) ?? (ridesRoute(card) ? "ride" : null);
+    const next = travelFrom(card.travel)?.next?.card;
+    if (by && next) onward = { card, by, next };
+  }
+  const nextCard = (id: string) => {
+    const own = (ws.bookmarks ?? []).find((b) => b.id === id);
+    if (own) return { name: own.name, go: () => void drive("travel", { to: own }) };
+    for (const set of postcardSets.list) {
+      const card = set.cards.find((c) => c.id === id);
+      if (card) return { name: card.name, go: () => void goPostcardTo({ card, set, play: true }) };
+    }
+    return null;
+  };
+  function flightEnded(by: "landing" | "launch" | "ride") {
+    if (onward?.by !== by) return;
+    const id = onward.next;
+    const next = nextCard(id);
+    dropNext();
+    if (!next) return void (clipNote = "The postcard this one goes on to is not in this campaign.");
+    coming = { id, name: next.name };
+    comingIn = setTimeout(goNext, NEXT_MS);
+  }
+  function goNext() {
+    const next = coming && nextCard(coming.id);
+    dropNext();
+    if (!next) return;
+    riding = null;
+    wentOn = true;
+    next.go();
+  }
+  /** What the Land screen last told, beside what it tells now: a flight there that has just ended. */
+  function sawLanding(was: Json | null, now: Json) {
+    type Told = { phase?: string; site?: { lat_deg: number; lon_deg: number }; launch?: { gone?: boolean } } | null;
+    const [a, b, at] = [was as Told, now as Told, onward?.card.site];
+    if (!at || !b?.site || Math.abs(b.site.lat_deg - at.lat_deg) > 1e-3 || Math.abs(b.site.lon_deg - at.lon_deg) > 1e-3) return;
+    if (onward!.by === "landing" && a?.phase === "flying" && b.phase === "down") flightEnded("landing");
+    if (onward!.by === "launch" && b.launch?.gone && !a?.launch?.gone) flightEnded("launch");
+  }
+  // Any picture along the ride may be the card's (Alex 31 Dec 2026): the view in front becomes its front and where a
+  // press on it opens. A pack's own card is left alone, and the campaign keeps one of its own.
+  let rideSays = "";
+  function pictureFromRide(): string | void {
+    if (!riding) return "No postcard's route is being ridden";
+    const here = postcardHere();
+    const why = postcardBlocker(here);
+    if (why) return (rideSays = why);
+    const { list, id } = withPicture(ws.bookmarks ?? [], riding.card, here);
+    rideSays = id === riding.card.id ? "Its picture now. A press on the postcard opens here." : "Kept as a postcard of your own with this picture. A press on it opens here.";
+    ws.bookmarks = list;
+    dropStamp(here.scope, id);
+    riding = { ...riding, card: list.find((b) => b.id === id)! };
+  }
+  function wholeRouteFront(id: string | undefined): string | void {
+    const c = (ws.bookmarks ?? []).find((b) => b.id === (id ?? riding?.card.id));
+    if (!c?.route) return "There is no such postcard of a route";
+    ws.bookmarks = withRouteFront(ws.bookmarks ?? [], c.id);
+    dropStamp(c.scope, c.id);
+  }
   function openRide(card: Card, start: boolean) {
     if (!card.route) return;
     riding = { card, start, from_s: sincePresent(ws.time!.view_s) };
@@ -751,8 +963,11 @@
     journeyOpen = false;
     journeyGoes = null;
     const then = rideAfter;
-    rideAfter = null;
+    const down = flyAfter;
+    rideAfter = flyAfter = null;
     if (finished && then) openRide(then, true);
+    if (finished && down) go(down, fliesAt(down));
+    if (finished && (then ?? down)) nextAfter((then ?? down)!);
   }
 
   /** The port of the view in front now: the last mounted view with a camera. */
@@ -916,11 +1131,23 @@
     const l = $state.snapshot(ws.layouts ?? []) as unknown as Json[];
     if (share) share.host.setState({ layouts: l });
   });
+  // What each role keeps on its console (CN1), with the postcards and tags its tabs are drawn from.
+  $effect(() => {
+    const src = { consoles: $state.snapshot(ws.consoles) ?? emptyConsoles(), bookmarks: $state.snapshot(ws.bookmarks ?? []) as Card[], tags: ws.tags ?? null };
+    const sh = share;
+    if (sh) untrack(() => sh.setConsoles(src));
+  });
   // How the campaign's old screens look (tube.ts): kept with it, drawn here, and sent to every players' screen.
   $effect(() => {
     const o = readOldScreens($state.snapshot(ws.old_screens));
     oldScreens.now = o;
     share?.setOldScreens(o);
+  });
+  // Films say how fast they run (speed-mark.ts) unless the game master turned it off, on every players' screen too.
+  $effect(() => {
+    const on = ws.speed_marks !== false;
+    speedMarks.on = on;
+    share?.setSpeedMarks(on);
   });
   // The table for the Switchboard (PB2): the share, with the live view as its first source.
   $effect(() => {
@@ -942,8 +1169,13 @@
     return reachWords(SCREENS[key]?.players, { what, photo: "scope" in live ? live.photo : undefined, seenAs: lens.view_as ? lens.label : "the game master" });
   }
   let opened: unknown[] = [];
+  // A second kernel draws the worlds on a desktop with room for one (world-pictures design, question 3): never a phone,
+  // nor a browser that does not say how much memory there is (Firefox, Safari).
+  // `?kernels=2` (or 1) on the address says so outright, to try it on a phone.
+  const kernels = new URLSearchParams(location.search).get("kernels");
+  const pictureKernel = kernels ? kernels === "2" : !isPhone() && ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 0) >= 8;
   loadPacks()
-    .then((packs) => ((opened = packs), openBrowserSession({ base: document.baseURI, seat: gmSeat(), universe: base.universe, packs })))
+    .then((packs) => ((opened = packs), openBrowserSession({ base: document.baseURI, seat: gmSeat(), universe: base.universe, packs, pictureKernel })))
     .then(async (s) => {
       // U10: the campaign kept in this browser reopens first; players then join from it.
       const reopened = await reopenKept(s);
@@ -1054,8 +1286,10 @@
     const rawLayouts = [...(Array.isArray(save.workspace.layouts) ? save.workspace.layouts : []), ...(u.layouts ?? [])] as Json[];
     ws.bookmarks = cardsFrom(rawMarks);
     ws.playbook = playbookFrom(save.workspace.playbook ?? u.playbook);
+    ws.consoles = consolesFrom(save.workspace.consoles);
     ws.layouts = layoutsFrom(rawLayouts);
     ws.old_screens = save.workspace.old_screens ? readOldScreens(save.workspace.old_screens) : undefined;
+    ws.speed_marks = save.workspace.speed_marks === false ? false : undefined;
     const idOf = (x: unknown) => (x && typeof x === "object" ? (x as { id?: unknown }).id : undefined);
     const markIds = new Set<unknown>(ws.bookmarks.map((b) => b.id));
     const layoutIds = new Set<unknown>(ws.layouts.map((l) => l.id));
@@ -1100,14 +1334,18 @@
   }
   /** The workspace as the campaign file keeps it: the one list, so the autosave watches exactly what is saved. */
   function workspaceNow(): CampaignSave["workspace"] {
+    return { ...madeNow(), now_yr: ws.now_yr, clock: clockSaved(ws.time!) } as CampaignSave["workspace"];
+  }
+  /** All of it but where the clock stands: what someone made or chose. */
+  function madeNow() {
     void madeChanges;
-    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], ...(ws.drafts?.length ? { drafts: ws.drafts } : {}), party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.old_screens ? { old_screens: ws.old_screens } : {}), ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(ws.homes?.length ? { homes: ws.homes } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade() })) as CampaignSave["workspace"];
+    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], ...(ws.drafts?.length ? { drafts: ws.drafts } : {}), party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, ...(ws.consoles?.items.length || ws.consoles?.example ? { consoles: ws.consoles } : {}), layouts: ws.layouts ?? [], ...(ws.old_screens ? { old_screens: ws.old_screens } : {}), ...(ws.speed_marks === false ? { speed_marks: false } : {}), ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(ws.homes?.length ? { homes: ws.homes } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade() }));
   }
   async function currentSave(): Promise<CampaignSave | null> {
     const s = session;
     if (!s) return null;
-    const ex = await s.exportChronicle();
-    if (!ex.ok) return null;
+    const ex = await recordOf(s);
+    if (!ex) return null;
     const st = s.stack();
     const id = await s.kernelIdentity();
     const seats = seatsNow();
@@ -1117,8 +1355,8 @@
       title: ownTitle,
       root: ROOT,
       made_by: { app: APP_VERSION, build: id.build, ...(id.epoch !== null ? { epoch: id.epoch } : {}) },
-      state_hash: await s.stateHash(),
-      export: ex.export,
+      state_hash: ex.state_hash,
+      export: ex.record.export,
       workspace: workspaceNow(),
       saved_at: new Date().toISOString(),
       ...(st.added.length || st.campaign || ws.changes?.adopted.length
@@ -1134,32 +1372,63 @@
     });
   }
   // Autosave: after each change of state, of the stack, or of anything the workspace keeps (read through the same
-  // workspaceNow the save uses, so a field added to the save is watched too: party, unit choices, overlay anchors and
+  // madeNow the save uses, so a field added to the save is watched too: party, unit choices, overlay anchors and
   // "could quiet" were saved but not watched before 6 Dec 2026), once things settle.
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  /** A change is not kept in this browser yet (its save is due or being made). */
+  let keeping = $state(false);
+  let changes = 0;
+  // A running clock moves many times a second, so its own place is kept once it rests; a change someone made has a count
+  // of its own that the ticks cannot put off (31 Dec 2026: with the clock running nothing was kept until it stopped).
+  let clockTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastMade = "";
+  async function autosave(mine: number) {
+    const save = await currentSave();
+    if (!save) return;
+    const bad = await keepSave(save);
+    if (mine === changes) keeping = false;
+    saveProblem = bad ? `Not kept in this browser: ${bad}. Use Save campaign to download it.` : null;
+    if (!bad) (savedAt = save.saved_at), void pruneKeptPacks();
+  }
   $effect(() => {
-    void status.hash;
-    void status.stack;
+    const hash = status.hash;
+    const stack = status.stack;
     void ws.campaign_now_yr;
-    if (ws.time) void workspaceNow();
-    void seatsNow();
-    if (!session || !status.hash) return;
+    if (ws.time) void clockSaved(ws.time);
+    const made = JSON.stringify([hash, stack, madeNow(), seatsNow()]);
+    if (!session || !hash) return;
+    if (made === lastMade) {
+      clearTimeout(clockTimer);
+      clockTimer = setTimeout(() => void autosave(changes), 600);
+      return;
+    }
+    lastMade = made;
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(async () => {
-      const save = await currentSave();
-      if (!save) return;
-      const bad = await keepSave(save);
-      saveProblem = bad ? `Not kept in this browser: ${bad}. Use Save campaign to download it.` : null;
-      if (!bad) (savedAt = save.saved_at), void pruneKeptPacks();
-    }, 600);
+    const mine = ++changes;
+    keeping = true;
+    saveTimer = setTimeout(() => void autosave(mine), 600);
   });
   /** Keep the campaign now, not when things settle (SiteUpdate, before its reload). Null when kept, or when none is open. */
   async function keepNow(): Promise<string | null> {
     if (!session) return null;
     clearTimeout(saveTimer);
+    const mine = ++changes;
     const save = await currentSave();
-    return save ? keepSave(save) : "it could not be read from the engine";
+    const bad = save ? await keepSave(save) : "it could not be read from the engine";
+    // Kept, or the GM is told it is not and chooses: either way there is nothing more to warn of.
+    if (mine === changes) keeping = false;
+    return bad;
   }
+  // Closing or reloading the page before the last change is kept would lose it, so the browser asks first (31 Dec 2026).
+  // Only in that gap, only where a campaign is kept, and never when the app itself reloads into another one.
+  $effect(() => {
+    if (!keeping || session?.seat.authority !== "gm") return;
+    const ask = (e: BeforeUnloadEvent) => {
+      if (!isLeaving()) e.preventDefault();
+    };
+    addEventListener("beforeunload", ask);
+    return () => removeEventListener("beforeunload", ask);
+  });
   // "Include GM notes" (Alex 8 Dec 2026): chosen per download, off unless ticked; backups never mark it.
   let notesTravel = $state(false);
   async function saveFile(notes = false) {
@@ -1231,6 +1500,8 @@
   let makeFile = $state<{ text: string; name: string } | null>(null);
   let packCheck = $state<StackPreview | null>(null);
   let packNote = $state<string | null>(null);
+  /** The version of the opened pack this campaign holds already: the opened one takes its place. */
+  const heldHere = $derived.by(() => (void ws?.revision, given?.sniffed.kind === "pack" && packCheck?.ok && session ? heldVersion(given.sniffed.doc as PackDoc, session.stack().added as PackDoc[]) : null));
   // The "this needs" sheet (SP4): every pack the opened one needs, with the version this campaign has, the version it
   // needs and what Explorers has (Alex, 14 Dec 2026). Nothing is fetched until the GM chooses the needed versions or
   // the newest, unless this device was told not to ask; once fetched and checked, the packs go below it (an upgrade
@@ -1299,7 +1570,7 @@
     }
     if (sniffed.kind === "pack" && session) {
       const info = session.stack();
-      const bad = checkPackDoc(sniffed.doc, [...info.base, ...(info.campaign ? [info.campaign] : [])].map((p) => p.id));
+      const bad = checkPackDoc(sniffed.doc, [...info.base, ...(info.campaign ? [info.campaign] : [])].map((p) => p.id), info.added as PackDoc[]);
       if (!bad) {
         const doc = sniffed.doc as PackDoc;
         const suggests = unmetNeeds(doc, stackDocs()).suggests.map((n) => n.id);
@@ -1314,7 +1585,7 @@
           if (standing && needSheet?.sheet) await fetchNeeds(standing, true);
         }
       }
-      if ((!packCheck && !needsWaiting) || bad) packCheck = bad ? { ok: false, problems: [bad], changes: [] } : await previewStack(session, scene, [...(info.added as PackDoc[]), sniffed.doc as PackDoc], { report: (sniffed.doc as PackDoc).id });
+      if ((!packCheck && !needsWaiting) || bad) packCheck = bad ? { ok: false, problems: [bad], changes: [] } : await previewStack(session, scene, stackWith(info.added as PackDoc[], [sniffed.doc as PackDoc]), { report: (sniffed.doc as PackDoc).id });
     }
   }
   async function pickFile(e: Event) {
@@ -1352,8 +1623,9 @@
     }
     if (k === "pack" && session && packCheck?.ok) {
       if (o.link) packCameFrom(o.sniffed.doc as PackDoc, o.link);
-      const r = await addPacks(session, ws, $state.snapshot([...stackWith(session.stack().added as PackDoc[], needSheet?.docs ?? []), o.sniffed.doc as PackDoc]) as PackDoc[]);
-      packNote = r.status === "applied" ? "Added. Every value it touches is worked out again and labelled." : r.status === "refused" ? r.reason : "Not added.";
+      const held = heldVersion(o.sniffed.doc as PackDoc, session.stack().added as PackDoc[]);
+      const r = await addPacks(session, ws, $state.snapshot([...stackWith(session.stack().added as PackDoc[], [...(needSheet?.docs ?? []), o.sniffed.doc as PackDoc])]) as PackDoc[]);
+      packNote = r.status === "applied" ? `${held ? `Updated from ${held.version}` : "Added"}. Every value it touches is worked out again and labelled.` : r.status === "refused" ? r.reason : "Not added.";
     }
   }
   // Drop a file anywhere on the chart room: the same door.
@@ -1408,7 +1680,9 @@
     history.replaceState(null, "", location.pathname);
     location.reload();
   }
-  function freshSettings() {
+  async function freshSettings() {
+    // The campaign stays, its last change with it.
+    await keepNow();
     resetSettings();
     reloadClean();
   }
@@ -1545,6 +1819,7 @@
   $effect(() => {
     ws.players_online = share?.state.players ?? 0;
     ws.sendLanding = (show) => {
+      sawLanding(lastLanding, show);
       lastLanding = show;
       if (ws.branch) return;
       toldLanding = show;
@@ -1718,6 +1993,7 @@
   // (views/body warm-worlds.ts). How many, and how many are kept, follow the device's memory.
   const warmN = warmCount((typeof navigator !== "undefined" ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory : undefined));
   keepSurfaces(warmN + 6);
+  setPictureBudget(pictureBudgetFor((navigator as Navigator & { deviceMemory?: number }).deviceMemory));
   // Only a new system (or seat, or the stage held) restarts it: the scene object itself is replaced as bodies move.
   const warmSystem = $derived(scene.fixture ? null : scene.system);
   $effect(() => {
@@ -1769,6 +2045,13 @@
     });
   });
   const shown = $derived(relabel(ahead && ahead.snapshots[aheadAt] ? sceneAt(timed, ahead, ahead.snapshots[aheadAt]!, aheadRunning) : timed, layerLabels));
+  // TG10: the campaign's tags, for the card, Find, the lit map and Your tags; the GM's own screens only.
+  let findAsk = $state.raw<{ q?: string; n: number; from?: HTMLElement | null } | null>(null);
+  $effect(() => {
+    const s = session;
+    if (!s || s.seat.authority !== "gm") return void (ws.tags = null);
+    return followTags(s, (t) => (ws.tags = t));
+  });
   const lit = $derived(describeLight(litFromSystem(shown)));
   const lightNames = $derived(new Map(shown.subjects.map((x) => [x.address, x.label])));
   const lightColours = $derived.by(() => {
@@ -2093,7 +2376,7 @@
     // then hashchange, and the address bar written between them from the last landing sent Land back to it.
     const asked = ws.landing_site;
     if (asked && asked.body === ws.selection) {
-      const { body: _b, arrive: _a, next: _n, ...site } = asked;
+      const { body: _b, arrive: _a, next: _n, fly: _f, ...site } = asked;
       return JSON.stringify(site);
     }
     if (!lastLanding) return "";
@@ -2165,18 +2448,21 @@
       // The address bar follows: a new place is a step in the browser's history; another instrument at the same place is not.
       if ((p.scale === "world" && !p.world) || !linked) return;
       const h = placeHash(p);
-      if (typeof location === "undefined" || location.hash === h || startOpen) return;
+      if (typeof location === "undefined" || startOpen) return;
+      // Out of About this pack another way (a level, a page's own button): the place is a step after it.
+      const leftAbout = aboutEntry() && !inAbout;
+      if (location.hash === h && !leftAbout) return;
       const was = parsePlaceHash(location.hash);
       // The view naming its place (an id arriving for the same scale) refines this step rather than making a new one.
       const refined = was && was.scale === p.scale && was.system === p.system && !was.id && !!p.id;
       // A new level (Galaxy and Local stars, World and Ground share a place) is a step too (UF1b).
       // So is opening the Switchboard, so the browser's Back puts it away.
       const opened = p.screen === "switchboard" && was?.screen !== "switchboard";
-      if (was && !opened && ((samePlace(was, p) && levelOfPlace(was) === levelOfPlace(p)) || refined)) history.replaceState(history.state, "", h);
+      if (was && !opened && !leftAbout && ((samePlace(was, p) && levelOfPlace(was) === levelOfPlace(p)) || refined)) history.replaceState(history.state, "", h);
       else {
         navAt++;
         navTop = navAt;
-        history.pushState({ ...(history.state ?? {}), sseNav: navAt }, "", h);
+        history.pushState({ ...(history.state ?? {}), sseNav: navAt, sseAbout: undefined }, "", h);
       }
     });
   });
@@ -2253,6 +2539,15 @@
     if (again) return;
     const at = (history.state as { sseNav?: unknown } | null)?.sseNav;
     if (typeof at === "number") navAt = at;
+    // Back out of About this pack, or forward into it again.
+    if (inAbout && !aboutEntry()) return putAboutAway();
+    if (aboutEntry()) {
+      if (startOpen) about.start = true;
+      startOpen = false;
+      railScale = "workshop";
+      ws.screen = ABOUT_SCREEN;
+      return;
+    }
     const p = parsePlaceHash(location.hash);
     if (session && p?.screen !== "switchboard") leaveSwitchboard();
     // A link with a landing site always goes (a bookmarked landing fired while the Land screen is already open).
@@ -2340,6 +2635,9 @@
   // A campaign keeps the values Sol was entered with, so a newer catalogue (more moons, a mass measured again) does not
   // reach it by itself: the kernel counts what is new (a look at `enter_sheet`), and the GM is offered it.
   let solNews = $state<SheetEntered | null>(null);
+  // A Sol from before 26 December 2026, entered value by value at numbered addresses: no newer catalogue can be laid over
+  // it, and where facts were renamed since (7 December) its Earth has no seas. It is said, never mended (no V4 backward compatibility).
+  let solOld = $state(false);
   let solNewsQuiet = $state(false);
   let solRead = false;
   async function readSolNews() {
@@ -2347,7 +2645,10 @@
     if (!s || solRead) return;
     solRead = true;
     const [sheet, r] = await Promise.all([solSheetForViews(), s.enterSheet({ system: SOL, title: SOL_TITLE, pack: "sse.base-sol", id: "sol" })]);
-    if (!r.ok) return;
+    if (!r.ok) {
+      solOld = r.code === "not_from_a_sheet";
+      return;
+    }
     solNews = r.entered;
     if (sheet) solUnverified = new Set(unverifiedRows(sheet).map((id) => r.entered.addresses[id]!));
     ws.revision++;
@@ -3041,6 +3342,94 @@
   const moreKey = (id: string) => keyWords(actionById(id)!.key!);
   /** FC4: a camera action from the object menu, in the system's 3D view: a flat chart turns to 3D first (suggest, never
    * refuse), and the ask waits for the view to be there to take it. */
+  // Find (FA1): everything in the campaign, read afresh each time the list opens (two light asks), the last one shown meanwhile.
+  let found = $state.raw<FoundSystem[] | null>(null);
+  let finding = $state(false);
+  let findFrom: HTMLElement | null = null;
+  /** Where every craft of the campaign is now: any system with orbits can say, and one a GM drew by hand may have none. */
+  async function craftNow(s: ViewSession, systems: string[]): Promise<{ ships: ShipsAt; ships_of: string } | null> {
+    const at_s = sincePresent(shownSecond ?? ws.time!.now_s);
+    for (const system of new Set(systems)) {
+      const r = await s.shipsAt?.({ at_s, system });
+      if (r?.ok) return { ships: r.ships, ships_of: system };
+    }
+    return null;
+  }
+  $effect(() => {
+    if (finding) untrack(() => void readFound());
+  });
+  async function readFound(): Promise<FoundSystem[] | null> {
+    const s = session;
+    if (!s) return null;
+    const at = scene.system;
+    const [all, ships] = await Promise.all([s.scene(rootOf(base.system)), craftNow(s, [at, ...adoptedSystems.map((x) => x.system)])]);
+    if (!all.ok || s !== session) return found;
+    const added = stackParts().added;
+    const packs = packSystems(added).filter((p) => packOffers.some((o) => o.id === p.id));
+    const list = findIndex({
+      scene: all.scene,
+      systems: [{ system: base.system, title: ownTitle }, ...adoptedSystems],
+      drawn: { [base.system]: base.subjects, [at]: scene.subjects },
+      ...(ships ?? {}),
+    });
+    return (found = [...list, ...packs.map((p) => packWorlds(p, aboutOf(added.find((d) => d.id === p.pack)!).title ?? p.pack))]);
+  }
+  /** Wait for the chart to stand on a system with its craft read; false when the GM has gone somewhere else meanwhile. */
+  async function standsOn(system: string): Promise<boolean> {
+    for (let i = 0; i < 300; i++) {
+      if (scene.system === system && shipsFeed.now) return true;
+      if ((viewing?.system ?? base.system) !== system) return false;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return scene.system === system;
+  }
+  /** Go straight to anything in the campaign (FA1), wherever it is: `goPlace` for a world, the camera for what flies, the ground beside what stands on it. */
+  async function goToThing(id: string): Promise<string | void> {
+    const list = found ?? (await readFound());
+    const it = (list ?? []).flatMap((f) => f.items).find((i) => i.id === id) ?? (await readFound())?.flatMap((f) => f.items).find((i) => i.id === id);
+    if (!it) return "There is nothing by that address in this campaign";
+    const s = session!;
+    const place = (system: string) => (system === base.system ? "" : system);
+    if (it.at === "pack") {
+      const [sys, row] = it.id.split("|") as [string, string];
+      const p = packSystems(stackParts().added).find((x) => x.id === sys);
+      if (!p) return `No pack in this campaign carries a system called ${sys}`;
+      const address = packSystemAddress(base.universe.id, sys);
+      await openPackSystem(sys);
+      if (!adoptedSystems.some((x) => x.system === address)) return whatNote ?? `Could not open ${p.title}`;
+      const r = await s.enterSheet({ system: address, title: p.title, pack: p.pack, id: p.id, sheet: p.sheet, evidence: "authored", apply: false });
+      const world = r.ok ? r.entered.addresses[row] : undefined;
+      if (!world) return;
+      return p.sheet.bodies.some((b) => b.id === row) ? goPlace({ scale: "world", system: address, world }) : frameThere(address, world);
+    }
+    if (it.at === "world") return goPlace({ scale: "world", system: place(it.system), world: it.id });
+    if (it.at === "ground") {
+      // Where it stands is asked now, of its own system: it may have been moved since the list was read.
+      const now = await s.shipsAt?.({ at_s: sincePresent(shownSecond ?? ws.time!.now_s), system: it.system });
+      const craft = now?.ok ? now.ships.ships.find((x) => x.construct === it.id) : undefined;
+      const world = craft?.with ?? it.parent;
+      const facts = await s.scene(world ?? it.system);
+      const of = (a: string, field: string) => (facts.ok ? facts.scene.subjects.find((x) => x.address === a)?.facts.find((f) => f.field === field)?.value : undefined);
+      const [lat, lon] = [of(it.id, "place.lat"), of(it.id, "place.lon")];
+      const spot = craft?.ground ?? (typeof lat === "number" && typeof lon === "number" ? { lat_deg: (lat * 180) / Math.PI, lon_deg: (lon * 180) / Math.PI } : null);
+      if (!world) return `${it.label} is on no world this campaign holds`;
+      const r_m = of(world, "body.radius");
+      if (!spot || typeof r_m !== "number") return goPlace({ scale: "world", system: place(it.system), world });
+      const at = standBeside(spot.lat_deg, spot.lon_deg, r_m);
+      return goPlace(groundPlace(place(it.system), world, at.lat_deg, at.lon_deg, at.arrive));
+    }
+    if (!it.system) return void (await cameraAction(it.id, "frame"));
+    return frameThere(place(it.system), it.id);
+  }
+  /** Its system on the chart, with it selected and framed. */
+  async function frameThere(system: string, address: string): Promise<string | void> {
+    const why = goPlace({ scale: "system", system, screen: "system" });
+    if (why) return why;
+    if (!(await standsOn(system || base.system))) return;
+    // A craft in the air floats in it, and one beside its world is drawn there; a belt or a craft under way, on the chart.
+    if (shipsFeed.now?.ships.some((x) => x.construct === address)) return void (await seeCraft(address));
+    pickBody(address);
+  }
   /** See a craft where it is (UR8): beside its world in True, or in the air it floats in. */
   async function seeCraft(construct: string) {
     const air = shipsFeed.now?.ships.find((x) => x.construct === construct && x.aloft && x.with);
@@ -3091,6 +3480,7 @@
       scale: railScale as SeatState["scale"],
       filled,
       switchboard: ws.screen === "switchboard",
+      aboutPack: inAbout,
       canFill,
       clipArmed,
       publishing: publishSheet.open,
@@ -3152,7 +3542,15 @@
     focus: (what) => (what === "ruler" ? document.querySelector<HTMLElement>("[role=slider]") : document.querySelector<HTMLElement>(".area-chart [role=button][aria-pressed=true], .area-chart [role=button]"))?.focus(),
     lookAtDate,
     planAhead,
-    openFind: () => document.querySelector<HTMLElement>(".place [data-picker-chip]")?.click(),
+    openFind: (query) => {
+      findAsk = { ...(query === undefined ? {} : { q: query }), n: ++frameAsks, from: findFrom };
+      findFrom = null;
+    },
+    goToThing,
+    lightTags: (l) => {
+      if (l && !ws.tags) return "The campaign's tags are not read yet";
+      ws.litTags = l;
+    },
     openJourney,
     travel,
     travelPlay: () => {
@@ -3161,6 +3559,7 @@
     },
     desk: (d) => (chooseDesk(d), leaveSwitchboard()),
     leaveSwitchboard,
+    leaveAbout,
     depth: (d) => chooseDepth(d ?? DEPTHS[(DEPTHS.findIndex((x) => x.value === depth) + 1) % DEPTHS.length]!.value),
     lens: (id) => {
       if (id !== undefined) return chooseLens(id);
@@ -3170,6 +3569,7 @@
     theme: () => (theme = theme === "chart-room" ? "night-chart" : "chart-room"),
     fill: setFilled,
     perf: () => (perfOn = !perfOn),
+    viewByLevel: (on) => setViewByLevel(on ?? !eachLevelView),
     pictureNotes: () => setNotesAlways(!pictureNotes.always),
     credit: (on) => setCredit(on ?? !credit.on),
     openViewMore: () => document.querySelector<HTMLButtonElement>("[data-view-controls] [data-view-more]")?.click(),
@@ -3203,6 +3603,7 @@
     shareOpen: () => void (share && window.open(share.start(here()), "_blank", "noopener")),
     undo,
     whatIf,
+    speedMarks: (on) => void (ws.speed_marks = on ? undefined : false),
     oldScreens: (change) => void (ws.old_screens = readOldScreens({ ...readOldScreens($state.snapshot(ws.old_screens)), ...change })),
     copy: copyBody,
     cut: cutBody,
@@ -3211,7 +3612,11 @@
     addConstruct: openAddConstruct,
     typeAdd: () => (ws.adding?.what === "construct" ? showConstruct(constructPlaceAt(null, freeOrbit(addOrbitsRoundStar))) : showAdd()),
     go,
+    openBigScreen: () => (bigScreen = !bigScreen),
     openBookmarks: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
+    postcardPicture: (front, id) => (front === "here" ? pictureFromRide() : wholeRouteFront(id)),
+    postcardNext: (answer) => (!coming ? "No postcard is waiting to be gone on to" : answer === "go" ? goNext() : dropNext()),
+    postcardLacks: (answer) => (answer === "stay" ? lackDialog?.close() : answerLack(answer === "put")),
     takePostcard: (then = "wall") => {
       const b = postcardHere();
       ws.bookmarks = addCard(ws.bookmarks ?? [], b);
@@ -3237,6 +3642,7 @@
     aboutPack: (pack, page) => {
       about.pack = pack ?? null;
       about.page = page ?? null;
+      about.start = startOpen || (inAbout && about.start);
       fromStart({ screen: ABOUT_SCREEN });
     },
     publish: (pick) => {
@@ -3309,10 +3715,35 @@
 
   /** The context every view is mounted with (and a postcard's still is drawn with). */
   function viewContext(params: Record<string, Json> = {}): ViewContext {
-    return { get session() { return onWhatIf(session!, ws.branch?.id); }, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goBeside: (c) => void seeCraft(c), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), making: { desk: making, run: async (c, a) => { const r = await drive(c, a); return r.status === "done" ? undefined : r.why; } }, openScenario: (scenario) => void drive("scenario_open", { scenario }), setScenario: (figure, value) => void drive("scenario_set", { figure, value }), resetScenario: (figure) => void drive("scenario_reset", figure ? { figure } : {}), flyScenario: async (on) => { const r = await drive(on ? "scenario_fly" : "scenario_unfly"); return r.status === "done" ? undefined : r.why; }, toEdit: () => void drive("desk", { desk: "build" }), pages: { screens: PAGE_SCREENS, open: (a) => fromStart(a) }, startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(oracHost ? { askOrac: (r: string) => void drive("agents", { orac: r }) } : {}), openHelp: (page) => void drive("help", { page }), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
+    return { get session() { return onWhatIf(session!, ws.branch?.id); }, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goBeside: (c) => void seeCraft(c), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), making: { desk: making, run: async (c, a) => { const r = await drive(c, a); return r.status === "done" ? undefined : r.why; } }, openScenario: (scenario) => void drive("scenario_open", { scenario }), setScenario: (figure, value) => void drive("scenario_set", { figure, value }), resetScenario: (figure) => void drive("scenario_reset", figure ? { figure } : {}), flyScenario: async (on) => { const r = await drive(on ? "scenario_fly" : "scenario_unfly"); return r.status === "done" ? undefined : r.why; }, toEdit: () => void drive("desk", { desk: "build" }), pages: { screens: PAGE_SCREENS, open: (a) => fromStart(a), get back() { return { to: about.start ? "the start sheet" : beforeAbout.scale === "workshop" ? (SCREENS[beforeAbout.screen]?.label ?? scene.title) : scene.title, go: () => void drive("back") }; } }, startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), lightTags: (l) => void drive("light_tags", l ?? {}), find: (query) => void drive("find", { query }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(oracHost ? { askOrac: (r: string) => void drive("agents", { orac: r }) } : {}), openHelp: (page) => void drive("help", { page }), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
   }
+  // The one picture behind the levels, and the wheel across them (UR4b, renderer stage/level-picture.ts).
+  let between = $state<HTMLElement | undefined>();
+  let levelPicture: LevelPicture | null = null;
+  let crossing: Level | null = null;
+  const overPicture = (c: ViewContext): ViewContext => {
+    if (between) levelPicture ??= createLevelPicture({ between, recipe: GALAXY_TRUE, oncross: crossTo });
+    if (levelPicture) c.picture = levelPicture;
+    return c;
+  };
+  function crossTo(to: Level): boolean {
+    const system = viewing?.system ?? "";
+    const scale = LEVEL_SCALE[to];
+    if (!session || !scale) return false;
+    crossing = to;
+    // It is home the wheel goes in to and out from, whatever galaxy was picked on the way.
+    if (cellHalo(ws.selection)) ws.select(null);
+    goPlace({ scale, system, ...(to === "web" ? { id: WHOLE_WEB_ID } : to === "filament" ? { id: FILAMENT_WEB_ID } : to === "galaxy" ? { id: "home" } : {}) });
+    return true;
+  }
+  $effect(() => {
+    // Gone somewhere else than the wheel was going: its picture does not stay on.
+    const there = !!crossing && LEVEL_SCALE[crossing] === railScale && ws.screen !== LOCAL_GALAXY_SCREEN;
+    if (!there) (crossing = null), levelPicture?.drop();
+  });
+  $effect(() => () => levelPicture?.dispose());
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
-    const h = m.module.mount(node, viewContext(m.params), shown);
+    const h = m.module.mount(node, overPicture(viewContext(m.params)), shown);
     handles.push(h);
     return {
       destroy: () => {
@@ -3371,6 +3802,7 @@
     ws.select(bodies[(i + by + bodies.length) % bodies.length]!.address);
   }
 
+  let bigScreen = $state(false);
   function onkeydown(e: KeyboardEvent) {
     // The start sheet takes no chart keys; Escape leaves it for the chart.
     if (startOpen) {
@@ -3392,10 +3824,11 @@
 <svelte:window {onkeydown} {oncopy} {oncut} {onpaste} ondragover={(e) => e.dataTransfer?.types.includes("Files") && e.preventDefault()} ondrop={dropFile} onpopstate={fromHash} onhashchange={fromHash} onpointerdown={(e) => moreOpen && !(e.target as HTMLElement).closest(".more") && (moreOpen = false)} />
 
 {#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={journeyEndOf(j)} goes={journeyDest} named={() => namedBeside(j.system)} changes={ws.revision} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
-{#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} nameOf={(id) => shipsFeed.heldName(id)} onclose={() => (riding = null)} />{/if}
+{#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} ready={!flownBy(r.card.pose?.about) || ws.camera?.about === r.card.pose?.about} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} nameOf={(id) => shipsFeed.heldName(id)} onmoving={(is) => (ws.rides = is)} onpick={() => { rideSays = ""; void drive("postcard_picture", { front: "here" }); return rideSays; }} onclose={() => ((riding = null), dropNext())} onend={() => flightEnded("ride")} />{/if}
+{#if coming}<div class="next-card" role="status" data-next-card={coming.id}><span>Next: {coming.name}</span><button type="button" onclick={() => void drive("postcard_next", { answer: "go" })} data-next-go>Go on</button><button type="button" onclick={() => void drive("postcard_next", { answer: "stay" })} data-next-stay>Stay here</button></div>{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
 {#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onabout={(pack) => void drive("about_pack", { pack })} onopen={fromStart} onsystem={(id) => ((startOpen = false), void drive("pack_system", { id }))} onfresh={() => void drive("fresh")} />{/if}
-<div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-framed={framed ? "" : undefined} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
+<div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-framed={framed ? "" : undefined} data-filled={filled ? "" : undefined} data-peek={filled && (peek || finding) ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
   {#if filled}
     <!-- The top edge: the pointer there brings the bar back over the picture. -->
     <div class="fill-edge" aria-hidden="true" onpointerenter={() => (peek = true)}></div>
@@ -3440,11 +3873,21 @@
       back={navBack}
       forward={navForward}
       depths={!!ws.frame?.depths}
+      tags={ws.tags ?? null}
+      litTags={ws.litTags ?? null}
+      onlighttags={(l) => void drive("light_tags", l ?? {})}
+      {findAsk}
+      {found}
+      ownSystem={base.system}
+      bind:finding
+      onfound={(id) => void drive("go_to_thing", { id })}
     />
     <!-- The system's subtitle belongs to the system; above it the line itself says where. -->
     {#if railScale === "system" || railScale === "world" || railScale === "workshop"}<div class="kicker" class:gone={kickerW < 140} bind:clientWidth={kickerW} title="{scene.subtitle} · {ageWords(ws.now_yr, starsOf(scene))}">{scene.subtitle} · {ageWords(ws.now_yr, starsOf(scene))}</div>{/if}
     <!-- What (2.3): the desk. Explore looks, Build changes, Run is the table. -->
     <Segmented label="Desk" value={desk} options={DESKS} onchange={(d) => void drive("desk", { desk: d })} slide />
+    <!-- The big screen, from anywhere (CN1): always on Play, and on every desk while a screen is up; S opens it wherever you are. -->
+    {#if share && session && ws.table && (partShows("big-screen", desk) || share.state.link || bigScreen)}<BigScreen table={ws.table} {ws} {session} bind:open={bigScreen} prepare={photographForSend} onswitchboard={() => void drive("screen", { screen: "switchboard" })} />{/if}
     {#if share && desk === "run"}<OnAir {share} onswitchboard={() => void drive("screen", { screen: "switchboard" })} bar />{/if}
     {#if session}
       <!-- The desk's own small menu: see the same place through another lens, for this desk only. -->
@@ -3470,6 +3913,7 @@
           <button type="button" data-more-fresh onclick={() => ((moreOpen = false), void drive("fresh"))} title="Alpha: forget this browser's remembered choices, or everything, and open as a new visitor">Start fresh… <small>alpha</small></button>
           <button type="button" class="ask-more" onclick={() => ((moreOpen = false), void drive("agents"))}>Ask Tars, Orac or Minerva</button>
           <div class="depth-more"><span class="depth-k">Depth</span><Segmented label="Depth in More" value={depth} options={DEPTHS} onchange={(d) => void drive("depth", { depth: d })} /></div>
+          <div class="depth-more view-more"><span class="depth-k">View</span><Segmented label="View through the levels" value={eachLevelView ? "each" : "one"} options={[{ value: "one", label: "Same everywhere", hint: "The view you pick follows you through every level" }, { value: "each", label: "By level", hint: "Each level remembers its own view: the cosmic web in True, say, and the Solar System in Chart 3D" }]} onchange={(v) => void drive("view_by_level", { on: v === "each" })} /></div>
           {#if hasTool(ws.lens, "undo") && (partShows("tools", desk, "undo") || ws.branch)}
             <!-- On a phone the tools column is hidden, so More carries Undo and Redo (3 Dec 2026: a phone had no Undo). -->
             <button type="button" class="undo-more" data-more-undo disabled={ws.undo.length === 0 || ws.mode !== "edit" || !!ws.branch} onclick={() => ((moreOpen = false), void drive("undo"))}>Undo <kbd>Ctrl+Z</kbd></button>
@@ -3513,6 +3957,8 @@
     <main class="problem" aria-busy="true"><p>Opening the chart…</p></main>
   {:else}
     <div class="middle">
+      {#if ws.tags && ws.litTags && ws.screen !== "tags" && canLight(ws.tags, ws.litTags)}<LitKey tags={ws.tags} lit={ws.litTags} {session} edits={!deskTries(ws.desk)} systems={[base.system, ...adoptedSystems.map((a) => a.system)]} onoff={() => void drive("light_tags")} />{/if}
+      <div class="between" bind:this={between} data-between-levels hidden></div>
       {#key ws.screen}
       <Stage
         {ws}
@@ -3544,6 +3990,7 @@
         {railTucked}
         {tuckRail}
         goPostcards={() => void drive("screen", { screen: "postcards" })}
+        goFind={(from) => { findFrom = from; void drive("find"); }}
       >
         {#snippet extraTools()}<Bookmarks list={ws.bookmarks ?? []} scope={scene.system} mark={markHere} where={whereabouts} go={(b) => void drive("go", { to: b })} onchange={(next) => (ws.bookmarks = next)} postcard={async (b) => { const r = await drive("postcard", { id: b.id }); return r.status === "refused" ? r.why : null; }} />{/snippet}
       </Stage>
@@ -3585,14 +4032,16 @@
       </div>
     </footer>
     {#if explorersNote}<p class="kept-note" role="alert" data-explorers-note>{explorersNote} <button type="button" class="linkbtn" onclick={() => (explorersNote = null)}>OK</button></p>{/if}
-    <!-- One note at a time in the same place: the kept campaign's note first, then the old-Sol one. -->
+    <!-- One note at a time in the same place: an old Sol first (its worlds look wrong), then the kept campaign's note, then
+         the catalogue's news. -->
+    {#if solOld && !solNewsQuiet}<p class="kept-note" role="alert" data-sol-old>The Solar System in this campaign is from an early version of SSE4, and its worlds may not read right today: Earth can lose its seas. A new campaign has today's. <button type="button" class="linkbtn" data-sol-old-new onclick={() => void drive("campaign")}>Save this one or start a new one…</button> · <button type="button" class="linkbtn" onclick={() => drive("sol_news", { do: "keep" })}>Keep it</button></p>{/if}
     {#if solNews && solNews.written + solNews.removed > 0 && !solNewsQuiet && !keptNote}<p class="kept-note" role="status" data-sol-news>The Solar System's catalogue has moved on since this campaign entered it: {solNews.written + solNews.removed} {solNews.written + solNews.removed === 1 ? "value is" : "values are"} new or changed. Your own edits stay as they are. <button type="button" class="linkbtn" data-sol-bring onclick={() => drive("sol_news", { do: "bring" })}>Bring it up to date</button> · <button type="button" class="linkbtn" onclick={() => drive("sol_news", { do: "keep" })}>Keep it</button></p>{/if}
-    {#if keptNote}<p class="kept-note" role="status" data-kept-note>{keptNote}{#if recovery && setAsideText()}{" "}<button type="button" class="linkbtn" data-recover-try onclick={() => restoreSetAside() && location.reload()}>Try again</button> · <button type="button" class="linkbtn" data-rescue onclick={() => void downloadRescue(setAsideText() ?? "", "sse4-set-aside-campaign.json.gz")}>Download it</button> ·{/if} <button type="button" class="linkbtn" onclick={() => (keptNote = null)}>{recovery ? "Carry on fresh" : "OK"}</button></p>{/if}
+    {#if keptNote && !(solOld && !solNewsQuiet)}<p class="kept-note" role="status" data-kept-note>{keptNote}{#if recovery && setAsideText()}{" "}<button type="button" class="linkbtn" data-recover-try onclick={() => restoreSetAside() && location.reload()}>Try again</button> · <button type="button" class="linkbtn" data-rescue onclick={() => void downloadRescue(setAsideText() ?? "", "sse4-set-aside-campaign.json.gz")}>Download it</button> ·{/if} <button type="button" class="linkbtn" onclick={() => (keptNote = null)}>{recovery ? "Carry on fresh" : "OK"}</button></p>{/if}
     {#if session && ws.party?.flight}<FlightFollower {session} {ws}/>{/if}
     <div class="status" aria-label="Session">
       {#if partShows("status-line", desk, "seat")}<span>Seat: {session.seat.label}</span>{/if}
       <span class="kept">
-        <span data-kept={savedAt ?? ""} title={saveProblem ?? "The campaign is kept in this browser after every change"}>{saveProblem ? "Not kept" : savedWords}</span>
+        <span data-kept={savedAt ?? ""} data-keeping={keeping ? "" : undefined} title={saveProblem ?? "The campaign is kept in this browser after every change"}>{saveProblem ? "Not kept" : savedWords}</span>
       </span>
       {#if share}
         <TableStatus
@@ -3698,6 +4147,15 @@
 <dialog bind:this={publishDialog} class="help seats-dialog" aria-label="Publish to Explorers" data-publish-dialog onclose={() => publishSheet.open && void drive("publish_close")}>
   {#if publishSheet.open}<Publish sheet={publishSheet} {drive} />{/if}
 </dialog>
+<dialog bind:this={lackDialog} class="help seats-dialog" aria-labelledby="lack-title" data-postcard-lacks onclose={() => (lacking = null)}>
+  {#if lacking}
+    {@const w = lacksWords(lacking.card, lacking.lacks)}
+    <h2 id="lack-title">{w.title}</h2>
+    <p>{w.words}</p>
+    {#if lackWhy}<p role="alert">{lackWhy}</p>{/if}
+    <p class="row"><button type="button" data-lacks-put disabled={putting} onclick={() => void drive("postcard_lacks", { answer: "put" })}>{putting ? "Putting it there…" : w.put}</button> <button type="button" data-lacks-go disabled={putting} onclick={() => void drive("postcard_lacks", { answer: "without" })}>Go without it</button> <button type="button" disabled={putting} onclick={() => void drive("postcard_lacks", { answer: "stay" })}>Stay here</button></p>
+  {/if}
+</dialog>
 <dialog bind:this={campaignDialog} class="help seats-dialog" aria-label="Campaign">
   <h2>Campaign</h2>
   <p class="hint">{saveProblem ?? `The campaign is kept in this browser after every change (${savedWords.toLowerCase()}). Save it as a file to keep a copy, move it to another device or hand it on.`}</p>
@@ -3760,7 +4218,7 @@
         {:else if packCheck.ok}
           <p data-pack-check>The kernel accepts it. It would change {packCheck.changes.length} {packCheck.changes.length === 1 ? "value" : "values"} on this chart{packCheck.changes.length ? `, such as ${packCheck.changes.slice(0, 3).map((c) => c.label).join(", ")}` : ""}.</p>
           {#if packCheck.report}<p data-pack-report={packCheck.report.pack}>It brings {reportWords(packCheck.report)}{packCheck.report.sources.length ? `, citing ${packCheck.report.sources.map((x) => x.text).slice(0, 2).join(" and ")}${packCheck.report.sources.length > 2 ? " and more" : ""}` : ""}.</p>{/if}
-          {#if packNote}<p role="status">{packNote}</p>{#if givenSystems.length}<p class="row" style="display: flex; flex-wrap: wrap; gap: 10px" data-added-systems>{#each givenSystems as x (x.id)}<button type="button" onclick={() => (campaignDialog?.close(), void drive("pack_system", { id: x.id }))} data-go-system={x.id}>Go to {x.title}</button>{/each}</p>{/if}{:else}<p class="row"><button type="button" onclick={openOpened}>{needSheet?.docs?.length ? `Add it and the ${needSheet.docs.length} it needs` : "Add it to this campaign"}</button></p>{/if}
+          {#if packNote}<p role="status">{packNote}</p>{#if givenSystems.length}<p class="row" style="display: flex; flex-wrap: wrap; gap: 10px" data-added-systems>{#each givenSystems as x (x.id)}<button type="button" onclick={() => (campaignDialog?.close(), void drive("pack_system", { id: x.id }))} data-go-system={x.id}>Go to {x.title}</button>{/each}</p>{/if}{:else}<p class="row"><button type="button" onclick={openOpened}>{heldHere ? `Replace ${heldHere.version} with ${(given.sniffed.doc as PackDoc).version}${needSheet?.docs?.length ? `, and add the ${needSheet.docs.length} it needs` : ""}` : needSheet?.docs?.length ? `Add it and the ${needSheet.docs.length} it needs` : "Add it to this campaign"}</button></p>{/if}
         {:else}<p role="alert" data-pack-problem>It cannot be added: {packCheck.problems.join("; ")}.<ReportThis error={`Adding a pack: ${packCheck.problems.join("; ")}`} /></p>{/if}
       {:else if given.sniffed.kind === "other-app"}
         <p class="row"><a class="linkbtn" href={CONVERTER_URL} target="_blank" rel="noopener">Open the converter</a></p>
@@ -3768,6 +4226,13 @@
     </div>
   {/if}
   <OldScreens value={oldScreens.now} onchange={(c) => void drive("old_screens", oldScreensArgs(c))} />
+  <h3>Films</h3>
+  <p class="row"><label><input type="checkbox" checked={speedMarks.on} onchange={(e) => void drive("speed_marks", { on: e.currentTarget.checked })} data-speed-marks /> Show how fast a film is running (×2, ×5) in its corner, here and on players' screens</label></p>
+  {#if session && ws.tags}
+    <h3>Tag groups</h3>
+    <p class="hint">Untick the ones you are not interested in: they appear nowhere, here or on players' screens. Nothing else changes, and a flow that starts on one of their tags still runs.</p>
+    <TagGroups read={ws.tags} {session} disabled={deskTries(ws.desk)} />
+  {/if}
   <h3>New campaign</h3>
   <p class="hint" data-universe>This campaign's universe is {ROOT}{universe.id === SAMPLE_UNIVERSE.id ? ", the sample" : ""}, made from the seed “{universe.seed}”. The same seed always makes the same universe.</p>
   {#if confirmFresh}
@@ -3928,6 +4393,20 @@
     height: 8px;
     z-index: 39;
   }
+  .next-card {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    background: var(--sse-ground-raised);
+    color: var(--sse-ink);
+    border: var(--sse-line) solid var(--sse-ink);
+  }
   .fill-note {
     position: fixed;
     top: 16px;
@@ -4035,9 +4514,17 @@
   }
   /* The picture takes the width: the ways of looking live in each level's list on the level line (UF1b, 17.1). */
   .middle {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     min-height: 0;
+  }
+  /* Where the picture stays while one level's view gives way to the next (UR4b): over the picture, under the tools. */
+  .between {
+    position: absolute;
+    z-index: 1;
+    overflow: hidden;
+    touch-action: none;
   }
   /* When the bar is full the kicker gives way first, then the place's name ends in "…"; nothing overlaps. */
   .kicker {
@@ -4122,6 +4609,9 @@
     padding: 8px 16px;
     border-bottom: var(--sse-line) solid var(--sse-rule);
   }
+  .view-more {
+    white-space: nowrap;
+  }
   .depth-more .depth-k {
     font-size: 12px;
     color: var(--sse-ink-muted);
@@ -4143,8 +4633,18 @@
     .kicker {
       display: none;
     }
-    .lens select {
+    /* Named through the bar, so the plain rule further down doesn't undo it. */
+    .bar .lens select {
       max-width: 128px;
+    }
+  }
+  /* A small tablet: the seat's list and the gaps give way, so the line keeps clear of Find beside the Big screen button (CN1). */
+  @media (min-width: 761px) and (max-width: 900px) {
+    .bar {
+      gap: 6px;
+    }
+    .bar .lens select {
+      max-width: 84px;
     }
   }
   .lens {

@@ -7,6 +7,8 @@
 import { say, sayNumber, type BaseAerial, type BaseDesignRules, type BaseLink, type BasePurpose, type BaseRoomRule, type BaseSums, type PartsPalette, type RoomStyle } from "../../ui-contract/src/index.ts";
 import { cellsOf, coveredBy, joinsOf, LOOKS, quarter, buildOfPlan, shellOf, type BasePlan, type PlanRoom } from "./base-plan.ts";
 import { MINE_ROOM, digReach, WAY_STOPS_M, pitOf, tipOf, type Dig } from "./base-digs.ts";
+import { fleetFor } from "./base-vehicles.ts";
+import { garageDeep, garageOpens, gateHalf } from "./room-pieces.ts";
 import { launchPad } from "./launch-pad.ts";
 import { routeWays, type Blocked } from "./base-ways.ts";
 import { placeBuild, type BuildRecipe, type BuiltPart, type BuiltWay } from "./ship-build.ts";
@@ -35,6 +37,8 @@ export interface BaseOrder {
   dome_m?: number;
   /** Whether it has a mine; missing: where what it is for digs. */
   mine?: boolean;
+  /** The weight things have there, m/s²: what its vehicles are chosen by. */
+  gravity_m_s2?: number;
   /** More about the people and the setting, for the look: rich, old, new, strange, garrison... */
   words?: readonly string[];
 }
@@ -118,7 +122,7 @@ export function programme(rules: BaseDesignRules, purpose: BasePurpose | undefin
 }
 
 /** What the spot is like, in the words a style's `suits` uses. */
-function spotWords(o: BaseOrder, s: BaseSums, purpose?: BasePurpose): Set<string> {
+export function spotWords(o: BaseOrder, s: BaseSums, purpose?: BasePurpose): Set<string> {
   const t = o.temperature_k;
   const w = new Set<string>(["any", o.purpose, ...(purpose?.words ?? []), ...(o.words ?? [])]);
   if (s.round) w.add("round");
@@ -393,7 +397,7 @@ export function groundReach(r: BuildRecipe, palette: PartsPalette): number {
 }
 
 /** The ground round a floor plan: its doors, what is taken, and a way to stand another thing there. */
-function yardOf(plan: BasePlan, pieces: SetPiece[], palette: PartsPalette, rnd: () => number) {
+export function yardOf(plan: BasePlan, pieces: SetPiece[], palette: PartsPalette, rnd: () => number) {
   const parts = new Map(palette.parts.map((p) => [p.id, p]));
   const laid = plan.rooms.filter((r) => parts.has(r.part));
   const [root, cell] = [laid[0]!, plan.cell_m];
@@ -424,13 +428,14 @@ function yardOf(plan: BasePlan, pieces: SetPiece[], palette: PartsPalette, rnd: 
     pieces.push(p);
     return p;
   };
+  const looks = new Map((palette.room_styles ?? []).map((s) => [s.id, s]));
   const doors = laid.flatMap((r) => {
     const op = r.opening ?? parts.get(r.part)!.shape.opening;
     if (op !== "door" && op !== "gate") return [];
     const [de, dn] = LOOKS[quarter(r.turn)]!;
     const [w, h] = cellsOf(parts.get(r.part)!, r.turn);
     const k = (quarter(r.turn) % 2 ? w : h) / 2;
-    return [{ gate: op === "gate", x: (r.e - root.e + de * k) * cell + de * 3, y: (r.n - root.n + dn * k) * cell + dn * 3, a: Math.atan2(de, dn) }];
+    return [{ gate: op === "gate", half_m: gateHalf(parts.get(r.part)!.shape, looks.get(r.style!)), deep_m: garageDeep(parts.get(r.part)!.shape, looks.get(r.style!)), open: garageOpens({ shape: { ...parts.get(r.part)!.shape, opening: op }, upper: false, ...(r.cover_m ? { cover_m: r.cover_m } : {}), ...(looks.has(r.style!) ? { style: looks.get(r.style!)! } : {}) }), x: (r.e - root.e + de * k) * cell + de * 3, y: (r.n - root.n + dn * k) * cell + dn * 3, a: Math.atan2(de, dn) }];
   });
   const gates = doors.filter((d) => d.gate);
   const main = gates[0] ?? doors[0];
@@ -767,8 +772,11 @@ export function withPower(set: Pick<MadeBase, "plan" | "pieces" | "style" | "dig
   const ends = (w: BuiltWay, p: SetPiece) => Math.hypot(w.points.at(-1)![0] - p.east_m, w.points.at(-1)![1] - p.north_m) < 8;
   const ways = [...set.plan.ways.filter((w) => !gone.some((p) => ends(w, p))), ...routeWays(yard.links, yard.blocked)];
   const plan = { ...set.plan, ways };
-  return { plan, pieces: [{ ...base, recipe: { ...buildOfPlan(plan, palette), ...(base.recipe.mined_m ? { mined_m: base.recipe.mined_m } : {}) } }, ...rest] };
+  return { plan, pieces: [{ ...base, recipe: { ...buildOfPlan(plan, palette), ...grownBy(base.recipe) } }, ...rest] };
 }
+
+/** What a base's build carries that says how it grows, to be kept whenever it is built again from a changed plan. */
+export const grownBy = (r: BuildRecipe): Pick<BuildRecipe, "mined_m" | "fleet"> => ({ ...(r.mined_m ? { mined_m: r.mined_m } : {}), ...(r.fleet ? { fleet: r.fleet } : {}) });
 
 /** Another thing stood by a base, clear of everything there. */
 export function withPiece(set: Pick<MadeBase, "plan" | "pieces" | "digs">, design: string, recipe: BuildRecipe, palette: PartsPalette): SetPiece[] {
@@ -879,10 +887,12 @@ export async function makeBase(asked: BaseOrder, rules: BaseDesignRules, palette
   for (const g of yard.gates.slice(1)) links.push({ from: [g.x, g.y], to: hall, kind: "track" });
   plan.ways = [...(town?.streets ?? []), ...routeWays(links, yard.blocked), ...yard.spurs];
 
+  // Its rooms say how many live there, so more vehicles come when more are added.
+  const fleet = fleetFor(o, rules, purpose, style, s, plan, palette);
   const counted = rules.rooms.map((r) => ({ id: r.id, name: r.name, count: laid.filter((x) => x.id === r.id).length })).filter((r) => r.count);
   const beds = (town ? Math.round(o.people) - hub : 0) + laid.filter((r) => r.id === "quarters").length * (rules.rooms.find((r) => r.id === "quarters")?.people_each ?? 0);
   return {
-    pieces: [{ id: "base", name: o.name, recipe: buildOfPlan(plan, palette), east_m: 0, north_m: 0 }, ...pieces],
+    pieces: [{ id: "base", name: o.name, recipe: { ...buildOfPlan(plan, palette), ...(fleet ? { fleet } : {}) }, east_m: 0, north_m: 0 }, ...pieces],
     ...(digs.length ? { digs } : {}),
     plan,
     style,

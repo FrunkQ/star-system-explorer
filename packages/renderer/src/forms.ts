@@ -92,6 +92,7 @@ const add = (a: Vec3, b: Vec3, k = 1): Vec3 => [a[0] + b[0] * k, a[1] + b[1] * k
 const mul = (a: Vec3, k: number): Vec3 => [a[0] * k, a[1] * k, a[2] * k];
 const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const len = (a: Vec3) => Math.hypot(a[0], a[1], a[2]);
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const unit = (a: Vec3): Vec3 => (len(a) > 0 ? mul(a, 1 / len(a)) : [0, 0, 1]);
 
 /** Any two directions square to `n`, the first as near "up" as it can be. */
@@ -180,13 +181,13 @@ function drum(key: string, what: FormMesh["what"], axes: FormDraw["axes"], r: nu
 /** A round sheet at `at` facing `n`. */
 function disc(key: string, what: FormMesh["what"], at: Vec3, n: Vec3, r: number): FormMesh {
   const [u, v] = squareTo(n);
-  const SEG = 72;
+  const SEG = 288;
   const RINGS = 6;
   const pt = (k: number, i: number): Vec3 => {
     const a = (2 * Math.PI * i) / SEG;
     return add(add(at, u, r * k * Math.cos(a)), v, r * k * Math.sin(a));
   };
-  const lines: Vec3[][] = [1, 0.5].map((k) => Array.from({ length: SEG + 1 }, (_, i) => pt(k, i)));
+  const lines: Vec3[][] = [1, 0.5].map((k) => Array.from({ length: SEG / 4 + 1 }, (_, i) => pt(k, i * 4)));
   for (let i = 0; i < 6; i++) lines.push([at, pt(1, (i * SEG) / 6)]);
   return mesh(key, what, RINGS, SEG, (i, j) => ({ p: pt(i / RINGS, j), n, uv: [i / RINGS, j / SEG] }), lines);
 }
@@ -230,17 +231,54 @@ function pieces(key: string, what: FormMesh["what"], all: { at: Vec3[]; n: Vec3 
 /** How many collectors stand for a swarm of more than anyone could draw. */
 export const SWARM = 1800;
 
+/** The plates of a shell that stand still, a radius of one. */
+function fixedPlates(p: Extract<FormPart, { shape: "shell" }>): { at: Vec3[]; mid: Vec3 }[] {
+  return plates().filter((_, i) => p.cover >= 1 || lot(i) < p.cover).map((t) => {
+    const mid = unit(add(add(t[0]!, t[1]!), t[2]!));
+    return { at: t.map((q) => add(q, add(mid, q, -1), 0.045)), mid };
+  });
+}
+
+let onPlates: { key: string; at: { at: Vec3; mid: Vec3 } | null } | null = null;
+/**
+ * A place on the equator of a shell of plates, well inside one: a radius of one. The plates are flat, so it stands a
+ * little nearer the middle than the ball they make, which is farther than its whole strip of ground is wide. `mid` is
+ * the way its plate faces, outward.
+ */
+export function onItsPlates(p: Extract<FormPart, { shape: "shell" }>): { at: Vec3; mid: Vec3 } | null {
+  // The same for every shell as full and made the same; asked again at each moment of the clock.
+  const key = `${p.made} ${p.cover}`;
+  if (onPlates?.key === key) return onPlates.at;
+  let best: { at: Vec3; mid: Vec3; clear: number } | null = null;
+  for (const { at: [a, b, c], mid } of fixedPlates(p)) {
+    if (Math.abs(mid[2]) > 0.2) continue;
+    for (let i = 0; i < 360; i++) {
+      const out: Vec3 = [Math.cos((i * Math.PI) / 180), Math.sin((i * Math.PI) / 180), 0];
+      if (dot(out, mid) < 0.98) continue;
+      const q = mul(out, dot(a!, mid) / dot(out, mid));
+      // How far in from the nearest edge.
+      const clear = Math.min(...[[a!, b!], [b!, c!], [c!, a!]].map(([u, v]) => {
+        const along = unit(add(v!, u!, -1));
+        const d = add(q, u!, -1);
+        const side = add(d, along, -dot(d, along));
+        const inward = add(mid, u!, -1);
+        return Math.sign(dot(side, inward)) * len(side);
+      }));
+      if (clear > 0 && clear > (best?.clear ?? 0) + 1e-9) best = { at: q, mid, clear };
+    }
+  }
+  onPlates = { key, at: best };
+  return onPlates.at;
+}
+
 /** A shell round its host: plates with their seams, as many as are fixed; collectors, each on its own way round. */
 function shell(key: string, p: Extract<FormPart, { shape: "shell" }>, f: FormDraw): FormMesh {
   const r = p.radius_m * f.per_m;
   const zero = turned(p.turn_s, f.t_s);
   if (p.made !== "swarm") {
-    const gap = p.made === "ground" ? 0 : 0.045;
-    const all = plates().map((t, i) => ({ t, lot: lot(i) })).filter((x) => p.cover >= 1 || x.lot < p.cover);
-    return pieces(key, p.made === "ground" ? "ground" : "plate", all.map(({ t }) => {
-      const mid = unit(add(add(t[0]!, t[1]!), t[2]!));
-      return { at: t.map((q) => mul(add(q, add(mid, q, -1), gap), r)), n: mul(mid, -1) };
-    }));
+    // Ground goes right round without a break; what only stands there is made of plates.
+    if (p.made === "ground") return turnedOn(key, "ground", [0, 0, 0], f.axes[2], Array.from({ length: 129 }, (_, i) => [-r * Math.cos((Math.PI * i) / 128), r * Math.sin((Math.PI * i) / 128)] as const), 256);
+    return pieces(key, "plate", fixedPlates(p).map(({ at, mid }) => ({ at: at.map((q) => mul(q, r)), n: mul(mid, -1) })));
   }
   // Each its own way round, tipped its own way, the number of them standing for the share they fill.
   const half = Math.sqrt((4 * Math.PI * Math.max(p.cover, 1e-4)) / SWARM) / 2;

@@ -249,7 +249,13 @@ pub fn jets(r: &Recipe, parts: &ShipParts) -> Vec<crate::jets::Jet> {
 impl sse_physics::Settings for ShipParts {
     const KEY: &'static str = "palette";
     fn from_stack(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
-        let layers: Vec<BTreeMap<String, Value>> = stack.iter().map(layer_of).collect();
+        let mut layers: Vec<BTreeMap<String, Value>> = stack.iter().map(layer_of).collect();
+        // Figures the big things take from the sheet, from the one in force.
+        for f in layers.iter_mut().filter_map(|l| l.get_mut("built_forms")) {
+            if sse_reference::refs::has_refs(f) {
+                sse_reference::refs::resolve_refs(f, &sse_reference::refs::sheet_of(stack))?;
+            }
+        }
         for (m, l) in stack.iter().zip(&layers) {
             check(l).map_err(|e| format!("{}: {e}", m.id))?;
         }
@@ -437,7 +443,14 @@ pub struct BuiltPart {
     pub fuel: Option<String>,
     #[serde(default)]
     pub drive: Option<StatedDrive>,
+    /// A door craft can go through (renderer doors.ts): its size and place are
+    /// the picture's; here it is what a state may open or shut.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub door: Option<serde_json::Value>,
 }
+
+/// How a door stands in a state.
+pub const DOOR_POSES: &[&str] = &["open", "shut"];
 
 /// A build recipe (`sse.build/1`), as much of it as the sums read.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -1041,8 +1054,13 @@ pub fn totals(r: &Recipe, palette: &Palette, sheet: &Sheet, year: f64) -> Totals
     for (b, p) in &placed {
         if p.kind == "engine" && b.drive.is_none() {
             if let Some(m) = &p.mix {
+                // A solid core is loaded once and stays in its engine: one that says it holds its mix needs no store of it.
+                let loaded = match &p.holds {
+                    Some(h) if h.of == *m => crate::mix::lines(&reference, m, &[]),
+                    _ => vec![],
+                };
                 for line in crate::mix::lines(&reference, m, &p.carries) {
-                    if !holds_any(&[&line, m]) {
+                    if !loaded.contains(&line) && !holds_any(&[&line, m]) {
                         needs.push((p.name.clone(), line));
                     }
                 }

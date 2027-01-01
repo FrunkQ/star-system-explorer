@@ -52,8 +52,16 @@
       max-width: 120px;
     }
   }
-  /* A phone's bar has no room: the Switchboard is on the rail. */
-  @media (max-width: 760px) {
+  /* Just its light and "On air" beside the Big screen button (CN1), so the line keeps clear of Find. */
+  @media (max-width: 1000px) {
+    .chip.bar {
+      max-width: 74px;
+      padding: 0 6px;
+      text-overflow: clip;
+    }
+  }
+  /* A phone's bar has no room, nor a small tablet's (the chip was a dot and a letter there): the Switchboard is on the rail. */
+  @media (max-width: 900px) {
     .chip.bar {
       display: none;
     }

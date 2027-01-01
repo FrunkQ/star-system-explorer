@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| GV5-fleet | The vehicles a base keeps (GV5), `packages/renderer/src/base-vehicles.ts` and `packs/base-ships` `base_design.fleet` | How many in all (one, and one more for every 40 people on land and every 80 afloat), how many of each job, how far in a garage one stands, what counts as heavy (14 m/s²) and as ice as hard as rock (160 K), the room left round each, and the steepest ground one is parked on (0.2) are ours | It decides only what stands where in the picture and what there is to drive; nothing reads it as a figure of the base | Loads, distances and shifts worked out from what the base makes, stores and digs | Authored |

@@ -22,6 +22,7 @@ import { halton } from "./still.ts";
 import { hazeOf } from "./true-air.ts";
 import { HAZE_G, type WeatherCell, type WeatherTile } from "./weather.ts";
 import { ADAPT_RANGE } from "./night-sky.ts";
+import { skyLeftAlong, type EclipseLight } from "./ground-worlds.ts";
 import { adaptedKey, constant, HUMAN_EYE } from "../../ui-contract/src/index.ts";
 import { starLuxAtTop } from "./lights.ts";
 import { AUTO_DIM_FLOOR, AUTO_RANGE, centreWeight, meterLuminance, type MeterLook } from "./camera.ts";
@@ -240,11 +241,54 @@ export function horizonCosine(radius_m: number, z0: number): number {
   return -Math.sqrt(z * (2 * radius_m + z)) / (radius_m + z);
 }
 
+/** Over this many scale heights there is too little air to see: a look down from higher starts its steps there. */
+const THIN_H = 5;
+/** The lowest ground looked for below the site's, m. */
+const LOWEST_M = 10e3;
+
+/**
+ * Where the steps along a look fall. From the ground they crowd toward the eye, where the air is densest. From high up
+ * the air lies at the far end: steps from the eye left one or two in it, and drew the sea from 90 km up as rings (a
+ * takeoff's film, 30 Dec 2026). So they start where the look comes down into air worth the name, and spread evenly as
+ * the eye nears that height: step t (0 to 1) is at `from` + length · t^`power`.
+ */
+export interface LookSteps {
+  /** The height the look starts in, m: the eye's own, or the top of the air worth stepping through. */
+  start_m: number;
+  power: number;
+  /** The zenith cosine of the eye's horizon, which the view tables' rows crowd to. */
+  horizon: number;
+}
+export function lookSteps(ga: Pick<GroundAir, "shape" | "radius_m">, z0: number): LookSteps {
+  const thin = THIN_H * ga.shape.scale_height * ga.radius_m;
+  return { start_m: Math.min(z0, thin), power: 2 - Math.min(1, Math.max(0, z0 / thin)), horizon: horizonCosine(ga.radius_m, z0) };
+}
+/**
+ * How far along a look its steps start, and how far on from there ground can be: down to `LOWEST_M` under the site's, or
+ * for a look that misses that, as far past its lowest point as ground 10 km up could stand. At least 20 km.
+ */
+export function lookSpan(R: number, z0: number, start_m: number, mu: number): [number, number] {
+  const r0 = R + z0;
+  const down = Math.min(0, mu) * r0;
+  const in2 = Math.max(0, down * down - (z0 - start_m) * (2 * R + z0 + start_m));
+  const half = Math.sqrt(in2);
+  const q = in2 - (start_m + LOWEST_M) * (2 * R + start_m - LOWEST_M);
+  // The root of q with its sign, rounded off where it turns, so that neighbouring rows of the tables stay alike.
+  const soft = 2 * R * 4e3;
+  return [Math.max(0, -down - half), Math.max(20e3, half - q / Math.sqrt(Math.sqrt(q * q + soft * soft)))];
+}
+/** Where the steps start on a look that may miss the ground: as far over its own lowest point as others start over the ground. */
+function skyFrom(ga: Pick<GroundAir, "shape" | "radius_m">, z0: number, mu: number): number {
+  const R = ga.radius_m;
+  const lowest = mu < 0 ? Math.max(0, (R + z0) * Math.sqrt(1 - mu * mu) - R) : z0;
+  return lookSpan(R, z0, Math.min(z0, lowest + THIN_H * ga.shape.scale_height * R), mu)[0];
+}
+
 /**
  * Light scattered toward an eye at height z0 (m) from the air along unit direction d (site frame, z up) over a
  * length L (m), per unit sunlight arriving along `sun`, and what the air on the way lets through (`trans`): single
  * scattering by the gas (Rayleigh's phase) and by the aerosols (their phase), plus the many-times-scattered light
- * from the table. Steps crowd toward the eye (s ∝ t²), where the air is densest. The view tables hold these sums for the shader.
+ * from the table. Its steps fall where the air is (`lookSteps`). The view tables hold these sums for the shader.
  */
 export function scatterAlong(ga: GroundAir, z0: number, d: readonly number[], sun: readonly number[], L: number, out: number[], steps = 16, trans?: number[]): void {
   const R = ga.radius_m;
@@ -263,11 +307,13 @@ export function scatterAlong(ga: GroundAir, z0: number, d: readonly number[], su
   const M = [0, 0, 0];
   const S = [0, 0, 0];
   const r0 = R + z0;
-  for (let i = 0; i < steps; i++) {
-    const a = i / steps;
-    const b = (i + 1) / steps;
-    const s = L * ((a + b) / 2) ** 2;
-    const ds = L * (b * b - a * a);
+  const { power } = lookSteps(ga, z0);
+  const s0 = Math.min(L, skyFrom(ga, z0, d[2]!));
+  for (let i = s0 > 0 ? -2 : 0; i < steps; i++) {
+    // The thin air before the first step, in two.
+    const [from, to, mid] = i < 0 ? [((i + 2) / 2) * s0, ((i + 3) / 2) * s0, ((i + 2.5) / 2) * s0] : [i, i + 1, i + 0.5].map((k) => s0 + (L - s0) * (k / steps) ** power) as [number, number, number];
+    const s = mid;
+    const ds = to - from;
     const h = Math.max(0, heightAlong(R, z0, d[2]!, s));
     const r = R + h;
     const rho = Math.exp(-h / H);
@@ -345,9 +391,10 @@ export function adaptedExposureIn(ga: GroundAir, day: number, sun_z: number, z_m
  * processor for every direction from the eye, so the shader looks the air up instead of marching it per pixel
  * (Hillaire 2020's sky-view and aerial-perspective tables, the phase left out so they stay coarse and the sun's
  * glow stays sharp). They depend on the eye's height and the sun's height only: directions are taken relative to
- * the sun's bearing. Rows: VT_EL zenith cosines, crowded to the horizon (μ = x |x|, x = 2v − 1). Columns: VT_SL + 2
+ * the sun's bearing. Rows: VT_EL zenith cosines, crowded to the eye's horizon (`rowCosine`). Columns: VT_SL + 2
  * blocks of VT_AZ bearings from the sun (0 to π): blocks 0..VT_SL hold the light gathered and the optical depth out
- * to distance D (k / VT_SL)², each over its distance (block 0 is the rate at the eye); the last block holds the whole
+ * to step k / VT_SL of the look (`lookSteps`, `lookSpan`), each over its distance (block 0 is the rate at the eye, or
+ * the thin air before the first step); the last block holds the whole
  * ray to the top of the air or the ground (the sky). So half floats hold them on any world, the slices are kept over
  * the air's extinction at the ground (`rate`) and the sky over that times the scale height. Four tables: the gas's single
  * scattering (times Rayleigh's phase in the shader), the aerosols' (times their phase), the many-times-scattered
@@ -362,8 +409,9 @@ const VT_SKY_STEPS = 24;
 
 export interface ViewTables {
   key: string;
-  /** Distance the slices reach, m. */
-  reach_m: number;
+  /** The eye's height the tables are for, m, and where their slices and rows fall from there. */
+  z0: number;
+  look: LookSteps;
   /** The air's extinction at the ground in green, per m: slices are kept over it, the sky over it times the scale height. */
   rate: number;
   /**
@@ -377,18 +425,11 @@ export interface ViewTables {
   depth: Float32Array;
 }
 
+/** The zenith cosine at x (−1 to 1) up the view tables' rows, and back: rows crowd to the horizon, x = 0. */
+export const rowCosine = (x: number, horizon: number): number => horizon + x * Math.abs(x) * (x > 0 ? 1 - horizon : 1 + horizon);
+export const rowOf = (mu: number, horizon: number): number => Math.sign(mu - horizon) * Math.sqrt(Math.min(1, Math.abs(mu - horizon) / (mu > horizon ? 1 - horizon : 1 + horizon)));
 /** The zenith cosine of the lowest of the view tables' rows whose rays pass over the ground, from an eye at height z0 (m). */
-export function skyRow(radius_m: number, z0: number): number {
-  const n = VT_EL - 1;
-  const x = -Math.sqrt(Math.max(0, -horizonCosine(radius_m, Math.max(0, z0))));
-  const row = (2 * (Math.floor(((x + 1) / 2) * n) + 1)) / n - 1;
-  return row * Math.abs(row);
-}
-
-/** The slices' reach from an eye at height z0: past the horizon over hills 10 km high, at least 20 km. */
-export function viewReach(ga: Pick<GroundAir, "radius_m">, z0: number): number {
-  return Math.max(20e3, Math.sqrt(2 * ga.radius_m * (Math.max(0, z0) + 10e3)));
-}
+export const skyRow = (radius_m: number, z0: number): number => rowCosine(1 / (VT_EL - 1), horizonCosine(radius_m, z0));
 
 /** The view tables for an eye at height z0 with the sun at zenith cosine sun_z, all at once (tens of milliseconds). */
 export function viewTables(ga: GroundAir, z0: number, sun_z: number): ViewTables {
@@ -408,10 +449,10 @@ export function* viewTableRows(ga: GroundAir, z0: number, sun_z: number): Genera
   const hz = ga.shape.haze;
   const hzExt = hz && hz.tau > 0 ? hz.tau / H : 0;
   const w = hz?.albedo ?? [1, 1, 1];
-  const D = viewReach(ga, z0);
+  const look = lookSteps(ga, z0);
   const n = VT_W * VT_EL * 4;
   const rate = Math.max(1e-30, beta[1]! + hzExt);
-  const vt: ViewTables = { key: "", reach_m: D, rate, peak: { gas: 1, grain: 1, multi: 1 }, gas: new Float32Array(n), grain: new Float32Array(n), multi: new Float32Array(n), depth: new Float32Array(n) };
+  const vt: ViewTables = { key: "", z0, look, rate, peak: { gas: 1, grain: 1, multi: 1 }, gas: new Float32Array(n), grain: new Float32Array(n), multi: new Float32Array(n), depth: new Float32Array(n) };
   const T = [0, 0, 0];
   const M = [0, 0, 0];
   const S = [0, 0, 0];
@@ -461,30 +502,34 @@ export function* viewTableRows(ga: GroundAir, z0: number, sun_z: number): Genera
   const muEnd = horizonCosine(R, z0) * (1 - 1e-6); // just clear of it, so rounding never ends the ray there
   for (let i = 0; i < VT_EL; i++) {
     const x = (2 * i) / (VT_EL - 1) - 1;
-    const mu = x * Math.abs(x);
+    const mu = rowCosine(x, look.horizon);
+    const [s0, span] = lookSpan(R, z0, look.start_m, mu);
+    const along = (t: number) => s0 + span * t ** look.power;
     const sinM = Math.sqrt(Math.max(0, 1 - mu * mu));
     const muSky = Math.max(mu, muEnd);
     const sinSky = Math.sqrt(Math.max(0, 1 - muSky * muSky));
     for (let j = 0; j < VT_AZ; j++) {
       const nu = mu * sun_z + sinM * sinS * Math.cos((j / (VT_AZ - 1)) * Math.PI);
-      // Block 0: the rate at the eye (a step of 1 m, per km).
+      // Block 0: the thin air before the first step, in two; with none, the rate at the eye (a step of 1 m, per km).
       clear();
-      step(mu, nu, 0, 1);
-      put(i, 0, j, 1 / rate, false);
-      clear();
+      if (s0 > 1) for (const m of [0.25, 0.75]) step(mu, nu, m * s0, s0 / 2);
+      else step(mu, nu, 0, 1);
+      put(i, 0, j, 1 / (Math.max(1, s0) * rate), false);
+      if (s0 <= 1) clear();
       for (let k = 1; k <= VT_SL; k++) {
-        const a = D * ((k - 1) / VT_SL) ** 2;
-        const b = D * (k / VT_SL) ** 2;
+        const a = along((k - 1) / VT_SL);
+        const b = along(k / VT_SL);
         for (let m = 0; m < VT_SUB; m++) step(mu, nu, a + ((m + 0.5) / VT_SUB) * (b - a), (b - a) / VT_SUB);
         put(i, k, j, 1 / (b * rate), false);
       }
       clear();
       const L = rayLength(ga, z0, muSky);
       const nuSky = muSky * sun_z + sinSky * sinS * Math.cos((j / (VT_AZ - 1)) * Math.PI);
+      const from = Math.min(L, skyFrom(ga, z0, muSky));
+      if (from > 0) for (const m of [0.25, 0.75]) step(muSky, nuSky, m * from, from / 2);
       for (let m = 0; m < VT_SKY_STEPS; m++) {
-        const a = m / VT_SKY_STEPS;
-        const b = (m + 1) / VT_SKY_STEPS;
-        step(muSky, nuSky, L * ((a + b) / 2) ** 2, L * (b * b - a * a));
+        const [a, b, mid] = [m, m + 1, m + 0.5].map((q) => from + (L - from) * (q / VT_SKY_STEPS) ** look.power) as [number, number, number];
+        step(muSky, nuSky, mid, b - a);
       }
       put(i, VT_SL + 1, j, 1 / (rate * H), true);
     }
@@ -502,8 +547,8 @@ export function* viewTableRows(ga: GroundAir, z0: number, sun_z: number): Genera
 }
 
 /** Bilinear read of one view table at zenith cosine mu, bearing from the sun phi (0..π) and block, as the shader does. */
-function readView(t: Float32Array, mu: number, phi: number, block: number, out: number[]): void {
-  const x = Math.sign(mu) * Math.sqrt(Math.abs(mu));
+function readView(t: Float32Array, horizon: number, mu: number, phi: number, block: number, out: number[]): void {
+  const x = rowOf(mu, horizon);
   const v = Math.min(VT_EL - 1, Math.max(0, ((x + 1) / 2) * (VT_EL - 1)));
   const u = Math.min(VT_AZ - 1, Math.max(0, (phi / Math.PI) * (VT_AZ - 1)));
   const i0 = Math.min(VT_EL - 2, Math.floor(v));
@@ -531,9 +576,9 @@ export function skyFromTables(ga: GroundAir, vt: ViewTables, d: readonly number[
   const g = [0, 0, 0];
   const a = [0, 0, 0];
   const m = [0, 0, 0];
-  readView(vt.gas, d[2]!, phi, VT_SL + 1, g);
-  readView(vt.grain, d[2]!, phi, VT_SL + 1, a);
-  readView(vt.multi, d[2]!, phi, VT_SL + 1, m);
+  readView(vt.gas, vt.look.horizon, d[2]!, phi, VT_SL + 1, g);
+  readView(vt.grain, vt.look.horizon, d[2]!, phi, VT_SL + 1, a);
+  readView(vt.multi, vt.look.horizon, d[2]!, phi, VT_SL + 1, m);
   const ray = (3 / (16 * Math.PI)) * (1 + nu * nu);
   const k = vt.rate * ga.shape.scale_height * ga.radius_m;
   const P = vt.peak;
@@ -544,15 +589,16 @@ export function skyFromTables(ga: GroundAir, vt: ViewTables, d: readonly number[
 export function airFromTables(ga: GroundAir, vt: ViewTables, d: readonly number[], sun: readonly number[], dist: number, out: number[], trans: number[]): void {
   const nu = d[0]! * sun[0]! + d[1]! * sun[1]! + d[2]! * sun[2]!;
   const phi = bearingFromSun(d, sun);
-  const sc = VT_SL * Math.sqrt(Math.min(1, dist / vt.reach_m));
+  const [s0, span] = lookSpan(ga.radius_m, vt.z0, vt.look.start_m, d[2]!);
+  const sc = VT_SL * Math.min(1, Math.max(0, (dist - s0) / span)) ** (1 / vt.look.power);
   const k0 = Math.min(VT_SL - 1, Math.floor(sc));
   const f = sc - k0;
   const ray = (3 / (16 * Math.PI)) * (1 + nu * nu);
   const lo = [0, 0, 0];
   const hi = [0, 0, 0];
   const pick = (t: Float32Array, c: number) => {
-    readView(t, d[2]!, phi, k0, lo);
-    readView(t, d[2]!, phi, k0 + 1, hi);
+    readView(t, vt.look.horizon, d[2]!, phi, k0, lo);
+    readView(t, vt.look.horizon, d[2]!, phi, k0 + 1, hi);
     return (lo[c]! * (1 - f) + hi[c]! * f) * dist * vt.rate;
   };
   for (let c = 0; c < 3; c++) {
@@ -598,7 +644,7 @@ const METER_WHITE = 0.76;
  * level ground (0.18) under a 45° sun mapped to `day` (`dayCard`). Without the star's illuminance (`lux`, per unit sunlight) the
  * key stays at day. `skyAt` is the night sky's own light along a look, before the air, per unit sunlight. Capped at a camera's range (camera.ts AUTO_RANGE).
  */
-export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly number[], z0: number, looks: readonly ViewSample[], lux = 0, lampAt?: (l: ViewSample) => number, starSky = 0, pools: readonly { L: number; share: number }[] = [], glowAt?: (l: ViewSample) => number, skyAt?: (d: readonly number[]) => number, cloudAt?: (d: readonly number[]) => { hides: number; L: number }, groundGlow = 0, shadeAt?: { sun(l: ViewSample): number; sky(clear: number, z: number): number }): number {
+export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly number[], z0: number, looks: readonly ViewSample[], lux = 0, lampAt?: (l: ViewSample) => number, starSky = 0, pools: readonly { L: number; share: number }[] = [], glowAt?: (l: ViewSample) => number, skyAt?: (d: readonly number[]) => number, cloudAt?: (d: readonly number[]) => { hides: number; L: number }, groundGlow = 0, shadeAt?: { sun(l: ViewSample): number; sky(clear: number, z: number): number }, eclipse?: EclipseLight | null): number {
   const T = [0, 0, 0];
   const E = [0, 0, 0];
   const S = [0, 0, 0];
@@ -610,7 +656,8 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
     let L: number;
     if (!l.hit) {
       skyRadiance(ga, z0, l.d, sun, S, 12);
-      L = S[1]!;
+      // What an eclipse leaves of it there (ground-worlds.ts), as it is drawn.
+      L = S[1]! * (eclipse ? skyLeftAlong(eclipse, l.d, 1) : 1);
       // The night sky behind the air (`skyAt`: the band, the nebulae and the stars' mean, as drawn). Without it a look up
       // on a moonless night met nothing at all, and Auto opened until the sky it had not counted was white (22 Dec 2026).
       if (skyAt && l.d[2]! > 0) {
@@ -629,6 +676,7 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
       const mu = h.n[0]! * toEye[0]! + h.n[1]! * toEye[1]! + h.n[2]! * toEye[2]!;
       const ratio = h.kind !== undefined && h.kind >= 0 && h.kind < STRUCTURES.length && cosI > 0 ? sunRatio(h.kind, cosI, Math.max(1e-3, mu), sun[0]! * toEye[0]! + sun[1]! * toEye[1]! + sun[2]! * toEye[2]!) : 1;
       // Under a cloud deck, the shade that lies on it (ground-weather.ts `deckMeter`).
+      if (eclipse) ((E[1] = E[1]! * eclipse.ground[1]), (T[1] = T[1]! * eclipse.light[1]));
       const skyLight = shadeAt ? shadeAt.sky(E[1]! + starSky, h.z_m) : E[1]! + starSky;
       const sunHere = T[1]! * (shadeAt ? shadeAt.sun(l) : 1);
       // Under a roof, as the picture lights it: the sky, and the sunlit ground outside thrown on by the rock, by its share.
@@ -639,9 +687,10 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
         const dn = l.d[0]! * h.n[0]! + l.d[1]! * h.n[1]! + l.d[2]! * h.n[2]!;
         const r = [l.d[0]! - 2 * dn * h.n[0]!, l.d[1]! - 2 * dn * h.n[1]!, Math.max(0.02, l.d[2]! - 2 * dn * h.n[2]!)];
         skyRadiance(ga, Math.max(0, h.z_m), r, sun, S, 8);
-        mirror = (0.02 + 0.98 * (1 - Math.min(1, Math.abs(dn))) ** 5) * S[1]!;
+        mirror = (0.02 + 0.98 * (1 - Math.min(1, Math.abs(dn))) ** 5) * S[1]! * (eclipse ? skyLeftAlong(eclipse, r, 1) : 1);
       }
       scatterAlong(ga, z0, l.d, sun, h.dist_m, S, 8, tr);
+      if (eclipse) S[1] = S[1]! * eclipse.ground[1];
       // A lamp's light on the ground here (one light system), in the same units, reflected as the sun's is.
       const lamp = lampAt ? (h.albedo * lampAt(l)) / Math.PI : 0;
       L = (lit + mirror * wet + lamp + groundGlow * (1 - wet)) * tr[1]! + S[1]! * (h.share ?? 1);
@@ -809,6 +858,33 @@ const POINT_LEAST = 1e-5;
 export function discRadiance(r: number, drawn = r, beside = 0): number {
   const share = Math.max(POINT_LEAST, Math.min(1, beside), Math.min(1, DISC_MOST * Math.PI * Math.sin(r) ** 2));
   return Math.min(DISC_MOST, share / (Math.PI * Math.sin(Math.max(r, drawn)) ** 2));
+}
+
+/** A star's disc's light over its light here with nothing held back: what its corona is told against. */
+export const trueDisc = (r: number): number => 1 / (Math.PI * Math.sin(r) ** 2);
+
+/** The corona shows its shape where it is brighter than white no nearer the edge than this, in the star's radii. */
+export const CORONA_WHITE_AT = 1.2;
+/** The most the picture is held down for it: five stops, so the land and the sky round it are not lost. */
+const CORONA_HOLD = 1 / 32;
+
+/** The exposure held down for the corona of a hidden star in the picture (fudge register, EC3-sky-from-the-ground). `radiance`: the corona's at CORONA_WHITE_AT, after the air. */
+export function holdCorona(exposure: number, radiance: number): number {
+  return Math.min(exposure, Math.max(CORONA_HOLD * exposure, 1 / Math.max(1e-12, radiance)));
+}
+
+/** Half widths from which a world in the picture is something with a face to look at, and wholly so, radians: a sixth and half a degree. */
+const WORLD_COUNTS = [0.003, 0.009] as const;
+
+/**
+ * The exposure held down for a world wide enough to show a face, so that it is no white hole: as far as the day's own
+ * (`day`) where the star is up, for there is nothing darker to see by; at night two stops, as the night land needs the rest.
+ */
+export function holdWorld(exposure: number, radiance: number, r: number, day: number, sunlit: boolean): number {
+  const least = sunlit ? Math.min(exposure, day) : DISC_HOLD * exposure;
+  const most = Math.max(least, FACE_WHITE / Math.max(1e-9, radiance));
+  const u = Math.min(1, Math.max(0, (r - WORLD_COUNTS[0]) / (WORLD_COUNTS[1] - WORLD_COUNTS[0])));
+  return exposure <= most ? exposure : exposure * (most / exposure) ** (u * u * (3 - 2 * u));
 }
 
 /** A star's disc this wide (its angular radius, radians) begins to be something to look at, and at the second fills the eye: 2 and 9 degrees. */

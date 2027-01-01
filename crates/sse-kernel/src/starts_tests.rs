@@ -57,6 +57,63 @@ fn declared(packs: &[J]) -> BTreeSet<(String, String)> {
     out
 }
 
+/// TS2: Titan's open liquid and the share of it under sea, by the climate, with a hundredth of it in hollows.
+fn titans_sea() -> (Option<String>, f64) {
+    let mut all = sse_surface::scenario::fixtures().into_iter();
+    let titan = all.find(|f| f.body.label == "Titan").unwrap().body;
+    let s = sse_surface::scenario::settings();
+    let air = [("n2", 0.9435), ("ch4", 0.0565)];
+    let x = sse_climate::Extra {
+        gases: Some(air.map(|(g, v)| (g.to_string(), v)).into()),
+        ocean_fraction: Some(0.01),
+        ..Default::default()
+    };
+    let env = sse_surface::envelope(&s, &titan);
+    let (c, _) = sse_surface::climate::conditions(&s, &titan, &env, &x);
+    (c.liquid, c.ocean_fraction)
+}
+
+/// TS2: both blocks of the lakes' chain, and what starts it, are the user's to change, and the climate follows.
+#[test]
+fn a_change_to_the_lakes_chain_changes_a_worlds_sea() {
+    let sea = |packs: &[J]| {
+        let p = loaded(packs).physics.clone();
+        sse_physics::with(&p, p.constants(), titans_sea)
+    };
+    let methane = |share: f64| (Some("methane".to_string()), share);
+    assert_eq!(sea(&packs()), methane(0.01));
+    let edited = |id: &str, formula: &str, examples: J| {
+        let mut packs = packs();
+        let blocks = packs[0]["provides"]["formulas"].as_array_mut().unwrap();
+        let mut all = blocks
+            .iter_mut()
+            .flat_map(|f| f["atoms"].as_array_mut().unwrap());
+        let block = all.find(|a| a["id"] == id).unwrap();
+        block["equation"]["formula"] = json!(formula);
+        block["equation"]["examples"] = examples;
+        // The flow's own worked cases are the shipped blocks' figures.
+        flow_mut(&mut packs, "sse.base.landform-seas")["tests"] = json!([]);
+        sea(&packs)
+    };
+    // Lakes that stand half empty.
+    let half = json!([{"h": 0.5, "L": 1.0, "f": 0.25}]);
+    let half = edited("sse.surface.hollows_filled", "f = h * L / 2", half);
+    assert_eq!(half, methane(0.005));
+    // Air must press ten times as hard as the vapour to hold a lake down: Titan's presses nine times as hard.
+    let e = |p: f64, l: f64| json!({"T": 93.0, "T_low": 90.0, "T_crit": 190.0, "p_v": 1.0, "p": p, "L": l});
+    let hard = edited(
+        "sse.surface.lies_liquid",
+        "L = if T >= T_low and T < T_crit and 10 * p_v <= p then 1 else 0",
+        json!([e(9.0, 0.0), e(11.0, 1.0)]),
+    );
+    assert_eq!(hard, (None, 0.0));
+    // Only a world that is mostly hollows.
+    let mut most = packs();
+    flow_mut(&mut most, "sse.base.landform-seas")["starts"] = json!([{"at": "climate.asked",
+        "when": {"if": "range", "field": "surface.hollow_share", "above": 0.5}}]);
+    assert_eq!(sea(&most), (None, 0.0));
+}
+
 /// Run every caller of the kernel's own start points under `packs`.
 fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
     let mut k = loaded(packs);
@@ -80,6 +137,20 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
     assert_eq!(r["type"], "adopted", "{r}");
     let r = ask(&mut k, json!({"op": "resolved_system", "system": sys}));
     assert_eq!(r["type"], "system_resolved", "{r}");
+    // MP1: where the moon of a world on its side is.
+    let bodies = json!([
+        {"address": "u:st/sys:9/star:0", "facts": {"body.kind": "star", "body.mass": 2.0e30}},
+        {"address": "u:st/sys:9/body:1", "facts": {"body.kind": "planet", "body.mass": 9.0e25, "body.radius": 2.5e7,
+            "body.rotation_period": 62000.0, "body.obliquity": 1.7, "orbit.host": "u:st/sys:9/star:0",
+            "orbit.semi_major_axis": 3.0e12}},
+        {"address": "u:st/sys:9/body:1/body:1", "facts": {"body.mass": 1e20, "orbit.host": "u:st/sys:9/body:1",
+            "orbit.semi_major_axis": 4.0e8}},
+    ]);
+    let r = ask(
+        &mut k,
+        json!({"op": "orbits_at", "system": "u:st/sys:9", "at_s": [0], "bodies": bodies}),
+    );
+    assert!(r["bodies"].is_array(), "{r}");
     let r = ask(&mut k, json!({"op": "read_composition", "system": sys}));
     assert_eq!(r["type"], "composition_read", "{r}");
     let r = ask(
@@ -109,6 +180,17 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
         );
         assert_eq!(r["type"], "built_forms_are", "{r}");
     }
+    // MG16: the ground inside a ring, and up the sides of a spun sphere.
+    for form in [
+        json!({"type": "ringworld"}),
+        json!({"type": "dyson-sphere", "settings": {"gravity_g": 1.0}}),
+    ] {
+        let r = ask(
+            &mut k,
+            json!({"op": "built_ground", "system": sys, "try_at": &star, "try_form": form}),
+        );
+        assert!(r["ground"].is_object(), "{r}");
+    }
     // AM1: a galaxy's books of turning.
     let r = ask(&mut k, json!({"op": "galaxy_spin", "address": "home"}));
     assert_eq!(r["type"], "galaxy_spin_read", "{r}");
@@ -133,6 +215,8 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
         }))
         .unwrap();
         model.forward(&sys, lum, &causes).unwrap();
+        // TS2: the climate of a world with lakes and no ocean.
+        titans_sea();
         // ND2: the colour of a star whose air is known.
         let star = BTreeMap::from([
             ("body.mass", 1.2e30),
@@ -156,21 +240,25 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
 fn every_kernel_start_point_runs_the_flows_that_declare_it() {
     let packs = packs();
     let want = declared(&packs);
-    // Absolute: the twenty-one flows the kernel runs itself, by name.
+    // Absolute: the twenty-five flows the kernel runs itself, by name.
     let pair = |a: &str, b: &str| (a.to_string(), format!("sse.{b}"));
     assert_eq!(
         want,
         BTreeSet::from([
             pair("built.worked", "base.built-cable"),
             pair("built.worked", "base.built-collector"),
+            pair("built.worked", "base.built-farm"),
             pair("built.worked", "base.built-globe"),
+            pair("built.worked", "base.built-ground"),
             pair("built.worked", "base.built-level"),
             pair("built.worked", "base.built-mirror"),
             pair("built.worked", "base.built-ring"),
             pair("built.worked", "base.built-shade"),
+            pair("built.worked", "base.built-strip"),
             pair("built.worked", "base.jet-engine"),
             pair("built.worked", "base.mirror-engine"),
             pair("built.worked", "base.star-push"),
+            pair("climate.asked", "base.landform-seas"),
             pair("galaxy.drawn", "base.galaxy-turning"),
             pair("light.asked", "base-light.body-emission"),
             pair("light.asked", "base-light.surface-colour"),
@@ -181,6 +269,7 @@ fn every_kernel_start_point_runs_the_flows_that_declare_it() {
             pair("world.placed", "base.planet-climate"),
             pair("world.placed", "base.star-main-sequence"),
             pair("world.resolved", "base.body-magnetism"),
+            pair("world.resolved", "base.moon-plane"),
             pair("world.resolved", "base.moon-tides"),
         ])
     );

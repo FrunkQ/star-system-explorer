@@ -16,6 +16,7 @@ use crate::insystem::plan_in_system;
 use crate::voyage::{Goal, Minimise, Options};
 use crate::{NavSettings, NavSystem, Ship};
 use serde::{Deserialize, Serialize};
+use sse_core::order::Order as _;
 
 const DAY_S: f64 = sse_core::sheet::DAY;
 
@@ -355,7 +356,7 @@ pub fn can_fly(
         out.push(v);
     }
     // Worst first: the earliest stop that fails decides; within a stop, not reaching it before not landing.
-    fails.sort_by_key(|f| {
+    fails.order_by_key(|f| {
         (
             f.stop,
             match f.what.as_str() {

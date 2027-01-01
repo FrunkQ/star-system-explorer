@@ -2,6 +2,7 @@
 
 use crate::protocol::args;
 use crate::*;
+use sse_core::order::Order as _;
 
 /// Facts said as the fact table describes them, with its units.
 pub(crate) struct FactWords(pub std::sync::Arc<sse_record::facts::FactTable>);
@@ -421,7 +422,7 @@ impl Kernel {
         let want: Option<std::collections::BTreeSet<&str>> =
             ids.as_ref().map(|v| v.iter().map(String::as_str).collect());
         let mut decls: Vec<&sse_flow::AtomDecl> = self.atoms.decls().collect();
-        decls.sort_by(|a, b| a.id.cmp(&b.id));
+        decls.order_by(|a, b| a.id.cmp(&b.id));
         for d in decls {
             if want.as_ref().is_some_and(|w| !w.contains(d.id.as_str())) {
                 continue;
@@ -951,11 +952,325 @@ impl Kernel {
         let stack_tags = self.observe.tags.clone();
         let u = self.universe()?;
         let set = campaign_tags(u, &stack_tags)?;
-        Ok(Response::CampaignTagsListed {
-            pack: serde_json::json!({
-                "id": "campaign",
-                "tags": set.block_of("campaign"),
-            }),
+        let mut pack = serde_json::json!({
+            "id": "campaign",
+            "tags": set.block_of("campaign"),
+        });
+        // TG16: packs' tags the campaign dressed, by id, as they now look.
+        let worn: BTreeMap<&String, tags::Look> = set
+            .tags
+            .iter()
+            .filter(|(_, (p, _))| p != "campaign")
+            .map(|(id, _)| (id, set.look_of(id)))
+            .filter(|(id, l)| *l != stack_tags.look_of(id))
+            .collect();
+        if !worn.is_empty() {
+            pack["worn"] = serde_json::to_value(worn).expect("plain data");
+        }
+        Ok(Response::CampaignTagsListed { pack })
+    }
+
+    /// `tags_in` (TG10): the tags on everything in a scope, each with what put
+    /// it there and who knows it, beside every declaration in force.
+    pub(crate) fn tags_in(
+        &mut self,
+        args::TagsIn { scope }: args::TagsIn,
+    ) -> Result<Response, Response> {
+        let stack_tags = self.observe.tags.clone();
+        let plain: sse_observe::Disclosure =
+            serde_json::from_value(serde_json::json!({})).expect("every part has a default");
+        let disclosure = self
+            .observe
+            .setup
+            .as_ref()
+            .map_or(&plain, |s| &s.disclosure);
+        let u = self
+            .universe
+            .as_ref()
+            .ok_or_else(|| err("no_universe", "open a universe first"))?;
+        let scope = match scope {
+            Some(s) => in_universe(&u.root, &s)?,
+            None => u.root.clone(),
+        };
+        let set = campaign_tags(u, &stack_tags)?;
+        // Labels are read as the last word on each thing, as who knows it is.
+        let at = UniverseTime::seconds(i64::MAX);
+        let mut state = u.chronicle.state_at(at);
+        withdraw::drop_withdrawn(&mut state.facts);
+        let kept = u.record.state_at(at).facts;
+        let mut things = serde_json::Map::new();
+        for (a, f) in state.facts.iter().filter(|(a, _)| scope.contains(a)) {
+            let authored = sse_sift::authored_tags(f);
+            let mut facts = f.clone();
+            facts.extend(kept.get(a).cloned().unwrap_or_default());
+            let subject = sse_sift::Subject {
+                address: Some(a.clone()),
+                facts,
+                parent: a
+                    .parent()
+                    .and_then(|p| state.facts.get(&p).cloned())
+                    .unwrap_or_default(),
+                now_s: i64::MAX,
+                ..Default::default()
+            };
+            let excepted: Vec<(&str, &str, bool)> = f
+                .iter()
+                .filter_map(|(k, v)| {
+                    let (who, tag) = k.strip_prefix("observe.except.")?.split_once(".tag.")?;
+                    let Value::Text(l) = v else { return None };
+                    let told = sse_observe::Landmark::parse(l)? == sse_observe::Landmark::Known;
+                    (!who.contains('.')).then_some((who, tag, told))
+                })
+                .collect();
+            let on: Vec<serde_json::Value> = self
+                .observe
+                .rules
+                .apply_authored(&subject, &BTreeMap::new(), &authored, Some(&u.seed))
+                .into_values()
+                .map(|t| {
+                    let own =
+                        match f.get(&format!("{}{}", sse_observe::scene::TAG_TIER_PREFIX, t.tag)) {
+                            Some(Value::Text(x)) if disclosure.ladder.rank(x).is_some() => Some(x),
+                            _ => None,
+                        };
+                    let mut j = serde_json::json!({
+                        "tag": t.tag,
+                        "by": if t.rule == sse_sift::rules::AUTHORED { "gm" } else { "rule" },
+                        "tier": own.map_or(disclosure.tag_tier(&t.tag), |x| x.as_str()),
+                    });
+                    if own.is_some() {
+                        j["set_tier"] = true.into();
+                    }
+                    // Who was told of it, or kept from it, apart from the rest.
+                    let to: serde_json::Map<String, serde_json::Value> = excepted
+                        .iter()
+                        .filter(|(_, tag, _)| *tag == t.tag)
+                        .map(|(who, _, told)| (who.to_string(), (*told).into()))
+                        .collect();
+                    if !to.is_empty() {
+                        j["told"] = to.into();
+                    }
+                    if t.rule != sse_sift::rules::AUTHORED {
+                        j["rule"] = t.rule.into();
+                        j["why"] = serde_json::to_value(&t.evidence).expect("plain data");
+                    }
+                    j
+                })
+                .collect();
+            // A tag taken off a thing no rule would put it on is simply not there.
+            let ruled = self.observe.rules.apply_authored(
+                &subject,
+                &BTreeMap::new(),
+                &BTreeMap::new(),
+                Some(&u.seed),
+            );
+            let held: Vec<&String> = authored
+                .iter()
+                .filter(|(t, on)| !**on && ruled.contains_key(*t))
+                .map(|(t, _)| t)
+                .collect();
+            if on.is_empty() && held.is_empty() {
+                continue;
+            }
+            let mut j = serde_json::json!({ "on": on });
+            if !held.is_empty() {
+                j["held"] = serde_json::json!(held);
+            }
+            if let Some(n) = crate::names::typed_common(f) {
+                j["name"] = n.into();
+            }
+            things.insert(a.to_string(), j);
+        }
+        let with_pack = |pack: &str, v: serde_json::Value| {
+            let mut v = v;
+            v["pack"] = pack.into();
+            v
+        };
+        let plain = |x: Result<serde_json::Value, serde_json::Error>| x.expect("plain data");
+        let tags: Vec<serde_json::Value> = set
+            .tags
+            .values()
+            .map(|(p, t)| {
+                let mut j = with_pack(p, plain(serde_json::to_value(t)));
+                // Its group even where only its name says so.
+                match set.group_of(&t.id) {
+                    Some(g) => j["group"] = g.id.clone().into(),
+                    None => {
+                        j.as_object_mut().expect("an object").remove("group");
+                    }
+                }
+                j
+            })
+            .collect();
+        let groups: Vec<serde_json::Value> = set
+            .groups
+            .values()
+            .map(|(p, g)| with_pack(p, plain(serde_json::to_value(g))))
+            .collect();
+        let tiers: Vec<&String> = disclosure.ladder.rungs.iter().map(|(t, _)| t).collect();
+        Ok(Response::TagsRead {
+            tags: serde_json::json!({"things": things, "tags": tags, "groups": groups, "tiers": tiers}),
+        })
+    }
+
+    /// `edit_tag` (TG10): the campaign's own tag named, coloured, grouped or
+    /// taken off the list.
+    pub(crate) fn edit_tag(
+        &mut self,
+        args::EditTag {
+            id,
+            label,
+            about,
+            colour,
+            carries,
+            group,
+            group_label,
+            gone,
+        }: args::EditTag,
+    ) -> Result<Response, Response> {
+        const LETTERS: usize = 64;
+        let stack_tags = self.observe.tags.clone();
+        let u = self.universe()?;
+        let set = campaign_tags(u, &stack_tags)?;
+        let bad = |m: String| err("bad_tag", m);
+        let words = |what: &str, s: String, most: usize| -> Result<String, Response> {
+            let s = s.trim().to_string();
+            if s.is_empty() || s.chars().count() > most || s.chars().any(char::is_control) {
+                return Err(bad(format!("a tag's {what} is 1 to {most} letters")));
+            }
+            Ok(s)
+        };
+        if id.is_empty() || id.len() > 2 * LETTERS || id.contains(char::is_whitespace) {
+            return Err(bad(format!("tag {id:?} needs a name with no spaces")));
+        }
+        let mut d = match set.tags.get(&id) {
+            // A pack's words are the pack's; what its tag wears is the GM's.
+            Some((p, t))
+                if p != "campaign"
+                    && label.is_none()
+                    && about.is_none()
+                    && group.is_none()
+                    && gone.is_none() =>
+            {
+                let mut t = t.clone();
+                let f = look_field(u, tags::LOOK_TAG, &id, colour, carries)?;
+                let (_, text) = f.first_key_value().expect("one field");
+                if let Value::Text(x) = text {
+                    let l: tags::Look = sse_core::json::from_text(x).expect("just written");
+                    t.wear(l.over(&stack_tags.tags[&id].1.look()));
+                }
+                keep_campaign_tag(u, f)?;
+                return Ok(Response::TagEdited {
+                    tag: serde_json::to_value(&t).expect("plain data"),
+                    state_hash: latest_hash(&u.chronicle),
+                });
+            }
+            Some((p, _)) if p != "campaign" => {
+                return Err(bad(format!("tag {id} belongs to the pack {p}")))
+            }
+            Some((_, t)) => t.clone(),
+            None => tags::TagDecl {
+                id: id.clone(),
+                label: id.clone(),
+                about: None,
+                why: None,
+                group: None,
+                source: tags::Source::Authored,
+                tier: None,
+                colour: None,
+                carries: BTreeMap::new(),
+                gone: false,
+            },
+        };
+        if let Some(l) = label {
+            d.label = words("label", l, LETTERS)?;
+        }
+        if let Some(a) = about {
+            d.about = (!a.trim().is_empty())
+                .then(|| words("description", a, 400))
+                .transpose()?;
+        }
+        let mut look = d.look();
+        look.change(colour, carries).map_err(bad)?;
+        d.wear(look);
+        let mut f = BTreeMap::new();
+        if let Some(g) = group {
+            if g.is_empty() {
+                d.group = None;
+            } else {
+                if !set.groups.contains_key(&g) {
+                    let l = group_label
+                        .ok_or_else(|| bad(format!("no tag group {g}: give it a label")))?;
+                    if g.len() > 2 * LETTERS || g.contains(char::is_whitespace) || g.contains('.') {
+                        return Err(bad(format!(
+                            "tag group {g:?} needs a name with no spaces or dots"
+                        )));
+                    }
+                    let new = tags::TagGroup {
+                        id: g.clone(),
+                        label: words("group", l, LETTERS)?,
+                        about: None,
+                        colour: None,
+                        carries: BTreeMap::new(),
+                        applies_to: vec![],
+                        exclusive: false,
+                    };
+                    f.insert(
+                        format!("{}{g}", tags::CAMPAIGN_GROUP),
+                        Value::Text(serde_json::to_string(&new).expect("plain data")),
+                    );
+                }
+                d.group = Some(g);
+            }
+        }
+        if let Some(g) = gone {
+            d.gone = g;
+        }
+        let mut errs = vec![];
+        let mut one = tags::TagSet::default();
+        one.add(
+            "campaign",
+            tags::TagBlock {
+                groups: vec![],
+                tags: vec![d.clone()],
+            },
+            &mut errs,
+        );
+        if let Some(e) = errs.first() {
+            return Err(bad(e.clone()));
+        }
+        f.insert(
+            format!("{}{id}", tags::CAMPAIGN_FIELD),
+            Value::Text(serde_json::to_string(&d).expect("plain data")),
+        );
+        keep_campaign_tag(u, f)?;
+        Ok(Response::TagEdited {
+            tag: serde_json::to_value(&d).expect("plain data"),
+            state_hash: latest_hash(&u.chronicle),
+        })
+    }
+
+    /// `edit_tag_group` (TG16): what every tag of a group carries unless it
+    /// has its own.
+    pub(crate) fn edit_tag_group(
+        &mut self,
+        args::EditTagGroup {
+            id,
+            colour,
+            carries,
+        }: args::EditTagGroup,
+    ) -> Result<Response, Response> {
+        let stack_tags = self.observe.tags.clone();
+        let u = self.universe()?;
+        if !campaign_tags(u, &stack_tags)?.groups.contains_key(&id) {
+            return Err(err("bad_tag", format!("no tag group {id}")));
+        }
+        let f = look_field(u, tags::LOOK_GROUP, &id, colour, carries)?;
+        keep_campaign_tag(u, f)?;
+        let set = campaign_tags(u, &stack_tags)?;
+        Ok(Response::TagGroupEdited {
+            group: serde_json::to_value(&set.groups[&id].1).expect("plain data"),
+            state_hash: latest_hash(&u.chronicle),
         })
     }
 
@@ -1026,4 +1341,25 @@ impl Kernel {
             cannot_follow: cannot,
         })
     }
+}
+
+/// What the GM gave one group or pack's tag to carry, with a change made.
+fn look_field(
+    u: &crate::Universe,
+    of: &str,
+    id: &str,
+    colour: Option<String>,
+    carries: Option<BTreeMap<String, String>>,
+) -> Result<BTreeMap<String, Value>, Response> {
+    let field = format!("{of}{id}");
+    let rec = u.record.state_at(UniverseTime::seconds(i64::MAX));
+    let mut l: tags::Look = match rec.get(&u.root, &field) {
+        Some(Value::Text(t)) => {
+            sse_core::json::from_text(t).map_err(|e| err("bad_record", format!("{field}: {e}")))?
+        }
+        _ => tags::Look::default(),
+    };
+    l.change(colour, carries).map_err(|m| err("bad_tag", m))?;
+    let text = Value::Text(serde_json::to_string(&l).expect("plain data"));
+    Ok(BTreeMap::from([(field, text)]))
 }

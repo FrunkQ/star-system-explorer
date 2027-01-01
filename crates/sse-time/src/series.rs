@@ -90,6 +90,8 @@ enum Form {
         p: Vec<f64>,
         q: Vec<f64>,
     },
+    /// An ellipse that turns and sways (`moons.rs`).
+    Ellipse(Box<crate::moons::Moon>),
 }
 
 /// One measured motion, read from its table.
@@ -103,6 +105,9 @@ pub struct Series {
     /// True when it gives the barycentre of the body and its moons (the
     /// Earth-Moon barycentre), false for the body's own centre.
     pub gives_group: bool,
+    /// True when `centre` stands for the barycentre of it and everything
+    /// closer in, not its own centre (Pluto's small moons).
+    pub round_inside: bool,
     /// The source's id in the table's `sources`.
     pub src: String,
     pub from_jd: f64,
@@ -169,6 +174,7 @@ impl Series {
             body: d.body,
             centre: d.centre,
             gives_group: d.gives == "group",
+            round_inside: false,
             src: d.src,
             from_jd: d.span.from_jd,
             to_jd: d.span.to_jd,
@@ -179,6 +185,32 @@ impl Series {
             unit_days: d.time.unit_days,
             vars: d.vars,
         })
+    }
+
+    /// A measured moon as a model like any other.
+    pub fn from_moon(x: crate::moons::Moon) -> Series {
+        Series {
+            id: x.id.clone(),
+            body: x.body.clone(),
+            centre: x.centre.clone(),
+            gives_group: false,
+            round_inside: x.about == "inside",
+            src: x.src.clone(),
+            from_jd: x.span.from_jd,
+            to_jd: x.span.to_jd,
+            form: Form::Ellipse(Box::new(x)),
+            cos: false,
+            unit_m: 1.0,
+            epoch_jd: J2000_JD,
+            unit_days: 1.0,
+            vars: vec![],
+        }
+    }
+
+    /// Whether it still gives a plausible orbit past its span (an ellipse
+    /// does; a sum of waves fitted over a span does not).
+    pub fn runs_on(&self) -> bool {
+        matches!(self.form, Form::Ellipse(_))
     }
 
     /// Whether `jd` (TDB) is inside the span the series holds over.
@@ -211,6 +243,7 @@ impl Series {
     pub fn position_m(&self, jd: f64) -> [f64; 3] {
         let t = (jd - self.epoch_jd) / self.unit_days;
         match &self.form {
+            Form::Ellipse(x) => x.position_m(t),
             Form::Xyz => [
                 self.sum(0, t) * self.unit_m,
                 self.sum(1, t) * self.unit_m,
@@ -254,7 +287,10 @@ impl Series {
 
     /// How many terms the table holds.
     pub fn terms(&self) -> usize {
-        self.vars.iter().flatten().map(|t| t.len()).sum()
+        match &self.form {
+            Form::Ellipse(x) => x.waves.len() + x.stretch.len() + x.tilt.len(),
+            _ => self.vars.iter().flatten().map(|t| t.len()).sum(),
+        }
     }
 }
 
@@ -275,6 +311,9 @@ pub const BUILT_IN: [&str; 9] = [
     "packs/base-sol/motion/elpmpp02.moon.json",
 ];
 
+/// The built-in table of measured moons (`sse.moons/1`, `moons.rs`).
+pub const MOONS: &str = "packs/base-sol/motion/moons.json";
+
 /// Every built-in motion model, by id, read once and kept.
 pub fn models() -> &'static std::collections::BTreeMap<String, Series> {
     static CELL: std::sync::OnceLock<std::collections::BTreeMap<String, Series>> =
@@ -283,6 +322,12 @@ pub fn models() -> &'static std::collections::BTreeMap<String, Series> {
         BUILT_IN
             .iter()
             .map(|p| Series::from_json(sse_builtin::text(p)).expect("built-in motion table"))
+            .chain(
+                crate::moons::from_json(sse_builtin::text(MOONS))
+                    .expect("built-in moon table")
+                    .into_iter()
+                    .map(Series::from_moon),
+            )
             .map(|s| (s.id.clone(), s))
             .collect()
     })

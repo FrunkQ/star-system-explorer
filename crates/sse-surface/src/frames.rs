@@ -29,6 +29,7 @@ use crate::wear::{base_heights, WaterHistory};
 use crate::{envelope, Body, Climate, SurfaceSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::Seed;
+use sse_core::order::Order as _;
 use sse_core::sphere;
 use sse_physics::Law;
 
@@ -505,7 +506,7 @@ pub fn surface_frames(
         }
     }
     let mut craters: Vec<&crate::impacts::Crater> = feat.craters.iter().collect();
-    craters.sort_by(|a, b| b.d_km.total_cmp(&a.d_km).then(a.id.cmp(&b.id)));
+    craters.order_by(|a, b| b.d_km.total_cmp(&a.d_km).then(a.id.cmp(&b.id)));
     for c in craters.into_iter().take(IMPACT_EVENTS) {
         events.push(FrameEvent {
             t_myr: c.formed_myr,
@@ -522,7 +523,7 @@ pub fn surface_frames(
             why: vec![],
         });
     }
-    events.sort_by(|a, b| {
+    events.order_by(|a, b| {
         a.t_myr
             .total_cmp(&b.t_myr)
             .then(a.kind.cmp(&b.kind))

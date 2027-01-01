@@ -210,4 +210,52 @@ export interface BaseDesignRules {
   float?: { fills: { id: string; name: string }[] };
   /** What its people can win, by id: what one of them wins in a day, and whether it is dug. */
   stores?: { wares?: { id: string; name: string; kg_day: number; dug?: { kg_each: number } }[] };
+  /** The vehicles it keeps (GV5). */
+  fleet?: BaseFleetRules;
+}
+
+/** Where a base parks a vehicle: by a door, in a garage or beside its gate, by a landing pad, by its fuel, its pit or its works, out on the ground, or on the liquid beside it (base-shore.ts). */
+export type FleetPlace = "door" | "garage" | "gate" | "pad" | "fuel" | "pit" | "works" | "out" | "dock";
+/** A job a base has vehicles for (base-ships `base_design.fleet`): one for every so many people once there are `from`, up to `most`. */
+export interface FleetJob {
+  id: string;
+  name: string;
+  people_each: number;
+  from: number;
+  most: number;
+  by: FleetPlace;
+  /** The places its work is, the likeliest first, where that is more than `by`: each vehicle takes one nobody else stands at. */
+  at?: FleetPlace[];
+  /** None at all where the base has nothing of that kind to park by. */
+  only_there?: boolean;
+  /** Only for these purposes. */
+  for?: string[];
+  /** So many times as many of them, by purpose. */
+  more?: Record<string, number>;
+}
+export interface BaseFleetRules {
+  /** The looks vehicles come in, and how readily a base in each style of rooms has them. */
+  looks: { id: string; styles: Record<string, number> }[];
+  jobs: FleetJob[];
+  /** How many it has in all: one, and one more for every so many people, on land and afloat. */
+  after_first?: { land: number; afloat: number };
+}
+/** A vehicle a pack offers to bases (`provides.other.base_vehicles`), by its design. */
+export interface BaseVehicle {
+  id: string;
+  /** The jobs it can do, by id. */
+  jobs: string[];
+  /** The look it is built in, or "any" for one made for a kind of ground and not a style. */
+  look: string;
+  /** Words of a spot that call for it, and those without which it is no use there. */
+  suits?: string[];
+  needs?: string[];
+  /** The ground it takes, length by width, m. */
+  size_m: [number, number];
+}
+/** Every vehicle the packs offer to bases, a later pack's winning. */
+export function baseVehicles(packs: readonly unknown[]): BaseVehicle[] {
+  const out = new Map<string, BaseVehicle>();
+  for (const p of packs) for (const v of (p as { provides?: { other?: { base_vehicles?: BaseVehicle[] } } }).provides?.other?.base_vehicles ?? []) if (typeof v?.id === "string" && Array.isArray(v.jobs) && Array.isArray(v.size_m)) out.set(v.id, v);
+  return [...out.values()];
 }

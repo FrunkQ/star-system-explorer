@@ -237,7 +237,35 @@ pub struct Record {
     /// Tags the import puts on things, for the campaign's own declarations:
     /// id to label.
     pub tags_declared: BTreeMap<String, String>,
+    /// The colour V3 gave a tag of its own, by the tag's id: "#rrggbb".
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub tag_colours: BTreeMap<String, String>,
+    /// V3's tag categories that a tag here belongs to: id to what V3 called
+    /// it and its colour, the default of every tag in it.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub tag_groups: BTreeMap<String, TagGroup>,
     pub credits: Vec<Credit>,
+}
+
+/// A V3 tag category, as a tag group of the campaign's own.
+#[derive(Clone, Debug, PartialEq, Serialize, serde::Deserialize, Default)]
+pub struct TagGroup {
+    pub label: String,
+    pub colour: Option<String>,
+}
+
+/// A colour as V3 wrote it, as "#rrggbb"; `None` where it is not one.
+fn colour(v: Option<&Json>) -> Option<String> {
+    let c = v?.as_str()?.trim().to_ascii_lowercase();
+    let hex = c.strip_prefix('#')?;
+    if !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    match hex.len() {
+        3 => Some(hex.chars().fold("#".into(), |s, x| format!("{s}{x}{x}"))),
+        6 => Some(c),
+        _ => None,
+    }
 }
 
 /// The V3 campaign a starmap was: shown as the campaign's title and about
@@ -353,7 +381,7 @@ pub fn import_into(
     taken: &BTreeSet<String>,
 ) -> Result<Import, ImportError> {
     let root: Json =
-        serde_json::from_str(text).map_err(|e| ImportError(format!("not JSON: {e}")))?;
+        sse_core::json::value(text).map_err(|e| ImportError(format!("not JSON: {e}")))?;
     let obj = root
         .as_object()
         .ok_or_else(|| ImportError("a V3 save is a JSON object".into()))?;
@@ -418,6 +446,10 @@ struct Importer {
     categories: BTreeMap<String, String>,
     /// Tag labels the GM's categories give: key to label.
     tag_labels: BTreeMap<String, String>,
+    /// The colours they give, by tag id, and the categories themselves, by
+    /// group id: each goes with the first tag that is kept.
+    tag_colours: BTreeMap<String, String>,
+    tag_groups: BTreeMap<String, TagGroup>,
     /// V3 starmap system ids (and inner system ids) to their addresses.
     system_ids: BTreeMap<String, Address>,
     /// Traveller subsectors: id to sector name.
@@ -443,6 +475,8 @@ impl Importer {
             taken: BTreeSet::new(),
             categories: BTreeMap::new(),
             tag_labels: BTreeMap::new(),
+            tag_colours: BTreeMap::new(),
+            tag_groups: tags::shipped_categories(),
             system_ids: BTreeMap::new(),
             subsectors: BTreeMap::new(),
             node_ids: BTreeMap::new(),
@@ -531,7 +565,7 @@ impl Importer {
     /// The GM's tag categories (`coiCategories`): which namespaces they claim
     /// and with what provenance, and the label of each tag they list.
     fn categories(&mut self, v: &Json) {
-        let mut groups = 0;
+        let mut single = 0;
         for c in v
             .as_array()
             .into_iter()
@@ -541,7 +575,19 @@ impl Importer {
             let Some(id) = c.get("id").and_then(Json::as_str) else {
                 continue;
             };
-            groups += 1;
+            single += u32::from(c.get("single").and_then(Json::as_bool) == Some(true));
+            let group = tags::tag_id(id);
+            if !group.is_empty() && !group.contains(['.', ' ']) {
+                let label = ["longName", "label", "shortName"]
+                    .iter()
+                    .find_map(|k| c.get(*k).and_then(Json::as_str))
+                    .filter(|l| !l.trim().is_empty());
+                let g = TagGroup {
+                    label: label.unwrap_or(id).trim().to_owned(),
+                    colour: colour(c.get("color")),
+                };
+                self.tag_groups.insert(group, g);
+            }
             if let Some(p) = c.get("provenance").and_then(Json::as_str) {
                 self.categories.insert(id.to_owned(), p.to_owned());
             }
@@ -552,11 +598,16 @@ impl Importer {
                 ) {
                     self.tag_labels.insert(k.to_owned(), l.to_owned());
                 }
+                if let (Some(k), Some(c)) =
+                    (t.get("key").and_then(Json::as_str), colour(t.get("color")))
+                {
+                    self.tag_colours.insert(tags::tag_id(k), c);
+                }
             }
         }
-        // Labels go with each tag the import declares; a category's colour and
-        // single-choice rule have no campaign home yet.
-        self.not_carried("tag categories (group colour and single choice)", groups);
+        // Labels and colours go with each tag the import declares, and its
+        // category with them; its single-choice rule has no campaign home yet.
+        self.not_carried("tag categories' single choice", single);
     }
 
     fn starmap(&mut self, o: &Map<String, Json>) -> Result<(), ImportError> {
@@ -1512,6 +1563,15 @@ impl Importer {
                         Evidence::Authored,
                     );
                     self.record.tags_declared.entry(id.clone()).or_insert(label);
+                    if let Some(c) = self.tag_colours.get(&id) {
+                        self.record.tag_colours.insert(id.clone(), c.clone());
+                    }
+                    if let Some((g, x)) = id
+                        .split_once('.')
+                        .and_then(|(g, _)| self.tag_groups.get_key_value(g))
+                    {
+                        self.record.tag_groups.insert(g.clone(), x.clone());
+                    }
                     if hidden && !object_hidden {
                         self.record
                             .hidden_fields

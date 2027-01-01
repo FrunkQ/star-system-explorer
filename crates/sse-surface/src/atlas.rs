@@ -21,9 +21,12 @@ use crate::{SurfaceEnvelope, SurfaceSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::sphere::{angle, cap_cos, from_lat_lon, lat_lon, slope_deg, unit};
 use sse_core::{Address, ContentHash};
 
+#[path = "pools.rs"]
+pub(crate) mod pools;
 #[path = "rivers.rs"]
 pub mod rivers;
 #[path = "stamps.rs"]
@@ -250,6 +253,8 @@ pub struct Atlas {
     plates: Option<PlateSurface>,
     impacts: Option<Box<ImpactLayer>>,
     regime_layer: Option<Box<crate::regimes::RegimeSurface>>,
+    /// TS1: the regime's seas and lakes, each at its level (`pools.rs`).
+    pools: Vec<pools::Pool>,
     layers: Option<Box<crate::cover::Layers>>,
     weathering: Option<crate::weathering::Weathering>,
     /// IG1: the bare ground is ice (the world keeps open ice).
@@ -642,10 +647,20 @@ impl PlateSurface {
         let corners = match last.0 {
             Some((sq, corners)) if sq == square => corners,
             _ => {
+                // L7n: past the face's edge, the cell just over it in the same row, which is the one the face
+                // across reads there too, so both draw the same ground where they meet. Three faces meet at a
+                // corner of the cube, where no fourth cell is: all three take the same one of theirs again.
+                let over = 1.0 + 1e-6;
                 let cell = |i: f64, j: f64| {
-                    let uu = -1.0 + 2.0 * (i + 0.5) / n;
-                    let vv = -1.0 + 2.0 * (j + 0.5) / n;
-                    self.grid.cell_at(direction(f, uu, vv))
+                    let uu = (-1.0 + 2.0 * (i + 0.5) / n).clamp(-over, over);
+                    let vv = (-1.0 + 2.0 * (j + 0.5) / n).clamp(-over, over);
+                    let at = |u: f64, v: f64| self.grid.cell_at(direction(f, u, v));
+                    if uu.abs() > 1.0 && vv.abs() > 1.0 {
+                        let inside = 1.0 / over;
+                        let (iu, iv) = (uu * inside * inside, vv * inside * inside);
+                        return at(iu, iv).min(at(uu, iv)).min(at(iu, vv));
+                    }
+                    at(uu, vv)
                 };
                 let corners = [
                     cell(i0, j0),
@@ -989,6 +1004,7 @@ impl Atlas {
             plates: None,
             impacts: None,
             regime_layer: None,
+            pools: vec![],
             layers: None,
             weathering: None,
             ice_ground: false,
@@ -1562,6 +1578,7 @@ impl Atlas {
         if let Some(deck) = &rs.clouds {
             self.model = self.model.with_jets(deck.jets);
         }
+        self.pools = pools::pools(&self, &rs.landforms);
         self.regime_layer = Some(Box::new(rs));
         self
     }
@@ -1679,9 +1696,28 @@ impl Atlas {
                 h.text(&format!("{v:?}"));
                 bytes += v.bytes();
             }
-            bytes += p.heights.len() * 17 + p.flow.as_ref().map_or(0, |f| f.len() * 11);
+            // Height, age and two flags a cell, its direction and neighbours
+            // on the grid (MEM1: these last were left out), and what the wear
+            // left: its flow, net and lakes.
+            bytes += p.heights.len() * (18 + size_of::<[f64; 3]>() + size_of::<[usize; 4]>())
+                + p.flow.as_ref().map_or(0, |f| size_of_val(&f[..]))
+                + p.net.as_ref().map_or(0, |_| p.heights.len() * 18)
+                + p.lakes.as_ref().map_or(0, |l| l.own.len() * 26);
         }
         (bytes, h.finish())
+    }
+
+    /// Let go of what tile builds have left here for the next ones: the
+    /// tiles' grounds, craters and stamps. Each is a pure function of the
+    /// atlas, so a later tile works its own out again to the same bits.
+    pub fn drop_own_working(&self) {
+        fn empty<T: Default>(m: &std::sync::Mutex<T>) {
+            *m.lock().unwrap_or_else(|e| e.into_inner()) = T::default();
+        }
+        empty(&self.stamp_cache);
+        empty(&self.feature_cache);
+        empty(&self.cell_cache);
+        empty(&self.ground_cache);
     }
 
     pub fn layers(&self) -> Option<&crate::cover::Layers> {
@@ -1760,7 +1796,7 @@ impl Atlas {
         let mut carried: f64 = 0.0;
         for l in self.all_landforms() {
             let k = crate::regimes::landform_curvature(&l.kind);
-            if k == 0.0 {
+            if k == 0.0 || pools::liquid_of(l).is_some() {
                 continue;
             }
             if l.width_km >= min_c && l.width_km < min_p {
@@ -1799,7 +1835,7 @@ impl Atlas {
                 let x = m::PI * sp_p / bw.max(1.0);
                 amp * (0.25 * x * x).min(1.0)
             });
-        2.0 * (added + carried) + clouds
+        2.0 * (added + carried) + clouds + pools::tolerance_m(&self.pools, sp_p)
     }
 
     pub fn features(&self) -> Option<&crate::impacts::Features> {
@@ -2160,6 +2196,27 @@ impl Atlas {
         (h, p)
     }
 
+    /// L7n: whether the sea lies over a place whose finished ground stands at `h`. `p` was read before the generated
+    /// detail, the craters and the landforms were added, and those lift a shallow sea's floor out of it and dip a low
+    /// shore under it, so the finished ground draws the coast. Ground that only a pit or a valley takes below the sea,
+    /// with land round it higher than the detail stands, keeps the sea out.
+    // plumbing: compares the finished ground with the sea's level; how high each stands is the layers'
+    pub(crate) fn under_sea(
+        &self,
+        p: &crate::sketch::Point,
+        d: [f64; 3],
+        h: f64,
+        octaves: u32,
+    ) -> bool {
+        match &self.plates {
+            Some(ps) if ps.oceans => {
+                let sea = self.sea_stands_m(d, octaves);
+                h < sea && p.height_m < sea + self.fine_relief_m()
+            }
+            _ => p.liquid,
+        }
+    }
+
     /// L7m: the level the sea stands at at a direction, m from the datum, or would stand at were the ground low enough:
     /// the datum on every generated world, and on a measured one but where its map says otherwise
     /// ([`crate::measured::Measured::water_m`]).
@@ -2167,6 +2224,16 @@ impl Atlas {
         self.measured().map_or(0.0, |mw| {
             mw.water_m(d, self.measured_level_to(mw, mw.top(), octaves))
         })
+    }
+
+    /// TS2: whether a place lies in one of the seas and lakes that are landforms.
+    pub(crate) fn in_pool(&self, d: [f64; 3]) -> bool {
+        pools::holds(&self.pools, d, self.radius_m / 1000.0)
+    }
+
+    /// Whether the world holds a sea at all, open or frozen over.
+    pub fn has_sea(&self) -> bool {
+        self.plates.as_ref().is_some_and(|ps| ps.oceans)
     }
 
     /// L7: a measured world's height read with `lt` as its finest level: the map at the level the octaves ask for,
@@ -2335,6 +2402,39 @@ impl Atlas {
             .chain(self.layers.iter().flat_map(|l| l.landforms.iter()))
     }
 
+    /// What fills a landform's own basin (a hydrocarbon regime's lakes and
+    /// seas), by the data sheet's plain name: the cover says which kind.
+    fn basin_holds(l: &crate::regimes::Landform) -> Option<&'static str> {
+        Self::liquid_in(l.cover.as_deref()?)
+    }
+
+    /// The liquid a cover is, by its name on the sheet.
+    fn liquid_in(cover: &str) -> Option<&'static str> {
+        match cover {
+            "hydrocarbon" => Some("methane"),
+            "water" => Some("water"),
+            _ => None,
+        }
+    }
+
+    /// WC1: the liquid of the lake or sea that is a landform over a place
+    /// whose ground stands at `h`, and the level it stands at.
+    pub fn basin_liquid(&self, d: [f64; 3], h: f64) -> Option<(&'static str, f64)> {
+        let (c, level) = pools::over(self.pools.iter(), d, self.radius_m / 1000.0, h)?;
+        Some((Self::liquid_in(COVERS.get(c as usize)?)?, level))
+    }
+
+    /// WC1: the liquid that lies on this world: its climate's sea, else what
+    /// its lake landforms hold.
+    pub fn open_liquid(&self) -> Option<String> {
+        let sea = self.layers().and_then(|l| l.climate.liquid.clone());
+        sea.or_else(|| {
+            self.all_landforms()
+                .find_map(Self::basin_holds)
+                .map(str::to_string)
+        })
+    }
+
     /// Regime landforms near a tile: those with relief at this level, and
     /// those that set cover or material (at every level).
     fn tile_landforms(&self, key: TileKey, tags: &mut Vec<String>) -> TileLandforms {
@@ -2364,6 +2464,7 @@ impl Atlas {
                 continue;
             }
             let relief = l.width_km >= min
+                && pools::liquid_of(l).is_none()
                 && self.fills_at(l.width_km.max(l.size_km), l.dir)
                 && crate::regimes::landform_curvature(&l.kind) > 0.0;
             if relief {
@@ -2375,6 +2476,19 @@ impl Atlas {
             if relief || l.cover.is_some() || l.material.is_some() {
                 tags.push(l.id.clone());
             }
+        }
+        out.pools = self
+            .pools
+            .iter()
+            .filter(|p| p.near(centre, half))
+            .copied()
+            .collect();
+        if !out.pools.is_empty() {
+            let laid = self.layers.iter().flat_map(|l| l.landforms.iter());
+            out.by_hand = laid
+                .filter(|l| out.relief.iter().any(|r| r.id == l.id))
+                .cloned()
+                .collect();
         }
         if let Some(c) = self.regime_layer.as_ref().and_then(|r| r.clouds.as_ref()) {
             for st in &c.storms {
@@ -2522,7 +2636,7 @@ impl Atlas {
                 }
             }
             tf.rays
-                .sort_by(|a, b| a.formed_myr.total_cmp(&b.formed_myr));
+                .order_by(|a, b| a.formed_myr.total_cmp(&b.formed_myr));
         }
         for sh in &f.shields {
             if 2.0 * sh.radius_km >= min
@@ -2723,6 +2837,7 @@ impl Atlas {
     /// the lava plains and the regions (S6, S7) that hold the place. One
     /// sample of [`Self::build`]; GU3b's landform rows read it at any place.
     // plumbing: packs a river's size into one byte of the tile; the ground itself is read from the layers
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn ground_base<'l>(
         &self,
         d: [f64; 3],
@@ -2730,6 +2845,7 @@ impl Atlas {
         liquid: bool,
         feats: &TileFeatures,
         regions: impl Iterator<Item = &'l crate::regimes::Landform>,
+        pools: impl Iterator<Item = &'l pools::Pool>,
         corners: &mut PlateCorners,
     ) -> GroundBase {
         let style = self.model.style.as_str();
@@ -2819,11 +2935,17 @@ impl Atlas {
                 if let Some(ci) = l
                     .cover
                     .as_deref()
+                    .filter(|_| pools::liquid_of(l).is_none())
                     .and_then(|x| COVERS.iter().position(|y| *y == x))
                 {
                     cov = ci as u8;
                 }
             }
+        }
+        // TS1: a pool lies where the ground is under its level, whatever its outline.
+        let pool = pools::over(pools, d, rk, h);
+        if let Some((c, _)) = pool {
+            cov = c;
         }
         // A real world's measured ice sheet (L7, Earth's ETOPO ice) covers its bedrock: the ground is the ice.
         if !liquid {
@@ -2853,6 +2975,7 @@ impl Atlas {
             flow,
             // A real world's own map says where its low ground is (above), and a landform can lie over a lake.
             lake_m: lake.filter(|_| cov == 1).map_or(0.0, |l| l - h),
+            pool_m: pool.filter(|p| cov == p.0).map(|p| p.1),
         }
     }
 
@@ -2913,6 +3036,13 @@ impl Atlas {
             .tags
             .extend(rows.iter().map(|r| format!("landform:{r}")));
         let region_blocks = land_reach(&lands.regions);
+        let pool_blocks = near_blocks(key, s, lands.pools.len(), |k| {
+            (lands.pools[k].dir, lands.pools[k].reach_cos)
+        });
+        let pools_at = |i: usize, j: usize| {
+            let near = pool_blocks.at(i, j).iter();
+            near.map(|&k| &lands.pools[k as usize])
+        };
         let deck = self.regime_layer.as_ref().and_then(|r| r.clouds.as_ref());
         let storms = deck.map_or(vec![], |c| c.storm_reach(rk));
         let tl = self.layers.as_ref().map(|ly| {
@@ -2948,6 +3078,7 @@ impl Atlas {
                     h += stamps[k as usize].height_at(d, self.radius_m);
                 }
                 h = self.carved_last(d, h, oct);
+                h = lands.settled(pools_at((i + 1) as usize, (j + 1) as usize), d, rk, h);
                 if let Some(c) = deck {
                     let (al, ch) = c.at_with(d, rk, &storms);
                     p.albedo = al;
@@ -2957,6 +3088,12 @@ impl Atlas {
                 hh[idx] = h;
                 dirs[idx] = d;
                 if i >= 0 && j >= 0 && i < s && j < s {
+                    let liquid = self.under_sea(&p, d, h, oct);
+                    if liquid != p.liquid {
+                        let [a_lo, a_hi] = self.model.def().albedo;
+                        p.albedo = if liquid { a_lo } else { a_hi };
+                        p.liquid = liquid;
+                    }
                     pts.push(p);
                 }
             }
@@ -3005,6 +3142,7 @@ impl Atlas {
                         .at(i + 1, j + 1)
                         .iter()
                         .map(|&k| &lands.regions[k as usize]),
+                    pools_at(i + 1, j + 1),
                     &mut corners,
                 );
                 // L5: an active vent's patera floor is lava erupted now.
@@ -3033,7 +3171,11 @@ impl Atlas {
                 } else {
                     (sea - h).max(0.0)
                 };
-                lake_dm.push(m::round(deep * 10.0) as u32);
+                lake_dm.push(match g.pool_m {
+                    // To the decimetre its level is said in, so the surface is flat over any bed.
+                    Some(l) => (m::round(l * 10.0) - m::round(h * 10.0)) as u32,
+                    None => m::round(deep * 10.0) as u32,
+                });
                 age.push(m::round(g.age_myr) as u32);
                 if let Some(f) = g.flow {
                     flow.push(f);
@@ -3574,12 +3716,36 @@ pub(crate) struct GroundBase {
     pub flow: Option<u8>,
     /// L7i: how deep a lake stands over the ground here, m (0: none).
     pub lake_m: f64,
+    /// TS1: the level a pool here stands at, m from the datum.
+    pub pool_m: Option<f64>,
 }
 
 #[derive(Default)]
 pub(crate) struct TileLandforms {
     relief: Vec<crate::regimes::Landform>,
     regions: Vec<crate::regimes::Landform>,
+    /// TS1: the seas and lakes whose beds or banks reach the area.
+    pools: Vec<pools::Pool>,
+    /// Those of `relief` the GM laid, kept only beside a pool.
+    by_hand: Vec<crate::regimes::Landform>,
+}
+
+impl TileLandforms {
+    /// The ground at a place once its pool has settled it (`near`: which
+    /// pools to ask).
+    fn settled<'p>(
+        &self,
+        near: impl Iterator<Item = &'p pools::Pool>,
+        d: [f64; 3],
+        rk: f64,
+        h: f64,
+    ) -> f64 {
+        pools::settle(near, d, rk, h, || {
+            let laid = self.by_hand.iter();
+            laid.map(|l| crate::regimes::landform_height(l, d, rk).0)
+                .sum()
+        })
+    }
 }
 
 /// Samples on a side of one block of [`near_blocks`].
@@ -3978,6 +4144,7 @@ impl Heights<'_> {
             h += x.height_at(d, a.radius_m);
         }
         h = a.carved_last(d, h, a.octaves_at(self.level));
+        h = lands.settled(lands.pools.iter(), d, rk, h);
         if let Some(c) = a.regime_layer.as_ref().and_then(|r| r.clouds.as_ref()) {
             h += c.at(d, rk).1;
         }

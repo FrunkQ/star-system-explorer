@@ -44,8 +44,14 @@ const calledIn = (s: PlayerScene, address: string): string => {
 
 /** `asTable`: as players know the place (always so while the campaign is shared), or as the game master does. */
 export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Card & { at_yr: number }, opts: { packs: readonly { id: string; version: string }[]; kernel: string; credit: readonly string[]; asTable: boolean }): Promise<Packed | string> {
-  // What is sent is the campaign, never a what-if open on this screen (ED17).
-  ctx = { ...ctx, session: campaignOf(ctx.session) };
+  // What is sent is the campaign, never a what-if open on this screen (ED17). The person who pressed Send is waiting on
+  // these dozen asks, one after another, so they go before the pictures' and the pages' own reads.
+  const session = campaignOf(ctx.session);
+  const go = (s: ViewContext["session"]) => packed({ ...ctx, session: s }, scene, b, opts);
+  return session.urgently ? session.urgently(go) : go(session);
+}
+
+async function packed(ctx: ViewContext, scene: SystemScene, b: Card & { at_yr: number }, opts: { packs: readonly { id: string; version: string }[]; kernel: string; credit: readonly string[]; asTable: boolean }): Promise<Packed | string> {
   if (b.scope !== scene.system) return "Open this postcard's system to send it.";
   const primary = primaryOf(scene);
   if (!primary) return "There is no star here to send with it.";
@@ -64,7 +70,9 @@ export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Ca
   const there = b.at_s !== undefined && ctx.session.shipsAt ? await ctx.session.shipsAt({ at_s: b.at_s, system: scene.system }) : null;
   const ship = there?.ok ? there.ships.ships.find((x) => x.construct === asked) : undefined;
   // Beside one between the stars, the system it was taken from goes, and the craft beside each other out there.
-  const about = !ship && there?.ok && besideable(there.ships, asked) ? primary.address : (ship?.near?.with ?? ship?.with ?? asked);
+  const by = ship?.near?.with ?? ship?.with;
+  // Clear of every world, what it goes round is the star: the log says "star", or the system.
+  const about = (!ship && there?.ok && besideable(there.ships, asked)) || by === "star" || by === scene.system ? primary.address : (by ?? asked);
   const tree = subtree(scene, primary.address);
   const copied = copyClip(scene, primary.address, { packs: opts.packs, credit: [...opts.credit] });
   if (!copied) return "This system could not be copied.";

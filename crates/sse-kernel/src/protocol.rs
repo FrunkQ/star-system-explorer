@@ -20,6 +20,19 @@ pub struct RoleAudience {
     pub label: String,
 }
 
+/// What an audience is told in place of a fact (`set_known`), and the thing
+/// whose showing ends it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct ToldInstead {
+    #[ts(type = "unknown")]
+    pub value: serde_json::Value,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub until: Option<String>,
+}
+
 /// A text field where null (`Some(None)`) says something different from the
 /// field left out (`None`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -655,6 +668,20 @@ pub enum JobSpec {
     },
 }
 
+/// What `tow_line` tows: a design as it stands, or a lump of stated mass.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TowLoad {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub design: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aboard: Option<sse_nav::design::Aboard>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mass_t: Option<f64>,
+}
+
 #[derive(Clone, Debug, Serialize, TS, OpTable)]
 #[serde(tag = "op", rename_all = "snake_case")]
 #[ts(export)]
@@ -1221,7 +1248,11 @@ pub enum Request {
     /// (null drops it). `scope` is `this` (the default), `children` (the
     /// thing and everything under it that has its own setting) or
     /// `{list: [addresses]}`. `from_s` is when the news reaches them (later
-    /// waits on the campaign clock; earlier: known since). ONE
+    /// waits on the campaign clock; earlier: known since). `told` with a
+    /// `field` is a cover story (SV5): they are told its `value` in place of
+    /// the true one, unmarked, until the field is next set or, with `until`,
+    /// they hear of the thing at that address. What the table (`everyone`) is
+    /// told, every seat with no setting of its own is told. ONE
     /// `observe.grant` event, so one undo. GM only.
     #[op(
         trivial,
@@ -1242,6 +1273,9 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional, type = "unknown")]
         scope: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        told: Option<ToldInstead>,
         #[serde(default)]
         #[ts(optional)]
         from_s: Option<i64>,
@@ -1551,6 +1585,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         sea: Option<bool>,
+        /// `want: "place"`: whether ice covers it. Ice below the datum of a
+        /// world with a sea is that sea frozen over: the weather is on the
+        /// ice, not at `height_m`, which is the sea's floor.
+        #[serde(default)]
+        #[ts(optional)]
+        ice: Option<bool>,
         /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
         #[serde(default)]
         #[ts(optional)]
@@ -1901,6 +1941,22 @@ pub enum Request {
         #[arg(code = "bad_shadow")]
         items: Vec<sse_light::shadow::ShadowAsk>,
     },
+    /// An eclipse seen from a place on the ground: each of `items` is
+    /// `sse_light::eclipse::EclipseAsk` `{id, star {at_m, radius_m}, bodies
+    /// [{at_m, radius_m, umbra?}], world_radius_m, air? {scale_height_m,
+    /// tau}}`, places in metres east, north and up. It says how much of the
+    /// star is hidden, the light left, and the sky's light left each way.
+    #[op(
+        light,
+        reads,
+        answers = "eclipse_read",
+        edge = "per item: 96 looks of 12 pieces of air each, one flow run a piece and body"
+    )]
+    ReadEclipse {
+        #[ts(type = "unknown[]")]
+        #[arg(code = "bad_eclipse")]
+        items: Vec<sse_light::eclipse::EclipseAsk>,
+    },
     /// How a system in the open universe was made (the Formation screen, F10):
     /// a grown system's formation request, re-run through the same pure
     /// pipeline as `run_formation`. Read-only; an imported or authored system
@@ -2160,6 +2216,14 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         at_s: Option<i64>,
+        /// Of an adopted system: the star's ejections that have reached its
+        /// worlds (`read_activity` says which and when). While one blows past,
+        /// its wind stands in for the everyday one, so the world's bubble
+        /// shrinks and its aurora brightens and spreads; that world's answer
+        /// carries the `storm`, with how long it lasts.
+        #[serde(default)]
+        #[ts(as = "Option<Vec<crate::fields::StormAt>>", optional)]
+        storms: Vec<crate::fields::StormAt>,
         /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
         #[serde(default)]
         #[ts(optional)]
@@ -2588,9 +2652,10 @@ pub enum Request {
         at_s: Option<i64>,
     },
     /// K17 (editing design 10B, F4): orbital elements typed in another
-    /// convention, converted to the kernel's (the system's own plane, about
-    /// the host, with the orbit's own epoch). `measured_from` is `system`
-    /// (the default) or a plane `{pole_lon_rad, pole_lat_rad, zero_lon_rad?}`
+    /// convention, converted to the kernel's (the system's own plane, or for
+    /// a moon the plane its orbit keeps to, about the host, with the orbit's
+    /// own epoch). `measured_from` is `system` (the default), `host` (that
+    /// plane already) or a plane `{pole_lon_rad, pole_lat_rad, zero_lon_rad?}`
     /// in the system's frame (Earth's equator in an ecliptic frame: pole at
     /// longitude 90°, latitude 90° less the obliquity, zero 0). `centred_on`
     /// is `parent` (the default) or `shared`, the pair's shared centre,
@@ -3462,6 +3527,72 @@ pub enum Request {
             type = "{ exit_width_m: number; engines?: number; engine_ring_m?: number; nozzle_height_m: number; feet?: { count: number; width_m: number; give_m: number } }"
         )]
         blast: Option<sse_nav::blast::Blaster>,
+        /// FL1: the hull that meets the liquid, where the site is a sea, a lake or a river, and how far
+        /// it hangs from upright: the answer then has `splash` (how hard it is stopped, whether it floats,
+        /// which way up, and how it bobs until it lies still) and a verdict of splashed-down, sinks or
+        /// broken-by-the-splash. Left out: a site under a liquid is no place to land.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ hull: Record<string, unknown>; lean_deg?: number }"
+        )]
+        splash: Option<crate::afloat::Splash>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
+    },
+    /// How any craft, boat, dock or base floats at a place on a world, in the liquid that is there: how
+    /// deep it sits, every way up it can rest, whether it sinks, how long it bobs and rocks, and how
+    /// much ballast would stand it on end. `hull` is its outline from foot to tip (`{mass_kg, mass_at_m,
+    /// mass_up_m?, spread_m?, square?, stations: [{at_m, width_m, depth_m?, up_m?}]}`). With `waves` (the
+    /// sea report's trains) it says how each lifts and leans it; with `speed_m_s`, how hard the liquid
+    /// hits it coming down at `lean_deg` from upright and how it settles after.
+    #[op(
+        medium,
+        reads,
+        answers = "craft_floated",
+        edge = "a survey as survey_surface (cached for the same world), one site read, and sums over 60 slices of the hull at 46 leans"
+    )]
+    FloatCraft {
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        body: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        options: Option<sse_surface::survey::SurveyOptions>,
+        #[serde(default)]
+        #[ts(optional)]
+        quick: Option<bool>,
+        #[ts(type = "Record<string, unknown>")]
+        hull: sse_nav::float::Hull,
+        lat_deg: f64,
+        lon_deg: f64,
+        /// How far it leans from upright: 0 on its foot, 90 level with its deck up, 180 on its nose
+        /// (default the firmest way it can rest).
+        #[serde(default)]
+        #[ts(optional)]
+        lean_deg: Option<f64>,
+        /// How fast it comes down on the liquid, m/s.
+        #[serde(default)]
+        #[ts(optional)]
+        speed_m_s: Option<f64>,
+        /// The waves going by, and how far each one's way is from the hull's own heading, degrees.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ wavelength_m: number; amplitude_m: number; period_s: number; along_deg?: number }[]"
+        )]
+        waves: Option<Vec<crate::afloat::Passing>>,
         /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
         #[serde(default)]
         #[ts(optional)]
@@ -3517,6 +3648,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         pad_height_m: Option<f64>,
+        /// FL2: it stands in the liquid at the place in place of a pad, on ballast if it needs it to
+        /// stay upright, lets the ballast go and lights its engines under the surface. The answer then
+        /// has `afloat`.
+        #[serde(default)]
+        #[ts(optional)]
+        afloat: Option<bool>,
         /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
         #[serde(default)]
         #[ts(optional)]
@@ -4637,6 +4774,122 @@ pub enum Request {
         #[ts(optional)]
         state: Option<String>,
     },
+    /// HL1: one craft towing another, or a lump of stated mass, on a line in
+    /// empty space: the snatch as slack is taken up, the pull while she
+    /// burns, and what she tows coming on after her once she stops, until it
+    /// meets her, the line parts or `run_s` is out.
+    #[op(
+        light,
+        reads,
+        answers = "line_tows",
+        edge = "a string of weights between two craft stepped through run_s"
+    )]
+    TowLine {
+        /// The one that pulls, a kept or a pack's design, and the state she is in.
+        design: String,
+        #[serde(default)]
+        #[ts(optional)]
+        state: Option<String>,
+        /// What she has aboard now.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ crew?: number, cargo_t?: number, propellant_t?: number, fuel_shares?: Record<string, number> }"
+        )]
+        aboard: Option<sse_nav::design::Aboard>,
+        #[serde(default)]
+        #[ts(optional)]
+        at_s: Option<i64>,
+        /// What is towed: a design as it stands, or a mass.
+        #[ts(
+            type = "{ design?: string, state?: string, aboard?: { crew?: number, cargo_t?: number, propellant_t?: number }, mass_t?: number }"
+        )]
+        load: TowLoad,
+        /// The line; what is on its end is `load`'s.
+        #[ts(
+            type = "{ length_m: number, radius_m: number, density_kg_m3: number, strength_j_kg: number, end_mass_kg: number, end_radius_m?: number }"
+        )]
+        line: sse_nav::hang::Line,
+        /// Share of her engines' most, 0 to 1; absent, all of it.
+        #[serde(default)]
+        #[ts(optional)]
+        throttle: Option<f64>,
+        burn_s: f64,
+        /// Line lying loose between them at the start, m.
+        #[serde(default)]
+        #[ts(optional)]
+        slack_m: Option<f64>,
+        /// How far off her line of flight what she tows starts, m.
+        #[serde(default)]
+        #[ts(optional)]
+        aside_m: Option<f64>,
+        /// How hard what she tows holds itself back once she stops, N.
+        #[serde(default)]
+        #[ts(optional)]
+        brakes_n: Option<f64>,
+        /// How near the line's two ends may come before the craft touch, m.
+        #[serde(default)]
+        #[ts(optional)]
+        meet_m: Option<f64>,
+        run_s: f64,
+    },
+    /// HL1: a ship held low over a world on her engines, leaning the way she
+    /// flies, with a line let down into its air: the speed her lean goes
+    /// with, how the line lies and how hard it pulls, what stirs the air
+    /// there, and with `run_s` that many seconds of
+    /// how they shake (moments of rock, jolt and pull, and the line's shapes).
+    #[op(
+        light,
+        reads,
+        answers = "line_hangs",
+        edge = "a string of weights stepped through run_s; without it a few blocks"
+    )]
+    HangLine {
+        /// The world whose air it is let down into: its address, or a weather fixture's name.
+        world: String,
+        #[serde(default)]
+        #[ts(optional)]
+        lat: Option<f64>,
+        /// How high its star stands; absent, as at noon in mid year.
+        #[serde(default)]
+        #[ts(optional)]
+        sun_height_deg: Option<f64>,
+        /// The pressure the line's end hangs at; absent, the middle of the world's deepest living layer.
+        #[serde(default)]
+        #[ts(optional)]
+        end_bar: Option<f64>,
+        /// The ship, a kept or a pack's design, and the state she is in.
+        design: String,
+        #[serde(default)]
+        #[ts(optional)]
+        state: Option<String>,
+        /// What she has aboard now.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ crew?: number, cargo_t?: number, propellant_t?: number, fuel_shares?: Record<string, number> }"
+        )]
+        aboard: Option<sse_nav::design::Aboard>,
+        #[serde(default)]
+        #[ts(optional)]
+        at_s: Option<i64>,
+        /// Her length and width, and where the line is made fast: ahead of her centre of mass, and out from it.
+        #[ts(type = "{ length_m: number, width_m: number, fast_at_m?: [number, number] }")]
+        hull: sse_nav::hang::HullShape,
+        #[ts(
+            type = "{ length_m: number, radius_m: number, density_kg_m3: number, strength_j_kg: number, end_mass_kg: number, end_radius_m?: number }"
+        )]
+        line: sse_nav::hang::Line,
+        /// How far she leans from upright, the way she flies.
+        lean_deg: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        run_s: Option<f64>,
+        /// Which of many equally likely runs.
+        #[serde(default)]
+        #[ts(optional)]
+        draw: Option<u32>,
+    },
     /// SS2: the one set of station sums. Ask once with the record's figures
     /// for what a shape is sized from (`volume_m3`, `spin_min_radius_m`,
     /// `power_w`, `solar_m2`, `radiator_m2`, `mass_kg`), then again with the
@@ -4680,15 +4933,19 @@ pub enum Request {
     /// what stands in its way and what it does to its world's warmth. With
     /// `try_at` and `try_form` one that is not built yet is worked out too,
     /// and nothing is kept.
+    /// An `audience` (absent: the GM) is given what it has been told of,
+    /// and tries nothing.
     #[op(
         light,
         reads,
-        needs = "gm",
         answers = "built_forms_are",
         edge = "a few blocks per structure"
     )]
     BuiltForms {
         system: String,
+        #[serde(default)]
+        #[ts(optional)]
+        audience: Option<String>,
         #[serde(default)]
         #[ts(optional)]
         at_s: Option<i64>,
@@ -4704,6 +4961,41 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         instead_of: Option<String>,
+    },
+    /// MG16: the ground people live on, on a structure that has any: a
+    /// ringworld's floor, the strip round a spun Dyson sphere, the top of a
+    /// Birch planet. For one that stands (`address`) or one tried (`try_at`
+    /// with `try_form`), it gives how it lies, each belt's climate, what
+    /// grows where, how many people its farms feed, and a map of one stretch
+    /// of it, which is repeated all the way round.
+    /// An `audience` (absent: the GM) is given what it has been told of,
+    /// and tries nothing.
+    #[op(
+        light,
+        reads,
+        answers = "built_ground_is",
+        edge = "a map of 131,072 cells laid out"
+    )]
+    BuiltGround {
+        system: String,
+        #[serde(default)]
+        #[ts(optional)]
+        audience: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        at_s: Option<i64>,
+        /// The structure whose ground is wanted.
+        #[serde(default)]
+        #[ts(optional)]
+        address: Option<String>,
+        /// The star to try one at.
+        #[serde(default)]
+        #[ts(optional)]
+        try_at: Option<String>,
+        /// The one to try: its kind and the figures set.
+        #[serde(default)]
+        #[ts(optional, type = "{ type: string, settings?: Record<string, number> }")]
+        try_form: Option<sse_nav::forms::Form>,
     },
     /// MG1: the mirror or the sunshade that makes a world a chosen warmth,
     /// sized by asking the world's own climate. Where none can, it says why.
@@ -5312,7 +5604,9 @@ pub enum Request {
     /// with `hold_flights`, placed by one closed-form read of its log. A read
     /// only: nothing about a ship depends on whether it was asked for. With
     /// `audience` (absent: the GM), players get the constructs their scene
-    /// of the system shows, and held logs marked public.
+    /// of the system shows, and held logs marked public. `follow` names a
+    /// craft of the held logs to be listed by itself where it is, with its
+    /// place beside its world, and not counted among those gathered there.
     #[op(
         light,
         reads,
@@ -5334,6 +5628,9 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        follow: Option<String>,
     },
     /// TV3: hold flight logs for drawing, beside the record (a pack's
     /// recorded flights, such as Sol today's): kept in the open universe's
@@ -6890,6 +7187,83 @@ pub enum Request {
         edge = "reads the campaign's own tag declarations from the record"
     )]
     CampaignTags,
+    /// TG10: every tag on every thing at or under `scope` (all of the
+    /// universe without one), as the last word on it: what put it there (a
+    /// pack's rule with the facts it read, or the GM), what the GM holds off,
+    /// who knows it, and every tag the stack or the campaign declares, with
+    /// its label, group and colour. GM only.
+    #[op(
+        light,
+        reads,
+        needs = "gm",
+        answers = "tags_read",
+        edge = "linear in things x tag rules within the scope"
+    )]
+    TagsIn {
+        #[serde(default)]
+        #[ts(optional)]
+        scope: Option<String>,
+    },
+    /// TG10: name, describe, colour or group one of the campaign's own tags;
+    /// what is left out stays as it is. `group` is a group's id, and with
+    /// `group_label` a new one is made (an empty id takes the tag out of its
+    /// group). `gone` takes the tag off the list of tags on offer: a thing
+    /// still carrying it keeps it. `carries` is what it carries besides a
+    /// colour (`image`); an empty text, or colour, goes back to its group's.
+    /// A pack's own tag is the pack's to change, all but what it wears.
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        touches = "record",
+        answers = "tag_edited",
+        edge = "one or two record events"
+    )]
+    EditTag {
+        id: String,
+        #[serde(default)]
+        #[ts(optional)]
+        label: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        about: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        colour: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        carries: Option<BTreeMap<String, String>>,
+        #[serde(default)]
+        #[ts(optional)]
+        group: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        group_label: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        gone: Option<bool>,
+    },
+    /// TG16: the colour a tag group gives its tags, and whatever else it
+    /// gives them to carry (`image`: `asset:<id>` or `builtin:<id>`), where a
+    /// tag has none of its own. Any group, a pack's too; what is left out
+    /// stays, and an empty text takes one away.
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        touches = "record",
+        answers = "tag_group_edited",
+        edge = "one record event"
+    )]
+    EditTagGroup {
+        id: String,
+        #[serde(default)]
+        #[ts(optional)]
+        colour: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        carries: Option<BTreeMap<String, String>>,
+    },
     /// The master data sheet (MP1, `provides.reference`): with `table` and
     /// `id`, one row with its sources, the packs that set it and its
     /// worked-out values; with `id` alone, the first table holding it; with
@@ -7916,6 +8290,11 @@ pub enum Response {
         #[ts(type = "unknown[]")]
         items: Vec<serde_json::Value>,
     },
+    /// `read_eclipse`: each of `items` is `sse_light::eclipse::Eclipse`.
+    EclipseRead {
+        #[ts(type = "unknown[]")]
+        items: Vec<serde_json::Value>,
+    },
     /// `describe_star`: `sse_formation::describe::Description` (the phase
     /// now with teff_k, luminosity_w and radius_m; each phase's ages in
     /// years; the remnant; the mass walls; notes and sources).
@@ -8080,6 +8459,11 @@ pub enum Response {
         parts: u32,
         #[ts(type = "unknown")]
         copy: serde_json::Value,
+        /// The campaign's own pictures its tags carry (`asset:<id>`), only
+        /// for the tags in the copy: the bytes go beside it (TG16).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(optional, as = "Option<Vec<String>>")]
+        images: Vec<String>,
     },
     /// `take_copy`: the copy now held, and the worlds on it whose faces may
     /// be drawn (nothing a face shows is kept from this audience). `touched`
@@ -8270,6 +8654,13 @@ pub enum Response {
     DescentPlanned {
         #[ts(type = "unknown")]
         descent: serde_json::Value,
+    },
+    /// `float_craft`: `{body, label, at_s?, liquid (name, density_kg_m3, gravity_m_s2, depth_m), level_m,
+    /// afloat (result: floats, aground or sinks, density_kg_m3, rests, why), rest, ballast, rides?, hit?,
+    /// settling?}`.
+    CraftFloated {
+        #[ts(type = "unknown")]
+        float: serde_json::Value,
     },
     /// `plan_ascent`: `{body, label, source, at_s?, rocket, mass_kg, site,
     /// air_at_pad, gravity_m_s2, radius_m, spin_m_s, heading_deg, hazards,
@@ -8725,6 +9116,16 @@ pub enum Response {
         #[ts(type = "unknown")]
         sums: serde_json::Value,
     },
+    /// `hang_line`: `{ship, line, end, air, run?}`.
+    LineHangs {
+        #[ts(type = "unknown")]
+        hang: serde_json::Value,
+    },
+    /// `tow_line`: `{ship, load, thrust_n, every_s, run}`.
+    LineTows {
+        #[ts(type = "unknown")]
+        tow: serde_json::Value,
+    },
     /// `station_sums`: the station's figures (sse-nav `StationSums`).
     StationSumsAre {
         #[ts(type = "unknown")]
@@ -8735,13 +9136,32 @@ pub enum Response {
     /// docks?: [{id, name, at_m, along_m_s, felt_m_s2, low_m, high_m?, then}],
     /// chains, stopped?, worlds: [{address, label, takes, adds, glows,
     /// without_k, with_k}]}`, those that stand with what was set on them
-    /// (`kept`), and the one tried.
+    /// (`kept`), and the one tried. `afar` is how each star with one all round
+    /// it, or with a look said outright, is seen from other systems, beside
+    /// the star's own: `[{star, luminosity_w, temperature_k,
+    /// own_luminosity_w, own_temperature_k}]`.
     BuiltFormsAre {
         #[ts(type = "unknown[]")]
         forms: Vec<serde_json::Value>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "unknown[]")]
+        afar: Option<Vec<serde_json::Value>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         #[ts(optional, type = "unknown")]
         tried: Option<serde_json::Value>,
+    },
+    /// `built_ground`: the plan, or nothing where the structure has no ground.
+    /// `ground` has `zones` by number, `belt * 7 + use` (sea, city, industry,
+    /// farm, wet, mid, dry), each with its share, warmth and what grows;
+    /// `map` is base64, a zone number a cell, `cells.long` a row from one
+    /// edge to the other.
+    BuiltGroundIs {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "unknown")]
+        ground: Option<serde_json::Value>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        map: Option<String>,
     },
     /// `warm_to`: how warm the world is without it, what was asked, the form
     /// that does it and how warm that makes it, or why none can.
@@ -9354,6 +9774,26 @@ pub enum Response {
     CampaignTagsListed {
         #[ts(type = "unknown")]
         pack: serde_json::Value,
+    },
+    /// `tags_in`: `{things: {address: {on: [{tag, by: "gm" | "rule", rule?,
+    /// why?: [{field, value}], tier, set_tier?: true}], held?: [tag],
+    /// name?}}, tags: [{id, label, about?, why?, group?, colour?, pack, gone?}],
+    /// groups: [{id, label, about?, colour?, pack}], tiers: [lowest..GM only]}`.
+    TagsRead {
+        #[ts(type = "unknown")]
+        tags: serde_json::Value,
+    },
+    /// `edit_tag`: the tag as it now stands.
+    TagEdited {
+        #[ts(type = "unknown")]
+        tag: serde_json::Value,
+        state_hash: String,
+    },
+    /// `edit_tag_group`: the group as it now stands.
+    TagGroupEdited {
+        #[ts(type = "unknown")]
+        group: serde_json::Value,
+        state_hash: String,
     },
     /// `dressing`: candidates `[{id, world, rule, pack, template, label,
     /// where, explain, why: [{field, value}], tags?, faction?}]` and orphans

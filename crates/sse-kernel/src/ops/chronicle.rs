@@ -942,10 +942,37 @@ impl Kernel {
             links += 1;
         }
         let set = campaign_tags(u, &stack_tags)?;
+        // V3's categories are groups with the colour V3 gave them. Where a pack
+        // has the group and no colour for it, it takes V3's.
+        for (id, g) in &r.tag_groups {
+            let (field, text) = match set.groups.get(id) {
+                Some((_, have)) if have.colour.is_some() || g.colour.is_none() => continue,
+                Some((_, have)) => {
+                    let mut look = have.look();
+                    look.colour.clone_from(&g.colour);
+                    (tags::LOOK_GROUP, serde_json::to_string(&look))
+                }
+                None if id == tags::RESERVED_GROUP => continue,
+                None => (
+                    tags::CAMPAIGN_GROUP,
+                    serde_json::to_string(&tags::TagGroup {
+                        id: id.clone(),
+                        label: g.label.clone(),
+                        about: None,
+                        colour: g.colour.clone(),
+                        carries: BTreeMap::new(),
+                        applies_to: vec![],
+                        exclusive: false,
+                    }),
+                ),
+            };
+            let text = sse_core::cbor::Value::Text(text.expect("plain data"));
+            keep_campaign_tag(u, BTreeMap::from([(format!("{field}{id}"), text)]))?;
+        }
         let mut tags = 0u32;
         for (id, label) in &r.tags_declared {
             if !set.declared(id) {
-                declare_campaign_tag_as(u, id, label)?;
+                declare_campaign_tag_as(u, id, label, r.tag_colours.get(id))?;
                 tags += 1;
             }
         }
@@ -956,6 +983,7 @@ impl Kernel {
                     address: a,
                     field: None,
                     to: Some(sse_observe::Landmark::GmOnly),
+                    told: None,
                 });
             }
         }
@@ -965,6 +993,7 @@ impl Kernel {
                     address: a,
                     field: Some(f.clone()),
                     to: Some(sse_observe::Landmark::GmOnly),
+                    told: None,
                 });
             }
         }

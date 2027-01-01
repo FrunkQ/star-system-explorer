@@ -51,17 +51,20 @@ export interface PickAsk {
   levels?: number;
   /** The word for an item's children by kind, for the fold ("moons"); default "inside". */
   childWords?: (children: readonly PickItem[]) => string;
+  /** Things stay folded under a kind filter too, each fold counting the matches in it: for a list as long as a campaign. */
+  keepFolds?: boolean;
 }
 
 export const SEARCH_CAP = 200;
 
 function tree(items: readonly PickItem[]) {
-  const ids = new Set(items.map((i) => i.id));
+  // A whole campaign goes through here at each letter typed, so everything is looked up, never searched for.
+  const ids = new Map(items.map((i) => [i.id, i]));
   const kids = new Map<string | null, PickItem[]>();
   // An item whose chain of parents loops is put at the top, so a loop never empties the list.
   const loops = (i: PickItem) => {
     const seen = new Set<string>([i.id]);
-    for (let p = i.parent; p && ids.has(p); p = items.find((x) => x.id === p)?.parent) {
+    for (let p = i.parent; p && ids.has(p); p = ids.get(p)?.parent) {
       if (seen.has(p)) return true;
       seen.add(p);
     }
@@ -73,15 +76,16 @@ function tree(items: readonly PickItem[]) {
     list.push(i);
     kids.set(p, list);
   }
-  const ord = (a: PickItem, b: PickItem) => (a.order ?? Infinity) - (b.order ?? Infinity) || items.indexOf(a) - items.indexOf(b);
+  const nth = new Map(items.map((i, n) => [i, n]));
+  const ord = (a: PickItem, b: PickItem) => (a.order ?? Infinity) - (b.order ?? Infinity) || nth.get(a)! - nth.get(b)!;
   for (const l of kids.values()) l.sort(ord);
   return kids;
 }
 
 /**
  * Does an item answer a search? By name, any part of it; a query starting with "#" asks for a tag instead, matching
- * the start of a tag or of any part of one after ":" or "/" ("#ruin" finds "ruins", "#ocean" finds
- * "class:planet/ocean", "#size:small" finds "size:small"), ignoring case. A tag's own leading "#" is ignored too.
+ * the start of a tag or of any part of one after ".", ":" or "/" ("#ruin" finds "ruins", "#damaged" finds
+ * "status.damaged", "#ocean" finds "class:planet/ocean"), ignoring case. A tag's own leading "#" is ignored too.
  */
 export function matchesQuery(i: Pick<PickItem, "label" | "tags">, q: string): boolean {
   const t = q.trim().toLowerCase();
@@ -91,7 +95,7 @@ export function matchesQuery(i: Pick<PickItem, "label" | "tags">, q: string): bo
     if (!want) return false;
     return (i.tags ?? []).some((g) => {
       const tag = g.toLowerCase().replace(/^#/, "");
-      return tag.startsWith(want) || [...tag.matchAll(/[:/]/g)].some((m) => tag.startsWith(want, m.index + 1));
+      return tag.startsWith(want) || [...tag.matchAll(/[.:/]/g)].some((m) => tag.startsWith(want, m.index + 1));
     });
   }
   return i.label.toLowerCase().includes(t);
@@ -105,12 +109,15 @@ export interface ElsewhereItem extends PickItem {
 
 /**
  * The hits elsewhere in the campaign for a search, after this level's own: matches by name or "#tag", this level's
- * ids left out (they are listed already), in the order given, at most `cap`. Nothing while not searching.
+ * ids left out (they are listed already), a name that starts with it first and then in the order given, at most `cap`, of the kinds pressed. Nothing while not searching.
  */
-export function elsewhereRows(items: readonly ElsewhereItem[], query: string, here: readonly PickItem[] = [], cap = 50): { rows: PickRow[]; more: number } {
+export function elsewhereRows(items: readonly ElsewhereItem[], query: string, here: readonly PickItem[] = [], kinds: readonly string[] = [], cap = 50): { rows: PickRow[]; more: number } {
   if (!query.trim()) return { rows: [], more: 0 };
   const mine = new Set(here.map((i) => i.id));
-  const hit = items.filter((i) => !mine.has(i.id) && matchesQuery(i, query));
+  // The nearest names first: a campaign holds many things with the same letters in them.
+  const q = query.trim().toLowerCase();
+  const rank = (i: PickItem) => (q.startsWith("#") ? 0 : i.label.toLowerCase() === q ? 0 : i.label.toLowerCase().startsWith(q) ? 1 : i.label.toLowerCase().includes(` ${q}`) ? 2 : 3);
+  const hit = items.filter((i) => !mine.has(i.id) && matchesQuery(i, query) && matchesKinds(i, kinds)).sort((a, b) => rank(a) - rank(b));
   return { rows: hit.slice(0, cap).map((i) => ({ id: i.id, label: i.label, depth: 0, caption: i.where })), more: Math.max(0, hit.length - cap) };
 }
 
@@ -126,7 +133,7 @@ export function pickerRows(items: readonly PickItem[], ask: PickAsk = {}): { row
     const rows = hit.slice(0, SEARCH_CAP).map((i): PickRow => {
       // Where a match is: "in Earth" for a moon; a planet keeps its own caption (its distance from the star).
       const host = i.parent ? byId.get(i.parent) : undefined;
-      const caption = host && host.parent && byId.has(host.parent) ? `in ${host.label}` : i.caption;
+      const caption = !(i.kinds.includes("Ships and stations") && i.caption) && host && host.parent && byId.has(host.parent) ? `in ${host.label}` : i.caption;
       return { id: i.id, label: i.label, depth: 0, ...(caption ? { caption } : {}) };
     });
     return { rows, mode: "search", more: Math.max(0, hit.length - SEARCH_CAP) };
@@ -146,20 +153,22 @@ export function pickerRows(items: readonly PickItem[], ask: PickAsk = {}): { row
     return me || below;
   };
   for (const r of kids.get(null) ?? []) mark(r);
+  const matchesUnder = (i: PickItem): PickItem[] => (kids.get(i.id) ?? []).flatMap((c) => [...(keeps.get(c.id) === "match" ? [c] : []), ...matchesUnder(c)]);
   const rows: PickRow[] = [];
   const walk = (i: PickItem, depth: number) => {
     const keep = keeps.get(i.id);
     if (!keep) return;
     const children = (kids.get(i.id) ?? []).filter((c) => keeps.has(c.id));
     // Fold below the levels shown, unless opened or a filter is on (a filter shows its matches wherever they are).
-    const fold = children.length > 0 && depth + 1 >= levels && !open.has(i.id) && !kinds.length;
+    const fold = children.length > 0 && depth + 1 >= levels && !open.has(i.id) && (!kinds.length || !!ask.keepFolds);
+    const inside = fold && kinds.length ? matchesUnder(i) : children;
     rows.push({
       id: i.id,
       label: i.label,
       depth,
       ...(i.caption ? { caption: i.caption } : {}),
       ...(keep === "context" ? { context: true } : {}),
-      ...(fold ? { folded: { count: children.length, words: words(children) } } : {}),
+      ...(fold ? { folded: { count: inside.length, words: words(inside) } } : {}),
       ...(open.has(i.id) && children.length && depth + 1 >= levels ? { opened: true } : {}),
     });
     if (!fold) for (const c of children) walk(c, depth + 1);
@@ -187,14 +196,15 @@ export function subjectKinds(s: Pick<SceneSubject, "kind">): string[] {
   if (k === "station" || k === "ship" || k === "vehicle" || k === "construct" || k === "base" || k === "outpost") return ["Ships and stations"];
   return ["Other"];
 }
-export const SUBJECT_KIND_ORDER = ["Stars", "Planets", "Moons", "Belts and rings", "Ships and stations", "Zones", "Other"] as const;
+export const SUBJECT_KIND_ORDER = ["Stars", "Planets", "Moons", "Belts and rings", "Ships and stations", "Places on the ground", "Zones", "Other", "Systems"] as const;
 
 /** A system's subjects as picker items: the star at the top, ordered by distance out, each saying where it is. */
 export function subjectItems(subjects: readonly SceneSubject[]): PickItem[] {
   const byId = new Map(subjects.map((s) => [s.address, s]));
   // Distance from the star, summed up the chain of orbits, so a moon sorts right after its planet.
   // A belt sorts by the middle of its band, so the asteroid belt falls between Mars and Jupiter.
-  const at = (x: SceneSubject) => x.orbit?.a_au ?? (x.band_au ? (x.band_au[0] + x.band_au[1]) / 2 : 0);
+  // What is known to be there but not where comes after what is placed, its worlds before its belts.
+  const at = (x: SceneSubject) => x.orbit?.a_au ?? (x.band_au ? (x.band_au[0] + x.band_au[1]) / 2 : x.unplaced ? (x.kind === "belt" ? 2e9 : 1e9) : 0);
   const out = (s: SceneSubject): number => {
     let d = 0;
     const seen = new Set<string>();
@@ -226,7 +236,7 @@ export function childWordsFor(children: readonly PickItem[]): string {
   const k = [...ks][0]!;
   const all = (re: RegExp) => children.every((c) => re.test(c.label));
   if (k === "Belts and rings") return all(/ring/i) ? (one ? "ring" : "rings") : all(/belt/i) ? (one ? "belt" : "belts") : one ? "belt or ring" : "belts and rings";
-  const words: Record<string, [string, string]> = { Stars: ["star", "stars"], Planets: ["planet", "planets"], Moons: ["moon", "moons"], Zones: ["zone", "zones"], "Ships and stations": ["ship or station", "ships and stations"] };
+  const words: Record<string, [string, string]> = { Stars: ["star", "stars"], Planets: ["planet", "planets"], Moons: ["moon", "moons"], Zones: ["zone", "zones"], "Places on the ground": ["place", "places"], "Ships and stations": ["ship or station", "ships and stations"] };
   const w = words[k];
   return w ? w[one ? 0 : 1] : k.toLowerCase();
 }

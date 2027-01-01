@@ -37,6 +37,9 @@ export function flameBright(exhaust: Exhaust, thrust: number, star: Daylight | n
   return (share * thrust * (Number.isFinite(g.ratio) ? g.ratio : y)) / Math.PI;
 }
 
+/** How long a flame takes to die before its stage is let go, seconds. */
+const DIES_S = 0.8;
+
 /** One flame: where each jet leaves, across its middle, and how it runs. Lengths in metres, from the nozzles' mouths. */
 export interface RocketFlame {
   /** Each jet's middle, [east, north] of the build's axis (its y and z), and its mouth's radius. */
@@ -53,19 +56,24 @@ export interface RocketFlame {
   thrust: number;
 }
 /** At most this many jets are followed one by one; more are gathered into rings of as many. */
-export const MOST_JETS = 9;
+export const MOST_JETS = 19;
 
-/** The flame at a moment, or null when nothing burns. */
-export function flameAt(p: AscentPlan, jets: readonly RocketJet[], s: AscentSample): RocketFlame | null {
-  if (!(s.engines > 0) || !(s.thrust > 0)) return null;
+/** The flame at a moment, or null when nothing burns. A stage on its way home (`climbs` false) is long let go. */
+export function flameAt(p: AscentPlan, jets: readonly RocketJet[], s: AscentSample, climbs = true): RocketFlame | null {
+  // The figures between two samples run on past an engine's stop: it is out by the time its stage is let go.
+  const goes = !climbs ? Infinity : p.ascent.dropped.find((d) => d.stage === s.stage)?.t_s ?? Infinity;
+  const thrust = s.thrust * Math.min(1, Math.max(0, (goes - s.t_s) / DIES_S));
+  if (!(s.engines > 0) || !(thrust > 0)) return null;
   const on = burningAt(p, s);
   const mine = jets.filter((j) => on.includes(j.stage));
   if (!mine.length) return null;
   const by = [...mine].sort((a, b) => Math.atan2(a.at[2], a.at[1]) - Math.atan2(b.at[2], b.at[1]) || a.r_m - b.r_m);
   // Engines shut on the way (a centre engine early) go from the middle out.
-  const lit = [...by].sort((a, b) => Math.hypot(b.at[1], b.at[2]) - Math.hypot(a.at[1], a.at[2])).slice(0, Math.max(1, Math.min(by.length, s.engines)));
+  // One ring's engines are as far out as each other to a millimetre, so they keep their order round it.
+  const out = (j: RocketJet) => Math.round(1000 * Math.hypot(j.at[1], j.at[2]));
+  const lit = [...by].sort((a, b) => out(b) - out(a)).slice(0, Math.max(1, Math.min(by.length, s.engines)));
   const every = lit.length > MOST_JETS ? lit.length / MOST_JETS : 1;
-  const kept = Array.from({ length: Math.min(MOST_JETS, lit.length) }, (_, i) => lit[Math.floor(i * every)]!);
+  const kept = Array.from({ length: Math.min(MOST_JETS, lit.length) }, (_, i) => lit[Math.floor((i + 0.5) * every)]!);
   const r = lit[0]!.r_m;
   const reach = Math.max(...lit.map((j) => Math.hypot(j.at[1], j.at[2]) + j.r_m));
   const exhaust = exhaustOf(p.rocket.stages[on[0]!]!);
@@ -79,8 +87,9 @@ export function flameAt(p: AscentPlan, jets: readonly RocketJet[], s: AscentSamp
     open: Math.max(0.05, Math.min(2.5, Math.tan((Math.min(68, s.jet_deg) * Math.PI) / 180))),
     wide_m: wide + reach * 0.35,
     length_m: length,
-    thick: exhaust === "sooty" ? 2.6 : 0.8,
-    thrust: s.thrust,
+    // Less burnt is less soot: as it dies it thins to nothing, or it stands there dark once it no longer glows.
+    thick: (exhaust === "sooty" ? 2.6 : 0.8) * Math.min(1, thrust),
+    thrust,
   };
 }
 

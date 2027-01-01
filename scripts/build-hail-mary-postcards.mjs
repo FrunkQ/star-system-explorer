@@ -6,7 +6,7 @@
 // listed in the pack's README; nothing is staged.
 // The cards between the stars are flown, not placed: the voyage planner's own leg from one real star to the other goes in
 // her log, with the figures the Shipyard works out for the design, and everything after follows from that leg.
-// Usage: scripts/build-shell.sh first, then node scripts/build-hail-mary-postcards.mjs [--only=<id>] [--check], then
+// Usage: scripts/build-shell.sh first, then node scripts/build-hail-mary-postcards.mjs [--only=<id>] [--rides] [--check], then
 // python3 -I scripts/build-hail-mary-pack.py.
 // --check rebuilds nothing: it reads the set and says whether every card is there, in order, with a stamp and its words.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -19,6 +19,9 @@ const NOT_OFFICIAL = "Fan work, not official.";
  * `join`: the second attached to the first over `over_min`, and with `let_go_s` let go at that
  * second, the campaign's clock moved on to it first. The camera may stand beside the second (`on: 2`). */
 const ship = (id, name, put, camera, caption, more = {}) => ({ id, name, ship: `fan.hail-mary.${put}`, system: "tau_ceti", body: "Adrian", camera, caption, ...more });
+/** The Blip-A stays in orbit round Tau Ceti, well outside Adrian's path, and the Hail Mary meets and leaves her there (Alex,
+ * 31 Dec 2026). How far out is ours. */
+const APART = { round_au: 0.8 };
 const EARTH = { system: "sol", body: "Earth" };
 const world = (id, name, system, body, caption, more = {}) => ({ id, name, system, body, caption, ...more });
 
@@ -42,23 +45,46 @@ const ON = {
   "tau-ceti": STOPS_AT_TAU_CETI_S + 3600,
   "blip-a": MET_S - 2 * DAY_S, "coming-over": MET_S - DAY_S, spinning: MET_S, docked: MET_S + DAY_S,
   "turning-apart": MET_S + 2 * DAY_S, "turning-together": MET_S + 2 * DAY_S, adrian: MET_S + 5 * DAY_S,
-  parting: PARTS_S, "beetles-away": HOMEWARD_S, turned: HOMEWARD_S,
+  sampling: MET_S + 6 * DAY_S, parting: PARTS_S, "beetles-away": HOMEWARD_S, turned: HOMEWARD_S,
   "forty-eridani": STOPS_AT_40_ERIDANI_S + 3600, erid: STOPS_AT_40_ERIDANI_S + 3 * DAY_S,
 };
+
+/** The cards that ride (TL9), each along its own ship's log, a stretch told from that log so that it is never typed twice:
+ * a whole leg between the stars, or the minutes round something happening. `from` and `to` read the pieces of the ship
+ * the card is about. The Blip-A comes over in the time her card gives her; she and the beetles part inside a few minutes. */
+const piece = (kind, last = false) => (log) => log.filter((p) => p.state.kind === kind).at(last ? -1 : 0);
+const RIDES = {
+  "under-way": { from: (l) => piece("between_stars")(l).from_s, to: (l) => piece("between_stars")(l).to_s },
+  "coming-over": { from: (l) => piece("mounted")(l).from_s, to: (l) => piece("mounted")(l).from_s + 96 * 60 },
+  parting: { from: (l) => piece("orbit")(l).from_s - 60, to: (l) => piece("orbit")(l).from_s + 600 },
+  "beetles-away": { from: (l) => piece("adrift")(l).from_s - 60, to: (l) => piece("adrift")(l).from_s + HOME.beetles_s + 1 },
+  turned: { from: (l) => piece("between_stars", true)(l).from_s, to: (l) => piece("between_stars", true)(l).to_s },
+};
+const TRAVEL = { schema: "sse.approach/1", stops: "each", hud: "at_stops", words: "captions", pace: "stately", style: "true", along: true };
+/** A card as the pack keeps it: with its ride, where it has one. */
+function withRide(id, card) {
+  const { bookmark } = card;
+  const ride = RIDES[id];
+  if (!ride) return card;
+  const ship = bookmark.pose?.about ?? bookmark.selected;
+  const log = card.world.ships.list.find((x) => x.id === (card.world.about ?? "@ship:0")).pieces;
+  return { ...card, bookmark: { ...bookmark, route: { ship, from_s: ride.from(log), to_s: ride.to(log) }, travel: TRAVEL } };
+}
 
 const CARDS = [
   ship("leaving", "Hail Mary, ready to leave", "hail-mary", { after_s: 5014, eye: [-0.7708, 0.1909, 0.6078], up: [-0.6026, -0.5278, -0.5985], eye_m: 88 }, "Forty-seven metres, three crew, and 41,500 t of Astrophage: what it takes to hold 1.5 g to Tau Ceti and stop there. The book gives her 2,000 t, enough to get there and not to stop. Nearly 4 years aboard, 13 at home.", EARTH),
   ship("beetle", "A beetle", "beetle", { after_s: 5014, eye: [-0.5781, -0.4923, 0.6507], up: [-0.7872, 0.1265, -0.6036], eye_m: 1.05 }, "John, Paul, George and Ringo: four of these carry the answer home. Half a metre long and nearly all fuel.", { ...EARTH, points: "flight" }),
   flown("under-way", "Between the Sun and Tau Ceti", "hail-mary", { from: "sol", to: "tau_ceti", leaves_s: 3200, at: "half" }, { eye: [-1.6, 1.7, 0.9], eye_m: 85 }, "Half way, at 99.5 per cent of light's speed. When she stops at Tau Ceti, 13.1 years will have gone by at home and 3.9 aboard."),
   world("tau-ceti", "Arrival at Tau Ceti", "tau_ceti", null, "The one star nearby that is not dimming. Four of its worlds were once claimed by astronomers, and the belt of debris was pictured by ALMA; the outermost planet is ours."),
-  ship("blip-a", "The Blip-A", "blip-a", { after_s: 8225, eye: [-0.1399, -0.7065, -0.6938], up: [0.5433, -0.6405, 0.5427], eye_m: 470 }, "Someone else is here. Racks of xenonite rods round a dark hull, and not one light on her: her crew have no eyes.", { points: "flight" }),
-  ship("coming-over", "The Blip-A comes over", "meeting", { on: 2, after_s: 5389, eye: [-0.6092, -0.6092, -0.5077], up: [-0.359, -0.359, 0.8615], eye_m: 560 }, "The stranger closes the last of the gap at a walking pace, door to door, with no word yet between them.", { many: 2, join: { over_min: 96 } }),
-  ship("spinning", "Turning for weight", "hail-mary", { after_s: 5389, eye: [-0.6283, -0.4512, 0.6338], up: [-0.7627, 0.1966, -0.6162], eye_m: 215 }, "To work in the laboratory, the Hail Mary splits on her own cables and turns, 3.45 times a minute, for one g.", { state: "turning" }),
-  ship("docked", "Two ships, made fast", "docked-pair", { after_s: 5389, eye: [-0.611, -0.4398, -0.6583], up: [-0.7762, 0.1695, 0.6072], eye_m: 330 }, "The Hail Mary alongside the Blip-A on a short gangway: a human and an Eridian, with one problem between them.", { points: "flight" }),
-  ship("turning-apart", "Let go, and turning", "side-by-side", { after_s: 5389, eye: [-0.8109, 0.5847, -0.0265], up: [-0.5852, -0.8105, 0.0258], eye_m: 400 }, "As in the film: they let go, the Hail Mary lets out her line and spins up, and the Blip-A turns beside her to match, like two wheels on one axle.", { state: "turning" }),
-  ship("turning-together", "Turning together", "side-by-side", { after_s: 5389, eye: [-0.6203, -0.4964, -0.6073], up: [-0.7705, 0.2406, 0.5904], eye_m: 430 }, "Side by side at one rate, neither moves past the other, so the tube between them joins again while they turn.", { state: "joined" }),
+  ship("blip-a", "The Blip-A", "blip-a", { after_s: 5389, eye: [-0.6247, 0.6247, 0.4685], up: [0.3313, -0.3313, 0.8835], eye_m: 470 }, "Someone else is here. Racks of xenonite rods round a dark hull, and not one light on her: her crew have no eyes.", { ...APART, points: "flight" }),
+  ship("coming-over", "The Blip-A comes over", "meeting", { on: 2, after_s: 5389, eye: [-0.7798, 0.4679, 0.4159], up: [0.3566, -0.214, 0.9094], eye_m: 520 }, "The stranger closes the last of the gap at a walking pace, door to door, with no word yet between them.", { ...APART, points: "flight", many: 2, join: { over_min: 96 } }),
+  ship("spinning", "Turning for weight", "hail-mary", { after_s: 5389, eye: [-0.6247, 0.6247, 0.4685], up: [0.3313, -0.3313, 0.8835], eye_m: 215 }, "To work in the laboratory, the Hail Mary splits on her own cables and turns, 3.45 times a minute, for one g.", { ...APART, state: "turning" }),
+  ship("docked", "Two ships, made fast", "docked-pair", { after_s: 5389, eye: [-0.6281, 0.5758, -0.5234], up: [-0.3858, 0.3537, 0.8521], eye_m: 480 }, "The Hail Mary alongside the Blip-A on a short gangway: a human and an Eridian, with one problem between them.", { ...APART, points: "flight" }),
+  ship("turning-apart", "Let go, and turning", "side-by-side", { after_s: 5389, eye: [-0.6247, 0.6247, 0.4685], up: [0.3313, -0.3313, 0.8835], eye_m: 400 }, "As in the film: they let go, the Hail Mary lets out her line and spins up, and the Blip-A turns beside her to match, like two wheels on one axle.", { ...APART, state: "turning" }),
+  ship("turning-together", "Turning together", "side-by-side", { after_s: 5389, eye: [-0.6247, 0.6247, 0.4685], up: [0.3313, -0.3313, 0.8835], eye_m: 430 }, "Side by side at one rate, neither moves past the other, so the tube between them joins again while they turn.", { ...APART, state: "joined" }),
   world("adrian", "Adrian", "tau_ceti", "Adrian", "Green with Taumoeba and streaked dark red with the Astrophage it eats. The answer is in that air, where the pressure is a fiftieth of Earth's.", { weather: true }),
-  ship("parting", "Each for home", "meeting", { on: 2, after_s: 5389, eye: [-0.6092, -0.6092, -0.5077], up: [-0.359, -0.359, 0.8615], eye_m: 620 }, "The doors are shut and the springs have pushed them off. From here one goes to 40 Eridani and one to the Sun.", { many: 2, join: { over_min: 0, let_go_s: 5200 } }),
+  ship("sampling", "The chain into Adrian's air", "hail-mary", null, "Ten kilometres of chain, let down to where the Taumoeba live. She leans on her engines to hold her place above it, and the rough air and the pull of the chain shake her all the while.", { state: "sampling", hold: { seat: "beside" } }),
+  ship("parting", "Each for home", "meeting", { on: 2, after_s: 5389, eye: [-0.7379, -0.527, 0.4216], up: [0.3431, 0.245, 0.9068], eye_m: 620 }, "The doors are shut and the springs have pushed them off. From here one goes to 40 Eridani and one to the Sun.", { ...APART, points: "flight", many: 2, join: { over_min: 0, let_go_s: 5200 } }),
   flown("beetles-away", "The beetles go home", "beetles", { ...HOME, at: "lit" }, { eye: [3, 0.7, 0.4], eye_m: 55, band: "infrared" }, "Homeward at 92 per cent of light's speed, she shuts off her engines and lets four beetles go. Their light is infrared, so that is how this is seen, in false colour: each white point is an engine at 500 g. In a second they are gone.", { many: 5 }),
   flown("turned", "For 40 Eridani", "beetles", { ...HOME, at: "turned" }, { eye: [3, 1.5, 0.6], eye_m: 120, band: "infrared" }, "It took 554 days to stop. Now she turns from home and burns for Rocky's star, 13.3 years off by Earth's clocks and 5.2 by her own, counting the stop. In infrared, false colour.", { many: 1 }),
   world("forty-eridani", "40 Eridani", "40_eridani", null, "Rocky's star, and the two small ones that go round it far out. Erid is the innermost world; Threeworld, the third, is where this star's Astrophage goes to breed."),
@@ -68,6 +94,14 @@ const CARDS = [
 const setNow = () => (existsSync(FILE) ? JSON.parse(readFileSync(FILE, "utf8")) : { ...SET, cards: [] });
 const cardId = (c) => `fan.hail-mary.card-${c.id}`;
 
+// The rides alone, on the cards as they are: no picture is taken again.
+if (process.argv.includes("--rides")) {
+  const set = setNow();
+  writeFileSync(FILE, `${JSON.stringify({ ...SET, cards: set.cards.map((k) => withRide(k.id.replace("fan.hail-mary.card-", ""), k)) }, null, 1)}\n`);
+  console.log(`hail mary postcards: ${Object.keys(RIDES).length} rides written`);
+  process.exit(0);
+}
+
 if (process.argv.includes("--check")) {
   const set = setNow();
   const bad = CARDS.flatMap((c, i) => {
@@ -76,6 +110,7 @@ if (process.argv.includes("--check")) {
     return [
       ...(k.caption === c.caption && k.name === c.name ? [] : [`${c.name}: its words are old`]),
       ...(/^data:image\//.test(k.stamp ?? "") ? [] : [`${c.name}: no stamp`]),
+      ...(JSON.stringify(withRide(c.id, k)) === JSON.stringify(k) ? [] : [`${c.name}: its ride is old (--rides)`]),
       ...(k.world?.how !== "clip" ? [`${c.name}: its world is ${k.world?.how}`] : []),
       ...((k.world?.ships?.list ?? []).length === (c.ship ? (c.many ?? 1) : 0) ? [] : [`${c.name}: it carries ${(k.world?.ships?.list ?? []).length} ships`]),
     ];
@@ -203,6 +238,21 @@ async function fly(page, workers, c, systems, scope, drive) {
   await settled(page, "rest", { timeout: 60000 }).catch((e) => console.log(`${c.name}: ${e.message}`));
 }
 
+async function setSampler(page, c) {
+  const hold = page.locator("[data-hold]");
+  await hold.waitFor({ timeout: 60000 });
+  await hold.locator("summary").click();
+  await hold.locator("[data-hold-go]").click();
+  await page.locator("[data-hold-note]").waitFor({ timeout: 90000 });
+  console.log(`${c.name}: ${await page.locator("[data-hold-note]").innerText()}`);
+  await page.locator("[data-go-beside]").click({ timeout: 60000 });
+  await page.locator("[data-held] dl").waitFor({ timeout: 120000 });
+  const seat = page.locator(`[data-held-seat="${c.hold.seat}"]`);
+  await seat.click();
+  await page.waitForFunction(() => !document.querySelector("[data-godown]")?.hasAttribute("data-flying"), undefined, { timeout: 60000 });
+  await page.waitForTimeout(2500);
+}
+
 async function make(browser, c) {
   // Each card on a browser of its own: a page holds only so many drawing contexts.
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
@@ -235,19 +285,21 @@ async function make(browser, c) {
     const mark = page.locator(`.area-chart .body[aria-label^="${c.body}"]`).first();
     await mark.waitFor({ timeout: 60000 });
     await setClock(page, c);
-    await mark.locator(".hit").click();
+    if (!c.round_au) await mark.locator(".hit").click();
     await page.waitForTimeout(500);
     const drive = async (command, args) => {
       const r = await page.evaluate(([x, y]) => window.sse.drive(x, y), [command, args]);
       if (r.status !== "done") throw new Error(`${c.name}: ${command}: ${JSON.stringify(r)}`);
     };
     await drive("add_construct", {});
+    if (c.round_au) await drive("type_add", {});
     const form = page.locator("[data-add-construct]");
+    if (c.round_au) await form.locator("[data-construct-au]").fill(String(c.round_au), { timeout: 60000 });
     await form.locator(`[data-construct-${c.many || c.ship.endsWith(".beetles") ? "group" : "design"}="${c.ship}"]`).click({ timeout: 60000 });
     await form.locator("[data-construct-add]").click();
     await form.waitFor({ state: "hidden", timeout: 60000 });
     const scope = decodeURIComponent(page.url()).match(/u:[^/]+\/sys:[\w@-]+/)[0];
-    const one = (n) => `${scope}/body:${c.body.toLowerCase()}/ship:${n}`;
+    const one = (n) => `${scope}${c.round_au ? "" : `/body:${c.body.toLowerCase()}`}/ship:${n}`;
     if (c.flight) await fly(page, workers, c, systems, scope, drive);
     // Each in its state, the first last, so the view goes beside her.
     for (let n = c.flight ? 0 : (c.many ?? 1); n >= 1; n--) {
@@ -278,7 +330,10 @@ async function make(browser, c) {
         await row.locator("[data-attach-to]").waitFor({ timeout: 60000 });
       }
     }
-    if (!c.flight) {
+    if (c.hold) {
+      // Held over the world with her line let down, by the form on her own card; then the view beside her.
+      await setSampler(page, c);
+    } else if (!c.flight) {
     const beside = one(c.camera.on ?? 1);
     await drive("select", { address: beside });
     await page.waitForTimeout(1000);
@@ -336,12 +391,12 @@ async function make(browser, c) {
   await box.locator("[data-postcard-message-input]").fill("");
   const [download] = await Promise.all([page.waitForEvent("download"), box.locator("[data-postcard-file]").click()]);
   const card = JSON.parse(readFileSync(await download.path(), "utf8"));
-  if (!card.bookmark?.pose) throw new Error(`${c.name}: the shutter kept no camera`);
+  if (!card.bookmark?.pose && !card.bookmark?.aloft && !card.bookmark?.view?.aloft) throw new Error(`${c.name}: the shutter kept no camera`);
   if (!/^data:image\//.test(card.stamp ?? "")) throw new Error(`${c.name}: no stamp came with it`);
   if (looks) writeFileSync(`${looks}/${c.id}.webp`, Buffer.from(card.stamp.split(",")[1], "base64"));
   if (c.weather && !card.bookmark.view?.weather) throw new Error(`${c.name}: the weather is not on it`);
   await ctx.close();
-  return { ...card, id: cardId(c), name: c.name, caption: c.caption, bookmark: { ...card.bookmark, id: c.id, name: c.name } };
+  return withRide(c.id, { ...card, id: cardId(c), name: c.name, caption: c.caption, bookmark: { ...card.bookmark, id: c.id, name: c.name } });
 }
 
 try {
@@ -350,7 +405,11 @@ try {
   // Two at a time; each is written as it is made, in the list's order, so a run that stops half way keeps what it has.
   const hand = async () => {
     for (let c = left.shift(); c; c = left.shift()) {
-      const card = await make(browser, c);
+      const card = await make(browser, c).catch(async (e) => {
+        // What was on the screen when it stopped, for whoever has to find out why.
+        if (looks) for (const [i, p] of browser.contexts().flatMap((x) => x.pages()).entries()) await p.screenshot({ path: `${looks}/stopped-${i}.png` }).catch(() => {});
+        throw e;
+      });
       const order = CARDS.map(cardId);
       const cards = [...setNow().cards.filter((k) => k.id !== card.id), card].filter((k) => order.includes(k.id)).sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id));
       writeFileSync(FILE, `${JSON.stringify({ ...SET, cards }, null, 1)}\n`);

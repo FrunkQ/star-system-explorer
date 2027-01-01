@@ -26,6 +26,7 @@ use crate::giant_colour::{prepare, Book};
 use serde::Serialize;
 use sse_climate::Conditions;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_light::column::Material;
 use sse_light::descent::{self, Layer, Lighting, Particles};
 use sse_weather::giants::{Profile, COLUMN_BOTTOM_BAR};
@@ -43,6 +44,8 @@ const GROUND_SENDS_BACK: f64 = 0.1;
 /// passes 20 °C, the warmth of Earth's surface (FH design 6; comfort is a
 /// species' own data, never the norm).
 const WARM_C: f64 = 20.0;
+/// A drawn layer and a deck of the mix are one where their feet are this near, in natural logs of pressure.
+const SAME_DECK: f64 = 0.25;
 /// The colour channels' centre wavelengths (red, green, blue), nm, as the
 /// colour sum's: per-metre optics are read there.
 const CHANNEL_NM: [f64; 3] = [650.0, 550.0, 460.0];
@@ -105,6 +108,9 @@ pub(crate) struct DeckOut {
     pub albedo: [f64; 3],
     pub asymmetry: f64,
     pub haze: bool,
+    /// The snow or rain under it, where its own air says what falls.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub falls: Option<crate::falling::UnderDeck>,
 }
 
 #[derive(Serialize)]
@@ -256,9 +262,13 @@ pub(crate) fn read(
     for a in cell.aerosols.iter().filter(|a| a.optical_depth > 0.0) {
         let (material, tau) = book.haze(sheet, a, &mut said)?;
         // The chromophore sits just over the top deck (Sromovsky et al.
-        // 2017); other hazes are spread through the air over the tropopause.
+        // 2017); hazes with no level of their own are spread through the air over the tropopause.
         let (top_bar, base_bar) = if a.kind == "chromophore" && top_deck.is_finite() {
             (top_deck * m::exp(-1.0), top_deck)
+        } else if let Some(p) = a.at_bar {
+            // One that keeps to a level of its own (a living layer) is laid there.
+            let w = m::exp(a.width_ln_p.max(0.05));
+            ((p / w).max(TOP_BAR), (p * w).max(TOP_BAR * 2.0))
         } else {
             (TOP_BAR, trop.max(TOP_BAR * 10.0))
         };
@@ -271,7 +281,7 @@ pub(crate) fn read(
         });
         deck_names.push((a.kind.clone(), true));
     }
-    note(&mut said, "Hazes carry no heights in the weather: the chromophore is laid one scale height thick on the top deck, other hazes through the air above the tropopause (fudge register)".into());
+    note(&mut said, "Hazes carry no heights in the weather: the chromophore is laid one scale height thick on the top deck, one with a level of its own at that level, other hazes through the air above the tropopause (fudge register)".into());
 
     // The pressures the column is cut at: even steps of log pressure, with
     // every deck's top and base among them.
@@ -297,7 +307,7 @@ pub(crate) fn read(
             }
         }
     }
-    cuts.sort_by(f64::total_cmp);
+    cuts.order_by(f64::total_cmp);
     cuts.dedup_by(|a, b| (*a / *b - 1.0).abs() < 1e-6);
 
     // Hydrostatic heights through the real temperatures, from the 1 bar
@@ -574,6 +584,39 @@ pub(crate) fn read(
         let f = m::ln(pb / cuts[j]) / m::ln(cuts[j + 1] / cuts[j]);
         z[j] + f * (z[j + 1] - z[j])
     };
+    // The air at a height of this column, for what falls through it.
+    let air_at = |z_m: f64| -> (f64, f64) {
+        let j = z.partition_point(|x| *x > z_m).clamp(1, z.len() - 1);
+        let f = ((z[j - 1] - z_m) / (z[j - 1] - z[j]).max(1e-9)).clamp(0.0, 1.0);
+        let p = cuts[j - 1] * m::pow(cuts[j] / cuts[j - 1], f);
+        (t_at(p), p * BAR_PA)
+    };
+    let mixed = if over_ground.is_some() {
+        vec![]
+    } else {
+        sse_weather::giants::layout(&block.giants, c).decks
+    };
+    let falls_from = |base_bar: f64, top_m: f64, base_m: f64| {
+        // The deck the air's mix makes at this layer's foot: what is drawn there may go by another name (a haze on it).
+        let near = |d: &&sse_weather::giants::Deck| {
+            d.snow_kg_m2_s > 0.0 && m::ln(d.base_bar / base_bar).abs() < SAME_DECK
+        };
+        let deck = mixed.iter().find(near)?;
+        let made_of = block
+            .giants
+            .condensables
+            .iter()
+            .find(|k| k.vapour.is_some() && k.gases == deck.gases)?;
+        crate::falling::under_deck(
+            sheet,
+            &block.settings,
+            c,
+            deck,
+            made_of,
+            [top_m, base_m, *z.last()?],
+            &air_at,
+        )
+    };
     let mut decks = vec![];
     for (d, (name, haze)) in laid.iter().zip(&deck_names) {
         let mat = &book.materials[d.material];
@@ -591,6 +634,11 @@ pub(crate) fn read(
             albedo: ch.map(|w| mat.omega[w]),
             asymmetry: ch.map(|w| mat.asymmetry[w]).iter().sum::<f64>() / 3.0,
             haze: *haze,
+            falls: if *haze {
+                None
+            } else {
+                falls_from(d.base_bar, tz, bz)
+            },
         });
     }
 
@@ -616,6 +664,7 @@ pub(crate) fn read(
         if *haze {
             continue;
         }
+        let name = name.trim_end_matches(" cloud");
         push(
             &mut named,
             "deck-top",
@@ -636,6 +685,57 @@ pub(crate) fn read(
                 d.base_bar
             ),
         );
+    }
+    for f in decks.iter().filter_map(|d| d.falls.as_ref()) {
+        let (what, way) = (format!("{} {}", f.of, f.kind), &f.way);
+        let mut mark = |id: &str, label: String, z_m: f64, why: String| {
+            named.push(Named {
+                id: id.into(),
+                label,
+                p_bar: air_at(z_m).1 / BAR_PA,
+                z_m,
+                why,
+            });
+        };
+        // A third of the way down, where it is still thick: a stop to see it from.
+        let foot = way.dries_m.or(way.rows.last().map(|r| r.height_m));
+        if let Some(foot) = foot {
+            let z_m = way.base_m - (way.base_m - foot) / 3.0;
+            let a = way.at(z_m);
+            let kind = if a.flake > 0.5 { "snow" } else { "rain" };
+            mark(
+                "falls",
+                format!("In the {} {kind}", f.of),
+                z_m,
+                format!(
+                    "What falls out of the cloud above, {:.1} mm wide and falling at {:.1} m/s",
+                    a.width_m * 1000.0,
+                    a.fall_m_s
+                ),
+            );
+        }
+        if let Some(z_m) = way.melts_m.filter(|z_m| *z_m < way.base_m) {
+            mark(
+                "melts",
+                format!("The {what} melts"),
+                z_m,
+                format!(
+                    "Flakes falling out of the cloud are half melted here: the air is {:.0} K",
+                    air_at(z_m).0
+                ),
+            );
+        }
+        if let Some(z_m) = way.dries_m {
+            mark(
+                "dries-up",
+                format!("The {what} dries up"),
+                z_m,
+                format!(
+                    "The last of what falls out of the cloud, {:.1} km under it, turns back to vapour in warmer air that is not full of it",
+                    (way.base_m - z_m) / 1000.0
+                ),
+            );
+        }
     }
     let warm = sse_core::sheet::T0C + WARM_C;
     if t_at(TOP_BAR) < warm && t_at(bottom) >= warm {
@@ -724,7 +824,7 @@ pub(crate) fn read(
         bottom,
         ends_why.clone(),
     );
-    named.sort_by(|a, b| a.p_bar.total_cmp(&b.p_bar));
+    named.order_by(|a, b| a.p_bar.total_cmp(&b.p_bar));
     let star_rgb = rgb(&star);
     note(&mut said, "The light is worked out for the star overhead; the view dims and slants it for the star's height (fudge register)".into());
     Ok(FromHere {

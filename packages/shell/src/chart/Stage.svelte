@@ -44,6 +44,7 @@
     railTucked = false,
     tuckRail,
     goPostcards,
+    goFind,
   }: {
     ws: Workspace;
     desk: Desk;
@@ -90,6 +91,8 @@
     tuckRail?: (tucked: boolean) => void;
     /** The rail's Postcards: the postcards taken here and everywhere. */
     goPostcards?: () => void;
+    /** The rail's Find: everything in the campaign, opened from the button pressed. */
+    goFind?: (from: HTMLElement) => void;
   } = $props();
   // The card over a framed picture opens on what is chosen, and is a tab while nothing is, so the picture has the width.
   // A card that is about the whole system (the roll call) stays open.
@@ -135,6 +138,8 @@
   };
 </script>
 
+<!-- Find (FA1): in the same place at every level and desk, as SSE3 had it. -->
+{#snippet find()}{#if goFind}<ToolButton label="Find anything in the campaign" icon="M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L21 21" keyhint="/" onclick={(e) => goFind(e.currentTarget as HTMLElement)} />{/if}{/snippet}
 {#snippet addingNote(a: NonNullable<Workspace["adding"]>)}
     <p class="undo-note clip-note" role="status" data-add-note={a.what ?? "world"}>{#if a.what === "construct"}Press where the ship or station should go: round {a.label}, or on a world to put it above that world.{:else}Press on the chart where it should go round {a.label}; the ghost says how far out.{/if} Esc puts it away.{#if typeAdd} <button type="button" class="type-add" data-add-type onclick={typeAdd}>Type a distance</button>{/if}</p>
 {/snippet}
@@ -150,6 +155,7 @@
           {#if ws.frame?.measure}<ToolButton label="Measure" icon="M3 17L17 3M6 14l2 2M9 11l2 2M12 8l2 2M15 5l2 2" pressed={ws.frame.measure.on} onclick={ws.frame.measure.press} />{:else}<ToolButton label="Measure: comes to this level with the one stage" icon="M3 17L17 3M6 14l2 2M9 11l2 2M12 8l2 2M15 5l2 2" disabled={true} />{/if}
           <ToolButton label="Home: ring home and level the view" icon="M4 11l8-7 8 7M6 9.5V20h12V9.5" onclick={home} />
           <ToolButton label="Postcards" icon="M4 6h16v12H4zM4 6l8 6 8-6" onclick={() => goPostcards?.()} />
+          {@render find()}
         {/snippet}
         {#snippet context()}
           {#if hasTool(ws.lens, "undo") && (partShows("tools", desk, "undo") || ws.branch)}<ToolButton label="Undo" icon="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" keyhint="Control+Z" disabled={ws.undo.length === 0 || ws.mode !== "edit" || !!ws.branch} onclick={() => undo(true)} />
@@ -192,6 +198,7 @@
   {#if viewSpec && ws.view}<div class="camera-at"><div class="camera-box" data-chart-overlay><CameraBar spec={viewSpec} choice={ws.view} {level} onchange={setView} metered={ws.metered ?? null} zoom={ws.zoom ?? null} onzoom={askZoom} ontake={takePostcard} onblend={askBlend} /></div></div>{/if}
   <div class="area-chart" bind:this={chartEl}>{#if chartMount}{#key openings}<div class="fill" use:view={chartMount}></div>{/key}{/if}</div>
   <nav class="tools" aria-label="Tools" data-chart-overlay>
+    {@render find()}
     {#if partShows("tools", desk, "select")}<ToolButton label="Select" icon="M5 3l14 8-6 2-2 6z" pressed={true} />{/if}
     {#if hasTool(ws.lens, "undo") && (partShows("tools", desk, "undo") || ws.branch)}<ToolButton label="Undo" icon="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" keyhint="Control+Z" disabled={ws.undo.length === 0 || ws.mode !== "edit" || !!ws.branch} onclick={() => undo(true)} />
     <ToolButton label="Redo" icon="M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3" keyhint="Control+Shift+Z" disabled={ws.redo.length === 0 || ws.mode !== "edit" || !!ws.branch} onclick={() => undo(false)} />{/if}

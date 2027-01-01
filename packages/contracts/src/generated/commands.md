@@ -466,7 +466,7 @@ SV1: what each audience knows of `address` at `at_s` (absent: now): per audience
 
 ## `set_known`
 
-SV1: set what `audience` knows: a thing's landmark (`landmark` null takes its own grant back) or, with `field`, one field's exception (null drops it). `scope` is `this` (the default), `children` (the thing and everything under it that has its own setting) or `{list: [addresses]}`. `from_s` is when the news reaches them (later waits on the campaign clock; earlier: known since). ONE `observe.grant` event, so one undo. GM only.
+SV1: set what `audience` knows: a thing's landmark (`landmark` null takes its own grant back) or, with `field`, one field's exception (null drops it). `scope` is `this` (the default), `children` (the thing and everything under it that has its own setting) or `{list: [addresses]}`. `from_s` is when the news reaches them (later waits on the campaign clock; earlier: known since). `told` with a `field` is a cover story (SV5): they are told its `value` in place of the true one, unmarked, until the field is next set or, with `until`, they hear of the thing at that address. What the table (`everyone`) is told, every seat with no setting of its own is told. ONE `observe.grant` event, so one undo. GM only.
 
 - trivial, writes (shared); touches known, record; needs gm; settling
 - Answers: `known_set`
@@ -479,6 +479,7 @@ SV1: set what `audience` knows: a thing's landmark (`landmark` null takes its ow
 | `landmark` | text | optional |  |
 | `field` | text | optional |  |
 | `scope` | any JSON | optional |  |
+| `told` | ToldInstead | optional |  |
 | `from_s` | date (universe seconds) | optional |  |
 | `at_s` | date (universe seconds) | required |  |
 
@@ -633,6 +634,7 @@ Weather from the rule-based weather block (weather track): `want` is `climate`, 
 | `light_t_k` | number (kelvin) | optional | The light's black-body temperature for `colour`, K; default the Sun's. |
 | `height_m` | number (metres) | optional | `want: "place"`: the height pressed on above the datum, m, and whether it is under the sea. Neither given: the band's own mix. |
 | `sea` | true or false | optional |  |
+| `ice` | true or false | optional | `want: "place"`: whether ice covers it. Ice below the datum of a world with a sea is that sea frozen over: the weather is on the ice, not at `height_m`, which is the sea's floor. |
 | `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `read_light`
@@ -848,6 +850,18 @@ The colour of light inside a world's shadow (VP-L3): each of `items` is `sse_lig
 |---|---|---|---|
 | `items` | list of ShadowAsk | required |  |
 
+## `read_eclipse`
+
+An eclipse seen from a place on the ground: each of `items` is `sse_light::eclipse::EclipseAsk` `{id, star {at_m, radius_m}, bodies [{at_m, radius_m, umbra?}], world_radius_m, air? {scale_height_m, tau}}`, places in metres east, north and up. It says how much of the star is hidden, the light left, and the sky's light left each way.
+
+- light, reads; needs seat; settling
+- Answers: `eclipse_read`
+- Edge: per item: 96 looks of 12 pieces of air each, one flow run a piece and body
+
+| argument | type | | what |
+|---|---|---|---|
+| `items` | list of EclipseAsk | required |  |
+
 ## `formation_record`
 
 How a system in the open universe was made (the Formation screen, F10): a grown system's formation request, re-run through the same pure pipeline as `run_formation`. Read-only; an imported or authored system answers with no record and why.
@@ -1000,6 +1014,7 @@ What stops the wind at each body (MF6 part 1): for each of `bodies` (radius, dip
 | `fixture` | text | optional |  |
 | `system` | address | optional | An adopted system: every planet read from its facts, each with a `glance` (what holds off the wind, bubble size, shielded or not, the ground's dose as a share of open space, belt extent, and whether the field is measured, computed, none or unresolved). |
 | `at_s` | date (universe seconds) | optional |  |
+| `storms` | list of StormAt | optional | Of an adopted system: the star's ejections that have reached its worlds (`read_activity` says which and when). While one blows past, its wind stands in for the everyday one, so the world's bubble shrinks and its aurora brightens and spreads; that world's answer carries the `storm`, with how long it lasts. |
 | `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `read_composition`
@@ -1230,7 +1245,7 @@ Preview a class atlas scheme over the open campaign (GM machine): label every bo
 
 ## `elements_in`
 
-K17 (editing design 10B, F4): orbital elements typed in another convention, converted to the kernel's (the system's own plane, about the host, with the orbit's own epoch). `measured_from` is `system` (the default) or a plane `{pole_lon_rad, pole_lat_rad, zero_lon_rad?}` in the system's frame (Earth's equator in an ecliptic frame: pole at longitude 90°, latitude 90° less the obliquity, zero 0). `centred_on` is `parent` (the default) or `shared`, the pair's shared centre, which needs the masses (read from the record, or `mass_kg`). `true_on_s` is the elements' date, kept as the orbit's epoch. Nothing is written: the reply holds the edits to send (`set_authored_batch`).
+K17 (editing design 10B, F4): orbital elements typed in another convention, converted to the kernel's (the system's own plane, or for a moon the plane its orbit keeps to, about the host, with the orbit's own epoch). `measured_from` is `system` (the default), `host` (that plane already) or a plane `{pole_lon_rad, pole_lat_rad, zero_lon_rad?}` in the system's frame (Earth's equator in an ecliptic frame: pole at longitude 90°, latitude 90° less the obliquity, zero 0). `centred_on` is `parent` (the default) or `shared`, the pair's shared centre, which needs the masses (read from the record, or `mass_kg`). `true_on_s` is the elements' date, kept as the orbit's epoch. Nothing is written: the reply holds the edits to send (`set_authored_batch`).
 
 - trivial, reads; needs seat; settling
 - Answers: `elements_converted`
@@ -1629,6 +1644,31 @@ S5's descent scene: survey a world as `survey_surface` does (a `fixture`, or a `
 | `deck` | Deck | optional | GC2: a built deck at the site, judged in place of the bare ground. |
 | `rough` | list of RoughAir | optional | The rough air on the way down (the weather column's bands, metres above the site): the answer then has `ride`, how far the craft rocks and how hard it is jolted at each telemetry line. |
 | `blast` | Blaster | optional | LB1: the ship's nozzles (each one's mouth and their number, how far from the middle they stand, their height above the feet) and its feet: the answer then has `blast`, what the landing does to open ground (a swept dish, a pit, the widest stone rolled away, how far the feet sink), or null where it leaves no mark (a deck, a liquid, no engine, not landed). |
+| `splash` | Splash | optional | FL1: the hull that meets the liquid, where the site is a sea, a lake or a river, and how far it hangs from upright: the answer then has `splash` (how hard it is stopped, whether it floats, which way up, and how it bobs until it lies still) and a verdict of splashed-down, sinks or broken-by-the-splash. Left out: a site under a liquid is no place to land. |
+| `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
+
+## `float_craft`
+
+How any craft, boat, dock or base floats at a place on a world, in the liquid that is there: how deep it sits, every way up it can rest, whether it sinks, how long it bobs and rocks, and how much ballast would stand it on end. `hull` is its outline from foot to tip (`{mass_kg, mass_at_m, mass_up_m?, spread_m?, square?, stations: [{at_m, width_m, depth_m?, up_m?}]}`). With `waves` (the sea report's trains) it says how each lifts and leans it; with `speed_m_s`, how hard the liquid hits it coming down at `lean_deg` from upright and how it settles after.
+
+- medium, reads; needs seat; settling
+- Answers: `craft_floated`
+- Edge: a survey as survey_surface (cached for the same world), one site read, and sums over 60 slices of the hull at 46 leans
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | optional |  |
+| `body` | text | optional |  |
+| `fixture` | text | optional |  |
+| `at_s` | date (universe seconds) | optional |  |
+| `options` | SurveyOptions | optional |  |
+| `quick` | true or false | optional |  |
+| `hull` | Hull | required |  |
+| `lat_deg` | number (degrees) | required |  |
+| `lon_deg` | number (degrees) | required |  |
+| `lean_deg` | number (degrees) | optional | How far it leans from upright: 0 on its foot, 90 level with its deck up, 180 on its nose (default the firmest way it can rest). |
+| `speed_m_s` | number (m/s) | optional | How fast it comes down on the liquid, m/s. |
+| `waves` | list of Passing | optional | The waves going by, and how far each one's way is from the hull's own heading, degrees. |
 | `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `plan_ascent`
@@ -1653,6 +1693,7 @@ LP1's climb, the landing's mirror: survey a world as `plan_descent` does, stand 
 | `heading_deg` | number (degrees) | optional | The way it heads, degrees east of north (default 90, east). |
 | `orbit_m` | number (metres) | optional | The orbit's height above the world's mean radius, m (default the lowest clear of the air). |
 | `pad_height_m` | number (metres) | optional | Height of the pad's table above the ground, m. |
+| `afloat` | true or false | optional | FL2: it stands in the liquid at the place in place of a pad, on ballast if it needs it to stay upright, lets the ballast go and lights its engines under the surface. The answer then has `afloat`. |
 | `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `plan_hop`
@@ -2288,6 +2329,54 @@ SS1: the one set of ship sums. Give `ship` (a stock id or a record) or `build` (
 | `states` | list of State | optional | YD19: named states given beside a `build` that is not kept yet, each summed as a design's are. |
 | `state` | text | optional | YD19: the state it is in: the sums are of the build as it stands there, with what it let go gone. |
 
+## `tow_line`
+
+HL1: one craft towing another, or a lump of stated mass, on a line in empty space: the snatch as slack is taken up, the pull while she burns, and what she tows coming on after her once she stops, until it meets her, the line parts or `run_s` is out.
+
+- light, reads; needs seat; settling
+- Answers: `line_tows`
+- Edge: a string of weights between two craft stepped through run_s
+
+| argument | type | | what |
+|---|---|---|---|
+| `design` | text | required | The one that pulls, a kept or a pack's design, and the state she is in. |
+| `state` | text | optional |  |
+| `aboard` | Aboard | optional | What she has aboard now. |
+| `at_s` | date (universe seconds) | optional |  |
+| `load` | TowLoad | required | What is towed: a design as it stands, or a mass. |
+| `line` | Line | required | The line; what is on its end is `load`'s. |
+| `throttle` | number | optional | Share of her engines' most, 0 to 1; absent, all of it. |
+| `burn_s` | number (seconds) | required |  |
+| `slack_m` | number (metres) | optional | Line lying loose between them at the start, m. |
+| `aside_m` | number (metres) | optional | How far off her line of flight what she tows starts, m. |
+| `brakes_n` | number | optional | How hard what she tows holds itself back once she stops, N. |
+| `meet_m` | number (metres) | optional | How near the line's two ends may come before the craft touch, m. |
+| `run_s` | number (seconds) | required |  |
+
+## `hang_line`
+
+HL1: a ship held low over a world on her engines, leaning the way she flies, with a line let down into its air: the speed her lean goes with, how the line lies and how hard it pulls, what stirs the air there, and with `run_s` that many seconds of how they shake (moments of rock, jolt and pull, and the line's shapes).
+
+- light, reads; needs seat; settling
+- Answers: `line_hangs`
+- Edge: a string of weights stepped through run_s; without it a few blocks
+
+| argument | type | | what |
+|---|---|---|---|
+| `world` | text | required | The world whose air it is let down into: its address, or a weather fixture's name. |
+| `lat` | number | optional |  |
+| `sun_height_deg` | number (degrees) | optional | How high its star stands; absent, as at noon in mid year. |
+| `end_bar` | number | optional | The pressure the line's end hangs at; absent, the middle of the world's deepest living layer. |
+| `design` | text | required | The ship, a kept or a pack's design, and the state she is in. |
+| `state` | text | optional |  |
+| `aboard` | Aboard | optional | What she has aboard now. |
+| `at_s` | date (universe seconds) | optional |  |
+| `hull` | HullShape | required | Her length and width, and where the line is made fast: ahead of her centre of mass, and out from it. |
+| `line` | Line | required |  |
+| `lean_deg` | number (degrees) | required | How far she leans from upright, the way she flies. |
+| `run_s` | number (seconds) | optional |  |
+| `draw` | integer | optional | Which of many equally likely runs. |
+
 ## `station_sums`
 
 SS2: the one set of station sums. Ask once with the record's figures for what a shape is sized from (`volume_m3`, `spin_min_radius_m`, `power_w`, `solar_m2`, `radiator_m2`, `mass_kg`), then again with the `frame` the shape drew (`{spin_radius_m?, height_m?, pyramid?, reach_m, size_m}`) for its `spin`, `strength` (a megastructure when present), `escape_m_s` and `docks`. Every figure is its block's.
@@ -2310,19 +2399,37 @@ SS2: the one set of station sums. Ask once with the record's figures for what a 
 
 ## `built_forms`
 
-MG1: the megastructures of a system, worked out: each one's parts in metres where they stand, its figures, what it needs to hold together, what stands in its way and what it does to its world's warmth. With `try_at` and `try_form` one that is not built yet is worked out too, and nothing is kept.
+MG1: the megastructures of a system, worked out: each one's parts in metres where they stand, its figures, what it needs to hold together, what stands in its way and what it does to its world's warmth. With `try_at` and `try_form` one that is not built yet is worked out too, and nothing is kept. An `audience` (absent: the GM) is given what it has been told of, and tries nothing.
 
-- light, reads; needs gm; settling
+- light, reads; needs seat; settling
 - Answers: `built_forms_are`
 - Edge: a few blocks per structure
 
 | argument | type | | what |
 |---|---|---|---|
 | `system` | address | required |  |
+| `audience` | text | optional |  |
 | `at_s` | date (universe seconds) | optional |  |
 | `try_at` | text | optional | The star or world to try one at. |
 | `try_form` | Form | optional | The one to try: its kind and the figures set. |
 | `instead_of` | text | optional | The structure standing there that the one tried takes the place of. |
+
+## `built_ground`
+
+MG16: the ground people live on, on a structure that has any: a ringworld's floor, the strip round a spun Dyson sphere, the top of a Birch planet. For one that stands (`address`) or one tried (`try_at` with `try_form`), it gives how it lies, each belt's climate, what grows where, how many people its farms feed, and a map of one stretch of it, which is repeated all the way round. An `audience` (absent: the GM) is given what it has been told of, and tries nothing.
+
+- light, reads; needs seat; settling
+- Answers: `built_ground_is`
+- Edge: a map of 131,072 cells laid out
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | required |  |
+| `audience` | text | optional |  |
+| `at_s` | date (universe seconds) | optional |  |
+| `address` | address | optional | The structure whose ground is wanted. |
+| `try_at` | text | optional | The star to try one at. |
+| `try_form` | Form | optional | The one to try: its kind and the figures set. |
 
 ## `warm_to`
 
@@ -2602,7 +2709,7 @@ TV2: where a construct is in its flights at `at_s`, read from its flight log on 
 
 ## `ships_at`
 
-TV3: every ship in a system at `at_s` (ship flight design section 7): each construct with a flight log on the record, and each log held with `hold_flights`, placed by one closed-form read of its log. A read only: nothing about a ship depends on whether it was asked for. With `audience` (absent: the GM), players get the constructs their scene of the system shows, and held logs marked public.
+TV3: every ship in a system at `at_s` (ship flight design section 7): each construct with a flight log on the record, and each log held with `hold_flights`, placed by one closed-form read of its log. A read only: nothing about a ship depends on whether it was asked for. With `audience` (absent: the GM), players get the constructs their scene of the system shows, and held logs marked public. `follow` names a craft of the held logs to be listed by itself where it is, with its place beside its world, and not counted among those gathered there.
 
 - light, reads; needs seat; settling
 - Answers: `ships_are`
@@ -2615,6 +2722,7 @@ TV3: every ship in a system at `at_s` (ship flight design section 7): each const
 | `fixture` | text | optional |  |
 | `nav` | NavSystem | optional |  |
 | `system` | address | optional |  |
+| `follow` | text | optional |  |
 
 ## `hold_flights`
 
@@ -3491,6 +3599,51 @@ The campaign's own tag declarations (TG1), in the shape of a pack's `provides.ot
 - light, reads; needs seat; settling
 - Answers: `campaign_tags_listed`
 - Edge: reads the campaign's own tag declarations from the record
+
+## `tags_in`
+
+TG10: every tag on every thing at or under `scope` (all of the universe without one), as the last word on it: what put it there (a pack's rule with the facts it read, or the GM), what the GM holds off, who knows it, and every tag the stack or the campaign declares, with its label, group and colour. GM only.
+
+- light, reads; needs gm; settling
+- Answers: `tags_read`
+- Edge: linear in things x tag rules within the scope
+
+| argument | type | | what |
+|---|---|---|---|
+| `scope` | address | optional |  |
+
+## `edit_tag`
+
+TG10: name, describe, colour or group one of the campaign's own tags; what is left out stays as it is. `group` is a group's id, and with `group_label` a new one is made (an empty id takes the tag out of its group). `gone` takes the tag off the list of tags on offer: a thing still carrying it keeps it. `carries` is what it carries besides a colour (`image`); an empty text, or colour, goes back to its group's. A pack's own tag is the pack's to change, all but what it wears.
+
+- trivial, writes (shared); touches record; needs gm; settling
+- Answers: `tag_edited`
+- Edge: one or two record events
+
+| argument | type | | what |
+|---|---|---|---|
+| `id` | text | required |  |
+| `label` | text | optional |  |
+| `about` | text | optional |  |
+| `colour` | text | optional |  |
+| `carries` | map | optional |  |
+| `group` | text | optional |  |
+| `group_label` | text | optional |  |
+| `gone` | true or false | optional |  |
+
+## `edit_tag_group`
+
+TG16: the colour a tag group gives its tags, and whatever else it gives them to carry (`image`: `asset:<id>` or `builtin:<id>`), where a tag has none of its own. Any group, a pack's too; what is left out stays, and an empty text takes one away.
+
+- trivial, writes (shared); touches record; needs gm; settling
+- Answers: `tag_group_edited`
+- Edge: one record event
+
+| argument | type | | what |
+|---|---|---|---|
+| `id` | text | required |  |
+| `colour` | text | optional |  |
+| `carries` | map | optional |  |
 
 ## `read_matter`
 

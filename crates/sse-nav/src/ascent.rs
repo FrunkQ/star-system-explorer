@@ -14,6 +14,7 @@
 
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_physics::Law;
 
 use crate::descent::{level, Hazard};
@@ -123,9 +124,80 @@ pub struct Rocket {
     /// Most push its load may feel, g (default the pack's).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub g_limit: Option<f64>,
+    /// How far its lowest engines' mouths stand below its closed hull, m
+    /// (default as far as the widest of them is wide).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bell_m: Option<f64>,
 }
 
 impl Rocket {
+    /// The hull it would float on: its stages one on another from its engines'
+    /// mouths up, and what rides above them narrowing to its tip. Its bells
+    /// are open and hold nothing up; its tanks are full from end to end.
+    // plumbing: stacks the stages' lengths, and takes the middle of their masses.
+    pub fn hull(&self) -> crate::float::Hull {
+        let bell = self.bell_m.unwrap_or_else(|| {
+            let low = self.stages.iter().take_while(|s| s.beside).count() + 1;
+            let mouths = self.stages.iter().take(low).flat_map(|s| &s.engines);
+            mouths.map(|e| e.exit_width_m).fold(0.0, f64::max)
+        });
+        let at = |at_m: f64, width_m: f64| crate::float::Station {
+            at_m,
+            width_m,
+            depth_m: None,
+            up_m: 0.0,
+        };
+        let (mut x, mut stations) = (bell, vec![]);
+        // Mass, where its middle is, and how long it is.
+        let mut parts: Vec<[f64; 3]> = vec![];
+        let mut beside: Vec<(f64, f64)> = vec![];
+        for s in &self.stages {
+            let kg = s.dry_kg + s.propellant_kg + s.sheds.iter().map(|x| x.mass_kg).sum::<f64>();
+            if s.beside {
+                beside.push((kg, s.length_m));
+                parts.push([kg, x + 0.5 * s.length_m, s.length_m]);
+                continue;
+            }
+            let wide = if s.width_m > 0.0 {
+                s.width_m
+            } else {
+                self.width_m
+            };
+            // Strap-ons widen the stage they stand beside to the whole's width.
+            let wide = if beside.is_empty() {
+                wide
+            } else {
+                self.width_m
+            };
+            beside.clear();
+            stations.push(at(x, wide));
+            stations.push(at(x + s.length_m, wide));
+            parts.push([kg, x + 0.5 * s.length_m, s.length_m]);
+            x += s.length_m;
+        }
+        let top = self.length_m.max(x);
+        if top > x {
+            let wide = stations.last().map_or(self.width_m, |s| s.width_m);
+            stations.push(at(0.5 * (x + top), wide));
+            stations.push(at(top, 0.1 * wide));
+        }
+        parts.push([self.payload_kg, 0.5 * (x + top), top - x]);
+        let kg: f64 = parts.iter().map(|p| p[0]).sum();
+        let mid = parts.iter().map(|p| p[0] * p[1]).sum::<f64>() / kg;
+        let turn: f64 = parts
+            .iter()
+            .map(|p| p[0] * ((p[1] - mid) * (p[1] - mid) + p[2] * p[2] / 12.0))
+            .sum();
+        crate::float::Hull {
+            name: self.name.clone(),
+            mass_kg: kg,
+            mass_at_m: mid,
+            spread_m: Some(m::sqrt(turn / kg).max(0.01)),
+            stations,
+            ..Default::default()
+        }
+    }
+
     /// The stage that carries on after `core`: the next that burns alone or
     /// has the strap-ons beside it.
     fn next_core(&self, core: usize) -> usize {
@@ -377,7 +449,7 @@ pub struct Dropped {
 
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct AscentOutcome {
-    /// orbit, short-of-orbit, stays-on-the-pad.
+    /// orbit, short-of-orbit, stays-on-the-pad, stays-afloat.
     pub result: String,
     /// Release to cut-off, s.
     pub duration_s: f64,
@@ -407,6 +479,11 @@ pub struct AscentOutcome {
     pub gravity_loss_m_s: f64,
     pub drag_loss_m_s: f64,
     pub back_pressure_loss_m_s: f64,
+    /// Launched afloat: when its engines' mouths came clear of the surface, and how fast.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left_liquid_s: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left_liquid_m_s: Option<f64>,
     pub why: Vec<String>,
 }
 
@@ -621,7 +698,95 @@ enum Drift {
     Closing,
 }
 
+/// A rocket that leaves from the liquid it floats in: no pad, no hold.
+pub struct Wet<'a> {
+    pub liquid: &'a crate::float::Liquid,
+    /// Its hull from the mouths of its engines up, full, its ballast let go.
+    pub hull: &'a crate::float::Hull,
+    /// How deep the mouths are as they light, m.
+    pub mouth_m: f64,
+    pub float: &'a crate::float::FloatPack,
+}
+
+/// The same, read once: how much of it is under at each depth of its mouths.
+pub(crate) struct WetRun {
+    laws: crate::float::Laws,
+    density: f64,
+    mouth_m: f64,
+    /// Volume under and wetted sides by depth, evenly from none to the start's.
+    rows: Vec<[f64; 2]>,
+    face_m2: f64,
+    with_kg: f64,
+    drags: [f64; 2],
+}
+
+/// Rows of that table.
+const WET_ROWS: usize = 240;
+
+impl WetRun {
+    fn read(w: &Wet) -> Result<WetRun, String> {
+        w.hull.check()?;
+        if !(w.mouth_m > 0.0 && w.mouth_m.is_finite()) {
+            return Err("a launch afloat starts with its engines under the surface".into());
+        }
+        let laws = crate::float::Laws::take()?;
+        let wide = w.hull.widest_m();
+        let face_m2 = core::f64::consts::PI * wide * wide / 4.0;
+        // Deep enough for one that sinks back under its own start.
+        let rows = crate::float::by_depth(w.float, w.hull, 1.5 * w.mouth_m, WET_ROWS)?;
+        Ok(WetRun {
+            density: w.liquid.density_kg_m3,
+            mouth_m: w.mouth_m,
+            rows,
+            face_m2,
+            with_kg: laws.with_it(w.liquid.density_kg_m3, face_m2, 0.5 * wide),
+            drags: [w.float.face_drag, w.float.skin_drag],
+            laws,
+        })
+    }
+    /// Volume under and wetted sides with the mouths this deep.
+    fn at(&self, deep: f64) -> [f64; 2] {
+        let f = (deep / (1.5 * self.mouth_m)).clamp(0.0, 1.0) * (WET_ROWS - 1) as f64;
+        let k = (f as usize).min(WET_ROWS - 2);
+        let (a, b, f) = (self.rows[k], self.rows[k + 1], f - k as f64);
+        [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]
+    }
+    /// The push it feels, m/s², with this thrust and mass, its mouths `deep` under and rising at `w`.
+    fn push(&self, thrust: f64, mass: f64, deep: f64, w: f64, g: f64) -> f64 {
+        let [volume, sides] = self.at(deep);
+        let [d] = ask(
+            &self.laws.drag,
+            &[
+                self.density,
+                w,
+                self.face_m2,
+                sides,
+                self.drags[0],
+                self.drags[1],
+            ],
+        );
+        let [p] = ask(
+            &self.laws.push,
+            &[
+                thrust,
+                self.density,
+                volume,
+                mass,
+                self.with_kg,
+                if w < 0.0 { -d } else { d },
+                g,
+            ],
+        );
+        p
+    }
+    fn pressure(&self, deep: f64, air_pa: f64, g: f64) -> f64 {
+        let [p] = ask(&self.laws.press, &[self.density, g, deep, air_pa]);
+        p
+    }
+}
+
 pub(crate) struct Flight<'a> {
+    pub(crate) wet: Option<&'a WetRun>,
     pub(crate) p: &'a AscentPack,
     pub(crate) s: &'a Site<'a>,
     pub(crate) v: &'a Rocket,
@@ -838,8 +1003,10 @@ impl Flight<'_> {
         let full_mass = v.mass_kg();
         let fuel0: f64 = v.stages.iter().map(|x| x.propellant_kg).sum();
         let mut mass = full_mass;
+        // Afloat, its mouths start under the surface the heights count from.
+        let below = self.wet.map_or(0.0, |w| w.mouth_m);
         let mut c = State {
-            h: s.ground_m,
+            h: s.ground_m - below,
             u: s.spin_m_s,
             w: 0.0,
             x: 0.0,
@@ -851,7 +1018,8 @@ impl Flight<'_> {
             (p.nose_swing_m_s / v.length_m.max(1.0)).min(10.0_f64.to_radians()),
         );
         let clear = p.clear_lengths * v.length_m.max(10.0);
-        let mut t = -p.lead_s;
+        // Nothing holds a floating rocket: it moves as its engines build.
+        let mut t = if self.wet.is_some() { 0.0 } else { -p.lead_s };
         let mut next = t;
         // The first group: strap-ons and the stage they stand beside.
         let mut core = 0;
@@ -862,8 +1030,10 @@ impl Flight<'_> {
         live[..=core].iter_mut().for_each(|l| l.lit_at = 0.0);
         let mut lights_at = f64::NEG_INFINITY;
         let mut pitch = up;
-        let mut held = true;
-        let mut phase = "hold";
+        let mut held = self.wet.is_none();
+        // Read on the way out: the push it leaves the surface with.
+        let mut weigh = self.wet.is_some();
+        let mut phase = if held { "hold" } else { "wet" };
         let mut following = false;
         let mut drift = Drift::Climbing;
         let (mut said_mach, mut said_q) = (false, false);
@@ -877,7 +1047,14 @@ impl Flight<'_> {
                 });
             }
         };
-        say(t, "ignition", "engines lit, held on the pad".into());
+        say(
+            t,
+            "ignition",
+            match self.wet {
+                Some(w) => format!("engines lit {:.0} m below the surface", w.mouth_m),
+                None => "engines lit, held on the pad".into(),
+            },
+        );
         let mut tel = vec![];
         let mut dropped = vec![];
         let o = &mut out.outcome;
@@ -889,9 +1066,27 @@ impl Flight<'_> {
         while t < p.max_s {
             let a = self.around(c);
             let z = c.h - s.ground_m;
+            // Still in the liquid: its mouths push out against that much more.
+            let wet = self.wet.filter(|_| z < 0.0);
+            let around_pa = wet.map_or(a.air.pressure_pa, |w| {
+                w.pressure(-z, a.air.pressure_pa, s.gravity_m_s2)
+            });
+            if self.wet.is_some() && wet.is_none() && phase == "wet" {
+                phase = "rise";
+                o.left_liquid_s = Some(t);
+                o.left_liquid_m_s = Some(c.w);
+                weigh = true;
+                say(
+                    t,
+                    "clear-of-liquid",
+                    format!("clear of the surface at {:.0} m/s", c.w),
+                );
+            }
             // What burns now, and how hard.
             let build = if held {
                 ((t + p.watch_s + p.build_s) / p.build_s).clamp(0.0, 1.0)
+            } else if self.wet.is_some() {
+                (t / p.build_s).clamp(0.0, 1.0)
             } else {
                 1.0
             };
@@ -910,7 +1105,7 @@ impl Flight<'_> {
                     let on = t - l.lit_at;
                     for e in l.engines.iter().filter(|e| e.count > 0 && on < e.stop_s) {
                         let (vac, gnd, flow) = e.now(on);
-                        let [one] = ask(&self.laws.thrust, &[vac, gnd, a.air.pressure_pa]);
+                        let [one] = ask(&self.laws.thrust, &[vac, gnd, around_pa]);
                         let k_n = f64::from(e.count);
                         f += one * k_n * build;
                         f_vac += vac * k_n * build;
@@ -931,6 +1126,10 @@ impl Flight<'_> {
             }
             if held {
                 dt = dt.min(-t).max(1e-6);
+            }
+            if weigh && f > 0.0 && build >= 1.0 {
+                o.thrust_to_weight = f / (mass * s.gravity_m_s2);
+                weigh = wet.is_some();
             }
             // The load may feel only so much: engines are shut in balance, the last throttled.
             let mut ease = 1.0;
@@ -968,14 +1167,21 @@ impl Flight<'_> {
             f *= ease;
             f_vac *= ease;
             flows.iter_mut().for_each(|x| *x *= ease);
-            let push = f / mass;
+            let push = match wet {
+                Some(w) => w.push(f, mass, -z, c.w, s.gravity_m_s2),
+                None => f / mass,
+            };
             // How far the burning mouths fill its foot.
             let filled = (mouths / (v.width_m * v.width_m)).min(1.0);
             let [cd] = ask(
                 &self.laws.drag,
                 &[a.mach, a.q, v.length_m, v.width_m, nose, filled],
             );
-            let slow = if held { 0.0 } else { a.q * cd * face / mass };
+            let slow = if held || wet.is_some() {
+                0.0
+            } else {
+                a.q * cd * face / mass
+            };
             // Where to point.
             let want = if held || z < clear {
                 up
@@ -1203,7 +1409,10 @@ impl Flight<'_> {
                 }
             } else {
                 let mid = mass - 0.5 * used;
-                let (push, slow) = (f / mid, slow * mass / mid);
+                let (push, slow) = match wet {
+                    Some(w) => (w.push(f, mid, -z, c.w, s.gravity_m_s2), 0.0),
+                    None => (f / mid, slow * mass / mid),
+                };
                 let sine = c.w / m::hypot(c.u, c.w).max(1e-9);
                 let pull = s.radius_m / (s.radius_m + c.h);
                 o.ideal_m_s += f_vac / mid * dt;
@@ -1213,7 +1422,30 @@ impl Flight<'_> {
                 o.peak_g = o.peak_g.max((push - slow).abs() / G0);
                 c = self.step(c, dt, push, pitch, slow, a.path);
                 t += dt;
-                if c.h < s.ground_m {
+                if let Some(w) = wet {
+                    if w.mouth_m + z < -0.5 * w.mouth_m || t > p.build_s && c.w <= 0.0 {
+                        o.result = "stays-afloat".into();
+                        o.why.push(format!(
+                            "its engines push {:.2} times its weight here: it cannot leave the surface",
+                            o.thrust_to_weight
+                        ));
+                        say(t, "holds", "engines shut: too weak to lift it out".into());
+                        break;
+                    }
+                } else if self.wet.is_some()
+                    && phase == "rise"
+                    && o.thrust_to_weight <= 1.0
+                    && c.w <= 0.0
+                {
+                    // Its lift threw it up out of the liquid, and its engines cannot keep it there.
+                    o.result = "stays-afloat".into();
+                    o.why.push(format!(
+                        "its engines push {:.2} times its weight here: it bobs up and falls back",
+                        o.thrust_to_weight
+                    ));
+                    say(t, "holds", "engines shut: too weak to lift it".into());
+                    break;
+                } else if c.h < s.ground_m {
                     o.why.push("it fell back to the ground".into());
                     say(t, "crash", "fell back to the ground".into());
                     break;
@@ -1327,7 +1559,7 @@ impl Flight<'_> {
         o.mass_in_orbit_kg = mass;
         out.telemetry = tel;
         out.dropped = dropped;
-        out.events.sort_by(|a, b| a.t.total_cmp(&b.t));
+        out.events.order_by(|a, b| a.t.total_cmp(&b.t));
         out
     }
 }
@@ -1352,7 +1584,20 @@ pub fn ascend(
     v: &Rocket,
     target_m: Option<f64>,
 ) -> Result<Ascent, String> {
+    ascend_from(p, s, None, v, target_m)
+}
+
+/// The same from a pad, or from the liquid it floats in (FL2).
+// plumbing: a search: trial climbs, each flown by the blocks, and the best of them kept.
+pub fn ascend_from(
+    p: &AscentPack,
+    s: &Site,
+    wet: Option<&Wet>,
+    v: &Rocket,
+    target_m: Option<f64>,
+) -> Result<Ascent, String> {
     v.check()?;
+    let wet = wet.map(WetRun::read).transpose()?;
     let laws = Laws::take()?;
     let air = AirTable::read(s.air, s.ground_m, p.orbit_density * 0.01);
     let airy = air.rows[0].density_kg_m3 > 0.0;
@@ -1365,6 +1610,7 @@ pub fn ascend(
             }
     });
     let f = Flight {
+        wet: wet.as_ref(),
         p,
         s,
         v,
@@ -1374,7 +1620,10 @@ pub fn ascend(
     };
     let full = v.mass_kg();
     let first = f.fly(Way::default(), p.trial_step_s, false);
-    if first.outcome.result == "stays-on-the-pad" {
+    if matches!(
+        first.outcome.result.as_str(),
+        "stays-on-the-pad" | "stays-afloat"
+    ) {
         return Ok(f.fly(Way::default(), p.step_s, true));
     }
     // The way up: a coarse look over tips (by their logarithm: a hair's tip at
@@ -1456,7 +1705,7 @@ pub fn hazards(p: &AscentPack, v: &Rocket, o: &AscentOutcome) -> Vec<Hazard> {
             o.thrust_to_weight
         ),
     )];
-    if o.result != "stays-on-the-pad" {
+    if o.result != "stays-on-the-pad" && o.result != "stays-afloat" {
         out.push(h(
             "acceleration",
             level(o.peak_g, limit * 1.02),

@@ -114,6 +114,14 @@ test("players follow the GM on their own copies and see what their audience is t
     assert.deepEqual(phone.p.oldScreens, vector);
     assert.deepEqual(host.manifest().old_screens, vector);
 
+    // Whether films say how fast they run: on until the game master turns it off, and told the same way.
+    assert.equal(phone.p.speedMarks, true);
+    host.setState({ speed_marks: false });
+    await until(() => !phone.p.speedMarks, "the speed marks turned off");
+    assert.equal(host.manifest().speed_marks, false);
+    host.setState({ speed_marks: true });
+    await until(() => phone.p.speedMarks, "and on again");
+
     // What the table is shown (the landing run-through): nothing sent yet, then a place, then screens off; a late joiner
     // gets the latest on its manifest.
     assert.equal(phone.p.shown(), undefined);
@@ -427,5 +435,50 @@ test("record writes travel to players: a ship made and its flight log, and not t
     assert.equal(t.status, "refused");
   } finally {
     for (const k of ks) await k.close();
+  }
+});
+
+test("a tag's picture goes to a screen that knows the tag, once, and never before (TG16)", async () => {
+  const kernels: ReturnType<typeof nodeKernel>[] = [];
+  const kernel = () => (kernels.push(nodeKernel()), kernels.at(-1)!);
+  try {
+    const room = memoryRoom();
+    const gk = kernel();
+    const gm = await Session.open(gk.client, gmSeat(), universe, [base, playerData], gk.scratch);
+    const host = await plainHost(gm, room.hub("gm"), [base, playerData]);
+    const png = (s: string) => `data:image/png;base64,${s}=`;
+    const asked: string[] = [];
+    host.pictureOf = async (ref) => (asked.push(ref), png(ref.slice(6)));
+    assert.equal(await enterFacts(gm, facts), null);
+    const say = async (field: string, value: Json) => assert.equal((await gm.send({ kind: "set_value", address: TARN, field, value, at_yr: facts.at_yr })).status, "applied", field);
+    for (const id of ["earth", "ratcatchers"]) {
+      assert.deepEqual(await gm.editTag({ id, label: id, group: "control", ...(id === "earth" ? { group_label: "Control" } : {}), carries: { image: `asset:${id}flag` } }), { ok: true });
+      await say(`tag.${id}`, true);
+    }
+    assert.deepEqual(await gm.editTagGroup({ id: "control", colour: "#ffffff" }), { ok: true });
+    const heard: string[] = [];
+    const ear = room.hub("phone");
+    ear.onMessage((m) => heard.push(JSON.stringify(m)));
+    const open = async (m: Manifest) => {
+      const k = kernel();
+      return Session.open(k.client, tableSeat(), m.universe, m.packs, k.scratch);
+    };
+    const p = new PlayerReplica(ear, open, { kernel: await gm.kernelVersion(), app: "a", now: () => 0 });
+    p.join();
+    await until(() => p.status.state === "live", "phone live");
+    await inStep(host, "phone", p, "the phone in step");
+    assert.deepEqual(asked, [], "neither tag is known yet: no picture is even read");
+    await say("observe.tag_tier.earth", "obvious");
+    await until(() => Object.keys(p.pictures).length > 0, "the flag arrives");
+    assert.deepEqual(p.pictures, { "asset:earthflag": png("earthflag") });
+    assert.deepEqual((await p.session!.tagLooks()).earth, { colour: "#ffffff", image: "asset:earthflag" }, "its group's colour, its own picture");
+    await say("name.common", "Tarn again");
+    await host.upToDate();
+    assert.deepEqual(asked, ["asset:earthflag"], "sent once");
+    assert.ok(!heard.some((m) => m.includes("ratcatchers")), "nothing of the secret tag, its picture or its name");
+    host.close();
+    p.close();
+  } finally {
+    for (const k of kernels) k.close();
   }
 });

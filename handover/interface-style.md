@@ -23,7 +23,7 @@ Every interface thread holds to this, on GM and player screens alike (player the
 11. **Every diagram can be turned.** Any diagrammatic view of something with depth (a system, a body, a galaxy, a field, the web) offers zoom, slide and tilt. Its "Seen from" choice carries the fixed views that suit it (Above, Tilted, Edge-on or their like) and always a **Free** view: drag to turn and tilt, Shift-drag or two fingers to slide, wheel or pinch to zoom. Dragging with a mouse switches to Free by itself. Picking a fixed view puts everything back. On touch, one finger scrolls the page until Free is chosen, so a chart never traps a scroll. Flat charts (a ruler, a rotation curve, a ledger) zoom and slide only. Alex, 22 Nov 2026. Shown in the galaxy chart mockup.
 
 12. **One set of view controls on every diagram.** Every diagram display has the same two switches, in the same place (the top of the stage, beside the tools), with the same words in the same order:
-    - **View style:** Chart, 3D, True, Wireframe.
+    - **View style:** Chart, True, Wireframe. Chart is flat (Chart 2D), and pressed again it turns (Chart 3D), as Wireframe's presses go through its looks; a level with only one of the two keeps it (Alex, 1 Jan 2027).
     - **Seen from:** Above, Tilted, Edge-on, Free.
     - **Scale:** Readable, Real (Alex, 23 Nov 2026: Readable exaggerates sizes and spacing so things can be seen; Real is as it truly is).
     - **HUD:** Off, On (Alex, 23 Nov 2026: orbit lines, names and outlines; off looks like a photograph, on like a heads-up overview; every style, every scale).

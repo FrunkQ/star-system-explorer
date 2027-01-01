@@ -67,6 +67,8 @@ test("the keys are the chart room's keys as they were before the table (no key c
     "[": ["cycle", { by: -1 }],
     l: ["lens"],
     b: ["bookmarks"],
+    // CN1: the big screen from anywhere.
+    s: ["big_screen"],
     f: ["fill"],
     // DR3b: "." is the menu's Frame on the selection (it was the framing strip's step, which a flat chart ignored).
     ".": ["object.frame"],
@@ -158,6 +160,10 @@ test("Escape steps back: the picture alone, then the selection, then up", async 
   const board = fakeSeat({ switchboard: true, selection: "x" });
   await driveCommand(board.seat, "back");
   assert.deepEqual(board.calls, ["leaveSwitchboard()"]);
+  // About this pack leads back to where it was opened from, at the first press, whatever is selected under it.
+  const about = fakeSeat({ aboutPack: true, selection: "planet:1", scale: "workshop" });
+  await driveCommand(about.seat, "back");
+  assert.deepEqual(about.calls, ["leaveAbout()"]);
   const sel = fakeSeat({ selection: "x" });
   await driveCommand(sel.seat, "back");
   assert.deepEqual(sel.calls, ["select(null)"]);

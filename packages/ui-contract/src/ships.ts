@@ -89,7 +89,7 @@ export interface ShipNow {
   /** On a world's ground (the campaign's own ships): where, the place it stands at, and what wrecked it, if it lies there a wreck. */
   ground?: { lat_deg: number; lon_deg: number; place?: string; wrecked?: string; faces_deg?: number; buried?: number };
   /** Afloat in a world's air (BM4): over what, and at what level, the wind having carried it there by this date. */
-  aloft?: { lat_deg: number; lon_deg: number; p_bar: number; z_m: number; implausible?: string };
+  aloft?: { lat_deg: number; lon_deg: number; p_bar: number; z_m: number; implausible?: string; /** Held up on its engines with a line let down (HL1), not afloat. */ held?: import("./hang-line.ts").HeldThere };
   /** On its way over a world's ground from one spot to another (HP1): over what now, how high, and where it comes down. */
   hop?: { lat_deg: number; lon_deg: number; height_m: number; to_lat_deg: number; to_lon_deg: number; left_s: number };
   words: string;
@@ -116,6 +116,8 @@ export interface ShipBroken {
 /** A craft with no place in this system: between the stars, or lost sight of. */
 export interface ShipElsewhere extends Pick<ShipNow, "construct" | "name" | "kind" | "words" | "progress" | "held" | "burn" | "heading"> {
   source?: string;
+  /** What it is at, by address, when that is in another system of the campaign. */
+  with?: string;
   /** Between the stars: where, on the star map's axes (parsecs), and how it moves there (km/s). */
   at_pc?: V3;
   v_km_s?: V3;
@@ -196,7 +198,8 @@ export function shipsFrom(r: Json): ShipsAt {
   const list = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
   const names = new Map(list<ShipNow>(o.ships).map((s) => [s.construct, s.name]));
   // The kernel's words name a carrier by its address; here it is called what it is called.
-  const said = (s: ShipNow): ShipNow => (s.held && names.get(s.held.on) ? { ...s, words: s.words.replaceAll(s.held.on, names.get(s.held.on)!) } : s);
+  // Its log may say so of a day whose berth is no longer kept, so the words are read, not what holds it now.
+  const said = (s: ShipNow): ShipNow => ((s.words ?? "").includes("/ship:") ? { ...s, words: s.words.replace(/u:[^\s,;]*\/ship:[\w@-]+/g, (a) => names.get(a) || a) } : s);
   return {
     at_s: Number(o.at_s ?? 0),
     ships: list<ShipNow>(o.ships).filter((s) => Array.isArray(s.r_m) && s.r_m.length === 3 && s.r_m.every((x) => Number.isFinite(x))).map(said),

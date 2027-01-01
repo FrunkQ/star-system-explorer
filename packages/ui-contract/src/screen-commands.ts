@@ -45,6 +45,8 @@ export interface SeatState {
   filled: boolean;
   /** The Switchboard is in front, over the view it was opened from. */
   switchboard?: boolean;
+  /** About this pack is in front, over the front page or the view it was opened from. */
+  aboutPack?: boolean;
   /** The desk shows Fill the screen. */
   canFill: boolean;
   /** Add here and the edit tools are armed (Edit desk, a lens with the tools). */
@@ -99,18 +101,25 @@ export interface ScreenSeat {
   lookAtDate(when: string): Ran;
   /** Look ahead of the campaign's now by whole seconds, 0 to come back to it; the campaign does not move. */
   planAhead(seconds: number): void;
-  openFind(): void;
+  openFind(query?: string): void;
+  /** Go straight to anything in the campaign, wherever it is; why not, in words. */
+  goToThing(id: string): Promise<Ran>;
+  /** Light a tag, or every tag of a group, on the map; null turns it off. Why not, in words. */
+  lightTags(lit: import("./tags.ts").LitTags | null): Ran;
   openJourney(): void;
   // Desk, depth, lens, look.
   desk(d: Desk): void;
   /** Put the Switchboard away, back to the view it was opened over. */
   leaveSwitchboard(): void;
+  /** Leave About this pack, back to the front page or the view it was opened from. */
+  leaveAbout(): void;
   depth(d?: Depth): void;
   lens(id?: string): void;
   theme(): void;
   fill(on: boolean): void;
   perf(): void;
   pictureNotes(): void;
+  viewByLevel(on?: boolean): void;
   credit(on?: boolean): void;
   openViewMore(): void;
   sound(): void;
@@ -135,6 +144,8 @@ export interface ScreenSeat {
   undo(back: boolean): Promise<void>;
   /** Change how the campaign's old screens look (tube.ts). */
   oldScreens(change: Partial<OldScreens>): void;
+  /** Whether films say how fast they run (speed-mark.ts), here and on players' screens. */
+  speedMarks(on: boolean): void;
   whatIf(does: (typeof WHAT_IF_DOES)[number]): Promise<void>;
   copy(): Promise<void>;
   cut(): Promise<void>;
@@ -154,8 +165,15 @@ export interface ScreenSeat {
   /** Play the travelogue on air on every screen together (TL5); why not when none waits. */
   travelPlay(): Ran;
   openBookmarks(): void;
+  openBigScreen(): void;
   /** Take a postcard of the view; "stay" keeps the view in front (the shutter), "wall" opens the wall on the card. */
   takePostcard(then?: "stay" | "wall"): void;
+  /** The answer to a postcard that shows what the campaign does not hold yet. */
+  postcardLacks(answer: (typeof LACKS_ANSWERS)[number]): void | Promise<void>;
+  /** What is on the front of a card of a route: the view in front, picked on its ride, or the whole route again. */
+  postcardPicture(front: (typeof FRONTS)[number], id?: string): Ran;
+  /** What to do about the postcard the one just played goes on to: why not, in words. */
+  postcardNext(answer: (typeof NEXT_ANSWERS)[number]): Ran;
   /** Make a bookmark a postcard; why it cannot be one yet, or null. */
   postcard(id: string): string | null;
   // The object's own: a link to it, and showing it to the players.
@@ -237,6 +255,12 @@ const address = (name: string, words: string, more: Partial<ArgSpec> = {}): ArgS
 const text = (name: string, words: string, more: Partial<ArgSpec> = {}): ArgSpec => ({ name, kind: "text", words, ...more });
 /** What follows taking a postcard (take_postcard's `then`). */
 export const TAKE_THEN = ["wall", "stay"] as const;
+/** What a card of a route may have on its front (postcard_picture). */
+export const FRONTS = ["here", "route"] as const;
+/** What may be done when a postcard has played and names the one after it (postcard_next). */
+export const NEXT_ANSWERS = ["go", "stay"] as const;
+/** What may be done about what a postcard shows and the campaign lacks (postcard_lacks). */
+export const LACKS_ANSWERS = ["put", "without", "stay"] as const;
 const pick = (name: string, kind: readonly string[], words: string, more: Partial<ArgSpec> = {}): ArgSpec => ({ name, kind, words, ...more });
 const str = (a: CommandArgs, k: string) => a[k] as string;
 const opt = (a: CommandArgs, k: string) => (a[k] === undefined ? undefined : (a[k] as string));
@@ -271,6 +295,7 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "switch_system", words: "Switch the chart to another system and look at the whole of it.", args: [address("system", "The system's address; empty for the base system.")], run: (s, a) => (s.showSystem(str(a, "system")), s.system()) },
   { id: "pick", words: "Pick a body from the place line or Find: at a system, select and frame it; elsewhere, go to it.", args: [address("address", "The body, or @system for the whole system.")], run: (s, a) => s.pick(str(a, "address")) },
   { id: "go_to", words: "Go to a body's world, or @system for the whole system.", args: [address("address", "The body, or @system.")], run: (s, a) => s.goTo(str(a, "address")) },
+  { id: "go_to_thing", words: "Go straight to anything in the campaign, in any system: a world, a ship, a base, a marked place, or a world of a pack's system not opened yet (which opens it).", args: [text("id", "Its address; of a thing in a pack's system not opened yet, the system's id, a bar, and its row's id.")], run: (s, a) => s.goToThing(str(a, "id")) },
   { id: "select", words: "Select a body, or nothing.", args: [address("address", "The body; null selects nothing.", { nullable: true })], run: (s, a) => s.select(a.address as string | null) },
   {
     id: "cycle",
@@ -377,17 +402,24 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     run: (s, a) => s.planAhead(Math.max(0, Math.round(a.seconds as number))),
   },
   { id: "focus_chart", words: "Put the keyboard on the chart.", args: [], keys: [{ key: "c" }], run: (s) => s.focus("chart") },
-  { id: "find", words: "Open Find on the place line.", args: [], keys: [{ key: "/" }], run: (s) => s.openFind() },
+  { id: "find", words: "Open Find on the place line, with something typed in it if you say what.", args: [text("query", "What to look for: a name, or # and a tag.", { optional: true })], keys: [{ key: "/" }], run: (s, a) => s.openFind(opt(a, "query")) },
+  {
+    id: "light_tags",
+    words: "Light up everything carrying a tag, or any tag of a group (who owns what, what is mined where), on the map and in 3D, each in its tag's own colour with a key. Say neither to turn it off.",
+    args: [text("tag", "The tag's id.", { optional: true }), text("group", "The group's id.", { optional: true })],
+    run: (s, a) => s.lightTags(opt(a, "tag") ? { tag: opt(a, "tag")! } : opt(a, "group") ? { group: opt(a, "group")! } : null),
+  },
   { id: "journey", words: "The Grand Zoom: one continuous zoom from the cosmic web down to the place in front.", args: [], run: (s) => s.openJourney() },
   {
     id: "back",
-    words: "Step back: leave the picture alone, else put the Switchboard away, else clear the selection, else go up a step.",
+    words: "Step back: leave the picture alone, else put the Switchboard or About this pack away, else clear the selection, else go up a step.",
     args: [],
     keys: [{ key: "Escape" }],
     run: (s) => {
       const st = s.state();
       if (st.filled) s.fill(false);
       else if (st.switchboard) s.leaveSwitchboard();
+      else if (st.aboutPack) s.leaveAbout();
       else if (st.selection) s.select(null);
       else if (st.scale === "world" || st.scale === "workshop") s.system();
       else s.upAStep();
@@ -420,6 +452,12 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     run: (s, a) => s.credit(a.on as boolean | undefined),
   },
   { id: "perf", words: "Turn the performance readout on or off.", args: [], run: (s) => s.perf() },
+  {
+    id: "view_by_level",
+    words: "One view through every level, or each level remembering its own (the cosmic web in True, the Solar System in Chart 3D).",
+    args: [{ name: "on", kind: "boolean", words: "True: each level its own; false: one view everywhere; left out: the other way.", optional: true }],
+    run: (s, a) => s.viewByLevel(a.on as boolean | undefined),
+  },
   { id: "view_more", words: "Open the view controls' More (the lens and light).", args: [], run: (s) => s.openViewMore() },
   { id: "sound", words: "Turn the sound on or off.", args: [], run: (s) => s.sound() },
   // Doors and dialogs that stay in the page.
@@ -545,6 +583,7 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
       s.oldScreens({ ...(a.kind ? { kind: a.kind as TubeKind } : {}), ...(p ? { ink: p.ink, second: p.second } : {}), ...(ink ? { ink } : {}), ...(second !== undefined ? { second } : {}), ...(typeof a.level === "number" ? { level: Math.min(1, Math.max(0, a.level)) } : {}) });
     },
   },
+  { id: "speed_marks", words: "Say how fast a film is running in its corner (×2, ×5) wherever it runs faster than life, here and on players' screens, or don't.", args: [{ name: "on", kind: "boolean", words: "On or off." }], run: (s, a) => s.speedMarks(a.on === true) },
   { id: "what_if", words: "Open a what-if branch, keep it, or throw it away.", args: [pick("does", WHAT_IF_DOES, "Open, keep or drop.")], run: (s, a) => s.whatIf(a.does as (typeof WHAT_IF_DOES)[number]) },
   { id: "copy", words: "Copy the selected body with everything that orbits it.", args: [], keys: [{ key: "Control+C", clipboard: true }], run: (s) => s.copy() },
   { id: "cut", words: "Cut the selected body (only one added to this campaign).", args: [], keys: [{ key: "Control+X", clipboard: true }], run: (s) => s.cut() },
@@ -567,12 +606,31 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   },
   { id: "type_add", words: "Type the distance for the body or construct being added.", args: [], run: (s) => s.typeAdd() },
   // Bookmarks and postcards.
+  { id: "big_screen", words: "Open or close the Big screen panel: change what the table sees without leaving where you are.", args: [], keys: [{ key: "s" }], run: (s) => s.openBigScreen() },
   { id: "bookmarks", words: "Open the Keep a postcard list.", args: [], keys: [{ key: "b" }], run: (s) => s.openBookmarks() },
   {
     id: "take_postcard",
     words: "Take a postcard: this view, its camera, lens and date, kept on a card. The camera bar's shutter stays on the view; the rest open the wall on the new card.",
     args: [pick("then", TAKE_THEN, "After taking it: open the wall on the card, or stay on the view (the shutter); left out: the wall.", { optional: true })],
     run: (s, a) => s.takePostcard(a.then === "stay" ? "stay" : "wall"),
+  },
+  {
+    id: "postcard_lacks",
+    words: "Answer a postcard that shows ships or places the campaign does not have yet: put them there and go (one Undo takes them away), go without them, or stay here.",
+    args: [pick("answer", LACKS_ANSWERS, "What to do.")],
+    run: (s, a) => s.postcardLacks(a.answer as (typeof LACKS_ANSWERS)[number]),
+  },
+  {
+    id: "postcard_picture",
+    words: "What a postcard of a route has on its front: the view in front, while its route is being ridden (it is also where the postcard then opens), or the whole route again.",
+    args: [pick("front", FRONTS, "The view in front now, or the whole route."), text("id", "Which postcard shows its whole route again; left out, the one being ridden.", { optional: true })],
+    run: (s, a) => s.postcardPicture(a.front as (typeof FRONTS)[number], typeof a.id === "string" ? a.id : undefined),
+  },
+  {
+    id: "postcard_next",
+    words: "When a postcard has played and goes on to another: go on to it now, or stay here.",
+    args: [pick("answer", NEXT_ANSWERS, "Go on now, or stay.")],
+    run: (s, a) => s.postcardNext(a.answer as (typeof NEXT_ANSWERS)[number]),
   },
   { id: "postcard", words: "Open a postcard on the wall (a postcard that follows now gets its date fixed).", args: [text("id", "The postcard's id.")], run: (s, a) => s.postcard(str(a, "id")) },
 ];

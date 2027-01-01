@@ -39,6 +39,7 @@ use sse_chronicle::{
     kinds as ck, Chronicle, Event, EventBody, Evidence, Payload, Publisher, UniverseTime,
 };
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 use sse_core::{Address, ContentHash};
 use sse_record::{Audience, KeptSet, NoteDraft, Registry};
 use sse_sift::predicate::{as_num, Predicate, Subject};
@@ -652,7 +653,7 @@ impl Rules {
         if !problems.is_empty() {
             return Err(problems);
         }
-        rules.sort_by(|a, b| {
+        rules.order_by(|a, b| {
             a.doc
                 .phase
                 .cmp(&b.doc.phase)
@@ -992,7 +993,7 @@ impl Rules {
             }
         }
         // Rules already run in phase and id order; within a rule, by subject, observer, cause.
-        out.sort_by(|a, b| {
+        out.order_by(|a, b| {
             a.rule
                 .cmp(&b.rule)
                 .then_with(|| a.subject.cmp(&b.subject))

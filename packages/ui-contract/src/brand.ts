@@ -8,6 +8,8 @@
 export interface SeatBrand {
   name: string;
   logo?: string;
+  /** The logo is a light mark for a dark ground (the built-in ones): drawn in the page's ink. */
+  mono?: boolean;
   /** One colour for rules and stamps on the role's letterhead (Atlas design 7.1, AT6): "#rrggbb". */
   accent?: string;
   /** One line under the name on its letterhead ("Moving cargo since 2240"). */
@@ -19,6 +21,9 @@ export const BRAND_MOTTO_MAX = 60;
 /** About 64 KB of image once decoded. */
 export const BRAND_LOGO_MAX = 90_000;
 const LOGO = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
+
+/** A small raster picture as a data URI: what a screen may be sent to draw (no SVG: it can carry script). */
+export const isPicture = (x: unknown): x is string => typeof x === "string" && x.length <= BRAND_LOGO_MAX && LOGO.test(x);
 
 /** What is wrong with a brand, one line each; empty when it is fine. */
 export function checkBrand(b: SeatBrand): string[] {

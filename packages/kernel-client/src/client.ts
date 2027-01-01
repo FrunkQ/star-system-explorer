@@ -40,9 +40,12 @@ export interface CallTiming {
   kernel_ms?: number;
   bytes_in: number;
   bytes_out: number;
-  /** The kernel's WebAssembly memory after the call, bytes. */
+  /** The WebAssembly memory of every kernel the page is running, after the call, bytes. */
   wasm_bytes?: number;
 }
+
+/** Each running kernel's memory as it last said it. */
+const held = new Map<KernelClient, number>();
 
 let observer: ((t: CallTiming) => void) | null = null;
 
@@ -92,6 +95,10 @@ export class KernelClient {
   capability?: Capability;
   /** The kernel as this worker compiled it, once it has answered: give it to the next `KernelClient` on this page. */
   compiled?: CompiledKernel;
+  /** Told when the kernel stops in the middle of a call; what it still owes is never answered. */
+  onCrash?: (message: string) => void;
+  /** Ends the kernel's worker and gives its memory back, where whoever started it says how. */
+  stop?: () => void;
 
   constructor(port: Port, init: { jsUrl: string; wasmBytes?: Uint8Array; compiled?: CompiledKernel }) {
     this.port = port;
@@ -103,6 +110,7 @@ export class KernelClient {
           return resolve();
         }
         if (m.kind === "init_failed") return reject(new Error(m.message));
+        if (m.kind === "crashed") return this.onCrash?.(m.message);
         const p = this.pending.get(m.id);
         if (!p) return;
         if (m.kind === "progress") p.progress?.(m.done, m.total);
@@ -113,6 +121,17 @@ export class KernelClient {
       });
     });
     this.send({ kind: "init", ...init });
+  }
+
+  /** Forget the kernel: whoever started it has ended it. */
+  gone(): void {
+    held.delete(this);
+  }
+
+  /** What every running kernel holds, this one now `mem`. */
+  private allMemory(mem: number | undefined): number | undefined {
+    if (mem !== undefined) held.set(this, mem);
+    return held.size ? [...held.values()].reduce((a, b) => a + b, 0) : undefined;
   }
 
   private send(m: ToWorker) {
@@ -135,7 +154,7 @@ export class KernelClient {
     });
     if (lanes && done.lanes) lanes.push(...done.lanes);
     const laneBytes = done.lanes?.reduce((a, b) => a + b.byteLength, 0) ?? 0;
-    if (watch) watch({ op: opOf(request), detail: detailOf(request), job: false, total_ms: clock() - t0, kernel_ms: done.ms, bytes_in: request.length, bytes_out: done.response.length + laneBytes, wasm_bytes: done.mem });
+    if (watch) watch({ op: opOf(request), detail: detailOf(request), job: false, total_ms: clock() - t0, kernel_ms: done.ms, bytes_in: request.length, bytes_out: done.response.length + laneBytes, wasm_bytes: this.allMemory(done.mem) });
     return done.response;
   }
 
@@ -163,7 +182,7 @@ export class KernelClient {
     opts.signal?.addEventListener("abort", () => this.send({ kind: "cancel", id }), { once: true });
     this.send({ kind: "job", id, job, budget: opts.budget ?? 10_000 });
     const done = await text;
-    if (watch) watch({ op: `job:${job.kind}`, job: true, total_ms: clock() - t0, kernel_ms: done.ms, bytes_in: 0, bytes_out: done.response.length, wasm_bytes: done.mem });
+    if (watch) watch({ op: `job:${job.kind}`, job: true, total_ms: clock() - t0, kernel_ms: done.ms, bytes_in: 0, bytes_out: done.response.length, wasm_bytes: this.allMemory(done.mem) });
     return JSON.parse(done.response) as Response;
   }
 

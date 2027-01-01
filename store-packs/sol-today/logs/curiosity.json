@@ -2,6 +2,7 @@
  "construct": "curiosity",
  "name": "Curiosity (Mars Science Laboratory)",
  "about": "MSL from Cape Canaveral to Gale crater. The cruise stage, heat shield, back shell and sky crane each split off as their own constructs and end on Mars; the rover stays at Bradbury Landing in this log (its drives are not logged yet). Cruise from JPL Horizons; the entry and landing times (spacecraft time at Mars, UTC) and the site are from memory, marked.",
+ "gcat": "D00911",
  "pieces": [
   {
    "from_s": 370407786,

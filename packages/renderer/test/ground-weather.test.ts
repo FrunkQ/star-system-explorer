@@ -1,7 +1,7 @@
 // The weather over the ground view (WX1): the kernel's cloud and falling drops as the shaders take them.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { airUnderDeck, cloudLetsThrough, cloudOverhead, lumpEdge, deckExposure, deckMeter, deckPattern, deckSeen, DECK_N, groundWeather, landing, pastDrops, shellsAt, SHELLS, splashLasts, underDeck, UNDER_N, wetAlbedo, wetness, type FallsHere, shellPath } from "../src/ground-weather.ts";
+import { airUnderDeck, deckAt, deckTable, deepest, fallsRound, rowAt, deckDrift, DECK_CELLS, cloudLetsThrough, cloudOverhead, lumpEdge, deckExposure, deckMeter, deckPattern, deckSeen, DECK_N, groundWeather, landing, pastDrops, shellsAt, SHELLS, splashLasts, underDeck, UNDER_N, wetAlbedo, wetness, type FallsHere, shellPath } from "../src/ground-weather.ts";
 import { adaptedExposureView, groundAir, skyOnGround, sunLux, sunThrough, type ViewSample } from "../src/ground-air.ts";
 import { patchAt, type CloudPatch } from "../src/ground-cloud-patch.ts";
 import type { PlaceWeather } from "../../ui-contract/src/index.ts";
@@ -89,6 +89,52 @@ test("the pattern covers the share of sky asked for, and stands over the site fi
   const p = deckPattern();
   assert.equal(p[0], 255);
   for (const c of [0.2, 0.5, 0.8]) assert.ok(Math.abs(p.reduce((n, v) => n + (v / 255 > 1 - c ? 1 : 0), 0) / DECK_N ** 2 - c) < 0.01, `cover ${c}`);
+});
+
+test("laid each corner its own way, the pattern keeps the share of sky and never repeats", () => {
+  assert.ok(deckAt(0, 0) > 0.98, "the site itself is under cloud");
+  const at = Array.from({ length: 40000 }, (_, i) => [(i * 0.7548776662) % 59, (i * 0.569840291) % 53] as const);
+  const v = at.map(([x, y]) => deckAt(x, y));
+  for (const c of [0.1, 0.35, 0.7, 0.9]) assert.ok(Math.abs(v.filter((x) => x > 1 - c).length / v.length - c) < 0.015, `cover ${c}`);
+  // One repeat of the picture on, whichever way, is another sky: no more like it than any two places are. (Laid edge to edge: 1.)
+  const alike = (dx: number, dy: number) => at.slice(0, 8000).reduce((sum, [x, y], i) => sum + (v[i]! - 0.5) * (deckAt(x + dx, y + dy) - 0.5), 0) / 8000 / (1 / 12);
+  assert.ok(alike(0, 0) > 0.9);
+  for (const [x, y] of [[1, 0], [0, 1], [1, 1], [2, 0], [0, 3], [5, -2]] as const) assert.ok(Math.abs(alike(x, y)) < 0.1, `${x}, ${y} repeats on: ${alike(x, y)}`);
+  // No flat-floored pit with a cliff round it at either end: the lowest few texels go down one by one, no two beside each
+  // other further apart than elsewhere.
+  const { bell } = deckTable();
+  const next = (k: number) => Math.max(Math.abs(bell[k]! - bell[k - (k % DECK_N) + ((k + 1) % DECK_N)]!), Math.abs(bell[k]! - bell[(k + DECK_N) % bell.length]!));
+  const steps = Array.from(bell, (v, k) => [Math.abs(v), next(k)] as const);
+  const most = (list: readonly (readonly [number, number])[]) => list.reduce((m, [, s]) => Math.max(m, s), 0);
+  assert.ok(most(steps.filter(([v]) => v > 2.6)) < 1.5 * most(steps.filter(([v]) => v < 2.6)), `${most(steps.filter(([v]) => v > 2.6))} at the ends`);
+  assert.ok(new Set(steps.filter(([v]) => v > 2.6).map(([v]) => v)).size > 200);
+  // It goes on smoothly over the grid's lines, and round again where the drift does.
+  for (let i = 0; i < 2000; i++) for (const e of [-1e-7, 1e-7]) assert.ok(Math.abs(deckAt(Math.round(at[i]![0]), at[i]![1]) - deckAt(Math.round(at[i]![0]) + e, at[i]![1])) < 1e-3);
+  assert.ok(Math.abs(deckAt(3.3, 60.9) - deckAt(3.3 + DECK_CELLS, 60.9 - DECK_CELLS)) < 1e-6);
+  // The wind carries it whole: what stood over the site stands downwind of it later.
+  const [wind, t, per] = [[7, -3] as const, 5e6, 1 / 20000];
+  const [du, dv] = deckDrift(wind, t, per);
+  assert.ok(deckAt(wind[0] * t * per + du, wind[1] * t * per + dv) > 0.98);
+});
+
+test("a dry place in a part-covered sky stands under cloud on as many days as its share says, and under rain always", () => {
+  const cloud = { kind: "stratocumulus", of: "water", cover: 0.35, base_m: 470, top_m: 2000, optical_depth: 12 };
+  const on = (day: number, over: Partial<PlaceWeather["now"]> = {}, lat_deg = 28.6084) => groundWeather({ ...place({ clouds: [cloud], ...over }), lat_deg, lon_deg: -80.6043, day }, 0)!;
+  const days = Array.from({ length: 600 }, (_, d) => cloudOverhead(on(d)));
+  assert.ok(Math.abs(days.reduce((a, b) => a + b, 0) / days.length - 0.35) < 0.04, "the share of the sky, day by day");
+  assert.ok(days.filter((c) => c < 0.1).length > 50 && days.filter((c) => c > 0.8).length > 20, "some days clear over it, some covered");
+  assert.deepEqual(on(12.2), on(12.9), "one sky all day");
+  assert.deepEqual(on(12), on(12, {}, 28.61), "and the same a street away");
+  const wet = on(12, { falls: rain });
+  assert.equal(wet.from, undefined, "rain falls from the cloud over it");
+  // The same where the orbit view's picture gives the share round the site.
+  const patch: CloudPatch = { n: 4, reach_m: 2e6, data: Float32Array.from({ length: 32 }, (_, k) => (k % 2 ? 12 : 0.35)) };
+  const laid = Array.from({ length: 600 }, (_, day) => cloudOverhead(groundWeather({ ...place({ clouds: [cloud] }), lat_deg: 28.6, lon_deg: -80.6, day }, 0, patch)));
+  assert.ok(Math.abs(laid.reduce((a, b) => a + b, 0) / laid.length - 0.35) < 0.04 && laid.filter((c) => c < 0.1).length > 50, "under a picture too");
+  // The light on the ground is read where the cloud is drawn.
+  const [per, w] = [1 / (14 * 1530), on(12)];
+  const [du, dv] = deckDrift(w.wind, 0, per, w.from);
+  assert.ok(Math.abs(du - w.from![0]) < 1e-9 && Math.abs(dv - w.from![1]) < 1e-9);
 });
 
 test("the drops fall and drift at their own speed, wrapping in their box", () => {
@@ -223,6 +269,8 @@ test("OB4: the meter reads the shade a cloud lays on the ground, so ground under
   /** How bright grey ground at the eye's feet is drawn, and the share of the clear sky's light on it: `off` metres north of the site. */
   const drawn = (cover: number, depth: number, off: number, reads = true) => {
     const w = groundWeather(place({ cloud_cover: cover, clouds: cover ? [{ kind: "cumulus", of: "water", cover, base_m: 900, top_m: 2300, optical_depth: depth }] : [] }), 0);
+    // A day it stands under the pattern's thickest lump.
+    if (w) w.from = [0, 0];
     const m = deckMeter(air, w, sun, 2, 0);
     const opened = deckExposure(w);
     const share = w ? 1 - cover * (1 - airUnderDeck(air, w.deck!, 0).ground[1]) : 1;
@@ -232,7 +280,7 @@ test("OB4: the meter reads the shade a cloud lays on the ground, so ground under
     return { L: (k * 0.18 * light) / Math.PI, light: light / (sun[2]! * T[1]! + E[1]!) };
   };
   const clear = drawn(0, 0, 0);
-  // The site stands under a lump whenever there is one: none of the sun, and the sky's light.
+  // Under a lump: none of the sun, and the sky's light.
   const shadow = 0.6322 / 0.7748 * 900; // where the shadow of the lump over the site falls, north of it
   const under = drawn(0.4, 6, shadow);
   assert.ok(under.light < 0.5, `in the shade: ${under.light} of the clear light`);
@@ -253,4 +301,28 @@ test("OB4: the cloud's table is read between its texels at the place asked for",
   assert.deepEqual(patchAt(p, 0, 0).map((x) => Math.round(x * 1e6) / 1e6), [0.5, 0.5]);
   const [u, v] = patchAt(p, 2e5, 0);
   assert.ok(Math.abs(u - (0.5 + 0.5 * Math.sqrt(0.1))) < 1e-6 && Math.abs(v - 0.5) < 1e-6);
+});
+
+test("virga: what dries up lands on nobody, hangs in its shafts over a part-covered sky, and is read row by row", () => {
+  const row = (height_m: number, width_m: number, fall_m_s: number, extinction_m: number, flake: number, left: number) => ({ height_m, width_m, fall_m_s, extinction_m, flake, left });
+  const way = { base_m: 2600, melts_m: 2000, dries_m: 600, rows: [row(2600, 3e-3, 1, 2e-3, 1, 1), row(2000, 1e-3, 4, 2e-4, 0, 0.9), row(600, 1e-4, 0.3, 0, 0, 0)] };
+  const falls: FallsHere = { ...rain, kind: "virga", width_m: 3e-3, fall_m_s: 1, count_m3: 300, splash: 0, splash_height_m: 0, share: 1, way };
+  const sky = place({ cloud_cover: 1, clouds: [{ kind: "cumulus", of: "water", cover: 1, base_m: 2600, top_m: 3600, optical_depth: 12 }], falling: "virga", falling_mm_day: 1, falls });
+  const w = groundWeather(sky, 100)!;
+  assert.equal(w.falls, null, "none of it on the ground");
+  assert.equal(fallsRound(w, [0, 0, 102], 0), null, "nor round an eye there");
+  assert.equal(fallsRound(w, [0, 0, 5000], 0), null, "nor over the cloud");
+  const up = fallsRound(w, [0, 0, 2699], 0)!;
+  assert.ok(up.flake > 0.99 && up.fall_m_s < 1.01, "flakes just under the cloud");
+  const melted = fallsRound(w, [0, 0, 2100], 0)!;
+  assert.ok(melted.flake === 0 && Math.abs(melted.fall_m_s - 4) < 1e-9);
+  assert.ok(Math.abs(melted.count_m3 / up.count_m3 - up.fall_m_s / 4) < 1e-9, "falling faster, they stand further apart");
+  assert.equal(rowAt(way, 2300).width_m, 2e-3, "halfway between two rows");
+  assert.equal(rowAt(way, 9000), way.rows[0]);
+  assert.equal(rowAt(way, 0), way.rows[2]);
+  // Of a cloud half the sky over, the quarter that rains leaves gaps between its shafts.
+  const some = groundWeather({ ...sky, now: { ...sky.now, clouds: [{ ...sky.now.clouds[0]!, cover: 0.5 }], falls: { ...falls, share: 0.25 } } }, 0)!;
+  const in_it = Array.from({ length: 400 }, (_, i) => fallsRound(some, [700 * (i % 20), 700 * Math.floor(i / 20), 2300], 0)).filter(Boolean).length / 400;
+  assert.ok(in_it > 0.08 && in_it < 0.5, `${in_it}`);
+  assert.ok(deepest(1) === 1 && deepest(0.1) > 3);
 });

@@ -10,9 +10,10 @@ import { placeBuild } from "../src/ship-build.ts";
 import type { Part, PartsPalette } from "../../ui-contract/src/index.ts";
 
 const json = (p: string) => JSON.parse(readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8"));
-const PACKS = ["packs/base-parts", "store-packs/spaceflight-parts", "store-packs/starship-parts", "store-packs/for-all-mankind-parts"].map((p) => json(`${p}/pack.json`));
+const SPACE_OPERA = json("packs/space-opera/pack.json");
+const PACKS = ["packs/base-parts", "store-packs/spaceflight-parts", "store-packs/starship-parts", "store-packs/for-all-mankind-parts", "store-packs/paper-spacecraft"].map((p) => json(`${p}/pack.json`));
 const HELD = ["craft-parts", "parts", "rockets"].flatMap((f) => json(`store-packs/spaceflight-parts/builds/${f}.json`).parts as Part[]);
-const PALETTE = { ...PACKS[0].provides.other.palette, parts: [...PACKS.flatMap((p) => p.provides?.other?.palette?.parts ?? []), ...HELD] } as PartsPalette;
+const PALETTE = { ...PACKS[0].provides.other.palette, parts: [...[...PACKS, SPACE_OPERA].flatMap((p) => p.provides?.other?.palette?.parts ?? []), ...HELD] } as PartsPalette;
 
 type P3 = [number, number, number];
 /** The pieces of a craft that touch no other: each run of joined triangles is put in cells, and cells that touch are one. */
@@ -85,6 +86,13 @@ test("nothing on a named craft hangs in space beside it", () => {
     for (const g of loose(d)) if (!known[d.id]?.some((k) => g.split("+").some((x) => x.startsWith(k)))) wrong.push(`${d.id}: ${g}`);
   }
   assert.ok(seen >= 60, `${seen} craft looked at`);
+  assert.deepEqual(wrong, []);
+});
+
+test("nor anything on the vehicles bases park (GV5)", () => {
+  const own = new Set([PACKS[0], SPACE_OPERA].flatMap((p) => p.provides.other.base_vehicles.map((v: { id: string }) => v.id)));
+  const wrong = packDesigns([PACKS[0], SPACE_OPERA]).filter((d) => own.has(d.id)).flatMap((d) => loose(d).map((g) => `${d.id}: ${g}`));
+  assert.ok(own.size > 15);
   assert.deepEqual(wrong, []);
 });
 

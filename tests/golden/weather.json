@@ -7,16 +7,16 @@
   "version": "weather-v1",
   "worlds": [
     {
-      "climate": "81a12d916f2a227b5daaa9e355af2082c5888e001dd98cbb07a373792ca7e9f4",
+      "climate": "527f6269730ff9e462eff882a29aebb404f727747dcece524b57ff349236633d",
       "condensate": "water",
-      "field": "b58126b1d2d2e3f2dee11da7c36e25f8adb7e24457aaa150538a46550a127bed",
+      "field": "05372d86e90682c53f79d5b67e2b0d6d690aaa6f08a713b23eec3758c1f93904",
       "regime": "earth-like",
       "world": "Earth"
     },
     {
-      "climate": "c91e4e5ba35381feb637c065269d2d2317ec322534ab48702d333baa19d60754",
+      "climate": "d3658629855759ab8ed803380503e8aca9f7d8c21cc366cab14541e90cb79d6e",
       "condensate": "water",
-      "field": "129aa5165b38607cbd5b539a7859e9441bfdd10b5d332c508085053231c3075c",
+      "field": "3946f8c121117f32e531f7cce51cea5f860399830895a7c75e1e51982e47d0ac",
       "regime": "thin-air",
       "world": "Mars"
     },
@@ -28,23 +28,23 @@
       "world": "Venus"
     },
     {
-      "climate": "2dc738c4bacd8d6c954d768a0b1ec0d3cdf2b53af234665c57cb07b4f41a7b72",
+      "climate": "0d1bcc6d4363c770099fb754fa35e591c3737d63545df81c34b65b561f725fe8",
       "condensate": "methane",
-      "field": "3b3193ad7f971672a8f9d15392fe40dd268615b7db0733ebd099f142056492b7",
+      "field": "8511aaebad7d36f291f601389f0777429897905803078d06ec492625bb996bce",
       "regime": "slow-rotator",
       "world": "Titan"
     },
     {
-      "climate": "81ad01573d9700867843332b04b7e86511d6bda54c519c775ef44734561b5617",
+      "climate": "81f314b4087293bcd450691c03d106d36d0fc794e667e127df02ec3eb042ba86",
       "condensate": "water",
-      "field": "769ed9bc7d3fe0ca4b70e10ff04dd9f114af4240258b983b9019796c245ba4aa",
+      "field": "2d536c8de30475030250ed3e9bdb6b4c17925a97ccc2c86a7537a115fc89487b",
       "regime": "tidally-locked",
       "world": "Locked temperate world"
     },
     {
-      "climate": "48e5f042d017f26db5ef982a371512e35c07630996317d519b807a9652b3604e",
+      "climate": "468f4bc7709718976615cd03babfafdeb114410bf697ed9e20bb0a0701737f10",
       "condensate": "water",
-      "field": "c8e6f68024d7a64fa1b4f791dd98c001f3bbd46c9d4ce81519f8af159ba693a1",
+      "field": "54da5a566bf78706b2bede79d3bafb93c1ba2f6bec6fe5c6e904d8a38fb570bd",
       "regime": "fast-rotator",
       "world": "Fast-spinning Earth"
     },

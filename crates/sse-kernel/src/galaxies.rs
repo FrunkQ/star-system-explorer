@@ -14,6 +14,7 @@
 
 use crate::{err, Response};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::quantity::consts::L_SUN;
 use sse_cosmos::cosmology::{Cosmology, MPC_M};
 use sse_cosmos::galaxy::{Galaxy, GalaxyState};
@@ -275,7 +276,7 @@ pub(crate) fn galaxies_seen(
     let (sats, sat_walk) = satellites_seen(c, hs, gp, st, sky, &ssp, host, &ask)?;
     out.extend(sats);
     // Brightest first; ties by address.
-    out.sort_by(|a, b| {
+    out.order_by(|a, b| {
         a.0.total_cmp(&b.0)
             .then_with(|| a.1["address"].as_str().cmp(&b.1["address"].as_str()))
     });
@@ -323,7 +324,7 @@ fn group_edge(
             )
         })
         .collect();
-    others.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.2.cmp(b.2)));
+    others.order_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.2.cmp(b.2)));
     let mut mass = home_halo_msun;
     let mut r = radius_mpc(mass)?;
     let mut n = 0;
@@ -390,6 +391,7 @@ fn seen(
             return_fraction: gp.return_fraction,
             drift_kms: Some([0, 1, 2].map(|i| at.velocity_kms[i] - home.velocity_kms[i])),
             start_mpc: Some(at.start),
+            spin: None,
         },
         pc_m,
         now_gyr,
@@ -414,6 +416,34 @@ struct Look<'a> {
     drift_kms: Option<[f64; 3]>,
     /// GZ15: where its matter started in the web (the catalogue's key).
     start_mpc: Option<[f64; 3]>,
+    /// The axis its disc turns about, where its story gives it one (a
+    /// companion of ours): it is then seen tilted as every other picture
+    /// of it has it. None: any way is as likely, keyed by the halo.
+    spin: Option<[f64; 3]>,
+}
+
+/// How a disc turning about `n` is seen along `dir` (all unit vectors): the
+/// cosine of its tilt from face on, and its long axis's angle in degrees from
+/// `north` toward increasing longitude, under 180. A disc seen face on has no
+/// long axis: 0.
+// plumbing: a circle seen at a slant.
+pub(crate) fn seen_tilt(n: [f64; 3], dir: [f64; 3], north: [f64; 3]) -> (f64, f64) {
+    let cross = |a: [f64; 3], b: [f64; 3]| {
+        [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ]
+    };
+    let cos_i = dot(n, dir).abs().min(1.0);
+    // The long axis lies in the disc and across the line of sight. East, the
+    // way longitude grows, is north x dir; both are left unscaled by the same
+    // amount.
+    let long = cross(n, dir);
+    let east = cross(north, dir);
+    let up = cross(dir, east);
+    let deg = m::atan2(dot(long, east), dot(long, up)).to_degrees();
+    (cos_i, ((deg % 180.0) + 180.0) % 180.0)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -460,7 +490,8 @@ fn look(
     let kept = lk.stars_kept;
     // Where it is, how it drifts and what it is: the same with or without
     // its light. Shape: an exponential disc's half-light radius is 1.678
-    // scale lengths; tilt and turn keyed by the halo, isotropic.
+    // scale lengths; tilt and turn from the axis it turns about, or keyed by
+    // the halo, isotropic.
     let addr: sse_core::Address = lk
         .address
         .parse()
@@ -471,8 +502,10 @@ fn look(
         sse_core::Stream::new("cosmos.galaxy.sky.v1")
             .map_err(|e| err("bad_request", e.to_string()))?,
     );
-    let cos_i = d.unit(0);
-    let pa = 180.0 * d.unit(1);
+    let (cos_i, pa) = match lk.spin {
+        Some(n) => seen_tilt(n, dir, ask.axes[2]),
+        None => (d.unit(0), 180.0 * d.unit(1)),
+    };
     let morph = sse_cosmos::galaxy::classify(then, g.barred);
     let spheroid = matches!(morph, sse_cosmos::galaxy::Morphology::Elliptical);
     let axis_ratio = if spheroid {
@@ -701,6 +734,7 @@ pub(crate) fn satellites_seen(
                 return_fraction: gp.return_fraction,
                 drift_kms: None,
                 start_mpc: None,
+                spin: Some(mb.spin),
             },
             pc_m,
             now_gyr,

@@ -2,10 +2,11 @@
 // ice on its globe and in its climate before "Keep it", as on the chart's card; the campaign's own Mars comes back when
 // the what-if is thrown away, and a kept what-if reads the same as it did while it was tried. Nothing of a what-if reaches a player's screen. A real browser against
 // the built shell (scripts/build-shell.sh first). Usage: node tests/ui/whatif-world.e2e.mjs [folder of a built shell]
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { desk, go } from "./nav.mjs";
 import { chromium, collectErrors, drive, serve, startAt } from "./harness.mjs";
+keepGlobe();
 
 const server = await serve(process.argv[2]);
 const browser = await chromium.launch();
@@ -71,6 +72,8 @@ try {
   await gm.waitForFunction(() => !document.querySelector("main.stage[data-branch]"));
   await gm.waitForTimeout(3000);
   await says(/^Mars: all under ice$/, "kept");
+  // The campaign's climate stays up until this one is in, as above: two seconds here, past the pause on a slow machine.
+  for (let n = 0; n < 100 && (await climate()) !== tried; n++) await gm.waitForTimeout(200);
   assert.equal(await climate(), tried, "kept, the climate is the one that was tried");
 
   // A what-if stays off players' screens: Mars's Land screen is on the table, then a landing on a colder what-if Mars is

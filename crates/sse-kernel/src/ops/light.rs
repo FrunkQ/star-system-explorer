@@ -72,6 +72,13 @@ impl Kernel {
         systems::read_scattering(items)
     }
 
+    pub(crate) fn read_eclipse(
+        &mut self,
+        args::ReadEclipse { items }: args::ReadEclipse,
+    ) -> Result<Response, Response> {
+        systems::read_eclipse(items)
+    }
+
     pub(crate) fn read_shadow_light(
         &mut self,
         args::ReadShadowLight { items }: args::ReadShadowLight,
@@ -200,6 +207,7 @@ impl Kernel {
             args::ReadField {
                 system: Some(system),
                 at_s,
+                storms,
                 ..
             } => {
                 let a: Address = system
@@ -223,6 +231,7 @@ impl Kernel {
                     at_s,
                     u.runs.get(&system),
                     &self.observe.reference,
+                    &storms,
                 )?
             }
         })

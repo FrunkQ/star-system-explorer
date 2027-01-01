@@ -14,6 +14,7 @@ use crate::systems;
 use sse_chronicle::{Chronicle, Event, Evidence, Publisher, UniverseTime};
 use sse_core::cbor::Value;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::quantity::consts::{AU, JULIAN_YEAR, L_SUN, R_EARTH, R_SUN};
 use sse_core::{Address, ContentHash, Seed};
 use sse_flow::SourceLabel;
@@ -1105,7 +1106,7 @@ pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemS
             })
         })
         .collect();
-    planets.sort_by(|a, b| a.a_au.total_cmp(&b.a_au));
+    planets.order_by(|a, b| a.a_au.total_cmp(&b.a_au));
     Some(SystemSpec {
         name: system.to_string(),
         system: system.to_string(),
@@ -1306,7 +1307,9 @@ pub(crate) fn radius_from_makeup(mass: f64, r: &BTreeMap<String, Value>) -> Opti
 /// SH1: what passes between the world at `a` and its star, from the facts:
 /// its planet (when `host` is a planet, not the star), its own moons, and
 /// its rings with their optical depth. Angles on record are radians; a
-/// moon's inclination is to its planet's equator, as the catalogues give it.
+/// moon's inclination is to the plane its orbit keeps to
+/// (`crate::orbits::planes`), between its planet's equator and its planet's
+/// orbit.
 fn shade_of(
     a: &Address,
     host: &Address,
@@ -1323,6 +1326,26 @@ fn shade_of(
         |r: &BTreeMap<String, Value>| r.get("body.kind").and_then(as_text) == Some("ring");
     let mut out = Shade::default();
     let me = &facts[a];
+    // The tilt of the plane an orbit of size `d` round `planet` keeps to,
+    // against the planet's own orbit, degrees.
+    let plane_tilt = |planet: &Address, thing: &Address, d: f64| -> f64 {
+        let tilt = num(&facts[planet], "body.obliquity").unwrap_or(0.0);
+        if tilt == 0.0 {
+            return 0.0;
+        }
+        let inner: f64 = facts
+            .iter()
+            .filter(|(x, r)| {
+                *x != thing && sse_core::body::host_of(x, Some(r)).as_ref() == Some(planet)
+            })
+            .filter_map(|(_, r)| {
+                let b = num(r, "orbit.semi_major_axis").filter(|b| *b < d)?;
+                Some(num(r, "body.mass")? * b * b)
+            })
+            .sum();
+        let lean = crate::orbits::planes::lean(facts, planet, thing, d, tilt, inner);
+        (tilt - lean) * 180.0 / m::PI
+    };
     // Its planet, whose shadow it passes through.
     if !around_star {
         if let (Some(hr), Some(d)) = (facts.get(host), num(me, "orbit.semi_major_axis")) {
@@ -1331,7 +1354,7 @@ fn shade_of(
                     label: format!("{}'s shadow", name(host, hr)),
                     radius_m: rp,
                     orbit_m: d,
-                    equator_tilt_deg: Some(deg(hr, "body.obliquity").unwrap_or(0.0)),
+                    equator_tilt_deg: Some(plane_tilt(host, a, d)),
                     inclination_deg: deg(me, "orbit.inclination").unwrap_or(0.0),
                 });
             }
@@ -1370,7 +1393,7 @@ fn shade_of(
                 label: name(x, r),
                 radius_m: rm,
                 orbit_m: d,
-                equator_tilt_deg: None,
+                equator_tilt_deg: Some(plane_tilt(a, x, d)),
                 inclination_deg: deg(r, "orbit.inclination").unwrap_or(0.0),
             });
         }
@@ -1396,7 +1419,7 @@ pub(crate) fn run_bodies(
     );
     // In the run's own order, as formation grew them.
     let order = |b: &sse_surface::Body| run.worlds.iter().position(|w| w.address == b.address);
-    bodies.sort_by_key(order);
+    bodies.order_by_key(order);
     bodies
 }
 
@@ -1716,6 +1739,7 @@ pub(crate) fn bodies_from_facts(
                                 let a = a_star / AU;
                                 let life = line(o.row)?;
                                 Some(sse_surface::OtherLight {
+                                    star: o.address.to_string(),
                                     brightness: brightness(&o.address, &life),
                                     life: Box::new(life),
                                     d_au: m::sqrt(a_c * a_c + a * a),
@@ -1755,7 +1779,15 @@ pub(crate) fn bodies_from_facts(
             // IC2: filled once every world of the system is read (`worlds_at`).
             perihelion_ls_deg: None,
             shade: shade_of(a, &host, around_star, facts),
-            built: crate::forms::lights_on(a, &host, facts, radius, (r_sun, a_star), now_s),
+            built: crate::forms::lights_on(
+                a,
+                &host,
+                facts,
+                radius,
+                (r_sun, a_star),
+                others_of(&climate),
+                now_s,
+            ),
             bond_albedo: measured_albedo,
             // TC1: a typed makeup's share that is not gas; the star's metals from its record.
             heavy_share: {
@@ -2036,7 +2068,7 @@ pub(crate) fn facts_left_by(
     keep: impl Fn(&Event) -> bool,
 ) -> Facts {
     let mut sel: Vec<&Event> = ch.events().iter().filter(|e| keep(e)).collect();
-    sel.sort_by_key(|e| e.order_key());
+    sel.order_by_key(|e| e.order_key());
     let mut out: Facts = BTreeMap::new();
     for e in sel {
         for (a, fields) in &e.body.payload.set {
@@ -2067,7 +2099,7 @@ pub(crate) fn days_set(ch: &Chronicle, system: &Address) -> BTreeSet<Address> {
         set.iter()
             .any(|(a, f)| f.contains_key(DAY) && system.contains(a))
     });
-    sel.sort_by_key(|e| e.order_key());
+    sel.order_by_key(|e| e.order_key());
     let mut out = BTreeSet::new();
     for e in sel {
         let by_hand = matches!(
@@ -2540,7 +2572,7 @@ fn star_dates(
         .iter()
         .filter(|e| e.body.activated_at <= at && e.body.payload.set.contains_key(&star))
         .collect();
-    sel.sort_by_key(|e| e.order_key());
+    sel.order_by_key(|e| e.order_key());
     for e in sel {
         for (k, ..) in LIFE_FACTS {
             if !e.body.payload.set[&star].contains_key(k) {
@@ -2572,7 +2604,7 @@ fn ageing_wrote(
         .iter()
         .filter(|e| e.body.activated_at <= at)
         .collect();
-    sel.sort_by_key(|e| e.order_key());
+    sel.order_by_key(|e| e.order_key());
     let mut out = BTreeMap::new();
     for e in sel {
         let aged =
@@ -3894,6 +3926,10 @@ pub(crate) fn resolved_system(
                                 let physics = sse_physics::in_force();
                                 let mut sea = crate::sea::optics(physics.sheet(), &s.climate, name);
                                 sea["liquid"] = serde_json::json!(name);
+                                // TS2: lakes in hollows of a world with no ocean: they leave the rest of its land dry.
+                                if b.oceans <= 0.0 {
+                                    sea["lakes"] = true.into();
+                                }
                                 v["sea"] = sea;
                             }
                             // Its sea on record, and none of it liquid: why, in words.
@@ -3938,7 +3974,7 @@ pub(crate) fn evidence_of(ch: &Chronicle, system: &Address, at_s: i64) -> serde_
         .iter()
         .filter(|e| e.body.activated_at <= at)
         .collect();
-    sel.sort_by_key(|e| e.order_key());
+    sel.order_by_key(|e| e.order_key());
     let mut who: BTreeMap<String, BTreeMap<String, serde_json::Value>> = BTreeMap::new();
     for e in sel {
         for (a, fields) in &e.body.payload.set {
@@ -4124,6 +4160,14 @@ pub(crate) fn drawn_tilt_deg(seed: &Seed, address: &Address) -> f64 {
     let d = sse_core::draw::Draws::new(*seed, address.clone(), stream);
     let u = d.unit(0).clamp(0.0, 1.0 - f64::EPSILON);
     (TILT_SPREAD_DEG * m::sqrt(-2.0 * m::ln(1.0 - u))).min(90.0)
+}
+
+/// The stars besides its own that light a world.
+pub(crate) fn others_of(c: &sse_surface::Climate) -> &[sse_surface::OtherLight] {
+    match c {
+        sse_surface::Climate::Star { others, .. } => others,
+        sse_surface::Climate::Fixed { .. } => &[],
+    }
 }
 
 #[cfg(test)]

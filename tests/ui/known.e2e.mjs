@@ -3,10 +3,11 @@
 // The GM shares Kestrel from the Play desk and a player joins. On Tarn's card the eye shows; one press reveals Tarn to
 // the table (held two seconds while players are connected), the player's screen fills in, and Undo takes it back.
 // The popup opens from the caret and Escape closes it; the eye is reachable and pressable by keyboard alone.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { desk, go } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const server = await serve();
@@ -104,6 +105,22 @@ try {
   await desk(gm, "Explore");
   await gm.locator("[data-body] .globe[data-pen=ink]").waitFor();
   assert.equal(await gm.locator("[data-pen-note]").count(), 0);
+
+  // A star hidden with what is inside it takes its worlds with it (Mr. Wagyu, 30 Dec 2026: they stayed on the table's
+  // screens), and how far it reaches may be picked after what it is set to.
+  await desk(gm, "Play");
+  await go(gm, "system");
+  const theirs = (n) => pl.evaluate((w) => document.documentElement.outerHTML.includes(w), n);
+  assert.ok(await theirs("Tarn"), "the table knows of Tarn");
+  const star = await gm.evaluate(() => globalThis.sse.where().record.scope);
+  await gm.locator('.area-chart .body[aria-label*="star" i] .hit').first().click();
+  await caret.click();
+  await pop.locator('[data-known-audience="everyone"] [data-known-step="gm_only"]').click();
+  await pop.locator('[data-known-scope="children"]').click();
+  await pl.waitForFunction(() => !document.documentElement.outerHTML.includes("Tarn"), null, { timeout: 20000 }).catch(() => assert.fail(`the table still has Tarn after ${star}'s star was hidden with what is inside it`));
+  await gm.keyboard.press("Escape");
+  await body("Tarn").locator("[data-pencil]").waitFor({ timeout: 20000 });
+  await shot(gm, "known-star-and-inside-hidden");
   assert.deepEqual(errors, []);
   await browser.close();
   console.log("known e2e: ok");

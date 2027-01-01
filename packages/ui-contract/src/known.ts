@@ -35,8 +35,8 @@ export interface KnownAudience {
   exceptions: KnownException[];
   /** The fields this audience's view does not show at the thing's rung, exceptions included (drawn in pencil). */
   withheld?: string[];
-  /** Cover stories (SV5): a fact told in place of the true one. Empty until then. */
-  cover: { field: string; told: string }[];
+  /** Cover stories (SV5): a fact told in place of the true one, in force now. */
+  cover: { field: string; told: string; value?: unknown; set_for?: string; until?: string }[];
   /** The news reaches this audience only from this campaign time (seconds), when set. */
   from_s?: number;
 }
@@ -49,13 +49,27 @@ export interface KnownTo {
 }
 
 /** How far a reveal or hide reaches (design section 5): this thing, it and what is inside it, or a list. */
-export type KnownScope = "this" | "children" | { list: string[] };
+/** `inside` is `children`, and these as well: what the scene draws inside a thing, whose record may not say what it goes round. */
+export type KnownScope = "this" | "children" | { inside: string[] } | { list: string[] };
+
+/** Everything a scene draws inside `address`, at any depth: planets round a star, and their moons. */
+export function drawnInside(subjects: readonly { address: string; parent?: string }[], address: string): string[] {
+  const got = new Set([address]);
+  for (let more = true; more; ) {
+    more = false;
+    for (const s of subjects) if (s.parent && got.has(s.parent) && !got.has(s.address)) (got.add(s.address), (more = true));
+  }
+  got.delete(address);
+  return [...got];
+}
 
 /** One change the control asks for: a set_known without its times. */
 export interface KnownChange {
   audience: string;
   landmark: Landmark | null;
   field?: string;
+  /** "Told instead" (SV5): what this fact is told as from now on, until it is next set or, with `until`, until they know of that thing. */
+  told?: { value: unknown; until?: string };
   scope: KnownScope;
 }
 

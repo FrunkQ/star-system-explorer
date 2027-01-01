@@ -337,11 +337,9 @@ fn lakes_fill_their_basins_to_their_level() {
             let c = grid.cell_at(crate::atlas::direction(key.face, u, v));
             let hm = dm as f64 / 10.0;
             let water = crate::atlas::COVERS[cv as usize] == "water";
-            // Only water by a lake is judged: away from any lake the only
-            // water is the sea's, laid where the coarse ground is below the
-            // datum, whose fine relief can rise a little above it.
-            let by_lake = level_at(c).is_finite();
-            if water && hm > 0.05 && by_lake {
+            // L7n: the sea ends where the ground rises out of it, so water
+            // over the datum is a lake's, and none lies away from one.
+            if water && hm > 0.05 {
                 inland += 1;
                 assert!(
                     hm < level_at(c) + 0.05,
@@ -358,6 +356,80 @@ fn lakes_fill_their_basins_to_their_level() {
     assert!(
         dry_in_lake_cells > 0,
         "a lake cell keeps its higher ground dry"
+    );
+}
+
+/// L7n: the finished ground draws the sea's edge. It used to be read before the fine relief was laid on, so sand tens
+/// of metres above the sea counted as water, and hollows below it beside the sea lay dry.
+#[test]
+fn the_sea_ends_where_the_ground_rises() {
+    let mut s = settings();
+    s.atlas.tile_samples = 32;
+    let (_, e, h, w) = earth(&s);
+    let a = Atlas::from_worn(&s, &e, &seed(), &h, &w, vec![]);
+    let (mut high, mut shores) = (0, 0);
+    let mut dry_beside = 0;
+    for k in 0..128 {
+        let t = a.build(TileKey::new(2, 5, k % 32, 3 + 7 * (k / 32)).unwrap());
+        let n = t.samples as usize;
+        let wet = |q: usize| crate::atlas::COVERS[t.cover[q] as usize] == "water";
+        let lake = |q: usize| t.lake_dm.get(q).is_some_and(|d| *d > 0);
+        let sea = |q: usize| wet(q) && !lake(q);
+        let at =
+            |x: u32, i: usize| -1.0 + 2.0 * ((x as usize * n + i) as f64 + 0.5) / (n as f64 * 32.0);
+        // A lake thinner than its rounding has no depth to tell it by.
+        let film = |q: usize| {
+            let d = crate::atlas::direction(2, at(t.key.x, q % n), at(t.key.y, q / n));
+            a.lake_over(d, t.elevation_dm[q] as f64 / 10.0 - 0.05)
+                .is_some()
+        };
+        for q in 0..n * n {
+            high += usize::from(sea(q) && t.elevation_dm[q] > 0 && !film(q));
+            if q % n + 1 < n && sea(q) != sea(q + 1) && !lake(q) && !lake(q + 1) {
+                shores += 1;
+                let land = if sea(q) { q + 1 } else { q };
+                dry_beside += usize::from(t.elevation_dm[land] < 0);
+            }
+        }
+    }
+    assert!(shores > 100, "the tiles hold {shores} shores");
+    assert_eq!(high, 0, "sea lies over ground that stands above it");
+    assert_eq!(
+        dry_beside, 0,
+        "of {shores} shores with ground below the sea beside it left dry"
+    );
+}
+
+/// L7n: two faces of the grid read the same ground where they meet. Each looked past its edge for the cell nearest to
+/// where its own next cell would lie, and near a corner of the cube that was another cell than the one beside it, so the
+/// ground stepped along the edge.
+#[test]
+fn faces_meet_without_a_step() {
+    let s = settings();
+    let (_, e, h, w) = earth(&s);
+    let a = Atlas::from_worn(&s, &e, &seed(), &h, &w, vec![]);
+    let (mut worst, mut slope) = (0.0f64, 0.0f64);
+    let near = 1e-9;
+    for f in 0..6u8 {
+        for k in 0..2000 {
+            let v = -1.0 + 2.0 * (k as f64 + 0.5) / 2000.0;
+            for side in [-1.0, 1.0] {
+                for turn in [false, true] {
+                    let at = |u: f64| {
+                        let (u, v) = if turn { (v, u) } else { (u, v) };
+                        a.height(crate::atlas::direction(f, u, v), 0).0
+                    };
+                    let step = (at(side * (1.0 - near)) - at(side * (1.0 + near))).abs();
+                    worst = worst.max(step);
+                    slope = slope.max((at(side * 0.999) - at(side)).abs());
+                }
+            }
+        }
+    }
+    assert!(slope > 1.0, "the edges cross real ground: {slope} m");
+    assert!(
+        worst < 0.01,
+        "the ground steps {worst} m where two faces meet"
     );
 }
 
@@ -515,7 +587,9 @@ fn climate_zones_and_extremes_read_the_worlds_own_land() {
     let land: Vec<usize> = (0..nc).filter(|&c| w.heights[c] >= 0.0).collect();
     assert!((0..nc).all(|c| (w.heights[c] >= 0.0) == (cm.code[c] > 0)));
     assert!((cm.shares().iter().sum::<f64>() - 1.0).abs() < 1e-9);
-    let lat = |c: usize| sse_core::math::asin(g.dirs[c][2].clamp(-1.0, 1.0)).to_degrees();
+    // As the climate map works it out, to the last bit.
+    let lat =
+        |c: usize| sse_core::math::asin(g.dirs[c][2].clamp(-1.0, 1.0)) * 180.0 / sse_core::math::PI;
     let dry: Vec<bool> = w.heights.iter().map(|h| *h >= 0.0).collect();
     let share = crate::rain::on_cells(&s, &cl, e.reference_radius_m, &g, &w.heights, &dry);
     let here = |c: usize| cl.water_with(&s.climate, lat(c), w.heights[c], share[c]);

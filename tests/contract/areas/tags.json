@@ -1,0 +1,186 @@
+[
+ {
+  "op": "load_stack",
+  "packs": [
+   "$pack:base-physics",
+   {
+    "format": "sse.pack/2",
+    "id": "test.tags",
+    "version": "0.1.0",
+    "kind": [
+     "game-system"
+    ],
+    "kernel_range": "^0.1",
+    "licence": "Apache-2.0",
+    "provides": {
+     "other": {
+      "tags": {
+       "groups": [
+        {
+         "id": "hook",
+         "label": "Hooks"
+        }
+       ],
+       "tags": [
+        {
+         "id": "hook.heavy",
+         "label": "heavy",
+         "group": "hook",
+         "why": "over two Earths",
+         "tier": "scanned"
+        }
+       ]
+      },
+      "tag_rules": [
+       {
+        "id": "hook.heavy.v1",
+        "tag": "hook.heavy",
+        "applies_to": [
+         "body"
+        ],
+        "when": {
+         "if": "range",
+         "field": "body.mass",
+         "min": 1.2e+25
+        }
+       }
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "op": "open_universe",
+  "id": "tg",
+  "seed": "tg"
+ },
+ {
+  "op": "edit_tag",
+  "id": "owner.red",
+  "label": "Red Syndicate",
+  "colour": "#C0392B",
+  "group": "owner",
+  "group_label": "Owner"
+ },
+ {
+  "op": "set_authored",
+  "edit": {
+   "address": "u:tg/sys:1/body:a",
+   "field": "name.common",
+   "value": "Orme",
+   "occurred_at_s": 0
+  }
+ },
+ {
+  "op": "set_authored",
+  "edit": {
+   "address": "u:tg/sys:1/body:a",
+   "field": "body.mass",
+   "value": 2e+25,
+   "occurred_at_s": 0
+  }
+ },
+ {
+  "op": "set_authored",
+  "edit": {
+   "address": "u:tg/sys:1/body:a",
+   "field": "tag.owner.red",
+   "value": true,
+   "occurred_at_s": 0
+  }
+ },
+ {
+  "op": "set_authored",
+  "edit": {
+   "address": "u:tg/sys:1/body:b",
+   "field": "tag.owner.red",
+   "value": true,
+   "occurred_at_s": 0
+  }
+ },
+ {
+  "op": "tags_in",
+  "scope": "u:tg/sys:1"
+ },
+ {
+  "op": "set_authored",
+  "edit": {
+   "address": "u:tg/sys:1/body:a",
+   "field": "observe.tag_tier.owner.red",
+   "value": "obvious",
+   "occurred_at_s": 0
+  }
+ },
+ {
+  "op": "set_authored",
+  "edit": {
+   "address": "u:tg/sys:1/body:b",
+   "field": "tag.owner.red",
+   "value": null,
+   "occurred_at_s": 0
+  }
+ },
+ {
+  "op": "tags_in",
+  "scope": "u:tg/sys:1"
+ },
+ {
+  "op": "edit_tag",
+  "id": "owner.red",
+  "colour": "red"
+ },
+ {
+  "op": "edit_tag",
+  "id": "owner.red",
+  "gone": true
+ },
+ {
+  "op": "edit_tag_group",
+  "id": "owner",
+  "colour": "#FFFFFF",
+  "carries": {
+   "image": "asset:seal",
+   "style": "glass towers"
+  }
+ },
+ {
+  "op": "edit_tag_group",
+  "id": "hook",
+  "colour": "#8a6fc0"
+ },
+ {
+  "op": "edit_tag_group",
+  "id": "nowhere",
+  "colour": "#ffffff"
+ },
+ {
+  "op": "edit_tag_group",
+  "id": "owner",
+  "carries": {
+   "image": "https://example.com/x.png"
+  }
+ },
+ {
+  "op": "edit_tag",
+  "id": "owner.red",
+  "colour": "",
+  "carries": {
+   "image": "builtin:star"
+  }
+ },
+ {
+  "op": "edit_tag",
+  "id": "hook.heavy",
+  "carries": {
+   "image": "asset:anvil"
+  }
+ },
+ {
+  "op": "tags_in",
+  "scope": "u:tg/sys:1"
+ },
+ {
+  "op": "campaign_tags"
+ }
+]

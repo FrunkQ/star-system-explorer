@@ -11,6 +11,7 @@
 
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 
 use crate::G0;
 
@@ -207,6 +208,8 @@ pub struct DescentPack {
     pub entry_fpa_deg: f64,
     /// How rough air rocks a craft.
     pub ride: RideSettings,
+    /// How a line let down into the air hangs and shakes the ship (HL1).
+    pub hang: crate::hang::HangSettings,
     pub landers: std::collections::BTreeMap<String, Lander>,
 }
 
@@ -1048,7 +1051,7 @@ fn fly(
     if w.surface_wind_m_s > 0.0 {
         why.push(format!("surface wind {:.0} m/s", w.surface_wind_m_s));
     }
-    events.sort_by(|a, b| a.t_s.total_cmp(&b.t_s));
+    events.order_by(|a, b| a.t_s.total_cmp(&b.t_s));
     Descent {
         outcome: DescentOutcome {
             result,

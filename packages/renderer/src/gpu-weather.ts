@@ -7,13 +7,13 @@
 // One TSL source for WebGPU and WebGL2. Everything is camera-relative, as in gpu-surface.ts.
 import { ClampToEdgeWrapping, DataTexture, DataUtils, DoubleSide, Group, HalfFloatType, InstancedBufferGeometry, BufferAttribute, LinearFilter, LinearMipmapLinearFilter, Mesh, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3, type BufferGeometry } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
-import { Fn, If, abs, clamp, cross, dot, exp, float, floor, fract, hash, instanceIndex, length, max, min, mix, normalize, pow, select, smoothstep, sqrt, step, texture, uniform, uv, varying, vec2, vec3, vec4, positionLocal } from "three/tsl";
+import { Fn, If, Loop, abs, clamp, cos, cross, dFdx, dFdy, dot, exp, float, floor, fract, hash, instanceIndex, int, ivec2, length, log2, max, min, mix, normalize, pow, select, sin, smoothstep, sqrt, step, texture, textureLoad, uniform, uv, varying, vec2, vec3, vec4, positionLocal } from "three/tsl";
 import type { FlashAsk } from "../../ui-contract/src/index.ts";
 import { tableUv, type AirTables } from "./air-tables.ts";
 import { createFlash } from "./gpu-flash.ts";
 import { fresnelNode } from "./sea-node.ts";
 import { PATCH_N, type CloudPatch } from "./ground-cloud-patch.ts";
-import { LUMP_HAIR, cloudLetsThrough, SOAK_PER_DEPTH, DECK_EDGE, DECK_N, UNDER_N, deckDrift, deckRepeats, deckTable, FILM_INDEX_UNKNOWN, landing, shellsAt, SHELLS, splashLasts, STREAK_S, wetness, type GroundWeather, type UnderDeck } from "./ground-weather.ts";
+import { LUMP_HAIR, cloudLetsThrough, deepest, SOAK_PER_DEPTH, BELL_TOP, laidAt, DECK_CELLS, DECK_EDGE, DECK_MIX, DECK_N, UNDER_N, deckDrift, deckRepeats, deckTable, FILM_INDEX_UNKNOWN, fallsRound, landing, shellsAt, SHELLS, splashLasts, STREAK_S, wetness, type GroundWeather, type UnderDeck } from "./ground-weather.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -51,6 +51,14 @@ const FILM_MIRRORS = 0.55;
 /** Splashes are drawn this far round the eye, metres, from the drawn ground's height at this many points a side. */
 const SPLASH_REACH_M = 9;
 const SPLASH_N = 24;
+
+/** Shafts of rain or snow are felt for in this many rings round the eye, each so many times wider than the last, out to this many repeats of the deck's pattern; beyond, their mean. */
+const SHAFT_STEPS = 12;
+const SHAFT_WIDER = 1.45;
+const SHAFTS_TO = 1.5;
+/** The streaks within a shaft: this many times finer than the deck's lumps, and how far each way from the mean their thickness goes (fudge register, WX7-shafts). */
+const SHAFT_FINER = 9;
+const SHAFT_STREAKS = 0.9;
 
 /** What each tier draws at most: streaks and splashes. */
 export const DROPS_DRAWN = { streaks: 9000, splashes: 500 };
@@ -124,9 +132,12 @@ export type AirTo = (d: Node<"vec3">, dist: Node<"float">) => { light: Node<"vec
 
 export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: AirTables, airTo: AirTo): WeatherGpu {
   // The deck.
-  const pattern = deckTable();
-  const bytes = new Uint8Array(pattern.length * 4);
-  for (let i = 0; i < pattern.length; i++) bytes.fill(pattern[i]!, i * 4, i * 4 + 4);
+  // Red: the pattern. Green: the same as heights off a bell curve (`scattered`). Blue and alpha, in the first DECK_CELLS a
+  // side and read a texel at a time: how each corner of the grid lays it, in DECK_CELLS-ths of a repeat (`laidAt`).
+  const { levels, bell } = deckTable();
+  const bytes = new Uint8Array(levels.length * 4);
+  for (let i = 0; i < levels.length; i++) bytes.set([levels[i]!, Math.round((bell[i]! / BELL_TOP / 2 + 0.5) * 255)], i * 4);
+  for (let j = 0; j < DECK_CELLS; j++) for (let i = 0; i < DECK_CELLS; i++) bytes.set(laidAt(i, j).slice(0, 2).map((v) => Math.round(v * DECK_CELLS)), (j * DECK_N + i) * 4 + 2);
   const deckTex = new DataTexture(bytes, DECK_N, DECK_N, RGBAFormat, UnsignedByteType);
   deckTex.wrapS = deckTex.wrapT = RepeatWrapping;
   deckTex.magFilter = LinearFilter;
@@ -162,7 +173,10 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
   const uBroad = uniform(new Vector3(1e-5, 0, 0)); // the tops' broad pattern: repeats a metre, and its drift
   const uDay = uniform(new Vector3(0, 0, 0)); // light on level ground under a clear sky
   const uHot = uniform(new Vector3(0, 0, 0)); // the light of ground hot enough to glow
-  const uRain = uniform(0); // extinction by drops, per m
+  // What falls: the light it takes out a metre leaving the cloud, at uFalls.x and at uFalls.y (heights) and under it;
+  // uFalls.z the share of the cloud it falls from in shafts, or below 0 where it falls all round.
+  const uRain = uniform(new Vector3(0, 0, 0));
+  const uFalls = uniform(new Vector3(500, 0, -1));
   const uMurk = uniform(new Vector3(0, 0, 0)); // the light the drops scatter to the eye
   const uWet = uniform(0);
   const uFilm = uniform(FILM_INDEX_UNKNOWN);
@@ -181,10 +195,49 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     const at = xy.mul(float(0.5).div(sqrt(max(length(xy), float(1)).mul(uReach)))).add(0.5);
     return mix(vec2(uCover, uDepth), texture(patchTex, at).level(float(0)).xy, uPatched);
   };
+  /** The size of a pixel on the site's plane, as a power of two metres. */
+  const pixelOn = (xy: N): N => {
+    const [gx, gy]: [N, N] = [dFdx(xy).toVar(), dFdy(xy).toVar()];
+    return log2(max(max(dot(gx, gx), dot(gy, gy)), float(1e-12))).mul(0.5).toVar();
+  };
+  /** The pattern's level for such a pixel, laid at so many repeats a metre. */
+  const levelOf = (pixel: N, per: N): N => pixel.add(log2(per.mul(DECK_N)));
+  /**
+   * The pattern at a place, in repeats, laid so that no repeat shows (ground-weather.ts `deckAt`, the same sum). At a level
+   * and never by slopes: a card reads by slopes several times slower, and a turn does not change the level.
+   */
+  const scattered = (at: N, lod: N): N => {
+    const cell = floor(at).toVar();
+    const f = at.sub(cell).toVar();
+    const low = f.x.add(f.y).lessThan(1).toVar();
+    const first = cell.sub(floor(cell.div(DECK_CELLS)).mul(DECK_CELLS)).toVar();
+    let sum: N = float(0);
+    let squares: N = float(0);
+    const corners: [N, N][] = [
+      [select(low, vec2(0, 0), vec2(1, 1)), select(low, float(1).sub(f.x).sub(f.y), f.x.add(f.y).sub(1))],
+      [vec2(1, 0), select(low, f.x, float(1).sub(f.y))],
+      [vec2(0, 1), select(low, f.y, float(1).sub(f.x))],
+    ];
+    for (const [corner, near] of corners) {
+      const w = pow(max(near, float(0)), DECK_MIX).toVar();
+      const n = first.add(corner).toVar();
+      const there: N = ivec2((n as N).sub(step(float(DECK_CELLS), n).mul(DECK_CELLS)).add(0.5));
+      const slid: N = floor((textureLoad(deckTex, there, int(0)) as N).zw.mul(255).add(0.5)).div(DECK_CELLS).toVar();
+      const turn = slid.x.mul(7).add(slid.y.mul(3)).mul(2 * Math.PI).toVar();
+      const [c, sn] = [cos(turn).toVar(), sin(turn).toVar()];
+      const v: N = f.sub(corner).toVar();
+      const bell: N = (texture(deckTex, vec2(v.x.mul(c).sub(v.y.mul(sn)), v.x.mul(sn).add(v.y.mul(c))).add(slid)).level(lod) as N).y;
+      sum = sum.add(w.mul(bell.sub(0.5)));
+      squares = squares.add(w.mul(w));
+    }
+    const g = sum.mul(2 * BELL_TOP).div(sqrt(squares)).toVar();
+    return float(1).div(exp(g.negate().mul(g.mul(g).mul(0.07056).add(1.5976))).add(1));
+  };
+  /** The deck's pattern over a point of the site's plane, so many times finer. */
+  const lumpsAt = (xy: N, finer: number): N => xy.mul(uPer.mul(finer)).add(uDrift.mul(finer));
   /** How much cloud stands over a point of the site's plane, 0 to 1, where `share` of the ground round it is covered. */
-  const cloudAt = (xy: N, share: N, lod?: N): N => {
-    const at = xy.mul(uPer).add(uDrift);
-    const x: N = lod === undefined ? texture(deckTex, at).x : texture(deckTex, at).level(lod).x;
+  const cloudAt = (xy: N, share: N, lod: N): N => {
+    const x: N = scattered(lumpsAt(xy, 1), lod);
     // `lumpEdge` (ground-weather.ts): the edge no wider than leaves the share as given.
     const half = max(min(float(DECK_EDGE), min(share, float(1).sub(share))), float(LUMP_HAIR));
     const e = float(1 + LUMP_HAIR).sub(share.mul(1 + 2 * LUMP_HAIR));
@@ -237,7 +290,8 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     const { from, len, steep, lands } = between(d.z, dist, uBase, uTop);
     const xy = vec2(uEyeXY.x, uEyeXY.y).add(vec2(d.x, d.y).mul(min(from, float(FARTHEST_M))));
     const round = roundAt(xy).toVar();
-    const lump = cloudAt(xy, round.x);
+    const pixel = pixelOn(xy);
+    const lump = cloudAt(xy, round.x, levelOf(pixel, uPer));
     // Toward the horizon the lumps run together: there the share of sky covered is all that shows.
     const m = mix(uAround, lump, smoothstep(float(0.01), float(0.09), steep));
     const thickness = max(uTop.sub(uBase), float(1));
@@ -260,18 +314,30 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     const below = uDay.mul(uBelow).mul(9 / (7 * Math.PI)).mul(abs(d.z).mul(2).add(1).div(3)).mul(mix(float(1.3), float(0.66), mix(float(0.5), thick, smoothstep(float(0.02), float(0.2), abs(d.z)))));
     // Tops stand to different heights: the tall ones bright, the gaps between them in shade (fudge register, WX1-deck).
     // A broad pattern laid across the fine one at an angle, so no repeat shows from orbit; lost toward the horizon.
-    const fineHeads: N = texture(deckTex, xy.mul(uPer.mul(TOPS_FINER)).add(uDrift.mul(TOPS_FINER))).x;
-    const askew = vec2(xy.x.mul(ASKEW[0]).sub(xy.y.mul(ASKEW[1])), xy.x.mul(ASKEW[1]).add(xy.y.mul(ASKEW[0])));
-    const broad: N = texture(deckTex, askew.mul(uBroad.x).add(vec2(uBroad.y, uBroad.z))).x;
-    const heads: N = smoothstep(float(0.25), float(0.75), fineHeads.mul(0.4).add(broad.mul(0.6)));
-    // The lumps on the lumps, for an eye close over the tops: from farther off they are too small to see and even out.
-    const finer: N = TOPS_FINEST.reduce((sum: N, k) => {
-      const n = TOPS_FINER * k;
-      const x: N = texture(deckTex, xy.mul(uPer.mul(n)).add(uDrift.mul(n))).x;
-      return sum.add(x.sub(0.5).mul(k ** (-1 / 3)).mul(smoothstep(float(SMOOTHED_M[0]), float(SMOOTHED_M[1]), float(1).div(uPer.mul(n * LUMPS_PER_REPEAT)))));
-    }, float(0));
-    const near = smoothstep(float(0.02), float(0.25), steep).mul(float(1).sub(smoothstep(float(1e5), float(3.5e5), from)));
-    const tops = mix(float(1), mix(float(0.65), float(1.25), heads.add(finer)), near);
+    // Worked out only for an eye over the deck's foot that can make them out: it is three quarters of what a look costs.
+    const near = smoothstep(float(0.02), float(0.25), steep).mul(float(1).sub(smoothstep(float(1e5), float(3.5e5), from))).toVar();
+    const tops: N = Fn(() => {
+      const out: N = float(1).toVar();
+      If(uEyeZ.greaterThan(uBase).and(len.greaterThan(0)).and(near.greaterThan(0)), () => {
+        const finely = (n: number): N => scattered(lumpsAt(xy, n), levelOf(pixel, uPer.mul(n)));
+        const askew = vec2(xy.x.mul(ASKEW[0]).sub(xy.y.mul(ASKEW[1])), xy.x.mul(ASKEW[1]).add(xy.y.mul(ASKEW[0])));
+        const broad: N = scattered(askew.mul(uBroad.x).add(vec2(uBroad.y, uBroad.z)), levelOf(pixel, uBroad.x));
+        const heads: N = smoothstep(float(0.25), float(0.75), finely(TOPS_FINER).mul(0.4).add(broad.mul(0.6)));
+        // The lumps on the lumps, for an eye close over the tops: from farther off they are too small to see and even out.
+        const finer: N = float(0).toVar();
+        for (const k of TOPS_FINEST) {
+          const n = TOPS_FINER * k;
+          const shows: N = smoothstep(float(SMOOTHED_M[0]), float(SMOOTHED_M[1]), float(1).div(uPer.mul(n * LUMPS_PER_REPEAT))).toVar();
+          If(shows.greaterThan(0), () => {
+            // The finest are lost to the eye before their own repeat is.
+            const x: N = k === TOPS_FINEST[0] ? finely(n) : texture(deckTex, lumpsAt(xy, n)).level(levelOf(pixel, uPer.mul(n))).x;
+            finer.addAssign(x.sub(0.5).mul(k ** (-1 / 3)).mul(shows));
+          });
+        }
+        out.assign(mix(float(1), mix(float(0.65), float(1.25), heads.add(finer)), near));
+      });
+      return out;
+    })().toVar();
     // Along a slant it sends back what the longer way through it does: a thin edge of cloud seen level hides the sky, and
     // by its depth straight down alone it stood there as a black line. What it neither sends back nor lets by untouched
     // goes on, turned a little: a look that passes out over the far side has the same sky round it, so its light stays.
@@ -301,6 +367,55 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     const inside = uDay.div(Math.PI).mul(mix(uBelow.mul(9 / 7), vec3(1, 1, 1).mul(float(1).sub(uSoaks)), risen)).mul(d.z.mul(0.25).add(0.8)).add(lit);
     return { hides, light: mix(below.add(uHot.mul(float(1).sub(uSoaks)).mul(mix(float(0.75), float(0.35), smoothstep(float(0.02), float(0.2), abs(d.z)).mul(thick)))).add(lit).mul(air).add(uDay.mul(glow)), topped, risen).mul(among.oneMinus()).add(inside.mul(among)), clear, on };
   };
+  /** The light the drops take out a metre at a height. */
+  const thickAt = (z: N): N =>
+    select(z.greaterThan(uFalls.x), mix(uRain.y, uRain.x, clamp(z.sub(uFalls.x).div(max(uBase.sub(uFalls.x), float(1))), 0, 1)), mix(uRain.z, uRain.y, clamp(z.sub(uFalls.y).div(max(uFalls.x.sub(uFalls.y), float(1))), 0, 1)));
+  /** What falls between the eye and a point: its optical depth, and about how far off it is where it is in shafts (0 all round). */
+  const dropsOn = (d: N, dist: N): N =>
+    Fn(() => {
+      const out: N = vec2(0, 0).toVar();
+      If(uRain.x.greaterThan(0), () => {
+        const { from, len } = between(d.z, dist, select(uRain.z.greaterThan(0), bottom(), uFalls.y), uBase);
+        const level: N = max(float(1).sub(d.z.mul(d.z)), float(0)).toVar();
+        const high = (t: N): N => uEyeZ.add(d.z.mul(t)).add(t.mul(t).mul(level).div(uWorldR.mul(2)));
+        If(uFalls.z.lessThan(0), () => {
+          out.x.assign(thickAt(high(from)).add(thickAt(high(from.add(len.mul(0.5)))).mul(4)).add(thickAt(high(from.add(len)))).div(6).mul(len));
+        }).ElseIf(len.greaterThan(0), () => {
+          // Felt for in rings round the eye, each so many times wider than the last: a ring read whole is read at one place
+          // whatever the look's height, so a shaft stands upright in the picture and its streaks with it.
+          const flat: N = max(sqrt(level), float(1e-4)).toVar();
+          const ring: N = float(SHAFTS_TO).div(uPer).mul(SHAFT_WIDER ** -SHAFT_STEPS).toVar();
+          const end: N = from.add(len).toVar();
+          // Looked up into, they are seen end on and run together.
+          const streak: N = float(SHAFT_STREAKS).mul(float(1).sub(smoothstep(float(0.3), float(0.75), abs(d.z)))).toVar();
+          const sum: N = vec2(0, 0).toVar();
+          const done: N = from.toVar();
+          Loop(SHAFT_STEPS, () => {
+            ring.mulAssign(SHAFT_WIDER);
+            const to: N = clamp(ring.div(flat), done, end).toVar();
+            const stride: N = to.sub(done).toVar();
+            const t: N = done.add(to).mul(0.5).toVar();
+            done.assign(to);
+            // Where a ring holds whole lumps, their mean is all there is to read.
+            const blurred: N = smoothstep(float(0.7), float(2.5), stride.mul(flat).mul(uPer).mul(LUMPS_PER_REPEAT)).toVar();
+            const xy: N = vec2(uEyeXY.x, uEyeXY.y).add(vec2(d.x, d.y).mul(t)).toVar();
+            const share: N = (roundAt(xy) as N).x.mul(uFalls.z).toVar();
+            const half = max(min(float(DECK_EDGE), min(share, float(1).sub(share))), float(LUMP_HAIR));
+            const e = float(1 + LUMP_HAIR).sub(share.mul(1 + 2 * LUMP_HAIR));
+            const lump: N = smoothstep(e.sub(half), e.add(half), scattered(lumpsAt(xy, 1), float(1)));
+            const fine: N = (texture(deckTex, lumpsAt(xy, SHAFT_FINER)).level(float(1)) as N).x;
+            const k: N = thickAt(high(t)).mul(mix(lump.mul(mix(streak.oneMinus(), streak.add(1), fine)), share, blurred)).mul(stride).toVar();
+            sum.addAssign(vec2(k, k.mul(t)));
+          });
+          const rest: N = end.sub(done).toVar();
+          const k: N = thickAt(high(done.add(rest.mul(0.5)))).mul(uCover).mul(uFalls.z).mul(rest).toVar();
+          sum.addAssign(vec2(k, k.mul(done.add(rest.mul(0.5)))));
+          out.assign(vec2(sum.x, sum.y.div(max(sum.x, float(1e-9)))));
+        });
+      });
+      return out;
+    })();
+  const pastDrops = (d: N, dist: N): N => exp((dropsOn(d, dist) as N).x.negate());
   const through = (light: N, d: N, dist: N): N => {
     // Kept before the choice under it: three.js writes whatever a `select` is first to ask for into both of its branches,
     // and `light` is a surface's whole colour. Every True shader on the ground had its colour written out twice, and
@@ -308,9 +423,18 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     const c: N = light.toVar();
     const { light: own, hides, on } = deckOn(d, dist);
     const deck = { light: own.toVar(), hides: hides.toVar(), on: on.toVar() };
-    const murk: N = float(1).sub(exp(uRain.negate().mul(between(d.z, dist, bottom(), uBase).len))).toVar();
+    const drops: N = dropsOn(d, dist).toVar();
+    const murk: N = float(1).sub(exp(drops.x.negate())).toVar();
     // The drops are below the deck: nearer than it to an eye on the ground, beyond it to one above.
-    const glow: N = uMurk.add(flashOn(d.mul(min(dist, float(2e3)))).div(2 * Math.PI)).toVar();
+    const glow: N = (Fn(() => {
+      const lit: N = uMurk.add(flashOn(d.mul(min(dist, float(2e3)))).div(2 * Math.PI)).toVar();
+      // Shafts stand off in the air, and are seen through it.
+      If(drops.y.greaterThan(0), () => {
+        const air = airTo(d as Node<"vec3">, drops.y as Node<"float">);
+        lit.assign(lit.mul(air.trans).add(airGlow(air.light, air.trans)));
+      });
+      return lit;
+    })() as N).toVar();
     const low = mix(mix(c, deck.light, deck.hides), glow, murk);
     const high = mix(mix(c, glow, murk), deck.light, deck.hides).add(c.mul(deck.on));
     return select(uEyeZ.lessThan(uBase), low, high);
@@ -319,7 +443,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
   const farEdge = (d: N): N => select(uEyeZ.lessThan(uBase), vec3(d.x, d.y, max(d.z, float(2e-3))), d);
   const clearAlong = (d: N): N => {
     // A star is a point: what a thin edge of cloud lets through of it is its straight light alone, not the share of the sky left open.
-    return deckOn(d, float(1e7)).clear.mul(exp(uRain.negate().mul(between(d.z, float(1e7), bottom(), uBase).len)));
+    return deckOn(d, float(1e7)).clear.mul(pastDrops(d, float(1e7)));
   };
   /** What the deck alone leaves of light coming straight along `d` from `dist`. (At a fixed level, so it can be asked inside a branch.) */
   const pastDeck = (d: N, dist: N): N => {
@@ -329,7 +453,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     return exp(round.y.negate().mul(cloudAt(xy, round.x, float(0))).mul(len).div(max(uTop.sub(uBase), float(1))));
   };
   const lampsClear = (d: N, dist: N): N => select(uEyeZ.greaterThan(uBase), pastDeck(d, dist), float(1));
-  const straight = (d: N, dist: N): N => pastDeck(d, dist).mul(exp(uRain.negate().mul(between(d.z, dist, bottom(), uBase).len)));
+  const straight = (d: N, dist: N): N => pastDeck(d, dist).mul(pastDrops(d, dist));
   // Ångström 1925: light going into a film of index n is trapped by total reflection and meets the ground again, so a
   // wet surface is darker the higher its liquid's index (ground-weather.ts `wetAlbedo`).
   const wetted = (alb: N): N => mix(alb, alb.div(uFilm.mul(uFilm).mul(vec3(1, 1, 1).sub(alb)).add(alb)), uWet);
@@ -512,10 +636,10 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
         const per = deckRepeats(d);
         uPer.value = per;
         const w1 = (v: number, k: number) => -v * f.time_s * k - Math.floor(-v * f.time_s * k);
-        uDrift.value.set(...deckDrift(w!.wind, f.time_s, per));
+        uDrift.value.set(...deckDrift(w!.wind, f.time_s, per, w!.from));
         const wide = per * TOPS_BROADER;
         const [wx, wy] = w!.wind;
-        uBroad.value.set(wide, w1(wx * ASKEW[0] - wy * ASKEW[1], wide), w1(wx * ASKEW[1] + wy * ASKEW[0], wide));
+        uBroad.value.set(wide, ...deckDrift([wx * ASKEW[0] - wy * ASKEW[1], wx * ASKEW[1] + wy * ASKEW[0]], f.time_s, wide));
         // Seen from under a low base only a few kilometres of the deck are overhead: its lumps there are a few of its height across.
         const fine = 1 / (UNDERSIDE_REPEATS * Math.max(200, d.lift_m));
         uFine.value.set(per * Math.max(1, Math.round(fine / per)), w1(w!.wind[0], fine), w1(w!.wind[1], fine));
@@ -535,41 +659,50 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
         }
       tables.put("under", underRows);
       const drops = w?.falls ?? null;
-      uRain.value = isTrue ? (drops?.extinction_m ?? 0) : 0;
+      const falling = d ? w?.air : undefined;
+      // No rain at all leaves the whole sum out.
+      uRain.value.set(...(falling?.per_m ?? ([0, 0, 0] as const)));
+      if (falling) uFalls.value.set(falling.mid_m, falling.foot_m, falling.shafts ?? -1);
       // Inside the murk light comes from every side: the sky's half over the ground's.
       const k = (1 + f.ground_albedo) / (2 * Math.PI);
-      const lit3 = f.daylight.map((v, c) => v * k * (d ? 1 - d.cover * (1 - ground[c]!) : 1)) as [number, number, number];
+      // A shaft seen from outside has that from its sides, and from above what its own deep cloud lets through.
+      const shaft = d && falling && falling.shafts !== null ? cloudLetsThrough(deepest(falling.shafts) * d.optical_depth) / lets : null;
+      const lit3 = f.daylight.map((v, c) => {
+        const round = d ? 1 - d.cover * (1 - ground[c]!) : 1;
+        return v * k * (shaft === null ? round : (round + ground[c]! * shaft) / 2);
+      }) as [number, number, number];
       uMurk.value.set(...lit3);
       uWet.value = isTrue ? wetness(drops) : 0;
       uFilm.value = drops?.refractive_index ?? FILM_INDEX_UNKNOWN;
       const l = f.lightning;
       const lit = flash.set(l?.ask ?? null, { look: f.look, eye: f.eye, site_z: l?.site_z ?? 0, time_s: l?.time_s ?? 0, lux_per_unit: l?.lux_per_unit ?? 0, exposure: f.exposure, pixel: f.pixel, colour: l?.colour ?? [1, 1, 1], calm: l?.calm ?? false }, ink);
       // An eye opened for the night is dazzled, not blinded: the brightest a flash makes this place is held to a bright day's.
-      const near = lit ? (Math.max(...lit.power) * f.exposure) / lit.share / (4 * Math.PI * (lit.at[0] ** 2 + lit.at[1] ** 2 + lit.at[2] ** 2 + 2.5e5)) : 0;
-      const held = 1 / (1 + near / DAZZLE);
+      const glare = lit ? (Math.max(...lit.power) * f.exposure) / lit.share / (4 * Math.PI * (lit.at[0] ** 2 + lit.at[1] ** 2 + lit.at[2] ** 2 + 2.5e5)) : 0;
+      const held = 1 / (1 + glare / DAZZLE);
       // The bolt with the place it lights: left as bright as an eye opened for the night would find it, its glare was a fat white rope.
       if (isTrue && lit) flash.hold(held);
       uFlashPower.value.set(...((lit?.power.map((x) => x * held) ?? [0, 0, 0]) as [number, number, number]));
       if (lit) uFlashAt.value.set(...lit.at);
       // Nothing falls above the cloud it falls from. Only True draws it: the diagrams say it (the page's own word or sign).
-      group.visible = isTrue && !!drops && (!w?.deck || f.eye[2] < w.deck.base_m);
-      if (!drops || !group.visible) return;
+      const near = isTrue ? fallsRound(w, [ox, oy, f.eye[2]], f.time_s) : null;
+      group.visible = !!near;
+      if (!near) return;
       uExp.value = f.exposure;
       uPixel.value = f.pixel;
-      uFlake.value = drops.kind === "snow" ? 1 : 0;
+      uFlake.value = near.flake;
       uClock.value = f.time_s % 4096;
-      uWidth.value = drops.width_m;
+      uWidth.value = near.width_m;
       // As a moving eye sees them pass (a craft under its parachute can overtake its own rain).
       const [ex, ey, ez] = f.eye_m_s ?? [0, 0, 0];
-      uVel.value.set(w!.wind[0] - ex, w!.wind[1] - ey, -drops.fall_m_s - ez);
+      uVel.value.set(w!.wind[0] - ex, w!.wind[1] - ey, -near.fall_m_s - ez);
       uSpeed.value = uVel.value.length();
       // No more streaks than there are drops: a drizzle of a few to the cubic metre is drawn drop for drop.
-      const shells = shellsAt(drops, w!.wind, f.eye, f.time_s, DROPS_DRAWN.streaks);
+      const shells = shellsAt(near, w!.wind, f.eye, f.time_s, DROPS_DRAWN.streaks);
       shells.forEach((s, i) => (uBox[i]!.value = s.box_m, uOff[i]!.value.set(...s.offset), (uFor[i]!.value = s.stands_for)));
       const last = shells[SHELLS - 1]!;
-      streakGeom.instanceCount = Math.max(SHELLS, Math.min(DROPS_DRAWN.streaks, Math.ceil(drops.count_m3 * last.box_m ** 3) * SHELLS));
-      splashes.visible = drops.splash > 1 && drops.splash_height_m > 0 && !!f.ground_z;
-      if (splashes.visible) {
+      streakGeom.instanceCount = Math.max(SHELLS, Math.min(DROPS_DRAWN.streaks, Math.ceil(near.count_m3 * last.box_m ** 3) * SHELLS));
+      splashes.visible = !!drops && drops.splash > 1 && drops.splash_height_m > 0 && !!f.ground_z;
+      if (drops && splashes.visible) {
         lay(f);
         uHigh.value = drops.splash_height_m;
         uLasts.value = Math.max(0.05, splashLasts(drops.splash_height_m, f.gravity_m_s2));

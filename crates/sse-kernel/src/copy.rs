@@ -25,13 +25,14 @@
 
 use crate::protocol::args;
 use crate::protocol::Response;
-use crate::{err, flights, orbits, tags, world_chains, Kernel, Universe};
+use crate::{err, flights, orbits, slot, tags, world_chains, Kernel, Universe};
 use serde::{Deserialize, Serialize};
 use sse_chronicle::{
     kinds, Chronicle, Event, EventBody, Evidence, Payload, Publisher, SessionStamp, State,
     UniverseTime,
 };
 use sse_core::cbor::Value;
+use sse_core::order::Order as _;
 use sse_core::{Address, ContentHash};
 use sse_observe::scene::{Scene, SceneFact, SceneNote, SceneSubject, GM};
 use sse_record::groundworks as works;
@@ -171,7 +172,7 @@ const PICTURE: [&str; 20] = [
 /// Facts that say where a world is and how it stands on a date. Sent, on the
 /// same terms, for a world whose orbit they are shown and for what it goes
 /// round: a card may keep a star's mass back, but the orbit drawn needs it.
-const MOTION: [&str; 14] = [
+const MOTION: [&str; 15] = [
     "orbit.",
     "parent",
     "spin.",
@@ -182,10 +183,24 @@ const MOTION: [&str; 14] = [
     "body.rotation_period",
     "body.initial_spin_rate",
     "body.obliquity",
+    "body.j2",
     "body.prime_meridian",
     "body.moment_of_inertia_factor",
     "interior.tidal_k2_over_q",
     "system.",
+];
+
+/// What a megastructure they are shown is measured against: the size, pull
+/// and turning of what it is built round, and its system's stars' light. Sent
+/// on the same terms: with none of it a ring they know of has no width.
+const BUILT_ROUND: [&str; 7] = [
+    "body.kind",
+    "body.mass",
+    "body.radius",
+    "body.rotation_period",
+    "spin.",
+    "star.effective_temperature",
+    "star.luminosity",
 ];
 
 /// How a craft they know of is held, points and came apart: what `ships_at`
@@ -342,7 +357,7 @@ impl Gathered {
         self.0.push((body.activated_at, order, body));
     }
     fn placed(mut self) -> Vec<(u32, EventBody)> {
-        self.0.sort_by_key(|(t, o, _)| (*t, *o));
+        self.0.order_by_key(|(t, o, _)| (*t, *o));
         let mut out = Vec::with_capacity(self.0.len());
         let mut last: BTreeMap<(UniverseTime, Option<Address>), (u64, u32)> = BTreeMap::new();
         for (t, o, body) in self.0 {
@@ -390,10 +405,12 @@ fn rewritten<D: Clone>(forms: Vec<Form<D>>, ended: impl Fn(&mut D)) -> Vec<(i64,
 type Line<'a> = Vec<(UniverseTime, usize, Option<&'a Value>)>;
 
 impl Kernel {
-    /// The parts of the copy `whose` may hold.
-    fn copy_parts(&mut self, whose: &Whose) -> Result<Parts, Response> {
+    /// The parts of the copy `whose` may hold, and the campaign's own
+    /// pictures its tags carry.
+    fn copy_parts(&mut self, whose: &Whose) -> Result<(Parts, Vec<String>), Response> {
         let (told, sets) = self.told_all(whose)?;
         let names = self.facts();
+        let stack_tags = self.observe.tags.clone();
         let u = self.universe()?;
         let root = u.root.clone();
         let ever = UniverseTime::seconds(i64::MAX);
@@ -438,8 +455,37 @@ impl Kernel {
             }
             into.insert(a.last().key().to_ascii_lowercase());
         };
+        // Facts told as something else (`sse_observe::known::Cover`): a value
+        // shown that was ever given as a cover there.
+        let whose_covers = [sse_observe::view::EVERYONE, whose.audience.as_str()]
+            .map(|w| sse_observe::known::told_field(w, ""));
+        let mut covered: BTreeSet<(&Address, &str)> = BTreeSet::new();
+        for (a, facts) in u
+            .chronicle
+            .events()
+            .iter()
+            .flat_map(|e| &e.body.payload.set)
+        {
+            let Some(s) = told.get(a) else { continue };
+            for (key, v) in facts {
+                let Some(f) = whose_covers.iter().find_map(|p| key.strip_prefix(p)) else {
+                    continue;
+                };
+                let shown = s.facts.iter().find(|x| x.field == f);
+                let cover = sse_observe::Cover::read(v).map(|c| c.told);
+                if cover.is_some() && shown.is_some_and(|x| x.value == cover) {
+                    covered.insert((a, f));
+                }
+            }
+        }
         let mut open_words = BTreeSet::from(["star".to_string(), String::new()]);
         for a in seen {
+            // What it is really called is as secret as a hidden thing's name.
+            if covered.contains(&(a, "name")) {
+                called(a, &mut hidden.words);
+                open_words.insert(a.last().key().to_ascii_lowercase());
+                continue;
+            }
             let set = if known.contains(a) {
                 &mut open_words
             } else {
@@ -463,6 +509,19 @@ impl Kernel {
                 with_hosts(a, &main, &mut moving);
             }
         }
+        let mut built_round = BTreeSet::new();
+        for (a, s) in &told {
+            let form = |f: &SceneFact| {
+                f.field == "construct.design"
+                    && matches!(&f.value, Some(Value::Map(m)) if m.contains_key("form"))
+            };
+            if s.facts.iter().any(form) {
+                if let Some(h) = sse_core::body::host_of(a, main.facts.get(a)) {
+                    with_hosts(&h, &main, &mut built_round);
+                }
+            }
+        }
+        built_round.retain(|a| known.contains(a));
         moving.retain(|a| known.contains(a));
         pictured.retain(|a| known.contains(a));
 
@@ -502,6 +561,31 @@ impl Kernel {
             }
             rows.insert(a.clone(), row);
         }
+        for (a, facts) in seats_among_the_stars(u, &told, &main, &whose.audience) {
+            // For their sky: on the system's own card only where they are shown it.
+            if let Some(s) = told.get(&a) {
+                let on_card = |f: &String| s.facts.iter().any(|x| x.field == *f);
+                let unsaid = facts.keys().filter(|f| !on_card(f)).cloned();
+                quietly.entry(a.clone()).or_default().extend(unsaid);
+            }
+            // Nobody's doing: where a system is, and the star the sky has there.
+            let mut payload = Payload::default();
+            payload.set.insert(a.clone(), facts);
+            mains.put(
+                0,
+                EventBody {
+                    kind: kinds::AUTHORED_SET.into(),
+                    subject: vec![a],
+                    occurred_at: UniverseTime::seconds(0),
+                    activated_at: UniverseTime::seconds(0),
+                    recognised_at: SessionStamp(0),
+                    causes: vec![],
+                    payload,
+                    evidence: Evidence::Resolved,
+                    publisher: plain("sse.kernel"),
+                },
+            );
+        }
         for (a, facts) in only_told {
             // As old as the thing itself.
             let since = u
@@ -535,12 +619,66 @@ impl Kernel {
             .values()
             .flat_map(|s| s.tags.iter().map(String::as_str))
             .collect();
+        // TG16: each tag they know goes wearing what it carries, its group's
+        // where it has none of its own, and with no word of the group: who
+        // else is in it, or that there is one, is the GM's.
+        let all_tags = crate::campaign_tags(u, &stack_tags)?;
+        let mut worn: BTreeMap<String, Value> = BTreeMap::new();
+        let mut pack_looks: BTreeMap<String, Value> = BTreeMap::new();
+        let mut images: BTreeSet<String> = BTreeSet::new();
+        for tag in &their_tags {
+            let Some((pack, d)) = all_tags.tags.get(*tag) else {
+                continue;
+            };
+            let look = all_tags.look_of(tag);
+            images.extend(
+                look.carries
+                    .get(tags::IMAGE)
+                    .filter(|i| i.starts_with("asset:"))
+                    .cloned(),
+            );
+            let text = |s: Result<String, _>| Value::Text(s.expect("plain data"));
+            if pack == "campaign" {
+                let mut out = d.clone();
+                out.group = None;
+                out.wear(look);
+                if out != *d {
+                    worn.insert(
+                        format!("{}{tag}", tags::CAMPAIGN_FIELD),
+                        text(serde_json::to_string(&out)),
+                    );
+                }
+            } else if look != stack_tags.look_of(tag) {
+                pack_looks.insert(
+                    format!("{}{tag}", tags::LOOK_TAG),
+                    text(serde_json::to_string(&look)),
+                );
+            }
+        }
+        if !pack_looks.is_empty() {
+            let mut payload = Payload::default();
+            payload.set.insert(root.clone(), pack_looks);
+            records.put(
+                0,
+                EventBody {
+                    kind: tags::CAMPAIGN_KIND.into(),
+                    subject: vec![root.clone()],
+                    occurred_at: UniverseTime::seconds(0),
+                    activated_at: UniverseTime::seconds(0),
+                    recognised_at: SessionStamp(0),
+                    causes: vec![],
+                    payload,
+                    evidence: Evidence::Authored,
+                    publisher: plain("sse.kernel"),
+                },
+            );
+        }
         for (ch, state, out, of_record) in [
             (&u.chronicle, &main, &mut mains, false),
             (&u.record, &record, &mut records, true),
         ] {
             let mut order: Vec<&Event> = ch.events().iter().collect();
-            order.sort_by_key(|e| e.order_key());
+            order.order_by_key(|e| e.order_key());
             // What each thing they know of was, fact by fact.
             let mut lives: BTreeMap<(&Address, &str), Line> = BTreeMap::new();
             let mut born_grown: BTreeSet<&Address> = BTreeSet::new();
@@ -589,7 +727,8 @@ impl Kernel {
                 let shown = told
                     .get(a)
                     .and_then(|s| s.facts.iter().find(|x| x.field == f))
-                    .and_then(|x| x.value.as_ref());
+                    .and_then(|x| x.value.as_ref())
+                    .or_else(|| (of_record && *a == root).then(|| worn.get(f)).flatten());
                 let campaign = *a == root
                     && match f.strip_prefix(tags::CAMPAIGN_FIELD) {
                         Some(tag) => of_record && their_tags.contains(tag),
@@ -598,8 +737,11 @@ impl Kernel {
                 let picture = !of_record
                     && shown.is_none()
                     && ((pictured.contains(a) && PICTURE.iter().any(|p| f.starts_with(p)))
-                        || (moving.contains(a) && MOTION.iter().any(|p| f.starts_with(p))))
+                        || (moving.contains(a) && MOTION.iter().any(|p| f.starts_with(p)))
+                        || (built_round.contains(a)
+                            && BUILT_ROUND.iter().any(|p| f.starts_with(p))))
                     && names.knows(f)
+                    && !sse_observe::THE_GMS_DOING.contains(&f)
                     && main
                         .get(a, &sse_observe::known::except_field(&whose.audience, f))
                         .is_none()
@@ -644,7 +786,13 @@ impl Kernel {
                 }
                 // Shown rounded, or worked out by a chain: what they are told is the fact.
                 let other = shown.filter(|v| state.get(a, f) != Some(v));
-                if other.is_some() {
+                if covered.contains(&(a, f)) {
+                    // Told so all along: when the truth last changed is a clue.
+                    line.truncate(1);
+                    if let (Some(l), Some(v)) = (line.first_mut(), shown) {
+                        l.2 = Some(v);
+                    }
+                } else if other.is_some() {
                     line.drain(..line.len().saturating_sub(1));
                 }
                 // A thing goes by the name they are told, at every date: what
@@ -716,7 +864,12 @@ impl Kernel {
                         recognised_at: SessionStamp(0),
                         causes: vec![],
                         payload,
-                        evidence: e.evidence,
+                        // That the GM called it impossible is told by the
+                        // marks on what they are shown, or not at all.
+                        evidence: match e.evidence {
+                            Evidence::AuthoredImpossible => Evidence::Authored,
+                            other => other,
+                        },
                         publisher: plain(&e.publisher.pack),
                     },
                 );
@@ -1061,13 +1214,14 @@ impl Kernel {
             record: Some(b),
             ..Default::default()
         }));
-        Ok(parts
+        let parts = parts
             .iter()
             .map(|p| {
                 let bytes = sse_core::cbor::to_canonical(p).expect("parts are plain data");
                 (key_of(&bytes), bytes)
             })
-            .collect())
+            .collect();
+        Ok((parts, images.into_iter().collect()))
     }
 
     /// Every thing the audience is shown anywhere, as their scenes show it:
@@ -1113,7 +1267,7 @@ impl Kernel {
         knows: &Knows,
     ) -> Vec<sse_record::flights::FlightDraft> {
         use sse_record::flights::{Entry, FlightDraft};
-        let Ok(mut body) = serde_json::from_str::<serde_json::Value>(&e.body) else {
+        let Ok(mut body) = sse_core::json::value(&e.body) else {
             return vec![];
         };
         // Who wrote it, from what and why are the GM's own words.
@@ -1205,7 +1359,7 @@ impl Kernel {
         for g in grounds.unwrap_or_default() {
             whose.grounds.insert(crate::in_universe(&root, &g)?);
         }
-        let parts = self.copy_parts(&whose)?;
+        let (parts, images) = self.copy_parts(&whose)?;
         let u = self.universe()?;
         let header = Header {
             format: COPY_FORMAT.into(),
@@ -1252,6 +1406,7 @@ impl Kernel {
             head: head.hex(),
             parts: parts.len() as u32,
             copy,
+            images,
         })
     }
 
@@ -1343,7 +1498,7 @@ impl Kernel {
             }
         }
         let line = |mut all: Vec<((UniverseTime, u32, ContentHash), EventBody)>| {
-            all.sort_by_key(|x| x.0);
+            all.order_by_key(|x| x.0);
             let mut ch = Chronicle::new();
             for (_, mut b) in all {
                 b.recognised_at = ch.next_stamp();
@@ -1525,6 +1680,73 @@ fn key_of(bytes: &[u8]) -> ContentHash {
 
 fn same_note(x: &SceneNote, n: &sse_record::Note) -> bool {
     x.at_s == n.at_s && x.text == n.text && x.by == n.by
+}
+
+/// Where each system they know of stands among the galaxy's stars, and the
+/// star their sky has there: the one the galaxy drew in that place, with the
+/// system's own laid over it as far as they have been told of it or the
+/// universe made it. What the GM set and has not told is no part of it.
+fn seats_among_the_stars(
+    u: &crate::Universe,
+    told: &BTreeMap<Address, SceneSubject>,
+    main: &State,
+    audience: &str,
+) -> BTreeMap<Address, BTreeMap<String, Value>> {
+    let mut seats = BTreeMap::new();
+    let of: Vec<(&Address, Address)> = told
+        .keys()
+        .filter(|a| main.get(a, slot::STAR_SLOT).is_some())
+        .filter_map(|a| Some((a, slot::slot_of(main, a)?.0)))
+        .collect();
+    if of.is_empty() {
+        return seats;
+    }
+    // What the universe last made each fact of theirs that a star is read by.
+    let mut made: BTreeMap<(&Address, &str), &Value> = BTreeMap::new();
+    let mut grew: BTreeSet<&Address> = BTreeSet::new();
+    let mut order: Vec<&Event> = u.chronicle.events().iter().collect();
+    order.order_by_key(|e| e.order_key());
+    for e in order.into_iter().filter(|e| grown(e)) {
+        for (a, facts) in &e.body.payload.set {
+            grew.insert(a);
+            for (f, v) in facts {
+                if slot::READS.contains(&f.as_str()) {
+                    made.insert((a, f), v);
+                }
+            }
+        }
+    }
+    for (system, star) in of {
+        let mut seen = State::default();
+        for (a, s) in told
+            .range(system.clone()..)
+            .take_while(|(a, _)| system.contains(a))
+        {
+            for f in slot::READS {
+                let shown = s.facts.iter().find(|x| x.field == f);
+                let hand = sse_observe::known::except_field(audience, f);
+                let v = match shown {
+                    Some(x) => x.value.as_ref(),
+                    None if main.get(a, &hand).is_some() => None,
+                    // A star the GM made has only the facts they gave it.
+                    None if !grew.contains(a) => main.get(a, f),
+                    None => made.get(&(a, f)).copied(),
+                };
+                if let Some(v) = v {
+                    let row = seen.facts.entry(a.clone()).or_default();
+                    row.insert(f.to_string(), v.clone());
+                }
+            }
+        }
+        seats.insert(
+            system.clone(),
+            BTreeMap::from([(slot::STAR_SLOT.to_string(), Value::Text(star.to_string()))]),
+        );
+        if let Some(facts) = slot::pin_as_told(main, &star, system, &seen) {
+            seats.insert(star, facts);
+        }
+    }
+    seats
 }
 
 /// The system a place is in: the outermost, as `sets_around` reads it.

@@ -5,11 +5,12 @@
   of words with the view chips, and one line with the campaign's date. A theme changes its look, never its layout. The
   card is the info panel, drawn by the screen's own parts (ScreenRuntime). Players never move time: the date is read.
   On a phone the page is the whole screen, the level line scrolls sideways and the rail, card and chips are sheets.
+  Find (FA1) is on the bar and in the rail from the "look" stop up, and lists this seat's own scene and nothing more.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { FrameRail, ScaleMark, ToolButton, ViewChips, onPhone } from "../../../chart-grammar/src/index.ts";
-  import { seatLevelLine, seatPlaces, type Freedom, type Level, type SeatFill, type ViewChoice } from "../../../ui-contract/src/index.ts";
+  import { FrameRail, Picker, ScaleMark, ToolButton, ViewChips, onPhone } from "../../../chart-grammar/src/index.ts";
+  import { SUBJECT_KIND_ORDER, seatLevelLine, seatPlaces, type FoundItem, type Freedom, type Level, type SeatFill, type ViewChoice } from "../../../ui-contract/src/index.ts";
   import { loadPref, savePref } from "../prefs.ts";
 
   let {
@@ -23,6 +24,9 @@
     choice,
     onchoice,
     date = "",
+    found = [],
+    selected = null,
+    onfound,
     lead,
     ship,
     banner,
@@ -30,6 +34,7 @@
     controls,
     notes,
     sound,
+    tabstrip,
     children,
   }: {
     /** The level in view. */
@@ -50,6 +55,10 @@
     onchoice: (c: ViewChoice) => void;
     /** The campaign's date, as the GM's machine words it; empty where it has not said. */
     date?: string;
+    /** What Find lists (FA1): only what this seat's own scene holds, so nothing it has not been told is ever named. */
+    found?: readonly FoundItem[];
+    selected?: string | null;
+    onfound?: (address: string) => void;
     lead?: Snippet;
     ship?: Snippet;
     banner?: Snippet;
@@ -57,6 +66,8 @@
     controls?: Snippet;
     notes?: Snippet;
     sound?: Snippet;
+    /** This seat's console (CN1): its tabs, under the level line. */
+    tabstrip?: Snippet;
     children: Snippet;
   } = $props();
 
@@ -72,6 +83,10 @@
     if (fill?.controls && choice) onchoice({ ...choice, framed: (choice.framed ?? 0) + 1 });
   };
   const canHome = $derived(!!fill?.home || !!fill?.controls);
+
+  // Find, as the GM's frame has it: from the bar, and from the rail beside the button pressed.
+  let ask = $state.raw<{ n: number; from: HTMLElement | null } | null>(null);
+  const canFind = $derived(places.rail && !standBy && found.length > 0 && !!onfound);
 
   let more = $state(false);
   let moreRoot = $state<HTMLElement | null>(null);
@@ -114,12 +129,14 @@
     </ol>
   {/if}
   {@render ship?.()}
+  {#if canFind}<span class="find"><Picker summary="Find…" label="Find" items={found} {selected} kindOrder={SUBJECT_KIND_ORDER} placeholder="Find anything you know of here…" {ask} onpick={(id) => onfound?.(id)} /></span>{/if}
   <div class="more" bind:this={moreRoot}>
     <button type="button" class="more-btn" aria-expanded={more} onclick={() => (more = !more)} data-seat-more>More</button>
     {#if more}<div class="menu" role="group" aria-label="More" data-seat-menu>{@render menu()}</div>{/if}
   </div>
   {@render banner?.()}
 </header>
+{#if !standBy}{@render tabstrip?.()}{/if}
 
 <div class="picture" data-seat-picture={fill ? "framed" : "arranged"}>
   {@render children()}
@@ -131,6 +148,7 @@
             <ToolButton label="Measure: comes to this level with the one stage" icon="M3 17L17 3M6 14l2 2M9 11l2 2M12 8l2 2M15 5l2 2" disabled={true} />
             <ToolButton label={canHome ? "Home: ring home and level the view" : "Home: this picture has one view"} icon="M4 11l8-7 8 7M6 9.5V20h12V9.5" disabled={!canHome} onclick={home} />
             <ToolButton label="Postcards: the game master keeps them; an album for players comes later" icon="M4 6h16v12H4zM4 6l8 6 8-6" disabled={true} />
+            <ToolButton label={canFind ? "Find anything you know of here" : "Find: nothing you know of here yet"} icon="M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L21 21" disabled={!canFind} onclick={(e) => (ask = { n: (ask?.n ?? 0) + 1, from: e.currentTarget as HTMLElement })} />
           {/snippet}
         </FrameRail>
       </div>
@@ -225,6 +243,9 @@
   }
   .more {
     position: relative;
+  }
+  .find {
+    flex: none;
   }
   .more-btn {
     min-height: 40px;
@@ -329,6 +350,17 @@
     }
     .bar > :global(.ship) {
       order: 11;
+    }
+    /* No name stands beside it here, so it keeps its word. */
+    .find :global(.sum) {
+      position: static;
+      width: auto;
+      height: auto;
+      clip-path: none;
+    }
+    .find :global(.chip) {
+      min-height: 44px;
+      gap: 6px;
     }
     .more-btn {
       min-height: 44px;

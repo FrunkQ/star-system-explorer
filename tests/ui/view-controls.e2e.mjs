@@ -1,6 +1,6 @@
 // The standard view controls (interface style rule 12), in a real browser against the built shell
 // (scripts/build-shell.sh first). Usage: node tests/ui/view-controls.e2e.mjs [--screens <dir>]
-// Every diagram shows the same two switches at the top of the stage: View style (Chart, 3D, True, Wireframe) and Seen
+// Every diagram shows the same two switches at the top of the stage: View style (Chart 2D or 3D, True, Wireframe) and Seen
 // from (Above, Tilted, Edge-on, Free). What a view cannot do stays listed, disabled, with its reason. On the system
 // chart, Tilted turns the flat chart into 3D; dragging switches to Free and the hint says how Free is worked; the
 // choice is kept on the device. The galaxy chart and Galaxies nearby follow it on the frame's chips; Halo cells, a
@@ -36,7 +36,7 @@ try {
     return g;
   };
   const shut = () => gm.keyboard.press("Escape");
-    assert.deepEqual(await (await tray("View style")).locator("button").allInnerTexts(), ["Chart", "3D", "True", "Wireframe"]);
+    assert.deepEqual(await (await tray("View style")).locator("button").allInnerTexts(), ["Chart 2D", "True", "Wireframe"]);
   await shut();
   assert.deepEqual(await (await tray("Seen from")).locator("button").allInnerTexts(), ["Above", "Tilted", "Edge-on", "Free"]);
   await shut();
@@ -46,7 +46,7 @@ try {
   assert.ok(!(await (await tray("View style")).getByRole("button", { name: "True" }).isDisabled()));
   // WF1 (megastructures design 13): the first press shows Wireframe in the device's look; each press after moves to
   // the next look (Lines, Vector, Flat, Flat lit, round to Lines), and the button says which.
-  const wf = gm.locator("[data-chip-tray]").getByRole("group", { name: "View style", exact: true }).locator("button").nth(3);
+  const wf = gm.locator("[data-chip-tray]").getByRole("group", { name: "View style", exact: true }).locator("button").nth(2);
   const wireframe = async () => {
     if (!(await wf.isVisible())) await tray("View style");
     return wf;
@@ -81,6 +81,9 @@ try {
     await view(gm, "View style", "True");
     await gm.waitForFunction(() => document.querySelector("[data-camera-bar]")?.getAttribute("data-camera-bar") === "camera");
     assert.equal(await bar.getAttribute("data-bar-size"), "small");
+    // What it would take is said in from the page's edge, never past it (31 Dec 2026: the page slid 30 px after it).
+    const said = await bar.locator("[data-bar-shot]").boundingBox();
+    assert.ok(said.x >= 0 && said.x + said.width <= 1440, `the shutter's line is on the page: ${said.x} to ${said.x + said.width}`);
     await bar.locator("[data-bar-more]").click();
     assert.equal(await bar.locator('[data-dial="shutter"]').count(), 1, "the shutter dial");
     assert.equal(await bar.locator('[data-dial="comp"]').count(), 1, "the compensation dial");
@@ -114,6 +117,11 @@ try {
   assert.equal(rows.size, 1, "one row on a desktop");
   await shot(gm, "rule12-system-chart");
 
+  // Chart pressed again turns it in 3D, and again lays it flat (Alex, 1 Jan 2027).
+  await (await tray("View style")).getByRole("button", { name: "Chart 2D", exact: true }).click();
+  await gm.locator(".s3d[data-seen='tilted']").waitFor();
+  await (await tray("View style")).getByRole("button", { name: "Chart 3D", exact: true }).click();
+  await gm.locator(".s3d").waitFor({ state: "detached" });
   // Tilted turns the flat chart into 3D; dragging switches to Free and the hint appears.
   await view(gm, "Seen from", "Tilted");
   await gm.locator(".s3d").waitFor();
@@ -147,7 +155,7 @@ try {
   assert.equal(await chips.getAttribute("data-style"), "3d");
   assert.equal(await chips.getAttribute("data-seen"), "edge");
   await gm.locator("[data-galaxy-3d][data-seen='edge']").waitFor({ timeout: 20000 });
-  assert.deepEqual(await (await tray("View style")).locator("button").allInnerTexts(), ["Chart", "3D", "True", "Wireframe"]);
+  assert.deepEqual(await (await tray("View style")).locator("button").allInnerTexts(), ["Chart 3D", "True", "Wireframe"]);
   await gm.keyboard.press("Escape");
   assert.deepEqual(await (await tray("Seen from")).locator("button").allInnerTexts(), ["Above", "Tilted", "Edge-on", "Free"]);
   await gm.keyboard.press("Escape");
@@ -157,7 +165,7 @@ try {
   await go(gm, "cluster");
   await gm.waitForFunction(() => document.querySelector("[data-frame-chips]")?.getAttribute("data-style") === "chart", null, { timeout: 30000 });
   assert.equal(await chips.getAttribute("data-seen"), "edge");
-  assert.deepEqual(await (await tray("View style")).locator("button").allInnerTexts(), ["Chart", "True", "Wireframe"]);
+  assert.deepEqual(await (await tray("View style")).locator("button").allInnerTexts(), ["Chart 3D", "True", "Wireframe"]);
   await gm.keyboard.press("Escape");
   // Its Halo cells page is flat: Chart from above, everything else listed and disabled with its reason, the choice untouched.
   await go(gm, "cells");
@@ -167,7 +175,10 @@ try {
   await vc.waitFor();
   await gm.waitForFunction(() => document.querySelector(".viewbar [data-view-controls]")?.getAttribute("data-style") === "chart", null, { timeout: 30000 });
   assert.equal(await vc.getAttribute("data-seen"), "above");
-  assert.ok(await style.getByRole("button", { name: "3D" }).isDisabled());
+  const flat = style.getByRole("button", { name: "Chart 2D", exact: true });
+  await flat.click();
+  assert.equal(await vc.getAttribute("data-chart-face"), "flat", "a page with no 3D stays flat when Chart is pressed again");
+  assert.match(await flat.getAttribute("title"), /No Chart 3D here/);
   assert.ok(await seen.getByRole("button", { name: "Free" }).isDisabled());
   assert.match(await seen.getByRole("button", { name: "Free" }).getAttribute("title"), /flat, seen from above/);
   // Back at the system, the 3D choice is still there.

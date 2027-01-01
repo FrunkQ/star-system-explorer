@@ -6,8 +6,9 @@
 // - `faceSize` picks the cube face's edge in texels so one texel is about one screen pixel (64 to 512 on the basic
 //   tier, to 2048 on high, 4096 at rest).
 // - `levelFor` and `tilesFacing` say which kernel tiles are worth reading for that size, nearest the viewer first.
-// - `composeFaces` lays any mix of tile levels into one picture per cube face (the deepest read wins; coarser levels
+// - `composeFaces` takes any mix of tile levels into one picture per cube face (the deepest read wins; coarser levels
 //   fill the gaps), colour from the tiles (the survey colours, as the Body globe and V10a use) and height in metres.
+//   The GPU lays it (lay-faces-gpu.ts); `layer` is its processor twin, for the flat map and the tests.
 // - `sampleFaces` and `reliefNormal` are the processor twin of the GPU bake (texture-ladder-gpu.ts): bilinear inside
 //   a face, and the surface normal tilted by the real slope between neighbouring texels (Horn 1981's idea, on the
 //   sphere), so craters and ranges catch the light near the terminator where the sun grazes them.
@@ -21,7 +22,7 @@ export const FACE_MIN = 64;
 /** The largest face each tier bakes (design 8.5: B to 512, H to 2048, at rest to 4096). */
 export const FACE_CAP: Readonly<Record<Tier | "gpu-ultra", number>> = { text: 0, canvas: 0, "gpu-basic": 512, "gpu-high": 2048, "gpu-ultra": 2048, still: 4096 };
 /** PQ7: the edge noise's usual span (ui-contract `edgeNoise` seldom passes ±0.6): rough edges scale it to ±1 and clip, so an edge uses its whole roughness. */
-const EDGE_NOISE_SPAN = 0.6;
+export const EDGE_NOISE_SPAN = 0.6;
 /** The deepest a composed face picture goes (texels along its edge): a picture finer than this is not held on the processor. */
 export const COMPOSE_MAX = 1024;
 
@@ -77,6 +78,37 @@ export function directionFace(d: readonly number[]): { face: number; u: number; 
   return { face, u: Math.atan((d[0]! * r[0] + d[1]! * r[1] + d[2]! * r[2]) / k) / Q, v: Math.atan((d[0]! * t[0] + d[1]! * t[1] + d[2]! * t[2]) / k) / Q };
 }
 
+/**
+ * How much each face says at a direction, own face first: all of it, but for the half texel along its rim. Each face's
+ * samples stop half a texel short of its edge, so there the reading goes over from one face's last to the next's
+ * first. Held at the last until the edge instead, the whole step between them fell on the edge itself, and the ground's
+ * slope there came out many times too steep: a hair-thin dark or bright line along every edge of the cube (30 Dec 2026).
+ * `n` gives a face's texels across, 0 where it has no picture. Null: the direction's own face has none.
+ */
+export function facesAt(d: readonly number[], n: (face: number) => number): { face: number; u: number; v: number; w: number }[] | null {
+  const own = directionFace(d);
+  const n0 = n(own.face);
+  if (!n0) return null;
+  const inside = 1 - Math.max(Math.abs(own.u), Math.abs(own.v));
+  const out = [{ ...own, w: Math.min(1, 0.5 + (inside * n0) / 2) }];
+  let sum = out[0]!.w;
+  for (let axis = 0; axis < 3; axis++) {
+    if (axis === own.face >> 1 || Math.abs(d[axis]!) < 0.4) continue;
+    const face = axis * 2 + (d[axis]! >= 0 ? 0 : 1);
+    const m = n(face);
+    // Where the direction stands on that face's grid, carried on past its edge.
+    const [, r, t] = FACES[face]!;
+    const k = Math.abs(d[axis]!);
+    const u = Math.atan((d[0]! * r[0] + d[1]! * r[1] + d[2]! * r[2]) / k) / Q;
+    const v = Math.atan((d[0]! * t[0] + d[1]! * t[1] + d[2]! * t[2]) / k) / Q;
+    const w = 0.5 - ((Math.max(Math.abs(u), Math.abs(v)) - 1) * m) / 2;
+    if (m && w > 0) (out.push({ face, u, v, w }), (sum += w));
+  }
+  if (out.length > 1) for (const f of out) f.w /= sum;
+  else out[0]!.w = 1;
+  return out;
+}
+
 export interface TileKey {
   face: number;
   level: number;
@@ -109,21 +141,51 @@ export function tilesFacing(toward: readonly number[], level: number, max: numbe
 export interface FacePicture {
   n: number;
   /** Colour, and in alpha the liquid cover (water, magma, hydrocarbon: a flat sea surface, no relief): 255 wet, 0 dry. Laid as the GPU takes it, so handing it over is a copy. */
-  rgba: Uint8Array;
-  height_m: Float32Array;
+  readonly rgba: Uint8Array;
+  readonly height_m: Float32Array;
   /** Any of it is wet. */
   wet: boolean;
   /** The deepest tile level laid into it. */
   level: number;
+  /** The tiles it is laid from, coarse first. With them the GPU lays it (lay-faces-gpu.ts), and the picture above is laid here only when it is read. */
+  samples?: readonly TileSamples[];
+  /** The picture with texel `o` laid, and perhaps no more, for a view that reads a few of them. */
+  texel?(o: number): { rgba: Uint8Array; height_m: Float32Array };
 }
+/** What a composite remembers of a tile laid in it: where it lies and how finely, not the tile itself. */
+export interface LaidTile {
+  key: TileKey;
+  /** Samples along its edge. */
+  n: number;
+  spacing_m: number;
+  hash: string;
+}
+/** One tile's samples as they are laid: colour (stained) with the edge kind in alpha, and height. */
+export interface TileSamples {
+  key: TileKey;
+  n: number;
+  /** sRGB, and the kind: the sample's cover, or on bare ground `BARE` and its material. */
+  rgbk: Uint8Array;
+  height_m: Float32Array;
+  /** The lowest and highest of them. */
+  range_m: readonly [number, number];
+  wet: boolean;
+}
+/** Kinds from here on are bare ground. */
+export const BARE = 64;
+const wetKind = (k: number) => k < BARE && (COVERS[k] ?? "none") !== "none" && COVERS[k] !== "ice";
 export interface Composite {
   faces: (FacePicture | null)[];
   /** The tiles' signature: a new tile read changes it, so a bake can be kept until then. */
   signature: string;
   /** The body's radius from the tiles' own spacing (spacing × samples × 2^level = a quarter of the way round), 0 with no tiles. */
   radius_m: number;
-  /** The tiles it was composed from, so finer ones can be laid over it later (withFiner). */
-  tiles: readonly SurfaceTile[];
+  /**
+   * The tiles it was composed from, so finer ones can be laid over it later (withFiner). Their samples as laid (8 bytes
+   * each), or only what they are where finer ones hide them; never the kernel's tiles, whose every channel (some 40
+   * bytes a sample) was once held here a second time for each world of the system (MEM1).
+   */
+  tiles: readonly (SampledTile | LaidTile)[];
   /** The stains laid on its bare ground (stain-look.ts, TRUE4), kept so finer tiles are stained alike. */
   stains?: readonly StainHue[];
 }
@@ -133,150 +195,220 @@ export interface Composite {
  * COMPOSE_MAX texels); coarser tiles are laid first and finer ones over them, so a part of the face read only at
  * level 0 still shows, at its own coarseness. A face with no tile is null (drawn plain, as today).
  */
-export function composeFaces(tiles: readonly SurfaceTile[], stains: readonly StainHue[] = [], reuse?: Reuse): Composite {
+export function composeFaces(tiles: readonly AnyTile[], stains: readonly StainHue[] = [], reuse?: Reuse): Composite {
   return drain(composeFacesSteps(tiles, stains, reuse));
 }
+
+/** A tile to compose: the kernel's, or one a composite already holds. */
+export type AnyTile = SurfaceTile | SampledTile | LaidTile;
+const isSamples = (t: AnyTile): t is SampledTile => "rgbk" in t;
+const isRaw = (t: AnyTile): t is SurfaceTile => "samples" in t;
+
+/** A tile's samples and what they came from. */
+export type SampledTile = TileSamples & LaidTile;
 
 /** What a composite is laid over: the pictures before it, and the tiles it adds to them. */
 export interface Reuse {
   faces: readonly (FacePicture | null)[];
-  added: ReadonlySet<SurfaceTile>;
+  added: ReadonlySet<AnyTile>;
 }
+
+/** What the tiles of a composite hold, bytes. */
+export const laidBytes = (tiles: readonly (SampledTile | LaidTile)[]): number => tiles.reduce((a, t) => a + (isSamples(t) ? t.rgbk.byteLength + t.height_m.byteLength : 0), 0);
 
 /** Whether tile `a` lies over part of the coarser tile `b`'s ground (one face). */
 const over = (a: TileKey, b: TileKey) => a.level > b.level && a.x >> (a.level - b.level) === b.x && a.y >> (a.level - b.level) === b.y;
 
-/** `composeFaces` a row of samples or texels a step, so a page can lay a world's finer ground between its frames. */
-export function* composeFacesSteps(tiles: readonly SurfaceTile[], stains: readonly StainHue[] = [], reuse?: Reuse): Generator<void, Composite, void> {
+/** A tile's samples, coloured and stained, a row a step. */
+function* samplesOf(t: SurfaceTile, ground: ReturnType<typeof groundStains>): Generator<void, SampledTile, void> {
+  const n = t.samples;
+  const rgbk = new Uint8Array(n * n * 4);
+  const height_m = new Float32Array(n * n);
+  let wet = false;
+  let [low, high] = [Infinity, -Infinity];
+  for (let k = 0; k < n * n; k++) {
+    if (k % n === 0) yield;
+    let c: readonly [number, number, number] = sampleColour(t, k, 1);
+    if (ground.length && t.cover[k] === 0) {
+      const one = new Uint8Array(c);
+      stainTexel(one, 0, ground, dustOf(t, k), channelsOf(t, k), plantsLeave(t, k));
+      c = [one[0]!, one[1]!, one[2]!];
+    }
+    // PQ7: each sample's edge kind (its cover, or bare ground of its material), for rough edges between kinds.
+    const kind = t.cover[k]! !== 0 ? t.cover[k]! : BARE + t.material[k]!;
+    rgbk.set([c[0], c[1], c[2], kind], k * 4);
+    const h = (height_m[k] = topHeight(t, k));
+    if (h < low) low = h;
+    if (h > high) high = h;
+    wet ||= wetKind(kind);
+  }
+  return { key: t.key, n, spacing_m: t.spacing_m, hash: t.hash, rgbk, height_m, range_m: [low, high], wet };
+}
+
+/** Whether finer tiles lie over the whole of a tile, so nothing of it shows. */
+const hidden = (key: TileKey, all: readonly TileKey[]): boolean =>
+  [0, 1, 2, 3].every((q) => {
+    const part = { face: key.face, level: key.level + 1, x: key.x * 2 + (q & 1), y: key.y * 2 + (q >> 1) };
+    const under = all.filter((x) => x.level > key.level && x.face === key.face);
+    return under.some((x) => x.level === part.level && x.x === part.x && x.y === part.y) || (under.some((x) => x.level > part.level) && hidden(part, under));
+  });
+
+/** Whether any liquid sample of `t` shows, not all under finer tiles. */
+function wetShows(t: TileSamples, all: readonly TileSamples[]): boolean {
+  if (!t.wet) return false;
+  const fine = all.filter((x) => over(x.key, t.key));
+  const under = (k: number) =>
+    fine.some(({ key }) => {
+      const d = key.level - t.key.level;
+      const part = (i: number, x: number, at: number) => Math.floor((i * (1 << d)) / t.n) === x - (at << d);
+      return part(k % t.n, key.x, t.key.x) && part(Math.floor(k / t.n), key.y, t.key.y);
+    });
+  for (let k = 0; k < t.n * t.n; k++) if (wetKind(t.rgbk[k * 4 + 3]!) && !under(k)) return true;
+  return false;
+}
+
+/** The edge noise's cell, radians, for a tile one sample across a whole face, and its seed's step from one kind to the next. */
+export const EDGE_CELL = (Math.PI / 2) * 0.72;
+export const EDGE_SEED = 101;
+
+/** Lays texels of a face `n` across from one tile: which texels it covers, and one of them laid at `at`. */
+function layer(t: TileSamples, n: number) {
+  const { n: ts, rgbk, height_m: th } = t;
+  const tk = (k: number) => rgbk[k * 4 + 3]!;
+  const scale = n / (ts * (1 << t.key.level));
+  const x0 = t.key.x * ts * scale;
+  const y0 = t.key.y * ts * scale;
+  // A coarse tile is spread over its texels bilinearly between sample centres, not in blocks, so a level-0 tile under
+  // finer ones has no stair-stepped edges (MATCH1, 25 Nov: hard pixel edges on basin discs).
+  const texel = (col: number, row: number, rgba: Uint8Array, height_m: Float32Array, at: number): void => {
+    const y = Math.min(ts - 1, Math.max(0, (row + 0.5 - y0) / scale - 0.5));
+    const j = Math.max(0, Math.min(ts - 2, Math.floor(y)));
+    const fy = ts > 1 ? y - j : 0;
+    const x = Math.min(ts - 1, Math.max(0, (col + 0.5 - x0) / scale - 0.5));
+    const i = Math.max(0, Math.min(ts - 2, Math.floor(x)));
+    const fx = ts > 1 ? x - i : 0;
+    const i1 = Math.min(ts - 1, i + 1);
+    const j1 = Math.min(ts - 1, j + 1);
+    const a = j * ts + i;
+    const b = j * ts + i1;
+    const cc = j1 * ts + i;
+    const d = j1 * ts + i1;
+    const w00 = (1 - fx) * (1 - fy);
+    const w10 = fx * (1 - fy);
+    const w01 = (1 - fx) * fy;
+    const w11 = fx * fy;
+    if (tk(a) === tk(b) && tk(a) === tk(cc) && tk(a) === tk(d)) {
+      for (let ch = 0; ch < 3; ch++) rgba[at * 4 + ch] = Math.round(rgbk[a * 4 + ch]! * w00 + rgbk[b * 4 + ch]! * w10 + rgbk[cc * 4 + ch]! * w01 + rgbk[d * 4 + ch]! * w11);
+    } else {
+      // Rough edges (natural outlines, ui-contract globe.ts): each kind's blended share plus the edge noise at
+      // its roughness; the largest wins and the texel takes that kind's corners only, so an edge is a crisp
+      // noise-shaped contour, not a blur, and a sample's centre always shows its own kind.
+      const ks = [a, b, cc, d];
+      const ws = [w00, w10, w01, w11];
+      const wet = ks.some((k) => wetKind(tk(k)));
+      const bare = ks.every((k) => tk(k) >= BARE);
+      const rough = bare ? ROUGHNESS.ground : wet ? ROUGHNESS.coast : ROUGHNESS.ice;
+      const dir = cubeDirection(t.key.face, -1 + (2 * (col + 0.5)) / n, -1 + (2 * (row + 0.5)) / n);
+      const cell = (Math.PI / 2 / (ts * (1 << t.key.level))) * 0.72;
+      let best = tk(a);
+      let top = -Infinity;
+      for (let q = 0; q < 4; q++) {
+        const kind = tk(ks[q]!);
+        if (ks.findIndex((k) => tk(k) === kind) !== q) continue;
+        let share = 0;
+        for (let r = 0; r < 4; r++) if (tk(ks[r]!) === kind) share += ws[r]!;
+        const v = share + rough * Math.max(-1, Math.min(1, edgeNoise(dir, cell, EDGE_SEED * (kind + 1)) / EDGE_NOISE_SPAN));
+        if (v > top) ((top = v), (best = kind));
+      }
+      let sw = 0;
+      const sum = [0, 0, 0];
+      for (let q = 0; q < 4; q++) {
+        if (tk(ks[q]!) !== best) continue;
+        const w = Math.max(ws[q]!, 1e-6);
+        sw += w;
+        for (let ch = 0; ch < 3; ch++) sum[ch] = sum[ch]! + rgbk[ks[q]! * 4 + ch]! * w;
+      }
+      for (let ch = 0; ch < 3; ch++) rgba[at * 4 + ch] = Math.round(sum[ch]! / sw);
+    }
+    height_m[at] = th[a]! * w00 + th[b]! * w10 + th[cc]! * w01 + th[d]! * w11;
+    // Sea or not is the nearest sample's (a shore is not half wet).
+    rgba[at * 4 + 3] = wetKind(tk((fy < 0.5 ? j : j1) * ts + (fx < 0.5 ? i : i1))) ? 255 : 0;
+  };
+  const [c0, r0, c1, r1] = [Math.round(x0), Math.round(y0), Math.round(x0 + ts * scale), Math.round(y0 + ts * scale)];
+  return { covers: (col: number, row: number) => col >= c0 && col < c1 && row >= r0 && row < r1, texel };
+}
+
+/** A face from its tiles' samples: its picture is laid as it is read. Its own fields are plain, so it can be posted to another thread and made again there. */
+export function faceFrom(f: Pick<FacePicture, "n" | "wet" | "level" | "samples">): FacePicture {
+  const { n, wet, level } = f;
+  const samples = f.samples!;
+  let p: { rgba: Uint8Array; height_m: Float32Array; laid: Uint8Array; layers: ReturnType<typeof layer>[] } | null = null;
+  let whole = false;
+  const texel = (o: number) => {
+    p ??= { rgba: new Uint8Array(n * n * 4), height_m: new Float32Array(n * n), laid: new Uint8Array(n * n), layers: samples.map((t) => layer(t, n)) };
+    if (!p.laid[o]) {
+      const col = o % n;
+      const row = (o - col) / n;
+      // The finest tile there: the last that covers it. Grey and dry where none does.
+      let k = p.layers.length - 1;
+      while (k >= 0 && !p.layers[k]!.covers(col, row)) k--;
+      if (k >= 0) p.layers[k]!.texel(col, row, p.rgba, p.height_m, o);
+      else p.rgba.fill(128, o * 4, o * 4 + 3);
+      p.laid[o] = 1;
+    }
+    return p;
+  };
+  const read = () => {
+    if (!whole) for (let o = 0; o < n * n; o++) texel(o);
+    whole = true;
+    return p!;
+  };
+  return Object.defineProperties({ n, wet, level, samples } as FacePicture, { rgba: { get: () => read().rgba }, height_m: { get: () => read().height_m }, texel: { value: texel } });
+}
+
+/** `composeFaces` a row of samples a step, so a page can take in a world's finer ground between its frames. */
+export function* composeFacesSteps(tiles: readonly AnyTile[], stains: readonly StainHue[] = [], reuse?: Reuse): Generator<void, Composite, void> {
   const ground = groundStains(stains);
-  const byFace: SurfaceTile[][] = [[], [], [], [], [], []];
+  const byFace: AnyTile[][] = [[], [], [], [], [], []];
+  const across = (t: AnyTile) => (isRaw(t) ? t.samples : t.n);
   for (const t of tiles) if (t && t.key.face >= 0 && t.key.face < 6) byFace[t.key.face]!.push(t);
   const sig: string[] = [];
   let radius_m = 0;
-  for (const t of tiles) if (t && t.spacing_m > 0 && !radius_m) radius_m = (t.spacing_m * t.samples * (1 << t.key.level)) / (Math.PI / 2);
+  for (const t of tiles) if (t && t.spacing_m > 0 && !radius_m) radius_m = (t.spacing_m * across(t) * (1 << t.key.level)) / (Math.PI / 2);
   const faces: (FacePicture | null)[] = [];
+  const laid: (SampledTile | LaidTile)[] = [];
   for (const [face, list] of byFace.entries()) {
     if (!list.length) {
       faces.push(null);
       continue;
     }
     list.sort((a, b) => a.key.level - b.key.level || a.key.y - b.key.y || a.key.x - b.key.x);
-    const s = list[0]!.samples;
+    const s = across(list[0]!);
     let level = 0;
-    for (const t of list) if (t.samples * (1 << t.key.level) <= COMPOSE_MAX) level = Math.max(level, t.key.level);
+    for (const t of list) if (across(t) * (1 << t.key.level) <= COMPOSE_MAX) level = Math.max(level, t.key.level);
     for (const t of list) if (t.key.level <= level) sig.push(`${t.key.face}/${t.key.level}/${t.key.x}/${t.key.y}:${t.hash}`);
     // PQ0, OB8: a face keeps its picture where no new tile touches it, and takes only the new tiles where one does (and
     // the finer ones lying on them). Laying a face of 1024 by 1024 texels again from all its tiles, for every four
-    // that came, held the page for up to a second, some twenty times as a world came into view.
+    // that came, held the page for up to a second, some twenty times as a world came into view. The GPU lays them now
+    // (DL12); here each new tile's samples are coloured once and kept with its face.
     const kept = reuse?.faces[face]?.level === level ? reuse.faces[face]! : null;
-    const news = kept ? list.filter((t) => t.key.level <= level && reuse!.added.has(t)) : list;
-    if (kept && !news.length) {
+    if (kept && !list.some((t) => t.key.level <= level && reuse!.added.has(t))) {
       faces.push(kept);
+      for (const t of list) laid.push(isRaw(t) ? { key: t.key, n: t.samples, spacing_m: t.spacing_m, hash: t.hash } : t);
       continue;
     }
-    const n = s * (1 << level);
-    const rgba = kept ? kept.rgba.slice() : new Uint8Array(n * n * 4).fill(128);
-    const height_m = kept ? kept.height_m.slice() : new Float32Array(n * n);
-    if (!kept) for (let o = 3; o < rgba.length; o += 4) rgba[o] = 0;
-    yield;
+    const samples: TileSamples[] = [];
+    const keys = list.map((t) => t.key).filter((k) => k.level <= level);
     for (const t of list) {
-      if (t.key.level > level || !(news.includes(t) || news.some((x) => over(t.key, x.key)))) continue;
-      const ts = t.samples;
-      const scale = n / (ts * (1 << t.key.level));
-      const x0 = t.key.x * ts * scale;
-      const y0 = t.key.y * ts * scale;
-      // Each sample's colour (stained) and height first; a coarse tile is then spread over its texels bilinearly
-      // between sample centres, not in blocks, so a level-0 tile under finer ones has no stair-stepped edges
-      // (MATCH1, 25 Nov: hard pixel edges on basin discs).
-      const tc = new Uint8Array(ts * ts * 3);
-      const th = new Float32Array(ts * ts);
-      const tw = new Uint8Array(ts * ts);
-      // PQ7: each sample's edge kind (its cover, or bare ground of its material), for rough edges between kinds.
-      const tk = new Int16Array(ts * ts);
-      for (let k = 0; k < ts * ts; k++) {
-        if (k % ts === 0) yield;
-        tk[k] = t.cover[k]! !== 0 ? t.cover[k]! : 64 + t.material[k]!;
-        let c: readonly [number, number, number] = sampleColour(t, k, 1);
-        if (ground.length && t.cover[k] === 0) {
-          const one = new Uint8Array(c);
-          stainTexel(one, 0, ground, dustOf(t, k), channelsOf(t, k), plantsLeave(t, k));
-          c = [one[0]!, one[1]!, one[2]!];
-        }
-        tc[k * 3] = c[0];
-        tc[k * 3 + 1] = c[1];
-        tc[k * 3 + 2] = c[2];
-        const wet = (COVERS[t.cover[k]!] ?? "none") !== "none" && COVERS[t.cover[k]!] !== "ice" ? 1 : 0;
-        tw[k] = wet;
-        th[k] = topHeight(t, k);
-      }
-      const c0 = Math.round(x0);
-      const r0 = Math.round(y0);
-      const c1 = Math.min(n, Math.round(x0 + ts * scale));
-      const r1 = Math.min(n, Math.round(y0 + ts * scale));
-      for (let row = r0; row < r1; row++) {
-        yield;
-        const y = Math.min(ts - 1, Math.max(0, (row + 0.5 - y0) / scale - 0.5));
-        const j = Math.max(0, Math.min(ts - 2, Math.floor(y)));
-        const fy = ts > 1 ? y - j : 0;
-        for (let col = c0; col < c1; col++) {
-          const x = Math.min(ts - 1, Math.max(0, (col + 0.5 - x0) / scale - 0.5));
-          const i = Math.max(0, Math.min(ts - 2, Math.floor(x)));
-          const fx = ts > 1 ? x - i : 0;
-          const i1 = Math.min(ts - 1, i + 1);
-          const j1 = Math.min(ts - 1, j + 1);
-          const a = j * ts + i;
-          const b = j * ts + i1;
-          const cc = j1 * ts + i;
-          const d = j1 * ts + i1;
-          const w00 = (1 - fx) * (1 - fy);
-          const w10 = fx * (1 - fy);
-          const w01 = (1 - fx) * fy;
-          const w11 = fx * fy;
-          const o = row * n + col;
-          if (tk[a] === tk[b] && tk[a] === tk[cc] && tk[a] === tk[d]) {
-            for (let ch = 0; ch < 3; ch++) rgba[o * 4 + ch] = Math.round(tc[a * 3 + ch]! * w00 + tc[b * 3 + ch]! * w10 + tc[cc * 3 + ch]! * w01 + tc[d * 3 + ch]! * w11);
-          } else {
-            // Rough edges (natural outlines, ui-contract globe.ts): each kind's blended share plus the edge noise at
-            // its roughness; the largest wins and the texel takes that kind's corners only, so an edge is a crisp
-            // noise-shaped contour, not a blur, and a sample's centre always shows its own kind.
-            const ks = [a, b, cc, d];
-            const ws = [w00, w10, w01, w11];
-            const wet = ks.some((k) => tw[k]);
-            const bare = ks.every((k) => tk[k]! >= 64);
-            const rough = bare ? ROUGHNESS.ground : wet ? ROUGHNESS.coast : ROUGHNESS.ice;
-            const dir = cubeDirection(face, -1 + (2 * (col + 0.5)) / n, -1 + (2 * (row + 0.5)) / n);
-            const cell = (Math.PI / 2 / (ts * (1 << t.key.level))) * 0.72;
-            let best = tk[a]!;
-            let top = -Infinity;
-            for (let q = 0; q < 4; q++) {
-              const kind = tk[ks[q]!]!;
-              if (ks.findIndex((k) => tk[k] === kind) !== q) continue;
-              let share = 0;
-              for (let r = 0; r < 4; r++) if (tk[ks[r]!] === kind) share += ws[r]!;
-              const v = share + rough * Math.max(-1, Math.min(1, edgeNoise(dir, cell, 101 * (kind + 1)) / EDGE_NOISE_SPAN));
-              if (v > top) ((top = v), (best = kind));
-            }
-            let sw = 0;
-            const sum = [0, 0, 0];
-            for (let q = 0; q < 4; q++) {
-              if (tk[ks[q]!] !== best) continue;
-              const w = Math.max(ws[q]!, 1e-6);
-              sw += w;
-              for (let ch = 0; ch < 3; ch++) sum[ch] = sum[ch]! + tc[ks[q]! * 3 + ch]! * w;
-            }
-            for (let ch = 0; ch < 3; ch++) rgba[o * 4 + ch] = Math.round(sum[ch]! / sw);
-          }
-          height_m[o] = th[a]! * w00 + th[b]! * w10 + th[cc]! * w01 + th[d]! * w11;
-          // Sea or not is the nearest sample's (a shore is not half wet).
-          rgba[o * 4 + 3] = tw[(fy < 0.5 ? j : j1) * ts + (fx < 0.5 ? i : i1)]! ? 255 : 0;
-        }
-      }
+      const shows = t.key.level <= level && !hidden(t.key, keys);
+      // A level-0 tile is sampled even where it is hidden: a face that gives its finer ground up goes back to it.
+      const laidNow = isSamples(t) ? t : isRaw(t) && (shows || t.key.level === 0) ? yield* samplesOf(t, ground) : isRaw(t) ? { key: t.key, n: t.samples, spacing_m: t.spacing_m, hash: t.hash } : t;
+      laid.push(shows || t.key.level === 0 ? laidNow : { key: laidNow.key, n: laidNow.n, spacing_m: laidNow.spacing_m, hash: laidNow.hash });
+      if (shows && isSamples(laidNow)) samples.push(laidNow);
     }
-    let wet = false;
-    for (let o = 3; o < rgba.length && !wet; o += 4) wet = rgba[o] !== 0;
-    faces.push({ n, rgba, height_m, wet, level });
+    faces.push(faceFrom({ n: s * (1 << level), wet: samples.some((t) => wetShows(t, samples)), level, samples }));
   }
-  return { faces, signature: sig.join("|"), radius_m, tiles, ...(ground.length ? { stains } : {}) };
+  return { faces, signature: sig.join("|"), radius_m, tiles: laid, ...(ground.length ? { stains } : {}) };
 }
 
 /**
@@ -284,45 +416,46 @@ export function* composeFacesSteps(tiles: readonly SurfaceTile[], stains: readon
  * already in it are not doubled. A surface with no composed faces (a giant's cloud decks, or ground with clouds
  * painted over it) is returned as it is, since its picture is not the ground's alone.
  */
-export function withFiner<T extends { faces?: Composite }>(tex: T, fine: readonly SurfaceTile[]): T {
+export function withFiner<T extends { faces?: Composite }>(tex: T, fine: readonly AnyTile[]): T {
   return drain(withFinerSteps(tex, fine));
 }
 
 /** `withFiner` a row a step. */
-export function* withFinerSteps<T extends { faces?: Composite }>(tex: T, fine: readonly SurfaceTile[]): Generator<void, T, void> {
+export function* withFinerSteps<T extends { faces?: Composite }>(tex: T, fine: readonly AnyTile[]): Generator<void, T, void> {
   if (!tex.faces || !fine.length) return tex;
-  const k = (t: SurfaceTile) => `${t.key.face}/${t.key.level}/${t.key.x}/${t.key.y}`;
+  const k = (t: AnyTile) => `${t.key.face}/${t.key.level}/${t.key.x}/${t.key.y}`;
   const have = new Set(tex.faces.tiles.map(k));
   const more = fine.filter((t) => !have.has(k(t)));
   if (!more.length) return tex;
   return { ...tex, faces: yield* composeFacesSteps([...tex.faces.tiles, ...more], tex.faces.stains, { faces: tex.faces.faces, added: new Set(more) }) };
 }
 
-/** Bilinear inside a face picture at cube coordinates (u, v), clamped to the face (no bleeding across an edge). */
-function bilinear(f: FacePicture, u: number, v: number, read: (o: number) => number): number {
-  const n = f.n;
+/** The four texels round cube coordinates (u, v) of a face `n` across, and how far between them, held at its last samples past them (`facesAt` carries on to the next face). */
+function corners(n: number, u: number, v: number): { o: [number, number, number, number]; fx: number; fy: number } {
   const x = Math.min(n - 1, Math.max(0, ((u + 1) / 2) * n - 0.5));
   const y = Math.min(n - 1, Math.max(0, ((v + 1) / 2) * n - 0.5));
   const i = Math.floor(x);
   const j = Math.floor(y);
   const i1 = Math.min(n - 1, i + 1);
   const j1 = Math.min(n - 1, j + 1);
-  const fx = x - i;
-  const fy = y - j;
-  const a = read(j * n + i) * (1 - fx) + read(j * n + i1) * fx;
-  const b = read(j1 * n + i) * (1 - fx) + read(j1 * n + i1) * fx;
-  return a * (1 - fy) + b * fy;
+  return { o: [j * n + i, j * n + i1, j1 * n + i, j1 * n + i1], fx: x - i, fy: y - j };
 }
 
 /** The composed surface at a direction: sRGB colour 0..255 and height in metres, or null where no tile was read. */
 export function sampleFaces(c: Composite, d: readonly number[]): { rgb: V3; height_m: number } | null {
-  const { face, u, v } = directionFace(d);
-  const f = c.faces[face];
-  if (!f) return null;
-  return {
-    rgb: [bilinear(f, u, v, (o) => f.rgba[o * 4]!), bilinear(f, u, v, (o) => f.rgba[o * 4 + 1]!), bilinear(f, u, v, (o) => f.rgba[o * 4 + 2]!)],
-    height_m: bilinear(f, u, v, (o) => f.height_m[o]!),
-  };
+  const at = facesAt(d, (face) => c.faces[face]?.n ?? 0);
+  if (!at) return null;
+  const sum = [0, 0, 0, 0];
+  for (const p of at) {
+    const f = c.faces[p.face]!;
+    const { o, fx, fy } = corners(f.n, p.u, p.v);
+    // Only the texels round it are laid, not the whole face.
+    const [a, b, a1, b1] = o.map((q) => f.texel?.(q) ?? f) as [FacePicture, FacePicture, FacePicture, FacePicture];
+    const mix = (read: (t: Pick<FacePicture, "rgba" | "height_m">, q: number) => number) => p.w * ((read(a, o[0]) * (1 - fx) + read(b, o[1]) * fx) * (1 - fy) + (read(a1, o[2]) * (1 - fx) + read(b1, o[3]) * fx) * fy);
+    for (let ch = 0; ch < 3; ch++) sum[ch]! += mix((t, q) => t.rgba[q * 4 + ch]!);
+    sum[3]! += mix((t, q) => t.height_m[q]!);
+  }
+  return { rgb: [sum[0]!, sum[1]!, sum[2]!], height_m: sum[3]! };
 }
 
 /**
@@ -533,9 +666,7 @@ function levelReader(tiles: readonly SurfaceTile[], level: number) {
     return ((iy % S) * S + (ix % S)) * 5;
   };
   let cur: Float32Array = new Float32Array(0);
-  return (d: readonly number[]) => {
-    if (!S) return null;
-    const f = directionFace(d);
+  const readFace = (f: { face: number; u: number; v: number }) => {
     const gx = ((f.u + 1) / 2) * n * S - 0.5;
     const gy = ((f.v + 1) / 2) * n * S - 0.5;
     const x0 = Math.floor(gx);
@@ -553,6 +684,23 @@ function levelReader(tiles: readonly SurfaceTile[], level: number) {
     if (o00 < 0 || o10 < 0 || o01 < 0 || o11 < 0) return null;
     const mix = (k: number) => (a00[o00 + k]! * (1 - fx) + a10[o10 + k]! * fx) * (1 - fy) + (a01[o01 + k]! * (1 - fx) + a11[o11 + k]! * fx) * fy;
     return { rgb: [mix(0), mix(1), mix(2)] as V3, h: mix(3), wet: a00[o00 + 4]! + a10[o10 + 4]! + a01[o01 + 4]! + a11[o11 + 4]! === 4 };
+  };
+  return (d: readonly number[]) => {
+    if (!S) return null;
+    const at = facesAt(d, () => N);
+    const own = at && readFace(at[0]!);
+    if (!own || at.length === 1) return own;
+    // Over the edge. Where the next face was not read there, this one ends half a sample short, as it does beside a
+    // tile not read: held level to the edge instead, its last strip lay flat and showed as a line.
+    const o = { rgb: [0, 0, 0] as V3, h: 0, wet: true };
+    for (const f of at) {
+      const r = f === at[0] ? own : readFace(f);
+      if (!r) return null;
+      for (let k = 0; k < 3; k++) o.rgb[k]! += r.rgb[k]! * f.w;
+      o.h += r.h * f.w;
+      o.wet &&= r.wet;
+    }
+    return o;
   };
 }
 

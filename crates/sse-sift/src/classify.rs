@@ -11,6 +11,7 @@ use crate::predicate::{as_num, Subject};
 use serde::{Deserialize, Serialize};
 use sse_core::cbor::Value;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -527,7 +528,7 @@ impl Atlas {
             .flat_map(|k| k.region.iter().chain(&k.gate))
             .map(|b| self.axis_fit(b, s))
             .collect();
-        axes.sort_by(|a, b| a.axis.cmp(&b.axis).then(a.fit.total_cmp(&b.fit)));
+        axes.order_by(|a, b| a.axis.cmp(&b.axis).then(a.fit.total_cmp(&b.fit)));
         let limiting = axes
             .iter()
             .min_by(|a, b| a.fit.total_cmp(&b.fit).then(a.axis.cmp(&b.axis)))
@@ -635,7 +636,7 @@ impl Atlas {
             .filter(|(f, t, k)| *k == ClassKind::Base && f.fit >= *t)
             .map(|(f, _, _)| f)
             .collect();
-        eligible.sort_by(|a, b| rank(a, b));
+        eligible.order_by(|a, b| rank(a, b));
         let mut best = eligible.first().map(|f| (*f).clone());
         let mut kept = false;
         if let (Some(h), Some(b)) = (held, &best) {
@@ -659,7 +660,7 @@ impl Atlas {
         fits.retain(|(f, _, k)| {
             *k == ClassKind::Base && best.as_ref().is_none_or(|b| b.class != f.class)
         });
-        fits.sort_by(|a, b| b.0.fit.total_cmp(&a.0.fit).then(a.0.class.cmp(&b.0.class)));
+        fits.order_by(|a, b| b.0.fit.total_cmp(&a.0.fit).then(a.0.class.cmp(&b.0.class)));
         Label {
             scheme: scheme.into(),
             fit: best.as_ref().map_or(0.0, |b| b.fit),

@@ -32,6 +32,7 @@ use crate::stars::{Orbit, StarParams};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Stream};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::{Address, Seed};
 use std::collections::BTreeMap;
 
@@ -636,7 +637,7 @@ impl Events<'_> {
 
         hits.extend(self.encounters(site, from_myr, to_myr)?);
         hits.extend(self.arm_crossings(&site.path, from_myr, to_myr));
-        hits.sort_by(|a, b| {
+        hits.order_by(|a, b| {
             a.activated_myr
                 .total_cmp(&b.activated_myr)
                 .then_with(|| a.id.cmp(&b.id))

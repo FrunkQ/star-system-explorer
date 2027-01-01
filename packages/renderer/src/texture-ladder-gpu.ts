@@ -4,10 +4,11 @@
 // true slope between points one texel either side, which may lie on a neighbouring face: no seams at cube edges.
 // One shader source for WebGPU and WebGL2. Baked once per world, kept in a small LRU; when finer ground arrives, only
 // the faces it lies on are drawn again, into the same two cubes.
-import { BackSide, NoBlending, ClampToEdgeWrapping, CubeCamera, DataTexture, DataUtils, FloatType, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, NoColorSpace, NoToneMapping, type PerspectiveCamera, RedFormat, RGBAFormat, Scene, SphereGeometry, UnsignedByteType, Vector3 } from "three";
+import { BackSide, NoBlending, ClampToEdgeWrapping, CubeCamera, DataTexture, DataUtils, FloatType, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, NoColorSpace, NoToneMapping, type PerspectiveCamera, RGBAFormat, Scene, SphereGeometry, UnsignedByteType, Vector3 } from "three";
 import { CubeRenderTarget, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type WebGPURenderer } from "three/webgpu";
-import { abs, atan, clamp, cross, fwidth, cubeTexture, dot, float, floor, Fn, int, ivec2, length, max, min, mix, normalize, positionLocal, positionWorld, select, smoothstep, sRGBTransferEOTF, texture, textureLoad, transformNormalToView, uniform, uniformArray, vec2, vec3, vec4 } from "three/tsl";
+import { abs, atan, clamp, cross, fwidth, cubeTexture, dot, float, floor, Fn, If, int, ivec2, length, Loop, max, min, mix, normalize, positionLocal, positionWorld, select, smoothstep, sRGBTransferEOTF, texture, textureLoad, transformNormalToView, uniform, uniformArray, vec2, vec3, vec4 } from "three/tsl";
 import { cubeBytes, texelAngle, type Composite, type FacePicture, type PatchPicture } from "./texture-ladder.ts";
+import { dropLayer, heightOf, layFaces, type Atlas } from "./lay-faces-gpu.ts";
 import { STACK_LEVELS, type GroundStack } from "./ground-stack.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -18,7 +19,7 @@ export interface Baked {
   signature: string;
   size: number;
   /** The face pictures it was drawn from (`pictureId`; 0 where a face has none). */
-  drawn: { faces: readonly number[]; radius_m: number };
+  drawn: { faces: readonly number[]; radius_m: number; rim?: number };
   colour: CubeRenderTarget;
   normal: CubeRenderTarget;
   bytes: number;
@@ -88,8 +89,11 @@ export function stackNodes(d: N, opts: { screenFade?: boolean; slots?: number } 
       const perPx = max(fwidth(ua), fwidth(ub)).mul(uN);
       w = w.mul(float(1).sub(smoothstep(1, 2, perPx)));
     }
-    col = mix(col, c.xyz, w);
-    nor = mix(nor, (norTex.sample(at) as N).xyz, w);
+    // Ground not read is black and clear, so between it and read ground the colour comes out part black: undone here by
+    // its own share. Laid on as it was, it drew a hair-thin dark line round whatever had been read (30 Dec 2026).
+    col = mix(col, c.xyz.div(max(c.w, 1e-3)), w);
+    // Its normal there is straight up, taken out the same way.
+    nor = mix(nor, (norTex.sample(at) as N).xyz.sub(d.mul(float(1).sub(c.w))).div(max(c.w, 0.01)), w);
     wt = mix(wt, float(1), w);
   });
   const safe: N = max(wt, 1e-4);
@@ -177,64 +181,63 @@ function toHalf(a: Float32Array): Uint16Array {
 const Q = Math.PI / 4;
 
 /**
- * Lay the six face pictures into one 3 × 2 atlas of cells `m` texels wide, each at its own fineness in its cell's
- * corner (`sizes`, texels; 0: no picture). A copy of rows, nothing worked out: the shader reads a coarse face at its
- * own fineness, so it needs no spreading up here (that, and packing its colour, held the page 0.3 s a bake).
- */
-function atlas(c: Composite): { m: number; rgb: Uint8Array; h: Float32Array; sizes: number[] } {
-  const m = Math.max(1, ...c.faces.map((f) => f?.n ?? 1));
-  const W = 3 * m;
-  const rgb = new Uint8Array(W * 2 * m * 4);
-  const h = new Float32Array(W * 2 * m);
-  c.faces.forEach((f, face) => {
-    if (!f) return;
-    const at = Math.floor(face / 3) * m * W + (face % 3) * m;
-    for (let y = 0; y < f.n; y++) {
-      rgb.set(f.rgba.subarray(y * f.n * 4, (y + 1) * f.n * 4), (at + y * W) * 4);
-      h.set(f.height_m.subarray(y * f.n, (y + 1) * f.n), at + y * W);
-    }
-  });
-  return { m, rgb, h, sizes: c.faces.map((f) => f?.n ?? 0) };
-}
-
-/**
  * The bake shader's surface read at a direction: vec4(sRGB colour 0..1, height m), or with `wet` vec4(sRGB colour, the
  * share of liquid ground). Face by the largest axis, cube
  * coordinates by the equiangular map (as the kernel's atlas), then bilinear within that face's cell of the atlas, at the
- * face's own fineness (`uN`; a face with no picture is mid grey and dry).
+ * face's own fineness (`uN`; a face with no picture is mid grey and dry). Along the half texel at a face's rim the
+ * reading goes over to the next face's (texture-ladder.ts `facesAt`, the same sum).
  */
-function surfaceRead(rgbTex: N, hTex: N, uM: N, uN: N, wet = false) {
+function surfaceRead(rgbTex: N, hTex: N, uM: N, uN: N, low: N, span: N, wet = false) {
   return Fn(([d]: [N]) => {
-    const ax = abs(d.x);
-    const ay = abs(d.y);
-    const az = abs(d.z);
-    const isX = ax.greaterThanEqual(ay).and(ax.greaterThanEqual(az));
-    const isY = isX.not().and(ay.greaterThanEqual(az));
-    // Face index and its normal, right and up (atlas.rs FACES).
-    const face: N = select(isX, select(d.x.greaterThanEqual(0), float(0), float(1)), select(isY, select(d.y.greaterThanEqual(0), float(2), float(3)), select(d.z.greaterThanEqual(0), float(4), float(5))));
-    const k = select(isX, ax, select(isY, ay, az));
-    // right · d and up · d for each face, written out.
-    const rx = select(isX, select(d.x.greaterThanEqual(0), d.y, d.y.negate()), select(isY, select(d.y.greaterThanEqual(0), d.x.negate(), d.x), d.y));
-    const ux = select(isX.or(isY), d.z, select(d.z.greaterThanEqual(0), d.x.negate(), d.x));
-    const u = atan(rx.div(k)).div(Q);
-    const v = atan(ux.div(k)).div(Q);
-    const cx: N = face.mod(3);
-    const cy: N = floor(face.div(3));
-    const own: N = uN.element(int(face)).toVar();
-    const n = max(own, 1);
-    const x = clamp(u.add(1).mul(0.5).mul(n).sub(0.5), 0, n.sub(1));
-    const y = clamp(v.add(1).mul(0.5).mul(n).sub(0.5), 0, n.sub(1));
-    const i0 = floor(x);
-    const j0 = floor(y);
-    const i1 = min(i0.add(1), n.sub(1));
-    const j1 = min(j0.add(1), n.sub(1));
-    const fx = x.sub(i0);
-    const fy = y.sub(j0);
-    const at = (i: N, j: N) => ivec2(int(cx.mul(uM).add(i)), int(cy.mul(uM).add(j)));
-    const tap = (i: N, j: N) => (wet ? textureLoad(rgbTex, at(i, j)) : vec4(textureLoad(rgbTex, at(i, j)).xyz, textureLoad(hTex, at(i, j)).x));
-    const a = mix(tap(i0, j0), tap(i1, j0), fx);
-    const b = mix(tap(i0, j1), tap(i1, j1), fx);
-    return select(own.greaterThan(0), mix(a, b, fy), vec4(128 / 255, 128 / 255, 128 / 255, 0));
+    const big: N = abs(d).toVar();
+    const own = select(big.x.greaterThanEqual(big.y).and(big.x.greaterThanEqual(big.z)), float(0), select(big.y.greaterThanEqual(big.z), float(1), float(2))).toVar();
+    const sum = vec4(0).toVar();
+    const weight = float(0).toVar();
+    const bare = float(0).toVar(); // 1 where the direction's own face has no picture
+    // Each axis's face (atlas.rs FACES), its right · d and up · d written out. A loop, so the reading stands once in the
+    // shader and not once a face: with the four places a slope is read at it made 78,000 characters to build (31 Dec 2026).
+    Loop({ start: int(0), end: int(3), type: "int", condition: "<", name: "axis" } as N, ({ axis }: N) => {
+      const k = big.element(axis).toVar();
+      If(k.greaterThan(0.4), () => {
+        const first = float(axis).toVar();
+        const isX = first.lessThan(0.5);
+        const isZ = first.greaterThan(1.5);
+        const back = d.element(axis).lessThan(0).toVar();
+        const turned = select(back, d.x, d.x.negate()).toVar();
+        const right = select(isX, select(back, d.y.negate(), d.y), select(isZ, d.y, turned));
+        const up = select(isZ, turned, d.z);
+        const face: N = first.mul(2).add(select(back, float(1), float(0))).toVar();
+        const size: N = uN.element(int(face)).toVar();
+        const u = atan(right.div(k)).div(Q).toVar();
+        const v = atan(up.div(k)).div(Q).toVar();
+        // Half on the edge itself, all of it half a texel in, none half a texel out.
+        const w = clamp(float(1).sub(max(abs(u), abs(v))).mul(size).mul(0.5).add(0.5), 0, 1).toVar();
+        If(size.lessThan(0.5), () => {
+          w.assign(0);
+          If(first.equal(own), () => {
+            bare.assign(1);
+          });
+        });
+        If(w.greaterThan(0), () => {
+          const n = max(size, 1).toVar();
+          const cx: N = face.mod(3);
+          const cy: N = floor(face.div(3));
+          const x = clamp(u.add(1).mul(0.5).mul(n).sub(0.5), 0, n.sub(1)).toVar();
+          const y = clamp(v.add(1).mul(0.5).mul(n).sub(0.5), 0, n.sub(1)).toVar();
+          const i0 = floor(x).toVar();
+          const j0 = floor(y).toVar();
+          const i1 = min(i0.add(1), n.sub(1));
+          const j1 = min(j0.add(1), n.sub(1));
+          const fx = x.sub(i0);
+          const fy = y.sub(j0);
+          const at = (i: N, j: N) => ivec2(int(cx.mul(uM).add(i)), int(cy.mul(uM).add(j)));
+          const tap = (i: N, j: N) => (wet ? textureLoad(rgbTex, at(i, j)) : vec4(textureLoad(rgbTex, at(i, j)).xyz, heightOf(textureLoad(hTex, at(i, j)), low, span)));
+          sum.addAssign(mix(mix(tap(i0, j0), tap(i1, j0), fx), mix(tap(i0, j1), tap(i1, j1), fx), fy).mul(w));
+          weight.addAssign(w);
+        });
+      });
+    });
+    return select(bare.greaterThan(0).or(weight.lessThanEqual(0)), vec4(128 / 255, 128 / 255, 128 / 255, 0), sum.div(max(weight, 1e-6)));
   });
 }
 
@@ -256,12 +259,16 @@ const ids = new WeakMap<FacePicture, number>();
 let lastId = 0;
 const pictureId = (f: FacePicture | null): number => (f ? (ids.get(f) ?? (ids.set(f, ++lastId), lastId)) : 0);
 
-/** How far into a face its neighbour's ground reaches, in the cube's texels: the normal looks one texel to each side at the face's middle, which is two at its rim, and one to spare each way. */
-const RIM = 4;
+/**
+ * How far into a face its neighbour's ground reaches, in the cube's texels: the normal looks one texel to each side at
+ * the face's middle, which is two at its rim, and one to spare each way; and the reading goes over to the neighbour's
+ * within half a texel of the coarser picture (`facesAt`), four fifths of a texel at the cube's rim for each of its own.
+ */
+export const rimOf = (size: number, sizes: readonly number[]): number => Math.min(size, 4 + Math.ceil(size / Math.max(1, Math.min(...sizes.filter((n) => n > 0), size))));
 
 /**
  * Which kernel faces to draw again when these pictures take the place of those: the changed ones whole, and the rims
- * of the others that touch them, whose normals look over the edge. Null: everything (none drawn before). Each face is read
+ * of the others that touch them, which read and look over the edge. Null: everything (none drawn before). Each face is read
  * at its own fineness, so one growing finer leaves the rest as they are.
  */
 export function facesToDraw(was: Baked["drawn"] | null, now: Baked["drawn"]): { whole: number[]; rims: number[] } | null {
@@ -283,14 +290,16 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
   // The two materials a bake is drawn with, made once: each new one has its shaders asked for again, in line, and a
   // system's worlds are baked by the dozen. A bake changes only the textures and numbers they read.
   let kit: ReturnType<typeof makeKit> | null = null;
-  function makeKit(rgbTex: DataTexture, hTex: DataTexture) {
-    const rgb = texture(rgbTex);
-    const height = texture(hTex);
+  function makeKit(a: Atlas) {
+    const rgb = texture(a.colour.texture);
+    const height = texture(a.height.texture);
+    const uLow = uniform(0);
+    const uSpread = uniform(1);
     const uM = uniform(1);
     const uN = uniformArray([0, 0, 0, 0, 0, 0], "float");
-    const read = surfaceRead(rgb, height, uM, uN);
+    const read = surfaceRead(rgb, height, uM, uN, uLow, uSpread);
     const dir = normalize(positionWorld);
-    const wetRead = surfaceRead(rgb, height, uM, uN, true);
+    const wetRead = surfaceRead(rgb, height, uM, uN, uLow, uSpread, true);
     // The colour cube's alpha is where the ground is liquid (the glint, gpu-shade.ts): written as it is, not blended.
     // One surface seen from inside: no depth to keep, so a part can be drawn over what is there.
     const flat = { side: BackSide, depthTest: false, depthWrite: false } as const;
@@ -300,26 +309,32 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
     const uSpan = uniform(1);
     const normalMat = new MeshBasicNodeMaterial({ ...flat });
     normalMat.colorNode = Fn(() => {
-      const r = dir;
+      const r = dir.toVar();
       // East round the pole (z); near the pole round x instead.
       const e0 = vec3(r.y.negate(), r.x, 0);
       const e1 = vec3(0, r.z.negate(), r.y);
-      const e = normalize(select(length(e0).greaterThan(1e-4), e0, e1));
-      const n = cross(r, e);
-      const h = (p: N) => read(normalize(p)).w;
-      const ge = h(r.add(e.mul(uStep))).sub(h(r.sub(e.mul(uStep)))).div(uSpan);
-      const gn = h(r.add(n.mul(uStep))).sub(h(r.sub(n.mul(uStep)))).div(uSpan);
+      const e = normalize(select(length(e0).greaterThan(1e-4), e0, e1)).toVar();
+      const n = cross(r, e).toVar();
+      // One place east, west, north and south, in a loop for the same reason (`surfaceRead`).
+      const h: N = vec4(0).toVar();
+      Loop({ start: int(0), end: int(4), type: "int", condition: "<", name: "place" } as N, ({ place }: N) => {
+        const along = select(place.lessThan(int(2)), e, n);
+        const step = select(place.equal(int(0)).or(place.equal(int(2))), uStep, uStep.negate());
+        h.element(place).assign(read(normalize(r.add(along.mul(step)))).w);
+      });
+      const ge = h.x.sub(h.y).div(uSpan);
+      const gn = h.z.sub(h.w).div(uSpan);
       // Stored as n/2 + 1/2: a material's colour output does not keep negative values.
       return vec4(normalize(r.sub(e.mul(ge)).sub(n.mul(gn))).mul(0.5).add(0.5), 1);
     })();
     const scene = new Scene();
     const mesh = new Mesh(sphere, colourMat);
     scene.add(mesh);
-    return { rgb, height, uM, uN, uStep, uSpan, colourMat, normalMat, scene, mesh };
+    return { rgb, height, uM, uN, uLow, uSpread, uStep, uSpan, colourMat, normalMat, scene, mesh };
   }
 
   /** Draw some of a cube's kernel faces whole and only the rims of others, then its smaller copies once. */
-  function drawFaces(rt: CubeRenderTarget, scene: Scene, whole: readonly number[], rims: readonly number[]): void {
+  function drawFaces(rt: CubeRenderTarget, scene: Scene, whole: readonly number[], rims: readonly number[], rim: number): void {
     const size = rt.width;
     const eye = new CubeCamera(0.1, 100, rt) as CubeCamera & { coordinateSystem: number; updateCoordinateSystem(): void };
     eye.coordinateSystem = renderer.coordinateSystem;
@@ -333,7 +348,7 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
       const axis = at.findIndex((x) => Math.abs(x) > 0.5);
       const face = axis * 2 + (at[axis]! > 0 ? 0 : 1);
       if (whole.includes(face)) passes.push({ side, box: null });
-      else if (rims.includes(face)) for (const box of [[0, 0, size, RIM], [0, size - RIM, size, RIM], [0, 0, RIM, size], [size - RIM, 0, RIM, size]] as const) passes.push({ side, box });
+      else if (rims.includes(face)) for (const box of [[0, 0, size, rim], [0, size - rim, size, rim], [0, 0, rim, size], [size - rim, 0, rim, size]] as const) passes.push({ side, box });
     });
     if (!passes.length) return;
     const was = { target: renderer.getRenderTarget(), side: renderer.getActiveCubeFace(), level: renderer.getActiveMipmapLevel(), tone: renderer.toneMapping, clear: renderer.autoClear };
@@ -360,19 +375,12 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
    * (a giant's relief changes whenever the picture comes to rest), and the world was a plain ball until they were built.
    */
   function bake(key: string, c: Composite, size: number, radius_m: number, from?: Baked): Baked {
-    const a = atlas(c);
-    const rgbTex = new DataTexture(a.rgb, 3 * a.m, 2 * a.m, RGBAFormat, UnsignedByteType);
-    rgbTex.colorSpace = NoColorSpace;
-    const hTex = new DataTexture(a.h, 3 * a.m, 2 * a.m, RedFormat, FloatType);
-    for (const t of [rgbTex, hTex]) {
-      t.magFilter = NearestFilter;
-      t.minFilter = NearestFilter;
-      t.generateMipmaps = false;
-      t.needsUpdate = true;
-    }
-    const k = (kit ??= makeKit(rgbTex, hTex));
-    k.rgb.value = rgbTex;
-    k.height.value = hTex;
+    const a = layFaces(renderer, c);
+    const k = (kit ??= makeKit(a));
+    k.rgb.value = a.colour.texture;
+    k.height.value = a.height.texture;
+    k.uLow.value = a.low;
+    k.uSpread.value = a.span;
     k.uM.value = a.m;
     k.uN.array = a.sizes;
     const step = texelAngle(size);
@@ -388,14 +396,14 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
     const keep = from?.size === size ? from : null;
     const colour = keep?.colour ?? make(UnsignedByteType);
     const normal = keep?.normal ?? make(HalfFloatType);
-    const drawn = { faces: c.faces.map(pictureId), radius_m };
+    const drawn = { faces: c.faces.map(pictureId), radius_m, rim: rimOf(size, a.sizes) };
+    const rim = Math.max(drawn.rim, keep?.drawn.rim ?? 0); // as far as the coarser pictures before reached, too
     const part = facesToDraw(keep?.drawn ?? null, drawn) ?? { whole: [0, 1, 2, 3, 4, 5], rims: [] };
     k.mesh.material = k.colourMat;
-    drawFaces(colour, k.scene, part.whole, []);
+    drawFaces(colour, k.scene, part.whole, part.rims, rim);
     k.mesh.material = k.normalMat;
-    drawFaces(normal, k.scene, part.whole, part.rims);
-    rgbTex.dispose();
-    hTex.dispose();
+    drawFaces(normal, k.scene, part.whole, part.rims, rim);
+    a.dispose();
 
     if (from) {
       if (!keep) {
@@ -467,6 +475,7 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
       for (const k of [...cache.keys()]) drop(k);
       kit?.colourMat.dispose();
       kit?.normalMat.dispose();
+      dropLayer(renderer);
       sphere.dispose();
     },
   };

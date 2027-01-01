@@ -17,6 +17,8 @@ export interface BaseSpot {
   walkable: boolean;
   wet: boolean;
   temperature_k?: number;
+  /** The weight things have there, m/s². */
+  gravity_m_s2?: number;
   /** The habitability class there, in the pack's words. */
   outside?: string;
 }
@@ -50,7 +52,9 @@ const DAY_S = constant("day");
 export async function readBaseSpot(session: ViewSession, world: string, lat_deg: number, lon_deg: number, at_s?: bigint): Promise<BaseSpot> {
   const system = systemOfPlace(world);
   const day = Number((at_s ?? PRESENT_S) - PRESENT_S) / DAY_S;
-  const weather = system ? await readPlaceWeather(session, { system, body: world, lat: lat_deg, lon: lon_deg, day, ground: null }).catch(() => null) : null;
+  const [weather, g] = system
+    ? await Promise.all([readPlaceWeather(session, { system, body: world, lat: lat_deg, lon: lon_deg, day, ground: null }).catch(() => null), session.bodyResult?.(system, world, "gravity_m_s2").catch(() => null)])
+    : [null, null];
   const w = weather?.ok ? weather.weather : null;
   const bare_k = bareGroundK(w);
   return {
@@ -63,6 +67,7 @@ export async function readBaseSpot(session: ViewSession, world: string, lat_deg:
     walkable: !!w?.outside && w.outside.steps_from_easiest <= 1,
     wet: (w?.year ?? []).some((m) => m.falling_mm_day > 1) || (w?.now.falling_mm_day ?? 0) > 1,
     ...(w ? { temperature_k: bare_k ?? w.now.temperature_k } : {}),
+    ...(typeof g === "number" ? { gravity_m_s2: g } : {}),
     ...(w?.outside?.name ? { outside: w.outside.name } : {}),
   };
 }
@@ -105,7 +110,8 @@ export async function findSite(session: ViewSession, world: { address: string; r
     const k = Math.floor(n / points.length);
     const a = 2 * Math.PI * keyedShare(`${seed}/${p.id}/${k}`);
     // Off its edge for a small thing; for one as wide as a county, part of the way out.
-    const off = Math.min(60_000, Math.max(1500, 0.55 * p.size_m)) * (0.9 + 0.35 * k);
+    // A lake or a sea is gone all the way round, or the spot is in it.
+    const off = Math.min(/^(lake|sea|inland-sea|bay|gulf)$/.test(p.kind) ? Infinity : 60_000, Math.max(1500, 0.55 * p.size_m)) * (0.9 + 0.35 * k);
     const t = spotBeside({ lat_deg: p.lat_deg, lon_deg: p.lon_deg }, world.radius_m, off * Math.sin(a), off * Math.cos(a));
     const j = await session.planDescent({ system: system!, body: world.address, lat_deg: t.lat_deg, lon_deg: t.lon_deg, lander: "capsule" }).catch(() => null);
     const s = j?.ok ? j.plan.site : null;

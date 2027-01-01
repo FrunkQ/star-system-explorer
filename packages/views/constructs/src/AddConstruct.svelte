@@ -14,7 +14,7 @@
   import WhoKnows from "./WhoKnows.svelte";
   import { plainJson } from "./put-base.ts";
   import { byKind, firstHeightKm, GROUND_KINDS, kindOfDesign, orbitSet, packDesigns, packGroups, placeWords, PLACED_IS_KNOWN, poisFromPlaces, PRESENT_S, putConstructs, readPartsFile, sayNumber, scatterSpots, SCATTER_MOST, sincePresent, spotBeside, systemOfPlace, templatesFor, type ConstructPlace, type DesignGroup, keptSet, type KeptSet, type ShipDesign, type ConstructTemplate, type GroundSpot, type Json, type MadeFrom, type PointOfInterest, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
-  import { settleSet } from "../../../renderer/src/index.ts";
+  import { comesToBases, settleSet, type BuildRecipe } from "../../../renderer/src/index.ts";
 
   let {
     session,
@@ -95,13 +95,15 @@
   const groups = $derived(byKind(split.offered));
   // A vehicle only goes on a world's ground, so round a star none is offered.
   const isVehicle = (d: { kind: string }) => d.kind === "vehicle";
-  const built = $derived([
-    { words: "Ground vehicles", list: world ? designs.filter(isVehicle) : [] },
-    { words: "Built to a design", list: designs.filter((d) => !isVehicle(d)) },
-  ].filter((g) => g.list.length));
+  // Asked for on the ground they come first; from orbit, after the ships.
+  const built = $derived.by(() => {
+    const drives = { words: "Ground vehicles", list: world ? designs.filter(isVehicle) : [] };
+    const others = { words: "Built to a design", list: designs.filter((d) => !isVehicle(d)) };
+    return (start.around === "world" && start.ground ? [drives, others] : [others, drives]).filter((g) => g.list.length);
+  });
   let choice = $state<string | null>(null);
   // Several designs in one press, all of them known here (a landing pad, the base it serves and its plant).
-  const sets = $derived(world ? groupsKept.filter(({ group: g }) => g.things.every((t) => designs.some((d) => d.id === t.design))) : []);
+  const sets = $derived(groupsKept.filter(({ group: g }) => (world || g.things.every((t) => t.height_km !== undefined)) && g.things.every((t) => designs.some((d) => d.id === t.design))));
   const chosen = $derived.by((): { label: string; pack: string; ground: boolean; from: MadeFrom; set?: DesignGroup; stands?: KeptSet; vehicle?: true } | null => {
     const s = sets.find((x) => `g:${x.group.id}` === choice);
     if (s) return { label: s.group.name, pack: s.pack, ground: s.group.things.some((t) => t.height_km === undefined), from: madeOf(s.group.things[0]!.design), set: s.group };
@@ -145,7 +147,7 @@
     const system = world ? systemOfPlace(world.world) : null;
     const settled = chosen.set && on && system ? await settleSet(session, system, on.world, on.radius_m, on.ground, chosen.set) : null;
     const moved = !!settled?.spots[0] && (settled.spots[0].lat_deg !== on!.ground.lat_deg || settled.spots[0].lon_deg !== on!.ground.lon_deg);
-    const high = chosen.set && place.around === "world" ? orbitSet(chosen.set.things, place) : null;
+    const high = chosen.set ? orbitSet(chosen.set.things, place) : null;
     const set = high
       ? chosen.set!.things.map((t, i) => ({ from: madeOf(t.design), name: name.trim() ? `${label} ${t.name}` : t.name, at: high[i]! }))
       : settled && on
@@ -154,9 +156,13 @@
             return { from: madeOf(t.design), name: `${label} ${t.name}`, at: i === 0 && !moved ? on : spot ? { ...on, ground: spot } : { ...on, height_km: t.height_km!, ground: undefined }, ...(t.wrecked !== undefined ? { wrecked: t.wrecked } : {}), ...(t.gm_only ? { gm_only: true } : {}) };
           })
         : chosen.stands && on ? [{ from: chosen.from, name: label, at: on }, ...chosen.stands.set.map((t) => ({ from: { design: { id: `${label}-${t.id}`, kind: "site", label: t.name, made: plainJson({ build: t.build }) } }, name: `${label} ${t.name}`, at: { ...on, ground: spotBeside({ lat_deg: on.ground.lat_deg, lon_deg: on.ground.lon_deg }, on.radius_m, t.east_m, t.north_m) } }))] : null;
+    // Whoever lives there has something to drive, and a dock where there is a shore (WC1).
+    const down = !on || high ? [] : set ? set.flatMap((s) => (s.at.around === "world" && s.at.ground && !("gm_only" in s) ? [{ name: s.name, design: "design" in s.from ? s.from.design.id : "", at: s.at.ground, ...("design" in s.from && s.from.design.made ? { made: (s.from.design.made as unknown as { build: BuildRecipe }).build } : {}) }] : [])) : spots.length === 1 && "design" in chosen.from && !chosen.vehicle ? [{ name: label, design: chosen.from.design.id, at: on.ground }] : [];
+    const came = down.length ? await comesToBases(session, on!, down).catch(() => []) : [];
+    const all = came.length ? [...(set ?? [{ from: chosen.from, name: label, at: on! }]), ...came] : set;
     const r = await putConstructs(session, workspace, {
       name: label,
-      ...(set ? { set, one_place: !!chosen.stands } : { from: chosen.from, at: spots }),
+      ...(all ? { set: all, one_place: !!chosen.stands || !set } : { from: chosen.from, at: spots }),
       ...(settled?.works.length && on ? { works: settled.works.map((w) => ({ ...w, world: on.world, name: `${label} ${w.name}` })) } : {}),
       since_present_s: at_s,
       players_know: known,

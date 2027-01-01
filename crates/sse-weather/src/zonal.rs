@@ -21,6 +21,7 @@ use crate::settings::{Reference, Substance, WeatherSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_surface::atlas::TileKey;
 
 pub const BLOCK_ID: &str = "sse.weather.zonal-ebm";
@@ -241,7 +242,7 @@ impl ZonalBlock {
                 out.push(s);
             }
         }
-        out.sort_by(|a, b| a.id.cmp(&b.id));
+        out.order_by(|a, b| a.id.cmp(&b.id));
         out
     }
 

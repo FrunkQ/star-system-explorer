@@ -3,11 +3,12 @@
 // Adrian's globe and air are read, and the Shipyard lists and opens both ships, and
 // the story's postcards are on the wall.
 // Usage: node tests/ui/pack-systems.e2e.mjs [--screens DIR]
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { depth, desk, go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const shot = shooter(screens);
@@ -28,9 +29,10 @@ try {
       const px = c.getImageData(0, 0, im.width, im.height).data;
       return [0, 1, 2].map((k) => px.reduce((s, x, i) => (i % 4 === k ? s + x : s), 0) / (px.length / 4));
     }, png.toString("base64"));
-  /** The middle of a picture of a globe: a square half as tall as the picture. One small spot would only say whose
-   * streak lies there today, since the green is streaked with dark red and the weather carries both. */
-  const middle = (b) => ({ x: b.x + b.width / 2 - b.height / 4, y: b.y + b.height / 4, width: b.height / 2, height: b.height / 2 });
+  /** The face of a picture of a globe: the largest square inside the globe, which fills the picture's height. A smaller
+   * one would only say whose streak lies there today, since the green is streaked with dark red and the weather carries both. */
+  const FACE = 0.7;
+  const face = (b) => ({ x: b.x + (b.width - FACE * b.height) / 2, y: b.y + ((1 - FACE) * b.height) / 2, width: FACE * b.height, height: FACE * b.height });
   await startAt(page, server.base, "sol");
   await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 60000 });
   // A star whose light, size and heat are all typed and don't fit each other: its card says both, and which lights its worlds.
@@ -99,7 +101,7 @@ try {
     await shot(page, "no-globe");
     throw new Error(`Adrian's globe was not drawn: ${errors.join(" | ")} (${e.message})`);
   });
-  // Its living layers, from the pack: with the day's weather on, the middle of the globe is green. The picture must
+  // Its living layers, from the pack: with the day's weather on, the globe's face is green. The picture must
   // still be the new one after it has come to rest (a slow GPU put the old one back, 25 Dec 2026).
   const weather = page.locator("[data-weather-controls] button", { hasText: "Today's weather" }).first();
   await weather.scrollIntoViewIfNeeded();
@@ -108,7 +110,7 @@ try {
   await page.waitForSelector('[data-body] [data-tier] canvas[data-rest="sharp"]', { timeout: 60000 });
   await page.waitForTimeout(1000);
   const box = await page.locator("[data-body] [data-tier]").first().boundingBox();
-  const png = await page.screenshot({ clip: middle(box) });
+  const png = await page.screenshot({ clip: face(box) });
   const [r, g, b] = await colour(png);
   assert.ok(g > 1.2 * r && g > 1.2 * b, `Adrian is green under its Taumoeba: ${[r, g, b].map(Math.round)}`);
   await shot(page, "adrian");
@@ -118,7 +120,7 @@ try {
   await front.waitFor({ timeout: 90000 });
   await page.waitForFunction(() => !document.querySelector("[data-postcard-progress]"), null, { timeout: 90000 });
   const drawn = await front.boundingBox();
-  const card = await colour(await page.screenshot({ clip: middle(drawn) }));
+  const card = await colour(await page.screenshot({ clip: face(drawn) }));
   assert.ok(card[1] > 1.2 * card[0] && card[1] > 1.2 * card[2], `and so is the card the shutter took: ${card.map(Math.round)}`);
 
   // The pack's set of two ships goes into orbit in one press, each under its own name, with nothing on the ground.
@@ -173,7 +175,7 @@ try {
   const told = JSON.parse(readFileSync("store-packs/hail-mary/postcards.json", "utf8")).cards.length;
   assert.ok(told >= 11, `the story has its cards: ${told}`);
   assert.equal(await cards.count(), told);
-  assert.equal(await cards.locator("img").count(), told, "each with its picture");
+  assert.equal(await page.locator('[data-postcard-row="set:fan.hail-mary.postcards"] [data-postcard-press] img').count(), told, "each with its picture");
   // It is a story, so each says how long after the last it is: half way out, her own flight has taken six and a half years.
   assert.match(await cards.filter({ hasText: "Between the Sun and Tau Ceti" }).locator("[data-postcard-later]").innerText(), /^6\.6 years later$/);
   assert.equal(await cards.first().locator("[data-postcard-later]").count(), 0, "nothing comes before the first");

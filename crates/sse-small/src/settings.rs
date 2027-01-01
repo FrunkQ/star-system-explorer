@@ -288,7 +288,7 @@ impl Settings {
         text: &str,
         sheet: &sse_reference::Reference,
     ) -> Result<Self, String> {
-        let v: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        let v: serde_json::Value = sse_core::json::value(text).map_err(|e| e.to_string())?;
         let s = v
             .pointer("/provides/other/small_bodies")
             .ok_or("no provides.other.small_bodies")?;

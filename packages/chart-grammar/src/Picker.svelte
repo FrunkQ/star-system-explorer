@@ -4,6 +4,7 @@
      that opens in place. The same component at every scale, with other content (ui-contract picker.ts holds the
      rule). Keyboard: type to search, arrows move, Enter picks, Escape closes and gives the keyboard back. -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import { opensFrom } from "./motion.ts";
   import { childWordsFor, elsewhereRows, kindChips, pickerRows, type ElsewhereItem, type PickItem } from "../../ui-contract/src/index.ts";
 
@@ -24,8 +25,12 @@
     placeholder = "Find…",
     heading,
     elsewhere = [],
+    elsewhereHead = "Elsewhere in the campaign",
     lit = null,
     onlight,
+    tags = [],
+    ask = null,
+    onopen,
     onpick,
   }: {
     /** What the chip says while closed ("12 bodies"). */
@@ -44,12 +49,20 @@
     placeholder?: string;
     /** A line naming what the list is in ("In Cell 3 · 4 · 1"), above it. */
     heading?: string;
-    /** Places elsewhere in the campaign, found while typing after this level's own (the picker doubles as Find). */
+    /** The rest of the campaign (the picker doubles as Find): a folded tree after this level's own, and found while typing. */
     elsewhere?: readonly ElsewhereItem[];
+    /** What that tree is headed while browsing. */
+    elsewhereHead?: string;
     /** The tag lit up now ("#ocean"), if any. */
     lit?: string | null;
     /** Light up everything a "#tag" search finds (V3 gap 41), or turn it off (null). Absent: no Light up. */
     onlight?: (tag: string | null, ids: string[]) => void;
+    /** The tags and groups in use here with their counts, offered while the search starts with "#" (TG10). */
+    tags?: readonly { find: string; label: string; colour?: string; count: number }[];
+    /** Open the list, with `q` typed in it, from the button pressed when that is not the chip; each ask is new (`n`). */
+    ask?: { q?: string; n: number; from?: HTMLElement | null } | null;
+    /** The list has opened, or closed. */
+    onopen?: (open: boolean) => void;
     onpick: (id: string) => void;
   } = $props();
 
@@ -64,28 +77,43 @@
   // Fixed to the chip's place, so a bar that clips its own overflow never clips the list.
   let at = $state({ top: 0, left: 0 });
 
-  const chips = $derived(kindChips(items, kindOrder));
+  // The button it was opened from, when not the chip: it opens beside that one, and gives the keyboard back to it.
+  let from = $state.raw<HTMLElement | null>(null);
+  const back = () => (from?.isConnected ? from : chip)?.focus();
+
+  const chips = $derived(open ? kindChips([...items, ...elsewhere], kindOrder) : []);
   const list = $derived(pickerRows(items, { query, kinds, open: opened, childWords: childWordsFor }));
   const searching = $derived(list.mode === "search");
-  const away = $derived(elsewhereRows(elsewhere, query, items));
+  const away = $derived(open ? elsewhereRows(elsewhere, query, items, kinds) : { rows: [], more: 0 });
+  const far = $derived(open && !searching ? pickerRows(elsewhere, { kinds, open: opened, levels: 1, childWords: childWordsFor, keepFolds: true }).rows : []);
+  const tagged = $derived.by(() => {
+    const q = query.trim().toLowerCase();
+    return q.startsWith("#") ? tags.filter((t) => t.label.toLowerCase().includes(q.slice(1)) && t.find.toLowerCase() !== q) : [];
+  });
 
   function toggleKind(k: string) {
     kinds = kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k];
   }
   function toggleOpen(id: string) {
-    opened = opened.includes(id) ? opened.filter((x) => x !== id) : [...opened, id];
+    if (opened.includes(id)) return void (opened = opened.filter((x) => x !== id));
+    // A system opens onto its worlds: its star comes open with it, not as one more thing to press.
+    opened = [...opened, id, ...elsewhere.filter((i) => i.parent === id && i.kinds.includes("Stars")).map((i) => i.id)];
   }
   function pick(id: string) {
     open = false;
     query = "";
     onpick(id);
-    chip?.focus();
+    back();
   }
-  function show() {
+  function show(opener: HTMLElement | null = null) {
     open = !open;
-    if (open && chip) {
-      const r = chip.getBoundingClientRect();
-      at = { top: r.bottom + 8, left: Math.max(16, Math.min(r.left, window.innerWidth - 396)) };
+    // A kind pressed last time would hide what is looked for this time.
+    if (open) ((from = opener), (kinds = []));
+    const by = from ?? chip;
+    if (open && by) {
+      const r = by.getBoundingClientRect();
+      const tall = Math.min(window.innerHeight * 0.7, 560);
+      at = from ? { top: Math.max(16, Math.min(r.top, window.innerHeight - tall - 16)), left: Math.max(16, Math.min(r.right + 8, window.innerWidth - 396)) } : { top: r.bottom + 8, left: Math.max(16, Math.min(r.left, window.innerWidth - 396)) };
     }
     // The thing in focus starts open, so its moons are a glance away.
     if (open && selected && !opened.includes(selected)) {
@@ -93,6 +121,24 @@
       opened = [...opened, selected, ...(host ? [host] : [])];
     }
   }
+  let asked = 0;
+  $effect(() => {
+    if (!ask || ask.n === asked) return;
+    asked = ask.n;
+    const { q, from: by } = ask;
+    untrack(() => {
+      // Pressed again on the same button, it closes, as the chip does.
+      if (!open || q === undefined) show(by ?? null);
+      if (q !== undefined) query = q;
+    });
+  });
+  let told = false;
+  $effect(() => {
+    const now = open;
+    if (now === told) return;
+    told = now;
+    untrack(() => onopen?.(now));
+  });
   // Typing finds at once on a keyboard; a touch screen waits for a tap on the box, so its keyboard does not cover the list.
   $effect(() => {
     if (open && !matchMedia("(pointer: coarse)").matches) queueMicrotask(() => input?.focus());
@@ -101,7 +147,7 @@
   $effect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => {
-      if (box && !box.contains(e.target as Node) && !chip?.contains(e.target as Node)) open = false;
+      if (box && !box.contains(e.target as Node) && !chip?.contains(e.target as Node) && !from?.contains(e.target as Node)) open = false;
     };
     const keys = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -109,7 +155,7 @@
         e.preventDefault();
         if (query) return void ((query = ""), input?.focus());
         open = false;
-        chip?.focus();
+        back();
         return;
       }
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -137,12 +183,12 @@
 </script>
 
 <span class="picker" data-picker>
-  <button type="button" class="chip" bind:this={chip} aria-expanded={open} aria-controls="{uid}-list" aria-haspopup="dialog" onclick={show} title={label} data-picker-chip>
+  <button type="button" class="chip" bind:this={chip} aria-expanded={open} aria-controls="{uid}-list" aria-haspopup="dialog" onclick={() => show()} title={label} data-picker-chip>
     <span class="sum">{summary}</span><span class="caret" aria-hidden="true">▾</span>
   </button>
   {#if open}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <div class="pop" id="{uid}-list" role="dialog" tabindex="-1" aria-label={label} style:top="{at.top}px" style:left="{at.left}px" bind:this={box} use:opensFrom={() => chip} onkeydown={typeAhead} data-picker-pop>
+    <div class="pop" id="{uid}-list" role="dialog" tabindex="-1" aria-label={label} style:top="{at.top}px" style:left="{at.left}px" bind:this={box} use:opensFrom={() => from ?? chip} onkeydown={typeAhead} data-picker-pop>
       <div class="find">
         <input type="search" bind:this={input} bind:value={query} {placeholder} aria-label="Find by name" autocomplete="off" spellcheck="false" data-picker-find />
       </div>
@@ -152,6 +198,11 @@
             <button type="button" class="kind" aria-pressed={kinds.includes(c.kind)} onclick={() => toggleKind(c.kind)} data-picker-kind={c.kind}>{c.kind} <span class="n">{c.count}</span></button>
           {/each}
           {#if kinds.length}<button type="button" class="kind clear" onclick={() => (kinds = [])}>Clear</button>{/if}
+        </div>
+      {/if}
+      {#if tagged.length}
+        <div class="kinds" role="group" aria-label="Tags in use here">
+          {#each tagged as t (t.find)}<button type="button" class="kind" onclick={() => ((query = t.find), input?.focus())} data-picker-tag={t.find}>{#if t.colour}<i style:background={t.colour} aria-hidden="true"></i>{/if}{t.label} <span class="n">{t.count}</span></button>{/each}
         </div>
       {/if}
       <div class="rows">
@@ -182,12 +233,27 @@
               {/if}
             </li>
           {:else}
-            {#if !away.rows.length}<li class="none">{searching ? (query.trim().startsWith("#") ? "Nothing here carries that tag." : "Nothing here by that name.") : "Nothing to show: try clearing the kinds."}</li>{/if}
+            {#if !away.rows.length && !far.length}<li class="none">{searching ? (query.trim() === "#" ? "Type a tag, or pick one above." : query.trim().startsWith("#") ? "Nothing here carries that tag." : "Nothing here by that name.") : "Nothing to show: try clearing the kinds."}</li>{/if}
           {/each}
         </ul>
         {#if searching && away.rows.length}
           <p class="head" data-picker-elsewhere>Elsewhere in the campaign{away.more ? `, first ${away.rows.length}` : ""}</p>
           <ul>{#each away.rows as e (e.id)}<li><button type="button" class="row" data-pick={e.id} onclick={() => pick(e.id)}><span class="name">{e.label}</span>{#if e.caption}<span class="cap">{e.caption}</span>{/if}</button></li>{/each}</ul>
+        {/if}
+        {#if far.length}
+          <p class="head" data-picker-far>{elsewhereHead}</p>
+          <ul class="tree" id="{uid}-far">
+            {#each far as r (r.id)}
+              <li style:--depth={r.depth}>
+                <button type="button" class="row" class:context={r.context} disabled={r.context} data-pick={r.context ? undefined : r.id} onclick={() => pick(r.id)}>
+                  <span class="name">{r.label}</span>{#if r.caption}<span class="cap">{r.caption}</span>{/if}
+                </button>
+                {#if r.folded || r.opened}
+                  <button type="button" class="fold" aria-expanded={!!r.opened} aria-controls="{uid}-far" onclick={() => toggleOpen(r.id)} data-picker-fold={r.id}>{r.folded ? `${r.folded.count} ${r.folded.words} ›` : "‹ fold"}</button>
+                {/if}
+              </li>
+            {/each}
+          </ul>
         {/if}
         {#if !searching}
           {#each sections.filter((s) => s.entries.length) as s (s.label)}
@@ -225,6 +291,13 @@
   .chip[aria-expanded="true"] {
     color: var(--sse-ink);
     border-bottom-color: var(--sse-ink);
+  }
+  .kind i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 5px;
+    border-radius: 50%;
   }
   .sum {
     overflow: hidden;

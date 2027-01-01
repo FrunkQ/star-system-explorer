@@ -5,17 +5,19 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, ownRowsOf, ownValues, setValues, say, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, knownAt, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
+  import { groupOf, groupOff } from "../../../ui-contract/src/index.ts";
+  import { constant, sayNumber, drawnInside, heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, ownRowsOf, ownValues, setValues, say, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, knownAt, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
   import PlayerCard from "../../player-stack/src/PlayerCard.svelte";
   import { Card, CardField, KnownTo, NameField, Stamp, ageWords, opensFrom, starsOf } from "../../../chart-grammar/src/index.ts";
   import { parseFact } from "./parse.ts";
   import Explain from "./Explain.svelte";
   import NameCard from "./NameCard.svelte";
+  import Tags from "./Tags.svelte";
   import { Pictures } from "../../pictures/src/index.ts";
   import { craftModel } from "../../../renderer/src/index.ts";
   // Imported, not loaded on demand: the player screens already hold it (the party ship's picture), and a dynamic
   // import here moved the bundler's shared helpers into the player-facts chunk a sealed screen must never fetch.
-  import { AttachRow, DestroyRow, PartyButton, ShipBuilder, StateRow } from "../../ship/src/index.ts";
+  import { AttachRow, DestroyRow, HoldRow, PartyButton, ShipBuilder, StateRow, TowRow } from "../../ship/src/index.ts";
   import type { BuildRecipe } from "../../../renderer/src/index.ts";
   import { FormCard } from "../../constructs/src/index.ts";
   import type { FormHere } from "../../../ui-contract/src/index.ts";
@@ -48,6 +50,11 @@
   const formHost = $derived(formNow ? scene.subjects.find((x) => x.address === formNow.host) : undefined);
   /** One chosen that is between the stars, with no place in this system. */
   const farShip = $derived(subject || shipNow ? null : (ctx.ships?.()?.now.elsewhere.find((x) => x.construct === ws.selection && x.near) ?? null));
+  /** How fast one between the stars goes, against light; one faster than light says so in its own words. */
+  const farSpeed = $derived.by(() => {
+    const of = farShip?.v_km_s && farShip.kind === "between_stars" && !farShip.words.includes(",") ? (Math.hypot(...farShip.v_km_s) * 1000) / constant("c") : 0;
+    return of >= 0.001 ? `, at ${sayNumber(of * 100, 3, { decimals: 1 })}% of light's speed` : "";
+  });
   /** UR8: see it where it is, beside the world it circles. */
   const beside = $derived((shipNow?.near || shipNow?.aloft) && ctx.goBeside ? () => ctx.goBeside!(shipNow!.construct) : undefined);
   // The world it is over is the next thing seen: its quick face is read while this card is open, as a world's own card
@@ -107,21 +114,22 @@
     return craftModel(ctx.session.stack().base, mission.jcat, craftDay);
   });
   // This campaign's own craft (YD19): its facts, for the state it is in and the design it is built to.
-  let craft = $state.raw<PlayerSubject | null>(null);
+  let craftRead = $state.raw<PlayerSubject | null>(null);
   let craftStanding = $state.raw<{ state: string; from?: string; k?: number } | null>(null);
   let craftDesign = $state.raw<{ build: BuildRecipe; states: ShipState[] } | null>(null);
   const craftAt = $derived(shipNow?.source === "record" ? shipNow.construct : null);
+  // Never the last one's facts on the next one's card: its rows were worked with until its own facts came, then closed.
+  const craft = $derived(craftRead?.address === craftAt ? craftRead : null);
   $effect(() => {
     void ws.revision;
     const a = craftAt;
-    if (!a) return void (craft = null);
+    if (!a) return;
     // A person chose it and its rows wait on this: ahead of the reads made in the background.
     const read = (s: typeof ctx.session) => s.scene(a.slice(0, a.lastIndexOf("/")));
     void (ctx.session.urgently ? ctx.session.urgently(read) : read(ctx.session)).then((r) => {
       if (craftAt !== a) return;
       // A read that failed says nothing of it: what is known of the same craft stays until the next one.
-      if (r.ok) craft = r.scene.subjects.find((x) => x.address === a) ?? null;
-      else if (craft?.address !== a) craft = null;
+      if (r.ok) craftRead = r.scene.subjects.find((x) => x.address === a) ?? null;
     });
   });
   // The model is opened afresh only when it is another design, or a station on a day it changed: each opening is a
@@ -188,7 +196,8 @@
   // second for both, since a year in floating point is only good to about half a minute.
   async function setKnown(c: KnownChange): Promise<{ ok: true; undo?: string } | { ok: false; why: string }> {
     if (!subject) return { ok: false, why: "nothing selected" };
-    const r = await ctx.session.send({ kind: "set_known", address: subject.address, ...c, ...knownAt(ws) });
+    const within = c.scope === "children" ? drawnInside(scene.subjects, subject.address) : [];
+    const r = await ctx.session.send({ kind: "set_known", address: subject.address, ...c, ...(within.length ? { scope: { inside: within } } : {}), ...knownAt(ws) });
     if (r.status === "applied") return { ok: true, ...(r.event_id ? { undo: r.event_id } : {}) };
     return { ok: false, why: failed(r) };
   }
@@ -219,7 +228,7 @@
       .then((r) => r.json())
       .then((v) => (vocab = v));
   });
-  const pctx = $derived<PlayerContext | null>(vocab && theirs ? { params: { density: rule.density === "full" ? "full" : "compact" }, vocab, selection: () => theirs, select: () => {} } : null);
+  const pctx = $derived<PlayerContext | null>(vocab && theirs ? { params: { density: rule.density === "full" ? "full" : "compact" }, vocab: { ...vocab, tags: { ...Object.fromEntries((ws.tags?.tags ?? []).map((t) => [t.id, t.label])), ...vocab.tags }, tag_looks: Object.fromEntries((ws.tags?.whole?.tags ?? []).flatMap((t) => (groupOff(groupOf(ws.tags!.whole!, t.id)) ? [[t.id, { off: true as const }]] : []))) }, selection: () => theirs, select: () => {} } : null);
   let why = $state<string | null>(null);
   let note = $state<string | null>(null);
   $effect(() => {
@@ -362,6 +371,7 @@
           {#if subject}<BodyPicture {ctx} {scene} address={subject?.address ?? ""} label={subject?.label ?? ""} kind={subject?.kind ?? "planet"} show={id === "disc" ? (starLight === "xray" ? "x-ray" : "disc") : id === "map" ? id : "globe"} />{/if}
         {/snippet}
       </Pictures>
+      {#key subject.address}<Tags {ctx} address={subject.address} label={subject.label} {cls} />{/key}
       <!-- The handles (track ED): what you can set, one row; Build moves them, Explore shows them; Run has none. -->
       {#if ws.desk !== "run" && ctx.session.seat.authority === "gm"}<Handles {ctx} {scene} {subject} below={facts} />{:else}{@render facts()}{/if}
       {#if own.length}
@@ -384,11 +394,12 @@
   {:else if formNow}
     <Card title={formNow.label} subtitle="{formNow.name} {formHost?.kind === "star" ? "round" : "at"} {formHost?.label ?? "its world"}">
       {#key formNow.address}<FormCard session={ctx.session} workspace={ws} form={formNow} host={formHost?.label ?? "its world"} on={formHost?.kind === "star" ? "star" : "world"} />{/key}
+      {#key formNow.address}<Tags {ctx} address={formNow.address} label={formNow.label} />{/key}
     </Card>
   {:else if farShip}
     <Card title={farShip.name || farShip.construct}>
       <div data-ship-card={farShip.construct}>
-        <p class="prose">{farShip.words[0]?.toUpperCase()}{farShip.words.slice(1)}.</p>
+        <p class="prose">{farShip.words[0]?.toUpperCase()}{farShip.words.slice(1)}{farSpeed}.</p>
         {#if ctx.goBeside}<p><button type="button" class="names-open" onclick={() => ctx.goBeside!(farShip.construct)} data-go-beside>See it out there ›</button></p>{/if}
       </div>
     </Card>
@@ -411,10 +422,11 @@
           {/if}
         </dl>
         {#if beside}<p><button type="button" class="names-open" onclick={beside} data-go-beside data-world-read={underReady ? "" : undefined}>{shipNow?.aloft ? "See it in the air" : "See it in orbit"} ›</button></p>{/if}
+        {#if shipNow.source === "record"}{#key shipNow.construct}<Tags {ctx} address={shipNow.construct} label={shipNow.name || shipNow.construct} />{/key}{/if}
         {#if craft}
-          <div class="craft-rows">
+          <div class="craft-rows" data-craft-rows={craft.address}>
           {#key craft.address}<StateRow session={ctx.session} construct={craft} way={stateWay(ws.desk, ctx.session.seat.authority === "gm")} now_s={ws.time?.now_s} tick={ws.revision} bind:standing={craftStanding} bind:design={craftDesign} />{/key}
-          {#if shipNow}{#key craft.address}<AttachRow session={ctx.session} system={scene.system} ship={shipNow} ships={ctx.ships?.()?.now.ships ?? []} way={stateWay(ws.desk, ctx.session.seat.authority === "gm")} />{/key}{#if ["set", "begin"].includes(stateWay(ws.desk, ctx.session.seat.authority === "gm"))}{#key craft.address}<DestroyRow {ctx} system={scene.system} ship={shipNow} ships={ctx.ships?.()?.now.ships ?? []} />{/key}{/if}{/if}
+          {#if shipNow}{#key craft.address}<AttachRow session={ctx.session} system={scene.system} ship={shipNow} ships={ctx.ships?.()?.now.ships ?? []} way={stateWay(ws.desk, ctx.session.seat.authority === "gm")} />{/key}{#if ["set", "begin"].includes(stateWay(ws.desk, ctx.session.seat.authority === "gm"))}{#key craft.address}<HoldRow session={ctx.session} system={scene.system} construct={craft} ship={shipNow} standing={craftStanding?.state ?? null} subjects={scene.subjects} /><TowRow session={ctx.session} system={scene.system} construct={craft} ship={shipNow} ships={ctx.ships?.()?.now.ships ?? []} standing={craftStanding?.state ?? null} /><DestroyRow {ctx} system={scene.system} ship={shipNow} ships={ctx.ships?.()?.now.ships ?? []} />{/key}{/if}{/if}
           {#key craft.address}<PartyButton session={ctx.session} {ws} system={scene.system} {craft} name={shipNow?.name || craft.address} />{/key}
           </div>
           {#if craftDesign}{#key craftDesign}<div class="craft-model" data-craft-model={craft.address}><ShipBuilder {ctx} saved={craftDesign.build} states={craftDesign.states} standing={craftStanding} ontrue={beside} readonly /></div>{/key}{/if}

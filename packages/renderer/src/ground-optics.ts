@@ -61,12 +61,13 @@ const landUnderSea = (address: string | undefined) => !!address && seaWorlds.has
  * airless naming.
  */
 export function groundRowsOf(record: unknown, address?: string): GroundRowNames {
-  const r = record as { address?: unknown; ground?: { rows?: unknown; airless?: unknown }; sea?: unknown } | null | undefined;
+  const r = record as { address?: unknown; ground?: { rows?: unknown; airless?: unknown }; sea?: { lakes?: unknown } | null } | null | undefined;
   const rows = r?.ground?.rows;
   const given = address ?? (typeof r?.address === "string" ? r.address : undefined);
   const at = given === undefined ? undefined : worldOf(given);
   if (at && r?.ground) {
-    if (r.sea && r.ground.airless === false) seaWorlds.add(at);
+    // The land's mean the tones stand about is land an ocean rains on: a world with only lakes (Titan) keeps its own.
+    if (r.sea && r.sea.lakes !== true && r.ground.airless === false) seaWorlds.add(at);
     else seaWorlds.delete(at);
   }
   if (rows && typeof rows === "object") {
@@ -177,8 +178,8 @@ export function groundAtAlbedo(hue: readonly number[], albedo: number): V3 | nul
  * it darkens its survey colour with a place's wetness (cover.rs). A test holds this copy to the pack.
  */
 export const WET_DARKENING = 0.3;
-/** A living world's land as it lies: its mean wetness and the mean share of it under loose soil and sand (the kernel's own fields for Earth, measured again when RN1 brought its rain inland). */
-export const LAND_AS_IT_LIES: Readonly<{ wet: number; mantle: number }> = { wet: 0.35, mantle: 0.5 };
+/** A living world's land as it lies: its mean wetness and the mean share of it under loose soil and sand (the kernel's own fields for Earth, measured again with EV2's winds, which leave the storm belts calmer and the trade-wind deserts more swept). */
+export const LAND_AS_IT_LIES: Readonly<{ wet: number; mantle: number }> = { wet: 0.38, mantle: 0.3 };
 /** Bare rock and loose sand or soil against the land's one mean reflectance (fudge register, FE2-land-tones). */
 export const LAND_TONES: Readonly<{ rock: number; mantle: number }> = { rock: 0.65, mantle: 1.35 };
 

@@ -16,6 +16,7 @@
 use crate::{err, slot, Response};
 use sse_chronicle::State;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::sheet::{PC, YR_JULIAN};
 use sse_core::Address;
 use sse_cosmos::stars::{StarSystem, Stars};
@@ -183,6 +184,7 @@ pub(crate) fn local_stars(
         if d > ask.radius_pc && !is_centre {
             continue;
         }
+        let seen = st.from_afar(s, &at.state);
         let v = local(&ax, sub(s.orbit.velocity(t), obs_v)).map(|x| x * k);
         rows.push((
             d,
@@ -202,13 +204,13 @@ pub(crate) fn local_stars(
                 "birth_gyr": s.birth_gyr,
                 "feh": s.feh,
                 "phase": at.state.phase,
-                "teff_k": at.state.teff_k,
-                "luminosity_lsun": at.state.luminosity_lsun,
+                "teff_k": seen.teff_k,
+                "luminosity_lsun": seen.luminosity_lsun,
             }),
         ));
     }
     // Nearest first; ties by address, so the list is the same everywhere.
-    rows.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+    rows.order_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
     let total = rows.len();
     rows.truncate(ask.limit);
     let r_kpc = m::sqrt(obs[0] * obs[0] + obs[1] * obs[1]) / 1000.0;

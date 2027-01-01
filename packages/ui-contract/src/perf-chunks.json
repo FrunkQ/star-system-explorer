@@ -14,7 +14,7 @@
       "name": "Working out a system",
       "meaning": "Resolving a system and its worlds from the packs and the chronicle: what every card, chart, edit and search reads. A click must not wait on it.",
       "budget_ms": 100,
-      "sources": ["derive", "flow_starts", "own_chains", "starts_preview", "redo_world", "explain", "draw", "scene", "atoms", "manifest", "pack_reports", "settings_in_force", "pack_fingerprint", "plan_push", "check_block", "form_of_block", "figures", "edit_flow", "try_changes", "resolved_system", "body_result", "reference_tiles", "systems", "read_world_stack", "classify_preview", "atmosphere_advice", "history", "state_hash", "branch_state_hash", "set_authored", "set_authored_batch", "withdraw", "rehost", "preview_tree", "restore", "branch", "branch_set", "commit", "discard", "adopt", "read_reach", "dressing", "adopt_dressing", "hold_dressing", "campaign_tags", "sift", "expects", "class_sample"],
+      "sources": ["derive", "flow_starts", "own_chains", "starts_preview", "redo_world", "explain", "draw", "scene", "atoms", "manifest", "pack_reports", "settings_in_force", "pack_fingerprint", "plan_push", "check_block", "form_of_block", "figures", "edit_flow", "try_changes", "resolved_system", "body_result", "reference_tiles", "systems", "read_world_stack", "classify_preview", "atmosphere_advice", "history", "state_hash", "branch_state_hash", "set_authored", "set_authored_batch", "withdraw", "rehost", "preview_tree", "restore", "branch", "branch_set", "commit", "discard", "adopt", "read_reach", "dressing", "adopt_dressing", "hold_dressing", "campaign_tags", "tags_in", "edit_tag", "edit_tag_group", "sift", "expects", "class_sample"],
       "bench": ["resolve", "sift", "observe", "classify", "place", "traveller-codes"]
     },
     {
@@ -38,7 +38,7 @@
       "name": "Surfaces, caves and descents",
       "meaning": "Surface tiles and their history (plates, wear, impacts), cave surveys, ground character below the fact floor, and descents. A survey is a deliberate act, so the budget is longer.",
       "budget_ms": 2000,
-      "sources": ["surface_frames", "survey_surface", "survey_caves", "read_ground_character", "read_dams", "read_living_cover", "plan_descent", "plan_ascent", "plan_hop"],
+      "sources": ["surface_frames", "survey_surface", "survey_caves", "read_ground_character", "read_dams", "read_living_cover", "plan_descent", "plan_ascent", "plan_hop", "float_craft"],
       "bench": ["surface", "surface-atlas", "surface-plates", "surface-wear", "surface-impacts", "surface-regimes", "surface-cover"]
     },
     {
@@ -46,7 +46,7 @@
       "name": "Light, spectra and the sky",
       "meaning": "Starlight, spectra, activity, air optics, nebulae, planet finding, the sky from a world and light bent by gravity.",
       "budget_ms": 300,
-      "sources": ["read_light", "detect", "read_air_optics", "light_through_gas", "effect_at_range", "hazard_map", "read_light_paths", "bake", "read_limb", "fog_of_war", "read_bows", "describe_star", "star_zones", "read_scattering", "read_shadow_light", "read_spectrum", "read_activity", "read_light_curve", "read_photometry", "survey_planets", "read_nebulae", "sky_from_here", "sky_glow"],
+      "sources": ["read_light", "detect", "read_air_optics", "light_through_gas", "effect_at_range", "hazard_map", "read_light_paths", "bake", "read_limb", "fog_of_war", "read_bows", "describe_star", "star_zones", "read_scattering", "read_eclipse", "read_shadow_light", "read_spectrum", "read_activity", "read_light_curve", "read_photometry", "survey_planets", "read_nebulae", "sky_from_here", "sky_glow"],
       "bench": ["gravity", "activity", "light", "light-bodies", "nebulae", "survey"]
     },
     {
@@ -77,7 +77,7 @@
       "name": "Orbits, routes and voyages",
       "meaning": "Where everything is at a time, the calendar, routes between stars and voyages in a system.",
       "budget_ms": 300,
-      "sources": ["orbits_at", "orbit_stability", "pace_ladder", "ship_power", "ship_sums", "fleet_plan", "station_sums", "base_sums", "designs", "keep_design", "check_part", "check_set", "calendar", "campaign_now", "set_campaign_now", "set_calendars", "plan_route", "plan_voyage", "ship_at_world", "jump_map", "elements_in"],
+      "sources": ["orbits_at", "orbit_stability", "pace_ladder", "ship_power", "ship_sums", "fleet_plan", "station_sums", "hang_line", "tow_line", "base_sums", "designs", "keep_design", "check_part", "check_set", "calendar", "campaign_now", "set_campaign_now", "set_calendars", "plan_route", "plan_voyage", "ship_at_world", "jump_map", "elements_in"],
       "bench": ["time", "time-generated", "nav"]
     },
     {
@@ -85,7 +85,7 @@
       "name": "Seats, rules and programs",
       "meaning": "The game layer: seats and grants, disclosure, rules, ship programs, intents and the chronicle's notes.",
       "budget_ms": 100,
-      "sources": ["grant", "scan_toggle", "known_to", "set_known", "undo_known", "known_in", "audience_copy", "take_copy", "disclosures", "rules", "rules_step", "rules_pending", "rules_decide", "rules_policy", "programs", "programs_step", "attach_program", "detach_program", "templates", "create", "retire", "split_construct", "join_constructs", "mount_construct", "release_construct", "craft_limits", "destroy_craft", "amend_break", "line_construct", "point_construct", "transfer_propellant", "staging_dv", "intents", "set_seats", "send_intent", "intent_decide", "add_actor", "record", "add_note", "set_kept", "transfer", "mine", "hold", "holdings", "set_tech", "tech_of", "tech_reading", "export_chronicle", "import_chronicle", "codes", "set_link", "links_in", "set_light", "lights_in", "set_groundwork", "groundworks_on", "log_flight", "flight_log", "solve_flight", "flight_track", "ships_at", "flight_now", "flight_figures", "commit_flight", "change_flight", "can_fly", "places_for", "built_forms", "warm_to", "hold_flights", "fly"]
+      "sources": ["grant", "scan_toggle", "known_to", "set_known", "undo_known", "known_in", "audience_copy", "take_copy", "disclosures", "rules", "rules_step", "rules_pending", "rules_decide", "rules_policy", "programs", "programs_step", "attach_program", "detach_program", "templates", "create", "retire", "split_construct", "join_constructs", "mount_construct", "release_construct", "craft_limits", "destroy_craft", "amend_break", "line_construct", "point_construct", "transfer_propellant", "staging_dv", "intents", "set_seats", "send_intent", "intent_decide", "add_actor", "record", "add_note", "set_kept", "transfer", "mine", "hold", "holdings", "set_tech", "tech_of", "tech_reading", "export_chronicle", "import_chronicle", "codes", "set_link", "links_in", "set_light", "lights_in", "set_groundwork", "groundworks_on", "log_flight", "flight_log", "solve_flight", "flight_track", "ships_at", "flight_now", "flight_figures", "commit_flight", "change_flight", "can_fly", "places_for", "built_forms", "built_ground", "warm_to", "hold_flights", "fly"]
     },
     {
       "id": "drawing",

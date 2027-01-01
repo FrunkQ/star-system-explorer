@@ -22,8 +22,7 @@ Thread "Shrink the engine file", row 6 of the size review of 27 Dec 2026 (projec
    once they are done: 77 and 76 s before, 65 s after, in Chromium on 4 cores. On 28 Dec WebKit ran past the job's
    180 s on a slow runner (170 s on main on another). The limit is unchanged.
 
-The 25 MiB check stands as it was. A kernel over it would now work from the bucket, but shipping one is Alex's decision:
-the build would then have to leave it out of `dist/`, and a failed upload would have to stop the deploy.
+A kernel over 25 MiB is served from the bucket alone since SZ6 (Alex, 31 Dec 2026).
 
 ## Checked
 
@@ -34,6 +33,5 @@ and no bucket bound, and with the kernel only in a local bucket. The rules are h
 
 - The bucket is `sse4-kernels`, made by Alex on 27 Dec: private, no public address. `wrangler.jsonc` binds it twice, at the
   top level and under `env.production`. Create a bucket before binding it: a deploy that names a missing one fails.
-- Nothing is deleted from the bucket. A kernel is about 22 MB and only a change to it adds one.
-- Only the kernel is kept. A page that starts exactly as a deploy lands can still miss an old built-in bundle, and a
-  reload mends it.
+- Nothing is deleted from the bucket yet; `SZ4-bucket-clear-out.md` has the rule and its report. A kernel is about 22 MB and only a change to it adds one.
+- The page's code is kept too since SZ3, and what the kernel reads (`builtin/`) since SZ4.

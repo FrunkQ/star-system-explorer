@@ -36,6 +36,8 @@ pub(crate) struct Ask<'a> {
     pub rough: Option<&'a [RoughAir]>,
     /// The ship's nozzles and feet: what they do to open ground is added to the answer (LB1).
     pub blast: Option<&'a sse_nav::blast::Blaster>,
+    /// The hull that meets a liquid, where the place is one (FL1).
+    pub splash: Option<&'a crate::afloat::Splash>,
 }
 
 fn bad(e: impl std::fmt::Display) -> Response {
@@ -110,7 +112,8 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
     });
     let cover = sse_surface::settings().cover.clone();
     let g = sv.envelope.gravity_m_s2;
-    let ground_m = rep.height_m + a.deck.map_or(0.0, |k| k.height_m);
+    // Over a sea the craft meets its surface, or its ice: never the air worked out down at its floor.
+    let ground_m = rep.surface_m + a.deck.map_or(0.0, |k| k.height_m);
     let radius = sv.atlas.radius_m;
     let air = &layers.air;
     let molar = air.molar_kg.max(1e-4);
@@ -143,7 +146,7 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         Some(e) => (e.clone(), plan_down(&d.run, &w, &lander, e)),
         None => {
             // The top of the air, else a low orbit over the site.
-            let mut z = rep.height_m.max(0.0);
+            let mut z = rep.surface_m.max(0.0);
             if has_air {
                 while z < TOP_SEARCH_M && air_fn(z).0 > d.run.top_density {
                     z += 1000.0;
@@ -161,7 +164,7 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         }
     };
     let landed = matches!(out.outcome.result.as_str(), "landed");
-    let (rho_g, a_g) = air_fn(rep.height_m);
+    let (rho_g, a_g) = air_fn(rep.surface_m);
     let site_h = |kind: &str, lv: &str, why: String| Hazard {
         kind: kind.into(),
         level: lv.into(),
@@ -193,23 +196,56 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
             ),
         ],
     };
+    // What came down is as heavy as what is left of it.
+    let down_kg = (lander.mass_kg - out.outcome.propellant_used_kg).max(1.0);
+    let reached = matches!(
+        out.outcome.result.as_str(),
+        "landed" | "hard-landing" | "crash"
+    );
+    let mut splash = None;
     if let Some(l) = &rep.under_liquid {
-        hz.push(site_h(
-            "liquid",
-            "danger",
-            format!("the site lies under {l}"),
-        ));
+        match (a.deck, a.splash, crate::afloat::liquid_here(&sv, &rep)) {
+            // The deck keeps it out of the liquid.
+            (Some(k), _, _) => hz.push(site_h(
+                "liquid",
+                "caution",
+                format!(
+                    "the deck of {} is over {:.0} m of {l}",
+                    k.name,
+                    rep.surface_m - rep.height_m
+                ),
+            )),
+            (None, Some(s), Some(q)) if reached => {
+                let s =
+                    crate::afloat::come_down(s, &lander, down_kg, &q, out.outcome.touchdown_m_s)
+                        .map_err(bad)?;
+                // Nothing here stands on the ground under it.
+                hz = s.hazards.clone();
+                splash = Some(s);
+            }
+            _ => hz.push(site_h(
+                "liquid",
+                "danger",
+                format!("the site lies under {l}"),
+            )),
+        }
     }
     let good = match a.deck {
         Some(_) => hz.iter().all(|h| h.level != "danger"),
         None => rep.ok,
     };
     let verdict = match (landed, good) {
+        _ if splash.is_some() => splash.as_ref().map_or("", |s| s.verdict),
         (true, true) => "landed",
         (true, false) => "landed-on-a-bad-site",
         _ => out.outcome.result.as_str(),
     };
-    hz.extend(hazards(&lander, &out.outcome));
+    hz.extend(
+        hazards(&lander, &out.outcome)
+            .into_iter()
+            // How hard a liquid stops it is said above, in place of the speed its legs bear.
+            .filter(|h| splash.is_none() || h.kind != "touchdown"),
+    );
     let mut o = serde_json::json!({
         "body": body.address.to_string(),
         "label": body.label,
@@ -256,6 +292,9 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
             _ => None,
         };
         o["blast"] = serde_json::to_value(mark).expect("plain");
+    }
+    if let Some(s) = splash {
+        o["splash"] = s.answer;
     }
     if let Some(k) = a.deck {
         o["deck"] = serde_json::to_value(k).expect("plain");

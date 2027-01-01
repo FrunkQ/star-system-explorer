@@ -29,9 +29,12 @@ try {
   const drive = (c, a) => gm.evaluate(([x, y]) => globalThis.sse.drive(x, y), [c, a]);
   const view = gm.locator(".s3d");
 
-  /** How many different shades the middle of the picture holds: black sky is one, a craft is dozens. */
+  /** How many different shades the middle of the picture holds: black sky is one, a craft is dozens. The picture fills
+   *  the frame and its subject is framed in the room the card leaves (UF7), so the middle is that room's. */
   const shades = async () => {
     const box = await view.locator("canvas").first().boundingBox();
+    const card = await gm.locator(".area-card").boundingBox();
+    if (card && card.x > box.x + box.width / 2) box.width = card.x - box.x;
     const [w, h] = [260, 200];
     const png = await gm.screenshot({ clip: { x: box.x + box.width / 2 - w / 2, y: box.y + box.height / 2 - h / 2, width: w, height: h } });
     return gm.evaluate(async (b64) => {
@@ -49,7 +52,8 @@ try {
     await gm.waitForSelector(".s3d[data-visiting]", { timeout: 90000 });
     assert.match(await view.locator(".bar").innerText(), new RegExp(`Jupiter[\\s\\S]*Beside ${name}`));
     for (let i = 0; i < 60 && (await shades()) < 25; i++) await gm.waitForTimeout(500);
-    assert.ok((await shades()) >= 25, `${name} is drawn in the middle of the picture`);
+    assert.ok((await shades()) >= 25, `${name} is drawn in the middle of the picture's free room`);
+    assert.equal((await view.locator("canvas").first().boundingBox()).x, 0, "the page has not slid sideways");
     await shot(gm, file);
   };
 
@@ -121,7 +125,9 @@ try {
   await gm.waitForFunction((t) => Number(document.querySelector(".s3d")?.getAttribute("data-visiting-turn")) > t, still, { timeout: 20000 });
   // Held for filming, a step of a quarter of a second turns it by exactly that.
   await gm.evaluate(() => globalThis.ssePictureTime.hold());
-  await gm.evaluate(() => globalThis.ssePictureTime.step(0));
+  // Longer than any frame: a picture sooner than that after the last is skipped, and on a quick screen what was left over
+  // (10.5 ms on the PC, 31 Dec 2026) went into the first measured step.
+  await gm.evaluate(() => globalThis.ssePictureTime.step(100));
   // On a busy machine the last live frame can still be on its way to the page.
   let held = await turn();
   for (let was = NaN; was !== held; held = await turn()) {

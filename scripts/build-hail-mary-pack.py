@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "store-packs" / "hail-mary" / "pack.json"
 CARDS = OUT.parent / "postcards.json"  # made by scripts/build-hail-mary-postcards.mjs
 NS = "fan.hail-mary"
-VERSION = "0.2.6"
+VERSION = "0.2.8"
 
 G = 6.6743e-11
 G0 = 9.80665
@@ -472,7 +472,7 @@ def hail_mary():
     for i in range(2):
         put(f"panel-{i + 1}", "radiator-panel", "body", "hull", along=0.3, clock_deg=90 + 180 * i, length_m=2.6, radius_m=0.12, sym="panels")
 
-    # The sampler that goes down into Adrian's air: let out on the same kind of cable as the crew's stack (LN1 adds the pull).
+    # The sampler that goes down into Adrian's air: let out on a line of its own (HL1: the "sampling" state).
     put("sampler", "hull-section", "body", "hull", along=0.86, clock_deg=60, length_m=1.0, radius_m=0.35, ends=[0.5, 1], paint="foil-gold")
 
     # Three fuel hulls, alike: clipped on together and changed together.
@@ -520,13 +520,16 @@ def hail_mary():
                  f"takes about {round(HM_FUEL_T, -2):,.0f} t, so that is what this one carries.",
         "made": {"build": {"format": "sse.build/1", "name": "Hail Mary", "fuels": ["astrophage"], "crew": 3, "parts": parts}},
         "states": [
-            {"id": "whole", "name": "Together, under way", "to": [{"state": "let-out", "s": 1800}]},
+            {"id": "whole", "name": "Together, under way", "to": [{"state": "let-out", "s": 1800}, {"state": "sampling", "s": 7200}]},
             {"id": "let-out", "name": "Slid out on its cables", "mounts": apart,
              "to": [{"state": "across", "s": 600}, {"state": "whole", "s": 1800}]},
             {"id": "across", "name": "Swung across them", "mounts": apart, "poses": across,
              "to": [{"state": "turning", "s": 1800}, {"state": "let-out", "s": 600}]},
             {"id": "turning", "name": "Turning for weight", "mounts": apart, "poses": across,
              "spin": {"rpm": HM_RPM, "axis": [0, 1, 0], "radius_m": 75}, "to": [{"state": "across", "s": 1800}]},
+            # The chain into Adrian's air is ten kilometres long in the book. How long it takes to run out is ours.
+            {"id": "sampling", "name": "Sampler let down on its chain", "mounts": {"sampler": {"let_out_m": 10000}},
+             "to": [{"state": "whole", "s": 7200}]},
         ],
         "year": 2030, "fit_out": {"crew": 3},
     }
@@ -705,11 +708,12 @@ def build():
                     "what": "Two real stars with the book's worlds round them, both ships and the four beetles, and postcards of the "
                             "story in order. Earth's own system is the Solar System you already have.",
                     "how": [
-                        "Open the postcards: Hail Mary, in order. Each one can be opened, turned and changed.",
+                        "Open the postcards: Hail Mary, in order. Each one can be opened, turned and changed. Five of them ride: press one, then Ride, and she flies while the date runs.",
                         "Make a system, From your packs: Tau Ceti has Adrian, 40 Eridani has Erid and Threeworld.",
                         "In the Shipyard, Example ships has the Hail Mary, the Blip-A, the two docked and side by side, and a beetle. Press a ship's states to see her split and turn.",
                         "On the Edit desk, right-click a world and Put a ship or station here: any of them goes into orbit. Put four beetles up and name them John, Paul, George and Ringo.",
-                        "Still to come, when SSE4 can do it truly: the sampling, and Astrophage itself as building blocks.",
+                        "Put the Hail Mary at Adrian, set her state to Sampler let down on its chain, and her card can hold her in the air there with the chain below her. Go beside her to see her shaken.",
+                        "Still to come, when SSE4 can do it truly: Astrophage itself as building blocks.",
                     ],
                     "opens": {"screen": "postcards"},
                 },

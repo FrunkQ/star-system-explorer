@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { composeFaces, directionFace, faceDirection, faceSize, faceWords, levelFor, reliefNormal, sampleFaces, texelAngle, tilesFacing, TILE_SAMPLES, withFiner, patchLevel, tilesNear, patchFor, PATCH_TILES } from "../src/texture-ladder.ts";
+import { composeFaces, directionFace, faceDirection, faceSize, faceWords, laidBytes, levelFor, reliefNormal, sampleFaces, texelAngle, tilesFacing, TILE_SAMPLES, withFiner, patchLevel, tilesNear, patchFor, PATCH_TILES, composePatch, facesAt, patchDirection } from "../src/texture-ladder.ts";
 import { faceOf, topHeight, waterDepth, type SurfaceTile } from "../../ui-contract/src/index.ts";
 
 /** A tile filled from a height function of direction (metres), sea below `sea`. */
@@ -93,6 +93,37 @@ test("sampling is continuous across a cube edge and matches the tiles' heights",
     const u = [d[0]! / l, d[1]! / l, d[2]! / l] as [number, number, number];
     assert.ok(Math.abs(sampleFaces(c, u)!.height_m - h(u)) < 250, `at ${u}`);
   }
+});
+
+test("a slope that crosses an edge of the cube is as steep on the edge as beside it, so no line is drawn there", () => {
+  // One even slope over the edge between faces 0 and 2, and over the corner they share with face 4.
+  const R = 1e6;
+  const h = (d: readonly number[]) => 40000 * (d[1]! - d[0]!);
+  const c = composeFaces(globe(h, 32));
+  const tiltAt = (d: readonly number[], step: number) => {
+    const n = reliefNormal(c, d, R, step);
+    return Math.hypot(n[0] - d[0]!, n[1] - d[1]!, n[2] - d[2]!);
+  };
+  for (const v of [-0.6, 0.1, 0.5]) {
+    const beside = tiltAt(faceDirection(0, 0.8, v), texelAngle(256));
+    // The picture is drawn eight times finer than the ground was read: this is where the step on the edge showed.
+    for (const u of [0.96, 0.99, 0.999, 1]) for (const f of [faceDirection(0, u, v), faceDirection(2, -u, v)]) assert.ok(Math.abs(tiltAt(f, texelAngle(256)) / beside - 1) < 0.3, `${u}, ${v}: ${tiltAt(f, texelAngle(256))} beside ${beside}`);
+  }
+  // Reading goes on without a step over an edge and round a corner, and the shares add up to one.
+  for (const [u, v] of [[1, 0.3], [1, 1], [0.99, 1]] as const) {
+    const d = faceDirection(0, u, v);
+    const at = facesAt(d, () => 32)!;
+    assert.ok(Math.abs(at.reduce((s, f) => s + f.w, 0) - 1) < 1e-12);
+    for (const e of [[1e-7, 0, 0], [0, 1e-7, 0], [0, 0, 1e-7]] as const) assert.ok(Math.abs(sampleFaces(c, d)!.height_m - sampleFaces(c, [d[0] + e[0], d[1] + e[1], d[2] + e[2]])!.height_m) < 0.1, `${u}, ${v}`);
+  }
+  // The finer square laid over the globe reads by the same rule.
+  const p = composePatch(globe(h, 32), faceDirection(0, 1, 0.1), R, 64, 0.1)!;
+  const tilts = Array.from({ length: 64 * 64 }, (_, i) => {
+    const d = patchDirection(p, -p.half + (((i % 64) + 0.5) * 2 * p.half) / 64, -p.half + ((Math.floor(i / 64) + 0.5) * 2 * p.half) / 64);
+    return Math.hypot(...[0, 1, 2].map((k) => p.normal[i * 3 + k]! - d[k]!));
+  });
+  const mid = [...tilts].sort((a, b) => a - b)[2048]!;
+  assert.ok(Math.max(...tilts) < mid * 1.3, `${Math.max(...tilts)} against ${mid}`);
 });
 
 test("relief normal: flat ground points straight up, a slope tilts it downhill by the true angle", () => {
@@ -223,4 +254,21 @@ test("L7i: a lake up on high ground lies flat at its own level, not as a pit dow
   const sea = tile(0, 0, 0, 0, () => -200, 4, 0);
   assert.equal(waterDepth(sea, 0), 200);
   assert.equal(topHeight(sea, 0), 0);
+});
+
+test("MEM1: a picture holds its tiles as laid, not the kernel's, and goes back to its first ground as if never sharpened", () => {
+  const h = (p: readonly number[]) => 1000 * p[2]!;
+  const quarters = [0, 1, 2, 3].map((q) => tile(0, 1, q & 1, q >> 1, () => 5000));
+  const base = composeFaces(globe(h));
+  const fine = withFiner({ faces: base }, quarters).faces!;
+  assert.ok(fine.tiles.every((t) => !("elevation_dm" in t) && !("albedo" in t)));
+  // Six at level 0 (one hidden, kept to go back to) and four finer: 8 bytes a sample.
+  assert.equal(laidBytes(fine.tiles), 10 * 8 * fine.tiles[0]!.n ** 2);
+  const back = composeFaces(fine.tiles.filter((t) => t.key.level === 0));
+  assert.equal(back.signature, base.signature);
+  assert.equal(back.radius_m, base.radius_m);
+  assert.deepEqual(back.faces.map((f) => [...f!.rgba]), base.faces.map((f) => [...f!.rgba]));
+  // Laid tiles put over a face read afresh give the picture the kernel's gave.
+  const again = withFiner({ faces: composeFaces(globe(h)) }, fine.tiles.filter((t) => t.key.level === 1)).faces!;
+  assert.deepEqual([...again.faces[0]!.rgba], [...fine.faces[0]!.rgba]);
 });

@@ -10,6 +10,12 @@ mod adopt;
 mod adopt_bary_tests;
 #[cfg(test)]
 mod adopt_v3_record_tests;
+mod afar;
+#[cfg(test)]
+mod afar_tests;
+mod afloat;
+#[cfg(test)]
+mod afloat_tests;
 #[cfg(test)]
 mod aged_pairs_tests;
 mod ascent;
@@ -43,6 +49,11 @@ mod break_tests;
 #[cfg(test)]
 mod budget_tests;
 mod budgets;
+mod built_ground;
+#[cfg(test)]
+mod built_ground_tests;
+#[cfg(test)]
+mod built_pairs_tests;
 mod caller;
 mod catalogue;
 #[cfg(test)]
@@ -110,6 +121,8 @@ mod flying_burn_tests;
 #[cfg(test)]
 mod flying_tests;
 #[cfg(test)]
+mod followed_flight_tests;
+#[cfg(test)]
 mod for_all_mankind_tests;
 #[cfg(test)]
 mod form_tests;
@@ -126,6 +139,8 @@ mod from_here;
 mod from_here_tests;
 #[cfg(test)]
 mod from_star_tests;
+#[cfg(test)]
+mod frozen_sea_air_tests;
 mod galaxies;
 #[cfg(test)]
 mod galaxy_figures_tests;
@@ -150,6 +165,9 @@ mod gz15_tests;
 mod gz15b_tests;
 #[cfg(test)]
 mod gz15c_tests;
+mod hang_line;
+#[cfg(test)]
+mod hang_line_tests;
 #[cfg(test)]
 mod home_tests;
 #[cfg(test)]
@@ -364,6 +382,7 @@ use sse_chronicle::{
 };
 use sse_core::cbor::Value;
 use sse_core::hash::Hasher;
+use sse_core::order::Order as _;
 use sse_core::{Address, ContentHash, Draws, Quantity, Seed, Stream};
 use sse_flow::{Context, Flow, InputValue, SourceLabel};
 use sse_pack::ResolvedStack;
@@ -832,34 +851,72 @@ fn campaign_tags(u: &Universe, stack: &tags::TagSet) -> Result<tags::TagSet, Res
                 );
             }
         }
+        if let (Some(id), Value::Text(t)) = (f.strip_prefix(tags::CAMPAIGN_GROUP), v) {
+            if !set.groups.contains_key(id) {
+                block.groups.push(
+                    sse_core::json::from_text(t)
+                        .map_err(|e| err("bad_record", format!("{f}: {e}")))?,
+                );
+            }
+        }
     }
     let mut errs = vec![];
     set.add("campaign", block, &mut errs);
+    // What the GM gave a group, or a pack's tag, to carry.
+    for (f, v) in rec.facts.get(&u.root).into_iter().flatten() {
+        let Value::Text(t) = v else { continue };
+        let read = || -> Result<tags::Look, Response> {
+            sse_core::json::from_text(t).map_err(|e| err("bad_record", format!("{f}: {e}")))
+        };
+        if let Some(id) = f.strip_prefix(tags::LOOK_GROUP) {
+            if let Some((_, g)) = set.groups.get_mut(id) {
+                g.wear(read()?.over(&g.look()));
+            }
+        } else if let Some(id) = f.strip_prefix(tags::LOOK_TAG) {
+            if let Some((_, d)) = set.tags.get_mut(id) {
+                d.wear(read()?.over(&d.look()));
+            }
+        }
+    }
     Ok(set)
 }
 
 /// Add a freely typed tag to the campaign's own declarations.
 fn declare_campaign_tag(u: &mut Universe, tag: &str) -> Result<(), Response> {
-    declare_campaign_tag_as(u, tag, tag)
+    declare_campaign_tag_as(u, tag, tag, None)
 }
 
 /// Add a tag to the campaign's own declarations under the label the GM
-/// knew it by (a V3 import keeps V3's label).
-fn declare_campaign_tag_as(u: &mut Universe, tag: &str, label: &str) -> Result<(), Response> {
+/// knew it by (a V3 import keeps V3's label and colour).
+fn declare_campaign_tag_as(
+    u: &mut Universe,
+    tag: &str,
+    label: &str,
+    colour: Option<&String>,
+) -> Result<(), Response> {
     let d = tags::TagDecl {
         id: tag.to_string(),
         label: label.to_string(),
         about: None,
+        why: None,
         group: None,
         source: tags::Source::Authored,
         tier: None,
-        colour: None,
+        colour: colour.cloned(),
+        carries: BTreeMap::new(),
+        gone: false,
     };
-    let mut f = BTreeMap::new();
-    f.insert(
-        format!("{}{tag}", tags::CAMPAIGN_FIELD),
-        Value::Text(serde_json::to_string(&d).expect("plain data")),
-    );
+    keep_campaign_tag(
+        u,
+        BTreeMap::from([(
+            format!("{}{tag}", tags::CAMPAIGN_FIELD),
+            Value::Text(serde_json::to_string(&d).expect("plain data")),
+        )]),
+    )
+}
+
+/// Write the campaign's own tag or group declarations in its record.
+fn keep_campaign_tag(u: &mut Universe, f: BTreeMap<String, Value>) -> Result<(), Response> {
     let root = u.root.clone();
     let e = clock::timeless_set(
         &u.record,
@@ -1097,8 +1154,8 @@ pub fn error_kind(code: &str) -> &'static str {
         "already_adopted" | "already_imported" | "already_made" | "not_from_a_sheet" | "taken"
         | "grown_from_star" | "is_a_copy" | "copy_behind" | "copy_differs" => "conflict",
         "not_started_here" | "not_enough" | "rules" | "capture_apart" | "voyage_too_far"
-        | "program_limit" | "not_permitted" | "cannot_fly" | "too_many_tiles"
-        | "nothing_to_fix" | "out_of_range" => "refused",
+        | "program_limit" | "not_permitted" | "cannot_fly" | "cannot_hold" | "too_many_tiles"
+        | "nothing_to_fix" | "out_of_range" | "cannot_float" | "too_shallow" => "refused",
         "physics" | "eval" | "chronicle" | "record" | "look_ahead" | "internal" => "failed",
         // A pack catalogue that breaks its own rules (sse-catalogue's codes).
         c if c.starts_with("bad_") || c.starts_with("catalogue_") => "bad_argument",
@@ -1300,9 +1357,7 @@ fn natural_kg(
 /// A request that would not parse: named by the argument it got wrong when
 /// one can be found (`nav: missing field `bodies``), else serde's own words.
 fn parse_error(req: &str, e: serde_json::Error) -> Response {
-    let named = serde_json::from_str::<serde_json::Value>(req)
-        .ok()
-        .and_then(Request::arg_error);
+    let named = sse_core::json::value(req).ok().and_then(Request::arg_error);
     match named {
         Some(a) => match err(a.code, a.message) {
             Response::Error {
@@ -1388,7 +1443,7 @@ fn territory_world(
         .chain(asked.iter().cloned())
         .filter_map(|p| territory::drawn_system(&p))
         .collect();
-    systems.sort();
+    systems.order();
     systems.dedup();
     let mut positions = BTreeMap::new();
     if !systems.is_empty() {
@@ -3076,7 +3131,7 @@ impl Kernel {
                 }
             }
             found.retain(|x| inside(x.grid_pc) && want(&name(&x.kind)));
-            found.sort_by(|a, b| a.t_myr.total_cmp(&b.t_myr).then_with(|| a.id.cmp(&b.id)));
+            found.order_by(|a, b| a.t_myr.total_cmp(&b.t_myr).then_with(|| a.id.cmp(&b.id)));
             let reach = ev.env.params.grb_kpc * 1000.0;
             let mut counts: BTreeMap<String, usize> = BTreeMap::new();
             let events: Vec<serde_json::Value> = found
@@ -3702,6 +3757,17 @@ impl Kernel {
         // Paste support: withdrawn subjects are not in the scene.
         withdraw::drop_withdrawn(&mut state.facts);
         world_chains::lay_over(&mut state.facts, &sets);
+        // AT17 (Alex, 1 Jan 2027): a star's formal class is read off its
+        // facts, never kept, so a player's scene is given it here, to be
+        // disclosed like any other. The GM's has it with the resolved system.
+        if audience != sse_observe::scene::GM {
+            for row in state.facts.values_mut() {
+                if let Some(c) = adopt::star_class(row) {
+                    row.entry("star.spectral_class".to_string())
+                        .or_insert(Value::Text(c.code));
+                }
+            }
+        }
         // NM2: each subject's shown names, disclosed as `name.<layer>`.
         names::inject(&mut state, &self.observe.names, &u.seed, &u.root);
         // Authored tags out of the facts; rule tags from the stack.
@@ -4128,7 +4194,7 @@ fn export_at(
             &w.system_facts,
         ));
     }
-    file.worlds.sort_by(|a, b| a.hex.cmp(&b.hex));
+    file.worlds.order_by(|a, b| a.hex.cmp(&b.hex));
     (file, skipped)
 }
 
@@ -4165,7 +4231,7 @@ fn sector_map_at(
             (hex, row)
         })
         .collect();
-    rows.sort_by(|a, b| a.0.cmp(&b.0));
+    rows.order_by(|a, b| a.0.cmp(&b.0));
     (rows.into_iter().map(|(_, r)| r).collect(), skipped)
 }
 

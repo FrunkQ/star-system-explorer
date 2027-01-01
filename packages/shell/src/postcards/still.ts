@@ -10,6 +10,8 @@ import { loadSurface } from "../../../views/body/src/surface.ts";
 import { airOver, dayWeather, wearing } from "../../../views/body/src/day-weather.ts";
 import { yearOf } from "../../../views/body/src/ground-season.ts";
 import { layVisit } from "./visiting.ts";
+import { photographHeld } from "../../../views/surface/src/held-read.ts";
+import { photographRoute } from "./route-picture.ts";
 import { photographView } from "../../../views/system-chart/src/index.ts";
 import { DESIGN_ABOUT, photographBuild } from "../../../views/ship-builder/src/index.ts";
 
@@ -25,7 +27,8 @@ export type Still = { ok: true; photo: Photo; lon: number; lat: number; /** What
 /** What in the look itself keeps the front from being drawn (the view, the camera, the band); null when it can be. */
 function lookBlocker(p: Postcard, view: PostcardView): string | null {
   const b = p.bookmark;
-  if (b.instrument !== GLOBE_INSTRUMENT && b.instrument !== SYSTEM_INSTRUMENT && b.instrument !== SHIP_BUILDER_INSTRUMENT) return "A still of this view comes with the renderer's next step; the kept picture is shown until then.";
+  if (b.instrument !== GLOBE_INSTRUMENT && b.instrument !== SYSTEM_INSTRUMENT && b.instrument !== SHIP_BUILDER_INSTRUMENT && !(b.aloft && b.pose)) return "A still of this view comes with the renderer's next step; the kept picture is shown until then.";
+  if (b.aloft && b.pose) return null;
   if (!b.pose) return "It has no camera, so it cannot be drawn the same way again.";
   // The system view (PC2): drawn in True from its camera, whatever band (the view draws the bands it can and says so).
   if (b.instrument === SYSTEM_INSTRUMENT) return null;
@@ -52,7 +55,7 @@ export function stillBlocker(p: Postcard, scene: SystemScene, lens?: string): st
   if (b.scope !== scene.system) return "It is a postcard of another system in this campaign: open that system to draw it.";
   const look = lookBlocker(p, view);
   if (look) return look;
-  if (b.instrument !== SYSTEM_INSTRUMENT && !scene.subjects.some((s) => s.address === b.pose!.about)) return "The world it shows is not in this system any more.";
+  if (b.instrument !== SYSTEM_INSTRUMENT && !b.aloft && !scene.subjects.some((s) => s.address === b.pose!.about)) return "The world it shows is not in this system any more.";
   return null;
 }
 
@@ -76,11 +79,18 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
       return { ok: false, why: e instanceof Error ? e.message : String(e) };
     }
   }
+  if (p.bookmark.route && !p.bookmark.picked && p.world.how === "here") {
+    const shot = await photographRoute({ ctx, scene, route: p.bookmark.route, ...at_size });
+    if (typeof shot === "string") return { ok: false, why: shot };
+    opts.onProgress?.(1, 1);
+    return { ok: true, photo: { canvas: shot.canvas, tier: "still", backend: "webgl2", recipe: "route", frames: 0, ms: shot.ms, note: shot.note }, lon: 0, lat: 0 };
+  }
   // The craft there at the card's date: the card's own on a visit, the campaign's at home.
   const at_s = p.world.how === "clip" && p.world.ships ? p.world.ships.at_s : p.bookmark.at_s;
   const shipsThere = async (session: ViewContext["session"], system: string, only?: ReadonlySet<string>): Promise<ShipsAt | null> => {
-    if (at_s === undefined || !session.shipsAt || p.bookmark.instrument !== SYSTEM_INSTRUMENT) return null;
-    const r = await session.shipsAt({ at_s, system });
+    if (at_s === undefined || !session.shipsAt || (p.bookmark.instrument !== SYSTEM_INSTRUMENT && !p.bookmark.aloft)) return null;
+    // A craft a pack flies is told by itself only when it is asked for, by its log's own name.
+    const r = await session.shipsAt({ at_s, system, ...(pose.about.includes("/") ? {} : { follow: pose.about }) });
     return r.ok ? { ...r.ships, ships: r.ships.ships.filter((s) => !only || only.has(s.construct)), elsewhere: r.ships.elsewhere.filter((s) => !only || only.has(s.construct)) } : null;
   };
   let where: { ctx: ViewContext; scene: SystemScene; system: string; about: string; kind: string; label: string; ships: ShipsAt | null; missing?: string | null; birth_s?: bigint };
@@ -100,6 +110,14 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
     const { sub, ships } = home;
     if (!here) return { ok: false, why: "What it shows is not in this system any more." };
     where = { ctx, scene, system: scene.system, about: pose.about, kind: sub?.kind ?? "ship", label: sub?.label ?? "", ships };
+  }
+  if (p.bookmark.aloft) {
+    // From inside a world's air (HL1): the ground view's own picture of the craft held there.
+    if (at_s === undefined) return { ok: false, why: "It does not say when it was taken, to the second." };
+    const shot = await photographHeld({ session: where.ctx.session, system: where.system, pose: { ...pose, about: where.about }, seat: p.bookmark.aloft, at_s, ...at_size });
+    if (typeof shot === "string") return { ok: false, why: shot };
+    opts.onProgress?.(1, 1);
+    return { ok: true, photo: { canvas: shot.canvas, tier: "still", backend: "canvas2d", recipe: "held-in-air", frames: 0, ms: shot.ms, note: shot.note }, lon: 0, lat: 0, ...(where.missing ? { lacks: where.missing } : {}) };
   }
   if (p.bookmark.instrument === SYSTEM_INSTRUMENT) {
     // Every body where it was at the card's date, so its light falls as it fell; a card from before cards kept their

@@ -117,6 +117,8 @@ const SHORT_GB = 4;
 const SPARE = 0.5;
 const SPARE_FRAMES = 90;
 const SPENT = 0.8;
+/** Rest frames that come within this many times the budget, or the screen's own pace, keep up with it. */
+const KEEPS_UP = 1.25;
 /** The card's time is read a few frames after it was spent. */
 const LATE_FRAMES = 6;
 /** On Auto at Light, this many frames each under this share of what the measured speed foretells, by the card's own clock:
@@ -127,6 +129,8 @@ const DOUBT_FRAMES = 30;
  * or two to a tier that brings the plants back, this placement tries that tier no more: each try is two freezes of about
  * 4 s, and Alex's AMD card tried an Ultra at 23 ms a frame twice (27 Dec 2026). */
 const HELD_MS = 15_000;
+/** Where the frames' time is the page's own work, the governor hears the card only past this many budgets (stage.ts). */
+const HEARD = 2;
 const CLIMBS = (to: Tier) => (to === "gpu-ultra" ? 1 : 2);
 
 export class TrueRun {
@@ -166,6 +170,13 @@ export class TrueRun {
   #restAt = 1;
   #slowRests = 0;
   #restMost = Number.POSITIVE_INFINITY;
+  /** What a frame at rest really costs with everything it is meant to have, ms at one pixel a point, learned from the rests'
+   * own frames, and what a moving one cost then. It stands in for what is foretold from the moving frames. */
+  #own: { ms: number; moving: number | null } | null = null;
+  /** The same from the rest being drawn, kept for the next. */
+  #ownNext: { ms: number; moving: number | null } | null = null;
+  /** The least the card took over a frame of this rest, ms. */
+  #least: number | null = null;
   /** Moving frames in a row whose card time is far over what a chosen Full's ratio may cost. */
   #heavy = 0;
   #plan: Plan;
@@ -178,6 +189,9 @@ export class TrueRun {
   #held = false;
   /** Frames well under budget since the last step. */
   #easy = 0;
+  /** The card's own time over the frames since the last step, ms, and how many told it. */
+  #cardSum = 0;
+  #cardTold = 0;
   /** How long frames have kept the budget in this view, ms. */
   #kept = 0;
   /** The clock at the last frame, when the tail of the last stall ends, and how much has been left out for tails in a row. */
@@ -241,6 +255,7 @@ export class TrueRun {
     // What the card took with them foretells no rest without them: judged by that, a pad rested at 85% of its size for a
     // minute after they went (AMD 890M, 29 Dec 2026).
     this.#card = this.#cardKept = null;
+    this.#forgetRests();
     this.#late = LATE_FRAMES;
     this.#gov.restart(this.#gov.level);
     this.#o.onChange?.();
@@ -289,7 +304,7 @@ export class TrueRun {
     this.#tier = tier;
     if (changed || this.#gov.max !== this.#max || (fresh && this.#first > 0)) this.#gov = this.#newGovernor(changed && this.#lowered ? this.#noLarger(size) : undefined);
     this.#lowered = false;
-    if (changed) this.#lost = {};
+    if (changed) (this.#lost = {}), this.#forgetRests();
     this.#replan();
     this.rest.aim(REST_FRAMES[tier], 0);
     o.onChange?.();
@@ -324,6 +339,7 @@ export class TrueRun {
     const re = (n.backend !== undefined && n.backend !== this.#o.backend) || n.tier !== this.#o.tier || (n.recipe && n.recipe !== this.#o.recipe);
     this.#o = { ...this.#o, ...n };
     if (n.pixels !== undefined) this.#cardKept = null;
+    if (re || n.pixels !== undefined) this.#forgetRests();
     if (n.sharpest !== undefined) (this.#ratios = ratioSteps(n.sharpest)), (this.#free = Number.POSITIVE_INFINITY);
     if (re || n.sharpest !== undefined || n.pixels !== undefined) void this.place();
   }
@@ -333,10 +349,11 @@ export class TrueRun {
    * within its budget. Where it does not (the governor has stepped down, or its frames run over budget), it sharpens at
    * rest on what it draws moving: the still passes at full size cost many moving frames each, and on CI's software GPU
    * one took 4 to 5 s here and longer there, and the page answered nothing meanwhile (9 Dec 2026, run-through e2e).
+   * Unless the rests' own frames have shown they are quick (`rested`).
    */
   settings(atRest = false): TrueSettings {
-    const full = atRest && this.#affordsStill();
-    const p = full && this.#o.recipe.tiers.includes("still") ? plan(this.#o.recipe, this.#o.library, "still", 0) : this.#plan;
+    const full = atRest && this.#whole();
+    const p = full ? this.#restPlan() : this.#plan;
     const params: TrueSettings["params"] = {};
     for (const x of p.passes) params[x.id.replace(/-(still|basic|high|ultra)$/, "")] = x.params;
     return { tier: p.tier, render_scale: full ? 1 : p.render_scale, params, samples: this.smooths && !this.#plainEdges && sureOf(this.#tier) ? EDGE_LOOKS : 1 };
@@ -348,8 +365,16 @@ export class TrueRun {
    * rest, the sharpest of the screen's own whose frame this device draws without holding the page.
    */
   ratio(atRest = false): number {
+    return atRest ? (this.#restAt = this.#atRest()) : this.#moving;
+  }
+
+  #atRest(): number {
     const now = this.#moving;
-    if (!atRest || this.#ratios.length < 2) return now;
+    if (this.#ratios.length < 2) return now;
+    // The pauses of rests seen before the card first told its time are the page's too: once it tells, they count no more.
+    const most = this.#cardKept === null ? this.#restMost : Number.POSITIVE_INFINITY;
+    const own = this.#restMs();
+    if (own !== null && this.#whole()) return Math.max(now, Math.min(restRatio(this.#ratios, 1, own), most));
     const est = this.#estimate(this.#plan, now);
     const timed = Number.isFinite(this.#gov.ewma);
     const card = this.#card ?? this.#cardKept;
@@ -359,14 +384,82 @@ export class TrueRun {
     // judged by those it never sharpened (27 Dec 2026).
     const ms = card !== null ? card * now ** 2 : this.timed && this.#speed ? est : timed ? this.#gov.ewma : est * this.#pace;
     // The still passes cost more than the moving ones, where they are drawn.
-    const p = this.#affordsStill() && this.#o.recipe.tiers.includes("still") ? plan(this.#o.recipe, this.#o.library, "still", 0) : this.#plan;
+    const p = this.#affordsStill() ? this.#restPlan() : this.#plan;
     const foreseen = restRatio(this.#ratios, now, est > 0 ? ms * Math.max(1, this.#estimate(p, now) / est) : ms);
-    return (this.#restAt = Math.max(now, Math.min(foreseen, this.#restMost)));
+    return Math.max(now, Math.min(foreseen, most));
+  }
+
+  /** A moving frame's cost as last known, ms at one pixel a point: the card's own where it tells. */
+  #movingMs(): number | null {
+    return this.#card ?? this.#cardKept ?? (Number.isFinite(this.#gov.ewma) ? this.#gov.ewma / this.#moving ** 2 : null);
+  }
+
+  /** What a whole frame at rest should cost by the rests before it, ms at one pixel a point: more where moving frames have
+   * since grown dearer (another view, a device gone slow). Null: no rest has told. */
+  #restMs(): number | null {
+    if (!this.#own) return null;
+    const { ms, moving } = this.#own;
+    const now = this.#movingMs();
+    return ms * (now !== null && moving ? Math.max(1, now / moving) : 1);
+  }
+
+  #forgetRests() {
+    this.#own = this.#ownNext = this.#least = null;
+  }
+
+  /** What a whole picture at rest is drawn with. */
+  #restPlan(): Plan {
+    return { ...(this.#o.recipe.tiers.includes("still") ? plan(this.#o.recipe, this.#o.library, "still", 0) : this.#plan), render_scale: 1 };
+  }
+
+  /** The picture at rest is drawn whole: by what moving frames foretell, or by what rests have really cost. */
+  #whole(): boolean {
+    if (this.#affordsStill()) return true;
+    const own = this.#restMs();
+    // A device not known to be quick is held to its frame's budget: the page must go on answering.
+    return own !== null && own <= (sureOf(this.#tier) ? SLOW_REST_MS : this.#budget(this.#tier));
+  }
+
+  /**
+   * One more frame of a rest is drawn, `card` its own time on the card where that is told. True when the rest should
+   * begin again, sharper: its frames are quick, and it was drawn soft for what older times foretold. No moving frame comes
+   * while a view is still, so nothing else would ever tell: after one slow spell of the page a stand at Starbase stayed
+   * at half its sharpness for good, on a card drawing it in 6 to 9 ms (RTX 4070, 31 Dec 2026). It only ever goes up within
+   * one rest, so it ends. This sets how sharp a rest is and never the governor's level.
+   */
+  rested(card: number | null): boolean {
+    // The card's time is read late: the first ones are an older picture's.
+    if (this.rest.frames <= LATE_FRAMES) return false;
+    if (card !== null) this.#least = Math.min(this.#least ?? card, card);
+    // Where the card tells its time, the gaps between frames are the page's (`moved`).
+    const mute = !this.timed && this.#cardKept === null && card === null;
+    const ms = this.#least ?? (mute && this.rest.frame_ms > 0 ? this.rest.frame_ms : null);
+    if (ms === null) return false;
+    const whole = this.#whole();
+    const at = this.#restAt;
+    const drawn = this.#estimate(whole ? this.#restPlan() : this.#plan, at);
+    const own = { ms: (ms / at ** 2) * (whole || !(drawn > 0) ? 1 : this.#estimate(this.#restPlan(), at) / drawn), moving: this.#movingMs() };
+    // Frames as quick as the screen shows them say only that the device keeps up: its measured speed says by how much.
+    if (mute && this.#speed && ms <= KEEPS_UP * this.#judged(this.#tier)) own.ms = Math.min(own.ms, this.#estimate(this.#restPlan(), 1));
+    const was = this.#own;
+    const most = this.#restMost;
+    this.#own = own;
+    if (mute) this.#restMost = Math.max(most, restRatio(this.#ratios, 1, own.ms));
+    if ((this.#whole() && !whole) || this.#atRest() > at) {
+      this.#least = this.#ownNext = null;
+      return true;
+    }
+    this.#own = was;
+    this.#restMost = most;
+    if (!mute) this.#ownNext = own;
+    return false;
   }
 
   /** The view moved again at `now`: the rest that ends says what its frames really took, and so how sharp the next may
    * be. Twice in a row, as one long gap may be the page at work. */
   moved(now: number): void {
+    if (this.#ownNext) this.#own = this.#ownNext;
+    this.#least = this.#ownNext = null;
     const ms = this.rest.frame_ms;
     // Where the card tells its own time, that foresees the next rest (`ratio`), and gaps between the frames of the last one
     // are the page's: two pauses of 0.9 s held a stand at Starbase soft at 28 ms a frame (AMD 890M, 29 Dec 2026).
@@ -425,6 +518,7 @@ export class TrueRun {
     this.#card = card === null || late ? null : card / this.#moving ** 2;
     if (this.#card !== null) this.#cardKept = this.#card;
     if (card !== null) this.#doubt(card);
+    if (card !== null && !late) (this.#cardSum += card), this.#cardTold++;
     perf.record(this.#o.source, ms, { detail: this.#plan.tier });
     this.moved(now);
     const gap = this.#last === null ? 0 : now - this.#last;
@@ -436,11 +530,19 @@ export class TrueRun {
     const est = this.#estimate(this.#plan, this.#moving);
     const ratio = est > 0 && Number.isFinite(this.#gov.ewma) ? this.#gov.ewma / est : null;
     if (ratio !== null) this.#pace = ratio;
+    // Where the page's own work is what is timed (the ground), a plainer picture does not shorten it: 12 to 15 ms a frame
+    // at Light, never well under 17, and after one busy spell neither of Alex's cards climbed back in 90 s (1 Jan 2027).
+    // So there a frame in budget is enough to climb by, and the card's time says what the richer level would take. It only
+    // ever allows a step up: told to the governor as the frame's own time it would take the trees away.
+    const drawn = this.timed ? (this.#card ?? this.#cardKept) : null;
     const move = this.#gov.sample(ms, (lv) => {
       const up = this.#at(lv);
       if (up.tier !== this.#plan.tier && (this.#lost[up.tier] ?? 0) >= CLIMBS(up.tier)) return Number.POSITIVE_INFINITY;
-      return ratio === null ? null : this.#estimate(up, this.#ratioAt(lv)) * ratio;
-    });
+      const then = this.#estimate(up, this.#ratioAt(lv));
+      // A richer level stays where its frames are not heard as slow; a chosen Full's sharpness is held to the budget itself.
+      if (drawn !== null && est > 0) return (drawn * this.#moving ** 2 * then) / est / (lv < this.#first ? 1 : HEARD);
+      return ratio === null ? null : then * ratio;
+    }, drawn !== null);
     if (ms < EASY * this.#gov.budget_ms) this.#easy++;
     if (ms <= this.#gov.budget_ms) this.#kept += Math.max(ms, Math.min(gap, STALL_MS));
     if (!move) return false;
@@ -448,6 +550,10 @@ export class TrueRun {
     if (move === "down" && this.smooths && !this.#plainEdges) return this.#gov.restart(this.#gov.level - 1), this.#plainer();
     if (this.#easy >= EASY_FRAMES) this.#dev.heatCool?.();
     this.#easy = 0;
+    // A card that kept the budget by its own clock is neither hot nor slow: the page held the frames up. Counted as heat,
+    // one busy spell at the Cape cost a quick card its trees for the whole visit (RTX 4070, 31 Dec 2026).
+    const page = this.#cardTold > 0 && this.#cardSum / this.#cardTold <= this.#judged(this.#tier);
+    this.#cardSum = this.#cardTold = 0;
     const was = this.#plan.tier;
     this.#replan();
     if (this.#plan.tier !== was) {
@@ -456,7 +562,7 @@ export class TrueRun {
       this.#tailTo = now + TAIL_MS;
     }
     // A smaller ratio is the size giving way, not the device slowing: it says nothing of heat.
-    if (move === "down" && !this.#o.tier && this.#gov.level > this.#first && this.#kept >= WARM_MS && this.#dev.heatDown(now, this.#tier)) {
+    if (move === "down" && !page && !this.#o.tier && this.#gov.level > this.#first && this.#kept >= WARM_MS && this.#dev.heatDown(now, this.#tier)) {
       this.#lowered = true;
       void this.place();
     }

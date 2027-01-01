@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "store-packs" / "mothership-ships" / "pack.json"
 NS = "fan.mothership-ships"
-VERSION = "0.1.1"
+VERSION = "0.1.4"
 # How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
 # intro and a how to use). Checked by tests/ui/store-packs.test.ts.
 INTRODUCTION = {
@@ -24,6 +24,7 @@ INTRODUCTION = {
         "In the Shipyard, Example ships has every one of them. Open one to see its decks, drive and radiators.",
         "Change one to make your crew's own ship: it is built from the Starship parts pack.",
         "On the Edit desk, right-click a world and Put a ship or station here to place one.",
+        "To drive the Comoco Sawtooth: land on a world, press Put something here on the Edit desk, pick it under Ground vehicles, then press Drive Comoco Sawtooth. The arrow keys drive, space brakes and Escape gets out.",
         "The jump drive and the gravity deck are fiction and say so. Everything else is weighed and summed."
     ]
 }
@@ -440,6 +441,7 @@ def sawtooth():
     k = Ship("comoco-sawtooth", "Comoco Sawtooth", "Twelve people and everything they need for a week, sealed in and rolling at up to 100 km/h, whatever the air outside is doing to the paint. "
              "The command post on top talks to orbit; the machine gun, the mortar and the smoke are for talking to everybody else.", 12, 2.0, fuels=())
     k.put("hull", "carrier-hull", paint="#565b4b")
+    k.put("fittings", "carrier-fittings", "front", "hull", sink_m=8.0)
     for i in range(8):
         k.put(f"wheel-{i + 1}", "carrier-wheel", "port", "hull", point=f"w{i + 1}", paint="#26272a", sym="wheel")
     k.put("gun", "roof-gun", "port", "hull", point="roof", turn_deg=90, paint="#3b3f3a")
@@ -494,7 +496,7 @@ def pack():
         "format": "sse.pack/2", "id": NS, "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1",
         # A licence the store knows; whose names these are is in the notice.
         "licence": "CC-BY-4.0",
-        "requires": [{"id": "sse.starship-parts", "range": "^0.1.1"}],
+        "requires": [{"id": "sse.starship-parts", "range": "^0.1.2"}],
         "provides": {"other": {
             "introduction": INTRODUCTION,
             "about": {
@@ -509,6 +511,8 @@ def pack():
                 "Weights, pushes, tankfuls and weapon figures are ours, worked out from the parts: the book gives none.",
             ],
             "designs": [*build(), sawtooth()],
+            # A garrison's base parks it by the gate.
+            "base_vehicles": [{"id": sawtooth()["id"], "jobs": ["crew", "survey", "guard"], "look": "any", "suits": ["wet", "wet"], "size_m": [8.0, 3.6]}],
         }},
     }
 

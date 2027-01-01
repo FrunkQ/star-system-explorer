@@ -31,3 +31,22 @@ Thread "Build intro pages for store packs". Alex, 28 Dec 2026 22:04 UTC (cmsg_01
 - Undo and Redo of a saved page (the campaign's own Undo) were not pressed in the browser test; MK1's own test covers them for every kind.
 - A pack's design is listed twice in the Shipyard's Example ships (once as a catalogue ship, once as a craft). Left as it is: which one to keep is a choice for the Shipyard's owner.
 - Pictures: project files `sse4/handover-screens/PP2-page-editor-screens/`.
+
+## Later, 30 Dec 2026: a craft pressed early was still lost on a slow machine
+
+The first mend (above) covered the catalogue ship's sums arriving late. The catalogue ship itself is a kernel answer
+too (`ship_at_world`, asked by `BuilderScreen`), and on a slow cloud machine it arrived after the craft was pressed:
+the effect then ran for the first time with the craft already open, remembered that as "what was open", and replaced
+it when the sums came. Another thread's mend reached main first (3ddfee2a: what was open is read once a ship,
+and for the first ship it is what the builder began with), so this package adds only the check that goes red
+without it.
+
+`tests/ui/pack-pages.e2e.mjs` holds that answer back as well, and says so if nothing was held. Trap: a kernel call's
+request is a string inside the message, so a test that looks for `"ship_at_world"` with its quotes in the message
+finds nothing; look for the bare word. Seen red on main at 5e2a6c72 (before 3ddfee2a), green after it.
+
+## A way out (30 Dec 2026)
+Alex pressed a pack's "Read more" and could not get out: the page showed no way back, the browser's Back changed the address and nothing else (the Workshop has no place, so opening it was no step in the history), and Escape needed two presses with something selected. Now a "‹ Back to …" button stays at the top of the page, and it, Escape and the browser's Back all lead to where the page was opened from: the front page, or the view in front before it. Opening the page is a step in the browser's history (`sseAbout` on its entry, `App.svelte`), so Forward opens it again.
+- Trap: leave through `leaveAbout`, which goes by the browser's own Back, or a dead step stays in the history.
+- The Workshop's other screens (Packs, Physics, Symbols and so on) still have no place, so the browser's Back does nothing useful there. Left for the UI review.
+- Checked in `tests/ui/pack-pages.e2e.mjs` (each way out, on a wide screen and a phone).

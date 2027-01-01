@@ -38,6 +38,7 @@ use crate::regimes::Landform;
 use crate::{Range, SurfaceEnvelope, SurfaceSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
+use sse_core::order::Order as _;
 use sse_core::{math as m, sphere};
 use std::collections::BTreeMap;
 
@@ -223,6 +224,30 @@ impl Air {
             moist: oceans,
             giant,
         }
+    }
+
+    /// A world's air: weighed by its own gases (`gases`, else what its record holds), and guessed from its pressure and
+    /// warmth only where nothing says what it is made of.
+    pub fn of(
+        s: &crate::SurfaceSettings,
+        env: &SurfaceEnvelope,
+        b: &crate::Body,
+        gases: Option<&std::collections::BTreeMap<String, f64>>,
+    ) -> Air {
+        let mut air = Air::guess(&s.cover, env, b.pressure_bar, b.oceans > 0.0);
+        let mix = gases.filter(|g| !g.is_empty()).unwrap_or(&b.air);
+        let Some(kg) = sse_climate::air_heat::mix_molar_kg(&s.climate, mix) else {
+            return air;
+        };
+        air.molar_kg = kg;
+        air.cp_j_kg_k = sse_climate::air_heat::mix_cp_molar(&s.climate, mix, air.t_surface_k) / kg;
+        // Its name is the listed air's nearest to it in weight, which stands for it where only a name is read.
+        let off = |g: &&Gas| (g.molar_kg - kg).abs();
+        let near = s.cover.gases.iter().filter(|g| g.giant == air.giant);
+        if let Some(g) = near.min_by(|a, b| off(a).total_cmp(&off(b))) {
+            air.gas = g.gas.clone();
+        }
+        air
     }
 
     /// Lapse rate, K per km: g / c_p, times the moist fraction on wet worlds.
@@ -1034,15 +1059,19 @@ pub fn layers(
     let mut mean = vec![0.0f64; nlat * nlon];
     const ACROSS: usize = 8;
     let mut near = crate::atlas::PlateCorners::default();
+    // TS2: a sea that is a landform is open liquid here once the climate says what it holds.
+    let filled = inp.climate.climate.conditions.liquid.is_some();
     for i in 0..nlat {
         for j in 0..nlon {
             let la = -90.0 + (i as f64 + 0.5) * step;
             let lo = -180.0 + (j as f64 + 0.5) * step;
-            let (h, p) = atlas.height(sphere::from_lat_lon(la, lo), 0);
+            let at = sphere::from_lat_lon(la, lo);
+            let (h, p) = atlas.height(at, 0);
+            let wet = p.liquid || (filled && atlas.in_pool(at));
             hgt[i * nlon + j] = h;
-            liq[i * nlon + j] = p.liquid;
+            liq[i * nlon + j] = wet;
             // Only land is climbed; a sea cell's crest is never read.
-            let n = if p.liquid { 0 } else { ACROSS * ACROSS };
+            let n = if wet { 0 } else { ACROSS * ACROSS };
             let mut sum = 0.0;
             crest[i * nlon + j] = (0..n)
                 .map(|q| {
@@ -1105,7 +1134,7 @@ pub fn layers(
             }
         }
     }
-    // PQ15, SE1: how much of each cell's air has come over land. The band's prevailing 10 m wind carries it and
+    // PQ15, SE1: how much of each cell's air has come over land. The band's wind aloft carries it and
     // storms stir it every way, until the ground beneath remakes it (`air_mass`; McKinnon et al. 2013).
     let kc = &inp.climate.climate;
     let mut air_land = vec![];
@@ -1114,7 +1143,7 @@ pub fn layers(
         let stir = sse_climate::ebm::air_stirring(&s.climate, &kc.conditions);
         let reach: Vec<(f64, f64)> = (0..nlat)
             .map(|i| {
-                let (east, _) = kc.wind10_at(-90.0 + (i as f64 + 0.5) * step);
+                let east = kc.circulation.pattern_wind(-90.0 + (i as f64 + 0.5) * step);
                 sse_physics::run("sse.surface.air_mass_reach", &[east, stir])
                     .map_or((0.0, 0.0), |v| (v[0], v[1]))
             })
@@ -1429,7 +1458,7 @@ fn place_by_rule(
             score += 1e-6 * d.unit(c as u64 + 1_000_000 * ki as u64);
             scored.push((score, c, why));
         }
-        scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        scored.order_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         let mut placed: Vec<[f64; 3]> = vec![];
         for (score, c, why) in scored {
             if placed.len() as u32 >= want {

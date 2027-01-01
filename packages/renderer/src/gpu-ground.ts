@@ -19,10 +19,11 @@ import type { WireLook } from "./wire-look.ts";
 import { dotSprite } from "./screen-dots.ts";
 import { wireStride } from "../../ui-contract/src/index.ts";
 import { LineBasicNodeMaterial, PointsNodeMaterial, MeshBasicNodeMaterial } from "three/webgpu";
-import { Discard, Fn, If, Loop, abs, acos, uniformArray, atan, asin, attribute, clamp, cos, cross, dFdx, dFdy, dot, exp, exp2, float, floor, fract, fwidth, int, ivec2, length, log2, max, min, mix, normalize, positionWorld, pow, reflect, select, sign, sin, smoothstep, sqrt, tan, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
-import { cliffOf, FADE_TEXELS, HORIZON_SIZE, KIT_SIZE, KitMaker, kitHas, kitHorizon, kitPicture, LS_REFERENCE, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
+import { Discard, Fn, If, Loop, abs, uniformArray, atan, asin, attribute, clamp, cos, cross, dFdx, dFdy, dot, exp2, float, floor, fract, fwidth, int, ivec2, length, log2, max, min, mix, normalize, positionWorld, pow, select, sign, sin, smoothstep, sqrt, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
+import { cliffOf, FADE_TEXELS, HORIZON_SIZE, KIT_SIZE, KitMaker, kitHas, kitHorizon, kitPicture, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
 import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./ground-clipmap.ts";
 import { CARPET_FROM, createPlantsGpu, type PlantsDrawn } from "./gpu-plants.ts";
+import { sunReflectOf } from "./gpu-reflect.ts";
 import { coverTint, groundCover, wallAlong, type Relief } from "./gpu-relief.ts";
 import { NO_SLOPE } from "./ground-relief.ts";
 import type { FarLand } from "./gpu-far-land.ts";
@@ -308,69 +309,10 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   holeTex.wrapS = holeTex.wrapT = ClampToEdgeWrapping;
   holeTex.needsUpdate = true;
   let holeKey = "";
-  /**
-   * The one reflectance model (ground-materials.ts sunRatio): the sun's light off reflectance `alb` with structure
-   * `kind`'s numbers at normal `nrm`, camera-relative point `p` — Lommel-Seeliger for the dusty share, the opposition
-   * surge, a gloss lobe — ready for `light.lit` as the sun's part. The ground and the rocks on it both use it.
-   */
-  /** Hapke's macroscopic roughness as ground-materials.ts `hapkeRoughness` works it: vec3(μ0e, μe, S). */
-  const hapke = (m0: N, m: N, cp: N, tt: N): N => {
-    const t = max(tt, float(1e-4));
-    const c0 = clamp(m0, float(1e-4), float(1));
-    const c = clamp(m, float(1e-4), float(1));
-    const si = sqrt(float(1).sub(c0.mul(c0)));
-    const se = sqrt(float(1).sub(c.mul(c)));
-    const cot = float(1).div(t);
-    const chi = float(1).div(sqrt(float(1).add(t.mul(t).mul(Math.PI))));
-    const cotI = c0.div(max(si, float(1e-6)));
-    const cotE = c.div(max(se, float(1e-6)));
-    const E1 = (cx: N): N => exp(cot.mul(cx).mul(-2 / Math.PI));
-    const E2 = (cx: N): N => exp(cot.mul(cot).mul(cx).mul(cx).mul(-1 / Math.PI));
-    const eta = (cs: N, sn: N, cx: N): N => chi.mul(cs.add(sn.mul(t).mul(E2(cx).div(float(2).sub(E1(cx))))));
-    const psi = acos(cp);
-    const sin2 = float(1).sub(cp).mul(0.5);
-    const f = exp(tan(min(psi, float(Math.PI - 1e-3)).mul(0.5)).mul(-2));
-    const etaI = eta(c0, si, cotI);
-    const etaE = eta(c, se, cotE);
-    const share = psi.div(Math.PI);
-    // The sun higher than the eye's line (i <= e), and the other way.
-    const dA = float(2).sub(E1(cotE)).sub(share.mul(E1(cotI)));
-    const m0A = chi.mul(c0.add(si.mul(t).mul(cp.mul(E2(cotE)).add(sin2.mul(E2(cotI))).div(dA))));
-    const mA = chi.mul(c.add(se.mul(t).mul(E2(cotE).sub(sin2.mul(E2(cotI))).div(dA))));
-    const sA = mA.div(etaE).mul(c0.div(etaI)).mul(chi).div(float(1).sub(f).add(f.mul(chi).mul(c0.div(etaI))));
-    const dB = float(2).sub(E1(cotI)).sub(share.mul(E1(cotE)));
-    const m0B = chi.mul(c0.add(si.mul(t).mul(E2(cotI).sub(sin2.mul(E2(cotE))).div(dB))));
-    const mB = chi.mul(c.add(se.mul(t).mul(cp.mul(E2(cotI)).add(sin2.mul(E2(cotE))).div(dB))));
-    const sB = mB.div(etaE).mul(c0.div(etaI)).mul(chi).div(float(1).sub(f).add(f.mul(chi).mul(c.div(etaE))));
-    const a: N = c0.greaterThanEqual(c);
-    const pick = (x: N, y: N): N => select(a, x, y);
-    return vec3(max(pick(m0A, m0B), float(0)), max(pick(mA, mB), float(1e-4)), clamp(pick(sA, sB), float(0), float(1)));
-  };
   /** A structure's numbers for it, two rows of the table. */
   const numbersOf = (kind: N): [N, N] => [textureLoad(reflTex, ivec2(kind.mul(3), int(0))), textureLoad(reflTex, ivec2(kind.mul(3).add(1), int(0)))];
   const sunReflect = (kind: N, alb: N, nrm: N, p: N): N => sunReflectBy(...numbersOf(kind), alb, nrm, p);
-  const sunReflectBy = (rp: N, rq: N, alb: N, nrm: N, p: N): N => {
-    const V = normalize(p.negate());
-    const mu0 = max(dot(nrm, uSun), float(0));
-    const mu = max(dot(nrm, V), float(1e-3));
-    const cosg = clamp(dot(uSun, V), float(-0.999), float(1));
-    const tanHalf = sqrt(float(1).sub(cosg).div(float(1).add(cosg)));
-    const surge = float(1).add(rp.x.div(float(1).add(tanHalf.div(max(rp.y, float(1e-3)))))).div(max(rq.x, float(1e-3)));
-    // Roughness finer than drawn (ground-materials.ts hapkeRoughness, Hapke 1984): the facets' own cosines and their
-    // shadowing, so rough ground darkens under a low sun as the Moon's and Mars's do; divided by the same at the
-    // reference geometry, where the ground is the kernel's reflectance.
-    const lp = uSun.sub(nrm.mul(mu0));
-    const vp = V.sub(nrm.mul(mu));
-    const cpsi = clamp(dot(lp, vp).div(max(length(lp).mul(length(vp)), float(1e-6))), float(-1), float(1));
-    const hk = hapke(mu0, mu, cpsi, rq.y);
-    const dusty = float(1).sub(rp.z).add(rp.z.mul(float(LS_REFERENCE).div(max(hk.x.add(hk.y), float(1e-4)))))
-      .mul(hk.z.mul(hk.x).div(max(mu0, float(1e-3))))
-      .div(max(rq.z, float(1e-3)));
-    // Gloss: a white lobe round the mirror direction (normalised Phong, exponent 40), its whole a few per cent.
-    const lobe = pow(max(dot(reflect(V.negate(), nrm), uSun), float(0)), 40).mul(21);
-    const spec = rp.w.mul(0.04).mul(lobe).div(max(mu0, float(0.05)));
-    return alb.mul(dusty.mul(surge)).add(vec3(spec));
-  };
+  const sunReflectBy = sunReflectOf(uSun);
   // Rocks near the eye as shapes (GU5), on the tiers that draw them; farther and smaller ones are in the heights.
   const rocks = createRocksGpu(light, march.rocks ?? 0, sunReflect, relief);
   const plantReach = march.plants ?? PLANT_REACH.basic;
@@ -621,8 +563,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const up = select(g.y.greaterThan(n - 1.5), h, at(0, 1));
       const spanX = select(g.x.lessThan(0.5).or(g.x.greaterThan(n - 1.5)), float(1), float(2));
       const spanY = select(g.y.lessThan(0.5).or(g.y.greaterThan(n - 1.5)), float(1), float(2));
-      const dhi = right.sub(left).div(spanX);
-      const dhj = up.sub(down).div(spanY);
+      const slope: N = vec2(right.sub(left).div(spanX), up.sub(down).div(spanY)).toVar();
       // The parent's ground at this node: its own node, or the mean of the two its triangle edge runs between.
       // Where Wireframe draws the parent with fewer cells, on the triangle it draws there, so no gap shows between them.
       const kp = int(max(uK.sub(1), float(0)));
@@ -653,10 +594,22 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const luv = g.mul(t7.z).add(t7.xy).add(0.5).div(uN);
       const canopy = max((texture(look, luv) as N).depth(int(0)).level(float(0)).w.negate(), float(0)).mul(smoothstep(uCarpet.x, uCarpet.y, length(xy)));
       const z: N = z0.add(canopy);
-      // The normal: the slope along the grid's two ways through the expansion's linear part, eased like the height.
+      // The slope eases to the parent's as the height does. Left at its own, taken from one side at the very rim, it was one
+      // cell of wrong slope round every level, and wet ground's shine showed that as a thin bright line (Starbase in rain,
+      // RTX 4070, 31 Dec 2026).
+      If(alpha.greaterThan(0), () => {
+        const [qx, qy] = [g.x.mul(0.5).add(t5.x), g.y.mul(0.5).add(t5.y)];
+        const [x0, y0] = [floor(qx), floor(qy)];
+        const pa = (x: number, y: number): N => hAt(kp, int(wrap(clamp(x0.add(x), float(0), float(n - 1)).add(t5.z))), int(wrap(clamp(y0.add(y), float(0), float(n - 1)).add(t5.w))));
+        // Over two of the parent's nodes, four of this level's.
+        const of = (x: number, y: number): N => vec2(pa(x + 1, y).sub(pa(x - 1, y)), pa(x, y + 1).sub(pa(x, y - 1))).div(4);
+        const [ux, uy] = [qx.sub(x0), qy.sub(y0)];
+        slope.assign(mix(slope, mix(mix(of(0, 0), of(1, 0), ux), mix(of(0, 1), of(1, 1), ux), uy), alpha));
+      });
+      // The normal: the slope along the grid's two ways through the expansion's linear part.
       const J = P(k, 1);
-      const ex = vec3(J.x, J.z, dhi);
-      const ey = vec3(J.y, J.w, dhj);
+      const ex = vec3(J.x, J.z, slope.x);
+      const ey = vec3(J.y, J.w, slope.y);
       const nrm = normalize(cross(ex, ey));
       vNormal.assign(nrm);
       vUv.assign(luv);

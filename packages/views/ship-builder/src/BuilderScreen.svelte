@@ -7,9 +7,10 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { dressed, type BuildRecipe, type DesignShip } from "../../../renderer/src/index.ts";
-  import { SHIP_DESIGN_FORMAT, STOCK_SHIPS, designIdOf, kindOfDesign, packShipDesigns, shipRecordOf, type ShipDesign, type ShipState, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { SHIP_DESIGN_FORMAT, STOCK_SHIPS, designIdOf, kindOfDesign, packDesigns, shipRecordOf, type ShipDesign, type ShipState, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { ShipBuilder } from "../../ship/src/index.ts";
   import BaseYard from "./BaseYard.svelte";
+  import { DESIGN_ABOUT } from "./photograph-build.ts";
 
   let { ctx, scene = null, onport }: { ctx: ViewContext; scene?: SystemScene | null; onport?: (p: ViewPort | null) => void } = $props();
   // Opens in the look the GM's view is in (Wireframe or 3D), so a postcard taken here keeps it.
@@ -43,22 +44,51 @@
         note = null;
         pick = `${MINE}${ask.design}`;
         fresh++;
+      } else if (ask && theirs.some((d) => d.id === ask.design)) {
+        // A pack's own ship opens as the pack has it (a postcard of one names it).
+        ctx.workspace.yardAsk = null;
+        bench = "ships";
+        note = null;
+        pick = `${PACK}${ask.design}`;
       } else if (pick.startsWith(MINE) && !mine.some((d) => `${MINE}${d.id}` === pick)) pick = STOCK_SHIPS[0]?.id ?? "";
     });
+  });
+  // A postcard's camera (ws.aim), taken once the ship it names is on the stage: its parts are read first, so the port is
+  // asked again until it can, or until the camera is wanted elsewhere.
+  let port = $state.raw<ViewPort | null>(null);
+  function onyard(p: ViewPort | null) {
+    port = p;
+    onport?.(p);
+  }
+  $effect(() => {
+    const [a, p, d] = [ctx.workspace.aim, port, design ?? fromPack];
+    if (!a || !p || !d || a.about.split("#")[0] !== `${DESIGN_ABOUT}${d.id}`) return;
+    let live = true;
+    // Asked outside the effect: a port reads the builder's own state, which moves as the camera is placed.
+    const ask = async () => {
+      for (let i = 0; i < 100 && live; i++) {
+        const r = await p.aim(a);
+        if (!live) return;
+        if (r.ok) return void (ctx.workspace.aim === a && (ctx.workspace.aim = null));
+        await new Promise((next) => setTimeout(next, 200));
+      }
+    };
+    untrack(() => void ask());
+    return () => void (live = false);
   });
   // OS1: Orac is told which design is open, where it is one he can read; the GM finishes the sentence.
   function askOrac() {
     const d = design ?? fromPack;
     ctx.askOrac?.(d ? `${design ? "Change my design" : "Start from the design"} "${d.name}" (design:${d.id}): ` : "Design a ship: ");
   }
-  // A pack's ships open as they are, after the catalogue's; keeping one keeps a copy as the campaign's own.
+  // A pack's ships and stations open as they are, after the catalogue's; keeping one keeps a copy as the campaign's own.
   const PACK = "pack:";
   const theirs = $derived.by(() => {
     void ctx.workspace.revision;
-    return packShipDesigns(ctx.session.stack().base).flatMap(({ design: d }) => ("build" in d.made && afloat(d) ? [{ id: d.id, name: d.name || d.id, build: dressed(d.made.build as BuildRecipe, d.look), states: d.states ?? [], was: d }] : []));
+    return packDesigns(ctx.session.stack().base).flatMap(({ design: d }) => (["ship", "vehicle", "station"].includes(d.class ?? "") && "build" in d.made && afloat(d) ? [{ id: d.id, name: d.name || d.id, build: dressed(d.made.build as BuildRecipe, d.look), states: d.states ?? [], was: d }] : []));
   });
   const fromPack = $derived(pick.startsWith(PACK) ? (theirs.find((d) => `${PACK}${d.id}` === pick) ?? null) : null);
-  const catalogue = $derived([...mine.map((d) => ({ id: `${MINE}${d.id}`, name: `${d.name} (your design)` })), ...STOCK_SHIPS, ...theirs.map((d) => ({ id: `${PACK}${d.id}`, name: d.name, drive: "from a pack" }))]);
+  const catalogue = $derived([...mine.map((d) => ({ id: `${MINE}${d.id}`, name: `${d.name} (your design)` })), ...STOCK_SHIPS, ...theirs.map((d) => ({ id: `${PACK}${d.id}`, name: d.name, ...(d.was.class === "vehicle" ? { vehicle: true } : {}), drive: d.was.class === "station" ? "a station from a pack" : "from a pack" }))]);
   const design = $derived(pick.startsWith(MINE) ? (mine.find((d) => `${MINE}${d.id}` === pick) ?? null) : null);
   async function keepDesign(r: BuildRecipe, states: ShipState[]) {
     const taken = new Set(mine.map((d) => d.id));
@@ -127,7 +157,7 @@
       <button type="button" class="link" data-builder-publish-all onclick={() => ctx.publish?.(mine.map((d) => `designs/${d.id}`))}>Publish all {mine.length} of your designs…</button>
     {/if}
   </div>{/if}
-  {#key `${pick} ${fresh}`}<ShipBuilder {ctx} {ship} {scene} saved={(design ?? fromPack)?.build ?? null} states={(design ?? fromPack)?.states ?? []} {catalogue} onopen={(id) => (pick = id)} onkeep={(r, _ports, states) => keepDesign(r, states)} keepLabel="Keep as a design" {onport} {look} about={design || fromPack ? `design:${(design ?? fromPack)!.id}` : undefined} />{/key}
+  {#key `${pick} ${fresh}`}<ShipBuilder {ctx} {ship} {scene} saved={(design ?? fromPack)?.build ?? null} states={(design ?? fromPack)?.states ?? []} {catalogue} onopen={(id) => (pick = id)} onkeep={(r, _ports, states) => keepDesign(r, states)} keepLabel="Keep as a design" onport={onyard} {look} about={design || fromPack ? `design:${(design ?? fromPack)!.id}` : undefined} />{/key}
   {/if}
 </section>
 

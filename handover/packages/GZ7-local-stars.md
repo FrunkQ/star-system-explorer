@@ -197,6 +197,34 @@ screen the pose now goes over to the card's look and lens on the way (`endingOn`
   edge of every fade and dropped the rest of that step. A step shorter than a third of the fade now goes straight in
   (`journeyStep`); slow devices still stop there first.
 
+## A neighbour galaxy's streaks (30 Dec 2026)
+
+- In the 4K film (Varrow in cell 1199,0,0) a companion galaxy at the right edge was streaked at 25 to 27 s: parallel cream
+  needles, all lying one way, across its arms. Every shaped cloud was flattened as seen along the middle of the picture,
+  though it was placed in true perspective. Far off the middle the two lines of sight differ, so a disc whose sheet lies
+  edge on to the picture's axis had flat cells drawn as needles. Each is now seen along its own line of sight
+  (`gpu-light-cloud.ts` `seen`, `lean`), light and plain dust alike. Clouds wide for their distance are left as they were
+  (`LEAN_NEAR`): without that limit the galaxy's own near clouds smeared over the view, and the sky was 3 to 5 times too
+  bright on one side in the first film of the mend. Checked against the light summed exactly along 60 lines of sight.
+  A galaxy's threaded dust is also left as it was: leaned, it drew dark parallel lines at 20 to 21.6 s.
+- Found on the way: a companion's disc is laid by our own galaxy's drawing, which gave it our disc's heights in kpc, and its
+  few wide cells in many different heights, so small ones were streaked however they were seen. The heights now go with its
+  scale length (`heights_rd_kpc`) and its cells stand level (`flat`). Our own galaxy's cells are laid as before.
+- Ixora came in over the whole rest of the fade after Varrow had gone, so at 27 s it had about 15% of its light. It now
+  comes in quickly as soon as Varrow is out (`TURNS.world`).
+- An orange column right of centre at 1.9 to 2.7 s: a crowd of galaxies in the nearby catalogue, each with a flat see-through
+  disc round it, 6 page points wide, which added up to solid orange. On a journey those discs are gone (`Nearby.svelte`).
+  They were orange because each was coloured as seen from home, through our own disc's dust. The view looks from outside, so
+  it now takes each galaxy's own colour (`colourOutside`, from the kernel's dust-free magnitudes).
+- Open: from 6.9 to about 8 s the web and every galaxy beyond have faded, and our galaxy and one companion are on pure black.
+- One spin for each companion (core lane: moves the sky's companions in `contract.jsonl`). At 28 s that galaxy became an oval
+  lying another way: the system's sky rolled its tilt (`cosmos.galaxy.sky.v1`) and the renderer rolled another
+  (`keyedSpin`), while the kernel already had the axis its disc turns about (`tails::lean`), used for its tails. The sky
+  now tilts a companion by that axis (`seen_tilt`), and the galaxy's light and motion say it (`spin`) for the pictures.
+  Galaxies further off have no such axis and keep their rolled tilt.
+- Open: the sky picture (1,024 wide) is too coarse for a companion's arms, so it still becomes a smooth oval, lying the same
+  way as before.
+
 ## The galaxy's north (core lane)
 
 - `sky::axes` called the disc's +z north, but our disc turns anticlockwise about its +z and the real galaxy turns clockwise

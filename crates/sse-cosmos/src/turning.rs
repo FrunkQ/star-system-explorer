@@ -20,6 +20,7 @@ use crate::haloes::Halo;
 use crate::infall::kms;
 use crate::tails::{add, cross, dot, unit};
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::Address;
 use sse_resolve::books::{Account, Books, Counter, Transfer};
 use std::collections::BTreeMap;
@@ -551,7 +552,7 @@ fn keep(
             .map(|x| (x.0, 4, What::Moves(x.1, x.2, x.3))),
     );
     all.extend(moves.dates.iter().map(|t| (*t, 5, What::Row)));
-    all.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    all.order_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
 
     let history = &fed.galaxy.history;
     let started = history.first().map_or(0.0, |s| s.halo);

@@ -8,6 +8,7 @@
 // exhaust, the ship record) is the kernel's `ship_sums` of the recipe (SS1, crates/sse-nav/src/build.rs), worked out
 // by the editable ship blocks; this file only lays it beside the drawing and words it.
 
+import { layDoor, leafOf, takesDoor, type BuiltDoor } from "./doors.ts";
 import { isRoom, roomPieces, type RoomAt } from "./room-pieces.ts";
 import type { RockShape } from "./mined-rock.ts";
 import { solidPieces, standingShape } from "./solid-pieces.ts";
@@ -27,6 +28,29 @@ export type Axes = [number, number, number, number, number, number, number, numb
 export const SQUARE: Axes = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
 /** One part of a build: a palette part, resized, clipped to another (none for the root), turned and painted. */
+/** How a stage comes home on its own engines to a tower's arms. How many of its engines burn is counted from its middle out. */
+export interface ComesHome {
+  /** What it keeps in its tanks on the way up, tonnes, and the share of its engines' full push it climbs on (missing: all). */
+  keep_t: number;
+  push?: number;
+  /** How long it drifts before it burns back, and how long it takes from its letting go to the arms (missing: as long as burns least). */
+  wait_s?: number;
+  takes_s?: number;
+  burn: number;
+  /** The engines it lands on, in turn: each lot hands over once it falls no faster than `to_m_s`. */
+  land: { count: number; to_m_s?: number }[];
+  least_thrust: number;
+  /** How it meets the air, tail first. */
+  area_m2: number;
+  cd: number;
+  nose_radius_m: number;
+  heat_limit_w_cm2: number;
+  g_limit: number;
+  touchdown_m_s: number;
+  /** What the arms hold it by, over its nozzles, metres. */
+  held_m: number;
+}
+
 export interface BuiltPart {
   key: string;
   part: string;
@@ -69,6 +93,11 @@ export interface BuiltPart {
   /** On a rocket's way up it lets go by itself, with all that is clipped to it: so many seconds after the second stage
    * lights, or once the air no longer heats what it covers (an escape tower, a fairing, a ring between two stages). */
   lets_go?: { after_s?: number; name?: string };
+  /** A stage that flies back to its pad once it is let go, and how (stage-home.ts). */
+  comes_home?: ComesHome;
+  /** It has nothing to stand on and comes down into a tower's arms: how far up it they take it (over its lowest point, m),
+   *  and the design of the rocket it flies up on, which the pad is sized for. */
+  caught?: { held_m: number; rocket: string };
   /** No running light is put on it, wherever the slider stands, and it has no lit windows: its makers have no use for light. A picture value. */
   unlit?: boolean;
   /** What a tank holds (a base-nav fuel id); missing is the ship's first fuel. */
@@ -80,6 +109,11 @@ export interface BuiltPart {
   cover_m?: number;
   /** A room: what its first wall carries, over what its part says (a store given a door of its own). */
   opening?: "door" | "gate" | "blind";
+  /** A garage's gate is up; it is down otherwise. */
+  gate_up?: boolean;
+  /** A door craft can go through (doors.ts), on a part with room in it. It stands open unless `shut`, until a state says otherwise. */
+  door?: BuiltDoor;
+  shut?: boolean;
   /** A landing marking: the number painted in its ring, for a place with more than one pad. */
   number?: number;
   /** A drive whose figures its part does not give yet (a tech advance's): the push and exhaust speed stated by the
@@ -125,6 +159,23 @@ export interface BuildRecipe {
   /** Rock its mine has given for each square metre of its rooms, m: its pit is dug on by that much when rooms are added
    * (mine-growth.ts). Read by no sum. */
   mined_m?: number;
+  /** What says which vehicles a base keeps, so more come as it grows (base-vehicles.ts). Read by no sum. */
+  fleet?: Fleet;
+  /** For a base that carries no `fleet` yet: what it is for and the look of what it drives, where its rooms do not say. */
+  drives?: { purpose?: string; look?: string };
+}
+
+/** A base's vehicles, as rules kept with its build: the jobs it has them for, and what chose them. */
+export interface Fleet {
+  /** People for each square metre its rooms cover. */
+  people_m2: number;
+  seed: number;
+  look: string;
+  /** The words of its spot that its vehicles answer to. */
+  words: string[];
+  jobs: { id: string; each: number; from: number; most: number; by: string; at?: string[]; only_there?: boolean }[];
+  /** People for each one after the first, on land and afloat, whatever the jobs ask for. A build kept before there was one has as many as its jobs ask. */
+  after_first?: { land: number; afloat: number };
 }
 
 /** A way over the ground: trodden by feet, rutted by wheels, or made (graded and rolled, or laid). */
@@ -153,6 +204,8 @@ export interface PlacedPart {
   point?: string;
   /** A room's style, found in the palette. */
   style?: RoomStyle;
+  /** With a door: the part as its pack gives it, before the opening was cut. */
+  whole?: Part;
 }
 
 /** What holds a floating build up: such a build hangs with its x upwards. */
@@ -386,7 +439,8 @@ export function placeBuild(r: BuildRecipe, palette: PartsPalette, tried = 0): { 
             const z = [lf[0] / fl, lf[1] / fl, lf[2] / fl];
             const x = Math.abs(z[1]!) > 0.9 ? [0, 0, 1] : [0, 1, 0];
             m = mm(cf.m, [...x, ...cross(z, x), ...z] as Axes);
-            c = [base[0] + out[0] * R, base[1] + out[1] * R, base[2] + out[2] * R];
+            const up = R - (b.sink_m ?? 0);
+            c = [base[0] + out[0] * up, base[1] + out[1] * up, base[2] + out[2] * up];
           } else if (flat) {
             // A wing or dish at a port reaches straight out along the port's facing from where it meets it.
             m = mm(mm(cf.m, facingAxes(pt.facing)), [0, -1, 0, 1, 0, 0, 0, 0, 1]);
@@ -408,6 +462,12 @@ export function placeBuild(r: BuildRecipe, palette: PartsPalette, tried = 0): { 
     if (b.opening && isRoom(p.shape)) at.part = { ...p, shape: { ...p.shape, opening: b.opening } };
     placed.push(at);
     byKey.set(b.key, at);
+    if (b.door && takesDoor(at.part)) {
+      const { part, leaves } = layDoor(at, b.door, b.shut === true);
+      at.whole = at.part;
+      at.part = part;
+      placed.push(...leaves);
+    }
   }
   // The stern is at 0. The last `tried` parts of the recipe are only being tried, so they never move it: the build and
   // its connection points hold still under the hand.
@@ -553,7 +613,7 @@ function panelTable(q: PlacedPart, system: SystemKind, label: string): Piece[] {
 }
 
 /** A placed room as its pieces are laid out; one standing on another part has no legs. */
-export const roomAt = (q: PlacedPart): RoomAt => ({ key: q.key, shape: q.part.shape, x0: q.x0, y: q.y, z: q.z, turn_deg: q.built.turn_deg ?? 0, upper: q.built.on !== undefined && q.built.place === "front", ...(q.style ? { style: q.style } : {}), ...(q.built.cover_m ? { cover_m: q.built.cover_m } : {}), ...(q.built.rock ? { rock: q.built.rock } : {}) });
+export const roomAt = (q: PlacedPart): RoomAt => ({ key: q.key, shape: q.part.shape, x0: q.x0, y: q.y, z: q.z, turn_deg: q.built.turn_deg ?? 0, upper: q.built.on !== undefined && q.built.place === "front", ...(q.style ? { style: q.style } : {}), ...(q.built.cover_m ? { cover_m: q.built.cover_m } : {}), ...(q.built.gate_up ? { gate_up: true } : {}), ...(q.built.rock ? { rock: q.built.rock } : {}) });
 
 export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
   const out: Piece[] = [];
@@ -753,6 +813,8 @@ export function freePoints(r: BuildRecipe, placed: readonly PlacedPart[], o: { s
   const clocks = sym === 1 ? [0, 90, 180, 270] : sym === 2 ? [0, 90] : sym === 3 ? [0, 60] : sym === 4 ? [0, 45] : [0, 30];
   const atPorts = !o.part || o.part.kind === "truss" || ROOMS.includes(o.part.kind);
   for (const q of placed) {
+    // A door's leaf is no place to clip to.
+    if (leafOf(q.key)) continue;
     const s = q.part.shape;
     const used = (place: BuildPlace) => r.parts.some((b) => b.on === q.key && (b.place ?? "front") === place);
     // Where a point of the part's own (x from its stern) sits in the build: the plain sum for a part along x, else by

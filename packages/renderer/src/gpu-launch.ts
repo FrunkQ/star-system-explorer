@@ -130,7 +130,9 @@ export function createLaunch(paint: LanderPaint): LaunchOnGround {
         light.addAssign(colour.mul(u.bright).mul(heat.mul(heat).mul(heat)).mul(cooled).mul(take).mul(seen));
         seen.mulAssign(float(1).sub(take));
       });
-      return vec4(paint.glow(light).xyz, float(1).sub(seen).mul(u.soot));
+      // What it hides is behind it, and past a cloud between only as much of it shows as of its light: hiding all of it
+      // there cut a dark streak through the cloud (30 Dec 2026).
+      return vec4(paint.glow(light).xyz, float(1).sub(seen).mul(u.soot).mul(paint.seen ? paint.seen() : 1));
     })();
     const mesh = new Mesh(box, m);
     mesh.frustumCulled = false;
@@ -224,7 +226,12 @@ export function createLaunch(paint: LanderPaint): LaunchOnGround {
       if (one.m.side !== side) (one.m.side = side), (one.m.depthTest = !inside), (one.m.needsUpdate = true);
       const M = one.mesh.matrix.elements;
       const put = (c: number, v: V3, k: number) => ((M[c] = v[0] * k), (M[c + 1] = v[1] * k), (M[c + 2] = v[2] * k));
-      put(0, p.east, half), put(4, p.north, half), put(8, p.along, cut), put(12, at, 1);
+      // Standing, the nozzles' mouths are level with the deck, and the box's top fought it for every pixel round the hole
+      // (31 Dec 2026). A hand's width under it settles that. No more: what is above the box is not drawn, and a box let
+      // down further for a far eye left metres of sky between the engines and their fire.
+      const under = Math.min(0.2 * cut, 0.15);
+      const top: V3 = [at[0] + p.along[0] * under, at[1] + p.along[1] * under, at[2] + p.along[2] * under];
+      put(0, p.east, half), put(4, p.north, half), put(8, p.along, cut - under), put(12, top, 1);
       one.mesh.matrixWorldNeedsUpdate = true;
     }
     const list = look === "true" && f ? f.puffs.map((p) => ({ p, d: Math.hypot(p.at[0] - eyeAt[0], p.at[1] - eyeAt[1], p.at[2] - eyeAt[2]) })) : [];

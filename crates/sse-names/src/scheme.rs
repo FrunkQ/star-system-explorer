@@ -27,6 +27,7 @@
 use crate::text;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as J;
+use sse_core::order::Order as _;
 use sse_core::ContentHash;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -366,7 +367,7 @@ impl Scheme {
                 }
             }
             // Longest first, for reading spellings back into sounds.
-            inventory.sort_by(|a, b| b.chars().count().cmp(&a.chars().count()).then(a.cmp(b)));
+            inventory.order_by(|a, b| b.chars().count().cmp(&a.chars().count()).then(a.cmp(b)));
         }
         let mut lists = BTreeMap::new();
         for (k, rows) in &doc.lists {

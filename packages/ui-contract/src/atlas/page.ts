@@ -89,6 +89,14 @@ export interface AtlasOptions {
   vocab: Vocab;
   /** The reader's depth (Curious, Science, Engine): how the figures door says each figure. Science when absent. */
   depth?: Depth;
+  /**
+   * Sections left off this copy, by key ("section.people"). A left-out section leaves no trace: no heading, gap, bar or
+   * note, on screen, on paper or in copied text. This is how a page is laid out, not a way to keep a secret: the
+   * reader's own scene still holds the facts, and only the disclosure rules decide what is in that.
+   */
+  leave_out?: readonly string[];
+  /** False leaves the plates off this copy. */
+  plates?: boolean;
 }
 
 // --------------------------------------------------------------------------------------------------- the book
@@ -129,7 +137,8 @@ export function pageKindOf(scene: PlayerScene, s: PlayerSubject): PageKind {
   if (k === "system") return "system";
   if (k === "star") return top ? "system" : "star";
   if (k === "moon") return "moon";
-  if (k === "planetary-body" || k === "planet") return "world";
+  if (k === "planetary-body" || k === "planet" || k === "dwarf_planet") return "world";
+  if (k === "belt" || k === "ring") return "other";
   if (k === "station" || k === "ship" || k === "vehicle" || k === "construct") return "station";
   // Not yet known what it is: a world if it sits under a star, else an entry.
   return parentOf(s.address, scene.scope) === null && !top ? "world" : top ? "system" : "other";
@@ -137,9 +146,14 @@ export function pageKindOf(scene: PlayerScene, s: PlayerSubject): PageKind {
 
 /**
  * Where a subject sits in this audience's book: its nearest ancestor the audience knows of, else the top. A moon of a
- * world they have not found sits under the star, so nothing about the unknown world shows.
+ * world they have not found sits under the star, so nothing about the unknown world shows. A ring is kept beside its
+ * world in the record, not under it, so it sits with the world it goes round when this audience knows both.
  */
 export function hostIn(scene: PlayerScene, address: string): string {
+  const s = scene.subjects.find((x) => x.address === address);
+  const ring = s && ["ring", "belt"].includes(String(fact(s, "body.kind")?.value));
+  const round = ring ? scene.subjects.find((x) => x.address === fact(s, "orbit.host")?.value) : undefined;
+  if (round && round.address !== scene.scope && ["world", "moon"].includes(pageKindOf(scene, round))) return round.address;
   let p = parentOf(address, scene.scope);
   while (p && !scene.subjects.some((x) => x.address === p)) p = parentOf(p, scene.scope);
   return p ?? scene.scope;
@@ -205,12 +219,12 @@ function gapText(ed: Edition, short: boolean): { text: string; bar?: boolean } |
   return { text: short ? ed.voice.gap_short : ed.voice.gap };
 }
 
-function rowFor(s: PlayerSubject, field: string, ed: Edition, opts: AtlasOptions, isGm: boolean): FactRow | null {
+function rowFor(s: PlayerSubject, field: string, ed: Edition, opts: AtlasOptions, isGm: boolean, kind: PageKind, whenKnown: boolean): FactRow | null {
   const shown = showFact(s, field, opts);
-  const lab = lineLabel(ed.voice.labels, opts.vocab, field);
+  const lab = lineLabel(ed.voice.labels, opts.vocab, field, kind);
   if (shown.state === "gap") {
     // The GM's scene holds everything there is: a line with nothing behind it does not apply to this subject.
-    if (isGm) return null;
+    if (isGm || whenKnown) return null;
     const g = gapText(ed, false);
     return g ? { field, label: lab, state: "gap", ...g } : null;
   }
@@ -227,16 +241,17 @@ function cellFor(s: PlayerSubject, field: string, ed: Edition, opts: AtlasOption
 }
 
 /** The summary: the vocabulary's sentence for each known line, with figures said by the figures door. */
-function proseFor(s: PlayerSubject, lines: readonly string[], ed: Edition, opts: AtlasOptions): string {
+function proseFor(s: PlayerSubject, lines: readonly string[], ed: Edition, opts: AtlasOptions, kind: PageKind): string {
   const said: string[] = [];
   for (const field of lines) {
     const shown = showFact(s, field, opts);
     if (shown.state === "gap") continue;
-    const w = wordsFor(opts.vocab, field);
+    const w = opts.vocab.fields[`${field}@${kind}`] ?? wordsFor(opts.vocab, field);
     if (!w.sentence) continue;
     said.push(w.sentence.replace("{name}", subjectName(s)).replace("{text}", shown.text));
   }
-  return said.length ? said.join(" ") : editionWord(ed, "prose.empty", "Little is known of it yet.");
+  const lead = editionWord(ed, "prose.lead", "");
+  return said.length ? [lead, ...said].filter(Boolean).join(" ") : editionWord(ed, "prose.empty", "Little is known of it yet.");
 }
 
 function subtitleFor(scene: PlayerScene, s: PlayerSubject, kind: PageKind, ed: Edition, opts: AtlasOptions): string {
@@ -255,28 +270,33 @@ function subtitleFor(scene: PlayerScene, s: PlayerSubject, kind: PageKind, ed: E
   return parts.join(" · ");
 }
 
-function sectionBlocks(scene: PlayerScene, s: PlayerSubject, sec: TemplateSection, ed: Edition, opts: AtlasOptions, isGm: boolean): Block[] {
+function sectionBlocks(scene: PlayerScene, s: PlayerSubject, sec: TemplateSection, ed: Edition, opts: AtlasOptions, isGm: boolean, kind: PageKind): Block[] {
+  const known = new Set(sec.when_known ?? []);
   const title = editionWord(ed, sec.key, sec.key.replace(/^section\./, ""));
   switch (sec.block ?? "facts") {
     case "prose":
-      return [{ type: "prose", key: sec.key, title, text: proseFor(s, sec.lines ?? [], ed, opts) }];
+      return [{ type: "prose", key: sec.key, title, text: proseFor(s, sec.lines ?? [], ed, opts, kind) }];
     case "plate": {
-      if (ed.plates === "none") return [];
-      const kids = childrenIn(scene, s.address);
+      if (ed.plates === "none" || opts.plates === false) return [];
+      // The star is drawn as the plate's own mark, and a belt or ring is no dot on a line.
+      const kids = childrenIn(scene, s.address).filter((k) => !["star", "other"].includes(pageKindOf(scene, k)));
       return kids.length ? [{ type: "plate", key: sec.key, title, style: ed.plates, subject: s.address, addresses: kids.map((k) => k.address), names: kids.map(subjectName) }] : [];
     }
     case "table": {
       const t = sec.table!;
-      const kids = childrenIn(scene, s.address);
-      if (!kids.length) return [];
+      const kids = childrenIn(scene, s.address).filter((k) => !t.kinds || t.kinds.includes(pageKindOf(scene, k)));
+      if (!kids.length || kids.length < (t.at_least ?? 1)) return [];
+      // A column printed only when known goes when no row of it is known to this reader; where an edition leaves
+      // gaps out, every column does, whether there is a value to know or not.
+      const cols = t.lines.map((f, j) => ({ f, head: t.columns[j]! })).filter(({ f }) => f === "name" || (!known.has(f) && ed.gaps !== "omit") || kids.some((k) => showFact(k, f, opts).state !== "gap"));
       return [
         {
           type: "table",
           key: sec.key,
           title,
-          columns: t.columns.map((c) => editionWord(ed, c, c.replace(/^column\./, ""))),
-          rows: kids.map((k) => ({ link: k.address, cells: t.lines.map((f) => cellFor(k, f, ed, opts, isGm)) })),
-          fields: [...t.lines],
+          columns: cols.map(({ head: c }) => editionWord(ed, c, c.replace(/^column\./, ""))),
+          rows: kids.map((k) => ({ link: k.address, cells: cols.map(({ f }) => cellFor(k, f, ed, opts, isGm)) })),
+          fields: cols.map(({ f }) => f),
         },
       ];
     }
@@ -287,7 +307,7 @@ function sectionBlocks(scene: PlayerScene, s: PlayerSubject, sec: TemplateSectio
       return lines.length ? [{ type: "story", key: sec.key, title, lines }] : [];
     }
     case "facts": {
-      const rows = (sec.lines ?? []).map((f) => rowFor(s, f, ed, opts, isGm)).filter((r): r is FactRow => r !== null);
+      const rows = (sec.lines ?? []).map((f) => rowFor(s, f, ed, opts, isGm, kind, known.has(f))).filter((r): r is FactRow => r !== null);
       return rows.length ? [{ type: "facts", key: sec.key, title, rows }] : [];
     }
   }
@@ -305,11 +325,18 @@ export function buildPage(scene: PlayerScene, address: string, ed: Edition, opts
   const kind = pageKindOf(scene, s);
   const isGm = scene.audience === "gm";
   const blocks: Block[] = [{ type: "title", text: subjectName(s), subtitle: subtitleFor(scene, s, kind, ed, opts), kind }];
-  for (const sec of ed.templates[kind] ?? []) blocks.push(...sectionBlocks(scene, s, sec, ed, opts, isGm));
+  for (const sec of ed.templates[kind] ?? []) if (!opts.leave_out?.includes(sec.key)) blocks.push(...sectionBlocks(scene, s, sec, ed, opts, isGm, kind));
+  if (ed.numbered) {
+    let n = 0;
+    // The summary prints no heading, so it takes no number.
+    for (const b of blocks) if (b.type === "facts" || b.type === "table" || b.type === "story") b.title = `${++n}. ${b.title}`;
+  }
   // A barred page says once what a bar means: it is the same sentence whatever is behind the bars.
   if (blocks.some((b) => (b.type === "facts" && b.rows.some((r) => r.bar)) || (b.type === "table" && b.rows.some((r) => r.cells.some((c) => c.bar))))) {
     blocks.push({ type: "note", text: editionWord(ed, "note.bars", "Lines marked with a bar are above this document's clearance or await survey.") });
   }
+  const small = editionWord(ed, "note.small_print", "");
+  if (small) blocks.push({ type: "note", text: small });
   return {
     address,
     kind,

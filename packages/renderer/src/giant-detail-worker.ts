@@ -29,7 +29,7 @@ const post = (a: FaceAnswer, move: Transferable[]) => (self as unknown as { post
 function buffersOf(t: TrueTexture | null, move: Set<ArrayBufferLike>) {
   if (!t) return;
   move.add(t.data.buffer);
-  for (const f of t.faces?.faces ?? []) if (f) for (const v of Object.values(f)) if (ArrayBuffer.isView(v)) move.add(v.buffer);
+  for (const f of t.faces?.faces ?? []) for (const x of f?.samples ?? []) (move.add(x.rgbk.buffer), move.add(x.height_m.buffer));
 }
 
 self.onmessage = (ev: MessageEvent<FaceAsk>) => {

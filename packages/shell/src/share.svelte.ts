@@ -5,6 +5,8 @@
 // of this computer, and the site's relay (worker/index.js) for other devices.
 import { BoardHistory, CardDeck, GROUND_TURN_MS, campaignGrounds, groundCandidates, groundTurns, holdGround, pickGround, stampFor, forAudience, partyFor, knowsAllPlaced, playersGet, type PartyShip, type PlayerScene, type Groundwork, type Card, type GroundSet, type HoldCard, boardWire, holdingCardsOn, driveTo, emptyBoard, hold, rejoin, release, screenHello, send as boardSend, withReach, type Board, type PlayersReach } from "../../ui-contract/src/index.ts";
 import { GmHost, SealedHost, sealedLink, observeOf, addSeat, checkSeats, updateSeat, oneLayoutPerRole, type SeatChange, broadcastHub, gmRoomKey, defaultPlan, discoverIntent, joinLink, multiHub, relayHub, removeSeat, startIntents, type Audience, type HostState, type Hub, type Json, type PlayerRequest, type SeatPlan, type Session, type ViewSession, type Shown, type PackDoc, type HoldingCard } from "../../ui-contract/src/index.ts";
+import { tagPictures } from "../../chart-grammar/src/tag-pictures.ts";
+import { audiencesOf, emptyConsoles, itemFor, onConsole, type ConsoleEntry, type Consoles, type TagsRead, type Waiting } from "../../ui-contract/src/index.ts";
 import { playTravel, readyLights, travelKey, waitingTravel, type ReadyLight, type ScreenReady } from "../../ui-contract/src/index.ts";
 
 declare const __SSE_APP__: string;
@@ -34,6 +36,7 @@ export interface Share {
   showSeat(id: string, s: Shown | null): void;
   /** How the campaign's old screens look (tube.ts), for every screen, sealed ones too. */
   setOldScreens(s: import("../../ui-contract/src/index.ts").OldScreens): void;
+  setSpeedMarks(on: boolean): void;
   /** The campaign's now for the players' screens, and its date in the campaign's calendar. */
   setClock(yr: number, words?: string, told?: import("../../ui-contract/src/index.ts").TableClock): void;
   /** V10: add a seat with its own audience; a fog-of-war audience's starting view is chronicled at once. */
@@ -51,6 +54,10 @@ export interface Share {
   links(seatId: string): { screen: string | null; href: string }[];
   /** Where held screens' grounds come from (PC5): the campaign's bookmarks, and the postcard sets on the stack. */
   setGrounds(src: { bookmarks: () => readonly Card[]; sets?: () => readonly GroundSet[] }): void;
+  /** What each role keeps on its console (CN1), what it is drawn from, and its tags; called again when any of them changes. */
+  setConsoles(src: { consoles: Consoles; bookmarks: readonly Card[]; tags: TagsRead | null }): void;
+  /** What waits on each console entry for the GM, by the entry's id. */
+  readonly waits: Readonly<Record<string, Waiting[]>>;
   /** How each instrument reaches players (PV1, the GM screen documents' `players`): a live one's part or screen goes on every send. */
   setReach(reachOf: (instrument: string) => PlayersReach | undefined): void;
 }
@@ -65,10 +72,44 @@ export async function createShare(session: Session, opening: { universe: { id: s
   const run = roomId();
   const id = await session.kernelIdentity();
   const host = new GmHost(session, null, { run, kernel: id.build, ...(id.epoch !== null ? { epoch: id.epoch } : {}), app: APP_VERSION, universe: opening.universe, packs: opening.packs, ...(opening.opening_export !== undefined ? { opening_export: opening.opening_export } : {}), opening_hash: await session.stateHash(), clock_yr: opening.clock_yr, seats: defaultPlan().seats });
+  // A tag's own picture goes to the screens that know the tag (TG16).
+  host.pictureOf = async (ref) => (await tagPictures([ref]))[ref]?.src ?? null;
   const hist = new BoardHistory(emptyBoard({ scope: opening.scope }));
   const st = $state({ ...host.state(), room: null as string | null, link: null as string | null, waiting: [] as PlayerRequest[], plan: defaultPlan(), shown: { scope: opening.scope } as Shown, board: hist.board, can_undo: false, can_redo: false, gets: {} as Record<string, string> });
   const root = `u:${opening.universe.id}`;
   const failed = (r: Awaited<ReturnType<Session["send"]>>) => (r.status === "applied" ? null : r.status === "refused" ? r.reason : r.status === "error" ? r.message : "not applied");
+  // Consoles (CN1): what each role keeps on its screen. Each entry goes as its role may have it; what it has not been told
+  // of waits here for the GM. While the kernel is being asked, a screen keeps the entry it has.
+  let desk: Parameters<Share["setConsoles"]>[0] = { consoles: emptyConsoles(), bookmarks: [], tags: null };
+  let waits = $state.raw<Record<string, Waiting[]>>({});
+  const entries = new Map<string, ConsoleEntry | null>();
+  function consolesOut(plan: SeatPlan, dress: (s: Shown) => Shown): Record<string, ConsoleEntry[]> {
+    const src = { bookmarks: desk.bookmarks, tags: desk.tags, look, works, formerly: opening.formerly, dress };
+    const out: Record<string, ConsoleEntry[]> = {};
+    const live = new Set<string>();
+    for (const seat of plan.seats) {
+      if (seat.sealed) continue;
+      const audience = audienceFor(seat.id);
+      const list = onConsole(desk.consoles, seat.id).flatMap((i) => {
+        const k = JSON.stringify([i, audience]);
+        live.add(k);
+        const r = itemFor(i, audience, src);
+        if (r) entries.set(k, r.entry);
+        const e = r ? r.entry : entries.get(k);
+        return e ? [e] : [];
+      });
+      if (list.length) out[seat.id] = list;
+    }
+    for (const k of entries.keys()) if (!live.has(k)) entries.delete(k);
+    const next: Record<string, Waiting[]> = {};
+    for (const i of desk.consoles.items) {
+      const all = audiencesOf(i, plan.seats).map((a) => itemFor(i, a, src));
+      const list = all.includes(null) ? (waits[i.id] ?? []) : [...new Map(all.flatMap((r) => r!.waiting).map((w) => [w.address, w])).values()];
+      if (list.length) next[i.id] = list;
+    }
+    if (JSON.stringify(next) !== JSON.stringify(waits)) waits = next;
+    return out;
+  }
   let logged = host.state().seq;
   let recheck: ReturnType<typeof setTimeout> | undefined;
   host.onChange = (s) => {
@@ -79,7 +120,7 @@ export async function createShare(session: Session, opening: { universe: { id: s
     looks.clear();
     grounds.clear();
     clearTimeout(recheck);
-    if (st.link) recheck = setTimeout(push, 100);
+    if (st.link || desk.consoles.items.length) recheck = setTimeout(push, 100);
   };
   let timer: ReturnType<typeof setInterval> | null = null;
   // Holding cards (PB5): the base presentation pack's (served beside the shell by scripts/build-shell.sh; not on the
@@ -199,6 +240,8 @@ export async function createShare(session: Session, opening: { universe: { id: s
     st.board = b;
     st.can_undo = hist.canUndo;
     st.can_redo = hist.canRedo;
+    const consoles = desk.consoles.items.length ? consolesOut(plan, drawn) : {};
+    if (!desk.consoles.items.length && Object.keys(waits).length) waits = {};
     if (!st.link) return;
     // What leaves this machine: each line as its role may have it, never a thing only the game master knows of.
     const out = { shown: safe("", wire.shown, "everyone"), roles: {} as Record<string, Shown>, screens: {} as Record<string, Shown> };
@@ -219,7 +262,7 @@ export async function createShare(session: Session, opening: { universe: { id: s
     }
     st.gets = gets;
     const all = JSON.stringify(out.shown);
-    const told = plan.seats.map(({ shown: _old, ...rest }) => (out.roles[rest.id] && JSON.stringify(out.roles[rest.id]) !== all ? { ...rest, shown: out.roles[rest.id]! } : rest));
+    const told = plan.seats.map(({ shown: _old, ...rest }) => ({ ...rest, ...(out.roles[rest.id] && JSON.stringify(out.roles[rest.id]) !== all ? { shown: out.roles[rest.id]! } : {}), ...(consoles[rest.id] ? { console: consoles[rest.id]!, turn: `${b.sent?.everyone ?? 0}.${b.sent?.[`role:${rest.id}`] ?? 0}` } : {}) }));
     host.setState({ shown: out.shown, seats: told, screens: out.screens });
     sealed.forEach((x, id) => void x.host.setShown(out.roles[id] ?? out.shown));
   }
@@ -307,6 +350,11 @@ export async function createShare(session: Session, opening: { universe: { id: s
       host.setState({ old_screens: s });
       sealed.forEach((x) => void x.host.refresh(true));
     },
+    setSpeedMarks(on: boolean) {
+      if (on === host.speedMarks) return;
+      host.setState({ speed_marks: on });
+      sealed.forEach((x) => void x.host.refresh(true));
+    },
     setClock(yr: number, words?: string, told?: import("../../ui-contract/src/index.ts").TableClock) {
       clock = yr;
       host.setState({ clock_yr: yr, ...(words !== undefined ? { clock_words: words } : {}), ...(told ? { clock: told } : {}) });
@@ -355,6 +403,13 @@ export async function createShare(session: Session, opening: { universe: { id: s
     },
     async discover(audience, address, known, at_yr) {
       return failed(await session.send(discoverIntent(audience, address, known, observeOf(session.stack().base)?.setup.campaign.before ?? "long-range", at_yr)));
+    },
+    setConsoles(src) {
+      desk = src;
+      push();
+    },
+    get waits() {
+      return waits;
     },
     setReach(f) {
       reachOf = f;

@@ -5,11 +5,12 @@
 // outward), a voyage to a picked star by the antimatter probe (a flight with
 // less time aboard than at home), and a chemical ship refused in words.
 // Night chart and phone (no sideways scroll) too.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more, orbitsInALine, view } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 import { TRUE } from "./true.mjs";
+keepGlobe();
 
 const { screens, engines } = cli();
 const server = await serve();

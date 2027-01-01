@@ -72,8 +72,9 @@ export interface OrbitCam {
   yaw: number;
   pitch: number;
   dist: number;
-  /** Slide along the plane (display units), the centre the camera circles moved by this much. */
-  pan: [number, number];
+  /** Slide along the plane (display units), the centre the camera circles moved by this much; and how far that centre is
+   * above the plane, for a body drawn off it (absent: on it). */
+  pan: [number, number, number?];
   /** Look around and Fly: the eye held here and the head turned this way. Absent or null: it orbits. */
   held?: { eye: Vec3; head: Head } | null;
   fov?: number;
@@ -149,7 +150,7 @@ export function slideCam(from: OrbitCam, dx: number, dy: number, height_px: numb
   const k = from.dist / Math.max(1, height_px);
   const c = Math.cos(from.yaw);
   const s = Math.sin(from.yaw);
-  return { ...from, pan: [from.pan[0] + (dx * s + dy * c) * k, from.pan[1] + (-dx * c + dy * s) * k] };
+  return { ...from, pan: [from.pan[0] + (dx * s + dy * c) * k, from.pan[1] + (-dx * c + dy * s) * k, from.pan[2] ?? 0] };
 }
 
 /** Slide across the screen (a model's camera, whose `pan` is in framed radii across the picture, scaled by the zoom
@@ -274,7 +275,7 @@ export function zoomOf(o: OrbitCam, factor: number, lim: CamLimits, fovY = 0.8):
 
 /** Where the orbiting eye stands round the (slid) centre, z up: x toward yaw 0 on the plane. */
 function orbitEye(o: Pick<OrbitCam, "yaw" | "pitch" | "dist" | "pan">): Vec3 {
-  return [o.pan[0] + o.dist * Math.cos(o.pitch) * Math.cos(o.yaw), o.pan[1] + o.dist * Math.cos(o.pitch) * Math.sin(o.yaw), o.dist * Math.sin(o.pitch)];
+  return [o.pan[0] + o.dist * Math.cos(o.pitch) * Math.cos(o.yaw), o.pan[1] + o.dist * Math.cos(o.pitch) * Math.sin(o.yaw), (o.pan[2] ?? 0) + o.dist * Math.sin(o.pitch)];
 }
 
 /** Where the eye is: held, or round the slid centre. */
@@ -286,12 +287,12 @@ export function orbitCamEye(o: Pick<OrbitCam, "yaw" | "pitch" | "dist" | "pan" |
 export function orbitCamSight(o: OrbitCam): Vec3 {
   if (o.held) return lookOfHead(o.held.head);
   const e = orbitEye(o);
-  return unit([o.pan[0] - e[0], o.pan[1] - e[1], -e[2]]);
+  return unit([o.pan[0] - e[0], o.pan[1] - e[1], (o.pan[2] ?? 0) - e[2]]);
 }
 
 /** The point the camera looks at: the slid centre, or `dist` ahead of the held head. */
 export function orbitCamLook(o: OrbitCam): Vec3 {
-  if (!o.held) return [o.pan[0], o.pan[1], 0];
+  if (!o.held) return [o.pan[0], o.pan[1], o.pan[2] ?? 0];
   const d = lookOfHead(o.held.head);
   const k = Math.max(1e-9, o.dist);
   return [o.held.eye[0] + d[0] * k, o.held.eye[1] + d[1] * k, o.held.eye[2] + d[2] * k];
@@ -343,7 +344,7 @@ export function betweenCams(a: OrbitCam, b: OrbitCam, u: number): OrbitCam {
     yaw: turn(a.yaw, b.yaw),
     pitch: lerp(a.pitch, b.pitch),
     dist: ratio(a.dist, b.dist),
-    pan: [lerp(a.pan[0], b.pan[0]), lerp(a.pan[1], b.pan[1])],
+    pan: [lerp(a.pan[0], b.pan[0]), lerp(a.pan[1], b.pan[1]), lerp(a.pan[2] ?? 0, b.pan[2] ?? 0)],
   };
   if (a.fov !== undefined || b.fov !== undefined) out.fov = ratio(a.fov ?? b.fov!, b.fov ?? a.fov!);
   if (a.roll !== undefined || b.roll !== undefined) out.roll = lerp(a.roll ?? 0, b.roll ?? 0);

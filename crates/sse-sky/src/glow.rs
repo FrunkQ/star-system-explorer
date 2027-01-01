@@ -18,6 +18,7 @@ use crate::healpix::Grid;
 use serde::{Deserialize, Serialize};
 use sse_atoms::extinction::ccm_ratio;
 use sse_core::math as m;
+use sse_core::order::Order as _;
 use sse_core::quantity::consts::{C, L_SUN};
 use sse_cosmos::glow_mix::LightPoint;
 use sse_cosmos::layers::ByAge;
@@ -280,7 +281,7 @@ fn lit_points(
         });
     }
     for v in per.iter_mut() {
-        v.sort_by(|a, b| a.abs_mag.total_cmp(&b.abs_mag));
+        v.order_by(|a, b| a.abs_mag.total_cmp(&b.abs_mag));
     }
     per
 }

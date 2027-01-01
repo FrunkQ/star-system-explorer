@@ -29,6 +29,11 @@ export interface ViewPhotoOptions {
   view?: PostcardView;
   /** The second the picture is of, from the universe's present; the scene's bodies stand where they are then. Without it, the date in view. */
   at_s?: number;
+  /**
+   * Its giants wear the faces already read, whatever their date. A giant's face is of one date, and the view reads every
+   * giant again for another: a small picture made of worlds on many dates would throw each one's face away for the next.
+   */
+  faces_as_read?: boolean;
   /** The craft there at that second (`ships_at`), drawn beside their worlds. */
   ships?: ShipsAt;
   /** When the system's star was born, universe seconds, where it is not the system in front (a visit's). */
@@ -67,7 +72,7 @@ export async function photographView(o: ViewPhotoOptions): Promise<ViewPhoto> {
   if (o.at_s !== undefined && ws.time) {
     const at = fromPresent(o.at_s);
     const birth_s = o.birth_s ?? ws.birth_s ?? at;
-    Object.assign(ws, { birth_s, time: { ...ws.time, now_s: at, view_s: at, rate: 0 }, clock: stoppedAt(Number(at - ws.time.epoch_s)) });
+    Object.assign(ws, { birth_s, time: { ...ws.time, now_s: at, view_s: at, rate: 0 }, clock: o.faces_as_read ? undefined : stoppedAt(Number(at - ws.time.epoch_s)) });
   }
   const ctx: ViewContext = { ...o.ctx, workspace: ws as ViewContext["workspace"], ...(ships ? { ships: () => ({ now: ships, at_s: ships.at_s, tracks: new Map() }) } : {}) };
   const out = document.createElement("canvas");

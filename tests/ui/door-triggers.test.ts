@@ -35,7 +35,11 @@ const NOT_COMMANDS: readonly [string, number][] = [
   ["onpointerdown (e) => moreOpen && !(e.target as HTMLElement).closest(\".more\") && (moreOpen = false)", 1],
   ["onclose journeyClosed", 1],
   // The ride (travelogues TL3) closes its own overlay; the ride itself only moves the screen's date.
-  ["onclose () => (riding = null)", 1],
+  // Closed, it goes on to no further postcard (LP6); at its own end it says what comes next, which the door then answers.
+  ["onclose () => ((riding = null), dropNext())", 1],
+  ["onend () => flightEnded(\"ride\")", 1],
+  // A ride says when its date is running, so the sky waits (TL9): nothing anyone does.
+  ["onmoving (is) => (ws.rides = is)", 1],
   ["onend endWalk", 1],
   ["onopen fromStart", 1],
   ["onpointerenter () => (peek = true)", 1],
@@ -84,6 +88,7 @@ const NOT_COMMANDS: readonly [string, number][] = [
   ["onadd addClip", 1],
   ["onclose () => !constructDialog?.open && ((constructAt = null), ws.adding?.what === \"construct\" && (ws.adding = null))", 1],
   ["onadded constructAdded", 1],
+  ["onclose () => (lacking = null)", 1],
   ["onclose () => !clipDialog?.open && (pasted = null)", 1],
   ["onclick placePaste", 1],
   ["onclose () => ((newsDot = unseenNews()), (reportsDot = moved(loadReports()).length > 0), (reportError = null))", 1],

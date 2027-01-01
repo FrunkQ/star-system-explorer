@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { clockStarting, fromYears } from "../src/clock.ts";
 import { checkIntent, intentSeconds, type Intent } from "../src/intent.ts";
-import { eyesShow, fieldLandmark, hasException, lineChange, holdReveal, knownAt, knownOverall, pressedLandmark, secrecyRelevant, tableOf, type KnownTo } from "../src/known.ts";
+import { eyesShow, fieldLandmark, hasException, drawnInside, lineChange, holdReveal, knownAt, knownOverall, pressedLandmark, secrecyRelevant, tableOf, type KnownTo } from "../src/known.ts";
 
 const fx = JSON.parse(readFileSync(new URL("../../../tests/fixtures/sv/known-to.json", import.meta.url), "utf8")) as {
   answers: { ask: { address: string; field?: string }; value: KnownTo }[];
@@ -98,4 +98,27 @@ test("who knows what is asked at the campaign's date, not at the star's age", ()
   const now_s = 435494880848966479n;
   const birth_s = now_s - fromYears(4.567e9);
   assert.deepEqual(knownAt({ time: { ...clockStarting(now_s), view_s: 5n }, birth_s }), { at_yr: 4.567e9, at_s: "435494880848966479" });
+});
+
+test("a cover needs the fact it stands in for, and something to say", () => {
+  const one = { kind: "set_known", address: "u:x/sys:1/star:1", audience: "everyone", landmark: "known", scope: "this", at_yr: 4.6e9 } as const;
+  const told = { value: { temperature_k: 3000 }, until: "u:x/sys:1/construct:1" };
+  assert.equal(checkIntent({ ...one, field: "star.seen_from_afar", told }), null);
+  assert.match(checkIntent({ ...one, told }) ?? "", /needs a field/);
+  assert.match(checkIntent({ ...one, field: "star.seen_from_afar", told: { value: null } }) ?? "", /and a value/);
+});
+
+test("what is inside a star is its planets and their moons, however deep, and nothing beside it", () => {
+  const s = [
+    { address: "u:k/sys:1/body:9", parent: "u:k/sys:1/body:3" },
+    { address: "u:k/sys:1/body:0" },
+    { address: "u:k/sys:1/body:3", parent: "u:k/sys:1/body:0" },
+    { address: "u:k/sys:1/zone:temperate" },
+    { address: "u:k/sys:1/body:10", parent: "u:k/sys:1/body:9" },
+  ];
+  assert.deepEqual(drawnInside(s, "u:k/sys:1/body:0").sort(), ["u:k/sys:1/body:10", "u:k/sys:1/body:3", "u:k/sys:1/body:9"]);
+  assert.deepEqual(drawnInside(s, "u:k/sys:1/body:10"), []);
+  const ask = (scope: unknown) => checkIntent({ kind: "set_known", address: "u:k/sys:1/body:0", audience: "everyone", landmark: "gm_only", scope, at_yr: 0 } as Intent);
+  assert.equal(ask({ inside: ["u:k/sys:1/body:3"] }), null);
+  assert.match(String(ask({ inside: ["Tarn"] })), /names addresses/);
 });
