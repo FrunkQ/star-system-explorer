@@ -2,7 +2,8 @@
 //! converted on the way in. Published elements are measured from one plane
 //! (the system's own, a planet's equator, Earth's equator), centred on the
 //! parent or on the pair's shared centre, and true on one date. The kernel
-//! keeps every orbit in the system's own plane, about its host, with its own
+//! keeps an orbit round a star in the system's own plane and a moon's in the
+//! plane its orbit keeps to (`orbits::planes`), about its host, with its own
 //! epoch; this converts, and gives the edits to send.
 //!
 //! A plane is named by its north pole in the system's frame (longitude and
@@ -96,6 +97,14 @@ pub(crate) fn to_system(frame: (V, V, V), i: f64, node: f64, peri: f64) -> (f64,
     angles(h, p)
 }
 
+/// (i, node, peri) measured in the system's frame, read on the plane with
+/// this pole instead (`orbits::planes`).
+pub(crate) fn onto(pole: V, i: f64, node: f64, peri: f64) -> (f64, f64, f64) {
+    let (h, p) = axes(i, node, peri);
+    let off = |v| sse_time::moons::off_plane(pole, v);
+    angles(off(h), off(p))
+}
+
 /// Request body of `elements_in`, after parsing.
 pub(crate) struct Typed {
     pub a_m: f64,
@@ -111,12 +120,17 @@ pub(crate) fn convert(
     address: &str,
     t: Typed,
     frame: Option<(V, V, V)>,
+    kept_to: Option<V>,
     shared: Option<(f64, f64)>,
     true_on_s: Option<i64>,
 ) -> serde_json::Value {
     let (i, node, peri) = match frame {
         Some(f) => to_system(f, t.i, t.node, t.peri),
         None => (t.i, t.node, t.peri),
+    };
+    let (i, node, peri) = match kept_to {
+        Some(pole) => onto(pole, i, node, peri),
+        None => (i, node, peri),
     };
     // About the shared centre, a body's ellipse has the same shape and
     // angles as the relative one, smaller by M / (M + m).

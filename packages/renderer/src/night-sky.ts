@@ -44,6 +44,8 @@ export function starsOverSite(o: {
   retrograde?: boolean;
   host_lsun: number;
   orbit_m: number;
+  /** The sky's turn where the kernel turns the world by date (ground-worlds.ts `siteTurnFromAxes`); it stands in place of the tilt, the phase and the hour. */
+  turn?: readonly (readonly [number, number, number])[];
 }): SiteStar[] {
   const eps = (Math.abs(o.tilt_deg > 90 ? 180 - o.tilt_deg : o.tilt_deg) * Math.PI) / 180;
   const pole: V3 = [Math.sin(eps), 0, Math.cos(eps)];
@@ -59,10 +61,15 @@ export function starsOverSite(o: {
   const out: SiteStar[] = [];
   for (const s of o.stars) {
     const v = toSystem(o.frame as SystemFrame, s.dir) as V3;
+    const k = home > 0 ? 1 / home : 0;
+    const light: V3 = [s.share[0] * k, s.share[1] * k, s.share[2] * k];
+    if (o.turn) {
+      out.push({ dir: o.turn.map((r) => dot(r as V3, v)) as V3, light });
+      continue;
+    }
     const dec = (Math.asin(Math.max(-1, Math.min(1, dot(v, pole)))) * 180) / Math.PI;
     const hour = o.sun_hour_deg + (sign * (raSun - ra(v)) * 180) / Math.PI;
-    const k = home > 0 ? 1 / home : 0;
-    out.push({ dir: sunDirection(o.lat_deg, hour, dec), light: [s.share[0] * k, s.share[1] * k, s.share[2] * k] });
+    out.push({ dir: sunDirection(o.lat_deg, hour, dec), light });
   }
   return out;
 }

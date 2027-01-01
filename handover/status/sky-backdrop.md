@@ -19,6 +19,7 @@ Y5b built, the first half of Y5c (log `packages/Y5b.md`, merged in PR 925), and 
 | Y5s the lifted band in its own faint colour, not a brown fill (PC look, 1 Jan 2027) | built (log `packages/Y5s-glow-and-mercurys-sun.md`): the tone curve's toe undone for it, one level at any picture size; a look on the PC owed | Y5q |
 | Y5n4 quiet dark clouds, with the stars behind dimmed to match | not started; core golden lane | Y5n1 |
 | Y5e press a star or galaxy: card, Catalogue, Go there | built (log `packages/Y5e.md`): the card in the system's True, Catalogue and Go there on the GM's seat; a galaxy has no Go there yet | Y5c |
+| Y5j press a star or a world from the ground; EC3 the system's worlds and eclipses over any ground | built (logs `packages/Y5j.md`, `packages/EC3.md`) | Y5e |
 | Y5i the backdrop cheap to turn | built (log `packages/Y5i.md`): first band picture 774 → about 150 ms in the page; small pictures while turning | Y5h |
 | Y5h each world's own sky behind its globe, with the band | built (log `packages/Y5h.md`): the world's axes turn its sky; True's dome behind the stars | Y5g |
 | Y5g black space with stars behind the Body screen, side globe and postcards | built (log `packages/Y5g.md`): Alex's "1 yes", 2 Dec; the rest of Y5c. World's tilt and spin, and the dome, not yet behind a globe | Y5c |
