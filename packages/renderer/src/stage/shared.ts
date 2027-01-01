@@ -25,10 +25,13 @@ export interface Share {
 export interface SharedSeat {
   picture: SharedPicture;
   share(): Share;
+  /** This view is the one in front, not one of a journey's: the hand, the port and the quality are its own while it is
+   * here. What it says of its camera goes through this first (level-picture.ts watches the hand there). */
+  front?(c: StageCameraSpec): StageCameraSpec;
 }
 
 export interface SharedPicture {
-  join(o: StageOptions, share: () => Share): Stage;
+  join(o: StageOptions, seat: Pick<SharedSeat, "share" | "front">): Stage;
   /** A share changed: draw again. */
   invalidate(): void;
   /** How many views have joined. */
@@ -65,6 +68,8 @@ export function sharedFinish(parts: readonly { finish?: Finish; light: number }[
 export function togetherAs(parts: readonly Drawn[]): { scene: StageScene; camera: StageCamera } | null {
   const front = parts.filter((p) => p.light > 0).at(-1) ?? parts.at(-1);
   if (!front) return null;
+  // One by itself is its own picture, whatever its style.
+  if (parts.length === 1 && front.light >= 1) return { scene: front.scene, camera: front.camera };
   const finish = sharedFinish(parts.map((p) => ({ light: p.light, ...(p.scene.finish ? { finish: p.scene.finish } : {}) })));
   // The front one's clouds first: those with dust among them are put in order by their place in the list.
   const lightClouds = [...parts].reverse().flatMap(({ scene, light }) => {
@@ -103,7 +108,7 @@ interface Part {
   moved: boolean;
 }
 
-export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: RecipeDoc; source: string }; /** Where the line of sight meets the picture (`StageCamera.centre`), whichever level is in front. */ centre?(): readonly [number, number] | undefined; onstatus?(s: StageStatus): void }): SharedPicture {
+export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: RecipeDoc; source: string }; /** The page's own canvases (classes kept); absent, the stage makes them. */ canvases?: { gpu: HTMLCanvasElement; plain: HTMLCanvasElement }; /** Frames run on (a level coming up). */ animate?(): boolean; /** Where the line of sight meets the picture (`StageCamera.centre`), whichever level is in front. */ centre?(): readonly [number, number] | undefined; onstatus?(s: StageStatus): void }): SharedPicture {
   const parts: Part[] = [];
   let status: StageStatus | null = null;
   let disposed = false;
@@ -127,19 +132,21 @@ export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: R
 
   const stage = createStage({
     host: o.host,
+    ...(o.canvases ? { canvas: o.canvases.gpu, canvas2d: o.canvases.plain } : {}),
     pixelRatio: "rest",
     // The card's own time: the work handed to it does not show what soft clouds cost to fill.
     timing: true,
     rest: 0,
     quality: o.quality,
-    animate: () => parts.some((p) => p.share().light > 0 && !!p.o.animate?.()),
-    busy: () => parts.some((p) => p.share().light > 0 && !!p.o.busy?.()),
+    animate: () => !!o.animate?.() || parts.some((p) => p.share().light > 0 && !!p.o.animate?.()),
+    busy: () => parts.some((p) => (p.share().light > 0 || !p.ready) && !!p.o.busy?.()),
     frame(f) {
       const got = togetherAs((now = partsNow(f)));
       const centre = o.centre?.();
       return got && centre ? { ...got, camera: { ...got.camera, centre } } : got;
     },
     paint2d(g, f) {
+      if (now.length === 1 && now[0]!.light >= 1) return now[0]!.part.o.paint2d?.(g, f, now[0]!.scene, now[0]!.camera);
       // No GPU: each level paints its own plain picture, and they are added together.
       const c = g.canvas;
       c.width = f.width;
@@ -193,8 +200,9 @@ export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: R
     },
   });
 
-  function join(po: StageOptions, share: () => Share): Stage {
+  function join(po: StageOptions, { share, front }: Pick<SharedSeat, "share" | "front">): Stage {
     if (!po.frame) throw new Error("only a view that hands its scene over can join a shared picture");
+    const held = front && po.camera ? front(po.camera) : null;
     const p: Part = { o: po, share, ready: false, stamp: 0, checking: false, inFrame: false, last: null, waiting: [], drawn: [], posed: new Set(), moved: false };
     parts.push(p);
     // Told on the next turn, as a stage of its own would: the view is still being set up.
@@ -235,27 +243,51 @@ export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: R
       centre: () => p.last?.camera.centre ?? [0.5, 0.5],
       widths: () => null,
     };
+    if (held) stage.carry(held);
+    // The one in front has the stage's own port, once a picture of it has been drawn: it travels, and says its widths.
+    const unhook: (() => void)[] = [];
+    const seen = () => (p.last || !parts.includes(p) ? Promise.resolve() : new Promise<void>((res) => (p.drawn.push(res), stage.invalidate())));
+    const mine = <A extends unknown[], R>(f: (...a: A) => R, gone: R) => (...a: A): R => (parts.includes(p) ? f(...a) : gone);
+    const left = refused("the view has closed");
+    const own: ViewPort = {
+      ...stage.port,
+      pose: mine(stage.port.pose, null),
+      set: mine(stage.port.set, left),
+      aim: mine(stage.port.aim, Promise.resolve(left)),
+      settled: (level) => seen().then(() => (level === "rough" || !parts.includes(p) ? undefined : port.settled("proper").then(() => (level === "rest" && parts.includes(p) ? stage.port.settled(level) : undefined)))),
+      drawn: port.drawn,
+      onpose(cb) {
+        const off = stage.port.onpose(cb);
+        unhook.push(off);
+        return off;
+      },
+    };
     stage.invalidate();
     return {
       ...stage,
       get backend() {
         return stage.backend;
       },
-      port,
-      control: null,
+      port: held ? own : port,
+      get control() {
+        return held ? stage.control : null;
+      },
+      carry: () => undefined,
       invalidate,
-      moved,
+      moved: held ? () => (invalidate(), stage.moved()) : moved,
       project: (rel) => (p.last ? projectPoint(p.last.camera, p.last.css_w, p.last.css_h, rel) : null),
       pick: (x, y, reach_px) => (p.last ? pickItem(p.last.camera, p.last.css_w, p.last.css_h, p.last.scene.items, x, y, reach_px) : null),
       last: () => p.last,
-      // One quality for the picture, whatever each level would have asked for by itself.
-      setQuality: () => undefined,
+      // One recipe for the picture, whatever each level would have asked for by itself; the one in front says whether it is True.
+      setQuality: (q) => (held ? stage.setQuality(q ? o.quality : null) : undefined),
       setLayer: async () => null,
       dispose() {
         const i = parts.indexOf(p);
         if (i >= 0) parts.splice(i, 1);
         for (const res of [...p.waiting.splice(0), ...p.drawn.splice(0)]) res();
         p.posed.clear();
+        for (const off of unhook) off();
+        if (held) stage.carry(null, held);
         if (!disposed) stage.invalidate();
       },
     };
