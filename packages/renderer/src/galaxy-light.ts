@@ -773,7 +773,7 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
         heavy_cd = Math.max(heavy_cd, middleLight(total, h, KPC_M));
         const disc = companionDisc(own, h, band, false);
         const mix = companionMix(ch.light, children, band);
-        const [e, f, n] = discAxes(keyedSpin(own), companionTurn(light.at_s));
+        const [e, f, n] = discAxes(ch.spin ?? keyedSpin(own), companionTurn(light.at_s));
         const share = [1 - mix.young, mix.young, mix.glow];
         const hue = [mix.old_rgb(rgb), mix.young_rgb, mix.glow_rgb];
         for (let i = 0; i < disc.lum.length; i++) {
@@ -786,7 +786,7 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
         }
         continue;
       }
-      const [e, f, n] = dwarfAxes(own);
+      const [e, f, n] = dwarfAxes(own, ch.spin);
       for (const l of dwarfLights(own)) {
         const s = l.size * h;
         const at = (j: 0 | 1 | 2) => h * (l.at[0] * e[j] + l.at[1] * f[j] + l.at[2] * n[j]);
