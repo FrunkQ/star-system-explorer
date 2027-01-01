@@ -135,6 +135,54 @@ fn a_birch_planet_lives_by_its_lamps() {
     // This close round the Sun its heat comes up from below: nothing grows there.
     assert_eq!(g["people"], 0.0);
     assert!(share(&g, "bare hot ground") > 0.9);
+    // It is told that going out to where it is mild leaves nobody any weight.
+    let said = g["says"][0].as_str().unwrap().to_string();
+    assert!(
+        said.contains("too hot") && said.contains("almost nothing (0.0001"),
+        "{said}"
+    );
+    let far = |k: &mut crate::Kernel, au: f64| {
+        let f = json!({"type":"birch-planet","settings":{"radius_m":au * 1.495978707e11}});
+        tried(k, f).0["says"].to_string()
+    };
     let dark = lit(0.0);
     assert!(dark["belts"][0]["t_k"].as_f64() < g["belts"][0]["t_k"].as_f64());
+    let out = far(&mut k, 2.4);
+    assert!(out.contains("weigh almost nothing here"), "{out}");
+    // Out there the Sun's own light is less than the lamps give.
+    assert!(out.contains("more light than all the heat"), "{out}");
+    assert!(!said.contains("more light than all the heat") && said.contains("round a black hole"));
+    assert!(!far(&mut k, 0.03).contains("almost nothing here"));
+}
+
+/// Alex, 31 Dec 2026: round a black hole, or a star that has gone cold. The
+/// test is light for its mass: at 1 g, a sun giving 4.1e22 W warms the ground
+/// by 240 W/m2, what the Earth takes in.
+#[test]
+fn round_something_heavy_and_dark_a_birch_planet_is_mild_at_one_g() {
+    for (watts, t_k, lamps) in [(0.0, 0.0, 340.0), (4.1e22, 4000.0, 100.0)] {
+        let mut k = open_sol(&[]);
+        let sun = format!("{SOL}/star:sun");
+        for (field, value) in [
+            ("star.luminosity", watts),
+            ("star.effective_temperature", t_k),
+        ] {
+            let r = send(
+                &mut k,
+                json!({"op":"set_authored","edit":{"address":sun,"field":field,"value":value,"occurred_at_s":0}}),
+            );
+            assert_eq!(r["type"], "authored", "{r}");
+        }
+        let form = json!({"type":"birch-planet","settings":{"lamps_w_m2":lamps}});
+        let g = tried(&mut k, form).0;
+        near(&g["gravity_m_s2"], 9.80665, 0.2);
+        assert_eq!(
+            g["says"].as_array().map_or(0, Vec::len),
+            0,
+            "{watts}: {} {}",
+            g["says"],
+            g["belts"]
+        );
+        assert!(g["people"].as_f64().unwrap() > 1e12, "{}", g["people"]);
+    }
 }

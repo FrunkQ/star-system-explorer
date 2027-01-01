@@ -3,9 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { journeyAt, journeyPlan, type JourneyPlan } from "../src/journey.ts";
-import { ARRIVES_M, OVER_TO_WORLD, overToWorld, starAside, starSlides, worldAside, turnsAt, TURNS, aloneFrom, arrival, endingOn, homeInCube, journeyPose, journeyStep, journeySteps, nearbyAim, readyHold, webEye, widthLine, JOURNEY_STEP_MAX_S, SEAM_HOLD_S } from "../src/journey-play.ts";
+import { ARRIVES_M, OVER_TO_WORLD, overToWorld, starAside, starSlides, worldAside, turnsAt, TURNS, aloneFrom, arrival, endingOn, homeInCube, journeyPose, journeyStep, journeySteps, lateLight, webSinks, readyHold, webEye, widthLine, JOURNEY_STEP_MAX_S, SEAM_HOLD_S } from "../src/journey-play.ts";
 import { checkPose } from "../src/pose.ts";
-import { projectNearby } from "../src/galaxies-nearby.ts";
 import { constant } from "../src/sheet.ts";
 import type { Pose, Vec3 } from "../src/pose.ts";
 
@@ -65,22 +64,10 @@ test("at a seam the web cube and the galaxies nearby show the same width and the
   const { eye, dist_mpc } = webEye(outgoing!, target, fov);
   assert.ok(Math.abs(Math.hypot(eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]) - dist_mpc) < 1e-9);
   assert.ok(Math.abs(2 * dist_mpc * Math.tan(fov / 2) - outgoing!.width_m / MPC) < 1e-9);
-  // The galaxies nearby, flat: its drawing spans the same width, and its line of sight is the journey's.
-  const S = 560;
-  const { reach_mpc, turn } = nearbyAim(incoming!, S);
-  const a = projectNearby([0, 0, 0], "free", S, reach_mpc, 24, turn);
-  const half = incoming!.width_m / MPC / 2;
-  // A point half the picture's width along the page's across line sits on the drawing's edge.
-  const yaw = (turn.yaw_deg * Math.PI) / 180;
-  const across: Vec3 = [Math.cos(yaw) * half, -Math.sin(yaw) * half, 0];
-  const b = projectNearby(across, "free", S, reach_mpc, 24, turn);
-  assert.ok(Math.abs(a.x - S / 2) < 1e-9 && Math.abs(a.y - S / 2) < 1e-9, "the target at the middle");
-  assert.ok(Math.abs(b.x - S) < 1e-6, `edge at ${b.x}`);
-  // Depth in projectNearby grows toward the viewer: a point along the line of sight is nearest.
-  const d = incoming!.eye_dir;
-  const toward = projectNearby([d[0], d[1], d[2]], "free", S, reach_mpc, 24, turn);
-  assert.ok(Math.abs(toward.x - S / 2) < 1e-6 && Math.abs(toward.y - S / 2) < 1e-6, "the line of sight projects onto the middle");
-  assert.ok(toward.depth > 0.999, `depth ${toward.depth}`);
+  // The galaxies nearby are seen by the same eye, about home: the seam's two pictures lie on one another.
+  const near = webEye(incoming!, [0, 0, 0], fov);
+  assert.ok(Math.abs(near.dist_mpc / dist_mpc - 1) < 1e-12);
+  for (let q = 0; q < 3; q++) assert.ok(Math.abs(near.eye[q]! - (eye[q]! - target[q]!)) < 1e-9);
 });
 
 test("a journey's camera as a port pose: the picture's width at the target, looking at it, about the frame's centre", () => {
@@ -144,6 +131,21 @@ test("FL5: a coarse picture with fewer galaxies than the proper one (or one that
     assert.equal(readyHold(p, tIn + 1, [true, c], early).waiting, 1, JSON.stringify(c));
     assert.equal(levelShows(c, early, null, false), "hold");
   }
+});
+
+test("no picture waits for the kernel: the camera goes on into a level not read yet, and the one above is drawn there", () => {
+  const p = webToCluster();
+  const tIn = p.path[1]!.t_in;
+  assert.deepEqual(readyHold(p, tIn + 1, [true, undefined], { early: false, film: false, through: [true, true] }), { t: tIn + 1, waiting: null });
+  assert.equal(readyHold(p, tIn + 1, [true, undefined], { early: false, film: false, through: [true, false] }).waiting, 1);
+  assert.equal(readyHold(p, tIn + 1, [true, undefined], { early: false, film: true, through: [true, true] }).waiting, 1, "a film waits for each");
+  // Three levels, the lower two late: all their light is the first's, and none is lost as they come.
+  assert.deepEqual(lateLight([0, 0.25, 0.75], [1, 0, 0]), [1, 0, 0]);
+  for (const lit of [0.1, 0.5, 0.9]) {
+    const got = lateLight([0, 0.25, 0.75], [1, lit, lit * lit]);
+    assert.ok(Math.abs(got.reduce((a, b) => a + b, 0) - 1) < 1e-12 && got.every((x) => x >= 0));
+  }
+  assert.deepEqual(lateLight([0, 0.25, 0.75], [1, 1, 1]), [0, 0.25, 0.75]);
 });
 
 test("FL5: film never travels on, or shows, a coarse picture", () => {
@@ -334,4 +336,11 @@ test("a world is marked where it is: beside its star, and in the middle once the
   assert.ok(Math.abs(wide[0] - 0.01) < 1e-9 && Math.abs(wide[1]) < 1e-9, `${wide}`);
   for (const w of [5, 3, 2]) assert.ok(Math.abs(worldAside(cam, [far, 0, 0], w * far)[0] - starAside(cam, [far, 0, 0], w * far)[0] - 1 / w) < 1e-9, "as far from its star as it is");
   assert.deepEqual(worldAside(cam, [far, 0, 0], far), [0, 0]);
+});
+
+test("the web is still behind our galaxy when it comes to fill the picture, and only ever goes as the picture closes in", () => {
+  assert.equal(webSinks(1.5e23), 1);
+  assert.ok(webSinks(2e21) > 0.4 && webSinks(2e21) < 0.7, "behind our galaxy, and quieter than it");
+  assert.equal(webSinks(1e19), 0);
+  for (let lw = 24; lw > 18; lw -= 0.1) assert.ok(webSinks(10 ** (lw - 0.1)) <= webSinks(10 ** lw));
 });

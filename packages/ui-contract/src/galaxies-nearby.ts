@@ -236,13 +236,12 @@ function readEdge(v: unknown): GroupEdge | null {
 export const nearbyAt = (g: Pick<NearGalaxy, "dir" | "distance_mpc">): [number, number, number] => [g.dir[0] * g.distance_mpc, g.dir[1] * g.distance_mpc, g.dir[2] * g.distance_mpc];
 
 /**
- * How strongly a galaxy passed on a journey is drawn, 0 to 1 (GZB1). Among thousands the bright stand out: 0.1 for a
- * dwarf at V -12, whole at -21. And the catalogue ends at its reach while the galaxies do not, so the last 45% of the
- * way out they fade: its edge is not seen as a wall.
+ * How much of a galaxy's light is drawn on a journey, 0 to 1: the catalogue ends at its reach while the galaxies do not,
+ * so over the last 45% of the way out they fade, and its edge is not seen as a wall (GZB1).
  */
-export function passingLight(g: Pick<NearGalaxy, "abs_v" | "distance_mpc">, reach_mpc: number): number {
-  const out = Math.max(0, Math.min(1, (1 - g.distance_mpc / reach_mpc) / 0.45));
-  return (g.abs_v === null ? 0.3 : Math.max(0.1, Math.min(1, (-g.abs_v - 11) / 10))) * out * out * (3 - 2 * out);
+export function catalogueEdge(distance_mpc: number, reach_mpc: number): number {
+  const out = Math.max(0, Math.min(1, (1 - distance_mpc / reach_mpc) / 0.45));
+  return out * out * (3 - 2 * out);
 }
 
 /** The galaxies inside a reach, biggest in stars first. */
@@ -309,6 +308,10 @@ export function nearbyRadius(g: Pick<NearGalaxy, "half_light_kpc">, size: number
  * at our satellites' reach only 2, so our own disc does not cover the satellites' orbits.
  */
 export const readableFactor = (reach_mpc: number): number => (reach_mpc <= 0.5 ? 2 : reach_mpc <= 2 ? 8 : 30);
+
+/** The same for a picture any width across (True, under the wheel): their own size where the galaxy level takes over, and
+ * `readableFactor`'s for the neighbourhood by the width that shows it, evenly between (fudge UR4b-readable-by-width). */
+export const readableAt = (width_mpc: number): number => Math.max(1, Math.min(30, (width_mpc / 0.25) ** (Math.log(30) / Math.log(26 / 0.25))));
 
 /** A dark halo's r200 from its mass, scaled from home's own (r200 grows as the cube root of mass at one epoch). */
 export function haloR200(mass_msun: number, home: { r200_mpc: number; mass_msun: number }): number {
@@ -388,35 +391,6 @@ export function boundPairs(cells: readonly { haloes: readonly { address: string;
       if (!out.has(`${a}|${b}`)) out.set(`${a}|${b}`, { a, b, distance_mpc: n.distance_mpc, approach_gyr: n.approach_gyr });
     }
   return [...out.values()].sort((x, y) => x.distance_mpc - y.distance_mpc || (x.a < y.a ? -1 : 1));
-}
-
-/** How many of the biggest neighbours have their real history read in the background (design 7.3: "two or three"). */
-export const REAL_FACES = 3;
-
-/**
- * The neighbours whose real charts are read (design 7.3): the biggest in stars within the reach, not home's own
- * satellites (they are not catalogued haloes and have no chart of their own), biggest first.
- */
-export function biggestNeighbours(gs: readonly NearGalaxy[], reach_mpc: number, n = REAL_FACES): NearGalaxy[] {
-  return withinReach(gs, reach_mpc)
-    .filter((g) => !g.satellite)
-    .slice(0, n);
-}
-
-/** How many far galaxies are asked for their collisions' marks (GE7), the widest first. */
-export const AFTERMATHS = 24;
-
-/**
- * The galaxies worth asking (GE7): neighbours that can carry a mark (on a disc, or torn companions round any but a
- * dwarf), big enough on the page to show one (`radius` over `least`, page units), and not among those getting their
- * real faces.
- */
-export function markedNeighbours(gs: readonly NearGalaxy[], reach_mpc: number, radius: (g: NearGalaxy) => number, least = 2, n = AFTERMATHS): NearGalaxy[] {
-  const faces = new Set(biggestNeighbours(gs, reach_mpc).map((g) => g.address));
-  return withinReach(gs, reach_mpc)
-    .filter((g) => !g.satellite && !faces.has(g.address) && g.morphology !== "dwarf" && radius(g) > least)
-    .sort((a, b) => radius(b) - radius(a) || (a.address < b.address ? -1 : 1))
-    .slice(0, n);
 }
 
 /** "meet in about 4 Gyr", or "already meeting" when the kernel says now. */

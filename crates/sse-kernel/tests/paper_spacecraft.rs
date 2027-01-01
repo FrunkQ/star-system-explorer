@@ -244,3 +244,88 @@ fn longshot_reaches_alpha_centauri_in_about_a_century() {
     assert!(f.coast);
     assert!(years > study && years < 4.0 * study, "{years}");
 }
+
+/// The ships' 3D designs: the pack goes in over the base parts alone, every part weighs something, and each ship's drive
+/// is its study's. The weights are our parts', not the study's own, so they are held only to between seven tenths and
+/// a quarter over: a study also weighs its pumps, wiring and margins, which no part here shows.
+#[test]
+fn every_design_is_summed_and_near_its_study() {
+    let mut k = Kernel::new();
+    let p = pack();
+    let r = ask(
+        &mut k,
+        json!({"op": "load_stack", "packs": [
+            read("packs/base-reference/pack.json"),
+            read("packs/base-tech/pack.json"),
+            read("packs/base-parts/pack.json"),
+            p
+        ]}),
+    );
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    let r = ask(&mut k, json!({"op": "check_set", "pack": p}));
+    assert_eq!(r["check"]["problems"], json!([]), "{r}");
+    let mut wrong = vec![];
+    for (slug, wet_t, thrust_n) in STUDIES {
+        let id = format!("sse.paper-spacecraft.{slug}");
+        let r = ask(&mut k, json!({"op": "ship_sums", "design": id}));
+        assert_eq!(r["type"], "ship_sums_are", "{r}");
+        let t = &r["sums"]["totals"];
+        let f = |x: &str| t[x].as_f64().unwrap();
+        println!(
+            "{slug}: dry {} t, propellant {} t, thrust {} N; study {wet_t} t",
+            t["dry_t"], t["propellant_t"], t["thrust_n"]
+        );
+        if t["gaps"] != json!([]) {
+            wrong.push(format!("{slug}: {}", t["gaps"]));
+        }
+        let wet = f("dry_t") + f("propellant_t");
+        if !(0.7..1.25).contains(&(wet / wet_t)) {
+            wrong.push(format!("{slug}: {wet} t against {wet_t}"));
+        }
+        if (f("thrust_n") / thrust_n - 1.0).abs() > 0.001 {
+            wrong.push(format!("{slug}: {} N", f("thrust_n")));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// A solid core is loaded once and stays in its engine, so an engine that says it holds its uranium needs no store of
+/// it. The same engine saying nothing still asks for one.
+#[test]
+fn a_loaded_core_needs_no_store_and_an_unloaded_one_does() {
+    let gaps = |p: J| {
+        let mut k = Kernel::new();
+        ask(
+            &mut k,
+            json!({"op": "load_stack", "packs": [
+                read("packs/base-reference/pack.json"),
+                read("packs/base-tech/pack.json"),
+                read("packs/base-parts/pack.json"),
+                p
+            ]}),
+        );
+        let r = ask(
+            &mut k,
+            json!({"op": "ship_sums", "design": "sse.paper-spacecraft.mars-nuclear"}),
+        );
+        r["sums"]["totals"]["gaps"].as_array().unwrap().len()
+    };
+    let mut p = pack();
+    assert_eq!(gaps(p.clone()), 0);
+    let parts = p["provides"]["other"]["palette"]["parts"].as_array_mut();
+    for part in parts.unwrap() {
+        part.as_object_mut().unwrap().remove("holds");
+    }
+    assert!(gaps(p) > 0);
+}
+
+/// Each study's own departure mass (t) and push (N), as the pack's ship records carry them.
+const STUDIES: [(&str, f64, f64); 7] = [
+    ("discovery-ii", 1690.0, 27801.4),
+    ("mars-nuclear", 333.0, 333617.0),
+    ("orion-mars", 599.0, 1762260.0),
+    ("hope-fusion", 691.892, 5485.29),
+    ("hope-electric", 1072.336, 611.83),
+    ("fission-fragment-ship", 303.1, 44.48),
+    ("longshot", 396.414, 1838.0),
+];

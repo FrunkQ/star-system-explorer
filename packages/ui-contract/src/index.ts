@@ -226,7 +226,7 @@ export type { ShipAtWorldAsk, ShipAtWorldReport, ShipAtWorld, WorldCheck, Danger
 export { VOYAGE_SHIPS, IN_SYSTEM_SHIPS, MINIMISE_WORDS, systemShort, speedWords, agesWords, voyageFrame, orbitAxis, labelLanes } from "./voyage.ts";
 export type { Minimise, VoyageAsk, VoyageLeg, Voyage, VoyageSystem, OwnSystem, VoyagePlan, StarCell, StarCellSystem, MapFrame, SystemPlace, SystemVoyagePlan } from "./voyage.ts";
 export { leadingArmWords, LEADING_ARM_SEEN, NAMED_HALOES, discNames, MORPHOLOGY_WORDS, GROUP_WORDS, LAYER_WORDS, discEdge, discFrame, armPath, ringAt, ringShades, greenAt, cosmicAxis, logCurve, sci, timesSun, dex, epochTicks, foamCells, cubeShares, editWords, toggleRemoval, GALAXY_EDITS, cellHalo, projectHalo, haloRadius, overdensityWords, fallWords, fedWords, spinWords, HOME_CELL, placeholderGalaxyName, cellName } from "./galaxy.ts";
-export type { LeadingArmWords, GalaxySpin, GalaxyAsk, FarTorn, GalaxyChart, GalaxyRing, GalaxyState, Group, CosmicEpoch, PlaceLocal, PlaceGreen, SliceAsk, WebSlice, WebCube, WebStrands, GasTable, WebGalaxies, DiscFrame, RingLayer, CurveAxis, GalaxyEdit, GalaxyEventMark, GalaxyMark, GalaxyAftermath, GalaxyAssembly, HistoryCompare, HaloCellAsk, HaloCell, CellHalo, Projection, HomeGalaxy, GalaxyLight, GalaxyLightPart, GalaxyShell, GalaxyMotion, MotionStrand, GalaxyTails, TailDisc, TidalDwarf, GasGlow, LightPart } from "./galaxy.ts";
+export type { LeadingArmWords, GalaxySpin, GalaxyAsk, GalaxyChart, GalaxyRing, GalaxyState, Group, CosmicEpoch, PlaceLocal, PlaceGreen, SliceAsk, WebSlice, WebCube, WebStrands, GasTable, WebGalaxies, DiscFrame, RingLayer, CurveAxis, GalaxyEdit, GalaxyEventMark, GalaxyMark, GalaxyAssembly, HistoryCompare, HaloCellAsk, HaloCell, CellHalo, Projection, HomeGalaxy, GalaxyLight, GalaxyLightPart, GalaxyShell, GalaxyMotion, MotionStrand, GalaxyTails, TailDisc, TidalDwarf, GasGlow, LightPart } from "./galaxy.ts";
 export { LIKE_THE_MILKY_WAY, homeFits, findHomes, cellsAround } from "./home-finder.ts";
 export type { HomeWish, HomeFit } from "./home-finder.ts";
 export { SENSORS, camera, project, discPx, pointPx, towards, magWords, angleWords, unprojectCamera, windowFroms, moonOffset } from "./window.ts";
@@ -336,7 +336,7 @@ export type { SheetBody, SheetRead, SheetRow, TableRead } from "./sheet-entry.ts
 export { COULD_BE, couldBeNow, recipeFor } from "./could-be.ts";
 export type { CouldBe, RecipeStep } from "./could-be.ts";
 export { skyToGalaxy, turnBy, turnThen } from "./sky-axes.ts";
-export { FREE_START, NEARBY_REACHES, REAL_FACES, STREAM_ARC_GYR, biggestNeighbours, markedNeighbours, turnOf, boundPairs, firstInfall, meetWords, pathAt, satelliteStateWords, streamArc, colourOutside, galaxyColour, galaxyDistanceWords, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, passingLight, projectNearby, readNearby, readableFactor, withinReach, type GroupEdge } from "./galaxies-nearby.ts";
+export { FREE_START, NEARBY_REACHES, STREAM_ARC_GYR, turnOf, boundPairs, firstInfall, meetWords, pathAt, satelliteStateWords, streamArc, colourOutside, galaxyColour, galaxyDistanceWords, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, catalogueEdge, projectNearby, readNearby, readableAt, readableFactor, withinReach, type GroupEdge } from "./galaxies-nearby.ts";
 export type { BoundPair, NearGalaxy, NearbyRead, NearbyReach, NearbySeen, NearbyTurn, SatellitePath } from "./galaxies-nearby.ts";
 export { atlasPacks, classNamesIn, sweepAsk, sweepMarks } from "./sweep.ts";
 export { MAKEUP_FIELD, MAKEUP_PARTS, makeupEdits, makeupKinds, makeupOf, PART_WORDS, retradeMakeup } from "./makeup.ts";
@@ -379,6 +379,7 @@ export { editedAt } from "./edit.ts";
 export type { BuiltForm, BuiltGround, StarAfar, FormAsk, FormHere, FormKind, FormPart, WarmedTo, FormDock, FormReach, FormRuns } from "./built-forms.ts";
 export { ofFilm, sayLook, SEEN_FROM_AFAR } from "./built-forms.ts";
 export type { HangLineAsk, HangMoment, HangRun, HeldThere, HullShape, LetDown, LineHangs } from "./hang-line.ts";
+export { towAt, towThickEnough, type LineTows, type TowLineAsk, type TowMoment } from "./tow-line.ts";
 export type { StationFrame, StationStrengthMark, StationSums, StationSumsAsk } from "./station-sums.ts";
 // FR1: the fact table (each stored name's SI unit, shape and stability), for words and units on screen.
 export { factRow, FACTS, FACT_FAMILIES } from "../../contracts/src/generated/facts.ts";

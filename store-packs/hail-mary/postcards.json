@@ -1375,6 +1375,20 @@
       1
      ],
      "frame": "still"
+    },
+    "route": {
+     "ship": "u:kestrel/sys:sol/body:earth/ship:1",
+     "from_s": 848969675,
+     "to_s": 1263595595
+    },
+    "travel": {
+     "schema": "sse.approach/1",
+     "stops": "each",
+     "hud": "at_stops",
+     "words": "captions",
+     "pace": "stately",
+     "style": "true",
+     "along": true
     }
    },
    "world": {
@@ -5289,6 +5303,20 @@
       1
      ],
      "frame": "still"
+    },
+    "route": {
+     "ship": "u:kestrel/sys:tau-ceti/ship:2",
+     "from_s": 1266538050,
+     "to_s": 1266543810
+    },
+    "travel": {
+     "schema": "sse.approach/1",
+     "stops": "each",
+     "hud": "at_stops",
+     "words": "captions",
+     "pace": "stately",
+     "style": "true",
+     "along": true
     }
    },
    "world": {
@@ -11106,8 +11134,17 @@
     },
     "route": {
      "ship": "u:kestrel/sys:tau-ceti/ship:2",
-     "from_s": 1280698055,
-     "to_s": 1280703444
+     "from_s": 1280703195,
+     "to_s": 1280703855
+    },
+    "travel": {
+     "schema": "sse.approach/1",
+     "stops": "each",
+     "hud": "at_stops",
+     "words": "captions",
+     "pace": "stately",
+     "style": "true",
+     "along": true
     }
    },
    "world": {
@@ -12185,6 +12222,20 @@
       1
      ],
      "frame": "still"
+    },
+    "route": {
+     "ship": "u:kestrel/sys:tau-ceti/body:adrian/ship:1",
+     "from_s": 1328627595,
+     "to_s": 1328628296
+    },
+    "travel": {
+     "schema": "sse.approach/1",
+     "stops": "each",
+     "hud": "at_stops",
+     "words": "captions",
+     "pace": "stately",
+     "style": "true",
+     "along": true
     }
    },
    "world": {
@@ -13784,6 +13835,20 @@
       1
      ],
      "frame": "still"
+    },
+    "route": {
+     "ship": "u:kestrel/sys:tau-ceti/body:adrian/ship:1",
+     "from_s": 1328628935,
+     "to_s": 1747148295
+    },
+    "travel": {
+     "schema": "sse.approach/1",
+     "stops": "each",
+     "hud": "at_stops",
+     "words": "captions",
+     "pace": "stately",
+     "style": "true",
+     "along": true
     }
    },
    "world": {

@@ -536,6 +536,13 @@ def generic_parts():
                 "figures": {"volume_m3": fig(round(3.141592653589793 * 2.0 * 2.0 * 8.0, 6), "m3", "geometry", "derived", why="length times radius squared")},
                 "points": [{"id": "mouth", "place": "bay", "size_m": 4.0, "lines": ["power"], "at": [8.0, 0, 0], "facing": [1, 0, 0]}] + axial(4.0, ["power", "propellant"], 8.0),
                 "shape": {"hint": "lathe", "length_m": 8.0, "radius_m": 2.0}, "scale": vol()})
+    # The same with four flat sides: a garage or a shed standing on its end, a square hold lying along a ship. A vehicle can
+    # stand on its floor: in the middle, or half out of the side it is driven in by.
+    out.append({"id": "bay-square", "name": "bay, four flat sides", "kind": "bay", "alone": True,
+                "figures": {"volume_m3": fig(round(4.0 * 4.0 * 4.0, 6), "m3", "geometry", "derived", why="its floor times its height")},
+                "points": [{"id": "mouth", "place": "bay", "size_m": 4.0, "lines": ["power"], "at": [4.0, 0, 0], "facing": [1, 0, 0]}] + axial(4.0, ["power", "propellant"], 4.0)
+                          + [{"id": "floor", "place": "port", "size_m": 0.8, "lines": ["power"], "at": [0.1, 0, 0], "facing": [1, 0, 0]}, {"id": "sill", "place": "port", "size_m": 0.8, "lines": ["power"], "at": [0.1, -1.9, 0], "facing": [1, 0, 0]}],
+                "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 2.0, "sides": 4}, "scale": vol()})
     out.append({"id": "dish", "name": "dish antenna", "kind": "dish", "alone": False,
                 "figures": {"aperture_m": fig(2.0, "m", "geometry", "derived", why="its diameter"), "area_m2": fig(round(PI * 1.0 ** 2, 6), "m2", "geometry", "derived", why="the disc of its aperture")},
                 "points": [{"id": "base", "place": "hull", "size_m": 0.8, "lines": ["power"], "at": [0, 0, 0], "facing": [-1, 0, 0]}],
@@ -1382,6 +1389,21 @@ LANDER_DESIGNS = [
                 {"id": "entry", "name": "Entry and climb", "poses": {f"foot-{k}-{s}": "up" for k in ("aft", "fore") for s in ("right", "left")}, "to": [{"state": "landed", "s": 12}]}]},
 ]
 
+
+# The drop ship again with an air probe let down on a line (HL1; Alex, 31 Dec 2026: "general reuasble systems - even better
+# if a few can be used in examples"): what lets the line down is only a state, so any craft's part can be let down the same.
+def _sounder():
+    k = next(d for d in LANDER_DESIGNS if d["id"] == "kittiwake")
+    up = {f"foot-{a}-{s}": "up" for a in ("aft", "fore") for s in ("right", "left")}
+    return {"id": "shearwater", "name": "Shearwater air sounder", "about": "The drop ship with an air probe under its hold. It hangs over a world on its engines and drags the probe through the air below on five kilometres of line",
+            "look": {**k["look"], "number": {**k["look"]["number"], "digits": "12"}}, "crew": k["crew"], "fuels": k["fuels"],
+            "parts": [*k["parts"], {"key": "probe", "part": "hull-section", "on": "hold", "place": "hull", "clock_deg": 180, "along": 0.5, "length_m": 1.6, "radius_m": 0.45, "ends": [0.4, 0.4], "paint": "#C9A02C"}],
+            "states": [{"id": "whole", "name": "Probe stowed", "poses": up, "to": [{"state": "sounding", "s": 1800}]},
+                       {"id": "sounding", "name": "Probe let down on its line", "poses": up, "mounts": {"probe": {"let_out_m": 5000}}, "to": [{"state": "whole", "s": 1800}]}]}
+
+
+SHIP_DESIGNS = [_sounder()]
+
 # Several designs put down together, each some way from the spot chosen (metres east and north of it): the first stands
 # on the spot itself, so a landing aimed there comes down on it.
 GROUPS = [
@@ -1403,10 +1425,67 @@ def ground_designs():
 
 
 def lander_designs():
-    return [{"format": "sse.design/1", "id": d["id"], "name": d["name"], "class": "ship", "about": d["about"], "lander": d["lander"],
+    return [{"format": "sse.design/1", "id": d["id"], "name": d["name"], "class": "ship", "about": d["about"], **({"lander": d["lander"]} if "lander" in d else {}),
              "made": {"build": {"format": "sse.build/1", "name": d["name"], "crew": d["crew"], **({"fuels": d["fuels"]} if "fuels" in d else {}), "parts": d["parts"]}},
              **({"look": d["look"]} if "look" in d else {}), **({"states": d["states"]} if "states" in d else {})}
-            for d in LANDER_DESIGNS]
+            for d in LANDER_DESIGNS + SHIP_DESIGNS]
+
+
+# Doors craft go through (packages/renderer/src/doors.ts): a ship's hangar, a cargo bay and a garage, each with its two states.
+# The doors' sizes are the hangar's own; how long they take is authored (fudge register, DK1-door-time).
+def door_states(*keys):
+    return [{"id": "doors-open", "name": "Doors open", "poses": {k: "open" for k in keys}, "to": [{"state": "doors-shut", "s": 60}]},
+            {"id": "doors-shut", "name": "Doors shut", "poses": {k: "shut" for k in keys}, "to": [{"state": "doors-open", "s": 60}]}]
+
+
+SKIFF = [{"key": "cab", "part": "crew-capsule", "length_m": 2.6, "radius_m": 1.4, "paint": "#D9D4C6"},
+         {"key": "tank", "part": "tank-2m", "on": "cab", "place": "behind", "length_m": 3.2, "radius_m": 1.3, "paint": "#B98A2E"},
+         {"key": "engine", "part": "engine-rl10a-3", "on": "tank", "place": "behind"}]
+
+
+def aboard(parts, by, **root):
+    """A whole craft's parts carried by another build: its own keys behind its name, and its first part held where told."""
+    return [{**q, "key": f"{by}-{q['key']}", **({"on": f"{by}-{q['on']}"} if "on" in q else root), **({"sym": f"{by}-{q['sym']}"} if "sym" in q else {})} for q in parts]
+
+
+def door_examples(vehicle_designs):
+    buggy = next(d for d in vehicle_designs if d["id"] == "hare")["made"]["build"]["parts"]
+    of = lambda i, name, about, keys, crew, parts, year=None, fuels=None: {
+        "id": i, "name": name, **({"year": year} if year else {}), "about": about,
+        "build": {"format": "sse.build/1", "name": name, **({"fuels": fuels} if fuels else {}), "crew": crew, "parts": parts}, "states": door_states(*keys)}
+    stern = lambda on: [
+        {"key": "spine", "part": "truss", "on": on, "place": "behind", "length_m": 12},
+        *_sym(2, "rad", "radiator-panel", "spine", 90, along=0.45, length_m=9),
+        {"key": "shield", "part": "shadow-shield", "on": "spine", "place": "behind", "radius_m": 3.9},
+        {"key": "tank1", "part": "tank-10m", "on": "shield", "place": "behind", "length_m": 18, "radius_m": 4.4, "paint": "#C9CBC8"},
+        {"key": "engine", "part": "tech-nuclear-thermal", "on": "tank1", "place": "behind"}]
+    out = [
+        of("gannet", "Gannet hangar ship", "A long hangar under two doors that open to the sky, with a small skiff inside. Other craft can dock there too, if they fit", ["hangar"], 8, [
+            {"key": "hab", "part": "habitat-4m", "length_m": 9, "radius_m": 3.4, "paint": "#C9CBC8"},
+            {"key": "port", "part": "docking-port", "on": "hab", "place": "front"},
+            {"key": "hangar", "part": "bay", "on": "hab", "place": "behind", "length_m": 26, "radius_m": 5.4, "paint": "#8E979B", "door": {"side": "top", "long_m": 22, "across_m": 8, "opens": "leaves"}},
+            *aboard(SKIFF, "skiff", on="hangar", place="bay"), *stern("hangar")], 2080, ["hydrogen"]),
+        of("eider", "Eider freighter", "A cargo bay with doors that slide apart along the hull, and three pods in a row inside", ["hold"], 4, [
+            {"key": "hab", "part": "habitat-4m", "length_m": 7, "radius_m": 2.8, "paint": "#D8D2C0"},
+            {"key": "port", "part": "docking-port", "on": "hab", "place": "front"},
+            {"key": "hold", "part": "hull-section-flat", "on": "hab", "place": "behind", "length_m": 32, "radius_m": 4.2, "paint": "#5F7A6B", "door": {"side": "top", "long_m": 15, "across_m": 5.4, "opens": "slide"}},
+            {"key": "pod2", "part": "pod-4m", "on": "hold", "place": "bay", "paint": "#C8402A"},
+            {"key": "pod1", "part": "pod-4m", "on": "pod2", "place": "front", "paint": "#2B5FA8"},
+            {"key": "pod3", "part": "pod-4m", "on": "pod2", "place": "behind", "paint": "#ECEFF4"}, *stern("hold")], 2080, ["hydrogen"]),
+        of("garage", "Rover garage", "A garage on a slab, with a ramp for a door and a buggy half inside", ["garage"], 0, [
+            {"key": "slab", "part": "slab", "radius_m": 9, "length_m": 0.3},
+            {"key": "garage", "part": "bay-square", "on": "slab", "place": "front", "length_m": 4, "radius_m": 3.4, "paint": "#B9B4A6", "door": {"side": "port-side", "long_m": 3.2, "across_m": 4.6, "opens": "ramp", "floor": "stern"}},
+            *aboard(buggy, "buggy", on="garage", place="port", point="sill", across=True, sink_m=0.85, flip=True)])]
+    # A door cannot shut on what stands in it, so the garage is shut with the buggy out.
+    out[2]["states"][1].update(name="Buggy out, doors shut", mounts={"buggy-chassis": "released"})
+    return out
+
+
+def door_designs(vehicle_designs):
+    """The same to put on a world or round one, and the skiff by itself to dock."""
+    own = [{"format": "sse.design/1", "id": e["id"], "name": e["name"], "class": "site" if e["id"] == "garage" else "ship", "about": e["about"], "made": {"build": e["build"]}, "states": e["states"]} for e in door_examples(vehicle_designs)]
+    return own + [{"format": "sse.design/1", "id": "dunnock", "name": "Dunnock skiff", "class": "ship", "about": "A cabin for two on a tank and one engine: small enough to dock inside a Gannet",
+                   "made": {"build": {"format": "sse.build/1", "name": "Dunnock skiff", "fuels": ["hydrogen-oxygen"], "crew": 2, "parts": SKIFF}}}]
 
 
 EXAMPLES = [
@@ -1601,7 +1680,9 @@ def build():
         if (fold := fold_of(p)) is not None:
             p["motion"] = fold
     refuse_names(parts)
+    doors = door_examples(vehicle_designs)
     check_examples(parts)
+    check_examples(parts, doors)
     check_examples(parts, [{"id": d["id"], "build": d["made"]["build"]} for d in ground_designs() + lander_designs() + vehicle_designs])
     known = {d["id"] for d in ground_designs() + lander_designs()}
     for g in GROUPS:
@@ -1629,8 +1710,8 @@ def build():
                 "palette": {"eras": ERAS, "port_sizes": PORTS, "parts": parts, "mass_by_kind": MASS_BY_KIND, "structure": STRUCTURE, "broker": BROKER, "fittings": FITTINGS, "room_styles": ROOM_STYLES, "weapon_target": WEAPON_TARGET, "wheels": WHEELS, "legs": LEGS, "jets": JETS, "credits": [SOURCES[GCAT], SOURCES[NSSDCA]]},
                 "sensors": {"about": "Sensor kinds (SN1): one sse-sense instrument each; a part names its kind. A setting's pack adds its own (suites of several instruments, a range band) to the same list.", "kinds": kinds},
                 "sources": SOURCES,
-                "examples": EXAMPLES,
-                "designs": ground_designs() + lander_designs() + vehicle_designs,
+                "examples": EXAMPLES + doors,
+                "designs": ground_designs() + lander_designs() + door_designs(vehicle_designs) + vehicle_designs,
                 "base_vehicles": working_vehicles.parked(VEHICLES),
                 "groups": GROUPS,
             }

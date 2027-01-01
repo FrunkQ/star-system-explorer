@@ -4,7 +4,7 @@ import { approachFrom, approachQuery, checkApproach, splitApproach } from "../sr
 import { addCard, cardsFrom, routeFrom, travelFrom, withTravel, TRAVEL_MOST_BYTES } from "../src/bookmark.ts";
 import { journeyPlan } from "../src/journey.ts";
 import { roomCam, roomRungsFor } from "../src/journey-play.ts";
-import { arriveByOf, arriveWords, cardEnd, cardRung, dialsOf, isTravelogue, playTravel, readyLights, readyWords, screenJourney, travelFor, travelKey, travelLine, waitingTravel, withDial, zoomFroms } from "../src/travelogue.ts";
+import { arriveByOf, arriveWords, canLand, cardEnd, fliesLanding, cardRung, dialsOf, isTravelogue, playTravel, readyLights, readyWords, screenJourney, travelFor, travelKey, travelLine, waitingTravel, withDial, withLanding, zoomFroms } from "../src/travelogue.ts";
 import { GM_PEER, PlayerReplica, memoryRoom } from "../src/p2p.ts";
 import type { Board } from "../src/board.ts";
 
@@ -90,6 +90,33 @@ test("the card's back says how it arrives in words", () => {
   assert.equal(travelLine(b), "Zoom in from the system: 2 levels, stopping at each, stately");
   assert.equal(arriveWords({ by: "card", card: "b2" }, () => "Kestrel's Tarn"), "From the postcard Kestrel's Tarn");
   assert.equal(arriveWords({ by: "route" }), "Along the route");
+});
+
+// A card of the Land screen as "Take a postcard" keeps it: the site, the hour and the craft.
+const site = () => cardsFrom([{ schema: "sse.bookmark/2", id: "b2", name: "The drop", scope: "u:sol", at_yr: 5, instrument: "sse.workspace.gm.surface", scale: "world", view: { style: "true" }, selected: "u:sol/earth", site: { lat_deg: 10, lon_deg: 20, time: "dawn", lander: "turnstone" } }])[0]!;
+
+test("a card of a landing site can fly its landing, and keeps that in the save file", () => {
+  const list = withTravel(addCard([], site()), "b2", travelFor({ by: "landing" }, undefined));
+  const b = cardsFrom(JSON.parse(JSON.stringify(list)))[0]!;
+  assert.equal(isTravelogue(b), true);
+  assert.equal(fliesLanding(b), true);
+  assert.deepEqual(arriveByOf(b), { by: "landing" });
+  assert.equal(travelLine(b), "Fly the landing");
+  assert.equal(b.site?.lander, "turnstone");
+  // An eye over the ground is no landing, and neither is a globe, whatever the travel part says.
+  assert.equal(canLand({ ...b, site: { ...b.site!, arrive: { height_m: 40 } } }), false);
+  assert.equal(fliesLanding({ ...card(), travel: b.travel! }), false);
+});
+
+test("a zoom to a site can end with the landing, and says so", () => {
+  const zoom = travelFor({ by: "zoom", from: "system" }, undefined)!;
+  assert.equal(fliesLanding({ ...site(), travel: zoom }), false);
+  const both = withLanding(zoom, true);
+  assert.equal(fliesLanding({ ...site(), travel: both }), true);
+  assert.match(travelLine({ ...site(), travel: both }), /^Zoom in from the system.*, then down in the lander$/);
+  // Another start keeps it; unticked, only the zoom is left.
+  assert.equal(travelFor({ by: "zoom", from: "galaxy" }, both)!.ends, "landing");
+  assert.deepEqual(withLanding(both, false), zoom);
 });
 
 test("the journey ends on the card's own camera width", () => {
