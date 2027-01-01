@@ -39,6 +39,7 @@ Only the owner thread edits this file. One row per package: update it in the sam
 | NEXT, in order: W7c part 2d (a cell's temperature from its distance to the coast: land cells read the land column, coasts lean to the sea; cover and wear), then W8 part 3 (with S17a), W10 to W12 (`design/SSE4-weather-review.md`), MF8 (air loss by channel; shielding is an effect, never a switch) | next; owner "Build shared climate and weather" | design/SSE4-weather-review.md |
 | WX0 weather on the card: press a place, a storm or a site for Now, Sea, Outside, Coming and Through the year | built 25 Dec 2026 (thread "Build the weather panel and Hail Mary cards") | packages/WX0.md |
 | AD1 living layers in the air (`weather_blooms`), haze that takes light on the Chart, organic haze by the methane ratio, opening a pack's own systems; HM1 the Hail Mary fan pack | built 25 Dec 2026 (same thread), pack not published | packages/HM1.md |
+| W-season a world's weather keeps its real season: its years count from the orbit's own northern spring, not from the start of the universe; no climate key moves | built 1 Jan 2027 (thread "Build giant planets' great storms") | packages/W-season.md |
 
 ## Sea drawing contract (agreed 24 Nov with "Build surface time-lapse", the drawing side)
 
