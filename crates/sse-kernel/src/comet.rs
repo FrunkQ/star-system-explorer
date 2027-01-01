@@ -64,7 +64,12 @@ pub(crate) fn star_row(h: &Host, s: &Settings) -> Row {
     .collect()
 }
 
-fn places(facts: &Facts, system: &Address, times: &[i64], seed: &Seed) -> BTreeMap<String, Vec<[f64; 3]>> {
+fn places(
+    facts: &Facts,
+    system: &Address,
+    times: &[i64],
+    seed: &Seed,
+) -> BTreeMap<String, Vec<[f64; 3]>> {
     orbits::orbits_at(facts, system, times, Some(seed))
         .into_iter()
         .filter(|p| p.placed)
@@ -128,11 +133,16 @@ pub(crate) fn read(
         })
         .max_by(|a, b| a.3.total_cmp(&b.3))
         .map(|(a, l, m, _)| (a.clone(), l, m))
-        .ok_or_else(|| err("bad_request", format!("{system} has no star with its light on record")))?;
+        .ok_or_else(|| {
+            err(
+                "bad_request",
+                format!("{system} has no star with its light on record"),
+            )
+        })?;
     let host = Host {
         luminosity_lsun: lum / s.comet.l_sun_w,
         mass_msun: star_kg / s.comet.m_sun_kg,
-        age_myr: 0.0,
+        ..Host::default()
     };
 
     // Ice at the surface: where the record says how much of it gives off gas,
@@ -148,18 +158,25 @@ pub(crate) fn read(
     let ices: Vec<f64> = (s.comet.volatiles.iter())
         .map(|v| num(row, &format!("makeup.ices.{}", v.id)).unwrap_or(0.0))
         .collect();
+    let kept = given.is_some_and(|x| x > 0.0) || (given.is_none() && cold());
     let n = Nucleus {
         thing: body.to_string(),
-        radius_m,
-        mass_kg,
-        albedo: num(row, "body.albedo_geometric")
-            .or_else(|| num(row, "body.albedo"))
-            .unwrap_or(s.comet.grain_albedo),
-        ice: if given.is_some_and(|x| x > 0.0) || (given.is_none() && cold()) {
-            ice
-        } else {
-            0.0
-        },
+        facts: [
+            ("body.radius", radius_m),
+            ("body.mass", mass_kg),
+            (
+                "body.albedo_geometric",
+                num(row, "body.albedo_geometric")
+                    .or_else(|| num(row, "body.albedo"))
+                    .unwrap_or(s.comet.grain_albedo),
+            ),
+            (
+                "body.active_fraction",
+                given.unwrap_or(s.comet.active_fraction),
+            ),
+            ("makeup.ice", if kept { ice } else { 0.0 }),
+        ]
+        .into(),
         // Ice nobody has sorted is water.
         shares: if ices.iter().any(|x| *x > 0.0) {
             sse_small::shares_of(&ices)
@@ -168,7 +185,6 @@ pub(crate) fn read(
                 .map(|v| if v.id == "h2o" { 1.0 } else { 0.0 })
                 .collect()
         },
-        active_fraction: given.unwrap_or(s.comet.active_fraction),
     };
 
     let w = Waking::new(&n, &host, &s.comet);
@@ -195,8 +211,13 @@ pub(crate) fn read(
     out["star"] = star.to_string().into();
     out["r_m"] = serde_json::json!(past[0].r);
     out["v_m_s"] = serde_json::json!(past[0].v);
-    if sse_core::body::host_of(body, Some(row)).is_some_and(|h| h == star || !facts.contains_key(&h)) {
-        if let (Some(a), Some(e)) = (num(row, "orbit.semi_major_axis"), num(row, "orbit.eccentricity")) {
+    if sse_core::body::host_of(body, Some(row))
+        .is_some_and(|h| h == star || !facts.contains_key(&h))
+    {
+        if let (Some(a), Some(e)) = (
+            num(row, "orbit.semi_major_axis"),
+            num(row, "orbit.eccentricity"),
+        ) {
             if let Some(l) = cl::round_once(&w, a / s.comet.au_m, e) {
                 out["each_time_round"] = serde_json::to_value(l).expect("plain");
             }

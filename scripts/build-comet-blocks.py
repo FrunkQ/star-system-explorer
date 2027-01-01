@@ -74,7 +74,7 @@ atom("sunlight_taken", [L, D, ALB, PH, FACING], [("absorbed", "a", "comet.sunlig
      "a = (1 − A q) s L / 4πd²", "Starlight the ice takes up", "a = (1 - clamp(A * q, 0, 1)) * s * L / (4 * pi * d * d)",
      "A comet is as dark as coal, so it keeps nearly all the sunlight that falls on it. That heat is what wakes it.",
      "The inverse-square law, less what the surface reflects (Bond albedo = geometric albedo times the phase integral).",
-     lambda L, d, A, q, s: ((1 - A * q) * s * L / (4 * math.pi * d * d),), [(LSUN, AU, .04, .3, 1.0), (LSUN, 5 * AU, .04, .3, .25)])
+     lambda L, d, A, q, s: ((1 - A * q) * s * L / (4 * math.pi * d * d),), [(3.8e26, 1.5e11, .04, .3, 1.0), (3.8e26, 5 * 1.5e11, .04, .3, .25)])
 
 T = ("temperature", "T", "comet.ice_temperature", "K", "how warm the ice is")
 atom("ice_to_gas", [("vapour_pressure", "P", "material.vapour_pressure", "Pa", "pressure of its vapour at that temperature"), ("molar_mass", "M", "material.molar_mass", "kg mol-1", "mass of a mole of it"), T],
@@ -82,7 +82,7 @@ atom("ice_to_gas", [("vapour_pressure", "P", "material.vapour_pressure", "Pa", "
      "z = P √(M / 2πRT)", "How fast ice turns to gas in empty space", "z = P * sqrt(M / (2 * pi * Rg * T))",
      "In space ice never melts. It goes straight to gas, and a few degrees warmer makes it go many times faster.",
      "The Hertz-Knudsen rate into a vacuum, every molecule that leaves staying gone. Gas that falls back from the coma (up to a quarter near the star) is left out.",
-     lambda P, M, T: (P * math.sqrt(M / (2 * math.pi * R * T)),), [(0.1, .018015, 200.0), (1e-3, .04401, 90.0)], ("Rg",))
+     lambda P, M, T: (P * math.sqrt(M / (2 * math.pi * R * T)),), [(0.1, .02, 200.0), (1e-3, .045, 90.0)], ("Rg",))
 
 atom("heat_balance", [T, ("flux", "z", "comet.gas_flux", "kg m-2 s-1", "ice turning to gas each second from each square metre"), ("latent_heat", "l", "comet.latent_heat", "J kg-1", "heat it takes to turn a kilogram of the ice to gas"), ("emissivity", "e", "comet.emissivity", "1", "how well the surface glows with heat")],
      [("given_out", "H", "comet.sunlight", "W m-2", "heat leaving each square metre"), ("ice_share", "x", "comet.ice_share", "1", "share of that heat the ice takes as it turns to gas")], [CA79],
@@ -95,7 +95,7 @@ atom("wake_distance", [("absorbed", "a", "comet.sunlight", "W m-2", "starlight e
      [("wakes_at", "w", "orbit.semi_major_axis", "m", "distance inside which the ice is awake")], [CA79],
      "d = √((1 − A q) s L / 4πa)", "How near the star an ice wakes", "w = sqrt((1 - clamp(A * q, 0, 1)) * s * L / (4 * pi * a))",
      "Water ice wakes inside about three times the Earth's distance from the Sun. Frozen carbon monoxide wakes far beyond Neptune. Near a brighter star both wake further out.",
-     "The light-taken law turned round.", lambda a, L, A, q, s: (math.sqrt((1 - A * q) * s * L / (4 * math.pi * a)),), [(200.0, LSUN, .04, .3, 1.0)])
+     "The light-taken law turned round.", lambda a, L, A, q, s: (math.sqrt((1 - A * q) * s * L / (4 * math.pi * a)),), [(200.0, 3.8e26, .04, .3, 1.0)])
 
 atom("sets_off", [("wakes_at", "w", "orbit.semi_major_axis", "m", "distance inside which the ice is awake"), D, V, ("escape_speed", "e", "body.escape_velocity", "m s-1", "speed it takes to leave the body for good")],
      [("awake", "k", "comet.over_wake", "1", "how far inside its waking distance the ice is: awake above 1"), ("gets_away", "x", "comet.gas_over_escape", "1", "gas speed over the speed it takes to leave: away above 1")], [WH51],
@@ -117,7 +117,7 @@ atom("gas_reach", [V, ("lifetime", "t", "comet.gas_lifetime", "s", "how long its
      "r = v t (d/au)² / (L/L☉)", "How big the cloud of gas grows", "u = t * (d / au) ^ 2 * Ls / L\nr = v * u",
      "The cloud round a comet can be larger than the Sun, all from a lump of ice the size of a city.",
      "Haser's scale length: outflow speed times lifetime against starlight, which goes as the light falling on it. The star's ultraviolet is taken to follow its whole light.",
-     lambda v, t, d, L: (t * (d / AU) ** 2 * LSUN / L, v * t * (d / AU) ** 2 * LSUN / L), [(800.0, 83000.0, AU, LSUN), (1000.0, 83000.0, .6 * AU, LSUN)], ("au", "Ls"))
+     lambda v, t, d, L: (t * (d / AU) ** 2 * LSUN / L, v * t * (d / AU) ** 2 * LSUN / L), [(800.0, 83000.0, 1.5e11, 3.8e26), (1000.0, 83000.0, .6 * 1.5e11, 3.8e26)], ("au", "Ls"))
 
 atom("dust_carried", [GAS, ("ice", "i", "comet.ice_in_body", "1", "share of the body that is ice, by mass")],
      [("dust_rate", "N", "comet.dust_rate", "kg s-1", "dust let go each second")], [WH51],
@@ -162,7 +162,7 @@ atom("grain_pull", [M[:2] + ("star.mass", "kg", "mass of the star"), ("light_pus
      "k = G M (1 − β)", "The star's pull on a grain its light pushes", "k = G * M * (1 - b)",
      "The finest dust feels sunlight push harder than gravity pulls, so it is blown away for good. That is why a dust tail fans out and curves.",
      "Both go as one over the distance squared, so a grain falls as if the star weighed less. Where β passes one it is driven off.",
-     lambda M, b: (G * M * (1 - b),), [(1.98841e30, .5), (1.98841e30, 2.0)], ("G",))
+     lambda M, b: (G * M * (1 - b),), [(2e30, .5), (2e30, 2.0)], ("G",))
 
 atom("still_shining", [("made", "q", "comet.molecule_rate", "s-1", "molecules given off each second"), ("age", "t", "comet.age", "s", "how long ago they left"), ("made_after", "a", "comet.gas_lifetime", "s", "how long until they become the kind that shines (0: they start so)"), ("lasts", "b", "comet.gas_lifetime", "s", "how long that kind lasts")],
      [("shining", "n", "comet.molecule_rate", "s-1", "shining molecules left from each second of that time")], [HA57],
@@ -176,7 +176,7 @@ atom("gas_shine", [("molecules", "n", "comet.molecules", "1", "how many molecule
      "P = n g (au/d)² L/L☉", "How brightly the gas glows", "P = n * g * (au / d) ^ 2 * L / Ls",
      "The gas takes in sunlight and gives it back as its own colours: green from pairs of carbon atoms, blue from broken carbon monoxide.",
      "Resonance fluorescence, which goes as the starlight falling on each molecule.",
-     lambda n, g, d, L: (n * g * (AU / d) ** 2 * L / LSUN,), [(1e32, 4.5e-20, AU, LSUN)], ("au", "Ls"))
+     lambda n, g, d, L: (n * g * (AU / d) ** 2 * L / LSUN,), [(1e32, 4.5e-20, 1.5e11, 3.8e26)], ("au", "Ls"))
 
 WD = ("wind_density", "w", "wind.density", "kg m-3", "density of the star's wind there")
 WS = ("wind_speed", "u", "wind.speed", "m s-1", "speed of the star's wind")

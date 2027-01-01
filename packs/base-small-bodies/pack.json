@@ -109,7 +109,7 @@
      "onset_insolation_share": 1.0,
      "mantle_factor": 0.1,
      "tail_age_days": 60.0,
-     "grain_density_kg_m3": 800.0,
+     "grain_porosity": 0.64,
      "smallest_grain_m": 3e-7,
      "grain_albedo": 0.04,
      "grain_push": 1.0,

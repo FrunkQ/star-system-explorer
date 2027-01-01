@@ -78,33 +78,42 @@ pub struct Activity {
 pub struct Nucleus {
     /// Its address, for the note of what ran.
     pub thing: String,
-    pub radius_m: f64,
-    pub mass_kg: f64,
-    /// Geometric albedo.
-    pub albedo: f64,
-    /// Ice over the whole body, by mass; 0 where none is left at the surface.
-    pub ice: f64,
+    /// Its facts, SI: `body.radius`, `body.mass`, `body.albedo_geometric`,
+    /// `body.active_fraction` (the share of the surface that gives off gas)
+    /// and `makeup.ice` (over the whole body; 0 where none is left at the surface).
+    pub facts: std::collections::BTreeMap<&'static str, f64>,
     /// Each of the settings' volatiles' share of that ice, by mass.
     pub shares: Vec<f64>,
-    /// Share of the surface that gives off gas.
-    pub active_fraction: f64,
 }
 
 impl Nucleus {
     pub fn of(member: &Member, shares: &[f64], s: &Settings) -> Nucleus {
+        let ice = if keeps_surface_ice(member, s) {
+            member.makeup.ice
+        } else {
+            0.0
+        };
         Nucleus {
             thing: member.address.clone(),
-            radius_m: member.diameter_km * 500.0,
-            mass_kg: member.mass_kg,
-            albedo: member.albedo,
-            ice: if keeps_surface_ice(member, s) {
-                member.makeup.ice
-            } else {
-                0.0
-            },
+            facts: [
+                ("body.radius", member.diameter_km * 500.0),
+                ("body.mass", member.mass_kg),
+                ("body.albedo_geometric", member.albedo),
+                ("body.active_fraction", s.comet.active_fraction),
+                ("makeup.ice", ice),
+            ]
+            .into(),
             shares: shares.to_vec(),
-            active_fraction: s.comet.active_fraction,
         }
+    }
+    /// One of its facts; 0 where it has none.
+    pub fn is(&self, fact: &str) -> f64 {
+        self.facts.get(fact).copied().unwrap_or(0.0)
+    }
+    /// Its whole surface, m².
+    pub fn surface_m2(&self) -> f64 {
+        let r = self.is("body.radius");
+        4.0 * std::f64::consts::PI * r * r
     }
 }
 
@@ -207,10 +216,10 @@ pub fn onset_au(
     s: &CometSettings,
     facing: f64,
 ) -> f64 {
-    onset(&Laws::take(), v, albedo, host, s, facing)
+    wakes_au(&Laws::take(), v, albedo, host, s, facing)
 }
 
-fn onset(
+fn wakes_au(
     l: &Laws,
     v: &VolatileSettings,
     albedo: f64,
@@ -258,11 +267,18 @@ pub struct Waking<'a> {
 impl<'a> Waking<'a> {
     pub fn new(n: &'a Nucleus, host: &'a Host, s: &'a CometSettings) -> Waking<'a> {
         let laws = Laws::take();
-        let icy = |i: usize| n.ice > 0.0 && n.shares.get(i).is_some_and(|x| *x > 0.0);
+        let icy = |i: usize| n.is("makeup.ice") > 0.0 && n.shares.get(i).is_some_and(|x| *x > 0.0);
         let onsets = (s.volatiles.iter().enumerate())
             .map(|(i, v)| {
                 if icy(i) {
-                    onset(&laws, v, n.albedo, host, s, s.onset_insolation_share)
+                    wakes_au(
+                        &laws,
+                        v,
+                        n.is("body.albedo_geometric"),
+                        host,
+                        s,
+                        s.onset_insolation_share,
+                    )
                 } else {
                     0.0
                 }
@@ -291,15 +307,21 @@ impl<'a> Waking<'a> {
             r_au,
             ..Activity::default()
         };
-        if n.ice <= 0.0 {
+        if n.is("makeup.ice") <= 0.0 {
             return out;
         }
         let (r_m, lum) = (r_au * s.au_m, self.light_w());
         let absorbed = told(
             &l.sunlight,
-            &[lum, r_m, n.albedo, s.phase_integral, s.insolation_share],
+            &[
+                lum,
+                r_m,
+                n.is("body.albedo_geometric"),
+                s.phase_integral,
+                s.insolation_share,
+            ],
         );
-        let area = 4.0 * std::f64::consts::PI * n.radius_m * n.radius_m * n.active_fraction;
+        let area = n.surface_m2() * n.is("body.active_fraction");
         // The first ice (water) is the matrix: the others are trapped in it
         // and leave with it once it sublimates; on their own they sublimate
         // from under a dust mantle (fudge SB-comet-mantle).
@@ -353,7 +375,7 @@ impl<'a> Waking<'a> {
         let (n, s, l) = (self.n, self.s, &self.laws);
         let (r_m, lum) = (out.r_au * s.au_m, self.light_w());
         let speed = told(&l.gas_speed, &[lead.temperature_k, v.molar_kg_mol]);
-        let escape = told(&l.escape, &[n.mass_kg, n.radius_m]);
+        let escape = told(&l.escape, &[n.is("body.mass"), n.is("body.radius")]);
         // Each ice's molecules last as its own lifetime says; the share of
         // them that lose an electron does not change with distance.
         let mut ions = (0.0, 0.0);
@@ -369,14 +391,14 @@ impl<'a> Waking<'a> {
             [
                 ("luminosity", lum),
                 ("distance", r_m),
-                ("mass", n.mass_kg),
+                ("mass", n.is("body.mass")),
                 ("gas_rate", out.gas_kg_s),
                 ("ice_temperature", lead.temperature_k),
                 ("molar_mass", v.molar_kg_mol),
                 ("gas_lifetime", v.lifetime_s_at_1au),
                 ("ionised", ions.1 / gas),
                 ("ion_rate", ions.0),
-                ("ice", n.ice),
+                ("ice", n.is("makeup.ice")),
                 ("grain_density", s.grain_density_kg_m3),
             ]
             .map(|(k, x)| (k.to_string(), x)),

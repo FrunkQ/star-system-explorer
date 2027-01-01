@@ -132,12 +132,15 @@ fn a_warm_member_with_ice_in_its_bulk_has_no_activity() {
 fn halley() -> Nucleus {
     Nucleus {
         thing: "u:c/sys:1/body:h".into(),
-        radius_m: 5_500.0,
-        mass_kg: 2.2e14,
-        albedo: 0.04,
-        ice: 0.25,
+        facts: [
+            ("body.radius", 5_500.0),
+            ("body.mass", 2.2e14),
+            ("body.albedo_geometric", 0.04),
+            ("body.active_fraction", 0.33),
+            ("makeup.ice", 0.25),
+        ]
+        .into(),
         shares: shares_of(&[18.0, 1.5, 3.1]),
-        active_fraction: 0.33,
     }
 }
 
@@ -204,18 +207,30 @@ fn a_dust_tail_lies_away_from_the_star_and_lags_behind() {
     // The finest grains it let go on the way in flew straight out from the Sun as it stood then, and it has gone half
     // round since: the tail is what has gone less than half an astronomical unit.
     let gone = |p: &[f64; 3]| m::sqrt(p[0] * p[0] + p[1] * p[1]);
-    let far: Vec<_> = l.puffs.iter().filter(|p| p.of == "dust" && (1e10..7.5e10).contains(&gone(&p.at_m))).collect();
+    let far: Vec<_> = l
+        .puffs
+        .iter()
+        .filter(|p| p.of == "dust" && (1e10..7.5e10).contains(&gone(&p.at_m)))
+        .collect();
     assert!(!far.is_empty());
     for p in &far {
         assert!(dot(&p.at_m, out) > 0.0, "{p:?}");
     }
     // The tail of ions lies within a few degrees of straight away, the oldest dust well behind it.
-    let ion = l.puffs.iter().filter(|p| p.of == "co+").next_back().unwrap();
+    let ion = l
+        .puffs
+        .iter()
+        .filter(|p| p.of == "co+")
+        .next_back()
+        .unwrap();
     let slant = |p: &[f64; 3]| {
         let d = m::sqrt(p[0] * p[0] + p[1] * p[1]);
         m::acos(dot(p, out) / d).to_degrees()
     };
-    let old = far.iter().max_by(|a, b| slant(&a.at_m).total_cmp(&slant(&b.at_m))).unwrap();
+    let old = far
+        .iter()
+        .max_by(|a, b| slant(&a.at_m).total_cmp(&slant(&b.at_m)))
+        .unwrap();
     println!("ion {} dust {}", slant(&ion.at_m), slant(&old.at_m));
     assert!((1.0..10.0).contains(&slant(&ion.at_m)));
     assert!(slant(&old.at_m) > slant(&ion.at_m));
@@ -231,14 +246,31 @@ fn a_dust_tail_lies_away_from_the_star_and_lags_behind() {
         .map(|p| {
             let sigma2 = (p.spread_m2[0] + p.spread_m2[1] + p.spread_m2[2]) / 3.0;
             let d2 = p.at_m.iter().map(|x| x * x).sum::<f64>();
-            if d2 > rho * rho { 0.0 } else { p.light * (1.0 - m::exp(-rho * rho / (2.0 * sigma2))) }
+            if d2 > rho * rho {
+                0.0
+            } else {
+                p.light * (1.0 - m::exp(-rho * rho / (2.0 * sigma2)))
+            }
         })
         .sum();
     // A is four times the geometric albedo: Af-rho = 4 (light x pi)/(pi rho^2) rho.
     let afrho_cm = 4.0 * inside / rho * 100.0;
-    let green: f64 = l.puffs.iter().filter(|p| p.of == "c2").map(|p| p.light).sum();
-    let dust: f64 = l.puffs.iter().filter(|p| p.of == "dust").map(|p| p.light).sum();
-    println!("afrho {afrho_cm:e} cm, green {green:e} W, dust {dust:e} cd/lx, gas {:?}", l.activity.gas_kg_s);
+    let green: f64 = l
+        .puffs
+        .iter()
+        .filter(|p| p.of == "c2")
+        .map(|p| p.light)
+        .sum();
+    let dust: f64 = l
+        .puffs
+        .iter()
+        .filter(|p| p.of == "dust")
+        .map(|p| p.light)
+        .sum();
+    println!(
+        "afrho {afrho_cm:e} cm, green {green:e} W, dust {dust:e} cd/lx, gas {:?}",
+        l.activity.gas_kg_s
+    );
     assert!((3e3..1e5).contains(&afrho_cm), "{afrho_cm:e}");
 }
 
@@ -247,10 +279,14 @@ fn a_heavy_icy_world_keeps_its_gas() {
     // Europa moved to the Earth's place: its ice boils, but the gas cannot leave.
     let (s, sun) = (Settings::default(), sun());
     let n = Nucleus {
-        radius_m: 1.56e6,
-        mass_kg: 4.8e22,
-        albedo: 0.6,
-        active_fraction: 1.0,
+        facts: [
+            ("body.radius", 1.56e6),
+            ("body.mass", 4.8e22),
+            ("body.albedo_geometric", 0.6),
+            ("body.active_fraction", 1.0),
+            ("makeup.ice", 0.25),
+        ]
+        .into(),
         ..halley()
     };
     let a = Waking::new(&n, &sun, &s.comet).at(1.0);

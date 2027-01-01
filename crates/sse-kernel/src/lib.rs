@@ -64,6 +64,9 @@ mod class_sample_tests;
 mod clock;
 #[cfg(test)]
 mod code_blocks_tests;
+mod comet;
+#[cfg(test)]
+mod comet_tests;
 #[cfg(test)]
 mod companion_worlds_tests;
 mod composition;
@@ -287,9 +290,6 @@ mod sky_seat_tests;
 mod slot;
 #[cfg(test)]
 mod slot_tests;
-mod comet;
-#[cfg(test)]
-mod comet_tests;
 mod small;
 #[cfg(test)]
 mod small_tests;

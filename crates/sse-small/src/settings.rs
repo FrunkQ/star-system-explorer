@@ -172,6 +172,10 @@ pub struct CometSettings {
     pub mantle_factor: f64,
     /// How long ago the oldest dust in the tail left, days: older dust is too thinly spread to see.
     pub tail_age_days: f64,
+    /// How much of a grain is holes: a comet's are fluffy.
+    pub grain_porosity: f64,
+    /// Its density, from the sheet's `interplanetary-dust` and its holes.
+    #[serde(default)]
     pub grain_density_kg_m3: f64,
     /// Radius of the smallest grain let go, m.
     pub smallest_grain_m: f64,
@@ -345,13 +349,15 @@ impl Settings {
                 .and_then(|v| v.as_f64())
                 .ok_or_else(|| format!("the sheet has no density for {id}"))?;
         }
+        let dust = sheet
+            .row("mixtures", "interplanetary-dust")
+            .and_then(|r| r.get("density"))
+            .and_then(|d| d.get("v"))
+            .and_then(|v| v.as_f64())
+            .ok_or("the sheet has no density for interplanetary-dust")?;
+        out.comet.grain_density_kg_m3 = dust * (1.0 - out.comet.grain_porosity);
         if let Some(d) = out.dust.as_mut() {
-            d.grain_density_kg_m3 = sheet
-                .row("mixtures", "interplanetary-dust")
-                .and_then(|r| r.get("density"))
-                .and_then(|d| d.get("v"))
-                .and_then(|v| v.as_f64())
-                .ok_or("the sheet has no density for interplanetary-dust")?;
+            d.grain_density_kg_m3 = dust;
         }
         let held = |id: &str, key: &str| {
             sheet

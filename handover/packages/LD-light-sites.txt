@@ -5,6 +5,5 @@ sphere crates/sse-kernel/src/galaxies.rs 1
 sphere crates/sse-survey/src/lib.rs 1
 ratio crates/sse-formation/src/early.rs 1
 ratio crates/sse-nav/src/courses.rs 1
-ratio crates/sse-small/src/comet.rs 1
 ratio crates/sse-surface/src/climate.rs 1
 ratio crates/sse-time/src/epoch.rs 3

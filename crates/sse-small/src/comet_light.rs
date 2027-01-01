@@ -155,7 +155,10 @@ fn dust(w: &Waking, past: &[State], ages: &[f64], did: &[Activity], out: &mut Ve
     if largest <= s.smallest_grain_m {
         return;
     }
-    let (push, pull) = (held("sse.dust.radiation_beta"), held("sse.comet.grain_pull"));
+    let (push, pull) = (
+        held("sse.dust.radiation_beta"),
+        held("sse.comet.grain_pull"),
+    );
     let (flung, face, shine) = (
         held("sse.comet.grain_speed"),
         held("sse.comet.dust_face"),
@@ -173,7 +176,13 @@ fn dust(w: &Waking, past: &[State], ages: &[f64], did: &[Activity], out: &mut Ve
         .map(|i| {
             let b = told(
                 &push,
-                &[w.light_w(), star_kg, edge(i), s.grain_density_kg_m3, s.grain_push],
+                &[
+                    w.light_w(),
+                    star_kg,
+                    edge(i),
+                    s.grain_density_kg_m3,
+                    s.grain_push,
+                ],
             );
             let k = told(&pull, &[star_kg, b]);
             let free = told(&pull, &[star_kg, 0.0]);
@@ -197,7 +206,12 @@ fn dust(w: &Waking, past: &[State], ages: &[f64], did: &[Activity], out: &mut Ve
             if lo >= top {
                 continue;
             }
-            let p = [places[i][j], places[i + 1][j], places[i][j + 1], places[i + 1][j + 1]];
+            let p = [
+                places[i][j],
+                places[i + 1][j],
+                places[i][j + 1],
+                places[i + 1][j + 1],
+            ];
             let at = [0, 1, 2].map(|c| 0.25 * (p[0][c] + p[1][c] + p[2][c] + p[3][c]));
             let older = add(add(p[2], p[3], 1.0), add(p[0], p[1], 1.0), -1.0).map(|x| 0.5 * x);
             let finer = add(add(p[0], p[2], 1.0), add(p[1], p[3], 1.0), -1.0).map(|x| 0.5 * x);
@@ -206,15 +220,24 @@ fn dust(w: &Waking, past: &[State], ages: &[f64], did: &[Activity], out: &mut Ve
                 &[
                     when.gas_kg_s,
                     when.gas_speed_m_s,
-                    w.n.mass_kg,
-                    w.n.radius_m,
+                    w.n.is("body.mass"),
+                    w.n.is("body.radius"),
                     s.grain_density_kg_m3,
                     m::sqrt(edge(i) * edge(i + 1)),
                 ],
             );
             let area = rate
                 * dt
-                * told(&face, &[lo, hi.min(top), s.smallest_grain_m, top, s.grain_density_kg_m3]);
+                * told(
+                    &face,
+                    &[
+                        lo,
+                        hi.min(top),
+                        s.smallest_grain_m,
+                        top,
+                        s.grain_density_kg_m3,
+                    ],
+                );
             // Starlight where the grain is, over starlight at the body.
             let lit = here / size(add(past[0].r, at, 1.0)).max(1.0);
             out.push(Puff {
@@ -231,7 +254,12 @@ fn dust(w: &Waking, past: &[State], ages: &[f64], did: &[Activity], out: &mut Ve
 // plumbing: adds up a table.
 fn bands(glow: &[[f64; 2]]) -> (f64, Vec<[f64; 2]>) {
     let all: f64 = glow.iter().map(|b| b[1]).sum();
-    (all, glow.iter().map(|b| [b[0], b[1] / all.max(1e-300)]).collect())
+    (
+        all,
+        glow.iter()
+            .map(|b| [b[0], b[1] / all.max(1e-300)])
+            .collect(),
+    )
 }
 
 /// Seconds at 1 AU as seconds here, by the block that says how long gas lasts.
@@ -321,10 +349,13 @@ pub fn round_once(w: &Waking, a_au: f64, e: f64) -> Option<Loss> {
     if !(a_au > 0.0 && (0.0..1.0).contains(&e)) {
         return None;
     }
-    let period = sse_physics::run("sse.orbit.period", &[a_au * s.au_m, w.host.mass_msun * s.m_sun_kg])
-        .ok()?
-        .first()
-        .copied()?;
+    let period = sse_physics::run(
+        "sse.orbit.period",
+        &[a_au * s.au_m, w.host.mass_msun * s.m_sun_kg],
+    )
+    .ok()?
+    .first()
+    .copied()?;
     let (mut gas_kg, mut dust_kg) = (0.0, 0.0);
     let p = a_au * (1.0 - e * e);
     for i in 0..ROUND / 2 {
@@ -338,8 +369,8 @@ pub fn round_once(w: &Waking, a_au: f64, e: f64) -> Option<Loss> {
             dust_kg += did.dust_kg_s * year * period;
         }
     }
-    let area = 4.0 * m::PI * n.radius_m * n.radius_m;
-    let dense = n.mass_kg / (area * n.radius_m / 3.0);
+    let area = n.surface_m2();
+    let dense = n.is("body.mass") / (area * n.is("body.radius") / 3.0);
     Some(Loss {
         gas_kg,
         dust_kg,
