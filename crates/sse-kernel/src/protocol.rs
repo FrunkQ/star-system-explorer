@@ -4844,6 +4844,53 @@ pub enum Request {
         meet_m: Option<f64>,
         run_s: f64,
     },
+    /// DV1: a dive from a craft's parking orbit to a level in a world's air, a stop there, and the climb back:
+    /// whether it can, in words, with the fuel and time each way, how its hull stands the pressure and the
+    /// warmth, and what it gains by filling up. Any craft, any world with air. Too deep is told, never refused.
+    #[op(
+        heavy,
+        reads,
+        answers = "dive_planned",
+        edge = "the world's own conditions, one way down and up to three climbs (a second native)"
+    )]
+    PlanDive {
+        /// The world: its address, or a weather fixture's name.
+        world: String,
+        #[serde(default)]
+        #[ts(optional)]
+        lat: Option<f64>,
+        /// How deep: the pressure of the level.
+        bar: f64,
+        /// The craft, as `plan_descent`'s `lander` gives one.
+        #[ts(type = "{ design: string } | { build: unknown, year?: number } | unknown")]
+        craft: serde_json::Value,
+        /// What it has aboard in its parking orbit, t (default full).
+        #[serde(default)]
+        #[ts(optional)]
+        aboard_t: Option<f64>,
+        /// It hangs on a station there, its engines at rest; else they hold it up.
+        #[serde(default)]
+        #[ts(optional)]
+        docked: Option<bool>,
+        /// The most propellant it can take on there, t (default none).
+        #[serde(default)]
+        #[ts(optional)]
+        takes_t: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        stays_s: Option<f64>,
+        /// The parking orbit, in the world's radii from its middle (default the planner's).
+        #[serde(default)]
+        #[ts(optional)]
+        parking_radii: Option<f64>,
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+        /// Tell where its hull really gives way too: for the GM alone. Without it only its makers' rating is told.
+        #[serde(default)]
+        #[ts(optional)]
+        true_limit: Option<bool>,
+    },
     /// HL1: a ship held low over a world on her engines, leaning the way she
     /// flies, with a line let down into its air: the speed her lean goes
     /// with, how the line lies and how hard it pulls, what stirs the air
@@ -9106,6 +9153,10 @@ pub enum Response {
         sums: serde_json::Value,
     },
     /// `hang_line`: `{ship, line, end, air, run?}`.
+    DivePlanned {
+        #[ts(type = "unknown")]
+        dive: serde_json::Value,
+    },
     LineHangs {
         #[ts(type = "unknown")]
         hang: serde_json::Value,

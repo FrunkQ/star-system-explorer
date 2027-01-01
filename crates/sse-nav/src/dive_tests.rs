@@ -160,6 +160,7 @@ fn fly(p: &Place, c: &Craft, bar: f64, arrives_kg: f64, stop: Stop) -> Dive {
             spin_m_s: spin,
             sutton_graves_k: p.k,
             air: &air,
+            level_k: 300.0,
             level_m: p.air.height(bar),
             parking_m: 1.1 * p.r,
         },
@@ -169,6 +170,7 @@ fn fly(p: &Place, c: &Craft, bar: f64, arrives_kg: f64, stop: Stop) -> Dive {
             full_kg: FULL,
             lander: &|kg| c.lander(kg),
             rocket: &|kg| Ok(c.rocket(kg)),
+            strain: Some(bar / 2.0),
             squeeze: Some(Squeeze {
                 rated_pa: 2.0e5,
                 breaks_pa: 2.8e5,
@@ -270,5 +272,5 @@ fn a_pressed_hull_is_a_warning_and_never_a_no() {
     assert_eq!(said(&shallow), "ok");
     assert_eq!(said(&deep), "danger");
     assert!(deep.gets_down, "{}", deep.words);
-    assert!(deep.pressed.share.unwrap() > 2.0);
+    assert!(deep.pressed.strain.unwrap() > 2.0);
 }

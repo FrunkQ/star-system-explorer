@@ -8,9 +8,11 @@
 //! A hull pressed harder than it is built for is a warning and never a no
 //! (Alex, 1 Jan 2027): losing a ship is the GM's to decide.
 
-use crate::ascent::{ascend, AirAt, Ascent, AscentPack, Rocket, Site};
+use crate::ascent::{ascend, AirAt, Ascent, AscentPack, Engines, Rocket, Site, Stage};
 use crate::breakup::Squeeze;
-use crate::descent::{hazards, level, plan_down, Descent, DescentPack, EntryState, Hazard, Lander};
+use crate::descent::{hazards, level, plan_down, DescentPack, EntryState, Hazard, Lander};
+use crate::figures::Stands;
+use crate::landing::Craft;
 use crate::{courses::hohmann_dv, sums, G0};
 use serde::Serialize;
 use sse_core::math as m;
@@ -24,6 +26,8 @@ pub struct Deep<'a> {
     /// How fast the air there turns with the world along the way in, m/s.
     pub spin_m_s: f64,
     pub sutton_graves_k: f64,
+    /// How warm the air at the level is, K.
+    pub level_k: f64,
     /// The air at a height, m.
     pub air: &'a dyn Fn(f64) -> AirAt,
     /// Height of the level, m: below zero is deeper.
@@ -44,6 +48,8 @@ pub struct Diver<'a> {
     pub rocket: &'a dyn Fn(f64) -> Result<Rocket, String>,
     /// What its hull bears standing in its own weight; none: nobody knows.
     pub squeeze: Option<Squeeze>,
+    /// How near its rating its worst joint is at the level, 1 at the rating.
+    pub strain: Option<f64>,
 }
 
 /// What it does when it gets there.
@@ -71,8 +77,12 @@ pub struct Pressed {
     pub outside_pa: f64,
     pub rated_pa: Option<f64>,
     pub breaks_pa: Option<f64>,
-    /// Outside pressure over what its makers say: past 1 it is past its rating.
-    pub share: Option<f64>,
+    /// How near what its makers say its worst joint is: past 1 it is past its
+    /// rating. What the creak is made from.
+    pub strain: Option<f64>,
+    /// The air there, K, and how near its skin's limit that air alone brings it.
+    pub outside_k: f64,
+    pub heat: f64,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize)]
@@ -100,6 +110,8 @@ pub struct Dive {
 /// Push over weight a climb is also tried at, when a full ship would be too
 /// heavy to leave well (fudge register DV1-climb-loads).
 const LIGHTER: [f64; 2] = [1.5, 1.2];
+/// How steep the ways in it tries are, in shares of the usual one.
+const SLANTS: [f64; 3] = [1.0, 0.6, 0.35];
 /// A climb starting with less push than this over its weight isn't flown.
 const LEAST_PUSH: f64 = 1.02;
 /// Heights the top of the air is looked for in, m.
@@ -153,7 +165,6 @@ fn tonnes(kg: f64) -> String {
 pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: Stop) -> Dive {
     let here = (w.air)(w.level_m);
     let rated = v.squeeze.as_ref().map(|q| q.rated_pa);
-    let share = rated.map(|r| here.pressure_pa / r.max(1.0));
     let mut out = Dive {
         can: false,
         gets_down: false,
@@ -163,7 +174,9 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
             outside_pa: here.pressure_pa,
             rated_pa: rated,
             breaks_pa: v.squeeze.as_ref().map(|q| q.breaks_pa),
-            share,
+            strain: v.strain,
+            outside_k: w.level_k,
+            heat: 0.0,
         },
         down: None,
         hold_kg_s: 0.0,
@@ -173,7 +186,7 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
         back_with_kg: 0.0,
         gain_kg: 0.0,
     };
-    if let (Some(r), Some(s)) = (rated, share) {
+    if let (Some(r), Some(s)) = (rated, v.strain) {
         out.hazards.push(Hazard {
             kind: "pressure".into(),
             level: level(s, 1.0).into(),
@@ -198,6 +211,13 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
         );
     };
     let dry_kg = first.mass_kg - e.propellant_kg;
+    out.pressed.heat = warms(w.level_k) / (first.heat_limit_w_cm2 * 1.0e4);
+    out.hazards.push(Hazard {
+        kind: "warmth".into(),
+        level: level(out.pressed.heat, 1.0).into(),
+        source: "hull".into(),
+        why: format!("the air there is at {:.0} K", w.level_k),
+    });
     let exhaust = e.isp_s.max(e.vacuum_isp_s.unwrap_or(0.0)) * G0;
     let push_n = e.thrust_n;
     let g0 = w.gm / (w.radius_m * w.radius_m);
@@ -246,12 +266,27 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
         surface_wind_m_s: 0.0,
     };
     let lander = (v.lander)(aboard);
-    let entry = EntryState {
-        altitude_m: top,
-        speed_m_s: m::sqrt(w.gm / r_top) + fall - w.spin_m_s,
-        flight_path_deg: pack.entry_fpa_deg,
-    };
-    let Descent { outcome: d, .. } = plan_down(&pack.run, &world_down, &lander, &entry);
+    // A crew comes in as steep as suits the world and the ship: the way with the fewest dangers, and of
+    // those the one that leaves most in the tanks.
+    let (mut d, mut told) = (None, (usize::MAX, f64::NAN));
+    for k in SLANTS {
+        let entry = EntryState {
+            altitude_m: top,
+            speed_m_s: m::sqrt(w.gm / r_top) + fall - w.spin_m_s,
+            flight_path_deg: k * pack.entry_fpa_deg,
+        };
+        let o = plan_down(&pack.run, &world_down, &lander, &entry).outcome;
+        let bad = hazards(&lander, &o)
+            .iter()
+            .filter(|h| h.level == "danger")
+            .count()
+            + 10 * usize::from(o.result != "landed");
+        let used = o.propellant_used_kg;
+        if d.is_none() || bad < told.0 || (bad == told.0 && used < told.1) {
+            (d, told) = (Some(o), (bad, used));
+        }
+    }
+    let d = d.expect("one way in is always flown");
     out.hazards.extend(hazards(&lander, &d));
     out.at_level_kg = (aboard - d.propellant_used_kg).max(0.0);
     out.down = Some(Way {
@@ -389,6 +424,98 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
         )
     };
     out
+}
+
+/// The heat a skin gives off when it is as warm as this, W/m²: what the air round it must
+/// bring it to hold it there.
+// plumbing: the radiator block turned round: one watt over the area that sheds it
+fn warms(k: f64) -> f64 {
+    1.0 / sums::radiator_area(1.0, k, 1.0, 1.0)
+}
+
+/// A craft as it is flown on a dive: nothing is left behind or let go, it meets a level and
+/// not a runway, and with no engines on its belly it stands on its tail.
+// plumbing: some of its own figures put aside
+pub fn whole(c: &Craft) -> Craft {
+    let mut c = c.clone();
+    let f = &mut c.figures;
+    (f.home, f.wings, f.wheels, f.let_go_m) = (None, None, None, None);
+    f.drops_kg = 0.0;
+    if f.down.n == 0 && matches!(f.stands, Stands::BellyFeet | Stands::Wheels) {
+        f.stands = Stands::Nothing;
+    }
+    c
+}
+
+/// A craft as a climb flies it with this much propellant: one stage, on whichever of its
+/// engines push hardest the same way.
+// plumbing: its own figures put in the places the climb reads
+pub fn climbs(c: &Craft, propellant_kg: f64) -> Result<Rocket, String> {
+    let f = &c.figures;
+    let on = if f.down.thrust_n > f.astern.thrust_n {
+        f.down
+    } else {
+        f.astern
+    };
+    if on.thrust_n <= 0.0 {
+        return Err(format!("{} has no engine to climb on", f.name));
+    }
+    Ok(Rocket {
+        name: f.name.clone(),
+        stages: vec![Stage {
+            name: f.name.clone(),
+            dry_kg: f.dry_kg,
+            propellant_kg,
+            engines: vec![Engines {
+                count: 1,
+                thrust_n: Some(on.sea_thrust_n),
+                isp_s: Some(on.sea_exhaust_m_s / G0),
+                vacuum_thrust_n: Some(on.thrust_n),
+                vacuum_isp_s: Some(on.exhaust_m_s / G0),
+                ..Default::default()
+            }],
+            length_m: f.length_m,
+            width_m: f.width_m,
+            ..Default::default()
+        }],
+        length_m: f.length_m,
+        width_m: f.width_m,
+        g_limit: Some(c.ship.g_limit),
+        ..Default::default()
+    })
+}
+
+/// The same for a craft known only by its landing figures.
+// plumbing: its own figures put in the places the climb reads, and a round face's width
+pub fn climbs_as(l: &Lander) -> Result<Rocket, String> {
+    let e = l
+        .engine
+        .as_ref()
+        .ok_or_else(|| format!("{} has no engine to climb on", l.name))?;
+    let width_m = 2.0 * m::sqrt(l.area_m2 / m::PI);
+    Ok(Rocket {
+        name: l.name.clone(),
+        stages: vec![Stage {
+            name: l.name.clone(),
+            dry_kg: l.mass_kg - e.propellant_kg,
+            propellant_kg: e.propellant_kg,
+            engines: vec![Engines {
+                count: 1,
+                thrust_n: Some(e.thrust_n),
+                isp_s: Some(e.isp_s),
+                vacuum_thrust_n: e.vacuum_thrust_n,
+                vacuum_isp_s: e.vacuum_isp_s,
+                ..Default::default()
+            }],
+            length_m: 2.0 * width_m,
+            width_m,
+            ..Default::default()
+        }],
+        length_m: 2.0 * width_m,
+        width_m,
+        g_limit: Some(l.g_limit),
+        ..Default::default()
+    })
 }
 
 /// Half way round the ellipse between two heights, s; nothing where they are one.
