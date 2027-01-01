@@ -296,7 +296,7 @@ atom("thrown_out", [PM, SM, PA, ("size", "s", "orbit.semi_major_axis", "m", "siz
      "n = (h M a_p / (m s))²", "How long a planet lets a comet stay", "n = (h * M * a / (m * s)) ^ 2",
      "The giant that brought a comet in does not let it alone. Jupiter throws most of its comets out within a few hundred thousand years, so the big ones, which the Sun would take millions to wear down, are soon gone too.",
      "Each time round the planet changes the comet's hold on its star by about m/(M a_p), at random, so it takes the square of the whole hold over one change to lose it. The one number, h, is set by the middle life of a comet of Jupiter's in integrations of thousands: 325,000 years. A comet sheltered by a resonance stays longer.",
-     lambda m, M, a, s: ((.144 * M * a / (m * s)) ** 2,), [(1.898e27, 1.989e30, 7.78e11, 5.4e11), (1e28, 2e30, 1.5e11, 1e12)], (), (("held", "h", .144, [.01, 3], "how much of its hold a comet loses, over the planet's share of it, before it is gone"),))
+     lambda m, M, a, s: ((.144 * M * a / (m * s)) ** 2,), [(1.9e27, 2e30, 7.78e11, 5.4e11), (1e28, 2e30, 1.5e11, 1e12)], (), (("held", "h", .144, [.01, 3], "how much of its hold a comet loses, over the planet's share of it, before it is gone"),))
 
 text = json.dumps({"format": "sse.formulas/1", "family": "comet",
                    "about": "Physics blocks whose maths is a formula: what an icy body does near its star (track SB): its ice wakes, gas carries dust off, starlight and the star's wind sweep both into tails, and they shine; and where such bodies come from: the far cloud, the galaxy's pull, passing stars and the planets. Run by crates/sse-small comet.rs, comet_light.rs and arrivals.rs.",

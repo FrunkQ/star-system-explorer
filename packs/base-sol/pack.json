@@ -3504,12 +3504,6 @@
        "doi": "10.1029/2022JE007189"
       },
       {
-       "id": "jpl-halley",
-       "text": "JPL Small-Body Database and Horizons, 1P/Halley, as quoted by Wikipedia's article on the comet (read 1 Jan 2027): epoch JD 2474040.5, q 0.59278 au, i 161.96, node 59.396, argument of perihelion 112.05 degrees; perihelion on 9 February 1986 and 28 July 2061",
-       "status": "unverified",
-       "url": "https://en.wikipedia.org/wiki/Halley%27s_Comet"
-       },
-       {
        "id": "jacobson-lainey2014",
        "text": "Jacobson, R. A. and Lainey, V. 2014, Planet. Space Sci. 102, 35: Martian satellite orbits and ephemerides (MAR097)",
        "doi": "10.1016/j.pss.2013.06.003",
@@ -3532,6 +3526,12 @@
        "text": "Cassini navigation team 2007, Rocks ephemeris 070815AP_RE_90165_14363 (Saturn's small moons, Pan and Daphnis), NAIF, NASA/JPL",
        "url": "https://naif.jpl.nasa.gov/pub/naif/CASSINI/kernels/spk/",
        "status": "unverified"
+      },
+      {
+       "id": "jpl-halley",
+       "text": "JPL Small-Body Database and Horizons, 1P/Halley, as quoted by Wikipedia's article on the comet (read 1 Jan 2027): epoch JD 2474040.5, q 0.59278 au, i 161.96, node 59.396, argument of perihelion 112.05 degrees; perihelion on 9 February 1986 and 28 July 2061",
+       "status": "unverified",
+       "url": "https://en.wikipedia.org/wiki/Halley%27s_Comet"
       },
       {
        "id": "jpl-horizons",
