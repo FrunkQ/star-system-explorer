@@ -143,6 +143,8 @@ export interface ScreenSeat {
   undo(back: boolean): Promise<void>;
   /** Change how the campaign's old screens look (tube.ts). */
   oldScreens(change: Partial<OldScreens>): void;
+  /** Whether films say how fast they run (speed-mark.ts), here and on players' screens. */
+  speedMarks(on: boolean): void;
   whatIf(does: (typeof WHAT_IF_DOES)[number]): Promise<void>;
   copy(): Promise<void>;
   cut(): Promise<void>;
@@ -169,6 +171,8 @@ export interface ScreenSeat {
   postcardLacks(answer: (typeof LACKS_ANSWERS)[number]): void | Promise<void>;
   /** What is on the front of a card of a route: the view in front, picked on its ride, or the whole route again. */
   postcardPicture(front: (typeof FRONTS)[number], id?: string): Ran;
+  /** What to do about the postcard the one just played goes on to: why not, in words. */
+  postcardNext(answer: (typeof NEXT_ANSWERS)[number]): Ran;
   /** Make a bookmark a postcard; why it cannot be one yet, or null. */
   postcard(id: string): string | null;
   // The object's own: a link to it, and showing it to the players.
@@ -252,6 +256,8 @@ const text = (name: string, words: string, more: Partial<ArgSpec> = {}): ArgSpec
 export const TAKE_THEN = ["wall", "stay"] as const;
 /** What a card of a route may have on its front (postcard_picture). */
 export const FRONTS = ["here", "route"] as const;
+/** What may be done when a postcard has played and names the one after it (postcard_next). */
+export const NEXT_ANSWERS = ["go", "stay"] as const;
 /** What may be done about what a postcard shows and the campaign lacks (postcard_lacks). */
 export const LACKS_ANSWERS = ["put", "without", "stay"] as const;
 const pick = (name: string, kind: readonly string[], words: string, more: Partial<ArgSpec> = {}): ArgSpec => ({ name, kind, words, ...more });
@@ -570,6 +576,7 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
       s.oldScreens({ ...(a.kind ? { kind: a.kind as TubeKind } : {}), ...(p ? { ink: p.ink, second: p.second } : {}), ...(ink ? { ink } : {}), ...(second !== undefined ? { second } : {}), ...(typeof a.level === "number" ? { level: Math.min(1, Math.max(0, a.level)) } : {}) });
     },
   },
+  { id: "speed_marks", words: "Say how fast a film is running in its corner (×2, ×5) wherever it runs faster than life, here and on players' screens, or don't.", args: [{ name: "on", kind: "boolean", words: "On or off." }], run: (s, a) => s.speedMarks(a.on === true) },
   { id: "what_if", words: "Open a what-if branch, keep it, or throw it away.", args: [pick("does", WHAT_IF_DOES, "Open, keep or drop.")], run: (s, a) => s.whatIf(a.does as (typeof WHAT_IF_DOES)[number]) },
   { id: "copy", words: "Copy the selected body with everything that orbits it.", args: [], keys: [{ key: "Control+C", clipboard: true }], run: (s) => s.copy() },
   { id: "cut", words: "Cut the selected body (only one added to this campaign).", args: [], keys: [{ key: "Control+X", clipboard: true }], run: (s) => s.cut() },
@@ -611,6 +618,12 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     words: "What a postcard of a route has on its front: the view in front, while its route is being ridden (it is also where the postcard then opens), or the whole route again.",
     args: [pick("front", FRONTS, "The view in front now, or the whole route."), text("id", "Which postcard shows its whole route again; left out, the one being ridden.", { optional: true })],
     run: (s, a) => s.postcardPicture(a.front as (typeof FRONTS)[number], typeof a.id === "string" ? a.id : undefined),
+  },
+  {
+    id: "postcard_next",
+    words: "When a postcard has played and goes on to another: go on to it now, or stay here.",
+    args: [pick("answer", NEXT_ANSWERS, "Go on now, or stay.")],
+    run: (s, a) => s.postcardNext(a.answer as (typeof NEXT_ANSWERS)[number]),
   },
   { id: "postcard", words: "Open a postcard on the wall (a postcard that follows now gets its date fixed).", args: [text("id", "The postcard's id.")], run: (s, a) => s.postcard(str(a, "id")) },
 ];

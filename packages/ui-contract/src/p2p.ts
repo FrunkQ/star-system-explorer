@@ -104,6 +104,8 @@ export interface Manifest {
   layouts?: Json[];
   /** How the campaign's old screens look (tube.ts); absent: the usual green and red. */
   old_screens?: OldScreens;
+  /** False: films don't say how fast they run (speed-mark.ts). Absent is on. */
+  speed_marks?: boolean;
 }
 
 export type Wire =
@@ -116,7 +118,7 @@ export type Wire =
   /** What changed in a player's screen's copy of the campaign; `stack` when the packs over the opening ones did. */
   | { t: "copy"; run: string; to: string; seq: number; copy: Json; stack?: StackOver }
   /** Session state for one screen: the clock, the data views granted, what it is shown, and its own seat when that changes. */
-  | { t: "state"; run: string; to?: string; clock_yr: number; clock_words?: string; clock?: import("./clock.ts").TableClock; data_views: string[]; seats?: Seat[]; shown?: Shown; party?: Json | null; layouts?: Json[]; old_screens?: OldScreens }
+  | { t: "state"; run: string; to?: string; clock_yr: number; clock_words?: string; clock?: import("./clock.ts").TableClock; data_views: string[]; seats?: Seat[]; shown?: Shown; party?: Json | null; layouts?: Json[]; old_screens?: OldScreens; speed_marks?: boolean }
   | { t: "beat"; run: string; to?: string; seq: number; state_hash: string }
   | { t: "snapshot"; from: string; to?: string }
   | { t: "bye"; run: string }
@@ -126,7 +128,7 @@ export type Wire =
   /** V10 sealed seat: what joining gives, with no seed, packs or log. */
   | { t: "sealed"; to: string; sealed: SealedManifest }
   /** V10 sealed seat: a finished, filtered scene built on the GM's machine. */
-  | { t: "scene"; run: string; seq: number; scene: PlayerScene; scene_hash: string; clock_yr: number; held?: string; old_screens?: OldScreens }
+  | { t: "scene"; run: string; seq: number; scene: PlayerScene; scene_hash: string; clock_yr: number; held?: string; old_screens?: OldScreens; speed_marks?: boolean }
   /** A screen's word on a travelogue it was sent (TL5): getting its levels ready, ready, or could not; `key` names the send (`travelKey`). To the GM's machine only. */
   | { t: "ready"; from: string; to?: string; screen: string; key: string; state: "getting" | "ready" | "failed" }
   /** The room would not pass a message this screen sent (worker/index.js says why): never dropped in silence. */
@@ -244,6 +246,8 @@ export interface SealedManifest {
   held?: string;
   /** How the campaign's old screens look (tube.ts). */
   old_screens?: OldScreens;
+  /** False: films don't say how fast they run (speed-mark.ts). Absent is on. */
+  speed_marks?: boolean;
 }
 
 /** A player's request as the GM sees it. */
@@ -454,7 +458,7 @@ interface Peer {
   /** Copies and changes sent to it. */
   seq: number;
   /** The seat, party and layouts it was last told, as text: told again only when they change. */
-  told: { seats: string; party: string; layouts: string; old_screens: string };
+  told: { seats: string; party: string; layouts: string; old_screens: string; speed_marks: boolean };
   /** What it is shown waits for the copy that goes with it. */
   waits: boolean;
 }
@@ -481,12 +485,13 @@ export class GmHost {
   /** Requests being judged in the kernel just now (from, id), so a repeat is not judged twice. */
   readonly #judging = new Set<string>();
   #hub: Hub | null = null;
-  #base: Omit<Manifest, "log" | "copy" | "seq" | "stack" | "state_hash" | "clock_yr" | "clock_words" | "clock" | "data_views" | "seats" | "shown" | "party" | "layouts" | "old_screens">;
+  #base: Omit<Manifest, "log" | "copy" | "seq" | "stack" | "state_hash" | "clock_yr" | "clock_words" | "clock" | "data_views" | "seats" | "shown" | "party" | "layouts" | "old_screens" | "speed_marks">;
   /** How many times the GM reopened a kept campaign since this host began (each starts a new run). */
   #reopenings = 0;
   #screens: Record<string, Shown> = {};
   #layouts: Json[] = [];
   #oldScreens: OldScreens | undefined;
+  #speedMarks = true;
   #shown: Shown | undefined;
   #party: Json | undefined;
   readonly #log: LogEntry[] = [];
@@ -564,7 +569,7 @@ export class GmHost {
           const had = this.#players.get(m.from);
           const seat = m.t === "hello" ? this.#joinAs(m.seat, m.key) : (had?.seat ?? "table");
           const screen = m.t === "hello" && m.screen && typeof m.screen.id === "string" ? m.screen.id : had?.screen;
-          this.#players.set(m.from, { seat, ...(screen !== undefined ? { screen } : {}), copy: had?.copy ?? null, seq: had?.seq ?? 0, told: had?.told ?? { seats: "", party: "", layouts: "", old_screens: "" }, waits: had?.waits ?? false });
+          this.#players.set(m.from, { seat, ...(screen !== undefined ? { screen } : {}), copy: had?.copy ?? null, seq: had?.seq ?? 0, told: had?.told ?? { seats: "", party: "", layouts: "", old_screens: "", speed_marks: true }, waits: had?.waits ?? false });
           if (m.t === "hello" && m.screen && typeof m.screen.id === "string") this.onScreen({ id: m.screen.id, name: String(m.screen.name ?? ""), role: String(m.screen.role ?? m.seat ?? "table"), ...(m.screen.output === true ? { output: true } : {}), ...(m.screen.local === true ? { local: true } : {}) });
           this.#sendManifest(hub, m.from);
           this.#changed();
@@ -680,9 +685,14 @@ export class GmHost {
     return readOldScreens(this.#oldScreens);
   }
 
+  /** Whether films say how fast they run, the campaign's choice. */
+  get speedMarks(): boolean {
+    return this.#speedMarks;
+  }
+
   /** The GM's own full copy of the session, as a screen with full control starts from it. */
   manifest(): Manifest {
-    return { ...structuredClone(this.#base), log: structuredClone(this.#log), state_hash: this.#hash(), ...this.#clocks(), data_views: [...this.#views], seats: structuredClone(this.#seats), ...(this.#shown ? { shown: structuredClone(this.#shown) } : {}), ...(this.#party !== undefined ? { party: structuredClone(this.#party) } : {}), ...(this.#layouts.length ? { layouts: structuredClone(this.#layouts) } : {}), old_screens: this.oldScreens };
+    return { ...structuredClone(this.#base), log: structuredClone(this.#log), state_hash: this.#hash(), ...this.#clocks(), data_views: [...this.#views], seats: structuredClone(this.#seats), ...(this.#shown ? { shown: structuredClone(this.#shown) } : {}), ...(this.#party !== undefined ? { party: structuredClone(this.#party) } : {}), ...(this.#layouts.length ? { layouts: structuredClone(this.#layouts) } : {}), old_screens: this.oldScreens, speed_marks: this.#speedMarks };
   }
 
   #clocks() {
@@ -690,10 +700,11 @@ export class GmHost {
   }
 
   /** The session clock, the data views players' screens may use, (V10) the seats and what the table is shown. */
-  setState(s: { clock_yr?: number; clock_words?: string; clock?: import("./clock.ts").TableClock; data_views?: string[]; seats?: Seat[]; shown?: Shown; party?: Json | null; screens?: Record<string, Shown>; layouts?: Json[]; old_screens?: OldScreens }) {
+  setState(s: { clock_yr?: number; clock_words?: string; clock?: import("./clock.ts").TableClock; data_views?: string[]; seats?: Seat[]; shown?: Shown; party?: Json | null; screens?: Record<string, Shown>; layouts?: Json[]; old_screens?: OldScreens; speed_marks?: boolean }) {
     if (s.screens) this.#screens = structuredClone(s.screens);
     if (s.layouts) this.#layouts = structuredClone(s.layouts);
     if (s.old_screens) this.#oldScreens = { ...s.old_screens };
+    if (s.speed_marks !== undefined) this.#speedMarks = s.speed_marks;
     if (s.clock_yr !== undefined) this.#clock = s.clock_yr;
     if (s.clock_words !== undefined) this.#clockWords = s.clock_words;
     if (s.clock) this.#clockTold = { ...s.clock };
@@ -751,11 +762,11 @@ export class GmHost {
   /** Tell one screen the session's state: the clock and what it is shown each time, the rest when it has changed. */
   #tell(peer: string, p: Peer) {
     const { seats, party, layouts } = this.#tellings(p);
-    const now = { seats: JSON.stringify(seats), party: party === undefined ? p.told.party : JSON.stringify(party), layouts: JSON.stringify(layouts), old_screens: JSON.stringify(this.oldScreens) };
+    const now = { seats: JSON.stringify(seats), party: party === undefined ? p.told.party : JSON.stringify(party), layouts: JSON.stringify(layouts), old_screens: JSON.stringify(this.oldScreens), speed_marks: this.#speedMarks };
     const was = p.told;
     p.told = now;
     const shown = this.#shownTo(p);
-    this.#hub?.send({ t: "state", run: this.#base.run, to: peer, ...this.#clocks(), data_views: [...this.#views], ...(shown ? { shown: structuredClone(shown) } : {}), ...(now.seats !== was.seats ? { seats } : {}), ...(party !== undefined && now.party !== was.party ? { party: structuredClone(party) } : {}), ...(now.layouts !== was.layouts ? { layouts: structuredClone(layouts) } : {}), ...(now.old_screens !== was.old_screens ? { old_screens: this.oldScreens } : {}) });
+    this.#hub?.send({ t: "state", run: this.#base.run, to: peer, ...this.#clocks(), data_views: [...this.#views], ...(shown ? { shown: structuredClone(shown) } : {}), ...(now.seats !== was.seats ? { seats } : {}), ...(party !== undefined && now.party !== was.party ? { party: structuredClone(party) } : {}), ...(now.layouts !== was.layouts ? { layouts: structuredClone(layouts) } : {}), ...(now.old_screens !== was.old_screens ? { old_screens: this.oldScreens } : {}), ...(now.speed_marks !== was.speed_marks ? { speed_marks: this.#speedMarks } : {}) });
   }
 
   // Copies are made one at a time, behind whatever the GM is doing, and changes close together are made one copy.
@@ -851,8 +862,8 @@ export class GmHost {
       if (!p || !this.#hub) return;
       const shown = this.#shownTo(p);
       const { seats, party, layouts } = this.#tellings(p);
-      const common = { ...this.#clocks(), data_views: [...this.#views], seats, you: p.seat, ...(shown ? { shown: structuredClone(shown) } : {}), ...(party ? { party: structuredClone(party) } : {}), ...(layouts.length ? { layouts: structuredClone(layouts) } : {}), old_screens: this.oldScreens };
-      p.told = { old_screens: JSON.stringify(common.old_screens), seats: JSON.stringify(seats), party: party === undefined ? "" : JSON.stringify(party), layouts: JSON.stringify(layouts) };
+      const common = { ...this.#clocks(), data_views: [...this.#views], seats, you: p.seat, ...(shown ? { shown: structuredClone(shown) } : {}), ...(party ? { party: structuredClone(party) } : {}), ...(layouts.length ? { layouts: structuredClone(layouts) } : {}), old_screens: this.oldScreens, speed_marks: this.#speedMarks };
+      p.told = { old_screens: JSON.stringify(common.old_screens), speed_marks: this.#speedMarks, seats: JSON.stringify(seats), party: party === undefined ? "" : JSON.stringify(party), layouts: JSON.stringify(layouts) };
       p.waits = false;
       if (this.#full(p)) {
         p.copy = null;
@@ -967,6 +978,7 @@ export class PlayerReplica {
   #party: Json | undefined;
   #layouts: Json[] = [];
   #oldScreens: OldScreens | undefined;
+  #speedMarks = true;
   /** Who this screen was opened as, and what a copy of the campaign was put on (it is opened again when these change). */
   #as = "";
   #nextId = 1;
@@ -1055,6 +1067,11 @@ export class PlayerReplica {
   /** How the campaign's old screens look. */
   get oldScreens(): OldScreens {
     return readOldScreens(this.#oldScreens);
+  }
+
+  /** Whether films say how fast they run, the campaign's choice. */
+  get speedMarks(): boolean {
+    return this.#speedMarks;
   }
   /** The layouts the GM made (PB13) that this screen may be asked to wear, as screen documents named by id. */
   get layouts(): readonly Json[] {
@@ -1167,6 +1184,7 @@ export class PlayerReplica {
       if (m.party !== undefined) this.#party = m.party === null ? undefined : structuredClone(m.party);
       if (m.layouts) this.#layouts = structuredClone(m.layouts);
       if (m.old_screens) this.#oldScreens = { ...m.old_screens };
+      if (m.speed_marks !== undefined) this.#speedMarks = m.speed_marks;
       this.#live();
       this.onUpdate();
     } else if (m.t === "beat") {
@@ -1187,6 +1205,7 @@ export class PlayerReplica {
     this.#party = man.party === undefined ? undefined : structuredClone(man.party);
     this.#layouts = man.layouts ? structuredClone(man.layouts) : [];
     this.#oldScreens = man.old_screens;
+    this.#speedMarks = man.speed_marks !== false;
     this.#session?.[GRANT_VIEWS](man.data_views);
     this.dataViews = [...man.data_views];
     this.#lastHeard = this.#now();
@@ -1294,17 +1313,18 @@ export class SealedHost {
     this.#last ??= await this.#build();
     const sealed: SealedManifest = { protocol: P2P_PROTOCOL, run: this.#host.run, app: this.#app, seat: structuredClone(this.#seat), data_views: [...this.#views], seq: this.#seq, scene: this.#last.scene, scene_hash: this.#last.hash, clock_yr: this.#clock, ...(this.#held !== null ? { held: this.#held } : {}) };
     sealed.old_screens = this.#host.oldScreens;
+    sealed.speed_marks = this.#host.speedMarks;
     this.#hub.send({ t: "sealed", to, sealed });
   }
 
-  /** Rebuild the seat's scene and send it if it changed, or if the campaign's old screens did (`restyled`) (called after every applied intent, and by the host when the clock moves). */
+  /** Rebuild the seat's scene and send it if it changed, or if the campaign's old screens or speed marks did (`restyled`) (called after every applied intent, and by the host when the clock moves). */
   refresh(restyled = false): Promise<void> {
     this.#serial(async () => {
       const next = await this.#build();
       if (this.#last && next.hash === this.#last.hash && !restyled) return;
       this.#last = next;
       this.#seq += 1;
-      this.#hub.send({ t: "scene", run: this.#host.run, seq: this.#seq, scene: next.scene, scene_hash: next.hash, clock_yr: this.#clock, ...(this.#held !== null ? { held: this.#held } : {}), old_screens: this.#host.oldScreens });
+      this.#hub.send({ t: "scene", run: this.#host.run, seq: this.#seq, scene: next.scene, scene_hash: next.hash, clock_yr: this.#clock, ...(this.#held !== null ? { held: this.#held } : {}), old_screens: this.#host.oldScreens, speed_marks: this.#host.speedMarks });
     });
     return this.#queue;
   }
@@ -1363,6 +1383,7 @@ export class SealedReplica {
   #scene: PlayerScene | null = null;
   #held: string | null = null;
   #oldScreens: OldScreens | undefined;
+  #speedMarks = true;
   #views: string[] = [];
   #status: ReplicaStatus = { state: "joining" };
   readonly #own: OwnRequest[] = [];
@@ -1397,6 +1418,11 @@ export class SealedReplica {
   /** How the campaign's old screens look. */
   get oldScreens(): OldScreens {
     return readOldScreens(this.#oldScreens);
+  }
+
+  /** Whether films say how fast they run, the campaign's choice. */
+  get speedMarks(): boolean {
+    return this.#speedMarks;
   }
   get dataViews(): readonly string[] {
     return this.#views;
@@ -1462,6 +1488,7 @@ export class SealedReplica {
       this.#views = [...man.data_views];
       this.#held = man.held ?? null;
       this.#oldScreens = man.old_screens;
+      this.#speedMarks = man.speed_marks !== false;
       return this.#show(man.scene, man.scene_hash, man.seq, man.clock_yr);
     }
     if (!("run" in m) || m.run !== this.#run) return;
@@ -1469,6 +1496,7 @@ export class SealedReplica {
       if (m.seq <= this.#seq) return;
       this.#held = m.held ?? null;
       if (m.old_screens) this.#oldScreens = m.old_screens;
+      if (m.speed_marks !== undefined) this.#speedMarks = m.speed_marks;
       return this.#show(m.scene, m.scene_hash, m.seq, m.clock_yr);
     }
     if (m.t === "answer") {

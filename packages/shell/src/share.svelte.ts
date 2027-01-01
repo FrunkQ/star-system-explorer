@@ -35,6 +35,7 @@ export interface Share {
   showSeat(id: string, s: Shown | null): void;
   /** How the campaign's old screens look (tube.ts), for every screen, sealed ones too. */
   setOldScreens(s: import("../../ui-contract/src/index.ts").OldScreens): void;
+  setSpeedMarks(on: boolean): void;
   /** The campaign's now for the players' screens, and its date in the campaign's calendar. */
   setClock(yr: number, words?: string, told?: import("../../ui-contract/src/index.ts").TableClock): void;
   /** V10: add a seat with its own audience; a fog-of-war audience's starting view is chronicled at once. */
@@ -344,6 +345,11 @@ export async function createShare(session: Session, opening: { universe: { id: s
     },
     setOldScreens(s: import("../../ui-contract/src/index.ts").OldScreens) {
       host.setState({ old_screens: s });
+      sealed.forEach((x) => void x.host.refresh(true));
+    },
+    setSpeedMarks(on: boolean) {
+      if (on === host.speedMarks) return;
+      host.setState({ speed_marks: on });
       sealed.forEach((x) => void x.host.refresh(true));
     },
     setClock(yr: number, words?: string, told?: import("../../ui-contract/src/index.ts").TableClock) {

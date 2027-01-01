@@ -35,7 +35,7 @@
   import { PLAYER_STACK, ScreenRuntime } from "../../views/player-stack/src/index.ts";
   import { themeCss } from "../../skins/chart-room/src/index.ts";
   import { ALL_THEMES, PLAYER_THEMES, filterLayers } from "../../skins/player/src/index.ts";
-  import { crtGlass, curvedGlass, oldScreens, FilterChain, GlassSlider, Segmented, onPhone, opensFrom } from "../../chart-grammar/src/index.ts";
+  import { crtGlass, curvedGlass, oldScreens, speedMarks, FilterChain, GlassSlider, Segmented, onPhone, opensFrom } from "../../chart-grammar/src/index.ts";
   import { PartyShipCard } from "../../views/manifest/src/index.ts";
   import { deliver, deliverOut } from "../../chart-grammar/src/deliver.ts";
   import { resolveDelivery, type DeliveryPlan } from "../../ui-contract/src/index.ts";
@@ -397,6 +397,7 @@
       let first = true;
       replica.onScene = (sc, hash) => {
         oldScreens.now = replica.oldScreens;
+        speedMarks.on = replica.speedMarks;
         const seat = replica.seat!;
         audience = audienceOf(seat);
         seatLabel = seat.label;
@@ -465,6 +466,7 @@
       let layoutKey = "";
       replica.onSession = (s) => {
         oldScreens.now = replica.oldScreens;
+        speedMarks.on = replica.speedMarks;
         session = s;
         readFrom = null;
         viewsTold = replica.dataViews;
@@ -487,6 +489,7 @@
       };
       replica.onUpdate = () => {
         oldScreens.now = replica.oldScreens;
+        speedMarks.on = replica.speedMarks;
         viewsTold = replica.dataViews;
         const mine = replica.seats().find((x) => x.id === seatId);
         if (!new URLSearchParams(location.search).get("screen")) seatScreen = mine ? (mine.screens?.[0] ?? null) : seatScreen;

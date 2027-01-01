@@ -9,7 +9,7 @@
   import { DEFAULT_VIEW, GLOBE_INSTRUMENT, frontView, type PostcardView } from "../../../ui-contract/src/index.ts";
   import { COMPOSITE, COMPOSITE_WORD, choiceBand, chosenLens, creditWords, goesWith, packsNeeded, sayNumber, someNames, SCALE_WORDS, VIEW_BAND_WORDS, VIEW_STYLE_WORDS, STAMP_SIDE, postcardPng, stampOf, type Postcard, type SystemScene, type ViewBand, type ViewChoice, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { dateWords, ageClock, dateFrom, defaultCalendar, fromPackCalendar, starsOf } from "../../../chart-grammar/src/index.ts";
-  import { canLand, withLanding, ridesRoute, DIAL_CHOICES, DIAL_WORDS, RIDE_STOP_WORDS, ZOOM_DIALS, flightEvents, TRAVELOGUE_WORD, arriveByOf, arriveWords, dialsOf, fromPresent, isTravelogue, routeEvents, stopCaption, travelFor, travelLine, withAlong, withDial, zoomFroms, type Approach, type ArriveBy, type RideEvent, type TravelDials } from "../../../ui-contract/src/index.ts";
+  import { canLand, canLaunch, withLanding, ridesRoute, DIAL_CHOICES, DIAL_WORDS, RIDE_STOP_WORDS, ZOOM_DIALS, flightEvents, TRAVELOGUE_WORD, arriveByOf, arriveWords, dialsOf, fromPresent, isTravelogue, routeEvents, stopCaption, travelFor, travelLine, withAlong, withDial, zoomFroms, type Approach, type ArriveBy, type RideEvent, type TravelDials } from "../../../ui-contract/src/index.ts";
   import { drawStill, stillBlocker } from "./still.ts";
   import { PICTURE_SIZES, pictureSize, setPictureSize, sizeNow } from "./picture-size.svelte.ts";
   import Send from "./Send.svelte";
@@ -84,7 +84,7 @@
   const nameOf = (id: string) => others.find((o) => o.id === id)?.name;
   const arriveKey = (a: ArriveBy) => (a.by === "zoom" ? `zoom:${a.from}` : a.by === "card" ? `card:${a.card}` : a.by);
   function pickArrive(key: string) {
-    const a: ArriveBy = key.startsWith("zoom:") ? { by: "zoom", from: key.slice(5) as never } : key.startsWith("card:") ? { by: "card", card: key.slice(5) } : key === "route" || key === "landing" ? { by: key } : { by: "cut" };
+    const a: ArriveBy = key.startsWith("zoom:") ? { by: "zoom", from: key.slice(5) as never } : key.startsWith("card:") ? { by: "card", card: key.slice(5) } : key === "route" || key === "landing" || key === "launch" ? { by: key } : { by: "cut" };
     ontravel?.(travelFor(a, card.bookmark.travel));
   }
   function pickDial<K extends keyof TravelDials>(dial: K, value: TravelDials[K]) {
@@ -98,9 +98,9 @@
     if (t) ontravel?.(withAlong(t, on));
   }
   // "Then fly the landing" (TL8), the same for a card of a site to land at.
-  function pickLanding(on: boolean) {
+  function pickLanding(on: boolean, what: "landing" | "launch") {
     const t = card.bookmark.travel;
-    if (t) ontravel?.(withLanding(t, on));
+    if (t) ontravel?.(withLanding(t, on, what));
   }
   const dialWord = (k: keyof TravelDials, v: string, w: string) => (k === "stops" && arrive.by === "route" ? RIDE_STOP_WORDS[v as TravelDials["stops"]] : w);
 
@@ -123,16 +123,19 @@
     }
     if (!ctx.session.flightTrack) return;
     const scope = card.bookmark.scope;
+    // An answer that comes once the card is put down asks nothing of it: its props are gone with it.
+    let live = true;
     untrack(() => {
       routeWhy = null;
       void ctx.session.flightTrack!({ construct: r.ship, at_s: Math.round(r.from_s ?? r.to_s ?? 0), ...(r.from_s !== undefined ? { from_s: r.from_s } : {}), ...(r.to_s !== undefined ? { to_s: r.to_s } : {}), system: scope, points: 2 }).then((x) => {
-        if (card.bookmark.route !== r) return;
+        if (!live || card.bookmark.route !== r) return;
         if (!x.ok) return void ((route = null), (routeWhy = "Its flight log is read when the place is open at the route's dates."));
         const from_s = r.from_s ?? x.track.from_s;
         const to_s = r.to_s ?? x.track.to_s;
         route = { name: x.track.name, from_s, to_s, events: routeEvents(x.track.marks, from_s, to_s) };
       });
     });
+    return () => (live = false);
   });
 
   // FC3b (free camera design 8.5; Alex 4 Dec 2026, "it is all post production"): a card is a record drawn again, so its
@@ -171,6 +174,8 @@
     const host = canvasHost;
     if (!host) return;
     untrack(() => void draw(shownCard, host));
+    // Put down, or showing something else, before it is drawn: that picture is nobody's stamp.
+    return () => void gen++;
   });
   let gen = 0;
   async function draw(c: Postcard, host: HTMLElement) {
@@ -364,8 +369,9 @@
               {#each others as o (o.id)}<option value={`card:${o.id}`}>{arriveWords({ by: "card", card: o.id }, nameOf)}</option>{/each}
               {#if card.bookmark.route || arrive.by === "route"}<option value="route">{arriveWords({ by: "route" })}</option>{/if}
               {#if canLand(card.bookmark) || arrive.by === "landing"}<option value="landing">{arriveWords({ by: "landing" })}</option>{/if}
+              {#if canLaunch(card.bookmark) || arrive.by === "launch"}<option value="launch">{arriveWords({ by: "launch" })}</option>{/if}
             </select>
-            {#if arrive.by !== "cut" && arrive.by !== "landing"}
+            {#if arrive.by !== "cut" && arrive.by !== "landing" && arrive.by !== "launch"}
               <span class="dials" data-postcard-dials>
                 {#each Object.keys(DIAL_CHOICES).filter((d) => arrive.by !== "route" || !ZOOM_DIALS.includes(d as keyof TravelDials)) as d (d)}
                   {@const k = d as keyof TravelDials}
@@ -384,7 +390,8 @@
             <label class="then"><input type="checkbox" data-postcard-then-ride checked={!!b.travel?.along} onchange={(e) => pickAlong(e.currentTarget.checked)} /> Then ride the route</label>
           {/if}
           {#if ontravel && canLand(b) && (arrive.by === "zoom" || arrive.by === "card")}
-            <label class="then"><input type="checkbox" data-postcard-then-land checked={b.travel?.ends === "landing"} onchange={(e) => pickLanding(e.currentTarget.checked)} /> Then fly the landing</label>
+            <label class="then"><input type="checkbox" data-postcard-then-land checked={b.travel?.ends === "landing"} onchange={(e) => pickLanding(e.currentTarget.checked, "landing")} /> Then fly the landing</label>
+            {#if canLaunch(b)}<label class="then"><input type="checkbox" data-postcard-then-launch checked={b.travel?.ends === "launch"} onchange={(e) => pickLanding(e.currentTarget.checked, "launch")} /> Then watch the launch</label>{/if}
           {/if}
           <span class="line" data-postcard-arrive-line>{travelLine(card.bookmark, nameOf)}.</span>
         </dd>

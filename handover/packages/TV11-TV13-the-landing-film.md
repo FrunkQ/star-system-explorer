@@ -198,3 +198,8 @@ Of the final film: "An inside view of the intrumenets dueing that sequence to sh
 ## Words for a burn out of orbit (30 Dec 2026)
 
 A craft that leaves its orbit with one burn against its motion, and falls to the air on the arc that leaves it, can be logged today as two pieces (`orbit`, then a `coast` round the same world, meeting at the burn). The burn is timed and pointed rightly; only the words were wrong: "falling past Earth for a slingshot". An arc still held by the world now reads "falling from orbit towards Earth". `flying_burn_tests.rs` flies one.
+
+## The distance on the ship's screen (1 Jan 2027)
+
+Past 1,000 km the screen said "SITE 1.00,520 km": the step that keeps a running figure's places stopped at the thousands' comma.
+It is `keptPlaces` in `landing-display.ts` now, counts the comma in, and has its own test.
