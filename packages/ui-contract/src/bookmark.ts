@@ -212,6 +212,11 @@ export function makeCard(list: readonly Card[], at: Whereabouts, what: string, i
   };
 }
 
+/** A card of a place at no date of its own: it shows whatever the campaign's now is. */
+export function makePlaceCard(list: readonly Card[], at: Pick<Whereabouts, "scope" | "instrument" | "scale" | "selected">, what: string): Card {
+  return { schema: CARD_SCHEMA, id: nextCardId(list), name: cardName(list, what, ""), scope: at.scope, at_yr: null, instrument: at.instrument, ...(at.scale ? { scale: at.scale } : {}), selected: at.selected };
+}
+
 export function addCard(list: readonly Card[], b: Card): Card[] {
   return [...list.filter((x) => x.id !== b.id), b];
 }

@@ -352,7 +352,12 @@ export function checkRecipe(r: unknown): string[] {
 
 /** The user's sound settings. They live on this device only: never in a session, a pack or the chronicle. */
 export interface SoundSettings {
+  /** Which way round `on` starts: from 2, sound is on until it is muted. */
+  v: 2;
+  /** What a place, a craft and its weather sound like, wherever the picture has something to hear. */
   on: boolean;
+  /** The soft tones of the orbits as well, where there is nothing real to hear. */
+  tones: boolean;
   tier: SoundTier;
   mixer: Record<SoundLayer, number>;
   /** 0: true ratios, exactly the physics; 1: settled into a calm scale. */
@@ -361,26 +366,31 @@ export interface SoundSettings {
 }
 
 export function defaultSound(deviceTier?: string): SoundSettings {
-  return { on: false, tier: deviceTier === "basic" ? "basic" : "full", mixer: { world: 0.8, instruments: 0.7, interface: 0.5, music: 0.35 }, dial: 0, captions: true };
+  return { v: 2, on: true, tones: false, tier: deviceTier === "basic" ? "basic" : "full", mixer: { world: 1, instruments: 0.7, interface: 0.5, music: 0.35 }, dial: 0, captions: false };
 }
 
-/** Settings read back from storage, anything unknown replaced by the default. Off unless explicitly on. */
+/** Settings read back from storage, anything unknown replaced by the default. On unless muted: every real view has its
+ * sound (Alex, 31 Dec 2026). What an older page kept as off was only that page's start, not a choice, so it reads as on;
+ * one that was turned on then keeps its tones and captions. */
 export function readSound(raw: string | null, deviceTier?: string): SoundSettings {
   const d = defaultSound(deviceTier);
   if (!raw) return d;
   try {
     const o = JSON.parse(raw) as Partial<SoundSettings>;
+    const now = o.v === 2;
     const mixer = { ...d.mixer };
     for (const l of SOUND_LAYERS) {
       const v = o.mixer?.[l];
-      if (typeof v === "number" && v >= 0 && v <= 1) mixer[l] = v;
+      if (typeof v === "number" && v >= 0 && v <= 1 && (now || l !== "world")) mixer[l] = v;
     }
     return {
-      on: o.on === true,
+      v: 2,
+      on: now ? o.on !== false : true,
+      tones: now ? o.tones === true : o.on === true,
       tier: o.tier === "silent" || o.tier === "basic" || o.tier === "full" ? o.tier : d.tier,
       mixer,
       dial: typeof o.dial === "number" ? Math.min(1, Math.max(0, o.dial)) : 0,
-      captions: o.captions !== false,
+      captions: now ? o.captions === true : o.on === true && o.captions !== false,
     };
   } catch {
     return d;
