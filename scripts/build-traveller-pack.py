@@ -828,6 +828,9 @@ OBSERVE = {
             "map.*": "obvious", "traveller.listed.*": "obvious", "traveller.zone": "obvious",
             "orbit.*": "scanned", "construct.design": "scanned", "construct.state": "scanned", "body.mass": "scanned", "atmosphere.*": "scanned", "surface.*": "scanned",
             "planet.*": "scanned", "star.luminosity": "scanned", "story.hazards": "scanned",
+            # AT17 (Alex, 1 Jan 2027): day, tilt and the star's type and heat, once surveyed, as in the base player data.
+            "body.rotation_period": "surveyed", "body.obliquity": "surveyed",
+            "star.effective_temperature": "surveyed", "star.spectral_class": "surveyed",
             "interior.*": "surveyed", "story.resources": "surveyed", "settlements.*": "surveyed", "society.*": "surveyed",
             "traveller.bases.*": "surveyed",
             "geology.*": "detailed", "life.*": "detailed",
@@ -840,7 +843,7 @@ OBSERVE = {
          "show_tiers": ["obvious"], "tags": {"mode": "none"}, "unknown_style": "placeholder"},
         {"id": "scanned", "label": "Scanned", "description": "Orbit, mass, air, temperature, hazards",
          "show_tiers": ["obvious", "scanned"], "tags": {"mode": "none"}, "unknown_style": "placeholder"},
-        {"id": "surveyed", "label": "Surveyed", "description": "Adds interiors, resources, people and bases",
+        {"id": "surveyed", "label": "Surveyed", "description": "Adds day, tilt, star type, interiors, resources, people and bases",
          "show_tiers": ["obvious", "scanned", "surveyed"], "tags": {"mode": "all"}, "unknown_style": "placeholder"},
         {"id": "detailed", "label": "Detailed survey", "description": "Adds geology and life",
          "show_tiers": ["obvious", "scanned", "surveyed", "detailed"], "tags": {"mode": "all"}, "unknown_style": "placeholder"},
@@ -1218,7 +1221,7 @@ RECORD = {"kept": [
 pack = {
     "format": "sse.pack/2",
     "id": "sse.traveller",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "kind": ["game-system"],
     "kernel_range": "^0.1",
     # RO1: its templates set ship.discipline, which sse.base-manifest keeps for every pack's ships.
