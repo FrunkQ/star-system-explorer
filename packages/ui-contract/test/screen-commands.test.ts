@@ -67,6 +67,8 @@ test("the keys are the chart room's keys as they were before the table (no key c
     "[": ["cycle", { by: -1 }],
     l: ["lens"],
     b: ["bookmarks"],
+    // CN1: the big screen from anywhere.
+    s: ["big_screen"],
     f: ["fill"],
     // DR3b: "." is the menu's Frame on the selection (it was the framing strip's step, which a flat chart ignored).
     ".": ["object.frame"],
