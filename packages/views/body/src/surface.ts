@@ -1,6 +1,6 @@
 // A world's level-0 surface tiles and air, as the Body globe draws them, kept per system and body for the page's life
 // (they take about a second to build). Shared by the Body view and the body card's pictures, so a world is built once.
-import { type SurfaceTile, type ViewContext } from "../../../ui-contract/src/index.ts";
+import { groundHeldBy, trimGround, type SurfaceTile, type ViewContext } from "../../../ui-contract/src/index.ts";
 import { campaignAt, seasonal, seasonKey } from "./ground-season.ts";
 import { onTrue, readTrueWorld, trueAirs, trueSurfaces } from "./true-store.ts";
 import { airFactsOf, airFromOptics, airRequest, grown, groundRowsOf, liquidOf, readGroundOptics, withLiquid, readStains, stainTiles, withGasAbsorb, withGround, type AirFacts, type AirFlow, type TrueTexture } from "../../../renderer/src/index.ts";
@@ -16,6 +16,8 @@ const cache = new Map<string, Kept>();
  * background pictures' count for the device (warm-worlds.ts `warmCount`) with room for a few worlds visited besides.
  */
 let surfaceKeep = 16;
+/** Kept however tight the page's picture budget is: the world shown and the one before it. */
+const SURFACE_LEAST = 2;
 export function keepSurfaces(worlds: number): void {
   surfaceKeep = Math.max(4, Math.floor(worlds));
   trim(cache);
@@ -26,6 +28,8 @@ function touch<V>(m: Map<string, V>, key: string, v: V): void {
   m.delete(key);
   m.set(key, v);
   trim(m);
+  // MEM1: and within the page's one budget for pictures, whatever the count allows.
+  trimGround();
 }
 function trim<V>(m: Map<string, V>): void {
   while (m.size > surfaceKeep) m.delete(m.keys().next().value!);
@@ -57,6 +61,16 @@ export function airRead(ctx: Pick<ViewContext, "session">, system: string, addre
 type Kept = { season: string; picture: string | undefined; surface: Surface };
 const groundKept = new Map<string, Kept>();
 const groundPending = new Map<string, Promise<Surface | string>>();
+groundHeldBy({
+  *tiles() {
+    for (const m of [cache, groundKept]) for (const k of m.values()) yield* k.surface.tiles;
+  },
+  give: () => {
+    if (cache.size + groundKept.size <= SURFACE_LEAST) return false;
+    const m = groundKept.size > 1 || !cache.size ? groundKept : cache;
+    return m.delete(m.keys().next().value!);
+  },
+});
 /** A kept picture still good: drawn from the same world (its picture key), and for this season or a world with nothing seasonal on its ground. */
 const fresh = (k: Kept | undefined, season: string, picture: string | undefined, m?: Map<string, Kept>, key?: string): Surface | undefined => {
   if (!k || k.picture !== picture || (k.season !== season && seasonal(k.surface.tiles))) return undefined;
