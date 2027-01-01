@@ -68,7 +68,7 @@ pub struct Roll {
 /// Where a craft is and how it moves.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct State {
-    pub t_s: f64,
+    pub flown_s: f64,
     /// Above the reference radius, m.
     pub h_m: f64,
     pub speed_m_s: f64,
@@ -216,7 +216,7 @@ impl Pilot<'_> {
             }
             let drag = q * self.drag_m2(cl);
             let next = State {
-                t_s: a.t_s + dt,
+                flown_s: a.flown_s + dt,
                 h_m: a.h_m - sink * dt,
                 speed_m_s: (v + (-drag - g * m::sin(a.gamma)) * dt).max(0.0),
                 gamma: (a.gamma + (lift - bend) / v * dt).clamp(-1.5, 1.5),
@@ -250,7 +250,7 @@ impl Pilot<'_> {
             high *= 1.5;
         }
         State {
-            t_s: 0.0,
+            flown_s: 0.0,
             h_m: w.ground_m + high,
             speed_m_s: v,
             gamma: -m::atan2(sine, m::sqrt(1.0 - sine * sine)),
@@ -292,8 +292,8 @@ impl Pilot<'_> {
             ..from
         };
         let mut braking = false;
-        while a.speed_m_s > 0.0 && a.t_s - from.t_s < 3600.0 {
-            let since = a.t_s - from.t_s;
+        while a.speed_m_s > 0.0 && a.flown_s - from.flown_s < 3600.0 {
+            let since = a.flown_s - from.flown_s;
             let left = (1.0 - since / k.brakes_after_s.max(1e-3)).max(0.0);
             let cl = self.landing_lift() * left;
             if left <= 0.0 && !braking {
@@ -310,7 +310,7 @@ impl Pilot<'_> {
             let v = (a.speed_m_s - slows * dt).max(0.0);
             a.x_m += 0.5 * (a.speed_m_s + v) * dt;
             a.speed_m_s = v;
-            a.t_s += dt;
+            a.flown_s += dt;
         }
         told.next_s = 0.0;
         told.line(self, &a, 0.0, 0.0, 0.0, CLOSE_S, "roll");
@@ -327,22 +327,22 @@ struct Told {
 impl Told {
     fn event(&mut self, a: &State, kind: &str, text: String) {
         self.events.push(DescentEvent {
-            t_s: a.t_s,
+            t_s: a.flown_s,
             kind: kind.into(),
             text,
         });
         // The film finds its cuts by the phase: say it at once.
-        self.next_s = a.t_s;
+        self.next_s = a.flown_s;
     }
     #[allow(clippy::too_many_arguments)]
     fn line(&mut self, p: &Pilot, a: &State, z: f64, drag: f64, cl: f64, every: f64, phase: &str) {
-        if a.t_s < self.next_s {
+        if a.flown_s < self.next_s {
             return;
         }
-        self.next_s = a.t_s + every;
+        self.next_s = a.flown_s + every;
         let [nose] = crate::sums::run("sse.flight.wing_angle", &[cl, p.k.area_m2, p.k.span_m]);
         self.lines.push(Telemetry {
-            t_s: a.t_s,
+            t_s: a.flown_s,
             altitude_m: z.max(0.0),
             speed_m_s: a.speed_m_s,
             vertical_m_s: a.speed_m_s * m::sin(a.gamma),
@@ -381,7 +381,7 @@ pub fn bring_in(
     };
     let (ratio, steady) = p.approach();
     let mut told = Told {
-        next_s: from.t_s,
+        next_s: from.flown_s,
         events: vec![],
         lines: vec![],
     };
@@ -421,7 +421,7 @@ pub fn bring_in(
         roll: Roll {
             speed_m_s: v,
             distance_m,
-            seconds: at.t_s - end.at.t_s,
+            seconds: at.flown_s - end.at.flown_s,
             wheels_speed_m_s: k.wheels_speed_m_s,
             slowest_m_s: slowest(k, mass_kg, w.gravity_m_s2, rho),
             approach_m_s: steady.speed_m_s,
