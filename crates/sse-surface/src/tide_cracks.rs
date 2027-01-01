@@ -436,10 +436,19 @@ fn walk(
         if !on {
             way = way.map(|x| -x);
         }
-        // A crack that would turn back into ground it has let go stops.
-        if let Some(h) = head.filter(|_| out.len() > RUN) {
-            let first = [0, 1, 2].map(|k| out[RUN][k] - out[0][k]);
-            if dot(h, way) < 0.35 || dot(unit(first), way) < -0.3 {
+        // It stops where it would turn square: that ground is already let go.
+        if let Some(h) = head {
+            let far = out[RUN.min(out.len() - 1)];
+            let first = [0, 1, 2].map(|k| far[k] - out[0][k]);
+            let square = if out.len() > RUN { 0.35 } else { 0.1 };
+            // A slow crack bends all along and turns at a point; one that ran
+            // straight and then meets a pull square to it is at its end.
+            let n = out.len();
+            let corner = n > 6 && {
+                let ran = |k: usize| unit([0, 1, 2].map(|i| out[k][i] - out[k - 1][i]));
+                dot(ran(n - 1), ran(n - 6)) > 0.95 && dot(ran(n - 1), way) < 0.5
+            };
+            if corner || dot(h, way) < square || dot(unit(first), way) < 0.2 {
                 break;
             }
         }
@@ -501,7 +510,7 @@ pub fn of_world(
         thick_m: shell,
         radius_m: r,
         gravity_m_s2: env.gravity_m_s2,
-        orbit_s: days * 86_400.0,
+        orbit_s: days * sse_core::sheet::DAY,
         grain_m_s: grain,
         ocean_share: s.top_layer.snow_organic_share,
         key: crate::place_hash::fnv1a32(&format!("{}#cracks", body.address)) as u64,

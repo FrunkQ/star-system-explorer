@@ -148,7 +148,7 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
         let moon = |a_au: f64, radius: f64, mass: f64| -> sse_surface::Body {
             serde_json::from_value(json!({
                 "address": "u:st/sys:1/body:5/body:1", "label": "m", "mass_earth": mass,
-                "radius_earth": radius, "core_mass_fraction": 0.0, "age_gyr": 4.5,
+                "radius_earth": radius, "core_mass_fraction": 0.0, "age_gyr": 4.5, "climate": {"from": "fixed", "t_surface_k": 90.0},
                 "orbit": {"a_au": a_au, "e": 0.0, "host_msun": 2.86e-4}
             }))
             .unwrap()

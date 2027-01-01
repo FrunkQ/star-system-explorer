@@ -207,7 +207,11 @@ impl IceHops {
                 &mut next,
             )
             .ok()?;
-            core::mem::swap(&mut top, &mut next);
+            // The film settles within a step, and the ice it loses hangs on what it is
+            // now: meet halfway, or neighbouring cells swap dark and bright for ever.
+            for (x, n) in top.iter_mut().zip(&next) {
+                *x = 0.5 * (*x + n);
+            }
         }
         let pace = (0..n)
             .map(|i| (lands[i] + lost[i].max(0.0)) / column)

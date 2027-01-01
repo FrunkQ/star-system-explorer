@@ -38,6 +38,14 @@ fn the_daily_tide_cracks_a_floating_shell() {
     let most = c.daily.pull_pa * c.daily.peak;
     assert!((60e3..140e3).contains(&most), "{most}");
     assert!(c.lines() > 20);
+    // No line runs straight and then turns square.
+    for id in 0..c.lines() as u32 {
+        let l: Vec<_> = c.pieces.iter().filter(|p| p.line == id).collect();
+        let way = |p: &Piece| unit([0, 1, 2].map(|i| p.b[i] - p.a[i]));
+        assert!(l
+            .windows(7)
+            .all(|x| { dot(way(x[0]), way(x[5])) < 0.96 || dot(way(x[5]), way(x[6])) > 0.4 }));
+    }
     // A weaker tide (a rounder orbit) opens nothing.
     let mut x = [1.898e27, 4.8e22, 1.5608e6, 6.709e8, 0.0094, 1.315];
     x[4] = 0.001;

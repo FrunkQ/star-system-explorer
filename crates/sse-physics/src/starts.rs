@@ -296,7 +296,7 @@ pub fn engines_at(at: &str) -> impl Iterator<Item = &'static Engine> + '_ {
 /// (CT4b): a flow of its own that starts at [`WORLD_RESOLVED`] and publishes
 /// one of these drives the world. Any other shipped flow a GM starts there
 /// is shown beside the facts.
-const WORLD_ASKS: [&str; 2] = [MAGNETIC_MOMENT, TIDAL_POWER];
+const WORLD_ASKS: [&str; 4] = [MAGNETIC_MOMENT, TIDAL_POWER, MOON_DUST, ICE_OPENS];
 pub const MAGNETIC_MOMENT: &str = "body.magnetic_moment";
 pub const TIDAL_POWER: &str = "tides.heating_power";
 /// IF1: dust a small moon loses to the space round its planet.

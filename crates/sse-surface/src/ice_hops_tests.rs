@@ -74,6 +74,9 @@ fn ice_leaves_the_dusty_front_and_whitens_the_back_and_poles() {
         pole > 0.3 && back > 0.5 && front < 0.25,
         "{pole} {back} {front}"
     );
+    // The dark side is one dark ground, not a chequer of neighbours that swap.
+    let near = |k: f64| h.rgb([0.15 * k, -1.0, 0.1 * k], 1e18)[1];
+    assert!((-3..=3).all(|k| (near(k as f64) - front).abs() < 0.03));
     // A fresh crater on the dark side is bright, and darkens.
     let v = [0.0, -1.0, 0.0];
     assert!(h.rgb(v, 0.0)[1] > 0.8);

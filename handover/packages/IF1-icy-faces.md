@@ -23,7 +23,7 @@ one. Ensure we build physics chains that are editable". Nothing here reads a wor
 
 | What | Worked out | Published |
 |---|---|---|
-| Iapetus's dark and bright faces | about 0.11 and 0.74 in the middle of each | about 0.05 and 0.6 (Spencer and Denk 2010) |
+| Iapetus's dark and bright faces | under 0.2 and over 0.5 across each face (measured at each run of the kernel test) | about 0.05 and 0.6 (Spencer and Denk 2010) |
 | Dust on Iapetus's front over its life | tens of centimetres | about 20 cm (Verbiscer et al. 2009) |
 | Europa's daily tide | 26 m | about 30 m (Moore and Schubert 2000) |
 | Pull on Europa's ice | 87 kPa | about 100 kPa (Hoppa et al. 1999) |

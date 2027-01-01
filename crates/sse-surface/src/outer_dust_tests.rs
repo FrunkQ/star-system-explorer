@@ -4,7 +4,7 @@ fn moon(label: &str, a_m: f64, r_m: f64, kg: f64) -> crate::Body {
     serde_json::from_value(serde_json::json!({
         "address": "u:test/sys:1/body:5/body:1", "label": label,
         "mass_earth": kg / crate::M_EARTH_KG, "radius_earth": r_m / crate::R_EARTH_M,
-        "core_mass_fraction": 0.0, "age_gyr": 4.5,
+        "core_mass_fraction": 0.0, "age_gyr": 4.5, "climate": {"from": "fixed", "t_surface_k": 90.0},
         "orbit": {"a_au": a_m / crate::AU_M, "e": 0.0, "host_msun": 2.86e-4},
     }))
     .expect("a body")
