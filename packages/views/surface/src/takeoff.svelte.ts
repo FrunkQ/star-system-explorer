@@ -2,8 +2,8 @@
 // (`plan_ascent`) from the rocket's own build; the renderer cuts the film (takeoff-film.ts) and draws it (gpu-launch.ts).
 // The Surface view keeps one of these and asks it for the camera and the picture each frame; a seat's is set from what the
 // game master's screen sent, and plans the same climb on its own kernel.
-import { NO_SPEED, packDesigns, speedShown, pictureFrame, pictureNow, type AscentAsk, type AscentPlan, type LaunchShow, type Part, type PartsPalette, type ViewSession } from "../../../ui-contract/src/index.ts";
-import { ascentAt, BIG_FLAME_K, flameBright, cutAt, cutTakeoff, filmTime, flameAt, FLAMES, heldBuilds, lampOf, launchCloud, launchScene, launchStands, PAD_LOOKS, playOn, playRate, rocketAt, stagedRocket, takeoffClock, takeoffSpan, takeoffView, TAKEOFF_FILM, withTop, type BuildRecipe, type RocketFlame, type LampLight, type LaunchScene, type PadLook, type PlacedFlame, type StagedRocket, type SurfaceGpu, type TakeoffCamera, type TakeoffCut, type TakeoffShot } from "../../../renderer/src/index.ts";
+import { NO_SPEED, speedShown, HOP_VERDICT_WORDS, packDesigns, pictureFrame, pictureNow, type AscentAsk, type AscentPlan, type LaunchShow, type Part, type PartsPalette, type StageHome, type ViewSession } from "../../../ui-contract/src/index.ts";
+import { ascentAt, BIG_FLAME_K, flameBright, cutAt, cutTakeoff, filmTime, flameAt, FLAMES, heldBuilds, homeAsk, homeBurn, homeFrom, homeView, HOME_FILM, inner, lampOf, launchCloud, launchScene, launchStands, padFor, PAD_LOOKS, playOn, playRate, rocketAt, stagedRocket, takeoffClock, takeoffSpan, takeoffView, TAKEOFF_FILM, withTop, type BuildRecipe, type RocketFlame, type LampLight, type LaunchScene, type PadLook, type PlacedFlame, type StagedRocket, type SurfaceGpu, type TakeoffCamera, type TakeoffCut, type TakeoffShot } from "../../../renderer/src/index.ts";
 import { climbLens, climbOf } from "../../ship-display/src/index.ts";
 import { packParts } from "./held-here.ts";
 import { OneAsk } from "./one-ask.ts";
@@ -37,6 +37,9 @@ export function rocketsIn(packs: readonly { id: string }[], palette: PartsPalett
   return { rockets: [...built.sort(by), ...stacks.sort(by)], palette: whole };
 }
 
+/** The pad a rocket is stood on until another is chosen: one with a stage that comes home stands where arms can take it. */
+export const padOf = (c: RocketChoice | null): PadLook => (c?.build()?.parts.some((p) => p.comes_home) ? "catch" : "apollo");
+
 /** What the view lends it each frame. */
 export interface TakeoffGround {
   gpu: SurfaceGpu;
@@ -64,7 +67,7 @@ export class Takeoff {
   t_s = $state(-10);
   camera = $state<TakeoffChoice>("film");
   pace = $state(1);
-  shot = $state<{ id: string; camera: TakeoffCamera }>({ id: "", camera: "pad" });
+  shot = $state<{ id: string; camera: TakeoffCamera; home?: boolean }>({ id: "", camera: "pad" });
   rate = $state(1);
   /** The figure the picture's speed mark shows (speed-mark.ts). */
   speed = $state.raw(NO_SPEED);
@@ -72,6 +75,8 @@ export class Takeoff {
   shownU = $state(0);
   /** Drawn: the scene's key, for tests and for the picture to wait on. */
   drawn = $state("");
+  /** Its climb, and the way home of a stage that has one, are worked out: it can be let go. */
+  settled = $state(false);
   scene: LaunchScene | null = null;
   private kept: { palette: PartsPalette; show: LaunchShow; rocket: StagedRocket | null } | null = null;
   private cloud: ((t_s: number) => ReturnType<ReturnType<typeof launchCloud>>) | null = null;
@@ -79,17 +84,23 @@ export class Takeoff {
   private flames: PlacedFlame[] = [];
   private played = 0;
   private readonly climb = new OneAsk();
+  private readonly homeward = new OneAsk();
   private lamps_now: LampLight[] = [];
 
   /** This screen's own view of it, where it holds one (RG1's `landing_view`): the ship's own screen, whatever the game master watches. */
   own = $state<string | null>(null);
+  /** Why a stage meant to come home does not. */
+  homeSays = $state<string | null>(null);
   readonly climb_of = $derived(this.plan ? climbOf(this.plan) : null);
   /** The ship's own screen is what is seen. */
   readonly onScreen = $derived(!!this.standing && !!this.climb_of && (this.own === "screen" || (this.own === null && this.flying && this.camera === "screen")));
-  readonly cuts = $derived<TakeoffCut[]>(!this.plan ? [] : this.camera === "screen" ? toOrbit(this.plan) : cutTakeoff(TAKEOFF_FILM, this.plan));
+  /** A stage of it on its way back to the arms. */
+  home = $state.raw<StageHome | null>(null);
+  readonly cuts = $derived<TakeoffCut[]>(!this.plan ? [] : this.camera === "screen" ? toOrbit(this.plan) : cutTakeoff(this.home ? HOME_FILM : TAKEOFF_FILM, this.plan, this.home));
   readonly clock = $derived(takeoffClock(this.cuts));
-  readonly now = $derived(this.plan ? ascentAt(this.plan.ascent.telemetry, this.t_s) : null);
-  readonly events = $derived(this.plan ? this.plan.ascent.events.filter((e) => e.t_s <= this.t_s) : []);
+  /** The figures of what is watched: the rocket's, or the stage's that flies home. */
+  readonly now = $derived(!this.plan ? null : this.home && this.shot.home ? homeBurn(this.plan, this.home, this.t_s) : ascentAt(this.plan.ascent.telemetry, this.t_s));
+  readonly events = $derived(this.plan ? [...this.plan.ascent.events, ...(this.home?.events ?? [])].filter((e) => e.t_s <= this.t_s && (!this.home || e.t_s < this.home.from_s || e.kind.startsWith("home-") === !!this.shot.home)).sort((a, b) => a.t_s - b.t_s) : []);
 
   /** Its palette with the parts sent along with it. */
   private paletteFor(p: PartsPalette, s: LaunchShow): PartsPalette {
@@ -103,20 +114,24 @@ export class Takeoff {
   }
 
   /** Stand a rocket on a pad here. */
-  async stand(c: RocketChoice, look: PadLook, packs: readonly unknown[]): Promise<boolean> {
+  async stand(c: RocketChoice, look: PadLook, packs: readonly unknown[], heading_deg?: number): Promise<boolean> {
     const build = c.build();
     if (!build) return false;
     const parts = (await packParts(packs))?.(build) ?? [];
     this.leave();
-    this.standing = JSON.parse(JSON.stringify({ name: c.name, build, look, ...(parts.length ? { parts } : {}) })) as LaunchShow;
+    this.standing = JSON.parse(JSON.stringify({ id: c.id, name: c.name, build, look, ...(heading_deg !== undefined ? { heading_deg } : {}), ...(parts.length ? { parts } : {}) })) as LaunchShow;
     return true;
   }
   /** Take the pad and all away. */
   leave() {
     this.climb.drop();
+    this.homeward.drop();
     this.standing = null;
     this.plan = null;
+    this.home = null;
+    this.homeSays = null;
     this.failed = null;
+    this.settled = false;
     this.planning = this.flying = this.gone = false;
     this.u = 0;
     this.t_s = -10;
@@ -126,11 +141,11 @@ export class Takeoff {
     this.flames = [];
   }
   /** Fly it on paper: the kernel's climb from this pad. Somebody waits on the first, so it goes before the page's other reads. */
-  async fly(session: { planAscent?: ViewSession["planAscent"]; urgently?: ViewSession["urgently"] }, p: PartsPalette, at: { system: string; body: string; lat_deg: number; lon_deg: number }) {
+  async fly(session: { planAscent?: ViewSession["planAscent"]; planHop?: ViewSession["planHop"]; urgently?: ViewSession["urgently"] }, p: PartsPalette, at: { system: string; body: string; lat_deg: number; lon_deg: number }) {
     const r = this.rocket(p);
     const s = this.standing;
     if (!r || !s || !session.planAscent) return void (this.failed = "Nothing here says how this one is pushed.");
-    const ask: AscentAsk = { ...at, rocket: r.flown };
+    const ask: AscentAsk = { ...at, rocket: r.flown, ...(s.heading_deg !== undefined ? { heading_deg: s.heading_deg } : {}) };
     if (!this.plan) this.planning = true;
     this.failed = null;
     await this.climb.ask(
@@ -140,6 +155,19 @@ export class Takeoff {
         this.planning = false;
         if (got.ok) this.plan = got.plan;
         else this.failed = got.message;
+      },
+    );
+    // The way home is the game master's to work out, and goes with the rocket to every seat.
+    const back = this.plan && session.planHop && !this.flying ? homeAsk(this.plan, r, padFor(r, padLook(s.look)), at) : null;
+    if (!back) return void (this.settled = !!this.plan || !!this.failed);
+    await this.homeward.ask(
+      JSON.stringify(back),
+      () => session.planHop!(back.ask),
+      (got) => {
+        const home = got.ok && this.plan ? homeFrom(this.plan, back.stage, got.plan) : null;
+        if (JSON.stringify(home) !== JSON.stringify(this.home)) this.home = home;
+        this.homeSays = home ? null : got.ok ? (HOP_VERDICT_WORDS[got.plan.verdict ?? ""] ?? "It cannot come home") : got.message;
+        this.settled = true;
       },
     );
   }
@@ -161,15 +189,16 @@ export class Takeoff {
   /** What every seat is told of it. */
   show(): LaunchShow | null {
     const s = this.standing;
-    return s ? { ...s, ...(this.flying ? { fly: { u: Math.round(this.u * 1000) / 1000, camera: this.camera, pace: this.pace } } : {}), ...(this.gone ? { gone: true } : {}) } : null;
+    return s ? { ...s, ...(this.home ? { home: this.home } : {}), ...(this.flying ? { fly: { u: Math.round(this.u * 1000) / 1000, camera: this.camera, pace: this.pace } } : {}), ...(this.gone ? { gone: true } : {}) } : null;
   }
   /** A seat: follow what the game master's screen sent. */
   follow(s: LaunchShow | null) {
     if (!s) return void (this.standing && this.leave());
     if (!this.standing || this.standing.look !== s.look || JSON.stringify(this.standing.build) !== JSON.stringify(s.build)) {
       this.leave();
-      this.standing = { name: s.name, build: s.build, look: s.look, ...(s.parts ? { parts: s.parts } : {}) };
+      this.standing = { name: s.name, build: s.build, look: s.look, ...(s.parts ? { parts: s.parts } : {}), ...(s.heading_deg !== undefined ? { heading_deg: s.heading_deg } : {}) };
     }
+    if (JSON.stringify(s.home ?? null) !== JSON.stringify(this.home)) this.home = s.home ?? null;
     this.gone = !!s.gone;
     if (!s.fly) return void (this.flying = false);
     (this.camera = s.fly.camera as TakeoffChoice), (this.pace = s.fly.pace);
@@ -191,7 +220,10 @@ export class Takeoff {
     const cut = cutAt(this.cuts as unknown as Parameters<typeof cutAt>[0], t) as unknown as { cut: TakeoffCut; share: number } | null;
     const camera = this.camera === "film" || this.camera === "screen" ? (cut?.cut.shot.camera ?? "pad") : this.camera;
     const id = this.onScreen ? "screen" : this.camera === "film" ? (cut?.cut.shot.id ?? "") : camera;
-    if (id !== this.shot.id || camera !== this.shot.camera) this.shot = { id, camera };
+    // Held on one camera, what stands on the ground looks up at the stage that comes back once the rocket is far off.
+    const far = !!this.home && t > this.home.from_s + LOOKS_BACK_S;
+    const home = !!this.home && t >= this.home.from_s && (camera === "home" || (this.camera === "film" ? !!cut?.cut.shot.home : far && (camera === "pad" || camera === "track" || camera === "tower" || camera === "mount")));
+    if (id !== this.shot.id || camera !== this.shot.camera || home !== !!this.shot.home) this.shot = { id, camera, ...(home ? { home } : {}) };
     const rate = playRate(this.clock, this.u, this.clock.length_s, this.pace);
     if (Math.abs(rate - this.rate) > 0.05 * this.rate || (rate === 0) !== (this.rate === 0)) this.rate = rate;
     this.speed = speedShown(this.speed, rate, now / 1000, id);
@@ -201,7 +233,9 @@ export class Takeoff {
       const { fwd, ...look } = climbLens(this.climb_of, t, s.foot_z + p.rocket.length_m * 1.02);
       return { ...look, forward: fwd };
     }
-    const v = takeoffView(camera, { plan: p, rocket: s.rocket, foot_z: s.foot_z, ground_z: s.ground_z, clear_m: s.pad.clear_m - s.pad.stand_m, pad_m: s.pad.radius_m, ground: height, tops_m }, t, cut?.share ?? 0);
+    const place = { plan: p, rocket: s.rocket, foot_z: s.foot_z, ground_z: s.ground_z, clear_m: s.pad.clear_m - s.pad.stand_m, pad_m: s.pad.radius_m, ways: s.pad.flame, ground: height, tops_m };
+    const share = this.camera === "film" ? (cut?.share ?? 0) : 0.5;
+    const v = home && this.home ? homeView(camera, { ...place, home: this.home, end_z: s.end_z }, t, share) : takeoffView(camera === "home" ? "beside" : camera, place, t, cut?.share ?? 0);
     // Framed for a wide picture: a tall one sees as much across.
     const fov = aspect >= 1.2 ? v.fov_deg : (2 * Math.atan(Math.tan((v.fov_deg * Math.PI) / 360) * Math.min(2, 1.2 / aspect)) * 180) / Math.PI;
     return { ...v, fov_deg: fov };
@@ -217,18 +251,9 @@ export class Takeoff {
     }
     const rocket = this.rocket(g.palette);
     if (!rocket) return;
-    const look = (PAD_LOOKS as readonly string[]).includes(s.look) ? (s.look as PadLook) : "apollo";
+    const look = padLook(s.look);
     // Laid once on the ground as it is first drawn there, and again only where that ground has come out higher.
-    const over = () => {
-      const R = Math.max(9, 2.6 * rocket.foot_m, 0.55 * rocket.flown.length_m);
-      let [hi, lo] = [-Infinity, Infinity];
-      for (const k of [0, 0.35, 0.7, 1])
-        for (let i = 0; i < 12; i++) {
-          const z = g.height(R * k * Math.cos((i * Math.PI) / 6), R * k * Math.sin((i * Math.PI) / 6));
-          if (Number.isFinite(z)) (hi = Math.max(hi, z)), (lo = Math.min(lo, z));
-        }
-      return { hi, lo };
-    };
+    const over = () => layPad(rocket, g.height);
     const ground = this.flying && this.scene ? null : over();
     if (ground && !Number.isFinite(ground.hi)) return;
     const key = `${look}|${s.name}|${ground ? Math.round(ground.hi * 2) : ""}`;
@@ -243,7 +268,7 @@ export class Takeoff {
     if (!scene) return;
     const p = this.plan;
     const t = this.flying || this.gone ? this.t_s : -1e4;
-    const stands = p ? launchStands(scene, p, t) : launchStands(scene, STILL, -1e4);
+    const stands = p ? launchStands(scene, p, t, this.home) : launchStands(scene, STILL, -1e4);
     if (this.drawn !== lit) {
       g.gpu.setLaunch(scene.things.map((thing, i) => ({ thing, stand: stands[i]! })), g.lamp, g.soil, g.library);
       this.drawn = lit;
@@ -255,10 +280,30 @@ export class Takeoff {
       const now = ascentAt(p.ascent.telemetry, t);
       const flame = t > -1e3 ? flameAt(p, scene.rocket.jets, now) : null;
       if (flame) this.burn(flame, scene, p, t, g);
+      if (this.home && t >= this.home.from_s) this.burnHome(this.home, scene, p, t, g);
     }
     g.gpu.launchFrame({ stands, flames: this.flames, puffs: this.cloud && t > -1e3 ? this.cloud(t) : [], ground_z: scene.ground_z, t_s: t });
   }
 
+  /** The fire of the stage that flies home, out of the engines it burns. */
+  private burnHome(home: StageHome, scene: LaunchScene, p: AscentPlan, t: number, g: TakeoffGround) {
+    const now = homeBurn(p, home, t);
+    const flame = flameAt(p, inner(scene.rocket.jets, home.stage, now.engines), now, false);
+    const i = scene.things.findIndex((q) => q.id === `rocket/stage-${home.stage}`);
+    const stand = launchStands(scene, p, t, home)[i];
+    if (!flame || !stand) return;
+    const nose = stand.axes[0] as V3;
+    const at = add(stand.origin as V3, nose, Math.min(...scene.rocket.jets.filter((j) => j.stage === home.stage).map((j) => j.at[0])));
+    const along: V3 = [-nose[0], -nose[1], -nose[2]];
+    const bright = flameBright(flame.exhaust, flame.thrust, g.star);
+    const cut = nose[2] > 0.9 ? Math.max(1, (at[2] - scene.ground_z) / nose[2]) : undefined;
+    this.flames.unshift({ flame, at, along, east: stand.axes[1], north: stand.axes[2], bright, ...(cut !== undefined ? { cut_m: cut } : {}) });
+    const width = Math.max(...flame.jets.map((j) => Math.hypot(j[0], j[1]) + j[2]));
+    const shown = Math.min(flame.length_m, cut ?? Infinity);
+    const mid = add(at, along, 0.35 * shown);
+    const lm = Math.PI * bright * 0.3 * (1 - Math.exp(-flame.thick)) * g.lux_unit * 2 * Math.PI * width * shown;
+    if (lm > 0) this.lamps_now.push(lampOf("home/flame", { flux_lm: lm, beam_deg: 180, colour_k: flame.exhaust === "sooty" ? BIG_FLAME_K : FLAMES.hydrogen.lamp_k }, [mid[0], mid[1], Math.max(mid[2], scene.ground_z + 2)], undefined, true, Math.max(2, 0.3 * shown)));
+  }
   private burn(flame: RocketFlame, scene: LaunchScene, p: AscentPlan, t: number, g: TakeoffGround) {
     const r = rocketAt(p, scene.foot_z, t);
     const body = scene.rocket.bodies.find((b) => b.kind === "stage" && b.stage === r.s.stage);
@@ -267,7 +312,7 @@ export class Takeoff {
     const along: V3 = [-r.nose[0], -r.nose[1], -r.nose[2]];
     // As the rocket's own parts are turned (launch-scene.ts).
     const i = scene.things.findIndex((q) => q.id === `rocket/${body?.key}`);
-    const axes = launchStands(scene, p, t)[i]?.axes ?? [r.nose, [1, 0, 0], [0, 1, 0]];
+    const axes = launchStands(scene, p, t, this.home)[i]?.axes ?? [r.nose, [1, 0, 0], [0, 1, 0]];
     const bright = flameBright(flame.exhaust, flame.thrust, g.star);
     // Down the trench it is turned aside: what goes on past the deck is led out of the trench's ends.
     const over = at[2] - scene.ground_z;
@@ -313,10 +358,10 @@ export class Takeoff {
   }
   /** How far off and how high the film takes the eye, metres: how much of the world's ground it can see. */
   readonly reach = $derived.by<{ far_m: number; up_m: number } | null>(() => {
-    const end = this.cuts[this.cuts.length - 1];
-    if (!this.plan || !end) return null;
-    const s = ascentAt(this.plan.ascent.telemetry, end.to_s);
-    return { far_m: s.downrange_km * 1000, up_m: s.altitude_m };
+    const [p, cuts] = [this.plan, this.cuts];
+    if (!p || !cuts.length) return null;
+    const at = cuts.flatMap((c) => (this.home && c.shot.home ? [homeBurn(p, this.home, c.from_s), homeBurn(p, this.home, c.to_s)] : [ascentAt(p.ascent.telemetry, c.to_s)]));
+    return { far_m: 1000 * Math.max(...at.map((s) => s.downrange_km)), up_m: Math.max(...at.map((s) => s.altitude_m)) };
   });
   /** Where to stand to see it whole: metres from the pad's middle, and how high to look. */
   view(): { back: number; up: number } | null {
@@ -324,6 +369,18 @@ export class Takeoff {
     return s ? { back: Math.max(2.3 * s.pad.clear_m, 1.6 * s.pad.radius_m), up: 0.42 * s.pad.clear_m } : null;
   }
 }
+/** The highest and lowest ground under a rocket's pad. */
+export function layPad(rocket: StagedRocket, height: (x: number, y: number) => number): { hi: number; lo: number } {
+  const R = Math.max(9, 2.6 * rocket.foot_m, 0.55 * rocket.flown.length_m);
+  let [hi, lo] = [-Infinity, Infinity];
+  for (const k of [0, 0.35, 0.7, 1])
+    for (let i = 0; i < 12; i++) {
+      const z = height(R * k * Math.cos((i * Math.PI) / 6), R * k * Math.sin((i * Math.PI) / 6));
+      if (Number.isFinite(z)) (hi = Math.max(hi, z)), (lo = Math.min(lo, z));
+    }
+  return { hi, lo };
+}
+export const padLook = (look: string): PadLook => ((PAD_LOOKS as readonly string[]).includes(look) ? (look as PadLook) : "apollo");
 /** The whole climb as one shot, to a few seconds after it is in orbit (or its end, for one that never is). */
 function toOrbit(p: AscentPlan): TakeoffCut[] {
   const [from, film_end] = takeoffSpan(p);
@@ -331,6 +388,8 @@ function toOrbit(p: AscentPlan): TakeoffCut[] {
   const last = p.ascent.telemetry[p.ascent.telemetry.length - 1]?.t_s ?? film_end;
   return [{ shot: SCREEN_SHOT[0]!, from_s: from, to_s: orbit !== undefined ? orbit + 6 : Math.max(film_end, last) }];
 }
+/** Seconds after the parting that a camera on the ground turns back to what comes home. */
+const LOOKS_BACK_S = 60;
 /** How many seconds of the climb go by in each second watched, once the film has left it. */
 const RUNS_ON_AT = 8;
 /** Runs a screen on by itself for so many seconds of the climb, on the one picture time (a held picture is stepped). Gives its stop. */

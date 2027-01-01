@@ -40,6 +40,12 @@ const AS_NEW: Livery = { wear: 0, fittings: false };
 /** The day of a date, as the assembly writes days. */
 export const dayOf = (d: Date | string): string => (typeof d === "string" ? d.slice(0, 10) : d.toISOString().slice(0, 10));
 
+/** The day a time falls on, as a pack's assemblies name their days (the present is J2000.0, UTC noon). */
+export const dayAt = (t_s: number): string | undefined => {
+  const d = new Date(Date.UTC(2000, 0, 1, 12) + t_s * 1000);
+  return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : undefined;
+};
+
 /** The station as it stood on `day` (YYYY-MM-DD): every element whose first placement is on or before it and that had
  * not left, each at its latest placement, carriers before what they carry. An element whose carrier is not there is
  * left out and named, as is one that would come before its carrier (a loop in the data). */

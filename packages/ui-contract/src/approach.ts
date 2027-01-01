@@ -95,7 +95,7 @@ export type ApproachWords = "captions" | "names" | "none";
 export type ApproachStyle = "true" | "chart" | "viewer";
 /** "short" is the everyday zoom between two levels (about 0.6 s a rung, design 5.6); the others are rates. */
 export type ApproachPace = "short" | "brisk" | "stately" | "slow" | { total_s: number };
-export type ApproachEnds = "camera" | "landing";
+export type ApproachEnds = "camera" | "landing" | "launch";
 /** How the camera gets there: straight in with the destination in the middle all the way, or swinging round it. */
 export type ApproachPath = "straight" | "cinematic";
 
@@ -115,8 +115,11 @@ export interface Approach {
   /** The view style travelled in. "viewer", or left out: the desk's remembered style (three desks note 13A). */
   style?: ApproachStyle;
   pace?: ApproachPace;
-  /** The camera simply arrives, or the last leg is the kernel's flown descent (a site only). */
+  /** The camera simply arrives, or the last leg is flown by the kernel (a site only): down in the lander, or up on the
+   * rocket the site stands (LP6). */
   ends?: ApproachEnds;
+  /** The card gone on to by itself once this one's flight or ride has ended (LP6): one travelogue over several cards. */
+  next?: { card: string };
   /** Ride the route the card shows (its view record's `route`) over its dates, after any zoom (travelogues TL1; played
    * by TL3). Left out: no ride. */
   along?: boolean;
@@ -189,7 +192,7 @@ export const APPROACH_MAX_S = 3600;
 export function checkApproach(raw: unknown): string | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return "the way in is not an object";
   const o = raw as Record<string, unknown>;
-  for (const k of Object.keys(o)) if (!["schema", "from", "stops", "go_on", "hud", "words", "style", "pace", "ends", "along", "path", "mark"].includes(k)) return `the way in has an unknown key "${k}"`;
+  for (const k of Object.keys(o)) if (!["schema", "from", "stops", "go_on", "hud", "words", "style", "pace", "ends", "next", "along", "path", "mark"].includes(k)) return `the way in has an unknown key "${k}"`;
   if (o.schema !== undefined && o.schema !== APPROACH_SCHEMA) return `the way in is not ${APPROACH_SCHEMA}`;
   if (o.from !== undefined && o.from !== "here" && !isRung(o.from) && !isCardFrom(o.from)) return "the way in starts at no rung and no card";
   if (o.stops !== undefined && o.stops !== "each" && o.stops !== "none" && !(Array.isArray(o.stops) && o.stops.every(isRung))) return "the way in's stops are not each, none or a list of rungs";
@@ -204,7 +207,8 @@ export function checkApproach(raw: unknown): string | null {
     const p = o.pace as Record<string, unknown> | null;
     if (!p || typeof p !== "object" || !finitePos(p.total_s) || p.total_s > APPROACH_MAX_S) return "the way in's pace is not short, brisk, stately, slow or a length in seconds";
   }
-  if (o.ends !== undefined && !one(o.ends, ["camera", "landing"])) return "the way in does not end with the camera or the landing";
+  if (o.ends !== undefined && !one(o.ends, ["camera", "landing", "launch"])) return "the way in does not end with the camera, the landing or the launch";
+  if (o.next !== undefined && !isCardFrom(o.next)) return "the way in goes on to no card";
   if (o.along !== undefined && typeof o.along !== "boolean") return "the way in's along is not yes or no";
   if (o.path !== undefined && !one(o.path, ["straight", "cinematic"])) return "the way in's path is not straight or cinematic";
   if (o.mark !== undefined && typeof o.mark !== "boolean") return "the way in's mark is not yes or no";
@@ -226,6 +230,7 @@ export function approachFrom(raw: unknown): Approach | null {
   if (o.style !== undefined) out.style = o.style;
   if (o.pace !== undefined) out.pace = typeof o.pace === "string" ? o.pace : { total_s: o.pace.total_s };
   if (o.ends !== undefined) out.ends = o.ends;
+  if (o.next !== undefined) out.next = { card: o.next.card };
   if (o.along !== undefined) out.along = o.along;
   if (o.path !== undefined) out.path = o.path;
   if (o.mark !== undefined) out.mark = o.mark;
@@ -235,8 +240,8 @@ export function approachFrom(raw: unknown): Approach | null {
 // The link form (design 5.1): `&from=web&stops=each` after the place, e.g. `#chart/world/sys/body~screen?site=1,2&from=web`
 // or `#chart/galaxy?from=web` when the place has no settings of its own. Keys in this order, each only when set:
 // from (a rung, here, or card:<id>), stops (each, none or rungs joined by "."), go_on (press or seconds), hud, words,
-// style, pace (a name or seconds), ends, along (1), path, mark (1 or 0).
-const LINK_KEYS = ["from", "stops", "go_on", "hud", "words", "style", "pace", "ends", "along", "path", "mark"] as const;
+// style, pace (a name or seconds), ends, next (a card's id), along (1), path, mark (1 or 0).
+const LINK_KEYS = ["from", "stops", "go_on", "hud", "words", "style", "pace", "ends", "next", "along", "path", "mark"] as const;
 
 // Link text, not a figure for people: rounded to a thousandth of a second.
 const num = (x: number) => String(Math.round(x * 1000) / 1000);
@@ -252,6 +257,7 @@ export function approachQuery(a: Approach): string {
   if (a.style) out.push(`style=${a.style}`);
   if (a.pace) out.push(`pace=${typeof a.pace === "string" ? a.pace : num(a.pace.total_s)}`);
   if (a.ends) out.push(`ends=${a.ends}`);
+  if (a.next) out.push(`next=${a.next.card}`);
   if (a.along) out.push("along=1");
   if (a.path) out.push(`path=${a.path}`);
   if (a.mark !== undefined) out.push(`mark=${a.mark ? 1 : 0}`);
@@ -290,6 +296,7 @@ export function splitApproach(hash: string): { hash: string; approach: Approach 
     else if (k === "go_on") raw.go_on = v === "press" ? "press" : { after_s: Number(v) };
     else if (k === "pace") raw.pace = /^\d/.test(v) ? { total_s: Number(v) } : v;
     else if (k === "from" && v.startsWith("card:")) raw.from = { card: v.slice(5) };
+    else if (k === "next") raw.next = { card: v };
     else if (k === "along" || k === "mark") raw[k] = v === "1";
     else raw[k] = v;
   }
