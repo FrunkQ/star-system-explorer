@@ -95,3 +95,49 @@ fn a_pool_meets_its_shore_at_its_own_level() {
         assert!(shores > 100 && wet_all > 1000);
     }
 }
+
+/// TS2: with no sea on record the datum is only a mark to measure from: ground below it is dry, unless a lake holds it.
+/// (Once Titan's climate named its methane, half of Titan read as under a methane sea.)
+#[test]
+fn low_ground_by_methane_lakes_is_dry() {
+    let all = crate::scenario::fixtures().into_iter();
+    let b = all.map(|f| f.body).find(|b| b.label == "Titan").unwrap();
+    let air = [("n2", 0.9435), ("ch4", 0.0565)];
+    let opts = crate::survey::SurveyOptions {
+        gases: Some(air.map(|(g, x)| (g.to_string(), x)).into()),
+        star_distance_au: Some(9.58),
+        ..Default::default()
+    };
+    let seed = sse_core::draw::Seed::from_text("sse4-pools-tests");
+    let sv = orbit_world(&crate::scenario::settings(), &b, &seed, b.age_gyr, &opts).unwrap();
+    let a = &sv.atlas;
+    let named = a.layers().unwrap().climate.liquid.clone();
+    assert_eq!(named.as_deref(), Some("methane"), "the climate names it");
+    assert!(!a.has_sea());
+    let lim = crate::site::SiteLimits {
+        slope_limit_deg: 90.0,
+        roughness_limit_m: 1e9,
+        site_radius_m: 100.0,
+    };
+    let (mut low, mut wet) = (0, 0);
+    for i in 0..400 {
+        let lat = m::asin((i as f64 + 0.5) / 200.0 - 1.0).to_degrees();
+        let lon = (i as f64 * 137.507_764) % 360.0 - 180.0;
+        let r = crate::site::site(a, lat, lon, &lim);
+        if r.height_m < 0.0 {
+            low += 1;
+            wet += usize::from(r.under_liquid.is_some());
+        }
+        assert!(r.under_liquid.is_some() || r.surface_m == r.height_m);
+    }
+    assert!(low > 50, "{low} low places");
+    assert!(wet * 10 < low, "{wet} of {low} low places read as wet");
+    // Out in its greatest lake a craft is in the methane.
+    let big = a
+        .pools
+        .iter()
+        .max_by(|p, q| p.half_km.total_cmp(&q.half_km));
+    let (lat, lon) = sse_core::sphere::lat_lon(big.unwrap().dir);
+    let r = crate::site::site(a, lat, lon, &lim);
+    assert_eq!(r.under_liquid.as_deref(), Some("methane"));
+}
