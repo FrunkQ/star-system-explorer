@@ -287,6 +287,7 @@ fn a_moons_seasons_are_its_planets() {
         ("enceladus", 26.7, 0.1),
         ("titania", 97.8, 0.5),
         ("charon", 119.6, 3.5),
+        ("triton", 129.0, 2.0),
     ] {
         let got = tilt(name);
         assert!((got - want).abs() < near, "{name}: {got:.2}");
