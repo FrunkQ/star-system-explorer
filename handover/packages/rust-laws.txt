@@ -605,6 +605,7 @@ crates/sse-kernel/src/cosmos.rs plumbing 7 grew 2026-12-27: clock to whole secon
 crates/sse-kernel/src/dams.rs plumbing 3 grew 2026-12-27: a direction as a latitude and longitude, which rivers lie near a place, and handing the lake's and storm's numbers to the blocks
 crates/sse-kernel/src/features.rs plumbing 3
 crates/sse-kernel/src/forms.rs plumbing 1 grew 2026-12-30: which side of a shell each star of several is on, from distances the climate keeps; the light itself is the insolation block
+crates/sse-kernel/src/galaxies.rs plumbing 1 grew 2026-12-31: GZ7, geometry, the tilt and long axis of a circle seen at a slant
 crates/sse-kernel/src/galaxy_light.rs plumbing 10
 crates/sse-kernel/src/galaxy_spin.rs plumbing 1 grew 2026-12-27: reads the kept books and runs their flow; the laws are blocks
 crates/sse-kernel/src/hang_line.rs plumbing 3 grew 2026-12-31: HL1, a world, its air and a design gathered for the blocks; how a craft stands and what a tow is told by, gathered the same way
