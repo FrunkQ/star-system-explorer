@@ -14,6 +14,7 @@ fn at(altitude_m: f64, speed_m_s: f64) -> Telemetry {
         heat_w_cm2: 0.0,
         phase: "entry".into(),
         thrust: 0.0,
+        nose_up_deg: None,
     }
 }
 

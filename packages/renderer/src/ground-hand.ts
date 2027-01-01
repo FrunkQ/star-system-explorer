@@ -54,6 +54,9 @@ const reach = (t: number, quick: number): number => (t <= 0 ? 0 : 1 - Math.exp(-
 /** An uneven sway about nothing, its root mean square 1. */
 const sway = (x: number, ph: number) => Math.sqrt(2 / 3) * (Math.sin(x + ph) + Math.sin(0.618 * x + 2.4 * ph) + Math.sin(1.414 * x + 4.1 * ph));
 
+/** How hard a last blast that began at `from_s` shakes the ground at `t_s`, 0 to 1: at once, then dying away. */
+export const blastKick = (from_s: number | null, t_s: number): number => (from_s === null || t_s < from_s ? 0 : Math.exp((from_s - t_s) / 0.45) * smooth(from_s, from_s + 0.06, t_s));
+
 /** The view from `stand` of a craft whose middle is at `mid`, `size_m` across. No hand: a steady long lens on its middle. */
 export function handHeld(stand: V3, mid: V3, size_m: number, hand?: Hand): { eye: V3; forward: V3; up: V3; fov_deg: number } {
   const to = (p: V3): V3 => [p[0] - stand[0], p[1] - stand[1], p[2] - stand[2]];

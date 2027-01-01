@@ -1186,8 +1186,11 @@ impl Flight<'_> {
             let want = if held || z < clear {
                 up
             } else if drift == Drift::Drifting {
-                // Nose along its way, ready to light again level.
-                m::atan2(c.w, c.u)
+                // Nose brought level while it drifts, as far off the wind as it can
+                // bear: a long rocket swings slowly, and one lit again while still
+                // pointing up would climb hard past its orbit.
+                let off = p.side_load_pa / a.q.max(1.0);
+                0.0_f64.clamp(a.path - off, a.path + off)
             } else if way.drift && drift == Drift::Climbing && said_q && a.q < p.steer_q_pa {
                 m::atan2(c.w, c.u)
             } else if drift == Drift::Closing
@@ -1352,7 +1355,9 @@ impl Flight<'_> {
                     let down = self.s.gravity_m_s2 * (self.s.radius_m / r) * (self.s.radius_m / r)
                         - c.u * c.u / r;
                     let go = self.time_to_go(&live, mass, t, (wanted - c.u).max(0.0));
-                    if c.w <= 0.0 || c.w / down.max(1e-6) <= 0.5 * go {
+                    // Not before its nose has come round, or the burn starts by climbing.
+                    let round = pitch <= want + turn * dt;
+                    if c.w <= 0.0 || round && c.w / down.max(1e-6) <= 0.5 * go {
                         drift = Drift::Closing;
                         say(t, "lit", "engines lit again to close the orbit".into());
                     }
@@ -1635,9 +1640,17 @@ pub fn ascend_from(
         loft: x[1].clamp(0.0, 1.0) * p.loft_max,
         drift,
     };
-    let try_at =
-        |x: [f64; 2], d: bool| worth(&f.fly(place(x, d), p.trial_step_s, false).outcome, full);
-    let (mut best, mut score, mut drift) = ([0.0, 0.0], f64::NEG_INFINITY, false);
+    // Every trial that got there, so that one that only just did can give way.
+    let mut there: Vec<(f64, [f64; 2], bool)> = vec![];
+    let mut try_at = |x: [f64; 2], d: bool| {
+        let w = worth(&f.fly(place(x, d), p.trial_step_s, false).outcome, full);
+        if w > 1.0 {
+            there.push((w, x, d));
+        }
+        w
+    };
+    // The best straight up, and the best that drifts.
+    let mut tops = [([0.0, 0.0], f64::NEG_INFINITY); 2];
     for d in [false, true] {
         for i in 0..=LOOK[0] {
             for k in 0..=LOOK[1] {
@@ -1646,43 +1659,78 @@ pub fn ascend_from(
                     f64::from(k) / f64::from(LOOK[1]),
                 ];
                 let w = try_at(x, d);
-                if w > score {
-                    (best, score, drift) = (x, w, d);
+                if w > tops[usize::from(d)].1 {
+                    tops[usize::from(d)] = (x, w);
                 }
             }
         }
     }
-    let mut step = LOOK.map(|n| 0.5 / f64::from(n));
-    for _ in 0..CLOSER {
-        let at = best;
-        // Tip and loft trade against each other, so it looks along the slants too.
-        const WAYS: [[f64; 2]; 8] = [
-            [1.0, 0.0],
-            [-1.0, 0.0],
-            [0.0, 1.0],
-            [0.0, -1.0],
-            [1.0, 1.0],
-            [-1.0, -1.0],
-            [1.0, -1.0],
-            [-1.0, 1.0],
-        ];
-        for d in WAYS {
-            let x = core::array::from_fn(|i| (at[i] + d[i] * step[i]).clamp(0.0, 1.0));
-            let w = try_at(x, drift);
-            if w > score {
-                (best, score) = (x, w);
+    let mut close_in = |drift: bool| -> [f64; 2] {
+        let (mut best, mut score) = tops[usize::from(drift)];
+        let mut step = LOOK.map(|n| 0.5 / f64::from(n));
+        for _ in 0..CLOSER {
+            let at = best;
+            // Tip and loft trade against each other, so it looks along the slants too.
+            const WAYS: [[f64; 2]; 8] = [
+                [1.0, 0.0],
+                [-1.0, 0.0],
+                [0.0, 1.0],
+                [0.0, -1.0],
+                [1.0, 1.0],
+                [-1.0, -1.0],
+                [1.0, -1.0],
+                [-1.0, 1.0],
+            ];
+            for d in WAYS {
+                let x = core::array::from_fn(|i| (at[i] + d[i] * step[i]).clamp(0.0, 1.0));
+                let w = try_at(x, drift);
+                if w > score {
+                    (best, score) = (x, w);
+                }
+            }
+            if best == at {
+                step = step.map(|s| 0.5 * s);
             }
         }
-        if best == at {
-            step = step.map(|s| 0.5 * s);
-        }
+        best
+    };
+    let drift = tops[1].1 > tops[0].1;
+    let best = close_in(drift);
+    let flown = f.fly(place(best, drift), p.step_s, true);
+    if flown.outcome.result == "orbit" || tops[usize::from(drift)].1 < 1.0 {
+        return Ok(flown);
     }
-    Ok(f.fly(place(best, drift), p.step_s, true))
+    // The best path can lie at the very edge of falling back, where the real
+    // flight's finer steps tip it over. Then it looks as closely at the other
+    // kind of path, and takes the best that still gets there when it is
+    // steered a hair to either side: no one flies on a knife's edge.
+    close_in(!drift);
+    there.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let gets_there = |x: [f64; 2], d: bool| {
+        let o = f.fly(place(x, d), p.step_s, false).outcome;
+        o.result == "orbit"
+    };
+    let steady = |x: [f64; 2], d: bool| {
+        let hairs = [[HAIR, 0.0], [-HAIR, 0.0], [0.0, HAIR], [0.0, -HAIR]];
+        hairs
+            .iter()
+            .all(|h| gets_there([x[0] + h[0], x[1] + h[1]], d))
+    };
+    let mut there: Vec<_> = there.into_iter().map(|(_, x, d)| (x, d)).collect();
+    there.dedup();
+    there.retain(|(x, d)| gets_there(*x, *d));
+    let pick = there.iter().find(|(x, d)| steady(*x, *d)).or(there.first());
+    if let Some((x, d)) = pick {
+        return Ok(f.fly(place(*x, *d), p.step_s, true));
+    }
+    Ok(flown)
 }
 
 /// The coarse look's steps over tips and lofts, and how often it then closes in.
 const LOOK: [u32; 2] = [12, 4];
 const CLOSER: u32 = 12;
+/// A hair's difference in steering: a sixteenth of the coarse look's step over tips.
+const HAIR: f64 = 1.0 / 192.0;
 
 /// The climb's own hazards, in the one shape every hazard has.
 pub fn hazards(p: &AscentPack, v: &Rocket, o: &AscentOutcome) -> Vec<Hazard> {

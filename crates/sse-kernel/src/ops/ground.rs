@@ -484,6 +484,7 @@ impl Kernel {
         }: args::PlanDescent,
     ) -> Result<Response, Response> {
         let quick = quick.unwrap_or(false);
+        let flies = self.flies(&lander, at_s)?;
         let w = self.world_ask(fixture, system, body, at_s)?;
         let hidden = self.works_hidden(&w)?;
         let works = |radius_m: f64| self.works_laid_on(&w, &hidden, radius_m, true);
@@ -491,7 +492,7 @@ impl Kernel {
             from,
             options: options.as_ref(),
             quick,
-            lander: &lander,
+            lander: &flies,
             lat_deg,
             lon_deg,
             entry: entry.as_ref(),
@@ -548,9 +549,19 @@ impl Kernel {
             orbit_m,
             pad_height_m,
             afloat,
+            aloft,
             ..
         }: args::PlanAscent,
     ) -> Result<Response, Response> {
+        let aloft = match &aloft {
+            None => None,
+            Some(v) => Some(
+                match v.get("height_m").and_then(serde_json::Value::as_f64) {
+                    Some(h) => ascent::Aloft::At(h),
+                    None => ascent::Aloft::Craft(Box::new(self.flies(v, at_s)?)),
+                },
+            ),
+        };
         let w = self.world_ask(fixture, system, body, at_s)?;
         let hidden = self.works_hidden(&w)?;
         let works = |radius_m: f64| self.works_laid_on(&w, &hidden, radius_m, true);
@@ -565,6 +576,7 @@ impl Kernel {
             orbit_m,
             pad_height_m: pad_height_m.unwrap_or(0.0),
             afloat: afloat.unwrap_or(false),
+            aloft: aloft.as_ref(),
             works: &works,
         })?;
         Ok(Response::AscentPlanned { ascent })

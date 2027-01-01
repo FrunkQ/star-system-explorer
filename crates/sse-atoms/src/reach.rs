@@ -420,6 +420,16 @@ pub const DECLARED: &[(&str, Reach)] = &[
     // Flight (TV7): closed forms.
     ("sse.flight.braking_distance", Reach::Follows(&[])),
     ("sse.flight.braking_in_air", Reach::Follows(&[])),
+    ("sse.flight.turn_over", Reach::Follows(&[])),
+    ("sse.flight.cushion_speed", Reach::Follows(&[])),
+    ("sse.flight.last_blast", Reach::Follows(&[])),
+    ("sse.flight.turned_so_far", Reach::Follows(&[])),
+    ("sse.flight.flare", Reach::Follows(&[])),
+    ("sse.flight.wing_angle", Reach::Follows(&[])),
+    ("sse.flight.wing_speed", Reach::Follows(&[])),
+    ("sse.flight.wing_drag", Reach::Follows(&[])),
+    ("sse.flight.belly_first", Reach::Follows(&[])),
+    ("sse.ship.solid_gyration", Reach::Follows(&[])),
     ("sse.flight.burn_time", Reach::Follows(&[])),
     ("sse.flight.burn_and_brake", Reach::Follows(&[])),
     ("sse.flight.two_burns", Reach::Follows(&[])),
@@ -484,6 +494,9 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.float.push_in_liquid", Reach::Follows(&[])),
     ("sse.fly.lift_and_hover", Reach::Follows(&[])),
     ("sse.fly.level_flight", Reach::Follows(&[])),
+    // Which plane a moon's orbit keeps to (MP1): closed forms, one moon at a time.
+    ("sse.plane.bulge", Reach::Follows(&[])),
+    ("sse.plane.moon_tilt", Reach::Follows(&[])),
 ];
 
 /// The cosmos chain's stages (DM1, galaxy histories design section 3.3).
