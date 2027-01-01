@@ -16,6 +16,8 @@ campaign's, on to one of its worlds, and back. Six levels share one picture, one
   star comes back to the middle as the system is framed. At Real scale nothing moves as frames change over; in Readable the moons
   and the other worlds change places there, for the two are drawn by different scales (fudge UR6-into-a-world).
 - The wheel opens no card. One already open follows the world.
+- With nothing chosen, the world the camera is over counts as the chosen one (`chosen`, `SystemPicture.svelte`): its ground is read
+  and the wheel goes on down to it in True (DN5). Seen in software: one turn from the Solar System to 3 km over Mars.
 
 **Checks.** `local-galaxy.e2e.mjs` wheels into the system under the hand and back out in Wireframe. Unit: the widths and the frame.
 `system3d.e2e.mjs`
@@ -31,7 +33,8 @@ wheels on to Vault and back out. Unit: `system3d-across-frames.test.ts`. Looked 
 - A blur (`filter: drop-shadow`) on a drawing that is zoomed far into costs 4 to 8 s a frame in software: Vector's grid glow is now
   a wide faint stroke. The page left stays over the next level as it goes in, so what is slow on it holds up the next level too.
 
-**Not done.** The ground (UR7): near a world the wheel still changes the screen. A map seen exactly
+**Not done.** The ground (UR7): from orbit the wheel opens Land's own page, blank
+until the ground is read, and the colour jumps. A map seen exactly
 edge on in Wireframe has no point under the hand, so the wheel does not go in there. Chart has its own look at each level and no wheel
 into a system (Alex, 1 Jan 2027). Players' screens have no live upper levels and keep a picture each. **Not looked at:** a real
 graphics card, a phone.

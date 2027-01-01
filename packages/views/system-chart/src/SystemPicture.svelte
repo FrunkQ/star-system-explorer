@@ -240,17 +240,19 @@
   let airs = $state<Map<string, TrueAir>>(new Map());
   /** First faces: `inView` while a world drawn on screen (or the chosen one) is still to read; `ahead` the worlds left for quiet. */
   let reading = $state<{ done: number; of: number; none: number; why: string; inView: boolean; ahead: number } | null>(null);
+  /** The world being looked at: the one chosen, or with none chosen the one the wheel has gone on to (UR6), which opens no card. */
+  const chosen = $derived.by(() => ctx.workspace.selection ?? groundView?.body ?? null);
   // At a look ahead's date the chosen world wears that date's face (body/src/true-then.ts), over today's.
   let thenSeen = $state(0);
   $effect(() => {
-    const [at, sel] = [scene, ctx.workspace.selection];
+    const [at, sel] = [scene, chosen];
     if (!looksTrue || !sel || !reads(sel)) return;
     untrack(() => wantThen(ctx, at, sel));
     return onTrue(`${at.system}|${sel}`, () => thenSeen++);
   });
-  const chosenThen = $derived((void thenSeen, looksTrue && ctx.workspace.selection && reads(ctx.workspace.selection) ? thenLook(scene, ctx.workspace.selection) : null));
-  const surfacesShown = $derived(chosenThen ? new Map(surfaces).set(ctx.workspace.selection!, chosenThen.surface) : surfaces);
-  const airsShown = $derived(chosenThen?.air ? new Map(airs).set(ctx.workspace.selection!, chosenThen.air) : airs);
+  const chosenThen = $derived((void thenSeen, looksTrue && chosen && reads(chosen) ? thenLook(scene, chosen) : null));
+  const surfacesShown = $derived(chosenThen ? new Map(surfaces).set(chosen!, chosenThen.surface) : surfaces);
+  const airsShown = $derived(chosenThen?.air ? new Map(airs).set(chosen!, chosenThen.air) : airs);
   // The chosen world's own face has been read (or refused): a postcard of it, and the reference shots, wait for this,
   // not for "some world read" (on 9222b168 Jupiter's postcard was taken grey on its stand-in while Hollow counted).
   const chosenRead = $derived.by(() => {
@@ -478,7 +480,7 @@
   const GIANT_REST_S = sheetConstant("day") / 4;
   $effect(() => {
     const sys = scene.system;
-    const sel = ctx.workspace.selection;
+    const sel = chosen;
     if (!looksTrue || ctx.workspace.held || !sel || !reads(sel)) return;
     const key = `${sys}|${sel}`;
     const session = untrack(() => ctx.session) as unknown as FaceReader;
@@ -702,7 +704,7 @@
   // point under the camera, at the same height, looking the same way, through the one way in (`groundPlace`). A scouting
   // tool for the GM ("player view should not allow it by default - they need to land"): who may is `mayScout`. Only a
   // world the stack reads (its ground worn from tiles), so a giant or a world with no surface stops at the floor as before.
-  const groundDown = $derived(looksTrue && mayScout(ctx.session.seat) && !!ctx.goPlace && !!groundView && groundView.body === ctx.workspace.selection && stackBody === groundView.body);
+  const groundDown = $derived(looksTrue && mayScout(ctx.session.seat) && !!ctx.goPlace && !!groundView && groundView.body === chosen && stackBody === groundView.body);
   function goDown(at: { body: string; lat_deg: number; lon_deg: number; height_m: number; heading_deg: number; pitch_deg: number }) {
     // Wheeling up past the top of the hover in Land comes back here, the camera as it was (a bookmark's way back).
     const camera = ctx.workspace.camera ? (JSON.parse(JSON.stringify(ctx.workspace.camera)) as NonNullable<typeof ctx.workspace.camera>) : undefined;
