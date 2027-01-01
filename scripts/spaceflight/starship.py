@@ -268,6 +268,23 @@ def booster(key="booster"):
             {"key": "ring", "part": "super-heavy-v3-ring", "on": key, "place": "front", "mass_in": key}, {"key": "fins", "part": "super-heavy-v3-fins", "on": key, "place": "front", "sink_m": FIN_SINK, "mass_in": key}]
 
 
+# How the booster comes home. Its engines, their least push and the lots it lands on are published
+# (tests/launch/starship-flight-16.json says where); what it keeps in its tanks, the push it climbs on, how it meets the air
+# and the speed at which it goes to 3 engines are ours, chosen so that it is let go and caught at SpaceX's published times.
+COMES_HOME = {"keep_t": 420.0, "push": 0.9, "wait_s": 5.0, "takes_s": 249.0, "burn": 13, "land": [{"count": 13, "to_m_s": 50.0}, {"count": 3}], "least_thrust": 0.4,
+              "area_m2": round(math.pi * R * R, 1), "cd": 1.7, "nose_radius_m": R, "heat_limit_w_cm2": 100.0, "g_limit": 5.0, "touchdown_m_s": 3.0, "held_m": round(FIN_X - 1.55 + BELL_L, 1)}
+
+
+def flies_home(rows):
+    """The same booster under a ship: it goes back to the tower once it lets go."""
+    return [{**rows[0], "comes_home": COMES_HOME}, *rows[1:]]
+
+
+def is_caught(rows):
+    """The ship by itself comes down into the arms of the tower it was stacked by."""
+    return [{**rows[0], "caught": {"held_m": round(CATCH_X - 0.27 + BELL_L, 1), "rocket": "starship-v3-stack"}}, *rows[1:]]
+
+
 def lander():
     """It falls on its belly, steers by rolling, and turns onto its tail as its engines light. The belly's size is worked out
     from the model; how it meets the air is our own estimate, as nobody has published it."""
@@ -287,10 +304,10 @@ def designs():
         return {"format": "sse.design/1", "id": slug, "name": name, "class": "ship", "about": about, "made": {"build": {"format": "sse.build/1", "name": name, "fuels": [CH4], **cargo, "parts": rows}}, "look": {**NEW, "plate": "steel-bare"}, "year": 2026, **k}
     return [
         one("starship-v3", "Starship V3", "The third Starship as it flew in 2026: 52 m of bare steel, tiled black on its belly, with a slot under its nose that satellites leave by. It comes in belly first and its tower catches it by two fittings under its forward flaps; Ship 42 was the first caught, on 14 November 2026.",
-            ship(), cargo_t=100.0, lander=lander()),
+            is_caught(ship()), cargo_t=100.0, lander=lander()),
         one("super-heavy-v3", "Super Heavy V3", "Starship's booster as it flew in 2026: 33 engines, three fixed grid fins, and a hot-staging ring that stays on. It flies back within minutes and its tower catches it by its fins; Booster 23 was the first of this version caught, on 21 December 2026.", booster()),
-        one("starship-v3-stack", "Starship V3 on Super Heavy", "The whole rocket, 124 m tall, as it stood on Pad 2 at Starbase. Flight 16, on 21 and 22 December 2026, was the first to bring both its stages home.",
-            booster() + ship(on="ring", place="front", sink_m=-BELL_L)),
+        one("starship-v3-stack", "Starship V3 on Super Heavy", "The whole rocket, 124 m tall, as it stood on Pad 2 at Starbase. Flight 16, on 21 and 22 December 2026, was the first to bring both its stages home. Stood on a catch tower's pad and launched, its booster flies back to the arms.",
+            flies_home(booster()) + ship(on="ring", place="front", sink_m=-BELL_L), cargo_t=48.0),
     ]
 
 

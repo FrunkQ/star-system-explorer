@@ -125,7 +125,9 @@ try {
   await gm.waitForFunction((t) => Number(document.querySelector(".s3d")?.getAttribute("data-visiting-turn")) > t, still, { timeout: 20000 });
   // Held for filming, a step of a quarter of a second turns it by exactly that.
   await gm.evaluate(() => globalThis.ssePictureTime.hold());
-  await gm.evaluate(() => globalThis.ssePictureTime.step(0));
+  // Longer than any frame: a picture sooner than that after the last is skipped, and on a quick screen what was left over
+  // (10.5 ms on the PC, 31 Dec 2026) went into the first measured step.
+  await gm.evaluate(() => globalThis.ssePictureTime.step(100));
   // On a busy machine the last live frame can still be on its way to the page.
   let held = await turn();
   for (let was = NaN; was !== held; held = await turn()) {

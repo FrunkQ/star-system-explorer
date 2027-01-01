@@ -618,3 +618,61 @@ fn what_the_screen_draws_inside_a_star_goes_with_it() {
     }
     assert!(!wire(&mut k, 0).contains("Tarn"));
 }
+
+/// AT17 (Alex, 1 Jan 2027, "Yes, once a world is surveyed"): a table with a
+/// survey is told a world's day and tilt and its star's type and heat; with
+/// less it is told none of their values. The star's type is read off its
+/// facts, so nobody has to write it.
+#[test]
+fn a_survey_tells_the_day_the_tilt_and_the_stars_type() {
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let data: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(
+            root.join("packages/shell/src/documents/kestrel.player-data.pack.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let mut k = crate::Kernel::new();
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"load_stack","packs":[data]}),
+    );
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    send(
+        &mut k,
+        serde_json::json!({"op":"open_universe","id":"kestrel","seed":"k"}),
+    );
+    const SUN: &str = "u:kestrel/sys:0/star:a";
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"set_authored_batch","occurred_at_s":0,"edits":[
+            {"address": SUN, "field": "body.kind", "value": "star"},
+            {"address": SUN, "field": "body.mass", "value": 1.98841e30},
+            {"address": SUN, "field": "body.radius", "value": 6.957e8},
+            {"address": SUN, "field": "star.effective_temperature", "value": 5772.0},
+            {"address": TARN, "field": "body.kind", "value": "planet"},
+            {"address": TARN, "field": "body.rotation_period", "value": 77777.0},
+            {"address": TARN, "field": "body.obliquity", "value": 0.4321}
+        ]}),
+    );
+    assert_eq!(r["type"], "authored", "{r}");
+    let mut seen = |view: &str| {
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"scene","audience":T,"scope":SYS,"at_s":0,"data_view":view}),
+        );
+        assert_eq!(r["type"], "scene", "{r}");
+        r.to_string()
+    };
+    let surveyed = seen("survey");
+    for v in ["G2 V", "5772", "77777", "0.4321"] {
+        assert!(surveyed.contains(v), "{v}: {surveyed}");
+    }
+    for view in ["long-range", "scanned", "rumour", "uncharted"] {
+        let said = seen(view);
+        for v in ["G2 V", "5772", "77777", "0.4321"] {
+            assert!(!said.contains(v), "{view} tells {v}: {said}");
+        }
+    }
+}

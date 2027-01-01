@@ -4,10 +4,11 @@
 // it, with the rock it takes, and nothing is written until it is kept. A press there then says a shaft; the game master
 // goes inside it, reads that they are in a cave, and comes back up. Widen and Tunnel meet the same tube. Undo and "Take
 // this work away" give back the ground.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, settled, shooter } from "./harness.mjs";
+keepGlobe();
 
 const { screens, engines } = cli();
 const server = await serve();

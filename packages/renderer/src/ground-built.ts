@@ -33,6 +33,7 @@ import { partShapes } from "./builder-shapes.ts";
 import { formOf } from "./part-form.ts";
 import { floatHullOf, lineOf, type Hull, type Liquid } from "./floating.ts";
 import type { Dirt } from "./vehicle-dirt.ts";
+import { litRooms, roomPanes, type LitRooms } from "./lit-rooms.ts";
 import { materialColour, materialLook } from "./materials/gpu-material.ts";
 import type { Library } from "./materials/library.ts";
 import { linear255 } from "./srgb.ts";
@@ -146,6 +147,8 @@ export interface BuiltModel {
   lamps: BuiltLamp[];
   /** Its clear roofs' panes, each three corners, with the way out of each. */
   glass?: { positions: Float32Array; normals: Float32Array };
+  /** Its windows, lit by the rooms behind them; absent: it has no lights, or no windows. */
+  rooms?: LitRooms;
   /** The envelope it hangs from, for its name (name-paint.ts), and that part's own colour. */
   lettered?: { host: PlacedPart; name: string; on: V3 };
   /** Ways laid out with it, metres east and north of its middle (ground-tracks.ts). */
@@ -309,6 +312,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     }
   }
   const held = placed.find(isEnvelope);
+  const rooms_lit = litRooms(recipe, placed, pieces, { whole, on: plan ? floorOf : null });
   const panes = placed.flatMap((q) => {
     if (q.part.shape.roof !== "dome") return [];
     const at = roomAt(q);
@@ -350,6 +354,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     bounds: mesh.bounds,
     mesh,
     ...(forms.length ? { formed: formedOf(forms, paint, o.forms!, albedo.hull ?? HULL, segments < 28 ? segments : 48) } : {}),
+    ...(rooms_lit ? { rooms: rooms_lit } : {}),
     ...(slab ? { slab: { radius_m: slab.part.shape.radius_m, sides: slab.part.shape.sides ?? 24, top_m: slab.x0 + slab.part.shape.length_m } } : {}),
     ...(feet.length ? { legs: { at: feet, radius_m: Math.max(...feet.map((p) => Math.hypot(...p))) }, ground: discsOver([...skirts.map((k) => k.o), ...legs.map((p) => [p])]) } : {}),
     ...(own ? { feet: own } : {}),
@@ -382,6 +387,13 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     ...(held && recipe.name ? { lettered: { host: held, name: recipe.name, on: paint.get(held.key) ?? HULL } } : {}),
     ...(recipe.ways?.length ? { ways: recipe.ways } : {}),
   };
+}
+
+/** The parts of a placed build that have a form, drawn to it and gathered by material, and which parts those are: what a
+ * craft that moves is drawn from (surface-lander.ts), as what stands here is by `builtModel`. */
+export function formedParts(placed: readonly PlacedPart[], library: Library, plain: readonly number[] = HULL): { formed: NonNullable<BuiltModel["formed"]>; keys: ReadonlySet<string> } {
+  const forms = placed.filter((q) => formOf(q.part));
+  return { formed: formedOf(forms, new Map(placed.map((q) => [q.key, paintOf(q.built.paint)])), library, plain, 48), keys: new Set(forms.map((q) => q.key)) };
 }
 
 /** The parts with a form, gathered by material: each corner in the build's frame, its colour the piece's own, the part's paint or the material's. */
@@ -844,7 +856,7 @@ const STRAY = 0.004;
 export const faceShare = (l: Pick<BuiltLamp, "beam_deg">, aim: V3, d: V3): number => Math.max(STRAY, beamShare({ aim, beam_deg: l.beam_deg }, d));
 
 /** A design's corners with each floor at its own height, and the ways its faces look: a ramp's lean with it. */
-export function lifted(m: BuiltModel, levels: readonly number[]): { positions: Float32Array; normals: Float32Array } {
+export function lifted(m: Pick<BuiltModel, "positions" | "normals" | "floors">, levels: readonly number[]): { positions: Float32Array; normals: Float32Array } {
   const [positions, normals] = [m.positions.slice(), m.normals.slice()];
   const { plan, of } = m.floors!;
   for (let i = 0; i < of.length; i++) {
@@ -861,7 +873,7 @@ export interface BuiltOnGround {
   readonly group: Group;
   /** The things to draw and how each stands; `lit` lights their lamps at `lamp_rgb` radiance for a lamp `lamp_r_m` in radius.
    * `library` gives the wall panels over their paint (absent: plain). `soil` is the bare ground's own reflectance there, for what is heaped up from it; absent: a plain brown. */
-  set(things: readonly { thing: BuiltThing; stand: BuiltStand }[], lamp: { lit: boolean; rgb: readonly number[]; r_m: (flux_lm: number) => number }, soil?: V3 | null, library?: Library | null): void;
+  set(things: readonly { thing: BuiltThing; stand: BuiltStand }[], lamp: { lit: boolean; rgb: readonly number[]; r_m: (flux_lm: number) => number; /** The light of a lit room's brightest wall, day or night (lit-rooms.ts `ROOM_NITS`). */ room?: readonly number[] }, soil?: V3 | null, library?: Library | null): void;
   /** The same things, standing otherwise: for what moves, frame by frame. In the order they were set. */
   repose(stands: readonly BuiltStand[]): void;
   /** One of them stands elsewhere now: a vehicle being driven. */
@@ -994,6 +1006,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   const pane = new MeshBasicNodeMaterial({ side: DoubleSide, transparent: true, depthWrite: false });
   if (paint.glass) pane.colorNode = paint.glass;
   let glazed: Mesh[] = [];
+  const panesLit = roomPanes(paint);
   let movers: { id: string; mesh: Mesh; moves: Moving }[] = [];
   const lampMat = new MeshBasicNodeMaterial();
   lampMat.colorNode = paint.lamp(uLamp);
@@ -1118,6 +1131,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
       at = [];
       look = "";
       uLamp.value.set(lamp.rgb[0] ?? 0, lamp.rgb[1] ?? 0, lamp.rgb[2] ?? 0);
+      panesLit.light(lamp.room);
       for (const [n, { thing, stand }] of things.entries()) {
         const own = stand.levels ? liftedOf(thing.model, stand) : null;
         if (own) banks.push(own.body, ...own.formed, ...(own.foot ? [own.foot] : []));
@@ -1144,6 +1158,14 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
           const m = new Mesh(panes, pane);
           m.frustumCulled = false;
           m.userData["glows"] = true;
+          root.add(m);
+          glazed.push(m);
+        }
+        const lit = thing.wrecked ? null : thing.model.rooms;
+        if (lit) {
+          const up = own && lit.of ? lifted({ ...lit, floors: { ...thing.model.floors!, of: lit.of } }, stand.levels!) : lit;
+          const m = panesLit.mesh(lit, up.positions, up.normals);
+          banks.push(m.geometry);
           root.add(m);
           glazed.push(m);
         }
@@ -1214,6 +1236,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
     dispose() {
       for (const g of geoms.values()) for (const x of [g.body, g.foot, ...g.formed]) if (x) (disposeWireEdges(x), x.dispose());
       for (const m of [...formedMats.values(), ...sootMats.values(), whole, burnt, driven, footing, pane, lampMat, ink, paper, inkLine, ...[...beats.values()].map((b) => b.mat)]) m.dispose();
+      panesLit.dispose();
       ball.dispose();
       wires.dispose();
     },

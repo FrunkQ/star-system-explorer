@@ -2,7 +2,7 @@
 // timeline added through the Open door over the Solar System, Roll call while the first crew is on its way, a ship's
 // card with its model, and the base on the ground on the day you look, as big as it was then.
 // Usage: node tests/ui/starship-to-mars.e2e.mjs [--screens <dir>]
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const shot = shooter(screens, { settle: 2500 });
@@ -59,6 +60,7 @@ try {
   await shot(page, "2-mars-ship-2031");
 
   // On the ground beside a base, on a day: how many parts of the picture stand there.
+  let steady = false;
   const beside = async (world, base, day, name) => {
     await dated(day);
     await go(page, "system");
@@ -80,7 +82,17 @@ try {
     await page.waitForSelector(`${surface}:not([data-verdict=''])`, { timeout: 60000 });
     await page.locator("[data-land]").click();
     await page.waitForSelector(`${surface}[data-phase='flying'], ${surface}[data-phase='down']`, { timeout: 60000 });
-    if ((await page.locator(surface).getAttribute("data-phase")) === "flying") await page.locator("[data-skip]").click();
+    if ((await page.locator(surface).getAttribute("data-phase")) === "flying") {
+      // The ship's screen is known a while into the way down; what it brings to the film bar moves no button there.
+      if (!steady) {
+        const skip = () => page.evaluate(() => { const r = document.querySelector("[data-skip]")?.getBoundingClientRect(); return r && [Math.round(r.x), Math.round(r.y)]; });
+        const before = (await page.locator("[data-call-alert]").count()) ? null : await skip();
+        await page.locator("[data-call-alert]").waitFor({ timeout: 60000 });
+        if (before) assert.deepEqual(await skip(), before, "Skip to the ground stays where it was");
+        steady = true;
+      }
+      await page.locator("[data-skip]").click();
+    }
     await page.waitForSelector(`${surface}[data-phase='down']`, { timeout: 60000 });
     await page.waitForSelector(`${surface}[data-built]:not([data-built='0'])`, { timeout: 90000 });
     await shot(page, name);

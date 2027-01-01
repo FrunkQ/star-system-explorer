@@ -121,6 +121,8 @@ mod flying_burn_tests;
 #[cfg(test)]
 mod flying_tests;
 #[cfg(test)]
+mod followed_flight_tests;
+#[cfg(test)]
 mod for_all_mankind_tests;
 #[cfg(test)]
 mod form_tests;
@@ -3733,6 +3735,17 @@ impl Kernel {
         // Paste support: withdrawn subjects are not in the scene.
         withdraw::drop_withdrawn(&mut state.facts);
         world_chains::lay_over(&mut state.facts, &sets);
+        // AT17 (Alex, 1 Jan 2027): a star's formal class is read off its
+        // facts, never kept, so a player's scene is given it here, to be
+        // disclosed like any other. The GM's has it with the resolved system.
+        if audience != sse_observe::scene::GM {
+            for row in state.facts.values_mut() {
+                if let Some(c) = adopt::star_class(row) {
+                    row.entry("star.spectral_class".to_string())
+                        .or_insert(Value::Text(c.code));
+                }
+            }
+        }
         // NM2: each subject's shown names, disclosed as `name.<layer>`.
         names::inject(&mut state, &self.observe.names, &u.seed, &u.root);
         // Authored tags out of the facts; rule tags from the stack.

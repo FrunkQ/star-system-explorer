@@ -9,10 +9,11 @@
 // that catches at the far point; Locked sets the day to the year and the sun's day says so; each one change, one Undo.
 // TM4: on Explore the strip is live as a try: the first change opens a what-if by itself and the main line does not move; on
 // Build, Add a moon offers formation's own rules for the chosen planet, and Add round a star offers Kinds; Pluto's Orbit box shows its pair with Charon; on a phone the open strip docks above the ruler.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { depth, desk, pinClock } from "./nav.mjs";
 import { chromium, cli, startAt, serve, shooter, settled as landed } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const server = await serve();

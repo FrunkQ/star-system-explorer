@@ -34,6 +34,24 @@ try {
     if (!rel || rel.includes("..") || !existsSync(file) || statSync(file).isDirectory()) return route.fulfill({ status: 404, body: "" });
     await route.fulfill({ status: 200, contentType: "application/json", body: readFileSync(file) });
   });
+  // A flight's track can be held back (below), as a slow machine would.
+  await page.addInitScript(() => {
+    const held = [];
+    window.__tracksHeld = () => held.length;
+    window.__letTracks = () => ((window.__holdTrack = false), held.splice(0).forEach((f) => f()));
+    const W = window.Worker;
+    window.Worker = class extends W {
+      #asked = new Set();
+      postMessage(m, ...rest) {
+        if (window.__holdTrack && m?.id !== undefined && JSON.stringify(m).includes("flight_track")) this.#asked.add(m.id);
+        return super.postMessage(m, ...rest);
+      }
+      addEventListener(type, f, ...rest) {
+        if (type !== "message") return super.addEventListener(type, f, ...rest);
+        return super.addEventListener(type, (e) => (window.__holdTrack && this.#asked.has(e.data?.id) ? held.push(() => f(e)) : f(e)), ...rest);
+      }
+    };
+  });
   await page.goto(`${server.base}?spaceflight=/sol-today/`);
   const panel = page.locator("[data-rollcall]");
   await panel.waitFor({ timeout: 60000 });
@@ -163,8 +181,18 @@ try {
   assert.equal(sent.bookmark.route.ship, "voyager-2");
   await box.getByRole("button", { name: "Close" }).click();
 
-  // A card put down while its picture is still drawing: the picture lands on nothing, and says nothing (1 Jan 2027).
+  // A card put down while its route is still being read is let go of quietly: the late answer asks nothing of it.
+  await page.evaluate(() => (window.__holdTrack = true));
+  await page.locator("[data-postcard-back]").getByRole("button", { name: "Turn over" }).click();
+  await page.locator("[data-postcard-turn]").first().click();
+  await page.waitForFunction(() => window.__tracksHeld() > 0, null, { timeout: 30000 });
   await page.locator("[data-postcard-close]").click();
+  await page.locator("[data-postcard-back]").waitFor({ state: "detached", timeout: 10000 });
+  await page.evaluate(() => window.__letTracks());
+  await page.waitForTimeout(200);
+  assert.deepEqual(errors, [], "a late route finds its card gone");
+
+  // A card put down while its picture is still drawing: the picture lands on nothing, and says nothing (1 Jan 2027).
   await page.locator('[data-postcard-row="campaign"] [data-postcard-tile]').first().click();
   await page.locator("[data-postcard-close]").click();
   await page.waitForTimeout(6000);
