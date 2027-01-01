@@ -280,7 +280,7 @@
           if (aim) return "a journey is carrying this view's camera";
           const c = orbitOfPose(p, camFrame(), limits, { slide: true });
           if (typeof c === "string") return c;
-          (lift = 0), (byHand = Math.hypot(...(c.pan ?? [0, 0])) > 0);
+          (lift = 0), (byHand = Math.hypot(...(c.pan ?? [0, 0]).map((x) => x ?? 0)) > 0);
           return { ...now, ...c, pan: c.pan ?? [0, 0] };
         },
       },

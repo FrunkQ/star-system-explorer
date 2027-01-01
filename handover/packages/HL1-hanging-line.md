@@ -80,6 +80,11 @@ in examples".
 - A craft clear of every world is told as with "star", or with the system when it was put there by hand.
 - The colour of Adrian's air is patchy and drawn afresh in each universe, so the sampling card opened in another campaign may
   stand over ochre air where its stamp shows red.
+- A card's rows belong to one craft: `BodyCard` held the last craft's facts under the next one's name until its own came, so a
+  panel opened in that moment folded shut (the online towing test, 1 Jan 2027). It now shows none until they are its own.
+- "Try it" and "Hold it" ask the kernel `urgently`: in the ordinary line they waited behind the page's own reads, which was nearly
+  all of a wait of up to half a minute on a busy machine. The sums themselves are about a third of a second. What a press
+  needs it must ask for itself: it can come before what the form beside it was still reading (the list of lines).
 
 ## Owed
 
