@@ -527,6 +527,490 @@
    }
   },
   {
+   "id": "sse.glow.split_oxygen",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "oxygen_share",
+     "letter": "f"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "atom_share",
+     "letter": "o"
+    },
+    {
+     "port": "molecule_share",
+     "letter": "m"
+    },
+    {
+     "port": "thinning",
+     "letter": "k"
+    }
+   ],
+   "models": {
+    "split": {
+     "value": 0.3333333333333333,
+     "grade": "assumed",
+     "source": "where Earth's aurora glows, half the oxygen particles are single atoms (12 % O beside 12 % O2, 110 km, U.S. Standard Atmosphere 1976), so a third of the molecules are split; taken for every world whatever its star's ultraviolet (fudge register F-AU5)"
+    }
+   },
+   "checks": [
+    {
+     "port": "oxygen_share",
+     "min": 0,
+     "max": 1,
+     "finite": true,
+     "says": "oxygen's share of the air must be between 0 and 1, got {}"
+    }
+   ],
+   "references": [
+    "NOAA, NASA, USAF 1976, U.S. Standard Atmosphere 1976, NOAA-S/T 76-1562: number densities of N2, O2 and O by height, table VIII. https://ntrs.nasa.gov/citations/19770009539"
+   ],
+   "shown": "o = 2 f s / (1 + f s);  m = f (1 − s) / (1 + f s)",
+   "equation": {
+    "name": "How much of the oxygen high up is single atoms",
+    "formula": "k = 1 / (1 + f * split)\no = 2 * f * split * k\nm = f * (1 - split) * k",
+    "inputs": {
+     "f": {
+      "kind": "atmosphere.oxygen_share",
+      "unit": "1",
+      "name": "oxygen's share of the air's molecules lower down"
+     },
+     "split": {
+      "kind": "model.oxygen_split_share",
+      "unit": "1",
+      "name": "share of the oxygen molecules sunlight has split where aurorae glow"
+     }
+    },
+    "outputs": {
+     "o": {
+      "kind": "aurora.oxygen_atom_share",
+      "unit": "1",
+      "name": "single oxygen atoms' share of the high air"
+     },
+     "m": {
+      "kind": "aurora.oxygen_molecule_share",
+      "unit": "1",
+      "name": "oxygen molecules' share of the high air"
+     },
+     "k": {
+      "kind": "aurora.gas_thinning",
+      "unit": "1",
+      "name": "what every other gas's share is multiplied by, for the extra particles"
+     }
+    },
+    "source": {
+     "text": "NOAA, NASA, USAF 1976, U.S. Standard Atmosphere 1976, NOAA-S/T 76-1562",
+     "url": "https://ntrs.nasa.gov/citations/19770009539",
+     "where": "table VIII"
+    },
+    "explain": {
+     "curious": "An aurora's green and red come from single oxygen atoms, not from the pairs we breathe. High up, harsh sunlight splits the pairs, so an air with oxygen in it has loose atoms to glow.",
+     "science": "A fixed fraction of O2 photodissociated at auroral heights; each molecule split adds one particle, so all shares are renormalised."
+    },
+    "examples": [
+     {
+      "f": 0.21,
+      "o": 0.1308411214953271,
+      "m": 0.13084112149532712,
+      "k": 0.9345794392523364
+     },
+     {
+      "f": 0.01,
+      "o": 0.0066445182724252485,
+      "m": 0.00664451827242525,
+      "k": 0.9966777408637874
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.glow.curtains",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "drive",
+     "letter": "D"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "curtain_share",
+     "letter": "s"
+    },
+    {
+     "port": "curtain_width",
+     "letter": "w"
+    },
+    {
+     "port": "curtain_count",
+     "letter": "n"
+    },
+    {
+     "port": "curtain_contrast",
+     "letter": "c"
+    }
+   ],
+   "models": {
+    "quiet_share": {
+     "value": 0.16,
+     "grade": "measured",
+     "source": "Newell, Sotirelis and Wing 2009, abstract: with low driving 84% of the energy comes down as diffuse aurora, leaving 16% for the arcs (10% monoenergetic, 6% broadband)"
+    },
+    "growth": {
+     "value": 0.442,
+     "grade": "derived",
+     "source": "Newell, Sotirelis and Wing 2009, abstract: with high driving the diffuse aurora carries three times as much and is 71% of the whole, so the whole is 0.84 x 3 / 0.71 = 3.55 times as strong and the arcs' share is 29%: ln(0.28/0.16) / ln(3.55), with their 15% and 13%"
+    },
+    "most": {
+     "value": 0.61,
+     "grade": "derived",
+     "source": "Mukhopadhyay et al. 2022, abstract: the arcs' sources give up to 61% of the hemisphere's power while the wind drives hard"
+    },
+    "width_share": {
+     "value": 0.02,
+     "grade": "assumed",
+     "source": "steady arcs on Earth are 18 km wide (standard deviation 9 km, 3126 arcs, Knudsen et al. 2001) in an oval about 900 km across; the ratio is taken for every world (fudge register F-AU3)"
+    },
+    "count": {
+     "value": 3.0,
+     "grade": "assumed",
+     "source": "arcs side by side across the oval, a stand-in (fudge register F-AU3)"
+    }
+   },
+   "checks": [
+    {
+     "port": "drive",
+     "min": 0,
+     "finite": true,
+     "says": "the drive must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Newell, P. T., Sotirelis, T. and Wing, S. 2009, Diffuse, monoenergetic, and broadband aurora: the global precipitation budget, J. Geophys. Res. 114, A09207: the diffuse aurora carries 84% of the energy with low driving and 71% with high; arcs (monoenergetic and broadband) the rest. doi:10.1029/2009JA014326",
+    "Knudsen, D. J., Donovan, E. F., Cogger, L. L., Jackel, B. and Shaw, W. D. 2001, Width and structure of mesoscale optical auroral arcs, Geophys. Res. Lett. 28, 705: 3126 steady arcs average 18 km wide, standard deviation 9 km, with Gaussian profiles. doi:10.1029/2000GL011969",
+    "Mukhopadhyay, A. et al. 2022, Global driving of auroral precipitation: 1. Balance of sources, J. Geophys. Res. Space Physics 127: arcs' sources give up to 61% of the hemispheric power in active conditions. doi:10.1029/2022JA030323"
+   ],
+   "shown": "s = min(s₀ D^g, s_max);  c = s / (n w)",
+   "equation": {
+    "name": "How much of an aurora gathers into bright curtains, and how much brighter they are",
+    "formula": "s = min(quiet_share * D ^ growth, most)\nw = width_share\nn = count\nc = s / (n * w)",
+    "inputs": {
+     "D": {
+      "kind": "aurora.drive",
+      "unit": "1",
+      "name": "power coming down over the power on a quiet day"
+     },
+     "quiet_share": {
+      "kind": "model.aurora_quiet_curtain_share",
+      "unit": "1",
+      "name": "share of a quiet day's power that comes down in curtains"
+     },
+     "growth": {
+      "kind": "model.aurora_curtain_growth",
+      "unit": "1",
+      "name": "power of the drive the curtains' share grows by"
+     },
+     "most": {
+      "kind": "model.aurora_most_curtain_share",
+      "unit": "1",
+      "name": "the largest share curtains take"
+     },
+     "width_share": {
+      "kind": "model.aurora_curtain_width_share",
+      "unit": "1",
+      "name": "one curtain's width as a share of the oval's"
+     },
+     "count": {
+      "kind": "model.aurora_curtain_count",
+      "unit": "1",
+      "name": "curtains side by side across the oval"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "aurora.curtain_share",
+      "unit": "1",
+      "name": "share of the oval's power that comes down in curtains"
+     },
+     "w": {
+      "kind": "aurora.curtain_width",
+      "unit": "1",
+      "name": "one curtain's width over the oval's width"
+     },
+     "n": {
+      "kind": "aurora.curtain_count",
+      "unit": "1",
+      "name": "curtains side by side across the oval"
+     },
+     "c": {
+      "kind": "aurora.curtain_contrast",
+      "unit": "1",
+      "name": "how much brighter a curtain is than the oval's mean"
+     }
+    },
+    "source": {
+     "text": "Newell, P. T., Sotirelis, T. and Wing, S. 2009, J. Geophys. Res. 114, A09207",
+     "doi": "10.1029/2009JA014326",
+     "where": "abstract"
+    },
+    "explain": {
+     "curious": "Most of an aurora is a faint even glow. A smaller part comes down in narrow curtains, and because it is squeezed into so little sky those are what you see. When the star's wind blows hard the curtains take a bigger share and blaze.",
+     "science": "The energy flux of discrete precipitation as a power of the driving, shared over n arcs of a fixed fraction of the oval's width; the contrast is the arcs' mean energy flux over the oval's."
+    },
+    "examples": [
+     {
+      "D": 1.0,
+      "s": 0.16,
+      "w": 0.02,
+      "n": 3.0,
+      "c": 2.666666666666667
+     },
+     {
+      "D": 1000.0,
+      "s": 0.61,
+      "w": 0.02,
+      "n": 3.0,
+      "c": 10.166666666666666
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.glow.storm_wind",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "ejection_mass",
+     "letter": "M"
+    },
+    {
+     "port": "ejection_speed",
+     "letter": "v"
+    },
+    {
+     "port": "half_width",
+     "letter": "h"
+    },
+    {
+     "port": "distance",
+     "letter": "d"
+    },
+    {
+     "port": "wind_speed",
+     "letter": "vw"
+    },
+    {
+     "port": "wind_density",
+     "letter": "rw"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "storm_density",
+     "letter": "rho"
+    },
+    {
+     "port": "storm_speed",
+     "letter": "vs"
+    },
+    {
+     "port": "storm_lasts",
+     "letter": "T"
+    }
+   ],
+   "constants": {
+    "au": "sheet/au"
+   },
+   "models": {
+    "thick": {
+     "value": 0.34,
+     "grade": "measured",
+     "source": "Liu, Richardson and Belcher 2005, abstract: ejections near the Earth average 0.34 au from front to back"
+    },
+    "spread": {
+     "value": 0.92,
+     "grade": "measured",
+     "source": "Liu, Richardson and Belcher 2005, abstract: that depth grows as distance to the 0.92, from 0.3 to 5.4 au"
+    },
+    "fast": {
+     "value": 60000.0,
+     "grade": "assumed",
+     "source": "speed of a fast magnetosonic wave in the solar wind near the Earth, about 60 km/s, taken at every distance and star (fudge register F-AU4)"
+    },
+    "squeeze": {
+     "value": 4.0,
+     "grade": "derived",
+     "source": "the most a strong shock squeezes a gas whose particles only move: (γ + 1) / (γ − 1) with γ = 5/3"
+    },
+    "ease": {
+     "value": 3.0,
+     "grade": "derived",
+     "source": "2 / (γ − 1) with γ = 5/3, in the Rankine-Hugoniot density jump"
+    }
+   },
+   "checks": [
+    {
+     "port": "ejection_mass",
+     "min": 0,
+     "finite": true,
+     "says": "the ejection's mass must be zero or more, got {}"
+    },
+    {
+     "port": "wind_speed",
+     "min": 0,
+     "finite": true,
+     "says": "wind speed must be zero or more, got {}"
+    },
+    {
+     "port": "wind_density",
+     "min": 0,
+     "finite": true,
+     "says": "wind density must be zero or more, got {}"
+    }
+   ],
+   "positive": [
+    {
+     "port": "ejection_speed",
+     "says": "ejection speed"
+    },
+    {
+     "port": "half_width",
+     "says": "the ejection's half-width"
+    },
+    {
+     "port": "distance",
+     "says": "distance"
+    }
+   ],
+   "references": [
+    "Liu, Y., Richardson, J. D. and Belcher, J. W. 2005, A statistical study of the properties of interplanetary coronal mass ejections from 0.3 to 5.4 AU, Planet. Space Sci. 53, 3: their depth grows as R^0.92 and averages 0.34 au near the Earth. doi:10.1016/j.pss.2004.09.023",
+    "Kivelson, M. G. and Russell, C. T. (eds) 1995, Introduction to Space Physics, Cambridge University Press: the density jump across a shock, at most 4 for a monatomic gas. https://www.cambridge.org/core/books/introduction-to-space-physics/BA017948E00BF032AA06D8D2BFD8062F"
+   ],
+   "shown": "ρ = max(4𝓜²/(𝓜²+3) ρ_w, M / (Ω d² W)),  𝓜 = (v − v_w)/c_f,  W = 0.34 au (d/au)^0.92;  T = W / v",
+   "equation": {
+    "name": "What the wind is like while a star's ejection blows past",
+    "formula": "W = thick * au * (d / au) ^ spread\nmach = max((v - vw) / fast, 1)\njump = squeeze * mach * mach / (mach * mach + ease)\nown = M / (2 * pi * (1 - cos(h)) * d * d * W)\nrho = max(jump * rw, own)\nvs = max(v, vw)\nT = W / vs",
+    "inputs": {
+     "M": {
+      "kind": "ejection.mass",
+      "unit": "kg",
+      "name": "mass the star threw out"
+     },
+     "v": {
+      "kind": "ejection.speed",
+      "unit": "m s-1",
+      "name": "how fast it travels"
+     },
+     "h": {
+      "kind": "ejection.half_width",
+      "unit": "1",
+      "name": "half the angle of its cone, radians"
+     },
+     "d": {
+      "kind": "orbit.distance",
+      "unit": "m",
+      "name": "how far the world is from the star"
+     },
+     "vw": {
+      "kind": "wind.speed",
+      "unit": "m s-1",
+      "name": "speed of the star's everyday wind here"
+     },
+     "rw": {
+      "kind": "wind.density",
+      "unit": "kg m-3",
+      "name": "mass density of the everyday wind here"
+     },
+     "au": {
+      "kind": "constant.au",
+      "unit": "m",
+      "name": "astronomical unit"
+     },
+     "thick": {
+      "kind": "model.ejection_depth",
+      "unit": "1",
+      "name": "an ejection's depth at 1 au, in astronomical units"
+     },
+     "spread": {
+      "kind": "model.ejection_depth_power",
+      "unit": "1",
+      "name": "power of distance the depth grows by"
+     },
+     "fast": {
+      "kind": "model.wind_wave_speed",
+      "unit": "m s-1",
+      "name": "speed of a pressure wave in the wind"
+     },
+     "squeeze": {
+      "kind": "model.shock_most_squeeze",
+      "unit": "1",
+      "name": "the most a shock squeezes the wind"
+     },
+     "ease": {
+      "kind": "model.shock_ease",
+      "unit": "1",
+      "name": "how slowly a shock nears that most"
+     }
+    },
+    "outputs": {
+     "rho": {
+      "kind": "wind.density",
+      "unit": "kg m-3",
+      "name": "mass density of the wind in the storm"
+     },
+     "vs": {
+      "kind": "wind.speed",
+      "unit": "m s-1",
+      "name": "speed of the wind in the storm"
+     },
+     "T": {
+      "kind": "ejection.passing_time",
+      "unit": "s",
+      "name": "how long the ejection takes to blow past"
+     }
+    },
+    "source": {
+     "text": "Liu, Y., Richardson, J. D. and Belcher, J. W. 2005, Planet. Space Sci. 53, 3",
+     "doi": "10.1016/j.pss.2004.09.023",
+     "where": "abstract"
+    },
+    "explain": {
+     "curious": "Now and then a star throws out a billion tonnes of hot gas. When it catches up with the everyday wind it ploughs it into a dense wall. If that wall hits a planet, the planet's magnetic bubble is squashed and the aurora blazes for hours.",
+     "science": "The denser of the swept-up wind behind a shock of Mach number (v − v_w)/c_f and the ejection's own mass spread over its cone and depth; the storm lasts one depth at the ejection's speed."
+    },
+    "examples": [
+     {
+      "M": 16000000000000.0,
+      "v": 1000000.0,
+      "h": 0.5235987755982988,
+      "d": 150000000000.0,
+      "vw": 450000.0,
+      "rw": 8e-21,
+      "rho": 3.0896903925949566e-20,
+      "vs": 1000000.0,
+      "T": 50989.04857125039
+     },
+     {
+      "M": 1000000000000.0,
+      "v": 400000.0,
+      "h": 0.5235987755982988,
+      "d": 300000000000.0,
+      "vw": 450000.0,
+      "rw": 2e-21,
+      "rho": 2e-21,
+      "vs": 450000.0,
+      "T": 214393.68577819667
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.aurora.footprint",
    "version": "1.0.0",
    "cost": "trivial",
