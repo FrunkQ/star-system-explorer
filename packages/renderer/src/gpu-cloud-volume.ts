@@ -9,10 +9,11 @@
 //
 // Where cloud stands, how much, how deep and between which heights is the kernel's; the shapes are the picture's own
 // (fudge register, CD1-heads, CD1-billows). Nothing reads them back.
-import { ClampToEdgeWrapping, Data3DTexture, HalfFloatType, LinearFilter, Matrix4, NoBlending, PerspectiveCamera, RedFormat, RenderTarget, RepeatWrapping, UnsignedByteType, Vector2 } from "three";
+import { ClampToEdgeWrapping, Data3DTexture, DataTexture, LinearMipmapLinearFilter, RGBAFormat, HalfFloatType, LinearFilter, Matrix4, NoBlending, PerspectiveCamera, RedFormat, RenderTarget, RepeatWrapping, UnsignedByteType, Vector2 } from "three";
 import { MeshBasicNodeMaterial, QuadMesh, type Node } from "three/webgpu";
-import { Break, Fn, If, Loop, abs, clamp, dot, exp, float, floor, fract, int, length, max, min, mix, normalize, outputStruct, pow, property, screenCoordinate, screenUV, select, smoothstep, sqrt, texture, texture3D, uniform, vec2, vec3, vec4 } from "three/tsl";
+import { Break, Fn, If, Loop, clamp, cos, dot, exp, float, floor, fract, int, ivec2, max, min, mix, normalize, outputStruct, pow, property, screenCoordinate, screenUV, select, smoothstep, sin, sqrt, step, texture, textureLoad, texture3D, uniform, vec2, vec3, vec4 } from "three/tsl";
 import type { WebGPURenderer } from "three/webgpu";
+import { BELL_TOP, DECK_CELLS, DECK_MIX, DECK_N, deckTable, laidAt } from "./ground-weather.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -116,14 +117,243 @@ export interface CloudVolume {
   dispose(): void;
 }
 
+/** The deck's pattern as a texture, and its two reads: laid so that no repeat shows, and as it is. */
+export function deckPatternNodes(): { tex: DataTexture; scattered(at: N, lod: N): N; plain(at: N, lod: N): N } {
+  // Red: the pattern. Green: the same as heights off a bell curve (`scattered`). Blue and alpha, in the first DECK_CELLS a
+  // side and read a texel at a time: how each corner of the grid lays it, in DECK_CELLS-ths of a repeat (`laidAt`).
+  const { levels, bell } = deckTable();
+  const bytes = new Uint8Array(levels.length * 4);
+  for (let i = 0; i < levels.length; i++) bytes.set([levels[i]!, Math.round((bell[i]! / BELL_TOP / 2 + 0.5) * 255)], i * 4);
+  for (let j = 0; j < DECK_CELLS; j++) for (let i = 0; i < DECK_CELLS; i++) bytes.set(laidAt(i, j).slice(0, 2).map((v) => Math.round(v * DECK_CELLS)), (j * DECK_N + i) * 4 + 2);
+  const deckTex = new DataTexture(bytes, DECK_N, DECK_N, RGBAFormat, UnsignedByteType);
+  deckTex.wrapS = deckTex.wrapT = RepeatWrapping;
+  deckTex.magFilter = LinearFilter;
+  deckTex.minFilter = LinearMipmapLinearFilter;
+  deckTex.generateMipmaps = true;
+  deckTex.needsUpdate = true;
+  /**
+   * The pattern at a place, in repeats, laid so that no repeat shows (ground-weather.ts `deckAt`, the same sum). At a level
+   * and never by slopes: a card reads by slopes several times slower, and a turn does not change the level.
+   */
+  const scattered = (at: N, lod: N): N => {
+    const cell = floor(at).toVar();
+    const f = at.sub(cell).toVar();
+    const low = f.x.add(f.y).lessThan(1).toVar();
+    const first = cell.sub(floor(cell.div(DECK_CELLS)).mul(DECK_CELLS)).toVar();
+    let sum: N = float(0);
+    let squares: N = float(0);
+    const corners: [N, N][] = [
+      [select(low, vec2(0, 0), vec2(1, 1)), select(low, float(1).sub(f.x).sub(f.y), f.x.add(f.y).sub(1))],
+      [vec2(1, 0), select(low, f.x, float(1).sub(f.y))],
+      [vec2(0, 1), select(low, f.y, float(1).sub(f.x))],
+    ];
+    for (const [corner, near] of corners) {
+      const w = pow(max(near, float(0)), DECK_MIX).toVar();
+      const n = first.add(corner).toVar();
+      const there: N = ivec2((n as N).sub(step(float(DECK_CELLS), n).mul(DECK_CELLS)).add(0.5));
+      const slid: N = floor((textureLoad(deckTex, there, int(0)) as N).zw.mul(255).add(0.5)).div(DECK_CELLS).toVar();
+      const turn = slid.x.mul(7).add(slid.y.mul(3)).mul(2 * Math.PI).toVar();
+      const [c, sn] = [cos(turn).toVar(), sin(turn).toVar()];
+      const v: N = f.sub(corner).toVar();
+      const bell: N = (texture(deckTex, vec2(v.x.mul(c).sub(v.y.mul(sn)), v.x.mul(sn).add(v.y.mul(c))).add(slid)).level(lod) as N).y;
+      sum = sum.add(w.mul(bell.sub(0.5)));
+      squares = squares.add(w.mul(w));
+    }
+    const g = sum.mul(2 * BELL_TOP).div(sqrt(squares)).toVar();
+    return float(1).div(exp(g.negate().mul(g.mul(g).mul(0.07056).add(1.5976))).add(1));
+  };
+  return { tex: deckTex, scattered, plain: (at, lod) => (texture(deckTex, at) as N).level(lod).x };
+}
+
+/** The block of billows as a texture; grey until it is `put`. */
+export function billowTexture(): { tex: Data3DTexture; put(bytes: Uint8Array): void } {
+  const tex = new Data3DTexture(new Uint8Array(BILLOW_N ** 3).fill(128) as Uint8Array<ArrayBuffer>, BILLOW_N, BILLOW_N, BILLOW_N);
+  tex.format = RedFormat;
+  tex.type = UnsignedByteType;
+  tex.wrapS = tex.wrapT = tex.wrapR = RepeatWrapping;
+  tex.minFilter = tex.magFilter = LinearFilter;
+  tex.unpackAlignment = 1;
+  tex.needsUpdate = true;
+  return {
+    tex,
+    put(bytes) {
+      (tex.image as { data: Uint8Array }).data.set(bytes);
+      tex.needsUpdate = true;
+    },
+  };
+}
+
+/** One deck as a look is marched through it. Heights are over its own base, metres. */
+export interface MarchedDeck {
+  /** The look, a unit vector (z up), and toward the star. */
+  d: N;
+  sun: N;
+  /** Its thickness. */
+  thick: N;
+  /** Where the look enters the room its heads may take, and how far it goes there. */
+  start: N;
+  path: N;
+  /** A point's place on the level, and its height over the base, `t` along the look. */
+  place(t: N): { xy: N; up: N };
+  /** The share of cloud round a place and its depth straight up. */
+  roundAt(xy: N): N;
+  /** The pattern's repeats at a place. */
+  laid(xy: N): N;
+  /** Repeats a metre. */
+  per: N;
+  /** One pixel's angle, the most looks along the way, and the most toward the star. */
+  pixel: N;
+  steps: N;
+  sunward: N;
+  /** 0 to 1, elsewhere for each look of a resting picture. */
+  turn: N;
+  /** The light a place in the cloud sends along the look, were it solid there. */
+  light(at: { t: N; up: N; head: N; shade: N; over: N; shadeM: N; overM: N; bumps: N }): N;
+  /** What the clear air does over a step: optional (giants, whose air is deep). */
+  air?(t: N, ds: N): { lets: N; light: N };
+}
+
+/** What a march brings back: light sent, what is let by (each colour its own where the air takes some), and where the cloud stood. */
+interface Marched {
+  light: N;
+  keep: N;
+  first: N;
+  last: N;
+  seenAt: N;
+  /** 1 where the looks ran out with more to come. */
+  rest: N;
+}
+
+/** The one march through a deck's heads and billows, for a landing and for the inside of a giant. */
+export function marchDeck(block: Data3DTexture, pattern: { scattered(at: N, lod: N): N; plain(at: N, lod: N): N }, p: MarchedDeck): Marched {
+  const thick = p.thick;
+  /** Billows at a place (the level's plane and height), so many metres to a block. */
+  const billow = (at: N, wide: N): N => texture3D(block, fract(at.div(wide))).level(float(0)).r;
+  /**
+   * How high the cloud stands over its base at a point of the site's plane (0 in a gap), and its depth straight up. The
+   * gaps are the flat deck's own: the same pattern, the same share.
+   */
+  const headAt = (xy: N, lod: N): { high: N; tau: N } => {
+    const round: N = p.roundAt(xy).toVar();
+    const at: N = p.laid(xy).toVar();
+    const x: N = pattern.scattered(at, lod).toVar();
+    const inward: N = clamp(x.sub(float(1).sub(round.x)).div(max(round.x, float(0.02))), 0, 1).toVar();
+    // Heads on heads: two finer layings of the one pattern, turned so that their rows never line up with it.
+    const finer: N = pattern.plain(vec2(at.x.mul(2.4).sub(at.y.mul(1.8)), at.x.mul(1.8).add(at.y.mul(2.4))), lod.add(1.58));
+    const stands: N = mix(float(HEADS[0]), float(HEADS[1]), inward.mul(0.55).add(finer.mul(0.45)));
+    // A cloud's edge is rounded, not cut: it climbs to its height over the first part of the way in. Under a closed sky nothing ends.
+    const inner: N = clamp(inward.mul(3.2).add(smoothstep(float(0.85), float(1), round.x)), 0, 1).toVar();
+    const edge: N = sqrt(inner.mul(float(2).sub(inner)));
+    return { high: stands.mul(edge).mul(thick), tau: round.y };
+  };
+
+  const light: N = vec3(0, 0, 0).toVar();
+  const keep: N = vec3(1, 1, 1).toVar();
+  const first: N = float(-1).toVar();
+  const last: N = float(0).toVar();
+  const seenAt: N = float(0).toVar();
+  // Each look starts a different share of a step in, in an order that evens out over its neighbours (interleaved
+  // gradient noise, Jimenez 2014), so steps show as fine grain and not as shells.
+  const sc: N = floor(screenCoordinate as N);
+  const shake: N = fract(fract(dot(sc, vec2(0.06711056, 0.00583715))).mul(52.9829189).add(p.turn)).toVar();
+  const least: N = thick.div(36).toVar();
+  const t: N = p.start.add(least.mul(shake)).toVar();
+  const end: N = p.start.add(p.path).toVar();
+  // How long the last step was: a look that lands in cloud after a long one goes back and comes on again carefully.
+  const long: N = float(0).toVar();
+  const careful: N = float(-1).toVar();
+  Loop({ start: int(0), end: int(128), type: "int", condition: "<" }, ({ i }: { i: N }) => {
+    If(float(i).greaterThan(p.steps).or(t.greaterThan(end)).or(keep.y.lessThan(0.01)), () => {
+      Break();
+    });
+    const stood = p.place(t);
+    const xy: N = stood.xy.toVar();
+    const up: N = stood.up.toVar();
+    const wide: N = t.mul(p.pixel).toVar();
+    const lod: N = max(float(0), wide.mul(p.per).mul(256).log2()).toVar();
+    // Heads lean and overhang: where the pattern is read wanders with height.
+    const lean: N = billow(vec3(xy, up.mul(1.6)).add(vec3(911, 377, 0)), thick.mul(2.6)).sub(0.5).toVar();
+    const { high, tau } = headAt(xy.add(vec2(lean, lean.mul(-0.7)).mul(thick.mul(0.75))), lod);
+    const head: N = high.toVar();
+    const gap: N = max(up.sub(head), up.negate()).toVar();
+    const fine: N = max(least, wide.mul(1.5)).toVar();
+    const step: N = select(t.lessThan(careful), fine, clamp(gap.mul(0.5), fine, thick.mul(0.14).add(t.mul(0.012)))).toVar();
+    const shell: N = thick.mul(0.17);
+    const back: N = gap.lessThan(shell.mul(0.9)).and(long.greaterThan(fine.mul(1.5))).toVar();
+    If(back, () => {
+      careful.assign(t);
+      step.assign(long.sub(fine).negate());
+      long.assign(0);
+    });
+    If(back.not().and(gap.lessThan(shell)), () => {
+      const at: N = vec3(xy, up.mul(1.15)).toVar();
+      const broad: N = billow(at, thick.mul(1.7)).mul(0.5).add(billow(at.add(vec3(311, 127, 74)), thick.mul(0.53)).mul(0.28)).toVar();
+      // The finest go as the eye stops making them out: each block holds heads a sixteenth of itself across.
+      const small = (share: number): N => float(1).sub(smoothstep(float(0.03), float(0.12), wide.div(thick.mul(share))));
+      const bumps: N = broad.add(mix(float(0.5), billow(at, thick.mul(0.19)), small(0.19)).mul(0.15)).add(mix(float(0.5), billow(at, thick.mul(0.061)), small(0.061)).mul(0.07)).toVar();
+      // Billows stand out of the head's own surface and are cut into it; the base stays nearly level.
+      const into: N = min(head.sub(up).div(shell), up.div(shell).mul(2.5)).add(bumps.sub(0.55).mul(2.4)).toVar();
+      const there: N = clamp(into.mul(2.2), 0, 1).mul(smoothstep(float(0), thick.mul(0.02), head)).toVar();
+      If(there.greaterThan(0.003), () => {
+        const sigma: N = tau.div(thick).toVar();
+        // Toward the star: how much cloud lies before it, a few looks each reaching farther.
+        const before: N = float(0).toVar();
+        const reach: N = thick.mul(0.05).toVar();
+        const gone: N = float(0).toVar();
+        Loop({ start: int(0), end: int(4), type: "int", condition: "<" }, ({ i: k }: { i: N }) => {
+          If(float(k).greaterThanEqual(p.sunward), () => {
+            Break();
+          });
+          const s: N = gone.add(reach.mul(0.5)).toVar();
+          const sun: N = vec3(p.sun.x, p.sun.y, max(p.sun.z, float(0.03)));
+          const sz: N = up.add(sun.z.mul(s));
+          const h: N = headAt(xy.add(vec2(sun.x, sun.y).mul(s)), max(lod, float(1)));
+          // The billow next to this one shades it; farther off only the heads do.
+          const beside: N = bumps.toVar();
+          If(float(k).lessThan(2), () => {
+            const q: N = at.add(sun.mul(s));
+            beside.assign(billow(q, thick.mul(1.7)).mul(0.5).add(billow(q.add(vec3(311, 127, 74)), thick.mul(0.53)).mul(0.28)).add(bumps.sub(broad)));
+          });
+          before.addAssign(clamp(h.high.sub(sz).div(shell).add(beside.sub(0.55).mul(2.4)).mul(1.4), 0, 1).mul(reach));
+          gone.addAssign(reach);
+          reach.mulAssign(2.4);
+        });
+        const shade: N = before.mul(sigma).toVar();
+        const over: N = max(head.sub(up), float(0)).mul(sigma).toVar();
+          const glow: N = p.light({ t, up, head, shade, over, shadeM: before, overM: max(head.sub(up), float(0)), bumps });
+        const ds: N = min(step, max(float(0.7).div(max(sigma, float(1e-6))), least)).toVar();
+        step.assign(ds);
+        const lets: N = exp(sigma.mul(there).mul(ds).negate()).toVar();
+        const got: N = keep.mul(float(1).sub(lets)).toVar();
+        light.addAssign(glow.mul(got));
+        seenAt.addAssign(t.mul(got.y));
+        keep.mulAssign(lets);
+        first.assign(select(first.lessThan(0), t, first));
+        last.assign(t.add(ds));
+      }).Else(() => {
+        step.assign(fine);
+      });
+    });
+    if (p.air) {
+      const air = p.air(t, max(step, float(0)));
+      light.addAssign((air.light as N).mul(keep));
+      keep.mulAssign(air.lets);
+    }
+    long.assign(select(back, float(0), step));
+    t.addAssign(step);
+  });
+  const rest: N = select(t.lessThan(end).and(keep.y.greaterThan(0.01)), float(1), float(0)).toVar();
+  return { light, keep, first, last, seenAt, rest };
+}
+
+/** Forward through thin edges: the silver lining (two Henyey-Greenstein lobes, as a share of an even glow). */
+const silverOf = (toward: N): N => {
+  const lobe = (g: number): N => float(1 - g * g).div(pow(float(1 + g * g).sub(toward.mul(2 * g)), 1.5));
+  return clamp(lobe(0.75).mul(0.35).add(lobe(-0.15).mul(0.65)), 0, 4);
+};
+
 export function createCloudVolume(p: DeckParts): CloudVolume {
-  const block = new Data3DTexture(new Uint8Array(BILLOW_N ** 3).fill(128) as Uint8Array<ArrayBuffer>, BILLOW_N, BILLOW_N, BILLOW_N);
-  block.format = RedFormat;
-  block.type = UnsignedByteType;
-  block.wrapS = block.wrapT = block.wrapR = RepeatWrapping;
-  block.minFilter = block.magFilter = LinearFilter;
-  block.unpackAlignment = 1;
-  block.needsUpdate = true;
+  const billows = billowTexture();
   const target = new RenderTarget(4, 4, { count: 2, type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping, depthBuffer: false });
   target.textures[0]!.name = "cloud";
   target.textures[1]!.name = "stands";
@@ -135,26 +365,6 @@ export function createCloudVolume(p: DeckParts): CloudVolume {
   const uTurn = uniform(0);
 
   const thick: N = max(p.uTop.sub(p.uBase), float(1));
-  /** Billows at a place (site's plane and height), so many metres to a block. */
-  const billow = (at: N, wide: N): N => texture3D(block, fract(at.div(wide))).level(float(0)).r;
-  /**
-   * How high the cloud stands over its base at a point of the site's plane (0 in a gap), and its depth straight up. The
-   * gaps are the flat deck's own: the same pattern, the same share.
-   */
-  const headAt = (xy: N, lod: N): { high: N; tau: N } => {
-    const round: N = p.roundAt(xy).toVar();
-    const at: N = xy.mul(p.uPer).add(p.uDrift).toVar();
-    const x: N = p.scattered(at, lod).toVar();
-    const inward: N = clamp(x.sub(float(1).sub(round.x)).div(max(round.x, float(0.02))), 0, 1).toVar();
-    // Heads on heads: two finer layings of the one pattern, turned so that their rows never line up with it.
-    const finer: N = p.plain(vec2(at.x.mul(2.4).sub(at.y.mul(1.8)), at.x.mul(1.8).add(at.y.mul(2.4))), lod.add(1.58));
-    const stands: N = mix(float(HEADS[0]), float(HEADS[1]), inward.mul(0.55).add(finer.mul(0.45)));
-    // A cloud's edge is rounded, not cut: it climbs to its height over the first part of the way in. Under a closed sky nothing ends.
-    const inner: N = clamp(inward.mul(3.2).add(smoothstep(float(0.85), float(1), round.x)), 0, 1).toVar();
-    const edge: N = sqrt(inner.mul(float(2).sub(inner)));
-    return { high: stands.mul(edge).mul(thick), tau: round.y };
-  };
-
   const standsOut: N = property("vec4", "cloudStands");
   const marched = Fn(() => {
     const ndc: N = vec2((screenUV as N).x.mul(2).sub(1), float(1).sub((screenUV as N).y.mul(2)));
@@ -175,116 +385,50 @@ export function createCloudVolume(p: DeckParts): CloudVolume {
     const first: N = float(-1).toVar();
     const last: N = float(0).toVar();
     const seenAt: N = float(0).toVar();
-    const t: N = float(0).toVar();
-    const stop: N = float(0).toVar();
+    const rest: N = float(0).toVar();
     If(path.greaterThan(0).and(marchs.greaterThan(0)), () => {
-      // Each look starts a different share of a step in, in an order that evens out over its neighbours (interleaved
-      // gradient noise, Jimenez 2014), so steps show as fine grain and not as shells.
-      const sc: N = floor(screenCoordinate as N);
-      const shake: N = fract(fract(dot(sc, vec2(0.06711056, 0.00583715))).mul(52.9829189).add(uTurn)).toVar();
-      const least: N = thick.div(36).toVar();
-      t.assign(start.add(least.mul(shake)));
-      const end: N = start.add(path).toVar();
-      stop.assign(end);
       const sunUp: N = smoothstep(float(-0.05), float(0.2), p.uSun.z);
-      // The star's own share of the light on level ground; the rest comes from the whole sky.
       const steeply: N = pow(max(p.uSun.z, float(0.07)), -0.7).mul(sunUp).toVar();
-      // How far ahead the last long step came from: a look that lands in cloud goes back and comes on again carefully.
-      const long: N = float(0).toVar();
-      const careful: N = float(-1).toVar();
+      // The star's own share of the light on level ground; the rest comes from the whole sky.
       const direct: N = mix(float(0.15), float(0.78), smoothstep(float(0), float(0.35), p.uSun.z)).mul(sunUp).toVar();
       const toward: N = dot(d, p.uSun).toVar();
       const R: N = float(1).sub(float(1).div(p.roundAt(p.uEyeXY.add(vec2(d.x, d.y).mul(start))).y.mul(p.soak).add(1))).toVar();
       const S: N = p.uDay.div(Math.PI).toVar();
-      // Forward through thin edges: the silver lining (two Henyey-Greenstein lobes, as a share of an even glow).
-      const lobe = (g: number): N => float(1 - g * g).div(pow(float(1 + g * g).sub(toward.mul(2 * g)), 1.5));
-      const silver: N = clamp(lobe(0.75).mul(0.35).add(lobe(-0.15).mul(0.65)), 0, 4).toVar();
-      Loop({ start: int(0), end: int(128), type: "int", condition: "<" }, ({ i }: { i: N }) => {
-        If(float(i).greaterThan(uSteps).or(t.greaterThan(end)).or(keep.lessThan(0.01)), () => {
-          Break();
-        });
-        const xy: N = p.uEyeXY.add(vec2(d.x, d.y).mul(t)).toVar();
+      const silver: N = silverOf(toward).toVar();
+      const got = marchDeck(billows.tex, p, {
+        d,
+        sun: p.uSun,
+        thick,
+        start,
+        path,
         // Height over the round ground.
-        const z: N = p.uEyeZ.add(d.z.mul(t)).add(dot(vec2(d.x, d.y), vec2(d.x, d.y)).mul(t).mul(t).div(p.uWorldR.mul(2))).toVar();
-        const wide: N = t.mul(uPixel).toVar();
-        const lod: N = max(float(0), wide.mul(p.uPer).mul(256).log2()).toVar();
-        // Heads lean and overhang: where the pattern is read wanders with height.
-        const lean: N = billow(vec3(xy, z.mul(1.6)).add(vec3(911, 377, 0)), thick.mul(2.6)).sub(0.5).toVar();
-        const { high, tau } = headAt(xy.add(vec2(lean, lean.mul(-0.7)).mul(thick.mul(0.75))), lod);
-        const head: N = high.toVar();
-        const up: N = z.sub(p.uBase).toVar();
-        const gap: N = max(up.sub(head), up.negate()).toVar();
-        const fine: N = max(least, wide.mul(1.5)).toVar();
-        const step: N = select(t.lessThan(careful), fine, clamp(gap.mul(0.5), fine, thick.mul(0.14).add(t.mul(0.012)))).toVar();
-        const shell: N = thick.mul(0.17);
-        const back: N = gap.lessThan(shell.mul(0.9)).and(long.greaterThan(fine.mul(1.5))).toVar();
-        If(back, () => {
-          careful.assign(t);
-          step.assign(long.sub(fine).negate());
-          long.assign(0);
-        });
-        If(back.not().and(gap.lessThan(shell)), () => {
-          const at: N = vec3(xy, z.mul(1.15)).toVar();
-          const broad: N = billow(at, thick.mul(1.7)).mul(0.5).add(billow(at.add(vec3(311, 127, 74)), thick.mul(0.53)).mul(0.28)).toVar();
-          // The finest go as the eye stops making them out: each block holds heads a sixteenth of itself across.
-          const small = (share: number): N => float(1).sub(smoothstep(float(0.03), float(0.12), wide.div(thick.mul(share))));
-          const bumps: N = broad.add(mix(float(0.5), billow(at, thick.mul(0.19)), small(0.19)).mul(0.15)).add(mix(float(0.5), billow(at, thick.mul(0.061)), small(0.061)).mul(0.07)).toVar();
-          // Billows stand out of the head's own surface and are cut into it; the base stays nearly level.
-          const into: N = min(head.sub(up).div(shell), up.div(shell).mul(2.5)).add(bumps.sub(0.55).mul(2.4)).toVar();
-          const there: N = clamp(into.mul(2.2), 0, 1).mul(smoothstep(float(0), thick.mul(0.02), head)).toVar();
-          If(there.greaterThan(0.003), () => {
-            const sigma: N = tau.div(thick).toVar();
-            // Toward the star: how much cloud lies before it, a few looks each reaching farther.
-            const before: N = float(0).toVar();
-            const reach: N = thick.mul(0.05).toVar();
-            const gone: N = float(0).toVar();
-            Loop({ start: int(0), end: int(4), type: "int", condition: "<" }, ({ i: k }: { i: N }) => {
-              If(float(k).greaterThanEqual(uSunward), () => {
-                Break();
-              });
-              const s: N = gone.add(reach.mul(0.5)).toVar();
-              const sun: N = vec3(p.uSun.x, p.uSun.y, max(p.uSun.z, float(0.03)));
-              const sz: N = up.add(sun.z.mul(s));
-              const h: N = headAt(xy.add(vec2(sun.x, sun.y).mul(s)), max(lod, float(1)));
-              // The billow next to this one shades it; farther off only the heads do.
-              const beside: N = bumps.toVar();
-              If(float(k).lessThan(2), () => {
-                const q: N = at.add(sun.mul(s));
-                beside.assign(billow(q, thick.mul(1.7)).mul(0.5).add(billow(q.add(vec3(311, 127, 74)), thick.mul(0.53)).mul(0.28)).add(bumps.sub(broad)));
-              });
-              before.addAssign(clamp(h.high.sub(sz).div(shell).add(beside.sub(0.55).mul(2.4)).mul(1.4), 0, 1).mul(reach));
-              gone.addAssign(reach);
-              reach.mulAssign(2.4);
-            });
-            const shade: N = before.mul(sigma).toVar();
-            const over: N = max(head.sub(up), float(0)).mul(sigma).toVar();
-            // Light deep in a cloud falls slowly, as one over its depth and not by the power (the two-stream answer the
-            // flat deck uses); what has met no drop yet goes by the power and keeps its way.
-            const soaks = (x: N): N => float(1).div(x.mul(p.soak * 2.2).add(1));
-            const beam: N = soaks(shade).mul(0.72).add(exp(shade.mul(-0.6)).mul(silver).mul(0.34));
-            // Crevices see less of the sky.
-            const open: N = soaks(over).mul(mix(float(0.45), float(1), smoothstep(float(0.2), float(0.75), bumps))).mul(mix(float(0.55), float(1.15), clamp(up.div(thick), 0, 1)));
-            const below: N = p.uBelow.mul(float(1).sub(soaks(over))).mul(mix(float(1.35), float(0.6), clamp(head.div(thick).mul(0.7).add(bumps.mul(0.5)).sub(0.2), 0, 1)));
-            const glow: N = S.mul(R.mul(beam.mul(direct).mul(steeply).add(open.mul(float(1).sub(direct)).mul(1.1)))).add(S.mul(below)).add(p.flashOn(d.mul(min(t, float(4e5)))).div(Math.PI));
-            const ds: N = min(step, max(float(0.7).div(max(sigma, float(1e-6))), least)).toVar();
-            step.assign(ds);
-            const lets: N = exp(sigma.mul(there).mul(ds).negate()).toVar();
-            const got: N = keep.mul(float(1).sub(lets)).toVar();
-            light.addAssign(glow.mul(got));
-            seenAt.addAssign(t.mul(got));
-            keep.mulAssign(lets);
-            first.assign(select(first.lessThan(0), t, first));
-            last.assign(t.add(ds));
-          }).Else(() => {
-            step.assign(fine);
-          });
-        });
-        long.assign(select(back, float(0), step));
-        t.addAssign(step);
+        place: (at) => ({ xy: p.uEyeXY.add(vec2(d.x, d.y).mul(at)), up: p.uEyeZ.add(d.z.mul(at)).add(dot(vec2(d.x, d.y), vec2(d.x, d.y)).mul(at).mul(at).div(p.uWorldR.mul(2))).sub(p.uBase) }),
+        roundAt: (xy) => p.roundAt(xy),
+        laid: (xy) => xy.mul(p.uPer).add(p.uDrift),
+        per: p.uPer,
+        pixel: uPixel,
+        steps: uSteps,
+        sunward: uSunward,
+        turn: uTurn,
+        light: ({ t, up, head, shade, over, bumps }) => {
+          // Light deep in a cloud falls slowly, as one over its depth and not by the power (the two-stream answer the
+          // flat deck uses); what has met no drop yet goes by the power and keeps its way.
+          const soaks = (x: N): N => float(1).div(x.mul(p.soak * 2.2).add(1));
+          const beam: N = soaks(shade).mul(0.72).add(exp(shade.mul(-0.6)).mul(silver).mul(0.34));
+          // Crevices, and heads lower than those round them, see less of the sky.
+          const open: N = soaks(over).mul(mix(float(0.45), float(1), smoothstep(float(0.2), float(0.75), bumps))).mul(mix(float(0.55), float(1.15), clamp(up.div(thick), 0, 1)));
+          const below: N = p.uBelow.mul(float(1).sub(soaks(over))).mul(mix(float(1.35), float(0.6), clamp(head.div(thick).mul(0.7).add(bumps.mul(0.5)).sub(0.2), 0, 1)));
+          return S.mul(R.mul(beam.mul(direct).mul(steeply).add(open.mul(float(1).sub(direct)).mul(1.1)))).add(S.mul(below)).add(p.flashOn(d.mul(min(t, float(4e5)))).div(Math.PI));
+        },
       });
+      light.assign(got.light);
+      keep.assign(got.keep.y);
+      first.assign(got.first);
+      last.assign(got.last);
+      seenAt.assign(got.seenAt);
+      rest.assign(got.rest);
     });
     // Out of looks with more to come: the flat deck stands for the rest.
-    const rest: N = select(t.lessThan(stop).and(keep.greaterThan(0.01)), float(1), float(0)).toVar();
     const hides: N = float(1).sub(keep).toVar();
     // What is left past a hundredth is as good as nothing, and the eye would see the sun's disc through it.
     const shut: N = select(keep.lessThan(0.012), float(0), keep);
@@ -324,10 +468,7 @@ export function createCloudVolume(p: DeckParts): CloudVolume {
       uOn.value = t ? 1 : 0;
       if (t) ((uSteps.value = t.steps), (uSunward.value = t.sunward));
     },
-    put(bytes) {
-      (block.image as { data: Uint8Array }).data.set(bytes);
-      block.needsUpdate = true;
-    },
+    put: billows.put,
     draw(renderer, camera, width, height, pixel, look = 0) {
       if (!tier) return;
       const [w, h] = [Math.max(4, Math.round(width * tier.scale)), Math.max(4, Math.round(height * tier.scale))];
@@ -344,7 +485,7 @@ export function createCloudVolume(p: DeckParts): CloudVolume {
     },
     dispose() {
       target.dispose();
-      block.dispose();
+      billows.tex.dispose();
       material.dispose();
     },
   };

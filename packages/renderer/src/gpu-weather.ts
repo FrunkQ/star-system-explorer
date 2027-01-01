@@ -5,16 +5,16 @@
 // out in its own vertex from a hash and the time. A Titan rain falls slowly in fat drops because its numbers say so.
 //
 // One TSL source for WebGPU and WebGL2. Everything is camera-relative, as in gpu-surface.ts.
-import { ClampToEdgeWrapping, DataTexture, DataUtils, DoubleSide, Group, HalfFloatType, InstancedBufferGeometry, BufferAttribute, LinearFilter, LinearMipmapLinearFilter, Mesh, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3, type BufferGeometry } from "three";
+import { ClampToEdgeWrapping, DataTexture, DataUtils, DoubleSide, Group, HalfFloatType, InstancedBufferGeometry, BufferAttribute, LinearFilter, Mesh, RGBAFormat, Vector2, Vector3, type BufferGeometry } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
-import { Fn, If, abs, clamp, cos, cross, dFdx, dFdy, dot, exp, float, floor, fract, hash, instanceIndex, int, ivec2, length, log2, max, min, mix, normalize, pow, select, sin, smoothstep, sqrt, step, texture, textureLoad, uniform, uv, varying, vec2, vec3, vec4, positionLocal } from "three/tsl";
+import { Fn, If, abs, clamp, cross, dFdx, dFdy, dot, exp, float, floor, fract, hash, instanceIndex, length, log2, max, min, mix, normalize, pow, select, smoothstep, sqrt, step, texture, uniform, uv, varying, vec2, vec3, vec4, positionLocal } from "three/tsl";
 import type { FlashAsk } from "../../ui-contract/src/index.ts";
 import { tableUv, type AirTables } from "./air-tables.ts";
 import { createFlash } from "./gpu-flash.ts";
-import { createCloudVolume, type CloudVolume } from "./gpu-cloud-volume.ts";
+import { createCloudVolume, deckPatternNodes, type CloudVolume } from "./gpu-cloud-volume.ts";
 import { fresnelNode } from "./sea-node.ts";
 import { PATCH_N, type CloudPatch } from "./ground-cloud-patch.ts";
-import { LUMP_HAIR, cloudLetsThrough, SOAK_PER_DEPTH, BELL_TOP, laidAt, DECK_CELLS, DECK_EDGE, DECK_MIX, DECK_N, UNDER_N, deckDrift, deckRepeats, deckTable, FILM_INDEX_UNKNOWN, landing, shellsAt, SHELLS, splashLasts, STREAK_S, wetness, type GroundWeather, type UnderDeck } from "./ground-weather.ts";
+import { LUMP_HAIR, cloudLetsThrough, SOAK_PER_DEPTH, DECK_EDGE, DECK_N, UNDER_N, deckDrift, deckRepeats, FILM_INDEX_UNKNOWN, landing, shellsAt, SHELLS, splashLasts, STREAK_S, wetness, type GroundWeather, type UnderDeck } from "./ground-weather.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -130,18 +130,7 @@ export type AirTo = (d: Node<"vec3">, dist: Node<"float">) => { light: Node<"vec
 
 export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: AirTables, airTo: AirTo): WeatherGpu {
   // The deck.
-  // Red: the pattern. Green: the same as heights off a bell curve (`scattered`). Blue and alpha, in the first DECK_CELLS a
-  // side and read a texel at a time: how each corner of the grid lays it, in DECK_CELLS-ths of a repeat (`laidAt`).
-  const { levels, bell } = deckTable();
-  const bytes = new Uint8Array(levels.length * 4);
-  for (let i = 0; i < levels.length; i++) bytes.set([levels[i]!, Math.round((bell[i]! / BELL_TOP / 2 + 0.5) * 255)], i * 4);
-  for (let j = 0; j < DECK_CELLS; j++) for (let i = 0; i < DECK_CELLS; i++) bytes.set(laidAt(i, j).slice(0, 2).map((v) => Math.round(v * DECK_CELLS)), (j * DECK_N + i) * 4 + 2);
-  const deckTex = new DataTexture(bytes, DECK_N, DECK_N, RGBAFormat, UnsignedByteType);
-  deckTex.wrapS = deckTex.wrapT = RepeatWrapping;
-  deckTex.magFilter = LinearFilter;
-  deckTex.minFilter = LinearMipmapLinearFilter;
-  deckTex.generateMipmaps = true;
-  deckTex.needsUpdate = true;
+  const { tex: deckTex, scattered, plain } = deckPatternNodes();
   const uCover = uniform(0);
   const uAround = uniform(0); // the share of sky covered toward the horizon, where the lumps run together
   const uEyeXY = uniform(new Vector2(0, 0)); // the eye over the ground, metres from the site
@@ -197,37 +186,6 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
   };
   /** The pattern's level for such a pixel, laid at so many repeats a metre. */
   const levelOf = (pixel: N, per: N): N => pixel.add(log2(per.mul(DECK_N)));
-  /**
-   * The pattern at a place, in repeats, laid so that no repeat shows (ground-weather.ts `deckAt`, the same sum). At a level
-   * and never by slopes: a card reads by slopes several times slower, and a turn does not change the level.
-   */
-  const scattered = (at: N, lod: N): N => {
-    const cell = floor(at).toVar();
-    const f = at.sub(cell).toVar();
-    const low = f.x.add(f.y).lessThan(1).toVar();
-    const first = cell.sub(floor(cell.div(DECK_CELLS)).mul(DECK_CELLS)).toVar();
-    let sum: N = float(0);
-    let squares: N = float(0);
-    const corners: [N, N][] = [
-      [select(low, vec2(0, 0), vec2(1, 1)), select(low, float(1).sub(f.x).sub(f.y), f.x.add(f.y).sub(1))],
-      [vec2(1, 0), select(low, f.x, float(1).sub(f.y))],
-      [vec2(0, 1), select(low, f.y, float(1).sub(f.x))],
-    ];
-    for (const [corner, near] of corners) {
-      const w = pow(max(near, float(0)), DECK_MIX).toVar();
-      const n = first.add(corner).toVar();
-      const there: N = ivec2((n as N).sub(step(float(DECK_CELLS), n).mul(DECK_CELLS)).add(0.5));
-      const slid: N = floor((textureLoad(deckTex, there, int(0)) as N).zw.mul(255).add(0.5)).div(DECK_CELLS).toVar();
-      const turn = slid.x.mul(7).add(slid.y.mul(3)).mul(2 * Math.PI).toVar();
-      const [c, sn] = [cos(turn).toVar(), sin(turn).toVar()];
-      const v: N = f.sub(corner).toVar();
-      const bell: N = (texture(deckTex, vec2(v.x.mul(c).sub(v.y.mul(sn)), v.x.mul(sn).add(v.y.mul(c))).add(slid)).level(lod) as N).y;
-      sum = sum.add(w.mul(bell.sub(0.5)));
-      squares = squares.add(w.mul(w));
-    }
-    const g = sum.mul(2 * BELL_TOP).div(sqrt(squares)).toVar();
-    return float(1).div(exp(g.negate().mul(g.mul(g).mul(0.07056).add(1.5976))).add(1));
-  };
   /** The deck's pattern over a point of the site's plane, so many times finer. */
   const lumpsAt = (xy: N, finer: number): N => xy.mul(uPer.mul(finer)).add(uDrift.mul(finer));
   /** How much cloud stands over a point of the site's plane, 0 to 1, where `share` of the ground round it is covered. */
@@ -377,7 +335,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     soak: SOAK_PER_DEPTH,
     roundAt,
     scattered,
-    plain: (at, lod) => texture(deckTex, at).level(lod).x,
+    plain,
     between,
     flashOn,
     flat: (d) => {

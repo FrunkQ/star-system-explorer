@@ -1,0 +1,350 @@
+{
+"hd-full-tops-gl": {
+"w": 1920,
+"h": 1080,
+"volume": "full",
+"exposure": 0.6,
+"deck": {
+"cover": 0.95,
+"base_m": 2554,
+"top_m": 9000,
+"lift_m": 2554,
+"optical_depth": 60
+},
+"z": 13000,
+"pitch": -8,
+"sun": 35,
+"fov": 50,
+"R": 5000000.0,
+"frames": 40,
+"webgl": true
+},
+"hd-full-inside-gl": {
+"w": 1920,
+"h": 1080,
+"volume": "full",
+"exposure": 0.6,
+"deck": {
+"cover": 0.95,
+"base_m": 2554,
+"top_m": 9000,
+"lift_m": 2554,
+"optical_depth": 60
+},
+"z": 9300,
+"pitch": -8,
+"sun": 35,
+"fov": 50,
+"R": 5000000.0,
+"frames": 40,
+"webgl": true
+},
+"hd-full-broken-gl": {
+"w": 1920,
+"h": 1080,
+"volume": "full",
+"exposure": 0.6,
+"deck": {
+"cover": 0.25,
+"base_m": 1000,
+"top_m": 2200,
+"lift_m": 1000,
+"optical_depth": 30
+},
+"z": 6500,
+"pitch": -20,
+"sun": 40,
+"frames": 40,
+"webgl": true
+},
+"hd-some-tops-gl": {
+"w": 1920,
+"h": 1080,
+"volume": "some",
+"exposure": 0.6,
+"deck": {
+"cover": 0.95,
+"base_m": 2554,
+"top_m": 9000,
+"lift_m": 2554,
+"optical_depth": 60
+},
+"z": 13000,
+"pitch": -8,
+"sun": 35,
+"fov": 50,
+"R": 5000000.0,
+"frames": 40,
+"webgl": true
+},
+"hd-some-inside-gl": {
+"w": 1920,
+"h": 1080,
+"volume": "some",
+"exposure": 0.6,
+"deck": {
+"cover": 0.95,
+"base_m": 2554,
+"top_m": 9000,
+"lift_m": 2554,
+"optical_depth": 60
+},
+"z": 9300,
+"pitch": -8,
+"sun": 35,
+"fov": 50,
+"R": 5000000.0,
+"frames": 40,
+"webgl": true
+},
+"hd-some-broken-gl": {
+"w": 1920,
+"h": 1080,
+"volume": "some",
+"exposure": 0.6,
+"deck": {
+"cover": 0.25,
+"base_m": 1000,
+"top_m": 2200,
+"lift_m": 1000,
+"optical_depth": 30
+},
+"z": 6500,
+"pitch": -20,
+"sun": 40,
+"frames": 40,
+"webgl": true
+},
+"hd-flat-tops-gl": {
+"w": 1920,
+"h": 1080,
+"volume": null,
+"exposure": 0.6,
+"deck": {
+"cover": 0.95,
+"base_m": 2554,
+"top_m": 9000,
+"lift_m": 2554,
+"optical_depth": 60
+},
+"z": 13000,
+"pitch": -8,
+"sun": 35,
+"fov": 50,
+"R": 5000000.0,
+"frames": 40,
+"webgl": true
+},
+"hd-flat-inside-gl": {
+"w": 1920,
+"h": 1080,
+"volume": null,
+"exposure": 0.6,
+"deck": {
+"cover": 0.95,
+"base_m": 2554,
+"top_m": 9000,
+"lift_m": 2554,
+"optical_depth": 60
+},
+"z": 9300,
+"pitch": -8,
+"sun": 35,
+"fov": 50,
+"R": 5000000.0,
+"frames": 40,
+"webgl": true
+},
+"hd-flat-broken-gl": {
+"w": 1920,
+"h": 1080,
+"volume": null,
+"exposure": 0.6,
+"deck": {
+"cover": 0.25,
+"base_m": 1000,
+"top_m": 2200,
+"lift_m": 1000,
+"optical_depth": 30
+},
+"z": 6500,
+"pitch": -20,
+"sun": 40,
+"frames": 40,
+"webgl": true
+},
+"4k-full-tops-gl": {
+"w": 3840,
+"h": 2160,
+"volume": "full",
+"exposure": 0.6,
+"deck": {
+"cover": 0.95,
+"base_m": 2554,
+"top_m": 9000,
+"lift_m": 2554,
+"optical_depth": 60
+},
+"z": 13000,
+"pitch": -8,
+"sun": 35,
+"fov": 50,
+"R": 5000000.0,
+"frames": 40,
+"webgl": true
+},
+"4k-full-inside-gl": {
+"w": 3840,
+"h": 2160,
+"volume": "full",
+"exposure": 0.6,
+"deck": {
+"cover": 0.95,
+"base_m": 2554,
+"top_m": 9000,
+"lift_m": 2554,
+"optical_depth": 60
+},
+"z": 9300,
+"pitch": -8,
+"sun": 35,
+"fov": 50,
+"R": 5000000.0,
+"frames": 40,
+"webgl": true
+},
+"4k-full-broken-gl": {
+"w": 3840,
+"h": 2160,
+"volume": "full",
+"exposure": 0.6,
+"deck": {
+"cover": 0.25,
+"base_m": 1000,
+"top_m": 2200,
+"lift_m": 1000,
+"optical_depth": 30
+},
+"z": 6500,
+"pitch": -20,
+"sun": 40,
+"frames": 40,
+"webgl": true
+},
+"4k-some-tops-gl": {
+"w": 3840,
+"h": 2160,
+"volume": "some",
+"exposure": 0.6,
+"deck": {
+"cover": 0.95,
+"base_m": 2554,
+"top_m": 9000,
+"lift_m": 2554,
+"optical_depth": 60
+},
+"z": 13000,
+"pitch": -8,
+"sun": 35,
+"fov": 50,
+"R": 5000000.0,
+"frames": 40,
+"webgl": true
+},
+"4k-some-inside-gl": {
+"w": 3840,
+"h": 2160,
+"volume": "some",
+"exposure": 0.6,
+"deck": {
+"cover": 0.95,
+"base_m": 2554,
+"top_m": 9000,
+"lift_m": 2554,
+"optical_depth": 60
+},
+"z": 9300,
+"pitch": -8,
+"sun": 35,
+"fov": 50,
+"R": 5000000.0,
+"frames": 40,
+"webgl": true
+},
+"4k-some-broken-gl": {
+"w": 3840,
+"h": 2160,
+"volume": "some",
+"exposure": 0.6,
+"deck": {
+"cover": 0.25,
+"base_m": 1000,
+"top_m": 2200,
+"lift_m": 1000,
+"optical_depth": 30
+},
+"z": 6500,
+"pitch": -20,
+"sun": 40,
+"frames": 40,
+"webgl": true
+},
+"4k-flat-tops-gl": {
+"w": 3840,
+"h": 2160,
+"volume": null,
+"exposure": 0.6,
+"deck": {
+"cover": 0.95,
+"base_m": 2554,
+"top_m": 9000,
+"lift_m": 2554,
+"optical_depth": 60
+},
+"z": 13000,
+"pitch": -8,
+"sun": 35,
+"fov": 50,
+"R": 5000000.0,
+"frames": 40,
+"webgl": true
+},
+"4k-flat-inside-gl": {
+"w": 3840,
+"h": 2160,
+"volume": null,
+"exposure": 0.6,
+"deck": {
+"cover": 0.95,
+"base_m": 2554,
+"top_m": 9000,
+"lift_m": 2554,
+"optical_depth": 60
+},
+"z": 9300,
+"pitch": -8,
+"sun": 35,
+"fov": 50,
+"R": 5000000.0,
+"frames": 40,
+"webgl": true
+},
+"4k-flat-broken-gl": {
+"w": 3840,
+"h": 2160,
+"volume": null,
+"exposure": 0.6,
+"deck": {
+"cover": 0.25,
+"base_m": 1000,
+"top_m": 2200,
+"lift_m": 1000,
+"optical_depth": 30
+},
+"z": 6500,
+"pitch": -20,
+"sun": 40,
+"frames": 40,
+"webgl": true
+}
+}
