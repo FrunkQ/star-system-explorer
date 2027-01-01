@@ -215,6 +215,8 @@ export interface ClipmapSetup {
   drowned?: (x: number, y: number) => boolean;
   /** How far from the site the levels may centre, m (the walk's reach; a descent far off sees the site's ground). */
   reach_m?: number;
+  /** The middle the levels may centre round, m east and north of the site; it moves as the ground follows someone (`feed`). Absent: the site. */
+  middle?: readonly [number, number];
   /**
    * Kernel facts cut into the drawn ground after the bake (lava tube openings, TRUE6): boxes in local metres, and how
    * far the ground falls at a point. Applied to what is drawn and walked on, never to the chain of levels.
@@ -315,9 +317,9 @@ export class GroundClipmap {
   readonly dipDeg: Uint8Array;
   readonly dipDir: Uint8Array;
   /** The landforms as stamps (null: none read). */
-  readonly stamps: LandformStamps | null;
+  stamps: LandformStamps | null = null;
   /** The rivers' channels as carves (null: none read). */
-  readonly carves: RiverCarves | null;
+  carves: RiverCarves | null = null;
   /** Level 0's ground recipe per node (GU4, ground-materials.ts packRecipe): two RGBA bytes, toroidal like its heights. */
   readonly recipe0: Uint8Array;
   readonly recipe1: Uint8Array;
@@ -328,11 +330,11 @@ export class GroundClipmap {
   readonly rockMax: Float32Array;
   readonly rockRound: Uint8Array;
   /** The rock size classes drawn (cell levels; empty: no rocks known anywhere round the site). */
-  readonly rockClasses: number[];
+  rockClasses: number[] = [];
   /** Level 0's plants per node (VG3), four bytes: canopy closed, low cover, moisture (255ths), canopy height (half metres). Null: nothing grows here. */
   readonly plants: Uint8Array | null;
   /** Whether anything is drawn on top of the chain of levels (landforms, rivers, rocks). */
-  private onTop: boolean;
+  private onTop = false;
   /** What was dug out or filled in, laid last. Each work alone, with the width a level must resolve to show it. */
   private works: LaidWork[] = [];
   /** Each work as it is laid, kept while its shape is: a drive adds one every few metres and the rest are as they were. */
@@ -351,11 +353,6 @@ export class GroundClipmap {
   constructor(setup: ClipmapSetup) {
     if (setup.n % 2 !== 1) throw new Error("clipmap nodes a side must be odd");
     this.s = setup;
-    for (const t of setup.tiles) this.byKey.set(`${t.key.face}/${t.key.level}/${t.key.x}/${t.key.y}`, t);
-    this.liquid = setup.tiles.find((t) => t.liquid)?.liquid;
-    // The character may be read coarser than the tiles (the kernel reads it at a few samples a tile): each node takes
-    // the character sample it falls in.
-    for (const t of setup.character ?? []) if (t.samples > 0 && t.samples <= setup.samples && setup.samples % t.samples === 0) this.charByKey.set(`${t.key.face}/${t.key.level}/${t.key.x}/${t.key.y}`, t);
     this.frame = siteFrame(setup.site.lat, setup.site.lon);
     this.face = faceOfDir(this.frame.up).face;
     this.N0 = 2 ** setup.level * setup.samples;
@@ -377,10 +374,22 @@ export class GroundClipmap {
     this.rockShare = new Float32Array(nn);
     this.rockMax = new Float32Array(nn);
     this.rockRound = new Uint8Array(nn);
+    this.plants = setup.tiles.some((t) => t.living) ? new Uint8Array(nn * 4) : null;
+    this.take(setup);
+    this.setWorks(setup.works ?? []);
+  }
+
+  /** What it bakes from: the kernel's tiles, their character, and the landforms and rivers round its middle. */
+  private take(setup: ClipmapSetup): void {
+    this.byKey = new Map(setup.tiles.map((t) => [`${t.key.face}/${t.key.level}/${t.key.x}/${t.key.y}`, t]));
+    this.liquid ??= setup.tiles.find((t) => t.liquid)?.liquid;
+    this.charByKey = new Map();
+    // The character may be read coarser than the tiles (the kernel reads it at a few samples a tile): each node takes
+    // the character sample it falls in.
+    for (const t of setup.character ?? []) if (t.samples > 0 && t.samples <= setup.samples && setup.samples % t.samples === 0) this.charByKey.set(`${t.key.face}/${t.key.level}/${t.key.x}/${t.key.y}`, t);
     // Rocks are drawn where the kernel's ground character says so (or the site's, where no tile was read).
     const anyRocks = (setup.character ?? []).some((t) => t.channels.rock_share_pm?.some((v) => v > 0 && v !== NONE16)) || (setup.detail.rock_share ?? 0) > 0;
-    this.rockClasses = anyRocks ? rockClasses(setup.spacing_m, ROCK_CLASSES_UP_TO_M) : [];
-    this.plants = setup.tiles.some((t) => t.living) ? new Uint8Array(nn * 4) : null;
+    if (!this.rockClasses.length) this.rockClasses = anyRocks ? rockClasses(setup.spacing_m, ROCK_CLASSES_UP_TO_M) : [];
     this.stamps = setup.landforms?.length || setup.stamped?.length
       ? new LandformStamps(
           setup.landforms ?? [],
@@ -405,7 +414,17 @@ export class GroundClipmap {
     // Layered rock anywhere in the ground character: its ledges are drawn on top as well.
     const layered = (setup.character ?? []).some((t) => (t.channels.layer_dm as Uint16Array | undefined)?.some((v) => v !== NONE16 && v > 0));
     this.onTop = !!(this.stamps || this.carves || this.rockClasses.length || layered);
-    this.setWorks(setup.works ?? []);
+  }
+
+  /**
+   * The ground further on (GV8): what is baked from now on is baked from these, about a new middle. Every node already
+   * baked is a pure function of the same kernel samples, so it stays, and one that comes back is what it was. What is
+   * given must cover every node within reach of the new middle.
+   */
+  feed(more: Pick<ClipmapSetup, "tiles" | "character" | "landforms" | "stamped" | "rivers" | "living" | "middle">): void {
+    Object.assign(this.s, more);
+    this.opens = undefined;
+    this.take(this.s);
   }
 
   /** Spacing of level k, m (nominal: the kernel's spacing halved k times). */
@@ -510,7 +529,8 @@ export class GroundClipmap {
   update(eye_x: number, eye_y: number, finest = this.levels.length - 1, budget = Infinity): number {
     const before = this.baked;
     const reach = this.s.reach_m ?? Infinity;
-    const [ex, ey] = this.nodeOfLocal(Math.max(-reach, Math.min(reach, eye_x)), Math.max(-reach, Math.min(reach, eye_y)));
+    const [mx, my] = this.s.middle ?? [0, 0];
+    const [ex, ey] = this.nodeOfLocal(mx + Math.max(-reach, Math.min(reach, eye_x - mx)), my + Math.max(-reach, Math.min(reach, eye_y - my)));
     const n = this.s.n;
     const half = (n - 1) / 2;
     for (let k = 0; k < this.levels.length; k++) {
