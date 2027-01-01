@@ -21,8 +21,7 @@
 //!    rotations). Grains condense in the vent and leave slower, at a share
 //!    of the gas speed (Schmidt et al. 2008; Hedman et al. 2009).
 //! 4. **How high it stands.** A grain thrown straight up rises
-//!    h = R v² / (v_esc² − v²) (energy, not the flat-ground v²/2g; block
-//!    `sse.surface.plume_flight`), or
+//!    h = R v² / (v_esc² − v²) (energy, not the flat-ground v²/2g), or
 //!    escapes when v ≥ v_esc: then it feeds a ring or torus along the orbit.
 //! 5. **How much.** A share of the world's tidal and radiogenic heat goes to
 //!    evaporation at the vents: vapour rate = share · strength · P / L.

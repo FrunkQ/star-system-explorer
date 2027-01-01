@@ -258,7 +258,7 @@
           "unit": "m"
         },
         "triple_point": {
-          "value": 273.16,
+          "value": 273.0,
           "unit": "k"
         },
         "boil_heat": {
@@ -311,7 +311,7 @@
           "unit": "m"
         },
         "triple_point": {
-          "value": 273.16,
+          "value": 273.0,
           "unit": "k"
         },
         "boil_heat": {

@@ -241,6 +241,7 @@ pub const GROUND_LEVEL: u8 = 4;
 /// its year (none: an equinox); `turned`: its map's north is the other end of
 /// the axis its climate counts from (a world whose named north spins it
 /// backwards).
+// plumbing: lays the places out, asks the blocks of each, and keeps those that throw.
 pub fn sunlit(
     s: &crate::SurfaceSettings,
     a: &Atlas,

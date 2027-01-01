@@ -11,7 +11,7 @@
 // their own (`slow`, a jet through a crack) thin out upward along a narrow cone, and a column the air holds up
 // (`drift_m_s`) climbs to its height and then trails away with the wind, as Triton's did for Voyager (Soderblom et al.
 // 1990, doi:10.1126/science.250.4979.410).
-import { planck } from "../../ui-contract/src/index.ts";
+import { planck, sayNumber } from "../../ui-contract/src/index.ts";
 import { toSite } from "./aurora.ts";
 import { engineHeat, starGrey } from "./drive-light.ts";
 import { hotGlow, type Daylight } from "./hot-glow.ts";
@@ -248,7 +248,7 @@ export function eruptionNote(name: string, f: EruptionFacts): string {
   const up = f.plumes.length;
   const km = f.plumes.map((p) => Math.round(p.height_m / 1000));
   const tall = up ? (Math.min(...km) === Math.max(...km) ? `${km[0]} km high` : `${Math.min(...km)} to ${Math.max(...km)} km high`) : "";
-  const gas = `${Math.round(f.plumes.reduce((a, p) => a + (p.gas_kg_s ?? 0), 0)).toLocaleString("en")} kg of gas a second`;
+  const gas = `${sayNumber(f.plumes.reduce((a, p) => a + (p.gas_kg_s ?? 0), 0), 12, { decimals: 0 })} kg of gas a second`;
   const said: string[] = [];
   if (f.floors.length) {
     const stands = up ? `${up} ${up === 1 ? "plume stands" : "plumes stand"} over it now, ${tall}` : f.resting ? "its plumes are resting now" : "none of them throws a plume";

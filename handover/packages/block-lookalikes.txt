@@ -88,4 +88,6 @@ crates/sse-field/src/glow.rs::glow sse.eruption.glow the lines of an aurora's li
 crates/sse-physics/src/warmth.rs::glow_k sse.eruption.glow how warm a whole world glows, run through sse.light.effective_temperature; the eruption block is one vent's lava
 crates/sse-sky/src/glow.rs::glow sse.eruption.glow the map of a galaxy's unseen stars; nothing to do with lava
 crates/sse-surface/src/giant_field.rs::glow_k sse.eruption.glow a giant world's own warmth, through sse_physics::warmth
+crates/sse-surface/src/eruption.rs::plume sse.eruption.plume runs the flow sse.base.eruption, which holds the block
+crates/sse-surface/src/eruption.rs::spell sse.eruption.spell runs the flow sse.base.eruption-spell, which holds the block
 crates/sse-surface/src/vents.rs::spell sse.eruption.spell runs the flow sse.base.eruption-spell, which holds the block

@@ -29,6 +29,7 @@ test("the Solar System's stories come from its own facts", async () => {
     assert.ok(r.ok, JSON.stringify(r));
     const found = r.result.hits.map((h) => `${h.sifter.replace("world.", "")}: ${names[h.subject]}`).sort();
     assert.deepEqual(found, [
+      "backwards: Triton",
       "backwards: Venus",
       "crushing-air: Venus",
       "frozen-air: Titan",
@@ -40,7 +41,7 @@ test("the Solar System's stories come from its own facts", async () => {
       "wrong-way-round: Phoebe",
       "wrong-way-round: Triton",
     ]);
-    const venus = r.result.hits.find((h) => h.sifter === "world.backwards")!;
+    const venus = r.result.hits.find((h) => h.sifter === "world.backwards" && names[h.subject] === "Venus")!;
     assert.deepEqual(evidenceWords(venus.evidence[0]!, starters.words), { label: "Axial tilt", text: "177.4 °" });
     assert.match(storyBrief(venus, (a) => names[a]!, starters.words), /at Venus[^]*- Venus: Axial tilt = 177\.4 °/);
 

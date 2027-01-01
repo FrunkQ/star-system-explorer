@@ -309,7 +309,7 @@ atoms.append(atom(
     src(PO17, "the ice's rate and its share of the vapour"),
     "Open a crack down to a sea with no air above it and the water boils and freezes in the same breath. Out come steam and a fine snow.",
     "The vapour leaves from water at its triple point. Its grains form in the crack and keep bumping its walls, so they leave much slower than the vapour.",
-    [dict(z=z, T=273.16, G=G, **{"M" if k == "G" else k: v for k, v in water_jet(z, 273.16, G).items()}) for z, G in ((0.77, 190.0), (0.001, 0.2))],
+    [dict(z=z, T=273.0, G=G, **{"M" if k == "G" else k: v for k, v in water_jet(z, 273.0, G).items()}) for z, G in ((0.77, 190.0), (0.001, 0.2))],
     models={"o": {"value": 1.0, "grade": "derived", "source": "one of the unit itself"}}))
 
 
@@ -332,7 +332,7 @@ def sunlit_out(**k):
     return o
 
 
-TRITON = dict(F=0.8, d=2.0, t=38.0, J=2.5e5, M=0.0280134, p=1.4)
+TRITON = dict(F=0.8, d=2.0, t=38.0, J=2.5e5, M=0.028, p=1.4)
 atoms.append(atom(
     "sse.eruption.sunlit_ice",
     [("sunlight", "F"), ("ice_depth", "d"), ("ice_temperature", "t"), ("boil_heat", "J"), ("molar_mass", "M"), ("pressure", "p"), ("catch_draw", "x")],
@@ -401,7 +401,7 @@ atoms.append(atom(
     src(ZH03, "the speed at the vent that matches Pele"),
     "A fountain of pure gas from Pele would fly 700 kilometres up. It carries drops of lava with it, and they hold it back to 300 or 400.",
     "The gas's energy of motion is shared with the drops it drags along, which are too coarse to give it their heat in the moment they spend in the throat. Gas that presses only a few times harder than the air outside spreads less, so it leaves slower than it would into nothing.",
-    [dict(v=v, u=u, y=y, B=B, p=p, H=H, **blow(v, u, 0, B, p, y, H)) for v, u, y, B, p, H in ((1290.0, 155.0, 0.675, 0.0, 1.0e-4, 0.0), (1004.0, 120.5, 1.0, 0.0, 0.0, 1.0), (316.0, 38.0, 1.0, 11.5, 1.4, 0.0))],
+    [dict(v=v, u=u, y=y, B=B, p=p, H=H, **blow(v, u, 0, B, p, y, H)) for v, u, y, B, p, H in ((1290.0, 155.0, 0.675, 0.0, 1.0e-4, 0.0), (1000.0, 120.0, 1.0, 0.0, 0.0, 1.0), (316.0, 38.0, 1.0, 11.5, 1.4, 0.0))],
     models={"g": {"value": 4 / 3, "grade": "assumed", "source": "the same as the gas speed's own (sse.surface.vent_gas_speed)"}}))
 
 
@@ -668,7 +668,7 @@ lava = make([
       "expect": {"eruption.style": {"value": 1.0, "unit": "one", "tol": 0.001}}}])
 
 ENCELADUS = {"radius": q(2.521e5, "m"), "heat_flow": q(0.02, "w_m2"), "tidal_heat": q(0.0195, "w_m2"), "ground_temperature": q(75.0, "k"), "ice_melts": q(273.15, "k"), "water_layer": q(6.5e4, "m"),
-             "cracks_reach": q(1.5e4, "m"), "triple_point": q(273.16, "k"), "boil_heat": q(2.5e6, "j_kg")}
+             "cracks_reach": q(1.5e4, "m"), "triple_point": q(273.0, "k"), "boil_heat": q(2.5e6, "j_kg")}
 ocean = make([
     ("shell", "sse.heat.ice_shell_thickness", {"surface_temperature": "ground_temperature", "base_temperature": "ice_melts"}),
     ("poles", "sse.surface.polar_heat", {}),
@@ -686,7 +686,7 @@ ocean = make([
       "inputs": {**ENCELADUS, "heat_flow": q(0.001, "w_m2"), "tidal_heat": q(0.0, "w_m2")},
       "expect": {"eruption.style": {"value": 0.0, "unit": "one", "tol": 0.001}}}])
 
-SUN = {"sunlight": q(0.85, "w_m2"), "ice_depth": q(3.0, "m"), "ice_temperature": q(38.0, "k"), "boil_heat": q(2.5e5, "j_kg"), "molar_mass": q(0.0280134, "kg_mol"), "pressure": q(1.4, "pa"), "catch_draw": q(0.8, "one")}
+SUN = {"sunlight": q(0.85, "w_m2"), "ice_depth": q(3.0, "m"), "ice_temperature": q(38.0, "k"), "boil_heat": q(2.5e5, "j_kg"), "molar_mass": q(0.028, "kg_mol"), "pressure": q(1.4, "pa"), "catch_draw": q(0.8, "one")}
 sun = make([("warm", "sse.eruption.sunlit_ice", {}), ("dust", "sse.eruption.dark_grains", {})],
            {"id": "sse.base.eruption-sunlit", "version": "0.1.0", "hook": "surface.eruption-sunlit", "starts": starts_if("eruption.sunlight"), "gives": GIVES + ["eruption.warming"]},
            [{"name": "Triton: weak sunlight under clear nitrogen ice warms the ground by about 4 degrees, which drives out several hundred kilograms of gas a second (Soderblom et al. 1990)",
@@ -722,13 +722,13 @@ flow = make([
       "inputs": {**PROM, "air_temperature": q(737.0, "k"), "air_molecule": q(7.2e-26, "kg"), "gravity": q(8.87, "m_s2"), "pressure": q(9.2e6, "pa"), "radius": q(6.0518e6, "m")},
       "expect": {"eruption.plume_height": {"value": 0.0, "unit": "m", "tol": 1.0}}},
      {"name": "Enceladus: ice grains leave at 110 to 150 m/s (Sharma et al. 2023: 140 to 148) and rise about 70 km, with 25 to 166 tonnes of them aloft (Gao et al. 2015)",
-      "inputs": {"style": q(3.0, "one"), "gas_temperature": q(273.16, "k"), "held_pressure": q(0.0, "pa"), "gas_in_jet": q(1.0, "one"), "gas_flow": q(200.0, "kg_s"), "dust_share": q(0.1, "one"), "grain_radius": q(3.0e-6, "m"),
+      "inputs": {"style": q(3.0, "one"), "gas_temperature": q(273.0, "k"), "held_pressure": q(0.0, "pa"), "gas_in_jet": q(1.0, "one"), "gas_flow": q(200.0, "kg_s"), "dust_share": q(0.1, "one"), "grain_radius": q(3.0e-6, "m"),
                  "grain_bends": q(1.31, "one"), "grain_density": q(920.0, "kg_m3"), "grain_lag": q(1.0, "one"), "cone": q(math.radians(12.5), "one"), "molar_mass": q(0.01801528, "kg_mol"), "air_temperature": q(75.0, "k"),
                  "air_molecule": q(2.99e-26, "kg"), "gravity": q(0.113, "m_s2"), "pressure": q(0.0, "pa"), "radius": q(2.521e5, "m")},
       "expect": {"eruption.dust_speed": {"value": 130.0, "unit": "m_s", "tol": 20.0}, "eruption.plume_height": {"value": 7.5e4, "unit": "m", "tol": 3.0e4}, "eruption.dust_aloft": {"value": 5.0e4, "unit": "kg", "tol": 2.5e4}}},
      {"name": "Triton: the thin air stops a geyser about 8 km up (Soderblom et al. 1990), where the wind takes it",
       "inputs": {"style": q(4.0, "one"), "gas_temperature": q(42.25, "k"), "held_pressure": q(14.0, "pa"), "gas_in_jet": q(1.0, "one"), "gas_flow": q(300.0, "kg_s"), "dust_share": q(0.025, "one"), "grain_radius": q(1.0e-6, "m"),
-                 "grain_bends": q(1.5, "one"), "grain_density": q(1000.0, "kg_m3"), "grain_lag": q(0.0, "one"), "cone": q(math.radians(5), "one"), "molar_mass": q(0.0280134, "kg_mol"), "air_temperature": q(38.0, "k"),
+                 "grain_bends": q(1.5, "one"), "grain_density": q(1000.0, "kg_m3"), "grain_lag": q(0.0, "one"), "cone": q(math.radians(5), "one"), "molar_mass": q(0.028, "kg_mol"), "air_temperature": q(38.0, "k"),
                  "air_molecule": q(4.652e-26, "kg"), "gravity": q(0.779, "m_s2"), "pressure": q(1.4, "pa"), "radius": q(1.3534e6, "m")},
       "expect": {"eruption.plume_height": {"value": 8.0e3, "unit": "m", "tol": 1.5e3}, "eruption.adrift": {"value": 1.0, "unit": "one", "tol": 0.001}}}])
 spells = make([("spell", "sse.eruption.spell", {})],

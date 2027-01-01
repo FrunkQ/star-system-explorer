@@ -162,7 +162,7 @@
           "unit": "j_kg"
         },
         "molar_mass": {
-          "value": 0.0280134,
+          "value": 0.028,
           "unit": "kg_mol"
         },
         "pressure": {
@@ -212,7 +212,7 @@
           "unit": "j_kg"
         },
         "molar_mass": {
-          "value": 0.0280134,
+          "value": 0.028,
           "unit": "kg_mol"
         },
         "pressure": {

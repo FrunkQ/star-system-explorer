@@ -503,6 +503,7 @@ crates/sse-small/src/ring.rs::omega
 crates/sse-small/src/ring.rs::reflectance_of_w
 crates/sse-small/src/ring.rs::slab_w
 crates/sse-small/src/ring.rs::structure
+crates/sse-surface/src/eruption.rs plumbing 2 grew 2027-01-01: VE3, one plume shared out over jets laid along lines round a pole, and places laid evenly over a world with the blocks asked of each; what starts, feeds, lifts and darkens a plume are blocks
 crates/sse-surface/src/ice_hops.rs plumbing 5 grew 2027-01-01: IF1, a worked-out table and the settled map read between their cells, its edge moved by noise, and a relaxation that smooths a map; how much leaves, hops and lands are blocks
 crates/sse-surface/src/tide_cracks.rs plumbing 6 grew 2027-01-01: IF2, geometry: directions on a sphere, the most of an answer over a grid, a walk along a given direction, how far a point is from a line; the pull, the crack and the stain are blocks
 crates/sse-survey/src/lib.rs::cos_inclination
@@ -647,7 +648,7 @@ crates/sse-surface/src/core.rs plumbing 1
 crates/sse-surface/src/cover.rs plumbing 3
 crates/sse-surface/src/dam.rs plumbing 13 grew 2026-12-27: geometry on a flat sheet, and the lake filled cell by cell, lowest ground first; the dam's law is block sse.surface.dam_lake
 crates/sse-surface/src/flood.rs plumbing 6 grew 2026-12-27: cuts read across the valley, strips added up, a level found by halving; the speed is block sse.surface.flood_speed
-crates/sse-surface/src/frozen_air.rs plumbing 8 grew 2027-01-01: IF3, ramps between two values, a level sought by halving, area counted from the lowest ground up, tables read between their rows, and three grounds mixed by their shares; what makes the ice, the haze, the frost and the apron are blocks
+crates/sse-surface/src/frozen_air.rs plumbing 9 grew 2027-01-01: IF3, ramps between two values, a level sought by halving, area counted from the lowest ground up, tables read between their rows, and three grounds mixed by their shares; what makes the ice, the haze, the frost and the apron are blocks; VE3, how deep its ice lies at a place, read off the same plain and land
 crates/sse-surface/src/giant_field.rs plumbing 1 grew 2026-12-27: reads a table between its rows
 crates/sse-surface/src/ground.rs plumbing 1 grew 2026-12-27: a smooth random direction for tilted beds
 crates/sse-surface/src/ice_ground.rs plumbing 1

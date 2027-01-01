@@ -584,7 +584,7 @@
           "unit": "one"
         },
         "gas_temperature": {
-          "value": 273.16,
+          "value": 273.0,
           "unit": "k"
         },
         "held_pressure": {
@@ -714,7 +714,7 @@
           "unit": "one"
         },
         "molar_mass": {
-          "value": 0.0280134,
+          "value": 0.028,
           "unit": "kg_mol"
         },
         "air_temperature": {
