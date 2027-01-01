@@ -215,7 +215,8 @@
   $effect(() => {
     const sys = scene.system;
     void ctx.workspace.revision;
-    if (!onePicture || ctx.session.seat.authority !== "gm" || (shownView.style !== "true" && shownView.style !== "wireframe")) return void (place = null);
+    // Nothing is asked for behind the start sheet.
+    if (!onePicture || ctx.workspace.held || ctx.session.seat.authority !== "gm" || (shownView.style !== "true" && shownView.style !== "wireframe")) return void (place = null);
     const asked = ctx.session.want(`way:place:${sys}`, 1, () => wayPlace(ctx.session, sys));
     void asked.answer.then((p) => scene.system === sys && (place = p ?? null));
     return asked.drop;

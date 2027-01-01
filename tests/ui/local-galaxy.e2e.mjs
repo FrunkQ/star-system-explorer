@@ -191,10 +191,10 @@ try {
     assert.equal(await map.locator("[data-grid]").getAttribute("data-grid-fade"), "soft", "True fades its overlay like a HUD");
     await shot("4b-true-compass");
     await overlay("traveller");
-    // Pushed on past the farthest out, it is the galaxy.
+    // Pushed on past the farthest out, it is the galaxy: our own, which the wheel always goes out to, whatever was picked.
     await page.mouse.move(pic.x + 500, pic.y + 520);
     for (let i = 0; i < 40 && /~systems/.test(page.url()); i++) (await page.mouse.wheel(0, 240), await page.waitForTimeout(i < 24 ? 50 : 600));
-    assert.match(page.url(), /#chart\/galaxy$/, "out to the galaxy");
+    assert.match(page.url(), /#chart\/galaxy\/\/home$/, "out to the galaxy");
     await page.evaluate(() => (location.hash = "#chart/galaxy~systems"));
     await map.waitFor();
   }

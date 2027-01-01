@@ -46,3 +46,9 @@ into a system (Alex, 1 Jan 2027). Players' screens have no live upper levels and
 graphics card, a phone.
 
 Fudges UR6-into-a-system, UR6-into-a-world, UR7-opening.
+
+Seen on the PC, 1 Jan 2027 (head 753e7f71): the system asked where its star stands while the start sheet was still over it,
+so `fresh` was red; it now waits for the sheet to go. Going out by the wheel, the galaxy's address names our own
+(`#chart/galaxy//home`), which the True part of `local-galaxy` now expects. `run-through` was also red twice: the table drew
+the lander's lamps later than 15 s. In software main and this branch take the same time over it (41 to 47 s), so its cause
+is not known yet.
