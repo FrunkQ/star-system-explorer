@@ -498,6 +498,106 @@
    }
   },
   {
+   "id": "sse.climate.slope_wind_fall",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "full_speed",
+     "letter": "U"
+    },
+    {
+     "port": "buoyancy_frequency",
+     "letter": "N"
+    },
+    {
+     "port": "slope_sine",
+     "letter": "s"
+    },
+    {
+     "port": "slope_width",
+     "letter": "L"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "slope_wind",
+     "letter": "u"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Fedorovich, E. and Shapiro, A. 2009, Acta Geophysica 57, 981: structure of numerically simulated katabatic and anabatic flows along steep slopes; Prandtl's model of a slope flow held by the background stability, its jet speed 0.32 C g/(θ N) whatever the slope, and the flow's start from rest, an oscillation at N sin α. doi:10.2478/s11600-009-0027-4",
+    "Prandtl, L. 1942, Führer durch die Strömungslehre (Vieweg, Braunschweig): the steady flow of air cooled or warmed at a uniform slope, balanced by the stable air above; maximum speed e^(−π/4) sin(π/4) C g/(θ N)."
+   ],
+   "shown": "u = U √(1 − (1 − q)²), q = s L N / U (1 at most)",
+   "equation": {
+    "name": "How fast cold night air is going at the foot of a slope",
+    "formula": "q = if U <= 0 then 0 else min(1, s * L * N / U)\nu = U * sqrt(1 - (1 - q) * (1 - q))",
+    "inputs": {
+     "U": {
+      "kind": "surface.slope_wind",
+      "unit": "m s-1",
+      "name": "the drainage wind's full speed"
+     },
+     "N": {
+      "kind": "climate.buoyancy_frequency",
+      "unit": "s-1",
+      "name": "how stable the air above is: its buoyancy frequency"
+     },
+     "s": {
+      "kind": "surface.slope_sine",
+      "unit": "1",
+      "name": "sine of the ground's regional slope"
+     },
+     "L": {
+      "kind": "surface.slope_width",
+      "unit": "m",
+      "name": "how far the slope runs down"
+     }
+    },
+    "outputs": {
+     "u": {
+      "kind": "surface.slope_wind",
+      "unit": "m s-1",
+      "name": "speed of the night's drainage wind at the foot of the slope"
+     }
+    },
+    "source": {
+     "text": "Fedorovich, E. and Shapiro, A. 2009, Acta Geophysica 57, 981",
+     "doi": "10.2478/s11600-009-0027-4",
+     "where": "the flow's start from rest, a swing at N sin α, taken over the distance it covers"
+    },
+    "explain": {
+     "curious": "Cold night air let go at the top of a slope takes a while to pick up speed, like a ball starting to roll. Down a canyon wall it is at full speed within a few kilometres. Down the gentle side of a giant volcano it needs a hundred or more, because what counts is how far it has come down.",
+     "science": "Air released on a slope of angle α in stable air swings at N sin α: its speed is U sin θ and the height it has come down is (U/N)(1 − cos θ). So after a drop d = L sin α it moves at U √(1 − (1 − dN/U)²), and it is at Prandtl's full speed U once it has come down U/N, whatever the slope. Past that it keeps that speed."
+    },
+    "examples": [
+     {
+      "U": 20,
+      "N": 0.006,
+      "s": 0.17,
+      "L": 15000,
+      "u": 19.439907407186897
+     },
+     {
+      "U": 20,
+      "N": 0.006,
+      "s": 0.02,
+      "L": 15000,
+      "u": 8.29216497665115
+     },
+     {
+      "U": 5,
+      "N": 0.012,
+      "s": 0.01,
+      "L": 20000,
+      "u": 4.2708313008125245
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.climate.continental_swing",
    "version": "1.0.0",
    "cost": "trivial",

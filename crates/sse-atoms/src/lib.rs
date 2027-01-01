@@ -906,6 +906,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("surface.air_temperature", "temperature of the air at the ground in one place (K)"),
     ("climate.buoyancy_frequency", "how strongly displaced air springs back in a stable atmosphere: its Brunt–Väisälä frequency (s-1)"),
     ("surface.slope_sine", "sine of the ground's regional slope"),
+    ("surface.slope_width", "how far across country the slope a night wind runs down reaches (m)"),
     ("surface.night_length", "how long the night lasts in one place (s)"),
     ("surface.slope_wind", "mean speed of the night's cold drainage wind down a slope (m/s)"),
     ("surface.dust_lift_ratio", "dust the wind lifts from a piece of ground, as a share of the dust that falls on it"),

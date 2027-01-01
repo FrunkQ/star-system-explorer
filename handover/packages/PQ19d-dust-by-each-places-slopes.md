@@ -17,7 +17,7 @@ walls) and the globe's light draws them. Two other things spoilt the picture.
 - **PQ19d, `cover.rs`.** `DustWinds` keeps what the winds lift by latitude, height, drainage and the way it runs. A
   sample reads it with its own height and drainage (`mantle_at`). `Drainage` reads the slope over three widths, 237,
   59 and 15 km on Mars, worked out for each world from how far the night's air runs. Air let go down a slope is at
-  full speed U once it has come down U/N, so a canyon wall sets its own wind going within a few kilometres and a
+  full speed U once it has come down U/N (new block `sse.climate.slope_wind_fall`), so a canyon wall sets its own wind going within a few kilometres and a
   shield's flank needs hundreds. The strongest counts.
 - A locked world's endless night gave the drainage an infinite turn, whose sine is no number, so it read as no wind.
   It is now a very long night.

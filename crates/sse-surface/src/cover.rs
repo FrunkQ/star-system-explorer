@@ -849,9 +849,8 @@ pub struct Drainage {
     g: f64,
     /// A full-speed start, off the block, to take shares of.
     full: f64,
-    /// By row of the grid, from the south: how far down the air must come to
-    /// reach its full speed, m.
-    drop_m: Vec<f64>,
+    /// By row of the grid, from the south: its full speed, m/s.
+    speed: Vec<f64>,
 }
 
 /// The drainage down a slope a kelvin of cooling sets going in air at 200 K: any temperature will do where only the
@@ -871,13 +870,11 @@ impl Drainage {
     }
 
     /// The night's drainage at a place as a share of its full speed, and the
-    /// east part of the way it runs. Air let go down a slope swings at
-    /// N sin α (Fedorovich and Shapiro 2009): it is at full speed U once it has
-    /// come down U / N, and before that, at a drop d, at U √(1 − (1 − dN/U)²).
-    /// So a tall steep wall sets its own wind going within its few kilometres
-    /// and a gentle flank needs hundreds: the place has the strongest its
-    /// slopes of any width give it, each started for the night's length too
-    /// (block `sse.climate.slope_wind`).
+    /// east part of the way it runs: the strongest its slopes of any width give
+    /// it, each as fast as the air's fall down it makes it (block
+    /// `sse.climate.slope_wind_fall`) and the night's length lets it start
+    /// (`sse.climate.slope_wind`). So a tall steep wall sets its own wind going
+    /// within its few kilometres, and a gentle flank needs hundreds.
     fn at(
         &self,
         ground: &mut dyn FnMut(f64, [f64; 3]) -> (f64, bool),
@@ -886,23 +883,24 @@ impl Drainage {
         h: f64,
         radius_m: f64,
     ) -> (f64, f64) {
-        let n = self.drop_m.len();
+        let n = self.speed.len();
         let row = ((lat_deg + 90.0) / 180.0 * n as f64 - 0.5).clamp(0.0, (n - 1) as f64);
         let i = (row as usize).min(n.max(2) - 2);
-        let next = self.drop_m[(i + 1).min(n - 1)];
-        let drop = self.drop_m[i] + (next - self.drop_m[i]) * (row - i as f64);
+        let next = self.speed[(i + 1).min(n - 1)];
+        let speed = self.speed[i] + (next - self.speed[i]) * (row - i as f64);
         let (mut share, mut east) = (0.0, 0.0);
-        if drop <= 0.0 {
+        if speed <= 0.0 || self.full <= 0.0 {
             return (share, east);
         }
         for w in SLOPE_WIDTHS {
             let reach = self.reach * w;
             let wide = reach * radius_m;
             let (sin_a, down_e, _) = slope_round(&mut |p| ground(wide, p), v, h, reach, radius_m);
-            let q = (sin_a * wide / drop).min(1.0);
-            let fallen = m::sqrt(1.0 - (1.0 - q) * (1.0 - q));
+            let of = [speed, self.brunt_s, sin_a, wide];
+            let fallen =
+                sse_physics::run("sse.climate.slope_wind_fall", &of).map_or(0.0, |o| o[0] / speed);
             // The start takes nothing from a slope that would not win anyway.
-            if fallen > share && self.full > 0.0 {
+            if fallen > share {
                 let started = unit_drain(self.g, self.brunt_s, sin_a, self.night_s) / self.full;
                 let of = fallen * started.clamp(0.0, 1.0);
                 if of > share {
@@ -1227,9 +1225,7 @@ fn dust_mantle_grid(
         night_s,
         g,
         full: unit_drain(g, brunt, 1.0, night_s),
-        drop_m: (fulls.iter())
-            .map(|u| if brunt > 0.0 { u / brunt } else { 0.0 })
-            .collect(),
+        speed: fulls,
     };
     let narrow_m = drainage.narrowest() * radius_m;
     // Each land cell's height and drainage: what its lifting hangs on beside its row.

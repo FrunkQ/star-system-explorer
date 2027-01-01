@@ -9943,6 +9943,106 @@
             "equation": {
               "examples": [
                 {
+                  "L": 15000,
+                  "N": 0.006,
+                  "U": 20,
+                  "s": 0.17,
+                  "u": 19.439907407186897
+                },
+                {
+                  "L": 15000,
+                  "N": 0.006,
+                  "U": 20,
+                  "s": 0.02,
+                  "u": 8.29216497665115
+                },
+                {
+                  "L": 20000,
+                  "N": 0.012,
+                  "U": 5,
+                  "s": 0.01,
+                  "u": 4.2708313008125245
+                }
+              ],
+              "explain": {
+                "curious": "Cold night air let go at the top of a slope takes a while to pick up speed, like a ball starting to roll. Down a canyon wall it is at full speed within a few kilometres. Down the gentle side of a giant volcano it needs a hundred or more, because what counts is how far it has come down.",
+                "science": "Air released on a slope of angle α in stable air swings at N sin α: its speed is U sin θ and the height it has come down is (U/N)(1 − cos θ). So after a drop d = L sin α it moves at U √(1 − (1 − dN/U)²), and it is at Prandtl's full speed U once it has come down U/N, whatever the slope. Past that it keeps that speed."
+              },
+              "formula": "q = if U <= 0 then 0 else min(1, s * L * N / U)\nu = U * sqrt(1 - (1 - q) * (1 - q))",
+              "inputs": {
+                "L": {
+                  "kind": "surface.slope_width",
+                  "name": "how far the slope runs down",
+                  "unit": "m"
+                },
+                "N": {
+                  "kind": "climate.buoyancy_frequency",
+                  "name": "how stable the air above is: its buoyancy frequency",
+                  "unit": "s-1"
+                },
+                "U": {
+                  "kind": "surface.slope_wind",
+                  "name": "the drainage wind's full speed",
+                  "unit": "m s-1"
+                },
+                "s": {
+                  "kind": "surface.slope_sine",
+                  "name": "sine of the ground's regional slope",
+                  "unit": "1"
+                }
+              },
+              "name": "How fast cold night air is going at the foot of a slope",
+              "outputs": {
+                "u": {
+                  "kind": "surface.slope_wind",
+                  "name": "speed of the night's drainage wind at the foot of the slope",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "doi": "10.2478/s11600-009-0027-4",
+                "text": "Fedorovich, E. and Shapiro, A. 2009, Acta Geophysica 57, 981",
+                "where": "the flow's start from rest, a swing at N sin α, taken over the distance it covers"
+              }
+            },
+            "id": "sse.climate.slope_wind_fall",
+            "inputs": [
+              {
+                "letter": "U",
+                "port": "full_speed"
+              },
+              {
+                "letter": "N",
+                "port": "buoyancy_frequency"
+              },
+              {
+                "letter": "s",
+                "port": "slope_sine"
+              },
+              {
+                "letter": "L",
+                "port": "slope_width"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "u",
+                "port": "slope_wind"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Fedorovich, E. and Shapiro, A. 2009, Acta Geophysica 57, 981: structure of numerically simulated katabatic and anabatic flows along steep slopes; Prandtl's model of a slope flow held by the background stability, its jet speed 0.32 C g/(θ N) whatever the slope, and the flow's start from rest, an oscillation at N sin α. doi:10.2478/s11600-009-0027-4",
+              "Prandtl, L. 1942, Führer durch die Strömungslehre (Vieweg, Braunschweig): the steady flow of air cooled or warmed at a uniform slope, balanced by the stable air above; maximum speed e^(−π/4) sin(π/4) C g/(θ N)."
+            ],
+            "shown": "u = U √(1 − (1 − q)²), q = s L N / U (1 at most)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
                   "B": 2.0,
                   "W": 3.0,
                   "c": 0.6,
@@ -146149,6 +146249,20 @@
           0
         ],
         "id": "surface.slope_sine",
+        "range": null
+      },
+      {
+        "description": "how far across country the slope a night wind runs down reaches (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.slope_width",
         "range": null
       },
       {
