@@ -5,19 +5,25 @@
  */
 export type Eruption = { 
 /**
- * Its vent, the thing `feature:<id>` on the world.
+ * Its vent: a volcano's is the thing `feature:<id>` on the world.
  */
 id: string, 
 /**
- * `pele` (hot magma gas) or `prometheus` (frost boiled by lava).
+ * `pele` (hot magma gas), `prometheus` (frost boiled by lava), `ocean`
+ * (a sea under ice, VE3) or `sunlit` (ice warmed by sunlight, VE3).
  */
 kind: string, 
 /**
  * Where it stands, a unit vector in the world's own frame (+z north).
  */
-dir: [number, number, number], power_w: number, height_m: number, 
+dir: [number, number, number], 
 /**
- * How far out it lands, m along the ground.
+ * A volcano's heat, W; 0 for a cold vent.
+ */
+power_w: number, height_m: number, 
+/**
+ * How far out it lands, m along the ground; how wide it has grown where
+ * the air holds it up.
  */
 ring_m: number, jet_m_s: number, 
 /**
@@ -29,6 +35,18 @@ flight_s: number, gas_kg_s: number,
  * light it turns aside on average, looked down on.
  */
 dust_kg: number, veil: [number, number, number], 
+/**
+ * Its grains: how far from straight up they are thrown, degrees, how
+ * strongly they throw light onward (0 to 1), the share of light each
+ * throws on, and whether they leave slower than the gas and at every
+ * speed up to their own (jets through a crack).
+ */
+cone_deg: number, onward: number, whiteness: number, slow: boolean, 
+/**
+ * Where the air holds it up and the wind takes it: how fast its top
+ * drifts to the east and north, m/s.
+ */
+drift_m_s?: [number, number], 
 /**
  * How long it has been throwing and how long it will go on, s.
  */

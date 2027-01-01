@@ -79,11 +79,12 @@ try {
     await io.waitForFunction(() => Number(document.querySelector("[data-true-globe='drawn']")?.getAttribute("data-plumes") ?? 0) > 2, null, { timeout: 60000 });
     await shot(io, "ve2-io-globe");
     await inSpace("u:kestrel/sys:sol/body:jupiter/body:europa");
-    await settled(io, "rest");
-    assert.ok(!/^Europa:/.test((await volcanoes.count()) ? await volcanoes.textContent() : ""), "Europa, ice outside and cool inside, has no volcanoes");
+    // VE3: ice outside and cool inside, it has jets from its sea and no volcano.
+    await io.waitForFunction(() => /(^| )Europa: \d+ jets of ice/.test(document.querySelector("[data-true-eruptions]")?.textContent ?? ""), null, { timeout: 60000 });
+    assert.doesNotMatch(await volcanoes.textContent(), /Europa: \d+ volcano/);
     assert.deepEqual(errors, []);
     await browser.close();
-    console.log(`${name}: a moon In space (its planet drawn, Look at keeps the frame) and Sky from here from the moon; Io erupts, Europa does not`);
+    console.log(`${name}: a moon In space (its planet drawn, Look at keeps the frame) and Sky from here from the moon; Io erupts, Europa's sea throws jets`);
   }
 } finally {
   server.kill();

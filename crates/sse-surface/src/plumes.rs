@@ -118,7 +118,11 @@ pub fn worked(b: &Body, env: &SurfaceEnvelope, seed: &Seed) -> Option<(Plumes, W
         ("boil_heat", L_VAP),
     ];
     let given = given.map(|(k, v)| (k.to_string(), v)).into();
-    let flow = starts::base("surface.eruption-ocean", VENT_WORKED, "surface.plume_strength");
+    let flow = starts::base(
+        "surface.eruption-ocean",
+        VENT_WORKED,
+        "surface.plume_strength",
+    );
     let run = flow.run(&given, &[], &b.address.to_string()).ok()?;
     let of = |k: &str| run.published(k).filter(|x| x.is_finite());
     let (strength, ocean, crack) = (

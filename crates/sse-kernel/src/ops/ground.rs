@@ -345,9 +345,13 @@ impl Kernel {
                 continue;
             }
             let lat = sse_core::sphere::lat_lon(v.dir).0;
+            // Up where it drifts, clear of the ground's drag: the whole wind,
+            // not the share of it felt at the ground.
+            let felt = sv.settings.climate.strengths.eddy_share.max(1e-3);
             let wind = air.map(|c| {
                 let east = c.wind10_at(lat).0;
-                [c.wind_at(lat).abs() * if east < 0.0 { -1.0 } else { 1.0 }, 0.0]
+                let aloft = c.wind_at(lat).abs() / felt;
+                [if east < 0.0 { -aloft } else { aloft }, 0.0]
             });
             plumes.push(Eruption {
                 id: v.id.clone(),

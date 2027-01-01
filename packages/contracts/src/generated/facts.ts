@@ -307,6 +307,7 @@ export const FACTS = {
   "surface.has_sea": { shape: "flag", stability: "settling", describes: "has a sea, open or frozen over" },
   "surface.heights": { shape: "text", stability: "settling", describes: "id of a real world's measured heights in the measured-ground table" },
   "surface.ice_fraction": { shape: "number", unit: "1", stability: "settled", describes: "share of the surface under ice" },
+  "surface.jets_pole": { shape: "number", unit: "1", stability: "settling", describes: "which pole a hidden sea jets from, where somebody has seen: 1 the north, -1 the south" },
   "surface.liquid": { shape: "choice", stability: "settling", describes: "what the surface liquid is (water, methane, ...)" },
   "surface.liquid_fraction": { shape: "number", unit: "1", stability: "settled", describes: "share of the surface under liquid" },
   "surface.present": { shape: "flag", stability: "settling", describes: "has a surface, not cloud all the way down" },

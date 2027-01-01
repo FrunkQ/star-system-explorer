@@ -327,9 +327,9 @@ pub(crate) fn resolve(
                 .facts
                 .get(&b.address)
                 .and_then(|r| r.get(crate::motion::SPIN_FIELD))
-                .is_some_and(
-                    |v| crate::adopt::as_text(v).is_some_and(crate::motion::spins_backwards),
-                );
+                .is_some_and(|v| {
+                    crate::adopt::as_text(v).is_some_and(crate::motion::spins_backwards)
+                });
             if let Some(t) = crate::adopt::season_date(w.at_s, w.spec.as_ref()) {
                 year_mean_anomaly =
                     crate::orbits::year_mean_anomalies(&w.facts, system, t, Some(seed))

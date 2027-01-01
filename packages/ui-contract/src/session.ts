@@ -2070,7 +2070,7 @@ export class Session implements ViewSession {
     tiles.push(...(y.tiles ?? []).map((t) => unpackTile(t as unknown as Record<string, unknown>)));
     refused.push(...(y.refused ?? []));
     const record = x.surfaces?.find((s2) => s2.address === body);
-    // The world's whole surface record rides along (its plumes, for True: renderer plumes.ts). Its `kind` is the outermost
+    // The world's whole surface record rides along. Its `kind` is the outermost
     // layer (solid, ice-shell, ocean, lava, cloud-deck, small-body): a cloud deck has no ground to draw.
     return { ok: true, tiles, refused, regime: record?.regime_label, ...(record ? { record: record as unknown as Json } : {}), ...(record?.kind ? { kind: record.kind } : {}) };
   }

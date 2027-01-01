@@ -95,11 +95,6 @@ export interface GpuItem {
    */
   glow?: [number, number, number];
   /**
-   * True look: plume grains above the limb (plumes.ts `plumeGrains`, turned by true-body.ts to the world's pole in
-   * the drawing's frame), in units of its radius from its centre, added as light at `brightness` 0..1.
-   */
-  plumes?: { points: Float32Array; brightness: number };
-  /**
    * True look: the world's air as a shell round it, lit by the star (gpu-air-shell.ts, VP-A3): its shape in its own
    * radius and its look-up tables (air-luts.ts), keyed so they are uploaded once.
    */
@@ -753,21 +748,13 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     dotMats.set(key, m);
     return m;
   };
-  // Hot glow and plume grains: light added to what is behind, cached by colour in steps of 1/1024.
-  const addMats = new Map<string, MeshBasicMaterial | PointsNodeMaterial>();
+  // Hot glow: light added to what is behind, cached by colour in steps of 1/1024.
+  const addMats = new Map<string, MeshBasicMaterial>();
   const glowMat = (c: [number, number, number], both = false) => {
     const q = c.map((v) => Math.round(Math.max(0, Math.min(1, v)) * 1024));
     const k = `g|${both}|${q.join(",")}`;
-    let m = addMats.get(k) as MeshBasicMaterial | undefined;
+    let m = addMats.get(k);
     if (!m) addMats.set(k, (m = new MeshBasicMaterial({ color: new Color(q[0]! / 1024, q[1]! / 1024, q[2]! / 1024), transparent: true, ...ADDED, depthWrite: false, side: both ? DoubleSide : FrontSide })));
-    return m;
-  };
-  const plumeMat = (b: number) => {
-    const q = Math.round(Math.max(0, Math.min(1, b)) * 64);
-    const k = `p|${q}`;
-    let m = addMats.get(k) as PointsNodeMaterial | undefined;
-    if (!m) addMats.set(k, (m = new PointsNodeMaterial({ color: new Color().setScalar(1), size: 1, sizeAttenuation: false, transparent: true, opacity: q / 64, ...ADDED, depthWrite: false })));
-    m.positionNode ??= attribute("dotAt", "vec3");
     return m;
   };
   // A line at more pixels a point (screen-dots.ts `ribbon`): the same ink as `lineMat`, on a mesh.
@@ -963,15 +950,6 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           const gm = kept.mesh(m.geometry, glowMat(it.glow));
           gm.scale.setScalar(1.0005);
           m.add(gm);
-        }
-        // Plume grains over the limb, already turned to the world's pole (plumes.ts, true-body.ts).
-        if (o.light && it.plumes && it.plumes.brightness > 0 && it.plumes.points.length) {
-          const pm = plumeMat(it.plumes.brightness);
-          pm.size = dot_px;
-          const pp = dotSprite({ dotAt: Float32Array.from(it.plumes.points) }, pm, (g) => kept.sprite(pm, g));
-          pp.position.copy(m.position);
-          pp.scale.setScalar(it.radius);
-          scene.add(pp);
         }
         // OB1: the decks stand in the air at their own height, so they are drawn after its shell and lay over themselves
         // only the air above them; where a haze hangs over them (no `above`), or there is no air, they go under it all.

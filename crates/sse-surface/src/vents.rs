@@ -254,7 +254,13 @@ impl Vent {
         }
         let style = KINDS.len() - 1 - KINDS.iter().position(|k| *k == self.kind)?;
         let spell_s = self.span_s()[1];
-        crate::eruption::spell(from_present_s, spell_s, self.work.round, style as f64, &self.id)
+        crate::eruption::spell(
+            from_present_s,
+            spell_s,
+            self.work.round,
+            style as f64,
+            &self.id,
+        )
     }
 }
 

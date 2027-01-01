@@ -1,10 +1,10 @@
 // One store of every world's True look for the page (world pictures, "one picture, drawn once"): the face, its clouds
-// and air, its shape and plumes, each read once from the kernel (renderer true-air.ts `readTrueFace`) and kept by
+// and air, and its shape, each read once from the kernel (renderer true-air.ts `readTrueFace`) and kept by
 // system and world. The system chart's True and the body card's globe both draw from it, so the card shows the very
 // faces the main view wears, finer ground and all, and a world either reads is never read again by the other. Before
 // this the card built its own picture from the level-0 tiles with a renderer of its own (Alex, 2 Dec: Callisto's card
 // globe "should be identical" to the main view).
-import { eruptionsHold, plumeFacts, readRoughAir, readRoughFace, readSeaGlint, readTrueFace, readTrueShape, withFinerSteps, laidBytes, type AnyTile, type Composite, type LaidTile, type AirFlow, type AirShape, type CloudDecks, type EruptionFacts, type FaceReader, type GlintReader, type PlumeFacts, type SeaGlint, type ShapeReader, type TrueShape, type TrueTexture } from "../../../renderer/src/index.ts";
+import { eruptionsHold, readRoughAir, readRoughFace, readSeaGlint, readTrueFace, readTrueShape, withFinerSteps, laidBytes, type AnyTile, type Composite, type LaidTile, type AirFlow, type AirShape, type CloudDecks, type EruptionFacts, type FaceReader, type GlintReader, type SeaGlint, type ShapeReader, type TrueShape, type TrueTexture } from "../../../renderer/src/index.ts";
 import { countPictures, inSlices, PICTURE_DRAWN, reachStart, type SurfaceTile, type ViewContext } from "../../../ui-contract/src/index.ts";
 import { dropFiner, finerTiles } from "./finer-tiles.ts";
 import { campaignAt, seasonKey } from "./ground-season.ts";
@@ -40,8 +40,6 @@ class Watched<V> extends Map<string, V> {
 
 /** Faces read for True, by `system|world` (a string: why the world has none to show). */
 export const trueSurfaces = new Watched<TrueTexture | string>();
-/** Plume facts from the same reads (the world's surface record). */
-export const truePlumes = new Watched<PlumeFacts>();
 /** VE1: its volcanoes at work, at the date last read for (`readEruptions`). */
 export const trueEruptions = new Watched<EruptionFacts>();
 /** What a world's True face could not show as it is (renderer true-air.ts). */
@@ -229,7 +227,7 @@ export async function readRoughWorld(ctx: StoreContext, system: string, address:
 }
 
 /**
- * Read one world's True look into the store, once: its face (ground, clouds and air, or a giant's decks), plumes,
+ * Read one world's True look into the store, once: its face (ground, clouds and air, or a giant's decks),
  * shape and seas' glint, with any finer ground already read laid over it. Concurrent asks share the read; a world
  * already in the store is not read again.
  */
@@ -248,18 +246,15 @@ export async function readTrueWorld(ctx: StoreContext, system: string, address: 
   if (on && on.picture === picture) return on.read;
   wanted.set(key, picture);
   const p = (async () => {
-    // Ground, then today's clouds and haze; a giant is its cloud decks (renderer true-air.ts). The surface record
-    // read on the way carries the world's plume facts (renderer plumes.ts).
-    let record: unknown = null;
+    // Ground, then today's clouds and haze; a giant is its cloud decks (renderer true-air.ts).
     const k = ctx.session as unknown as FaceReader;
     const season = seasonKey(await campaignAt(ctx.session), hooks.year_s);
-    // The session's own methods, bound to it (they use its private state), with its tile read noting the record.
+    // The session's own methods, bound to it (they use its private state).
     const reader = new Proxy(k, {
       get: (t, p) =>
         p === "surfaceTiles"
           ? async (a: string, b: string) => {
               const r = await ctx.session.surfaceTiles(a, b, undefined, season);
-              if (r.ok) record = r.record ?? null;
               if (r.ok) hooks.tiles?.(r);
               return r;
             }
@@ -328,8 +323,6 @@ export async function readTrueWorld(ctx: StoreContext, system: string, address: 
         if (p) put(p.still, p.final);
       };
     }
-    const pf = plumeFacts(record);
-    if (pf) truePlumes.set(key, pf);
     // How much its spin flattens it (TA6), or a locked moon's three axes (P10b).
     const shape = await readTrueShape(ctx.session as unknown as ShapeReader, system, address);
     // The campaign's own chains that start when True draws a world, after the kernel's (CT2).
@@ -382,7 +375,7 @@ export function readEruptions(ctx: StoreContext, system: string, address: string
     if (eruptionsOf.has(key) && eruptionsOf.get(key) === picture && (!had || eruptionsHold(had, at_s))) return;
     const r = await ctx.session.readEruptions(system, address, at_s);
     eruptionsOf.set(key, picture);
-    if (r.ok && r.read.floors.length) trueEruptions.set(key, r.read);
+    if (r.ok && (r.read.floors.length || r.read.plumes.length)) trueEruptions.set(key, r.read);
     else trueEruptions.delete(key);
   })().finally(() => eruptionsReading.delete(key));
   eruptionsReading.set(key, p);

@@ -310,7 +310,8 @@ pub fn sunlit(
             }
             let id = format!("geyser@{k}");
             let spell_s = SPELL_YR * crate::creep::YR_S;
-            let spell = spell(from_present_s, spell_s, draw(k, 3), SUNLIT, &id)?;
+            // (Noted once for the world, not for each of thousands of places.)
+            let spell = spell(from_present_s, spell_s, draw(k, 3), SUNLIT, "")?;
             if !spell.throwing && spell.since_s.min(spell.until_s) > soon_s {
                 return None;
             }

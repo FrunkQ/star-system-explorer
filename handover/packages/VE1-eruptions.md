@@ -52,7 +52,7 @@ volcanoes and its air stops every plume. The Moon, Mercury, Europa and Callisto:
 
 ## VE2: on a globe of its own, and from the ground
 - One way to draw a plume: `gpu-eruptions.ts` again, in the site's frame (`gpu-surface.ts`), its light in that view's units and
-  dimmed by what air there is. Enceladus's jets (`plumes.ts`) are points of ice and show no shape from inside or close to.
+  dimmed by what air there is. Enceladus's jets joined it in VE3.
 - The globes take it through the one True door: `views/body/src/eruptions-worn.ts`. They draw back to hold the tallest plume.
 - From the ground a line says where to look: "A volcano's plume 116 km high stands up to 11° high in the south, its vent 414 km off."
 - Found on the way: over twice a plume's height the sum took the root of a number below nothing, so a black hole stood in the
