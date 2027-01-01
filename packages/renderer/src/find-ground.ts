@@ -101,6 +101,22 @@ const dirOf = (p: { lat: number; lon: number }): [number, number, number] => {
   return [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)];
 };
 
+/** Every storm there is on a world in the days looked at, and its path. */
+async function stormsAhead(k: Pick<ViewSession, "weather">, at: { system: string; body: string; day: number }): Promise<StormPath[]> {
+  const seen = new Map<string, StormMark>();
+  for (let ahead = 0; ahead <= STORM_WITHIN_DAYS; ahead += STORM_EVERY_DAYS) {
+    const read = await k.weather({ want: "systems", system: at.system, body: at.body, day: at.day + ahead });
+    if (!read.ok) break;
+    for (const s of stormMarks(read.data as unknown as StormMark[])) if (s.track?.length && !seen.has(s.id)) seen.set(s.id, s);
+  }
+  return stormPaths([...seen.values()], at.day);
+}
+
+/** In how many days the hardest storm coming to a place is right over it; null where none does in the days looked at. */
+export async function stormOverhead(k: Pick<ViewSession, "weather">, at: { system: string; body: string; day: number; radius_m: number }, spot: GroundSpot): Promise<number | null> {
+  return stormOver(await stormsAhead(k, at), at.day, dirOf({ lat: spot.lat_deg, lon: spot.lon_deg }), at.radius_m)?.worst_in_days ?? null;
+}
+
 /** The most water gathered on the samples round a direction (the wear's own drainage, 0 to 255), on the whole-world tiles. */
 function flowNear(tiles: readonly SurfaceTile[], d: [number, number, number]): number {
   const n = tiles[0]?.samples ?? 0;
@@ -124,13 +140,7 @@ export async function findSetting(k: SettingReader, at: { system: string; body: 
   const r = await k.livingCover({ system, body, tiles: [0, 1, 2, 3, 4, 5].map((face) => ({ face, level: 0, x: 0, y: 0 })) });
   if (!r.ok) return { ok: false, why: r.message };
   if (!r.living.land_life) return { ok: false, why: `No plants here: ${r.living.why[0] ?? "nothing lives on this land"}.` };
-  const seen = new Map<string, StormMark>();
-  for (let ahead = 0; wants.includes("storm") && ahead <= STORM_WITHIN_DAYS; ahead += STORM_EVERY_DAYS) {
-    const read = await k.weather({ want: "systems", system, body, day: at.day + ahead });
-    if (!read.ok) break;
-    for (const s of stormMarks(read.data as unknown as StormMark[])) if (s.track?.length && !seen.has(s.id)) seen.set(s.id, s);
-  }
-  const storms = stormPaths([...seen.values()], at.day);
+  const storms = wants.includes("storm") ? await stormsAhead(k, at) : [];
   let places: (Woods & { dam?: Dam })[] = thickestWoods(r.living, LOOK_CLOSELY * 40, LOOK_APART_DEG);
   // Valleys that hold a wall are few: the kernel looks for them beside the woods, and only those are gone to.
   if (wants.includes("dam") && places.length) {

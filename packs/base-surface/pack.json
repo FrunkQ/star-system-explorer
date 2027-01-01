@@ -876,11 +876,11 @@
          1500
         ],
         "height_m": [
-         0,
-         0
+         -200,
+         -50
         ],
         "driver": "",
-        "source": "speculative: pooled hydrocarbons on a carbon-rich crust (Kuchner and Seager 2005).",
+        "source": "speculative: pooled hydrocarbons on a carbon-rich crust (Kuchner and Seager 2005); as deep as Titan's lakes, for want of any measurement.",
         "north_share": 0.5,
         "cover_fraction": 0.05,
         "cover": "hydrocarbon",

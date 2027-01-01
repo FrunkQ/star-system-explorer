@@ -6,7 +6,7 @@
 // listed in the pack's README; nothing is staged.
 // The cards between the stars are flown, not placed: the voyage planner's own leg from one real star to the other goes in
 // her log, with the figures the Shipyard works out for the design, and everything after follows from that leg.
-// Usage: scripts/build-shell.sh first, then node scripts/build-hail-mary-postcards.mjs [--only=<id>] [--check], then
+// Usage: scripts/build-shell.sh first, then node scripts/build-hail-mary-postcards.mjs [--only=<id>] [--rides] [--check], then
 // python3 -I scripts/build-hail-mary-pack.py.
 // --check rebuilds nothing: it reads the set and says whether every card is there, in order, with a stamp and its words.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -49,6 +49,28 @@ const ON = {
   "forty-eridani": STOPS_AT_40_ERIDANI_S + 3600, erid: STOPS_AT_40_ERIDANI_S + 3 * DAY_S,
 };
 
+/** The cards that ride (TL9), each along its own ship's log, a stretch told from that log so that it is never typed twice:
+ * a whole leg between the stars, or the minutes round something happening. `from` and `to` read the pieces of the ship
+ * the card is about. The Blip-A comes over in the time her card gives her; she and the beetles part inside a few minutes. */
+const piece = (kind, last = false) => (log) => log.filter((p) => p.state.kind === kind).at(last ? -1 : 0);
+const RIDES = {
+  "under-way": { from: (l) => piece("between_stars")(l).from_s, to: (l) => piece("between_stars")(l).to_s },
+  "coming-over": { from: (l) => piece("mounted")(l).from_s, to: (l) => piece("mounted")(l).from_s + 96 * 60 },
+  parting: { from: (l) => piece("orbit")(l).from_s - 60, to: (l) => piece("orbit")(l).from_s + 600 },
+  "beetles-away": { from: (l) => piece("adrift")(l).from_s - 60, to: (l) => piece("adrift")(l).from_s + HOME.beetles_s + 1 },
+  turned: { from: (l) => piece("between_stars", true)(l).from_s, to: (l) => piece("between_stars", true)(l).to_s },
+};
+const TRAVEL = { schema: "sse.approach/1", stops: "each", hud: "at_stops", words: "captions", pace: "stately", style: "true", along: true };
+/** A card as the pack keeps it: with its ride, where it has one. */
+function withRide(id, card) {
+  const { bookmark } = card;
+  const ride = RIDES[id];
+  if (!ride) return card;
+  const ship = bookmark.pose?.about ?? bookmark.selected;
+  const log = card.world.ships.list.find((x) => x.id === (card.world.about ?? "@ship:0")).pieces;
+  return { ...card, bookmark: { ...bookmark, route: { ship, from_s: ride.from(log), to_s: ride.to(log) }, travel: TRAVEL } };
+}
+
 const CARDS = [
   ship("leaving", "Hail Mary, ready to leave", "hail-mary", { after_s: 5014, eye: [-0.7708, 0.1909, 0.6078], up: [-0.6026, -0.5278, -0.5985], eye_m: 88 }, "Forty-seven metres, three crew, and 41,500 t of Astrophage: what it takes to hold 1.5 g to Tau Ceti and stop there. The book gives her 2,000 t, enough to get there and not to stop. Nearly 4 years aboard, 13 at home.", EARTH),
   ship("beetle", "A beetle", "beetle", { after_s: 5014, eye: [-0.5781, -0.4923, 0.6507], up: [-0.7872, 0.1265, -0.6036], eye_m: 1.05 }, "John, Paul, George and Ringo: four of these carry the answer home. Half a metre long and nearly all fuel.", { ...EARTH, points: "flight" }),
@@ -72,6 +94,14 @@ const CARDS = [
 const setNow = () => (existsSync(FILE) ? JSON.parse(readFileSync(FILE, "utf8")) : { ...SET, cards: [] });
 const cardId = (c) => `fan.hail-mary.card-${c.id}`;
 
+// The rides alone, on the cards as they are: no picture is taken again.
+if (process.argv.includes("--rides")) {
+  const set = setNow();
+  writeFileSync(FILE, `${JSON.stringify({ ...SET, cards: set.cards.map((k) => withRide(k.id.replace("fan.hail-mary.card-", ""), k)) }, null, 1)}\n`);
+  console.log(`hail mary postcards: ${Object.keys(RIDES).length} rides written`);
+  process.exit(0);
+}
+
 if (process.argv.includes("--check")) {
   const set = setNow();
   const bad = CARDS.flatMap((c, i) => {
@@ -80,6 +110,7 @@ if (process.argv.includes("--check")) {
     return [
       ...(k.caption === c.caption && k.name === c.name ? [] : [`${c.name}: its words are old`]),
       ...(/^data:image\//.test(k.stamp ?? "") ? [] : [`${c.name}: no stamp`]),
+      ...(JSON.stringify(withRide(c.id, k)) === JSON.stringify(k) ? [] : [`${c.name}: its ride is old (--rides)`]),
       ...(k.world?.how !== "clip" ? [`${c.name}: its world is ${k.world?.how}`] : []),
       ...((k.world?.ships?.list ?? []).length === (c.ship ? (c.many ?? 1) : 0) ? [] : [`${c.name}: it carries ${(k.world?.ships?.list ?? []).length} ships`]),
     ];
@@ -365,7 +396,7 @@ async function make(browser, c) {
   if (looks) writeFileSync(`${looks}/${c.id}.webp`, Buffer.from(card.stamp.split(",")[1], "base64"));
   if (c.weather && !card.bookmark.view?.weather) throw new Error(`${c.name}: the weather is not on it`);
   await ctx.close();
-  return { ...card, id: cardId(c), name: c.name, caption: c.caption, bookmark: { ...card.bookmark, id: c.id, name: c.name } };
+  return withRide(c.id, { ...card, id: cardId(c), name: c.name, caption: c.caption, bookmark: { ...card.bookmark, id: c.id, name: c.name } });
 }
 
 try {

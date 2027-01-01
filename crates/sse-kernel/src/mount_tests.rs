@@ -306,6 +306,19 @@ fn bays_ports_and_places_are_checked_by_name() {
         r["notes"][0].as_str().unwrap().contains("no bay part"),
         "{r}"
     );
+    // Behind its door, measured from the two builds: nothing is left unchecked.
+    let skiff = make(&mut k, "Skiff", json!({"construct.mass": 5000.0}));
+    let berth = json!({"at_m": [0.0, 0.0, 1.0], "x": [1.0, 0.0, 0.0], "y": [0.0, 1.0, 0.0], "out": [0.0, 0.0, 1.0]});
+    let r = mount(
+        &mut k,
+        &skiff,
+        &csm,
+        "inside",
+        json!({"port": "hangar-door-1", "berth": berth}),
+        300,
+    );
+    assert_eq!(r["type"], "construct_mounted", "{r}");
+    assert!(!r["notes"].to_string().contains("no bay part"), "{r}");
 }
 
 #[test]
