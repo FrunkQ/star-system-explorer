@@ -1,7 +1,7 @@
 // The cloud lab (CD1): the landing's cloud deck drawn alone over a stand-in ground and air, without the kernel, to look
 // at it and to time it on a card. A tool, not a gate.
 //   node tests/ui/cloud-lab/run.mjs VIEWS.json OUT_DIR [names,comma]
-// LAUNCH: Playwright launch options as JSON. Views are looks.json (pictures), time.json and time-gl.json (milliseconds).
+// LAUNCH: Playwright launch options as JSON. Views are looks.json and giant.json (pictures), the time files (milliseconds).
 import { createServer } from "node:http";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -32,6 +32,8 @@ page.on("console", (m) => m.type() === "error" && console.log("ERROR", m.text())
 await page.goto(`http://127.0.0.1:${server.address().port}/`);
 for (const [name, view] of Object.entries(JSON.parse(readFileSync(list)))) {
   if (names && !names.split(",").includes(name)) continue;
+  // A view inside a giant: the kernel's own Jupiter, from the golden areas.
+  if (view.inside) view.inside = JSON.parse(readFileSync(join(root, "tests/golden/areas/from-here.jsonl"), "utf8").split("\n").find((l) => l.includes('"weather_read"'))).data;
   const r = await page.evaluate(async (v) => (await import("/page.js")).shot(v), view).catch((e) => ({ err: e.message }));
   if (r.data) writeFileSync(join(out, `${name}.png`), Buffer.from(r.data.split(",")[1], "base64"));
   console.log(name, r.backend ?? "", r.frame_ms ? `${r.frame_ms.toFixed(2)} ms a picture` : "", r.info ?? "", r.err ?? "");

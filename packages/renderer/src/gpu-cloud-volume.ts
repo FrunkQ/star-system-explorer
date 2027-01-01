@@ -220,8 +220,9 @@ interface Marched {
   first: N;
   last: N;
   seenAt: N;
-  /** 1 where the looks ran out with more to come. */
+  /** 1 where the looks ran out with more to come, and how far along they had got. */
   rest: N;
+  at: N;
 }
 
 /** The one march through a deck's heads and billows, for a landing and for the inside of a giant. */
@@ -320,7 +321,7 @@ export function marchDeck(block: Data3DTexture, pattern: { scattered(at: N, lod:
         });
         const shade: N = before.mul(sigma).toVar();
         const over: N = max(head.sub(up), float(0)).mul(sigma).toVar();
-          const glow: N = p.light({ t, up, head, shade, over, shadeM: before, overM: max(head.sub(up), float(0)), bumps });
+        const glow: N = p.light({ t, up, head, shade, over, shadeM: before, overM: max(head.sub(up), float(0)), bumps });
         const ds: N = min(step, max(float(0.7).div(max(sigma, float(1e-6))), least)).toVar();
         step.assign(ds);
         const lets: N = exp(sigma.mul(there).mul(ds).negate()).toVar();
@@ -343,7 +344,7 @@ export function marchDeck(block: Data3DTexture, pattern: { scattered(at: N, lod:
     t.addAssign(step);
   });
   const rest: N = select(t.lessThan(end).and(keep.y.greaterThan(0.01)), float(1), float(0)).toVar();
-  return { light, keep, first, last, seenAt, rest };
+  return { light, keep, first, last, seenAt, rest, at: t };
 }
 
 /** Forward through thin edges: the silver lining (two Henyey-Greenstein lobes, as a share of an even glow). */

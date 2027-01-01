@@ -4,8 +4,46 @@ import { Fn, float, vec3, vec4, vec2, screenUV, uniform, exp, normalize, select,
 import { createAirTables } from "@r/air-tables.ts";
 import { createWeather } from "@r/gpu-weather.ts";
 import { billowBlock, VOLUME_TIERS } from "@r/gpu-cloud-volume.ts";
+import { createInsideClouds } from "@r/gpu-inside-clouds.ts";
+import { drawInside, readFromHere, skyTable } from "@r/from-here.ts";
 let R: any = null;
+let I: any = null;
+/** From inside a giant (`o.inside`, a kernel column): as the card marches it, or with `flat` as the page draws it by hand. */
+async function within(o: any): Promise<any> {
+  const fh = readFromHere(o.inside)!;
+  const [e, az] = [(o.sun * Math.PI) / 180, ((o.sun_az ?? 60) * Math.PI) / 180];
+  const view = { yaw: ((o.yaw ?? 0) * Math.PI) / 180, pitch: (o.pitch * Math.PI) / 180, fov: ((o.fov ?? 60) * Math.PI) / 180, sun: [Math.sin(az) * Math.cos(e), Math.cos(az) * Math.cos(e), Math.sin(e)] as [number, number, number], sun_radius: 0.001, exposure: o.exposure ?? "long" } as const;
+  const mu0 = Math.sin(e);
+  if (o.flat) {
+    const c = document.createElement("canvas");
+    (c.width = o.w), (c.height = o.h);
+    const g = c.getContext("2d")!;
+    const img = g.createImageData(o.w, o.h);
+    drawInside(fh, skyTable(fh, o.p_bar, mu0), view, o.w, o.h, img.data);
+    g.putImageData(img, 0, 0);
+    return { backend: "by hand", data: c.toDataURL("image/png") };
+  }
+  if (!I) {
+    const canvas = document.createElement("canvas");
+    const r = new WebGPURenderer({ canvas, forceWebGL: !!o.webgl } as any);
+    await r.init();
+    const clouds = createInsideClouds();
+    const block = billowBlock(); let n = block.next(); while (!n.done) n = block.next(); clouds.put(n.value as Uint8Array);
+    I = { canvas, r, clouds };
+  }
+  const { canvas, r, clouds } = I;
+  r.setPixelRatio(1); r.setSize(o.w, o.h); r.toneMapping = 0; r.outputColorSpace = "srgb-linear";
+  clouds.column(fh, o.p_bar, mu0, view.exposure);
+  const one = () => clouds.draw(r, view, o.w, o.h, { ...VOLUME_TIERS.full, ...(o.tier ?? {}) });
+  const gl = (r.backend as any).gl;
+  const done = async () => { if (gl) { const b = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); } else await (r.backend as any).device.queue.onSubmittedWorkDone(); };
+  one(); await done();
+  let frame_ms: number | undefined;
+  if (o.frames) { one(); await done(); const a = performance.now(); for (let i = 0; i < o.frames; i++) one(); await done(); frame_ms = (performance.now() - a) / o.frames; one(); }
+  return { frame_ms, backend: gl ? "webgl2" : "webgpu", data: canvas.toDataURL("image/png") };
+}
 export async function shot(o: any): Promise<any> {
+  if (o.inside) return within(o);
   const canvas = R?.canvas ?? document.createElement("canvas");
   document.body.style.margin = "0";
   if (!R) {
