@@ -69,6 +69,14 @@ Ozone over Earth is thickest near 7 hPa at 7.6 parts in a million (measured: 8 t
 Auroras on worlds without measured high air (AU3, `fields.rs` `upper_air`) read the same air. On the test Earth the
 commonest auroral electrons now stop at 119 km, where they fell to 95; the real green arc is brightest at 100 to 120.
 
+## A fault in the climb planner that it brought out
+
+In the new air Starship, its booster keeping 420 t back, was sent on a path that fell back into the sea. The planner looks
+for its path in steps of 0.25 s and flies it in steps of 0.1. The best it found coasted up with a little more left over, on
+the very edge of falling back, and the finer steps tipped it over. Now, when the pick does not get there, the planner looks
+as closely at paths of the other kind, and takes the best that still gets there when steered a hair to either side
+(`sse-nav` `ascend_from`). Starship then burns straight up, in orbit after 484 s. A climb whose pick held before is unchanged.
+
 ## Stored answers that move
 
 - `surface-wear.json`, the test Mars alone: its ground was lit as if it stood where Earth does. Under its own sunlight
