@@ -26,9 +26,9 @@
       ]
     },
     {
-      "count": 13,
+      "count": 12,
       "day": 250.5,
-      "digest": "00f405c2f002fb18ef8ab6dea6ba7f66ad185cffffa3b39372f933308be2688c",
+      "digest": "2b09df16a19f099d46d4717e774858f6f5af412877fa02479f2aa4c8f7fa8afa",
       "ids": [
         "cyclone-n0-247-0",
         "cyclone-n0-248-0",
@@ -41,10 +41,9 @@
         "cyclone-s0-250-0",
         "polar-vortex-n-0",
         "tropical-n-245",
-        "tropical-n-248",
         "tropical-s-248"
       ]
     }
   ],
-  "tile": "a670eb61edb04ca4efe7df81bea0117867bc48ea22a61d01d4bb9e71a30501bb"
+  "tile": "81d4f7bba20b11afc830d81d673522887bc0fb24e5a4b6ea7b60a76c6ef8bced"
 }

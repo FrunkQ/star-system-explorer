@@ -68,3 +68,15 @@ July inland from 60 N is 5.9 K off, where the limit was 5.3. Alex, 31 Dec: "Yes,
 
 - `SA1-layer-one-height`: no deep cold pools, no valleys. `SA1-chill-laid-on-top`: snow does not feel the chill.
 - Far-north summers are too cool and North America's winters still too mild.
+
+## Stored answers
+
+Recorded once, on top of the companion tilt (PR 1561). Only worlds with air, a year and a ground move: Earth and the Earths
+that stand in for others, and Titan in its last digits, by the time its air takes to be remade. No star, system or galaxy does.
+
+- `contract.jsonl`: 5 lines (161, 280, 282, 283, 287), all ground or weather.
+- Areas `floating` (5, the sea's warmth and so its density, in the fifth digit), `ground` (2), `groundworks` (1), `landforms`
+  (2), `light` (1), `living` (2), `place-weather` (4), `sound` (2).
+- `surface-cover.json`, `surface-wear.json`, `weather.json`, `weather-storms.json`, `weather-swap.json`. One tropical storm of
+  the sample day is gone; the day's weather is drawn anew, so the wet sample place has 8.7 mm a day where it had 5.0.
+- `reach/G/`: one new line for each of the three new blocks.
