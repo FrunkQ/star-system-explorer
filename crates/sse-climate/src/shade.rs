@@ -40,13 +40,13 @@ pub struct Body {
     /// Size of the orbit the two go round each other on (a moon's round its
     /// planet), m.
     pub orbit_m: f64,
-    /// Tilt of the equator that orbit lies near (the planet's), against the
-    /// world's orbit round the star, degrees: the planet's obliquity. None:
-    /// the world's own equator (its own moon), its tilt read off the
-    /// conditions.
+    /// Tilt of the plane that orbit keeps to, against the world's orbit round
+    /// the star, degrees: the planet's obliquity close in, less further out
+    /// (MP1, the moon-plane flow). None: the world's own equator, its tilt
+    /// read off the conditions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub equator_tilt_deg: Option<f64>,
-    /// The orbit's tilt to that equator, degrees. Its node turns in years
+    /// The orbit's tilt to that plane, degrees. Its node turns in years
     /// to centuries, so the climate averages over where it lies.
     #[serde(default)]
     pub inclination_deg: f64,

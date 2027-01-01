@@ -34,6 +34,7 @@
     controls,
     notes,
     sound,
+    tabstrip,
     children,
   }: {
     /** The level in view. */
@@ -65,6 +66,8 @@
     controls?: Snippet;
     notes?: Snippet;
     sound?: Snippet;
+    /** This seat's console (CN1): its tabs, under the level line. */
+    tabstrip?: Snippet;
     children: Snippet;
   } = $props();
 
@@ -133,6 +136,7 @@
   </div>
   {@render banner?.()}
 </header>
+{#if !standBy}{@render tabstrip?.()}{/if}
 
 <div class="picture" data-seat-picture={fill ? "framed" : "arranged"}>
   {@render children()}

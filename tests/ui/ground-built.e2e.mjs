@@ -82,11 +82,12 @@ try {
   assert.match(await gm.locator(surface).innerText(), /the deck of Port Ada is level/, "the landing is judged on the deck");
   await shot(gm, "4-on-the-pad");
 
-  // Sound on, the place is heard and not the planets' tones: whatever falls, blows or is still there (AS4).
+  // The place is heard with nothing asked for: whatever falls, blows or is still there (AS4, FS2).
+  assert.equal(await gm.locator(".sound").getAttribute("data-started"), "true", "sound is on by default");
   await gm.locator(".sound .toggle").click();
-  await gm.getByLabel("Sound on").check();
+  await gm.getByLabel("Captions").check();
   await gm.keyboard.press("Escape");
-  await gm.waitForFunction(() => /quiet here|wind|rain|drizzle|thunder/i.test(document.querySelector(".sound .caption")?.textContent ?? ""), undefined, { timeout: 30000 });
+  await gm.waitForFunction(() => /quiet here|wind|metal|rain|drizzle|thunder/i.test(document.querySelector(".sound .caption")?.textContent ?? ""), undefined, { timeout: 30000 });
   assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
   await browser.close();
   console.log("ground-built.e2e: ok");

@@ -6,7 +6,7 @@ import { rainLoop } from "./rain-sound.ts";
 import { thunder } from "./thunder.ts";
 
 export type GroundWork =
-  | { op: "thunder"; flash: Flash; cloud_m: number; air: SoundAir; rate: number }
+  | { op: "thunder"; flash: Flash; cloud_m: number; air: SoundAir; rate: number; ear_m?: number }
   | { op: "rain"; falls: Falls; air: SoundAir; rate: number; on_hull: boolean }
   | { op: "hull"; hull: HullSpec; kind: HullKind; strength: number; key: string; rate: number };
 export interface GroundMade {
@@ -24,7 +24,7 @@ export function makeGround(q: GroundWork): GroundMade {
     const h = hullSound(q.hull, q.kind, q.strength, q.key, q.rate);
     return { samples: h.samples, delay_s: 0, pan: h.pan, near_m: 0 };
   }
-  const t = thunder(q.flash, q.cloud_m, q.air, q.rate);
+  const t = thunder(q.flash, q.cloud_m, q.air, q.rate, q.ear_m);
   // North up, east right: which way it lies.
   const far = Math.hypot(q.flash.x, q.flash.y) || 1;
   return { samples: t?.samples ?? null, delay_s: t?.delay_s ?? 0, pan: q.flash.x / far, near_m: t?.nearest_m ?? 0 };
