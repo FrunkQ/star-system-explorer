@@ -1,0 +1,10 @@
+# LO1: small leftovers joined up (1 Jan 2027)
+
+Finished work that had never reached main, found by comparing every branch with it.
+
+- No line from pole to pole across a hazy world (UR8 log): `packages/renderer/src/world-map.ts`.
+- No plants before the ground's own read (P3D1 log). A True look on the PC is owed.
+- A press on a far world selects it and keeps the frame (ERISE1 log).
+- From PR 1207, the two parts still missing: Roll call says where its flight records end once the day is past them, and
+  the ship builder's list shows craft before rockets, twelve of each until searched. The rest of that pull request
+  (Voyager by hand) was done again since by HC10.
