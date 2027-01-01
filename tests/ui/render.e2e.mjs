@@ -74,6 +74,17 @@ async function drawOn(page, tier) {
   if (!(await sel.isVisible().catch(() => false))) await page.locator("[data-badge]").click();
   await sel.selectOption(tier);
 }
+/** The world's marks (places, zones, currents, storms) off the globe by their own switches: this test reads the globe's colours. */
+async function marksOff(page) {
+  const marks = page.locator('[data-planet-map="globe"]');
+  for (const o of ["places", "zones", "currents", "storms"]) {
+    const b = marks.locator(`[data-overlay="${o}"]`); // each comes with its own reading of the world
+    await b.waitFor({ timeout: 30000 });
+    if ((await b.getAttribute("aria-pressed")) === "true") await b.click();
+  }
+  await page.waitForFunction(() => document.querySelector('[data-planet-map="globe"]')?.getAttribute("data-overlays") === "", null, { timeout: 5000 }).catch(() => {});
+  assert.equal(await marks.getAttribute("data-overlays"), "", "no marks on the globe");
+}
 async function useRecipe(page, id) {
   await page.getByLabel("Recipe").selectOption(id);
 }
@@ -85,6 +96,7 @@ try {
     const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
     collectErrors(gm, errors);
     const { hash } = await openEarth(gm);
+    await marksOff(gm);
     const auto = { tier: await globe(gm).getAttribute("data-tier"), backend: await globe(gm).getAttribute("data-backend") };
 
     // Every tier Survey relief declares.
