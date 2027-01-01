@@ -252,6 +252,19 @@ test("a world's clouds come alone beside its ground, and laid together they make
   assert.ok(face > 0.6, `the face without a GPU is mostly cloud: ${face}`);
 });
 
+test("a world with no air and no cloud is drawn without a clouds layer; one with air, or any cloud, keeps it", async () => {
+  const { trueLook } = await import("../src/true-body.ts");
+  const ground = { width: 16, height: 8, data: new Uint8Array(16 * 8 * 4).fill(100), mean: [100, 100, 100] as [number, number, number] };
+  const of = (cover: number, tau: number) => withAir(ground, tiles(() => [layer("water", cover, tau)]), sheetColours(SHEET)).clouds!;
+  const body = { key: "p", star: false, colour: "#888", radius_m: 11e3, surface: ground, pole: [0, 0, 1] as [number, number, number] };
+  const figure = { kind: "irregular", axes_m: [13e3, 11e3, 9e3], relief: 0.1, lobes: [], albedo: 0.07 } as never;
+  const air = { beta: [1e-3, 1e-3, 1e-3], scale_height: 0.01 } as never;
+  assert.equal(trueLook({ ...body, figure, clouds: of(0, 0) }).clouds, undefined, "Phobos: its lump alone");
+  assert.equal(trueLook({ ...body, clouds: of(0, 0) }).clouds, undefined, "a round airless moon as well");
+  assert.ok(trueLook({ ...body, clouds: of(0.01, 5) }).clouds, "a wisp of cloud is drawn");
+  assert.ok(trueLook({ ...body, clouds: of(0, 0), air }).clouds, "a clear sky keeps its layer for clouds to come");
+});
+
 test("RC3: a picture read without its flow is not carried; with it, each deck's rows are the kernel's flow's", async () => {
   const ground = { width: 16, height: 8, data: new Uint8Array(16 * 8 * 4).fill(100), mean: [100, 100, 100] as [number, number, number] };
   // The cells' own winds no longer roll the decks (the side channel from paint is gone): the flow carries them.

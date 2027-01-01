@@ -7,11 +7,12 @@
 // worked out from the sheet). Night chart keeps the marks; on a phone nothing runs off the side, rows wrap to two
 // lines and the card rises from the foot. Names and Classes (the class gallery) read the shipped packs. Reading writes
 // nothing.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { depth, go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter } from "./harness.mjs";
 import { TRUE } from "./true.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const server = await serve();
