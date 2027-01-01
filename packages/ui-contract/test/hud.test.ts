@@ -133,10 +133,10 @@ test("the Ground level (UF4): names, grid, the film's gates and horizon, landing
   // The four Aids are optional: off until ticked (question 27).
   assert.deepEqual(ground.filter((e) => e.startsOff).map((e) => e.id), ["why", "range-markers", "colour-card", "light-meter", "listen"]);
   assert.deepEqual(hudPresets(ground), ["off", "names", "lines"]);
-  // Three styles, no 3D entry: a kept 3D is Chart (18.10), and the same tick turns an element off in every style.
+  // Three styles: Chart lies flat (the contour map) or turned ("3d", CF1), and the same tick turns an element off in every style.
   assert.deepEqual(viewOptions(SURFACE_CONTROLS, { style: "chart", seen: "free" }).styles.map((o) => o.value), ["chart", "true", "wireframe"]);
-  assert.equal(viewOptions(SURFACE_CONTROLS, { style: "3d", seen: "free" }).shown.style, "chart");
-  for (const style of ["chart", "true", "wireframe"] as const) {
+  assert.equal(viewOptions(SURFACE_CONTROLS, { style: "3d", seen: "free" }).shown.style, "3d");
+  for (const style of ["chart", "3d", "true", "wireframe"] as const) {
     const on: ViewChoice = { style, seen: "free", hud: true };
     for (const id of ["names", "scale", "trajectory", "horizon", "landing", "outside", "depth"]) {
       assert.equal(hudOn(SURFACE_CONTROLS, on, true, id), true, `${id} in ${style}`);

@@ -27,8 +27,8 @@ The rule (Alex, 23 Nov 2026): one set of controls, and similar levels of drawing
 | System | System chart | ✓ | ✓ | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | Names, Grid and scale rings, Paths of motion, Unsurveyed, Tracks, Flight, Why? | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Sky from a world | Window | —15 | —15 | ✓ | —13 | Above, Tilted, Edge-on, Free | Readable | as one piece | ✓ | ✓ | —2 | —3 | —4 | —5 | —16 |
 | World | Body (globe) | ✓ | ✓ | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | Grid and scale rings | ✓ | —17 | —17 | —17 | —17 | ✓ | ✓ |
-| On the ground | Land (surface) | —18 | ✓ | ✓ | ✓ | Free | Real | Names, Grid and scale rings, Trajectory, Horizon, Landing, Outside, Depth | ✓ | —19 | —19 | —19 | —19 | —20 | —6 |
-| Inside a world | Cutaway | ✓ | —21 | —12 | —13 | Above | Readable, Real | as one piece | ✓ | —1 | —2 | —3 | —4 | —5 | —6 |
+| On the ground | Land (surface) | ✓ | ✓ | ✓ | ✓ | Free | Real | Names, Grid and scale rings, Trajectory, Horizon, Landing, Outside, Depth | ✓ | —18 | —18 | —18 | —18 | —19 | —6 |
+| Inside a world | Cutaway | ✓ | —20 | —12 | —13 | Above | Readable, Real | as one piece | ✓ | —1 | —2 | —3 | —4 | —5 | —6 |
 | Side by side | Size comparison | ✓ | ✓ | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | always labelled | ✓ | —1 | —2 | —3 | —4 | —5 | —6 |
 | Down a lava tube | Caves | not built yet: the kernel's lava tubes (survey_caves) drawn underground come after the walk |
 
@@ -51,7 +51,6 @@ The rule (Alex, 23 Nov 2026): one set of controls, and similar levels of drawing
 15. The window shows the real sky: True draws it.
 16. Composite is coming to this view: it draws one band at a time for now.
 17. The globe is drawn in visible light for now.
-18. No flat chart here yet: its chart is always turned.
-19. The ground is drawn in visible light for now.
-20. The field at the ground is not drawn yet: the Globe's Mag shows the world's field.
-21. The cutaway is a slice: it is drawn flat.
+18. The ground is drawn in visible light for now.
+19. The field at the ground is not drawn yet: the Globe's Mag shows the world's field.
+20. The cutaway is a slice: it is drawn flat.

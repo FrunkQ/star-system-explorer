@@ -2,10 +2,11 @@
 // added as a file, Make a system opens Samsa, "Find a place for Samsa VI colony" finds jungle, a valley that holds a dam and a storm on its way, and "Put something here" offers the
 // pack's own set of sites and puts them down in one press, The Metamorphosis and the drop ship in orbit and the rest on the ground.
 // Usage: node tests/ui/bug-hunt.e2e.mjs [--screens DIR]
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { desk, go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const shot = shooter(screens, { settle: 1500 });

@@ -4,7 +4,7 @@
 // and launches it. The film cuts between views by itself; stopped and moved, it clears its tower, and the
 // players' screen shows the same rocket at the same moment from the same view.
 // Staging, the widening jet and a rocket too heavy to leave are takeoff-film.test.ts's and the kernel's.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { desk, go, more, pinClock } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const pack = join(mkdtempSync(join(tmpdir(), "takeoff-")), "parts.json");

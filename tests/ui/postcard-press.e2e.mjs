@@ -4,7 +4,7 @@
 // Cards that open in True (the ground, a world, beside a ship: `inTrue`) are gone to on Alex's PC only (pc-true.json).
 // Online one of each pack's is pressed, from the wall and from the pack's page, seen to ask, and left; the rest are gone to.
 // Usage: node tests/ui/postcard-press.e2e.mjs [--screens DIR] [--pack another-bug-hunt|hail-mary|sol-today|for-all-mankind|starship-to-mars] [--all]
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
 import { execFileSync } from "node:child_process";
@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
 import { TRUE } from "./true.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const args = process.argv.slice(2);
