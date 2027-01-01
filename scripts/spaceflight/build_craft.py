@@ -38,6 +38,7 @@ import forms  # noqa: E402  (its folder is not on the path under -I)
 from form_kit import ORBITER_WINGS  # noqa: E402
 import balloons
 import mars_landers
+import titan_lander
 import starship  # noqa: E402
 import rover  # noqa: E402
 import rovers_mars  # noqa: E402
@@ -177,6 +178,9 @@ CAPSULES = {
         "main_d_m": (35.68, "m", "https://www1.ru/en/news/2026/08/02/426177-rostex-rasskazal-o-sekretax-prizemleniia-soiuza-gigantskii-parasiut-ploshhadiu-1000-m2-spasaet-ekipazi.html", "about 1,000 m2 of cloth"),
         "drogues_open_m": (10700, "m", "authored", "about 10.7 km, unverified"),
         "mains_open_m": (8500, "m", "authored", "about 8.5 km, unverified"),
+        "brake_n": (6 * 16500, "N", "authored", "unverified: six solid rockets, 9 kg of charge in all, burned at about 2,200 m/s over the 0.2 s that Shenzhou's take"),
+        "brake_s": (0.2, "s", "authored", "as Shenzhou's, unverified"),
+        "brakes_at_m": (1.0, "m", "https://www.esa.int/articles/the-return-home", "1 m above the ground, to slow it to 1.5 m/s"),
     },
     "cap-shenzhou": {
         "comes_home_kg": (3240, "kg", "https://spaceflight101.com/spacecraft/?p=2354", "3,240 kg, unverified: the page may mean another module"),
@@ -185,6 +189,9 @@ CAPSULES = {
         "main_d_m": (39.09, "m", "https://news.cgtn.com/news/2021-09-17/Shenzhou-12-returned-How-important-is-the-parachute--13DorfQGnV6/index.html", "1,200 m2 of cloth"),
         "drogues_open_m": (10000, "m", "https://en.wikipedia.org/wiki/Shenzhou_(spacecraft)", "10 km"),
         "mains_open_m": (8000, "m", "authored", "some 15 s after its drogue, unverified"),
+        "brake_n": (4 * 29000, "N", "https://en.wikipedia.org/wiki/Shenzhou_(spacecraft)", "four solid rockets of about 29 kN each"),
+        "brake_s": (0.2, "s", "https://en.wikipedia.org/wiki/Shenzhou_(spacecraft)", "about 200 milliseconds"),
+        "brakes_at_m": (1.0, "m", "https://en.wikipedia.org/wiki/Shenzhou_(spacecraft)", "about 1 m above the ground"),
     },
     "cap-dragon2": {
         "comes_home_kg": (7700, "kg", "https://en.wikipedia.org/wiki/SpaceX_Dragon_2", "7,700 kg empty"),
@@ -931,7 +938,7 @@ def studies():
                 "about": "Robert Truax's 1962 design at Aerojet: 150 m tall and 23 m across, floated out and launched from the sea, to put about 550 t in orbit. Never built or flown.",
                 "stack": [{"no": 1, "stage": "sd-stage-1", "count": 1}, {"no": 2, "stage": "sd-stage-2", "count": 1}]}]
     return {"about": "Rockets designed but never flown, built from the same kind of parts as the flown ones. Authored by scripts/spaceflight/build_craft.py.",
-            "sources": {"sea-dragon": src}, "parts": forms.dress(parts) + balloons.parts(pt) + mars_landers.parts(pt), "rockets": rockets}
+            "sources": {"sea-dragon": src}, "parts": forms.dress(parts) + balloons.parts(pt) + mars_landers.parts(pt) + titan_lander.parts(pt), "rockets": rockets}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1090,7 +1097,7 @@ def main():
     index = dict(starship.BY_JCAT)
     fit_engines(families)
     families += starship.designs()
-    families += balloons.designs() + mars_landers.designs()
+    families += balloons.designs() + mars_landers.designs() + titan_lander.designs()
     families += rover.designs(B, design) + rovers_mars.designs(B, design)
     fam_ids = {d["id"] for d in families}
     unknown_words = {}

@@ -195,6 +195,7 @@ fn a_torch_ship_flies_down_from_orbit() {
         propellant_kg: 40_000.0,
         vacuum_thrust_n: None,
         vacuum_isp_s: None,
+        on_air: false,
     });
     let entry = descend(&d.run, &w, &ship, &e);
     assert_eq!(entry.outcome.result, "burned-up", "{:?}", entry.outcome);

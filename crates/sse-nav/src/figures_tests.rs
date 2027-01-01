@@ -373,8 +373,9 @@ fn nothing_that_really_landed_is_told_it_cannot() {
         for (id, on) in &all {
             let b = built(&parts, id).unwrap_or_else(|| panic!("{id} has no parts"));
             let v = down(&parts, &b, world(on)).0;
-            // A rover is carried down, and the answer says so.
-            let carried = b.figures.drives && v.words.contains("something has to carry it there");
+            // A rover or a helicopter is carried down, and the answer says so.
+            let carried = (b.figures.drives || b.figures.blades.is_some())
+                && v.words.contains("something has to carry it there");
             // Starship and its booster came down into a tower's arms or upright into the sea, the booster from where
             // it let go of the ship and not from orbit.
             let family = ["starship", "super-heavy", "booster", "tanker", "stack"];
@@ -475,10 +476,12 @@ fn the_real_capsules_come_home_on_their_parachutes() {
             println!("    {:.0} {}", e.t_s, e.text);
         }
         assert_eq!(earth.0.can, Can::Yes, "{id}: {}", earth.0.words);
-        assert!(
-            (o.touchdown_m_s / real_m_s - 1.0).abs() < 0.16,
-            "{id}: {o:?}"
-        );
+        // Where rockets take off the last of it (LA7), its speed is the one before they fire.
+        let falls_m_s = match earth.1.brakes {
+            Some(_) => o.chute_terminal_m_s.unwrap(),
+            None => o.touchdown_m_s,
+        };
+        assert!((falls_m_s / real_m_s - 1.0).abs() < 0.16, "{id}: {o:?}");
         assert!(o.peak_g < 9.0, "{id}: {o:?}");
         let at = |kind: &str| {
             earth

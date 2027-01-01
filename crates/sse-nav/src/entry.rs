@@ -812,6 +812,7 @@ fn lander(s: &EntrySettings, ship: &Ship, h: &Hull, tol: f64) -> Lander {
             propellant_kg: ship.propellant() * 1000.0,
             vacuum_thrust_n: None,
             vacuum_isp_s: None,
+            on_air: false,
         }),
         heat_limit_w_cm2: h.flux_limit / 1.0e4,
         g_limit: tol,
@@ -825,6 +826,8 @@ fn lander(s: &EntrySettings, ship: &Ship, h: &Hull, tol: f64) -> Lander {
         belly_down: false,
         jettison_kg: 0.0,
         let_go_m: None,
+        lights_m: None,
+        brakes: None,
     }
 }
 

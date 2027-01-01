@@ -250,6 +250,15 @@ pub struct Figures {
     /// What brakes it lets it go this high over the ground, and it falls the rest, m.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub let_go_m: Option<f64>,
+    /// Its engines or blades take over at least this high, m.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lights_m: Option<f64>,
+    /// Rockets that fire once in the last metre.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub brakes: Option<crate::descent::Brakes>,
+    /// Blades that hold it up by pushing on the air (LA7).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub blades: Option<Blades>,
     /// Its engines hang it this far under them and fly away when it stands: a sky crane, m.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lowered_m: Option<f64>,
@@ -288,7 +297,21 @@ pub struct Home {
     pub drogues: Option<Canopies>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mains: Option<Canopies>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub brakes: Option<crate::descent::Brakes>,
 }
+/// Blades as its parts give them, all together (`sse.fly.lift_and_hover`).
+#[derive(Clone, Copy, PartialEq, Debug, Default, Serialize)]
+pub struct Blades {
+    pub area_m2: f64,
+    pub disc_m2: f64,
+    pub tip_m_s: f64,
+    pub sweep_share: f64,
+    pub lift_coef: f64,
+    pub power_w: f64,
+    pub merit: f64,
+}
+
 /// Parachutes that open together: how many, their cloth in all, and how high.
 #[derive(Clone, Copy, PartialEq, Debug, Serialize)]
 pub struct Canopies {
@@ -846,6 +869,7 @@ pub fn figures(
     let (mut drogues, mut mains, mut cushion) = (None, None, None);
     let (mut let_go_m, mut lowered_m, mut drops) = (None, None, vec![]);
     let mut entry_lift = 0.0;
+    let (mut brakes, mut blades, mut lights_m) = (None, None::<Blades>, None);
     for q in &placed {
         let fig = |k: &str| q.part.figures.get(k).map(|f| f.v);
         let canopies = |which: &str| {
@@ -862,7 +886,29 @@ pub fn figures(
                 }
             })
         };
+        let last = match (fig("brake_n"), fig("brake_s"), fig("brakes_at_m")) {
+            (Some(thrust_n), Some(burn_s), Some(fires_m)) => Some(crate::descent::Brakes {
+                thrust_n,
+                burn_s,
+                fires_m,
+            }),
+            _ => None,
+        };
+        // Sizes and powers add up over its rotors; how fast and how well they turn is the first one's.
+        if let (Some(area), Some(tip)) = (fig("blade_m2"), fig("tip_m_s")) {
+            let b = blades.get_or_insert(Blades {
+                tip_m_s: tip,
+                sweep_share: fig("sweep_share").unwrap_or(1.0 / 3.0),
+                lift_coef: fig("lift_coef").unwrap_or(0.0),
+                merit: fig("merit").unwrap_or(0.7),
+                ..Blades::default()
+            });
+            b.area_m2 += area;
+            b.disc_m2 += fig("disc_m2").unwrap_or(0.0);
+            b.power_w += fig("fly_w").unwrap_or(0.0);
+        }
         if fig("comes_home_kg").is_none() {
+            brakes = last.or(brakes);
             drogues = canopies("drogue").or(drogues);
             mains = canopies("main").or(mains);
             entry_lift = fig("home_lift_to_drag").unwrap_or(entry_lift);
@@ -872,6 +918,9 @@ pub fn figures(
         }
         let_go_m = fig("lets_go_m").or(let_go_m);
         lowered_m = fig("lowers_m").or(lowered_m);
+        lights_m = fig("lights_at_m").or(lights_m);
+        // Feet that are part of its own body.
+        legs.0 += fig("feet").map_or(0, |n| n as u32);
         if let (Some(depth_m), Some(most_g)) = (fig("cushion_m"), fig("cushion_g")) {
             cushion = Some(Cushion {
                 depth_m,
@@ -933,6 +982,7 @@ pub fn figures(
                 lift_to_drag: fig("home_lift_to_drag").unwrap_or(0.0),
                 drogues: canopies("drogue"),
                 mains: canopies("main"),
+                brakes: last,
             });
         }
         match q.part.kind.as_str() {
@@ -1119,6 +1169,9 @@ pub fn figures(
             .sum(),
         cushion,
         let_go_m,
+        lights_m,
+        brakes,
+        blades,
         lowered_m,
         drives: legs.2 >= 3,
         flies: false,
@@ -1156,6 +1209,9 @@ impl Figures {
             drops_kg: 0.0,
             cushion: None,
             let_go_m: None,
+            lights_m: None,
+            brakes: None,
+            blades: None,
             lowered_m: None,
             name: c.name.clone(),
             dry_kg: c.kg,

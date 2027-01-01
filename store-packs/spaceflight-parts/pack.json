@@ -4849,6 +4849,72 @@
     },
     {
      "format": "sse.design/1",
+     "id": "dragonfly-entry",
+     "name": "Dragonfly, as it will come in",
+     "class": "ship",
+     "year": 2028,
+     "about": "NASA's plan for landing on Titan in 2034. A heat shield and two parachutes bring it down for two hours through the thick air, then it drops out of its shell and flies the last kilometre on its own eight rotors.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Dragonfly, as it will come in",
+       "parts": [
+        {
+         "key": "body",
+         "part": "dragonfly-body"
+        },
+        {
+         "key": "rotors1",
+         "part": "dragonfly-rotors",
+         "on": "body",
+         "place": "port",
+         "point": "r1",
+         "sym": "rotors"
+        },
+        {
+         "key": "rotors2",
+         "part": "dragonfly-rotors",
+         "on": "body",
+         "place": "port",
+         "point": "r2",
+         "sym": "rotors"
+        },
+        {
+         "key": "rotors3",
+         "part": "dragonfly-rotors",
+         "on": "body",
+         "place": "port",
+         "point": "r3",
+         "sym": "rotors"
+        },
+        {
+         "key": "rotors4",
+         "part": "dragonfly-rotors",
+         "on": "body",
+         "place": "port",
+         "point": "r4",
+         "sym": "rotors"
+        },
+        {
+         "key": "shield",
+         "part": "dragonfly-shield",
+         "on": "body",
+         "place": "behind"
+        },
+        {
+         "key": "shell",
+         "part": "dragonfly-shell",
+         "on": "body",
+         "place": "front",
+         "sink_m": 1.3
+        }
+       ],
+       "crew": 0
+      }
+     }
+    },
+    {
+     "format": "sse.design/1",
      "id": "lunar-roving-vehicle",
      "name": "Lunar Roving Vehicle",
      "class": "vehicle",
@@ -5279,7 +5345,6 @@
          "turn_deg": 62
         }
        ],
-       "structure_t": 0.0018,
        "crew": 0
       }
      },

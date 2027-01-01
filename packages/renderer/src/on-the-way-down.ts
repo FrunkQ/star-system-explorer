@@ -3,7 +3,7 @@
 import type { Part, PartsPalette } from "../../ui-contract/src/index.ts";
 import type { BuildRecipe } from "./ship-build.ts";
 
-/** `whole`: as it came in. `braking`: its engines are lit. `let-go`: falling the last of it by itself. `down`: on the ground. */
+/** `whole`: as it came in. `braking`: its engines are lit, or its blades have its weight. `let-go`: falling the last of it by itself. `down`: on the ground. */
 export type WayDown = "whole" | "braking" | "let-go" | "down";
 
 const fig = (p: Part | undefined, id: string): number | undefined => p?.figures[id]?.v;
@@ -60,5 +60,5 @@ export function wayDown(build: BuildRecipe, palette: PartsPalette, at: WayDown):
 export function wayDownAt(events: readonly { kind: string; t_s: number }[], t_s: number, down: boolean): WayDown {
   if (down) return "down";
   const since = (kind: string) => events.some((e) => e.kind === kind && e.t_s <= t_s);
-  return since("let-go") ? "let-go" : since("burn") ? "braking" : "whole";
+  return since("let-go") ? "let-go" : since("burn") || since("blades") ? "braking" : "whole";
 }

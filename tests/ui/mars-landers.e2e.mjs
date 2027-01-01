@@ -1,4 +1,4 @@
-// Two real ways onto Mars, on airbags and under a sky crane (LA6), in a real browser against the built shell
+// Ways down that only one craft uses: airbags and a sky crane on Mars (LA6), blades on Titan and braking rockets on Earth (LA7), in a real browser against the built shell
 // (scripts/build-shell.sh first). Usage: node tests/ui/mars-landers.e2e.mjs [--screens <dir>]
 //
 // The speeds are any_ship_tests.rs's; this asks that the Land screen says yes and the film shows each craft as it then is.
@@ -33,9 +33,6 @@ try {
   await file.getByRole("button", { name: "Add it to this campaign" }).click();
   await file.getByText(/^Added\./).waitFor({ timeout: 60000 });
   await file.getByRole("button", { name: "Close", exact: true }).click();
-  await gm.locator('.area-chart .body[aria-label^="Mars,"]').first().locator(".hit").click({ timeout: 30000 });
-  await go(gm, "surface");
-  await gm.locator(`${S} [data-site-map]`).waitFor({ timeout: 60000 });
 
   const now = () => gm.evaluate(() => JSON.parse(document.querySelector("[data-surface]").getAttribute("data-film-now") ?? "{}"));
   const slide = (what, to) => gm.locator(`[${what}]`).evaluate((e, v) => ((e.value = v), e.dispatchEvent(new Event("input", { bubbles: true }))), String(to));
@@ -50,8 +47,8 @@ try {
       else hi = u;
     }
   };
-  const fly = async (id, name, stops) => {
-    await gm.evaluate(() => (location.hash = `${location.hash.split("?")[0]}?site=19.3,-33.5`));
+  const fly = async (id, name, stops, site = "19.3,-33.5") => {
+    await gm.evaluate((s) => (location.hash = `${location.hash.split("?")[0]}?site=${s}`), site);
     const lander = gm.locator("select[data-lander]");
     await lander.locator(`option[value="design:${id}"]`).waitFor({ state: "attached", timeout: 60000 });
     await lander.selectOption(`design:${id}`);
@@ -70,9 +67,27 @@ try {
     await gm.waitForSelector(`${S}[data-phase='down'][data-left='down']`, { timeout: 90000 });
     await shot(gm, `${name}-down`);
   };
-  await fly("mars-pathfinder-entry", "pathfinder", [[3000, "whole"], [60, "braking"], [12, "let-go"]]);
-  await gm.reload();
-  await fly("curiosity-entry", "curiosity", [[3000, "whole"], [60, "braking"]]);
+  const here = (path) => gm.evaluate((p) => (location.hash = location.hash.split("?")[0].replace(/body%3A.*?~/, `${encodeURIComponent(p)}~`)), path);
+  const visit = async (label, path) => {
+    await here(path);
+    await gm.reload();
+    await gm.locator(`${S} [data-site-map]`).waitFor({ timeout: 60000 }).catch(async () => assert.fail(`${label}: ${gm.url()}`));
+    assert.ok(decodeURIComponent(gm.url()).includes(`${path}~surface`), gm.url());
+  };
+  const only = process.env.ONLY;
+  const WAYS = [
+    ["mars-pathfinder-entry", "pathfinder", "body:mars", [[3000, "whole"], [60, "braking"], [12, "let-go"]]],
+    ["curiosity-entry", "curiosity", "body:mars", [[3000, "whole"], [60, "braking"]]],
+    ["dragonfly-entry", "dragonfly", "body:saturn/body:titan", [[2000, "whole"], [100, "braking"]], "-7,161"],
+    ["soyuz-ms", "soyuz", "body:earth", [[300, "whole"], [0.5, "whole"]], "47.3,69.6"],
+  ];
+  await gm.locator('.area-chart .body[aria-label^="Mars,"]').first().locator(".hit").click({ timeout: 30000 });
+  await go(gm, "surface");
+  await gm.locator(`${S} [data-site-map]`).waitFor({ timeout: 60000 });
+  for (const [id, name, where, stops, site] of WAYS.filter((w) => !only || only.split(",").includes(w[1]))) {
+    await visit(name, where);
+    await fly(id, name, stops, site);
+  }
   assert.deepEqual(errors, []);
   await browser.close();
   console.log("mars-landers.e2e: ok");

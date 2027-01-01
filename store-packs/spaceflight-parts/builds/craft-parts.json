@@ -15344,6 +15344,27 @@
      "src": "authored",
      "mark": "estimated",
      "why": "about 8.5 km, unverified"
+    },
+    "brake_n": {
+     "v": 99000,
+     "unit": "N",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "unverified: six solid rockets, 9 kg of charge in all, burned at about 2,200 m/s over the 0.2 s that Shenzhou's take"
+    },
+    "brake_s": {
+     "v": 0.2,
+     "unit": "s",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "as Shenzhou's, unverified"
+    },
+    "brakes_at_m": {
+     "v": 1.0,
+     "unit": "m",
+     "src": "https://www.esa.int/articles/the-return-home",
+     "mark": "cited",
+     "why": "1 m above the ground, to slow it to 1.5 m/s"
     }
    },
    "points": [
@@ -16725,6 +16746,27 @@
      "src": "authored",
      "mark": "estimated",
      "why": "some 15 s after its drogue, unverified"
+    },
+    "brake_n": {
+     "v": 116000,
+     "unit": "N",
+     "src": "https://en.wikipedia.org/wiki/Shenzhou_(spacecraft)",
+     "mark": "cited",
+     "why": "four solid rockets of about 29 kN each"
+    },
+    "brake_s": {
+     "v": 0.2,
+     "unit": "s",
+     "src": "https://en.wikipedia.org/wiki/Shenzhou_(spacecraft)",
+     "mark": "cited",
+     "why": "about 200 milliseconds"
+    },
+    "brakes_at_m": {
+     "v": 1.0,
+     "unit": "m",
+     "src": "https://en.wikipedia.org/wiki/Shenzhou_(spacecraft)",
+     "mark": "cited",
+     "why": "about 1 m above the ground"
     }
    },
    "points": [
@@ -51854,7 +51896,30 @@
    "name": "Ingenuity's body, legs and solar panel",
    "kind": "truss",
    "alone": true,
-   "figures": {},
+   "figures": {
+    "mass_t": {
+     "v": 0.0017,
+     "unit": "t",
+     "src": "ingenuity-wiki",
+     "mark": "cited",
+     "why": "1.8 kg in all, less its rotors"
+    },
+    "feet": {
+     "v": 4,
+     "unit": "1",
+     "src": "ingenuity-wiki",
+     "mark": "cited",
+     "why": "four sprung legs"
+    },
+    "max_heat_flux_w_m2": {
+     "v": 2000,
+     "unit": "W m-2",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "a light shell of foil and plastic round a battery: about what would keep its skin at 160 C",
+     "check": "unverified"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -52224,7 +52289,71 @@
    "name": "Ingenuity's rotor, two blades",
    "kind": "truss",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "mass_t": {
+     "v": 0.0001,
+     "unit": "t",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: about 35 to 70 g each",
+     "check": "unverified"
+    },
+    "blade_m2": {
+     "v": 0.085,
+     "unit": "m2",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: its blades cover 0.148 of the ring they sweep, both rotors together",
+     "check": "unverified"
+    },
+    "disc_m2": {
+     "v": 0.575,
+     "unit": "m2",
+     "src": "ingenuity-rotor",
+     "mark": "estimated",
+     "why": "half of a ring 1.21 m across",
+     "check": "unverified"
+    },
+    "tip_m_s": {
+     "v": 177,
+     "unit": "m s-1",
+     "src": "ingenuity-wiki",
+     "mark": "estimated",
+     "why": "2,800 turns a minute, the fastest it was flown at",
+     "check": "unverified"
+    },
+    "lift_coef": {
+     "v": 0.8,
+     "unit": "1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: the most such thin blades lift in such thin air",
+     "check": "unverified"
+    },
+    "fly_w": {
+     "v": 175,
+     "unit": "W",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: about 350 W for both",
+     "check": "unverified"
+    },
+    "merit": {
+     "v": 0.5,
+     "unit": "1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: small blades in thin air waste about half",
+     "check": "unverified"
+    },
+    "turns_hz": {
+     "v": 2.2,
+     "unit": "Hz",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "as fast as reads well on a screen; at its true speed it would seem to stand still"
+    }
+   },
    "points": [
     {
      "id": "front",

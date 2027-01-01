@@ -1685,6 +1685,8 @@
   const noseAtTouch = $derived(touching?.nose_up_deg ?? 0);
   /** What of it is left by now: what it came in on falls away as it brakes (LA6). */
   const leftNow = $derived(plan ? wayDownAt(plan.descent.events, flyT, phase === "down") : "whole");
+  /** Its blades have taken its weight (LA7). */
+  const turning = $derived(phase !== "down" && !!plan?.descent.events.some((e) => e.kind === "blades" && e.t_s <= flyT));
   const landerShip = $derived.by<LanderShip | null>(() => {
     const m = JSON.parse(modelText) as { ship: DesignShip; needs: ShipNeeds | null; style: string; seed?: number; overrides?: DesignOverrides; build?: BuildRecipe; states?: ShipState[]; look?: Livery; parts?: PartsPalette["parts"] } | null;
     const pk = withParts(shipsPack, m?.parts);
@@ -4320,7 +4322,7 @@
       lamp: landerLamp,
       room: roomLight(),
       face: faceOn,
-      flight: { up: c.up, ...(lies || (flip && flipTurn(flyT, litAt, flip.s) < 1) ? { on_belly: true } : {}), ...(highEngines && (tel?.altitude_m ?? Infinity) < highEngines.from_m ? { on_high: true } : {}), legs_out: (tel?.speed_m_s ?? 0) < 150, wheels_out: wheelsOut(flyT, touchedAt), engines_down: enginesDown(), chute_m: chuteNow(), face: g.face, face_k: g.face_k, sheath: g.sheath, flame: g.flame, flame_long: Math.min(1.8, Math.max(0.75 * windsDown(rested_s), burnNow())), t_s: skyAt_s },
+      flight: { up: c.up, ...(lies || (flip && flipTurn(flyT, litAt, flip.s) < 1) ? { on_belly: true } : {}), ...(highEngines && (tel?.altitude_m ?? Infinity) < highEngines.from_m ? { on_high: true } : {}), ...(turning ? { blades_turn: true } : {}), legs_out: (tel?.speed_m_s ?? 0) < 150, wheels_out: wheelsOut(flyT, touchedAt), engines_down: enginesDown(), chute_m: chuteNow(), face: g.face, face_k: g.face_k, sheath: g.sheath, flame: g.flame, flame_long: Math.min(1.8, Math.max(0.75 * windsDown(rested_s), burnNow())), t_s: skyAt_s },
     });
   }
   /** A craft that rolled out stands as its flight left it: along its way, on its belly's side. */

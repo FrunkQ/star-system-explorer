@@ -14,7 +14,7 @@ examples". Say "liquid", not "water".
 | LA4 capsules on their own shields and parachutes, small ones first, the rest of the craft left behind | built, goes up with LA3 | [log](../packages/LA4-capsules.md) |
 | LA5 balloons: how high any gas bag holds its craft in any air, and a launch from there | built but for the Take off screen, which waits for PR 1582 | [log](../packages/LA5-balloons.md) |
 | LA6 parachutes on any craft, a shield and shell dropped on the way, airbags and a sky crane; Pathfinder and Curiosity as they came in | built | [log](../packages/LA6-onto-mars.md) |
-| LA7 other ways down: braking rockets in the last metre, rotors | not started | |
+| LA7 blades that hold a craft up, and rockets in the last metre; Dragonfly, Soyuz, Shenzhou | built | [log](../packages/LA7-blades-and-last-rockets.md) |
 
 Known gap: the Saturn V leaving the Moon or Mercury ends short of orbit. Its first stage is far too strong there and it
 overshoots.

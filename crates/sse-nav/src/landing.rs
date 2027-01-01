@@ -123,6 +123,19 @@ pub fn lander(
         propellant_kg,
         vacuum_thrust_n: Some(on.thrust_n),
         vacuum_isp_s: Some(on.exhaust_m_s / G0),
+        on_air: false,
+    });
+    // Blades hold it up where no rocket of its own does.
+    let held = blades_lift(f, air, gravity_m_s2);
+    let engine = engine.or_else(|| {
+        (held > 0.0).then_some(Engine {
+            thrust_n: held,
+            isp_s: 0.0,
+            propellant_kg: 0.0,
+            vacuum_thrust_n: None,
+            vacuum_isp_s: None,
+            on_air: true,
+        })
     });
     // It falls on its belly and stands on its tail: it has to turn.
     let turns = belly && shielded && engine.is_some() && f.down.n == 0;
@@ -176,6 +189,8 @@ pub fn lander(
         steered: belly && shielded || wings.is_some() || lift_to_drag > 0.0,
         jettison_kg: f.drops_kg,
         let_go_m: f.let_go_m,
+        lights_m: f.lights_m,
+        brakes: f.home.as_ref().map_or(f.brakes, |c| c.brakes),
         belly_down: belly && !turns || wings.is_some(),
         flip: turns.then_some(Flip {
             s: turn_time(f, &on, propellant_kg, gravity_m_s2),
@@ -225,12 +240,39 @@ fn wings(f: &Figures, rules: &AbilityRules) -> Option<crate::glide::Wings> {
     })
 }
 
+/// The most its blades hold up in the air at the ground there, N: nothing where there is no air to push on.
+// plumbing: its own figures put in the places the flying block reads
+pub fn blades_lift(f: &Figures, air: Air, gravity_m_s2: f64) -> f64 {
+    let Some(b) = f.blades.filter(|_| air.felt) else {
+        return 0.0;
+    };
+    let [_weight, _tip, lift, _power] = crate::sums::run(
+        "sse.fly.lift_and_hover",
+        &[
+            f.dry_kg - f.drops_kg,
+            gravity_m_s2,
+            air.density_kg_m3,
+            air.pressure_pa,
+            b.area_m2,
+            b.disc_m2,
+            b.tip_m_s,
+            b.sweep_share,
+            b.lift_coef,
+            b.power_w,
+            b.merit,
+            0.0,
+        ],
+    );
+    lift
+}
+
 /// The air at the ground there.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Air {
     /// Thick enough to slow a craft at all.
     pub felt: bool,
     pub pressure_pa: f64,
+    pub density_kg_m3: f64,
 }
 
 /// How hard these engines push in air at this pressure, N: nothing where it is too thick for them.
@@ -331,6 +373,7 @@ pub fn comes_down(
     let air = Air {
         felt: (w.air)(w.ground_m).0 > d.run.top_density,
         pressure_pa,
+        density_kg_m3: (w.air)(w.ground_m).0,
     };
     // Only its capsule comes down through air, where it has one that says what it comes home on.
     let alone = craft.figures.alone().filter(|_| air.felt);
@@ -352,9 +395,11 @@ pub fn comes_down(
     };
     let g = w.gravity_m_s2;
     let on = lands_on(f);
-    let push = push_in(&on, pressure_pa);
-    let burns = push > 0.0 && f.propellant_kg > 0.0;
-    let smothered = on.thrust_n > 0.0 && push <= 0.0;
+    let jets = push_in(&on, pressure_pa);
+    let lift = blades_lift(f, air, g);
+    let burns = jets > 0.0 && f.propellant_kg > 0.0 || lift > 0.0;
+    let push = jets.max(lift);
+    let smothered = on.thrust_n > 0.0 && jets <= 0.0;
     let mut best: Option<(usize, f64, Lander, EntryState, Descent)> = None;
     for share in LOADS {
         let kg = share * f.propellant_kg;
@@ -405,7 +450,7 @@ pub fn comes_down(
         vec![]
     };
     let burnt = fails.iter().any(|x| x.asks == Asks::LivesThroughTheAir);
-    let untold = untold(f, on.thrust_n > 0.0, air.felt, burnt);
+    let untold = untold(f, on.thrust_n > 0.0 || f.blades.is_some(), air.felt, burnt);
     // A no needs every part that matters to be known; a yes only what it was flown on.
     let can = match (sure, plain.is_empty(), bad) {
         (true, true, 0) => Can::Yes,
@@ -514,7 +559,7 @@ fn untold(f: &Figures, pushes: bool, felt: bool, burnt: bool) -> Vec<String> {
             "its pack gives only its shape and its total weight, not whether it has {may}"
         ));
     }
-    if felt && f.flies {
+    if felt && f.flies && f.blades.is_none() {
         out.push("flying down on wings or blades of its own is not worked out yet".into());
     } else if felt && f.wings.is_some() && f.wheels.is_none() {
         out.push("it has wings to glide in on, but nothing says whether it has wheels".into());
@@ -548,13 +593,19 @@ fn why_not(
         add(
             Asks::LivesThroughTheAir,
             format!(
-                "it would burn: {:.0} W/cm² of heating against the {:.0} {} can take",
-                o.peak_heat_w_cm2,
-                v.heat_limit_w_cm2,
+                "it would burn: {} W/cm² of heating against the {} {} can take{}",
+                few(o.peak_heat_w_cm2),
+                few(v.heat_limit_w_cm2),
                 if f.shield.is_some() {
                     "its heat shield"
                 } else {
                     "its bare hull"
+                },
+                // A helicopter is carried to where it flies, as a rover is to where it drives.
+                if f.blades.is_some() && f.shield.is_none() {
+                    ", so something has to carry it there"
+                } else {
+                    ""
                 }
             ),
         );
@@ -581,6 +632,8 @@ fn why_not(
         let push = v.engine.as_ref().map_or(0.0, |e| e.thrust_n);
         let why = if f.drives && !burns && !smothered {
             "it is made to drive, and has nothing of its own to bring it down: something has to carry it there".into()
+        } else if f.blades.is_some() && !burns {
+            "there is no air here for its blades to push on".into()
         } else if o.result == "still-descending" {
             "nothing brings it down out of orbit".into()
         } else if smothered {
@@ -599,10 +652,17 @@ fn why_not(
                 o.touchdown_m_s
             )
         } else if push <= weight {
-            format!(
-                "its engines push only {} of its weight here, even with nearly empty tanks",
-                share(push / weight)
-            )
+            let what = if v.engine.as_ref().is_some_and(|e| e.on_air) {
+                "its blades can hold up"
+            } else {
+                "its engines push"
+            };
+            let light = if f.propellant_kg > 0.0 {
+                ", even with nearly empty tanks"
+            } else {
+                ""
+            };
+            format!("{what} {} of its weight here{light}", share(push / weight))
         } else {
             format!(
                 "its engines cannot stop it in time with any load: it would hit the ground at {:.0} m/s",
@@ -614,11 +674,20 @@ fn why_not(
     fails
 }
 
+/// A whole number, or one place after the point where it is small.
+fn few(x: f64) -> String {
+    if x < 9.95 {
+        format!("{x:.1}")
+    } else {
+        format!("{x:.0}")
+    }
+}
+
 /// A share in plain words.
 fn share(x: f64) -> String {
     if x < 0.01 {
         "less than a hundredth".into()
     } else {
-        format!("{:.0}%", 100.0 * x)
+        format!("only {:.0}%", 100.0 * x)
     }
 }

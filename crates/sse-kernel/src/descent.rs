@@ -93,7 +93,9 @@ pub(crate) fn heating_k(d: &sse_nav::descent::DescentPack, gas: &str) -> f64 {
 /// Engines push less in thick air, whatever figure their maker gives: no more than its own parts' engines keep of theirs.
 // plumbing: one share laid on another's figure; the push in air is a block's, asked for the parts
 fn thinned_by_air(l: &mut Lander, keeps: f64) {
-    let Some(e) = l.engine.as_mut() else { return };
+    let Some(e) = l.engine.as_mut().filter(|e| !e.on_air) else {
+        return;
+    };
     let most = keeps * e.vacuum_thrust_n.unwrap_or(e.thrust_n);
     if most <= 0.0 {
         l.engine = None;
@@ -446,7 +448,7 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
     if let Some(b) = a.blast {
         let mark = match (&lander.engine, a.deck, landed) {
             // A deck takes the jet itself, and a craft that did not land under its engines leaves none.
-            (Some(e), None, true) => {
+            (Some(e), None, true) if !e.on_air => {
                 let air = (rho_g, air.pressure_bar.max(0.0) * 1.0e5);
                 match crate::blast::soil(&sv, &works, a.lat_deg, a.lon_deg, air) {
                     Some(soil) => Some({

@@ -12,7 +12,7 @@
 import { roomPanes, type LitRooms } from "./lit-rooms.ts";
 import { createWireShapes, wireAskKey, type WireAsk, type WirePaint } from "./gpu-wire-shapes.ts";
 import type { SurfaceLook } from "./materials/gpu-material.ts";
-import { flashAt, hueOf, chartMaterials, outline } from "./ground-built.ts";
+import { flashAt, hueOf, chartMaterials, movedBy, outline } from "./ground-built.ts";
 import type { ShipLamp } from "./running-lights.ts";
 import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Group, LatheGeometry, type LineSegments, Matrix4, Mesh, Quaternion, SphereGeometry, Vector2, Vector3, DoubleSide, type Material } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
@@ -21,7 +21,7 @@ import { streaming } from "./streaming.ts";
 import { disposeWireEdges } from "./wire-look.ts";
 import { LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO } from "../../ui-contract/src/index.ts";
 import type { ShipMesh, Surface } from "./ship-mesh.ts";
-import type { BuiltModel } from "./ground-built.ts";
+import type { BuiltModel, Moving } from "./ground-built.ts";
 import { STOCK_LEG } from "./lander-rest.ts";
 import type { RollGear } from "./roll-gear.ts";
 import type { BellyShip, Cover, Livery, PosedShip } from "./belly-lander.ts";
@@ -120,6 +120,8 @@ export interface LanderFlight {
   on_belly?: boolean;
   /** How far down a belly lander's engines have swung, and its feet with them, 0 to 1 (none: they are down only once it stands). */
   engines_down?: number;
+  /** Its blades have its weight and turn. */
+  blades_turn?: boolean;
   /** It has changed over to its `high_engines`: they burn, not those at its base. */
   on_high?: boolean;
   /** The open parachute's radius, metres; 0: none. */
@@ -424,6 +426,8 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   let ownStates: { entry: Group; landed: Group; stand(k: number): void } | null = null;
   /** Its folding wheels' legs, each turning about its hinge. */
   let wheelLegs: Group[] = [];
+  /** Its rotors, each about its own shaft. */
+  let turning: { mesh: Mesh; moves: Moving; at: Vector3; about: Vector3 }[] = [];
   const dropOwn = () => {
     for (const p of ownParts) {
       disposeWireEdges(p.mesh.geometry);
@@ -438,6 +442,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     ownPaint = null;
     ownParts = [];
     wheelLegs = [];
+    turning = [];
     ownLamps = [];
     ownStates = null;
   };
@@ -639,6 +644,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       m.frustumCulled = false;
       own.add(m);
       ownParts.push({ mesh: m, lit });
+      if (f.moves) turning.push({ mesh: m, moves: f.moves, at: new Vector3(f.moves.at[1] / len, f.moves.at[2] / len, (f.moves.at[0] - lo[0]) / len), about: new Vector3(f.moves.about[1], f.moves.about[2], f.moves.about[0]).normalize() });
     }
     const strut = new MeshBasicNodeMaterial();
     strut.colorNode = legTrue.colorNode;
@@ -822,6 +828,10 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       const fl = p.flight;
       if (fl) group.quaternion.setFromAxisAngle(new Vector3(0, 0, 1), (-p.heading_deg * Math.PI) / 180).premultiply(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(...fl.up).normalize()));
       for (const l of legs) l.leg.visible = l.pad.visible = !fl || fl.legs_out;
+      for (const b of turning) {
+        b.mesh.quaternion.setFromAxisAngle(b.about, fl?.blades_turn ? movedBy(b.moves, fl.t_s) : 0);
+        b.mesh.position.copy(b.at).sub(b.at.clone().applyQuaternion(b.mesh.quaternion));
+      }
       // They fold forward, under the nose, and are out of sight in their bays once they are up.
       for (const w of wheelLegs) (w.visible = !fl || !!fl.wheels_out), (w.rotation.x = (1 - (fl ? (fl.wheels_out ?? 0) : 1)) * (-Math.PI / 2));
       if (ownStates) (ownStates.entry.visible = !!fl && !fl.engines_down), (ownStates.landed.visible = !ownStates.entry.visible), ownStates.stand(look === "true" && fl?.engines_down ? Math.min(1, fl.engines_down) : 1);

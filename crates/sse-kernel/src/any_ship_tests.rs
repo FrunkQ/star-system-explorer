@@ -182,3 +182,49 @@ fn the_ways_onto_mars_come_down_as_they_really_did() {
         println!("{id} Earth: {}", ask(id, "Earth")["can_land"]);
     }
 }
+
+/// LA7: blades push on the air and burn nothing, and solid rockets take off the last of a capsule's fall in its last metre.
+#[test]
+fn blades_and_last_rockets_bring_craft_down() {
+    let mut k = crate::Kernel::new();
+    with_spaceflight(&mut k);
+    let mut ask =
+        |id: &str, on: &str| down(&mut k, on, json!({"design":id}), None)["descent"].take();
+    let told = |id: &str, on: &str, v: &J| {
+        let e: Vec<&str> = v["descent"]["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e["text"].as_str().unwrap())
+            .collect();
+        println!("{id} on {on}: {}\n  {}", v["can_land"], e.join("\n  "));
+    };
+    let can = |v: &J| v["can_land"]["can"].as_str().unwrap().to_string();
+    let words = |v: &J| v["can_land"]["words"].as_str().unwrap().to_string();
+    let hit = |v: &J| v["descent"]["outcome"]["touchdown_m_s"].as_f64().unwrap();
+    let titan = ask("dragonfly-entry", "Titan");
+    told("dragonfly-entry", "Titan", &titan);
+    let moon = ask("dragonfly-entry", "Moon");
+    told("dragonfly-entry", "Moon", &moon);
+    let mars = ask("dragonfly-entry", "Mars");
+    told("dragonfly-entry", "Mars", &mars);
+    let little = ask("ingenuity", "Mars");
+    told("ingenuity", "Mars", &little);
+    for id in ["soyuz-ms", "shenzhou"] {
+        let v = ask(id, "Earth");
+        told(id, "Earth", &v);
+        // Really about 7 m/s under the parachute, and 1.5 to 2 as it touches.
+        assert!((0.5..3.0).contains(&hit(&v)), "{id} {}", hit(&v));
+    }
+    assert_eq!(can(&titan), "yes", "{}", words(&titan));
+    assert!(hit(&titan) < 3.0);
+    assert_eq!(titan["descent"]["outcome"]["propellant_used_kg"], 0.0);
+    assert_eq!(can(&moon), "no");
+    assert!(
+        words(&moon).contains("no air here for its blades"),
+        "{}",
+        words(&moon)
+    );
+    assert_eq!(can(&mars), "no");
+    assert_eq!(can(&little), "no", "it needs something to carry it in");
+}

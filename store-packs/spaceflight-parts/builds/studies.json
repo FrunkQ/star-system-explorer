@@ -2789,6 +2789,742 @@
    "check": "unverified",
    "year": 2011,
    "year_src": "the year it flew"
+  },
+  {
+   "id": "dragonfly-body",
+   "name": "Dragonfly's body, arms and skids",
+   "kind": "shell",
+   "alone": false,
+   "figures": {
+    "mass_t": {
+     "v": 0.92,
+     "unit": "t",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: a lander of nearly a tonne (Vertiflite, 2024), less its rotors",
+     "check": "unverified"
+    },
+    "feet": {
+     "v": 4,
+     "unit": "1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "two long skids, four places to stand on",
+     "check": "unverified"
+    },
+    "lights_at_m": {
+     "v": 900.0,
+     "unit": "m",
+     "src": "https://ntrs.nasa.gov/api/citations/20250011718/downloads/2026_SciTech_Dragonfly_EDL_Wright%20Paper_v2.pdf",
+     "mark": "cited",
+     "why": "as a search gives the paper: let out of its shell about 900 m up"
+    }
+   },
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      1.3,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "r1",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.95,
+      1.0,
+      0.8
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "r2",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.95,
+      -1.0,
+      0.8
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "r3",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.95,
+      1.0,
+      -0.8
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "r4",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.95,
+      -1.0,
+      -0.8
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 1.3,
+    "radius_m": 1.6,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and pictures"
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "a real craft's figures"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 2028,
+   "year_src": "the year it flew",
+   "form": {
+    "format": "sse.form/1",
+    "size": {
+     "length_m": 1.3,
+     "radius_m": 1.6
+    },
+    "bodies": [
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0.45,
+        "r": [
+         0.5,
+         1.15
+        ],
+        "square": 0.9
+       },
+       {
+        "x": 1.15,
+        "r": [
+         0.5,
+         1.15
+        ],
+        "square": 0.9
+       }
+      ],
+      "material": "paint-smooth",
+      "colour": "#d9d3c3"
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 1.15,
+        "r": [
+         0.3,
+         0.7
+        ],
+        "square": 0.9
+       },
+       {
+        "x": 1.3,
+        "r": [
+         0.3,
+         0.7
+        ],
+        "square": 0.9
+       }
+      ],
+      "material": "paint-smooth",
+      "colour": "#b9b4a6"
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": -1.3,
+        "r": 0.06
+       },
+       {
+        "x": 1.3,
+        "r": 0.06
+       }
+      ],
+      "material": "paint-aluminium",
+      "colour": "#77797b",
+      "at": [
+       0.06,
+       0.75,
+       0
+      ],
+      "aim": [
+       0,
+       0,
+       1
+      ],
+      "mirror": "y"
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0,
+        "r": 0.05
+       },
+       {
+        "x": 0.65,
+        "r": 0.05
+       }
+      ],
+      "material": "paint-aluminium",
+      "colour": "#77797b",
+      "at": [
+       0.06,
+       0.75,
+       0.7
+      ],
+      "aim": [
+       1,
+       -0.45,
+       0
+      ],
+      "mirror": "y",
+      "array": [
+       {
+        "n": 2,
+        "step": [
+         0,
+         0,
+         -1.4
+        ]
+       }
+      ]
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": -1.0,
+        "r": 0.06
+       },
+       {
+        "x": 1.0,
+        "r": 0.06
+       }
+      ],
+      "material": "paint-aluminium",
+      "colour": "#8d8f91",
+      "at": [
+       1.0,
+       0,
+       0.8
+      ],
+      "aim": [
+       0,
+       1,
+       0
+      ],
+      "array": [
+       {
+        "n": 2,
+        "step": [
+         0,
+         0,
+         -1.6
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "dragonfly-rotors",
+   "name": "Dragonfly's pair of rotors, one over the other",
+   "kind": "truss",
+   "alone": false,
+   "figures": {
+    "mass_t": {
+     "v": 0.01,
+     "unit": "t",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: two rotors and their motors",
+     "check": "unverified"
+    },
+    "blade_m2": {
+     "v": 0.243,
+     "unit": "m2",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: two rotors of two blades 9 cm wide",
+     "check": "unverified"
+    },
+    "disc_m2": {
+     "v": 1.43139,
+     "unit": "m2",
+     "src": "https://rotorcraft.arc.nasa.gov/Publications/files/f81_Schmitz_Cornelius.pdf",
+     "mark": "cited",
+     "why": "as a search gives the paper: rotors 1.35 m across, one over the other"
+    },
+    "tip_m_s": {
+     "v": 65.0,
+     "unit": "m s-1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: about 900 turns a minute",
+     "check": "unverified"
+    },
+    "lift_coef": {
+     "v": 1.0,
+     "unit": "1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: what such a blade lifts in thick air",
+     "check": "unverified"
+    },
+    "fly_w": {
+     "v": 4000.0,
+     "unit": "W",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: two motors of about 2 kW",
+     "check": "unverified"
+    },
+    "turns_hz": {
+     "v": 2.2,
+     "unit": "Hz",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "as fast as reads well on a screen; at its true speed it would seem to stand still",
+     "check": "unverified"
+    },
+    "merit": {
+     "v": 0.6,
+     "unit": "1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: one rotor in the other's wash wastes some",
+     "check": "unverified"
+    }
+   },
+   "points": [
+    {
+     "id": "base",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 0.5,
+    "radius_m": 0.675,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and pictures"
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "a real craft's figures"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 2028,
+   "year_src": "the year it flew",
+   "form": {
+    "format": "sse.form/1",
+    "size": {
+     "length_m": 0.5,
+     "radius_m": 0.675
+    },
+    "bodies": [
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0,
+        "r": 0.05
+       },
+       {
+        "x": 0.5,
+        "r": 0.05
+       }
+      ],
+      "material": "truss-metal",
+      "colour": "#a9abad"
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": -0.675,
+        "r": [
+         0.012,
+         0.045
+        ]
+       },
+       {
+        "x": 0.675,
+        "r": [
+         0.012,
+         0.045
+        ]
+       }
+      ],
+      "material": "carbon-composite",
+      "colour": "#2c2e31",
+      "at": [
+       0.05,
+       0,
+       0
+      ],
+      "aim": [
+       0,
+       0.955336489125606,
+       0.29552020666133955
+      ]
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": -0.675,
+        "r": [
+         0.012,
+         0.045
+        ]
+       },
+       {
+        "x": 0.675,
+        "r": [
+         0.012,
+         0.045
+        ]
+       }
+      ],
+      "material": "carbon-composite",
+      "colour": "#2c2e31",
+      "at": [
+       0.45,
+       0,
+       0
+      ],
+      "aim": [
+       0,
+       0.8775825618903728,
+       -0.479425538604203
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "dragonfly-shield",
+   "name": "Dragonfly's heat shield",
+   "kind": "shield",
+   "alone": false,
+   "figures": {
+    "mass_t": {
+     "v": 0.5,
+     "unit": "t",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: its share of the 2.26 t that comes in",
+     "check": "unverified"
+    },
+    "drops_at_burn": {
+     "v": 1,
+     "unit": "1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "let fall under the main parachute; the sums let it go as the rotors take over",
+     "check": "unverified"
+    },
+    "max_heat_flux_w_m2": {
+     "v": 2500000.0,
+     "unit": "W m-2",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: the same tiles as Curiosity's",
+     "check": "unverified"
+    }
+   },
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.8,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 0.8,
+    "radius_m": 2.25,
+    "profile": [
+     [
+      0,
+      0.1
+     ],
+     [
+      0.5,
+      0.6
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and pictures"
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "a real craft's figures"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 2028,
+   "year_src": "the year it flew"
+  },
+  {
+   "id": "dragonfly-shell",
+   "name": "Dragonfly's back shell and parachutes",
+   "kind": "shell",
+   "alone": false,
+   "figures": {
+    "mass_t": {
+     "v": 0.795,
+     "unit": "t",
+     "src": "https://ntrs.nasa.gov/api/citations/20220017807/downloads/2023_Scitech_Dragonfly_v3.pptx.pdf",
+     "mark": "cited",
+     "why": "as a search gives the paper: what is left of 2,255 kg"
+    },
+    "drops_at_burn": {
+     "v": 1,
+     "unit": "1",
+     "src": "https://ntrs.nasa.gov/api/citations/20220017807/downloads/2023_Scitech_Dragonfly_v3.pptx.pdf",
+     "mark": "cited",
+     "why": "the lander drops out of it"
+    },
+    "drogue_d_m": {
+     "v": 6.0,
+     "unit": "m",
+     "src": "https://ntrs.nasa.gov/api/citations/20220017807/downloads/2023_Scitech_Dragonfly_v3.pptx.pdf",
+     "mark": "cited",
+     "why": "as a search gives the paper: a 6 m disk, gap and band"
+    },
+    "drogue_cd": {
+     "v": 0.55,
+     "unit": "1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: such a parachute's drag for its cloth laid flat",
+     "check": "unverified"
+    },
+    "drogue_most_mach": {
+     "v": 1.6,
+     "unit": "1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: it opens a little above the speed of sound",
+     "check": "unverified"
+    },
+    "drogues_open_m": {
+     "v": 150000.0,
+     "unit": "m",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: it opens as soon as the wind lets it",
+     "check": "unverified"
+    },
+    "main_d_m": {
+     "v": 16.7,
+     "unit": "m",
+     "src": "https://ntrs.nasa.gov/api/citations/20240007788/downloads/Phase%20I%20and%20II%20Drop%20Test%20AIAA%202024%20Paper%20V7.pdf",
+     "mark": "cited",
+     "why": "as a search gives the paper: 16.7 m across"
+    },
+    "mains_open_m": {
+     "v": 4000.0,
+     "unit": "m",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: about 20 minutes before it is let out",
+     "check": "unverified"
+    }
+   },
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      1.9,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 1.9,
+    "radius_m": 2.25,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.78,
+      0.9
+     ],
+     [
+      1,
+      0.4
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and pictures"
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "a real craft's figures"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 2028,
+   "year_src": "the year it flew"
   }
  ],
  "rockets": [
