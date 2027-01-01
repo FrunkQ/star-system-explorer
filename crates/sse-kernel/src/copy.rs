@@ -38,13 +38,14 @@ use sse_observe::scene::{Scene, SceneFact, SceneNote, SceneSubject, GM};
 use sse_record::groundworks as works;
 use sse_record::{holdings, lights, links, Audience};
 use sse_trigger::broken::{BROKEN, TOLD};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 pub(crate) const COPY_FORMAT: &str = "sse4-copy-1";
 
-/// How many of an audience's last copies are remembered, so a screen a few
-/// changes behind is still sent only what it lacks.
-const REMEMBERED: usize = 6;
+/// How much is remembered of an audience's last copies, so a screen some
+/// changes behind (a phone that slept) is still sent only what it lacks: the
+/// names of the parts that came and went, 32 bytes each.
+const REMEMBERED: usize = 100_000;
 
 /// How a thing is shown to the audience the copy is for: what its scene says
 /// that its facts do not.
@@ -97,8 +98,54 @@ pub(crate) struct Whose {
     grounds: BTreeSet<Address>,
 }
 
-/// The heads of the copies last made, and what was in each.
-pub(crate) type Made = BTreeMap<Whose, Vec<(ContentHash, BTreeSet<ContentHash>)>>;
+/// The copies last made for each audience.
+pub(crate) type Made = BTreeMap<Whose, Past>;
+
+/// The last copy's head and parts, and each one before it, oldest first, by
+/// its head and how it differed from the one after: the parts it had that
+/// went, and the parts that came.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Past {
+    last: Option<(ContentHash, BTreeSet<ContentHash>)>,
+    before: VecDeque<(ContentHash, Vec<ContentHash>, Vec<ContentHash>)>,
+}
+
+impl Past {
+    /// The parts of the copy with this head, the latest such.
+    fn parts_of(&self, head: &str) -> Option<(ContentHash, BTreeSet<ContentHash>)> {
+        let (last, mut had) = self.last.clone()?;
+        if last.hex() == head {
+            return Some((last, had));
+        }
+        for (h, went, came) in self.before.iter().rev() {
+            for k in came {
+                had.remove(k);
+            }
+            had.extend(went);
+            if h.hex() == head {
+                return Some((*h, had));
+            }
+        }
+        None
+    }
+    fn keep(&mut self, head: ContentHash, parts: BTreeSet<ContentHash>) {
+        if let Some((h, had)) = self.last.take() {
+            if h != head {
+                let went = had.difference(&parts).copied().collect();
+                let came = parts.difference(&had).copied().collect();
+                self.before.push_back((h, went, came));
+                let mut names: usize = self.before.iter().map(|(_, w, c)| w.len() + c.len()).sum();
+                while names > REMEMBERED {
+                    let Some((_, w, c)) = self.before.pop_front() else {
+                        break;
+                    };
+                    names -= w.len() + c.len();
+                }
+            }
+        }
+        self.last = Some((head, parts));
+    }
+}
 
 /// The copy a player's kernel holds.
 #[derive(Clone, Debug)]
@@ -1310,16 +1357,8 @@ impl Kernel {
         };
         let head = head_of(&header, parts.keys().copied());
         let made = u.made.entry(whose).or_default();
-        let before = since
-            .as_deref()
-            .and_then(|s| made.iter().find(|(h, _)| h.hex() == s))
-            .map(|(h, keys)| (*h, keys.clone()));
-        if made.last().is_none_or(|(h, _)| *h != head) {
-            made.retain(|(h, _)| *h != head);
-            made.push((head, parts.keys().copied().collect()));
-            let over = made.len().saturating_sub(REMEMBERED);
-            made.drain(..over);
-        }
+        let before = since.as_deref().and_then(|s| made.parts_of(s));
+        made.keep(head, parts.keys().copied().collect());
         let mut copy = serde_json::to_value(&header).expect("plain");
         copy["head"] = head.hex().into();
         let put = |keep: &dyn Fn(&ContentHash) -> bool| -> serde_json::Value {

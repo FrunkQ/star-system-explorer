@@ -355,6 +355,39 @@ fn a_change_is_only_what_changed_and_a_wrong_one_is_noticed() {
         .contains("Tarn Anew"));
 }
 
+/// A phone that slept through many changes, one of them undone again, is still
+/// sent only what it lacks, and ends with what a whole copy would have given it.
+#[test]
+fn a_screen_many_changes_behind_is_sent_only_what_it_lacks() {
+    let mut k = full_of_secrets();
+    let rename = |k: &mut Kernel, at: i64, name: String| {
+        done(
+            k,
+            json!({"op":"set_authored_batch","occurred_at_s":at,"edits":[{"address":TARN,"field":"name","value":name}]}),
+            "authored",
+        );
+        made(k, json!({"audience":"everyone"}))
+    };
+    let first = made(&mut k, json!({"audience":"everyone"}));
+    let mut heads = vec![];
+    for i in 0..40 {
+        heads.push(rename(&mut k, 20 + i, format!("Tarn {}", i % 3)));
+    }
+    let whole = heads.last().unwrap()["copy"].clone();
+    for behind in [&first, &heads[0], &heads[17], &heads[38]] {
+        let mut p = tarn_screen();
+        take(&mut p, &behind["copy"]);
+        let rest = made(
+            &mut k,
+            json!({"audience":"everyone","since":behind["head"]}),
+        );
+        assert_eq!(rest["copy"]["since"], behind["head"], "not sent whole");
+        let n = |v: &J| v["put"].as_array().unwrap().len();
+        assert!(n(&rest["copy"]) <= 40 && n(&rest["copy"]) < n(&whole));
+        assert_eq!(take(&mut p, &rest["copy"])["head"], whole["head"]);
+    }
+}
+
 /// News dated later than the campaign's own now has not reached them.
 #[test]
 fn a_reveal_still_to_come_is_not_in_the_copy() {
