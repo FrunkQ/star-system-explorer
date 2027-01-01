@@ -1391,6 +1391,21 @@ LANDER_DESIGNS = [
                 {"id": "entry", "name": "Entry and climb", "poses": {f"foot-{k}-{s}": "up" for k in ("aft", "fore") for s in ("right", "left")}, "to": [{"state": "landed", "s": 12}]}]},
 ]
 
+
+# The drop ship again with an air probe let down on a line (HL1; Alex, 31 Dec 2026: "general reuasble systems - even better
+# if a few can be used in examples"): what lets the line down is only a state, so any craft's part can be let down the same.
+def _sounder():
+    k = next(d for d in LANDER_DESIGNS if d["id"] == "kittiwake")
+    up = {f"foot-{a}-{s}": "up" for a in ("aft", "fore") for s in ("right", "left")}
+    return {"id": "shearwater", "name": "Shearwater air sounder", "about": "The drop ship with an air probe under its hold. It hangs over a world on its engines and drags the probe through the air below on five kilometres of line",
+            "look": {**k["look"], "number": {**k["look"]["number"], "digits": "12"}}, "crew": k["crew"], "fuels": k["fuels"],
+            "parts": [*k["parts"], {"key": "probe", "part": "hull-section", "on": "hold", "place": "hull", "clock_deg": 180, "along": 0.5, "length_m": 1.6, "radius_m": 0.45, "ends": [0.4, 0.4], "paint": "#C9A02C"}],
+            "states": [{"id": "whole", "name": "Probe stowed", "poses": up, "to": [{"state": "sounding", "s": 1800}]},
+                       {"id": "sounding", "name": "Probe let down on its line", "poses": up, "mounts": {"probe": {"let_out_m": 5000}}, "to": [{"state": "whole", "s": 1800}]}]}
+
+
+SHIP_DESIGNS = [_sounder()]
+
 # Several designs put down together, each some way from the spot chosen (metres east and north of it): the first stands
 # on the spot itself, so a landing aimed there comes down on it.
 GROUPS = [
@@ -1412,10 +1427,10 @@ def ground_designs():
 
 
 def lander_designs():
-    return [{"format": "sse.design/1", "id": d["id"], "name": d["name"], "class": "ship", "about": d["about"], "lander": d["lander"],
+    return [{"format": "sse.design/1", "id": d["id"], "name": d["name"], "class": "ship", "about": d["about"], **({"lander": d["lander"]} if "lander" in d else {}),
              "made": {"build": {"format": "sse.build/1", "name": d["name"], "crew": d["crew"], **({"fuels": d["fuels"]} if "fuels" in d else {}), "parts": d["parts"]}},
              **({"look": d["look"]} if "look" in d else {}), **({"states": d["states"]} if "states" in d else {})}
-            for d in LANDER_DESIGNS]
+            for d in LANDER_DESIGNS + SHIP_DESIGNS]
 
 
 # Doors craft go through (packages/renderer/src/doors.ts): a ship's hangar, a cargo bay and a garage, each with its two states.

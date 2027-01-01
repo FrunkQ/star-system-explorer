@@ -208,6 +208,8 @@ export interface Workspace {
   layouts?: import("./screen.ts").ScreenDoc[];
   /** How the campaign's old screens look (tube.ts), kept with the campaign and sent to players' screens. */
   old_screens?: import("./tube.ts").OldScreens;
+  /** False: films don't say how fast they run (speed-mark.ts). Kept with the campaign and sent to players' screens. */
+  speed_marks?: boolean;
   /** The table, for the Switchboard (PB2): the board, roles and screens, and the ways to change what they show. */
   table?: import("./board.ts").TablePort;
   /** A site a link asked to land at (`~surface?site=lat,lon`): the Land screen takes it once its world is read, then clears it. */

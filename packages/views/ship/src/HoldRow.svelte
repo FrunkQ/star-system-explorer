@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { constant, DESIGN_FIELD, designById, designRefOf, factOf, readPartsFile, sayNumber, sayText, stackPalette, worldRadiusM, type HeldThere, type LineHangs, type PlayerSubject, type SceneSubject, type ShipNow, type ShipState, type ViewSession } from "../../../ui-contract/src/index.ts";
-  import { airHull, partsLetDown, letsDown, type BuildRecipe } from "../../../renderer/src/index.ts";
+  import { airHull, partsLetDown, letsDown, surfacePressureOf, type BuildRecipe } from "../../../renderer/src/index.ts";
   import { cablesOf, secondsNow, USUAL_CABLE, type Cable } from "./join.ts";
 
   let { session, system, construct, ship, standing, subjects }: { session: ViewSession; system: string; construct: PlayerSubject; ship: ShipNow; /** The state it stands in. */ standing: string | null; subjects: readonly SceneSubject[] } = $props();
@@ -40,9 +40,16 @@
   let lat = $state(10);
   let fuel = $state(20);
   let of = $state("");
-  let thick_mm = $state(40);
+  let thick_mm = $state<number | null>(null);
+  /** Left empty: thicker the longer it is, since a longer line has more of itself to carry. */
+  const usual_mm = $derived(down ? Math.min(40, Math.max(4, Math.round(40 * (down.length_m / 1e4) ** 2))) : 40);
   let end_kg = $state(300);
   let end_bar = $state<number | null>(null);
+  /** Where nothing lives in the air: a bar down, or half way to the ground's air where it has less. */
+  const usual_bar = $derived.by(() => {
+    const pa = surfacePressureOf(Object.fromEntries((host?.facts ?? []).map((f) => [f.field, f.value])));
+    return pa > 0 ? Math.min(1, pa / 2e5) : 1;
+  });
   /** What a strong fibre weighs, kg/m3: near enough for every one the list names. */
   const LINE_KG_M3 = 2000;
 
@@ -68,10 +75,12 @@
       design,
       ...(stands ? { state: stands.id } : {}),
       hull: airHull(parts, m.build, palette, stands, sums.sums.totals, fuel),
-      line: { length_m, radius_m: thick_mm / 2000, density_kg_m3: LINE_KG_M3, strength_j_kg: cable.strength_j_kg, end_mass_kg: end_kg, end_radius_m: end ? (end[1][1] - end[0][1]) / 2 : 0 },
+      line: { length_m, radius_m: (thick_mm || usual_mm) / 2000, density_kg_m3: LINE_KG_M3, strength_j_kg: cable.strength_j_kg, end_mass_kg: end_kg, end_radius_m: end ? (end[1][1] - end[0][1]) / 2 : 0 },
       lean_deg: lean,
     };
-    const r = await session.hangLine({ world: at.address, lat, sun_height_deg: 45, ...(end_bar ? { end_bar } : {}), aboard: { propellant_t: fuel }, ...ask });
+    const hang = (p: { end_bar?: number }) => session.hangLine({ world: at.address, lat, sun_height_deg: 45, ...p, aboard: { propellant_t: fuel }, ...ask });
+    let r = await hang(end_bar ? { end_bar } : {});
+    if (!r.ok && r.code === "bad_value" && !end_bar) r = await hang({ end_bar: usual_bar });
     if (!r.ok) return r.message;
     const h: LineHangs = r.hang;
     const east = h.ship.speed_m_s * Math.sin((heading * Math.PI) / 180);
@@ -81,7 +90,7 @@
     const to = { kind: "aloft", body: at.address, lat_deg: lat, lon_deg: 0, epoch_s: at_s, p_bar: h.ship.p_bar, z_m: h.ship.z_m, drift_deg_day: ((east * constant("day")) / (worldRadiusM(at) * Math.cos((lat * Math.PI) / 180))) * (180 / Math.PI), held: there };
     const w = await session.changeFlight!({ construct: construct.address, change: "move", when_s: at_s, at_s, to: JSON.parse(JSON.stringify(to)), system });
     if (!w.ok) return w.message;
-    const can = !h.ship.can ? " Her engines cannot hold that." : h.line.share > 1 ? ` The line would part: it bears ${sayNumber(h.line.share, 2)} times what it can.` : h.ship.hull_load > 1 ? " Her hull would not bear it." : "";
+    const can = !h.ship.can ? " Her engines cannot hold that." : h.line.share > 1 ? ` The line would break: the pull is ${sayNumber(h.line.share, 2)} times what it can take.` : h.ship.hull_load > 1 ? " Her hull would not bear it." : "";
     return `Held at ${sayNumber(h.ship.p_bar, 2)} bar, the line's end at ${sayNumber(h.end.p_bar, 2)} bar.${can}`;
   }
 </script>
@@ -96,14 +105,14 @@
     </p>
     <p>
       <label>Propellant aboard <input type="number" min="0" step="any" bind:value={fuel} data-hold-fuel /> t</label>
-      <label>End of the line at <input type="number" min="0" step="any" bind:value={end_bar} placeholder="where it lives" title="Left empty: the deepest layer of living things in the air, so give one where the air has none" data-hold-end /> bar</label>
+      <label>End of the line at <input type="number" min="0" step="any" bind:value={end_bar} placeholder="best" title="Left empty: the deepest layer of living things in the air, or {sayNumber(usual_bar, 2)} bar where the air has none" data-hold-end /> bar</label>
     </p>
     <details>
       <summary>The line</summary>
       <p>
         <label for="{id}-of">Of</label>
         <select id="{id}-of" bind:value={of} data-hold-of>{#each cables as c (c.id)}<option value={c.id}>{c.name}{c.mark}</option>{/each}</select>
-        <label><input type="number" min="1" step="any" bind:value={thick_mm} aria-label="How thick, millimetres" data-hold-thick /> mm thick</label>
+        <label><input type="number" min="1" step="any" bind:value={thick_mm} placeholder={String(usual_mm)} aria-label="How thick, millimetres" data-hold-thick /> mm thick</label>
         <label><input type="number" min="0" step="any" bind:value={end_kg} aria-label="What hangs on its end, kilograms" data-hold-end-kg /> kg on its end</label>
       </p>
     </details>

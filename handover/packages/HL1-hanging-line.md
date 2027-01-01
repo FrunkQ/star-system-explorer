@@ -47,6 +47,26 @@ through cloud layers".
 - A chart of the whole line from the side to one scale, with the layers it hangs through, live.
 - Left out: her own small throws are not passed down the line, and the wind is the same at every height.
 
+## Third round, 31 Dec: towing in empty space
+
+Alex: "this can be reused with any tethered item? In ddep space (dont stopor it overtakes) or dragged through an atmosphere";
+"could be fun for towing aniother ship - very high mass"; "we want general reuasble systems - even better if a few can be used
+in examples".
+
+- `tow_line` (kernel) and `tow.rs`: the same line, springs and damping with nothing holding either end. What is told: the
+  snatch when the slack runs out, the steady pull (the load's share of her push), what each feels against what it is built
+  for, whether the line parts, and after the engines stop, whether and when the load runs into her. `brakes_n` holds it back.
+- "Tow something" on the card of any craft in space (`TowRow.svelte`): another craft here or a stated mass. A trial; nothing
+  in the campaign changes. Its picture is both craft and the line from the side, to one scale.
+- A 100 t tug at 1 MN, 1,000 t behind, 1 km of line with 100 m slack: the snatch is 22 MN at 12 to 192 pieces.
+- Left to itself the line is made thick enough (`towThickEnough`): the snatch is held to half of what parts it.
+- `shearwater` (base-parts): the drop ship with an air probe on five kilometres of line. The same `hang_line` holds it at Titan
+  (5 m/s, 0.13 g, calm) and Jupiter (93 m/s, 2.7 g, gusts of 1.3 m/s, just past her engines at a lean of 15 degrees with a
+  10 mm line). Any part of any craft can be let down so, by a state in the Shipyard.
+- The air is stirred by the world's own heat too, where it cools going up as fast as rising air does. What
+  sunlight adds below the clouds of a giant is left out, so its gusts are a floor.
+- Stand-ins: `HL1-tow`.
+
 ## Traps
 
 - Filming the page with a browser clock that is installed but not paused adds real time to every picture: the first clip Alex
