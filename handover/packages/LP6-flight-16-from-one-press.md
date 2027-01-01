@@ -46,3 +46,8 @@ At ignition the flame's box began level with the deck and fought it in stripes: 
 Not mended here: the ship's engines light only once it is upright. The descent brakes along its way from the moment they
 light, so the turn has to be over by then (`descent.rs` `Flip`, `flipTurn`); the real ship lights them to turn. That is the
 descent's own physics, handed to "Land and launch any ship anywhere".
+
+Three faults of the app found by this pull request's checks and mended with it (1 Jan 2027), each with a check that was red
+first: the galaxy chart's torn stars left the page while another ring was read (`GalaxyChart.svelte`); a card put down while
+its route was read threw (`Card.svelte`, mended on main the same night); and the ship's screen's controls, known some 13 s
+into a way down, pushed "Skip to the ground" along the film bar (`Surface.svelte`, a row of their own).
