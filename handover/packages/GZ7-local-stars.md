@@ -217,9 +217,13 @@ screen the pose now goes over to the card's look and lens on the way (`endingOn`
   They were orange because each was coloured as seen from home, through our own disc's dust. The view looks from outside, so
   it now takes each galaxy's own colour (`colourOutside`, from the kernel's dust-free magnitudes).
 - Open: from 6.9 to about 8 s the web and every galaxy beyond have faded, and our galaxy and one companion are on pure black.
-- Open: at 28 s that galaxy becomes a plain oval lying another way. The system's sky draws it from the kernel's tilt and
-  position angle (`cosmos.galaxy.sky.v1`), and the zoom from the renderer's own (`keyedSpin`): one galaxy, two spins. It
-  should be one spin in the kernel for both (core lane). The sky picture (1,024 wide) is also too coarse for its arms.
+- One spin for each companion (core lane: moves the sky's companions in `contract.jsonl`). At 28 s that galaxy became an oval
+  lying another way: the system's sky rolled its tilt (`cosmos.galaxy.sky.v1`) and the renderer rolled another
+  (`keyedSpin`), while the kernel already had the axis its disc turns about (`tails::lean`), used for its tails. The sky
+  now tilts a companion by that axis (`seen_tilt`), and the galaxy's light and motion say it (`spin`) for the pictures.
+  Galaxies further off have no such axis and keep their rolled tilt.
+- Open: the sky picture (1,024 wide) is too coarse for a companion's arms, so it still becomes a smooth oval, lying the same
+  way as before.
 
 ## The galaxy's north (core lane)
 

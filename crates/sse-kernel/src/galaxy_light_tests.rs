@@ -374,6 +374,85 @@ fn torn_satellites_say_where_their_stars_and_paths_are() {
     assert!(r["node"].get("paths").is_none());
 }
 
+/// A disc is seen as its axis has it: a circle face on, a line edge on lying
+/// across its axis, and the angle grows the way longitude does.
+#[test]
+fn a_disc_is_seen_tilted_by_its_axis() {
+    use crate::galaxies::seen_tilt;
+    let (dir, north) = ([1.0, 0.0, 0.0], [0.0, 0.0, 1.0]);
+    assert!((seen_tilt([-1.0, 0.0, 0.0], dir, north).0 - 1.0).abs() < 1e-12);
+    // Turning about north: its long axis lies east.
+    let (c, pa) = seen_tilt(north, dir, north);
+    assert!(c.abs() < 1e-12 && (pa - 90.0).abs() < 1e-9, "{c} {pa}");
+    // Turning about east (+y, where longitude grows from +x): it stands north.
+    let (_, pa) = seen_tilt([0.0, 1.0, 0.0], dir, north);
+    assert!(!(1e-9..=180.0 - 1e-9).contains(&pa), "{pa}");
+    // Its axis 30 degrees west of north: its long axis 60 degrees east of it.
+    let (s, c) = (0.5, 3.0_f64.sqrt() / 2.0);
+    for n in [[0.0, -s, c], [0.0, s, -c]] {
+        let (_, pa) = seen_tilt(n, dir, north);
+        assert!((pa - 60.0).abs() < 1e-9, "{pa}");
+    }
+}
+
+/// One companion, one axis: the sky from home and the galaxy's own picture
+/// tilt it alike.
+#[test]
+fn a_companion_leans_the_same_in_the_sky_and_in_the_galaxy_picture() {
+    let mut k = open("g3");
+    let r = send(
+        &mut k,
+        json!({"op":"sky_from_here","limit_mag":30,"bands":["V"],"stars":false}),
+    );
+    let sky = &r["sky"];
+    let o: Vec<f64> = sky["observer"]["xyz_pc"]
+        .as_array()
+        .expect("where it is seen from")
+        .iter()
+        .map(|x| f(x) / 1000.0)
+        .collect();
+    let scene = send(
+        &mut k,
+        json!({"op":"scene_node","address":"home","detail":1}),
+    );
+    let played = send(&mut k, json!({"op":"galaxy_motion","address":"home"}));
+    let all = scene["node"]["children"].as_array().unwrap();
+    let mut met = 0;
+    for g in sky["galaxies"].as_array().unwrap() {
+        let same = |c: &&Value| c["part"] == "satellite" && c["address"] == g["address"];
+        let Some(c) = all.iter().find(same) else {
+            continue;
+        };
+        let to: Vec<f64> = (0..3).map(|j| f(&c["at_kpc"][j]) - o[j]).collect();
+        let far = to.iter().map(|x| x * x).sum::<f64>().sqrt();
+        let cos: f64 = (0..3).map(|j| f(&c["spin"][j]) * to[j] / far).sum();
+        let seen = math::cos(f(&g["inclination_deg"]).to_radians());
+        assert!((cos.abs() - seen).abs() < 0.02, "{cos} {seen} {g}");
+        // Its long axis, laid out as the sky picture lays it (sky-dome.ts):
+        // it lies across the axis the disc turns about.
+        let ax = sse_sky::glow::sky_axes([o[0], o[1], o[2]]);
+        let n: Vec<f64> = ax
+            .iter()
+            .map(|a| (0..3).map(|j| a[j] * f(&c["spin"][j])).sum())
+            .collect();
+        let d: Vec<f64> = (0..3).map(|j| f(&g["dir"][j])).collect();
+        let flat = math::hypot(d[0], d[1]);
+        let north = [-d[2] * d[0] / flat, -d[2] * d[1] / flat, flat];
+        let east = [-d[1] / flat, d[0] / flat, 0.0];
+        let pa = f(&g["position_angle_deg"]).to_radians();
+        let long: f64 = (0..3)
+            .map(|j| n[j] * (north[j] * math::cos(pa) + east[j] * math::sin(pa)))
+            .sum();
+        assert!(long.abs() < 0.02, "{long} {g}");
+        let rows = played["motion"]["satellites"].as_array().unwrap();
+        if let Some(s) = rows.iter().find(|s| s["address"] == c["address"]) {
+            assert_eq!(s["spin"], c["spin"]);
+        }
+        met += 1;
+    }
+    assert!(met > 3, "{met} companions met");
+}
+
 /// GE3b: played time. A star placed from a strand's tables is where the scene
 /// has it, three billion years ago and today, with as many stars on the strand
 /// and as wide; and a satellite's path passes through its place in the scene.
