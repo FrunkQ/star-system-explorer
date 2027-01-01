@@ -4231,6 +4231,7 @@
       ...(screen ? { tube: { glass: screenGlass, rim: SHIP_SCREEN.rim, vector: oldScreens.vector } } : {}),
       ground: screen ? oldScreens.inks.ground : tok("--sse-ground"),
       ink: screen ? (display?.alert ? oldScreens.inks.alertPicture : oldScreens.inks.ink) : tok("--sse-ink"),
+      index_ink: tok("--sse-field-out"), // the one brown every theme has
       contour_m: contourFor(eyeL[2] - siteZ),
       ...(screen && siteRelief ? { relief: siteRelief } : {}),
       ...(skyHere ? { weather: { here: skyHere, time_s: flashTime, gravity_m_s2: world.gravity_m_s2 ?? plan?.gravity_m_s2 ?? 9.8, ...(inAir && shotOn.camera !== "ground" ? { eye_m_s: over ? over.turn(inAir.velocity) : inAir.velocity } : {}), ...(phase === "down" ? { ground_z: groundZ } : {}), ...(lightningHere ? { lightning: { ask: lightningHere, site_z: siteZ, lux_per_unit: luxUnit, colour: linear(thermalColour(CHANNEL_K)), calm, time_s: flashTime } } : {}) } } : {}),

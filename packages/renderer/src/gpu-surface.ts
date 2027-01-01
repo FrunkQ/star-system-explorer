@@ -163,6 +163,8 @@ export interface SurfaceFrame {
   /** Diagram looks: background, ink and contour interval (metres). */
   ground: string;
   ink: string;
+  /** Every fifth contour line's colour, as on a printed map (Alex, 1 Jan 2027: the lines black, every fifth brown). Left out: the ink. */
+  index_ink?: string;
   contour_m: number;
   /** The ship's screen (RG1): the lowest and highest ground round the site, m. Its filled ground is brighter the higher it stands and carries contour lines, so hills show from above. */
   relief?: [number, number];
@@ -910,6 +912,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
 
   // Diagram looks: the chart colours, shaded, with contour lines every uC metres.
   const uInk = uniform(new Vector3(0.13, 0.13, 0.13));
+  const uIndexInk = uniform(new Vector3(0.13, 0.13, 0.13));
   const uPaper = uniform(new Vector3(0.9, 0.9, 0.9));
   const uC = uniform(50);
   const uLow = uniform(0);
@@ -921,11 +924,11 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     // Contours at three intervals (the chosen one, five and twenty-five times it), each faded out where its lines
     // would crowd closer than a few pixels on screen: a slope seen edge-on far off keeps only the index lines, so
     // the ground reads as a diagram at every distance instead of a field of aliased lines.
-    const contour = (every: Node<"float">, ink: number) => {
+    const contour = (every: Node<"float">, ink: number, wide = 1.2) => {
       const u = z.div(every);
       const f = fract(u);
       const w = fwidth(u);
-      const line = float(1).sub(smoothstep(float(0), max(w, float(1e-6)).mul(1.2), min(f, float(1).sub(f))));
+      const line = float(1).sub(smoothstep(float(0), max(w, float(1e-6)).mul(wide), min(f, float(1).sub(f))));
       // Level ground (a sea at its datum, a flat plain on a contour's level) has no lines at all: without this the
       // contour sits exactly on the surface and every pixel flickers on and off it.
       const fade = smoothstep(float(1e-5), float(1e-4), w).mul(float(1).sub(smoothstep(float(0.12), float(0.3), w)));
@@ -941,8 +944,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     };
     const gx = positionWorld.x.add(uEyeXY.x).div(uC.mul(5));
     const gy = positionWorld.y.add(uEyeXY.y).div(uC.mul(5));
-    const lines = max(max(contour(uC, 0.45), max(contour(uC.mul(5), 0.7), contour(uC.mul(25), 0.85))), max(gridLine(gx), gridLine(gy)));
-    const c = mix(col.mul(shade), vec3(uInk), lines);
+    const lines = max(contour(uC, 0.5), max(gridLine(gx), gridLine(gy)));
+    const index = max(contour(uC.mul(5), 0.9, 1.7), contour(uC.mul(25), 0.95, 1.7));
+    const c = mix(mix(col.mul(shade), vec3(uInk), lines), vec3(uIndexInk), index);
     return vec4(c, 1);
   })();
   const wireNode = vec4(vec3(uInk), 1);
@@ -1622,6 +1626,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       bg.setStyle(wl ? wireGround(wl, f.ground) : f.ground, LinearSRGBColorSpace);
       ink.setStyle(f.ink, LinearSRGBColorSpace);
       uInk.value.set(ink.r, ink.g, ink.b);
+      ink.setStyle(f.index_ink ?? f.ink, LinearSRGBColorSpace);
+      uIndexInk.value.set(ink.r, ink.g, ink.b);
       uPaper.value.set(bg.r, bg.g, bg.b);
       if (wl) {
         const wc = new Color().setStyle(wireColour(wl, f.ink), LinearSRGBColorSpace);

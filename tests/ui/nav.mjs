@@ -199,6 +199,14 @@ export async function cameraBox(page, which, scope = page.locator("[data-camera-
  * "Names and lines", or "On" where the view draws no names or lines (UF1c).
  */
 export async function view(page, group, option, scope = page.locator(".viewbar [data-view-controls], [data-view-controls]").first()) {
+  // Chart is one button with two faces: "Chart" here is its flat one and "3D" its turned one, pressed until it says so.
+  if (group === "View style" && (option === "Chart" || option === "3D")) {
+    const at = (await page.locator("[data-frame-chips]").count()) ? page.locator("[data-frame-chips]").first() : scope;
+    const face = async () => ((await at.getAttribute("data-chart-face")) ?? "");
+    await view(page, group, /^Chart/, scope);
+    if (option === "3D" ? (await face()) === "flat" : (await face()) === "turned") await view(page, group, /^Chart/, scope);
+    return;
+  }
   let g = scope.getByRole("group", { name: group, exact: true });
   let box = null;
   if (group !== "Lens" && group !== "Relief") await unfold(page);
