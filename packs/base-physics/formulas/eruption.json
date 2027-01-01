@@ -23,6 +23,9 @@
      "letter": "T"
     }
    ],
+   "constants": {
+    "Z": "sheet/T0C"
+   },
    "references": [
     "Herzberg, C. et al. 2007, Geochem. Geophys. Geosyst. 8, Q02006: temperatures in ambient mantle and plumes, constraints from basalts, picrites, and komatiites: the melt a mantle of a given warmth makes, by its magnesia, and how hot that melt erupts. doi:10.1029/2006gc001390",
     "Davies, A. G. et al. 2001, J. Geophys. Res. 106, 33079: thermal signature, eruption style, and eruption evolution at Pele and Pillan on Io: at least 1600 K at Pele and 1870 K at Pillan. doi:10.1029/2000je001357"
@@ -150,11 +153,6 @@
      "value": 0.37,
      "grade": "measured",
      "source": "Herzberg et al. 2007, figure 5"
-    },
-    "Z": {
-     "value": 273.15,
-     "grade": "derived",
-     "source": "definition of the Celsius scale"
     },
     "w": {
      "value": 40.0,

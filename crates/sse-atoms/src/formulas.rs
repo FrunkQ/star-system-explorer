@@ -102,6 +102,8 @@ pub const FAMILIES: &[&str] = &[
     "drive",
     // How anything floats, in any liquid (FL1).
     "float",
+    // A small craft in any world's air, or with none (GV3).
+    "fly",
     // A volcanic vent at work, on any world hot enough inside (VE1).
     "eruption",
 ];

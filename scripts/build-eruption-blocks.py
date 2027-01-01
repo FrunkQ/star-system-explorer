@@ -103,7 +103,8 @@ atoms.append(atom(
     "Two fits to melts of mantle rock: the magnesia in the melt from how hot the mantle is, and the heat at which that melt starts to freeze at the surface. Lava that cools and drops crystals on its way up comes out cooler than this.",
     [dict(M=M, **lava_temperature(M)) for M in (1984.0, 1670.0, 2600.0)],
     models={k: {"value": v, "grade": "measured", "source": "Herzberg et al. 2007, figure 5"} for k, v in (("A", 1463.0), ("B", 12.74), ("C", 2924.0), ("D", 935.0), ("E", 33.0), ("F", 0.37))} |
-    {"Z": {"value": 273.15, "grade": "derived", "source": "definition of the Celsius scale"}, "w": {"value": 40.0, "grade": "assumed", "source": "magnesia in mantle rock, 38 to 45 parts in a hundred"}}))
+    {"w": {"value": 40.0, "grade": "assumed", "source": "magnesia in mantle rock, 38 to 45 parts in a hundred"}},
+    constants={"Z": "sheet/T0C"}))
 
 
 def lava_out(P, T, t, c=1200.0, L=4.0e5, a=0.01):

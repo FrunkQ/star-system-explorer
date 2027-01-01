@@ -84,3 +84,8 @@ crates/sse-nav/src/hop.rs::pull sse.galaxy.pull one name for two things: a world
 crates/sse-kernel/src/flights.rs::pull_of sse.galaxy.pull reads the pull (GM) of the world or moon a craft goes round; the block is a galaxy's pull on a star
 crates/sse-cosmos/src/feed.rs::stands_up sse.float.stands_up one name for two things: turns a galaxy's disc upright in its frame; the block is a floating hull's stiffness
 crates/sse-nav/src/base.rs::held_up sse.float.held_up picks the gas that fills a base floating in air; the block is a liquid's lift on what is under it
+crates/sse-field/src/glow.rs::glow sse.eruption.glow the lines of an aurora's light; the eruption block is how much lava lies bare and how warm its crust is
+crates/sse-physics/src/warmth.rs::glow_k sse.eruption.glow how warm a whole world glows, run through sse.light.effective_temperature; the eruption block is one vent's lava
+crates/sse-sky/src/glow.rs::glow sse.eruption.glow the map of a galaxy's unseen stars; nothing to do with lava
+crates/sse-surface/src/giant_field.rs::glow_k sse.eruption.glow a giant world's own warmth, through sse_physics::warmth
+crates/sse-surface/src/vents.rs::spell sse.eruption.spell runs the flow sse.base.eruption-spell, which holds the block

@@ -44,6 +44,10 @@ volcanoes and its air stops every plume. The Moon, Mercury, Europa and Callisto:
   ones the eye sees.
 - A ray test by |o|² − b² loses its figures a few hundred radii away; the cross product keeps them.
 
+## Goldens
+- `contract.jsonl` does not move. `time.json`: the manifest line only, for the process `vent.eruption`. `areas/`: eruptions is
+  new; landforms (a life line is a spell) and physics-creator (new blocks listed) change.
+
 ## Left
 - The Body card's globe and the ground view do not draw plumes yet.
 - A kept landform's plume does not change its deposit over the spell.

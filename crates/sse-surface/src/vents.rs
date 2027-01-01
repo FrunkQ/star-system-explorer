@@ -38,7 +38,7 @@ use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
 use sse_core::order::Order as _;
 use sse_core::Address;
-use sse_core::{math as m, sheet, sphere};
+use sse_core::{math as m, sphere};
 use sse_physics::starts::{self, VENT_WORKED};
 
 pub const VENTS_VERSION: &str = "surface-vents-v1";
@@ -328,6 +328,9 @@ fn erupt(
     draws: [f64; 3],
 ) -> Option<(&'static str, f64, f64, f64, Work)> {
     let n_a = sse_physics::constant_or_base("N_A")?;
+    let sheet = sse_physics::sheet_with("substances");
+    let so2 = sheet.row("substances", "so2")?;
+    let frost = |path: &[&str]| sse_physics::row_number(so2, path);
     let given = [
         ("power", power_w),
         ("mantle_temperature", i.mantle_k),
@@ -337,10 +340,10 @@ fn erupt(
         ("style_draw", draws[0]),
         ("frost_draw", draws[1]),
         ("throat_draw", draws[2]),
-        ("frost_melts", sheet::triple_point_k::SO2),
-        ("frost_critical", sheet::critical_point_k::SO2),
-        ("frost_heat", sheet::latent_vaporisation::SO2),
-        ("molar_mass", sheet::molar_mass::SO2),
+        ("frost_melts", frost(&["phases", "triple_point_k"])?),
+        ("frost_critical", frost(&["phases", "critical_point_k"])?),
+        ("frost_heat", frost(&["phases", "latent_vaporisation"])?),
+        ("molar_mass", sheet.molar_mass_kg_mol("so2")?),
         ("air_temperature", i.t_surface_k.max(1.0)),
         ("air_molecule", i.air_molar_kg.max(1e-3) / n_a),
         ("gravity", i.gravity_m_s2),
@@ -399,7 +402,7 @@ fn vent_at(s: &VentSettings, i: &VentInputs, b: u32, key: [u32; 3], hi: f64) -> 
     // Log-normal life (Box-Muller from two of the vent's draws).
     let (u1, u2) = (draw(b, key, 5).max(1e-12), draw(b, key, 6));
     let z = m::sqrt(-2.0 * m::ln(u1)) * m::cos(m::TAU * u2);
-    let life_yr = run(
+    let life = run(
         "sse.surface.vent_life",
         &[s.life_median_yr[k], s.life_sigma, z],
         0.0,
@@ -417,8 +420,8 @@ fn vent_at(s: &VentSettings, i: &VentInputs, b: u32, key: [u32; 3], hi: f64) -> 
         plume_height_m,
         ring_radius_m,
         patera_radius_m,
-        life_yr,
-        age_yr: draw(b, key, 7) * life_yr,
+        life_yr: life,
+        age_yr: draw(b, key, 7) * life,
         kept: false,
         work: Work {
             round: draw(b, key, 9),

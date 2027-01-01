@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| GV3-hand | How a small craft is flown (GV3), `packages/renderer/src/fly.ts` | A steady hand on the controls: it hangs still when the keys are let go, leans no more than 31 degrees, turns once in six seconds, stays 4 m over what it flies toward, goes no higher than 1500 m over the ground, comes down by itself on its last twentieth, and wind does not push it | It is feel, for keys and a thumb; only the path it leaves and what it spent are kept | The craft's own attitude control, and the wind of the place and day | Authored |
