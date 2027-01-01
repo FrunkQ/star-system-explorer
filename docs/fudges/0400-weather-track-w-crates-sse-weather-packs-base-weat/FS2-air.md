@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| FS2-air. `packages/sound/src/flight-laws.ts` | The air a craft tears, heard from outside: a share of its drag's power that grows as the cube of its speed, sized so 20 t at 55 m/s gives about 73 dB at 120 m. The air's taking of high notes is Earth air's, scaled by density. Beside a craft faster than sound its noise falls away by a typed 32 dB at three times that speed. Leaves and twigs by a law with five typed numbers | No measured landers to size it on; the kernel's air says how sound fades at a few pitches only | Absorption at every pitch from the kernel's gas; a body's own wake from its shape | logged |

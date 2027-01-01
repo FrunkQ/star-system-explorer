@@ -2636,9 +2636,10 @@ pub enum Request {
         at_s: Option<i64>,
     },
     /// K17 (editing design 10B, F4): orbital elements typed in another
-    /// convention, converted to the kernel's (the system's own plane, about
-    /// the host, with the orbit's own epoch). `measured_from` is `system`
-    /// (the default) or a plane `{pole_lon_rad, pole_lat_rad, zero_lon_rad?}`
+    /// convention, converted to the kernel's (the system's own plane, or for
+    /// a moon the plane its orbit keeps to, about the host, with the orbit's
+    /// own epoch). `measured_from` is `system` (the default), `host` (that
+    /// plane already) or a plane `{pole_lon_rad, pole_lat_rad, zero_lon_rad?}`
     /// in the system's frame (Earth's equator in an ecliptic frame: pole at
     /// longitude 90°, latitude 90° less the obliquity, zero 0). `centred_on`
     /// is `parent` (the default) or `shared`, the pair's shared centre,

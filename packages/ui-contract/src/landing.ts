@@ -373,6 +373,8 @@ export interface LandingShow {
    * the forecast and the year only when the game master shows them (place-weather.ts `placeWeatherForPlayers`).
    */
   weather?: import("./place-weather.ts").PlaceWeather | null;
+  /** How the air there carries sound (`weather { want: "sound" }`), so every screen hears the same. */
+  sound_air?: import("./sound-air.ts").SoundAir;
   /** How the GM's screen draws the ground (true, 3d or wireframe); a seat draws the same. */
   look?: "true" | "3d" | "wireframe";
   /** The plants the GM's world is set to (VG7), as one text: a seat reads what grows again when it changes. */

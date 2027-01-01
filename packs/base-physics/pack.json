@@ -3147,6 +3147,252 @@
       },
       {
         "format": "sse.flow/1",
+        "hook": "moon.plane",
+        "id": "sse.base.moon-plane",
+        "inputs": [
+          {
+            "kind": "plane.bulge",
+            "name": "bulge"
+          },
+          {
+            "kind": "body.radius",
+            "name": "planet_radius"
+          },
+          {
+            "kind": "plane.inner_moons",
+            "name": "inner_moons"
+          },
+          {
+            "kind": "orbit.host_mass",
+            "name": "planet_mass"
+          },
+          {
+            "kind": "plane.outer_mass",
+            "name": "outer_mass"
+          },
+          {
+            "kind": "plane.outer_orbit",
+            "name": "outer_orbit"
+          },
+          {
+            "kind": "plane.outer_eccentricity",
+            "name": "outer_eccentricity"
+          },
+          {
+            "kind": "orbit.semi_major_axis",
+            "name": "moon_orbit"
+          },
+          {
+            "kind": "plane.equator_tilt",
+            "name": "equator_tilt"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.plane.moon_tilt",
+            "id": "plane"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "plane.tilt",
+            "kind": "plane.tilt"
+          },
+          {
+            "from": "plane.laplace_radius",
+            "kind": "plane.laplace_radius"
+          }
+        ],
+        "starts": [
+          {
+            "at": "world.resolved",
+            "when": {
+              "if": "all",
+              "of": [
+                {
+                  "if": "any",
+                  "of": [
+                    {
+                      "above": 0,
+                      "field": "plane.bulge",
+                      "if": "range"
+                    },
+                    {
+                      "above": 0,
+                      "field": "plane.inner_moons",
+                      "if": "range"
+                    }
+                  ]
+                },
+                {
+                  "above": 0,
+                  "field": "body.radius",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "orbit.host_mass",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "plane.outer_mass",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "plane.outer_orbit",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "orbit.semi_major_axis",
+                  "if": "range"
+                }
+              ]
+            }
+          }
+        ],
+        "tests": [
+          {
+            "expect": {
+              "plane.tilt": {
+                "tol": 0.004,
+                "unit": "one",
+                "value": 0.0
+              }
+            },
+            "inputs": {
+              "bulge": {
+                "unit": "one",
+                "value": 0.00334343
+              },
+              "equator_tilt": {
+                "unit": "one",
+                "value": 1.7064
+              },
+              "inner_moons": {
+                "unit": "m2",
+                "value": 0.0
+              },
+              "moon_orbit": {
+                "unit": "km",
+                "value": 583500.0
+              },
+              "outer_eccentricity": {
+                "unit": "one",
+                "value": 0.047
+              },
+              "outer_mass": {
+                "unit": "m_sun",
+                "value": 1.0
+              },
+              "outer_orbit": {
+                "unit": "au",
+                "value": 19.19
+              },
+              "planet_mass": {
+                "unit": "kg",
+                "value": 8.6811e+25
+              },
+              "planet_radius": {
+                "unit": "km",
+                "value": 25559.0
+              }
+            },
+            "name": "Oberon keeps to Uranus's equator, though Uranus lies on its side"
+          },
+          {
+            "expect": {
+              "plane.tilt": {
+                "tol": 0.018,
+                "unit": "one",
+                "value": 0.2653
+              }
+            },
+            "inputs": {
+              "bulge": {
+                "unit": "one",
+                "value": 0.01629071
+              },
+              "equator_tilt": {
+                "unit": "one",
+                "value": 0.46653
+              },
+              "inner_moons": {
+                "unit": "m2",
+                "value": 353300000000000.0
+              },
+              "moon_orbit": {
+                "unit": "km",
+                "value": 3560700.0
+              },
+              "outer_eccentricity": {
+                "unit": "one",
+                "value": 0.0565
+              },
+              "outer_mass": {
+                "unit": "m_sun",
+                "value": 1.0
+              },
+              "outer_orbit": {
+                "unit": "au",
+                "value": 9.5826
+              },
+              "planet_mass": {
+                "unit": "kg",
+                "value": 5.6834e+26
+              },
+              "planet_radius": {
+                "unit": "km",
+                "value": 60268.0
+              }
+            },
+            "name": "Iapetus keeps a plane well off Saturn's equator (its plane fitted to JPL's ephemeris leans 15.2 degrees)"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.bulge",
+            "to": "plane.bulge"
+          },
+          {
+            "from": "in.planet_radius",
+            "to": "plane.planet_radius"
+          },
+          {
+            "from": "in.inner_moons",
+            "to": "plane.inner_moons"
+          },
+          {
+            "from": "in.planet_mass",
+            "to": "plane.planet_mass"
+          },
+          {
+            "from": "in.outer_mass",
+            "to": "plane.outer_mass"
+          },
+          {
+            "from": "in.outer_orbit",
+            "to": "plane.outer_orbit"
+          },
+          {
+            "from": "in.outer_eccentricity",
+            "to": "plane.outer_eccentricity"
+          },
+          {
+            "from": "in.moon_orbit",
+            "to": "plane.moon_orbit"
+          },
+          {
+            "from": "in.equator_tilt",
+            "to": "plane.equator_tilt"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
         "hook": "moon.tides",
         "id": "sse.base.moon-tides",
         "inputs": [
@@ -119966,6 +120212,263 @@
         ],
         "family": "fault",
         "format": "sse.formulas/1"
+      },
+      {
+        "about": "Physics blocks whose maths is a formula: which plane a moon's orbit keeps to, between its planet's equator and its planet's orbit (track MP). crates/sse-kernel/src/orbits.rs places every moon by them.",
+        "atoms": [
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "J": 0.01351333333333333,
+                  "f": 0.06487,
+                  "q": 0.0892,
+                  "tolerance": 1e-6
+                },
+                {
+                  "J": 0.0010818733333333333,
+                  "f": 0.00335281,
+                  "q": 0.00346,
+                  "tolerance": 1e-6
+                },
+                {
+                  "J": 0.0,
+                  "f": 0.0,
+                  "q": 0.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "A world that spins fast is fatter round its middle, and the extra rock or gas there tugs its moons toward the plane of its equator.",
+                "science": "First-order relation between the second zonal harmonic J2, the flattening and the spin parameter of a fluid body whose surface is level."
+              },
+              "formula": "J = max(0, (2 * f - q) / 3)",
+              "inputs": {
+                "f": {
+                  "kind": "shape.flattening",
+                  "name": "flattening: how much shorter the pole-to-pole radius is",
+                  "unit": "1"
+                },
+                "q": {
+                  "kind": "shape.spin_parameter",
+                  "name": "spin's pull outward at the equator over gravity's pull in",
+                  "unit": "1"
+                }
+              },
+              "name": "How much a spinning world's bulge bends its pull",
+              "outputs": {
+                "J": {
+                  "kind": "plane.bulge",
+                  "name": "the world's second zonal harmonic, J2",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9781139174817",
+                "text": "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics",
+                "where": "section 4.5"
+              }
+            },
+            "id": "sse.plane.bulge",
+            "inputs": [
+              {
+                "letter": "f",
+                "port": "flattening"
+              },
+              {
+                "letter": "q",
+                "port": "spin_parameter"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "J",
+                "port": "bulge"
+              }
+            ],
+            "references": [
+              "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press. doi:10.1017/CBO9781139174817"
+            ],
+            "shown": "J₂ = (2f − q)/3",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "I": 0.0,
+                  "J": 0.00334343,
+                  "L": 1174564984.1620495,
+                  "M": 8.6811e+25,
+                  "R": 25559000.0,
+                  "S": 2e+30,
+                  "a": 436300000.0,
+                  "d": 2870783138733.0,
+                  "e": 0.047,
+                  "t": -0.0004752841945311384,
+                  "tolerance": 1e-6,
+                  "x": 1.706408409674856
+                },
+                {
+                  "I": 353295544498416.0,
+                  "J": 0.01629071,
+                  "L": 2875148225.7748356,
+                  "M": 5.6834e+26,
+                  "R": 60268000.0,
+                  "S": 2e+30,
+                  "a": 3560700000.0,
+                  "d": 1433536555769.8198,
+                  "e": 0.0565,
+                  "t": 0.2799303654697506,
+                  "tolerance": 1e-6,
+                  "x": 0.4665265090580843
+                },
+                {
+                  "I": 0.0,
+                  "J": 0.00108263,
+                  "L": 53753985.058409385,
+                  "M": 6e+24,
+                  "R": 6400000.0,
+                  "S": 2e+30,
+                  "a": 385000000.0,
+                  "d": 150000000000.0,
+                  "e": 0.0167,
+                  "t": 0.4090664512897071,
+                  "tolerance": 1e-6,
+                  "x": 0.40910517666747087
+                }
+              ],
+              "explain": {
+                "curious": "Close in, a planet's bulging middle holds its moons over its equator: lie a planet on its side, like Uranus, and its moons go over and under it like the rim of a wheel. Far out the star has the stronger say, and a moon keeps to the plane of the planet's own path instead, as ours does.",
+                "science": "The classical Laplace surface: the plane on which the average torque of the planet's J2 and that of the distant star on a circular orbit cancel. A moon's inclination is measured from it, and its node goes round it. A moon further in counts as a ring of its mass, which adds half its mass share times its orbit squared to J2 R squared (Titan trebles what Iapetus feels of Saturn's bulge)."
+              },
+              "formula": "b = max(J, 0) * R * R + I / 2\nL = (b / (d * d) * (1 - e * e)^(3 / 2) * (M / S))^(1 / 5) * d\nw = 2 * (L / a)^5\nt = atan2(sin(2 * x), cos(2 * x) + w) / 2",
+              "inputs": {
+                "I": {
+                  "kind": "plane.inner_moons",
+                  "name": "moons further in: each one's share of the planet's mass times its orbit's size squared, added up",
+                  "unit": "m2"
+                },
+                "J": {
+                  "kind": "plane.bulge",
+                  "name": "the planet's second zonal harmonic, J2",
+                  "unit": "1"
+                },
+                "M": {
+                  "kind": "orbit.host_mass",
+                  "name": "the planet's mass",
+                  "unit": "kg"
+                },
+                "R": {
+                  "kind": "body.radius",
+                  "name": "the planet's radius",
+                  "unit": "m"
+                },
+                "S": {
+                  "kind": "plane.outer_mass",
+                  "name": "mass of what the planet itself goes round",
+                  "unit": "kg"
+                },
+                "a": {
+                  "kind": "orbit.semi_major_axis",
+                  "name": "size of the moon's orbit",
+                  "unit": "m"
+                },
+                "d": {
+                  "kind": "plane.outer_orbit",
+                  "name": "size of the planet's own orbit",
+                  "unit": "m"
+                },
+                "e": {
+                  "kind": "plane.outer_eccentricity",
+                  "name": "how stretched the planet's own orbit is",
+                  "unit": "1"
+                },
+                "x": {
+                  "kind": "plane.equator_tilt",
+                  "name": "tilt of the planet's equator to its own orbit",
+                  "unit": "1"
+                }
+              },
+              "name": "Which plane a moon's orbit keeps to",
+              "outputs": {
+                "L": {
+                  "kind": "plane.laplace_radius",
+                  "name": "distance where the planet's bulge with its inner moons and its star pull equally hard",
+                  "unit": "m"
+                },
+                "t": {
+                  "kind": "plane.tilt",
+                  "name": "tilt of the moon's plane from the planet's equator, toward the planet's orbit",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1088/0004-6256/137/3/3706",
+                "text": "Tremaine, S., Touma, J. and Namouni, F. 2009, AJ 137, 3706",
+                "where": "the Laplace surface for circular satellite orbits and the Laplace radius"
+              }
+            },
+            "id": "sse.plane.moon_tilt",
+            "inputs": [
+              {
+                "letter": "J",
+                "port": "bulge"
+              },
+              {
+                "letter": "R",
+                "port": "planet_radius"
+              },
+              {
+                "letter": "I",
+                "port": "inner_moons"
+              },
+              {
+                "letter": "M",
+                "port": "planet_mass"
+              },
+              {
+                "letter": "S",
+                "port": "outer_mass"
+              },
+              {
+                "letter": "d",
+                "port": "outer_orbit"
+              },
+              {
+                "letter": "e",
+                "port": "outer_eccentricity"
+              },
+              {
+                "letter": "a",
+                "port": "moon_orbit"
+              },
+              {
+                "letter": "x",
+                "port": "equator_tilt"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "t",
+                "port": "tilt"
+              },
+              {
+                "letter": "L",
+                "port": "laplace_radius"
+              }
+            ],
+            "references": [
+              "Tremaine, S., Touma, J. and Namouni, F. 2009, Astronomical Journal 137, 3706: Satellite dynamics on the Laplace surface. doi:10.1088/0004-6256/137/3/3706"
+            ],
+            "shown": "r_L⁵ = (J₂ R² + ½ Σ mᵢaᵢ²/M) d³ (1 − e²)^(3/2) M/S; tan 2t = sin 2x / (cos 2x + 2 r_L⁵/a⁵)",
+            "version": "1.0.0"
+          }
+        ],
+        "family": "sse.plane",
+        "format": "sse.formulas/1"
       }
     ],
     "quantity_kinds": [
@@ -141097,6 +141600,118 @@
           0
         ],
         "id": "place.latitude",
+        "range": null
+      },
+      {
+        "description": "a world's second zonal harmonic J2: how far its bulge bends its pull",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plane.bulge",
+        "range": null
+      },
+      {
+        "description": "tilt of the planet's equator to its own orbit",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plane.equator_tilt",
+        "range": null
+      },
+      {
+        "description": "moons further in: each one's share of the planet's mass times its orbit's size squared, added up",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plane.inner_moons",
+        "range": null
+      },
+      {
+        "description": "distance where a planet's bulge with its inner moons and its star pull equally hard",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plane.laplace_radius",
+        "range": null
+      },
+      {
+        "description": "how stretched the planet's own orbit is, 0 for a circle",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plane.outer_eccentricity",
+        "range": null
+      },
+      {
+        "description": "mass of what the planet itself goes round",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plane.outer_mass",
+        "range": null
+      },
+      {
+        "description": "size of the planet's own orbit",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plane.outer_orbit",
+        "range": null
+      },
+      {
+        "description": "tilt of a moon's plane from its planet's equator, toward the planet's orbit",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plane.tilt",
         "range": null
       },
       {

@@ -1,0 +1,62 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.moon-plane",
+  "version": "0.1.0",
+  "hook": "moon.plane",
+  "starts": [
+    {"at": "world.resolved", "when": {"if": "all", "of": [{"if": "any", "of": [{"if": "range", "field": "plane.bulge", "above": 0}, {"if": "range", "field": "plane.inner_moons", "above": 0}]}, {"if": "range", "field": "body.radius", "above": 0}, {"if": "range", "field": "orbit.host_mass", "above": 0}, {"if": "range", "field": "plane.outer_mass", "above": 0}, {"if": "range", "field": "plane.outer_orbit", "above": 0}, {"if": "range", "field": "orbit.semi_major_axis", "above": 0}]}}
+  ],
+  "inputs": [
+    { "name": "bulge", "kind": "plane.bulge" },
+    { "name": "planet_radius", "kind": "body.radius" },
+    { "name": "inner_moons", "kind": "plane.inner_moons" },
+    { "name": "planet_mass", "kind": "orbit.host_mass" },
+    { "name": "outer_mass", "kind": "plane.outer_mass" },
+    { "name": "outer_orbit", "kind": "plane.outer_orbit" },
+    { "name": "outer_eccentricity", "kind": "plane.outer_eccentricity" },
+    { "name": "moon_orbit", "kind": "orbit.semi_major_axis" },
+    { "name": "equator_tilt", "kind": "plane.equator_tilt" }
+  ],
+  "nodes": [
+    { "id": "plane", "atom": "sse.plane.moon_tilt" }
+  ],
+  "wires": [
+    { "from": "in.bulge", "to": "plane.bulge" },
+    { "from": "in.planet_radius", "to": "plane.planet_radius" },
+    { "from": "in.inner_moons", "to": "plane.inner_moons" },
+    { "from": "in.planet_mass", "to": "plane.planet_mass" },
+    { "from": "in.outer_mass", "to": "plane.outer_mass" },
+    { "from": "in.outer_orbit", "to": "plane.outer_orbit" },
+    { "from": "in.outer_eccentricity", "to": "plane.outer_eccentricity" },
+    { "from": "in.moon_orbit", "to": "plane.moon_orbit" },
+    { "from": "in.equator_tilt", "to": "plane.equator_tilt" }
+  ],
+  "publishes": [
+    { "kind": "plane.tilt", "from": "plane.tilt" },
+    { "kind": "plane.laplace_radius", "from": "plane.laplace_radius" }
+  ],
+  "tests": [
+    {
+      "name": "Oberon keeps to Uranus's equator, though Uranus lies on its side",
+      "inputs": {
+        "bulge": { "value": 0.00334343, "unit": "one" }, "planet_radius": { "value": 25559.0, "unit": "km" }, "inner_moons": { "value": 0.0, "unit": "m2" }, "planet_mass": { "value": 8.6811e25, "unit": "kg" },
+        "outer_mass": { "value": 1.0, "unit": "m_sun" }, "outer_orbit": { "value": 19.19, "unit": "au" }, "outer_eccentricity": { "value": 0.047, "unit": "one" },
+        "moon_orbit": { "value": 583500.0, "unit": "km" }, "equator_tilt": { "value": 1.7064, "unit": "one" }
+      },
+      "expect": {
+        "plane.tilt": { "value": 0.0, "unit": "one", "tol": 0.004 }
+      }
+    },
+    {
+      "name": "Iapetus keeps a plane well off Saturn's equator (its plane fitted to JPL's ephemeris leans 15.2 degrees)",
+      "inputs": {
+        "bulge": { "value": 0.01629071, "unit": "one" }, "planet_radius": { "value": 60268.0, "unit": "km" }, "inner_moons": { "value": 3.533e14, "unit": "m2" }, "planet_mass": { "value": 5.6834e26, "unit": "kg" },
+        "outer_mass": { "value": 1.0, "unit": "m_sun" }, "outer_orbit": { "value": 9.5826, "unit": "au" }, "outer_eccentricity": { "value": 0.0565, "unit": "one" },
+        "moon_orbit": { "value": 3560700.0, "unit": "km" }, "equator_tilt": { "value": 0.46653, "unit": "one" }
+      },
+      "expect": {
+        "plane.tilt": { "value": 0.2653, "unit": "one", "tol": 0.018 }
+      }
+    }
+  ]
+}

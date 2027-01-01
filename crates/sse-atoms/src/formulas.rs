@@ -106,6 +106,8 @@ pub const FAMILIES: &[&str] = &[
     "fly",
     // When an icy crust cracks into great cliffs, and what they are like (TX).
     "fault",
+    // Which plane a moon's orbit keeps to (MP1).
+    "plane",
 ];
 
 /// The base pack's formulas, by family, as the built-in base pack carries
