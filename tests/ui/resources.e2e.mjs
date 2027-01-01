@@ -39,6 +39,7 @@ try {
   await page.locator(`[data-resources="${jupiter}"] [data-resource="hydrogen"]`).waitFor({ timeout: 30000 });
   assert.match(await said(jupiter, "hydrogen"), /tonnes$/);
   assert.equal(await said(jupiter, "iron"), "out of reach");
+  assert.equal(await said(jupiter, "methane"), "not known");
 
   // Pressing one lights it on the map, with a key; lighting another takes its place; the same press turns it off.
   await page.locator(`[data-resources="${jupiter}"] [data-resource="hydrogen"]`).click();

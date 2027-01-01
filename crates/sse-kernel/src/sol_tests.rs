@@ -738,6 +738,7 @@ fn inventories_say_what_is_there_and_what_is_not_known() {
     assert_eq!(fe["kg"].as_f64(), Some(0.0), "{fe}");
     assert!(at("Earth", "fe")["out_of_reach"].is_null());
     assert_eq!(at("Jupiter", "ch4")["known"], false);
+    assert!(at("Jupiter", "ch4")["out_of_reach"].is_null());
     assert!(at("Titan", "ch4")["kg"].as_f64().unwrap() > 1.0e17);
     assert!(at("Mars", "co2")["kg"].as_f64().unwrap() > 1.0e16);
 }

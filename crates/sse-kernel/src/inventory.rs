@@ -392,7 +392,14 @@ fn amount(
     } = got;
     let known = !more_unknown || kg > 0.0;
     // What a giant's solids hold is there, under more gas than anything digs through.
-    if kg <= 0.0 && solids && c.bulk.buried && k.reach != Reach::Whole && k.matter.is_some() {
+    // A gas is not among them: it would be in its air.
+    let rides = |id: &str| id == "h2o" || rows.elements.iter().any(|e| e.id == id);
+    if kg <= 0.0
+        && solids
+        && c.bulk.buried
+        && k.reach != Reach::Whole
+        && k.matter.as_deref().is_some_and(rides)
+    {
         o.insert("out_of_reach".into(), true.into());
     }
     o.insert("known".into(), known.into());
