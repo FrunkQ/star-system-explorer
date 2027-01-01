@@ -163,9 +163,15 @@ try {
   assert.equal(sent.bookmark.route.ship, "voyager-2");
   await box.getByRole("button", { name: "Close" }).click();
 
+  // A card put down while its picture is still drawing: the picture lands on nothing, and says nothing (1 Jan 2027).
+  await page.locator("[data-postcard-close]").click();
+  await page.locator('[data-postcard-row="campaign"] [data-postcard-tile]').first().click();
+  await page.locator("[data-postcard-close]").click();
+  await page.waitForTimeout(6000);
+  assert.deepEqual(errors, [], "a card closed while it draws");
+
   // TL6: the pack's Missions set is on the wall, placed in this campaign's Sol: a card per flight worth riding, each
   // with its stamp. Voyager 2's card can be gone to here, and arrives along its whole route.
-  await page.locator("[data-postcard-close]").click();
   const missions = page.locator('[data-postcard-row="set:sse.sol-today.missions"] [data-postcard-tile]');
   await missions.first().waitFor({ timeout: 30000 });
   const shown = await missions.count();

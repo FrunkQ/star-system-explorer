@@ -33,3 +33,5 @@ already made, `scripts/trailer/speed-mark.py SPANS.json IN.mp4 OUT.mp4` lays the
 
 Found on the way: packing a postcard to send (`postcards/pack.ts`) asked the kernel a dozen things, each behind the
 page's own reads: 9 to 13 s in software drawing, past 30 s online. It now goes first (`urgently`): 0.8 to 2 s.
+Quicker sending also let a card be closed while its route or its picture was still being read: the late answer asked the
+closed card for its own facts and threw. Both answers are now dropped once the card is put down (`ride.e2e.mjs`).
