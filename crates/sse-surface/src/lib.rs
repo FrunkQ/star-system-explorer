@@ -26,6 +26,7 @@ pub mod creep;
 pub mod dam;
 pub mod detail;
 pub mod eruption;
+pub mod faults;
 pub mod flood;
 pub mod frames;
 pub mod fresh_ice;
@@ -667,6 +668,23 @@ pub struct TidalSpan {
     pub source: String,
 }
 
+impl TidalSpan {
+    /// Extra heat between two dates, s since the world formed.
+    pub fn between(from: f64, to: f64, w_m2: f64) -> TidalSpan {
+        TidalSpan {
+            from_gyr: from / GYR_S,
+            to_gyr: to / GYR_S,
+            w_m2,
+            source: String::new(),
+        }
+    }
+
+    /// When it began and ended, as it is written.
+    fn ends(&self) -> [f64; 2] {
+        [self.from_gyr, self.to_gyr]
+    }
+}
+
 fn solar_c_o() -> f64 {
     0.55
 }
@@ -726,6 +744,11 @@ pub struct SurfaceEnvelope {
     /// HF6.1: the moon's tide budget, as the kernel worked it out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tide_orbit: Option<TideOrbit>,
+    /// How far its ground typically stands from a ball in lumps left from how
+    /// it formed, metres ([`lumps_m`]): worked out again with the envelope,
+    /// so not written out.
+    #[serde(skip)]
+    pub lumps_m: f64,
 }
 
 // ---------------------------------------------------------------- physics
@@ -1116,15 +1139,25 @@ impl Ctx<'_> {
 
     /// Tidal heat flow at a date: today's, or a lone moon's on its rounding
     /// orbit then (HF6.2), plus any past span covering it.
-    fn tidal_at(&self, t_gyr: f64) -> f64 {
-        if let Some(v) = &self.tidal_steps {
-            return steps_at(v, t_gyr);
-        }
-        let own = match self.rounding {
-            Some((birth, tau)) => rounded_heat(birth, t_gyr, tau),
-            None => self.tidal,
+    fn tidal_at(&self, t: f64) -> f64 {
+        let own = match (&self.tidal_steps, self.rounding) {
+            (Some(v), _) => steps_at(v, t),
+            (None, Some((birth, tau))) => rounded_heat(birth, t, tau),
+            (None, None) => self.tidal,
         };
-        own + self.past_tides(t_gyr)
+        own + self.past_tides(t)
+    }
+
+    /// The tide's heat step by step as the history worked it out, without the
+    /// past spans: those are read at their own dates, not between steps (TX2a).
+    fn own_steps(&self, c: &core::CoreHistory) -> Vec<(f64, f64)> {
+        let past = !self.b.tidal_history.is_empty();
+        let own = |x: &core::CoreStep| match self.b.tidal_w_m2 {
+            _ if !past => x.heat_tidal,
+            Some(measured) => measured,
+            None => x.tidal_own,
+        };
+        c.steps.iter().map(|x| (x.t_gyr, own(x))).collect()
     }
 
     /// The tidal heat given at a date (HF4c.1): a measured heat where one is
@@ -1134,11 +1167,24 @@ impl Ctx<'_> {
         self.b.tidal_w_m2.unwrap_or(0.0) + self.past_tides(t_gyr)
     }
 
+    /// The heat flow as a date is reached: a past tide that ends then still
+    /// counts (TX), so a span of history that ends with it carries its heat.
+    fn heat_until(&self, t: f64) -> f64 {
+        let sum = |on: &dyn Fn([f64; 2]) -> bool| -> f64 {
+            let spans = self.b.tidal_history.iter();
+            spans.filter(|x| on(x.ends())).map(|x| x.w_m2).sum()
+        };
+        let ending = sum(&|[from, to]| to == t && from < t);
+        // One that starts then belongs to the next span.
+        let starting = sum(&|[from, to]| from == t && to > t);
+        self.radiogenic(t) + self.tidal_at(t) + (ending - starting)
+    }
+
     /// What the past spans covering a date add.
-    fn past_tides(&self, t_gyr: f64) -> f64 {
+    fn past_tides(&self, t: f64) -> f64 {
         let spans = self.b.tidal_history.iter();
         spans
-            .filter(|x| t_gyr >= x.from_gyr && t_gyr < x.to_gyr)
+            .filter(|x| t >= x.ends()[0] && t < x.ends()[1])
             .map(|x| x.w_m2)
             .sum()
     }
@@ -1193,6 +1239,30 @@ pub fn round_ratio(b: &Body) -> f64 {
         SIGMA_ROCK_PA,
     ];
     laws::run("sse.surface.roundness", &x)
+}
+
+/// How far a world's ground typically stands from a ball in lumps left from
+/// how it formed, metres: what its rock and ice hold up over geological time
+/// against its own weight, by the small bodies' law and strengths
+/// (`sse.surface.lumps_held`). It fades as a world grows, with no step where
+/// it is big enough to be called round.
+pub fn lumps_m(b: &Body) -> f64 {
+    let r = b.radius_earth * R_EARTH_M;
+    let mass = b.mass_earth * M_EARTH_KG;
+    if b.deep_envelope || r <= 0.0 || mass <= 0.0 {
+        return 0.0;
+    }
+    let (rock, ice) = core::Bearing::over_ages();
+    let x = [
+        r,
+        mass,
+        crate::ice_ground::water_share(b).clamp(0.0, 1.0),
+        ice.density,
+        rock.density,
+        ice.strength,
+        rock.strength,
+    ];
+    laws::run("sse.surface.lumps_held", &x)
 }
 
 /// Ice's melting point at low pressure, K.
@@ -1290,6 +1360,46 @@ pub fn t_surface_at(s: &SurfaceSettings, b: &Body, t_gyr: f64) -> f64 {
     ctx_of(s.envelope_settings(), b).t_surface(t_gyr)
 }
 
+/// The dates a world's crust is followed through (`faults.rs`), Gyr since it
+/// formed up to `old_s`, with the heat coming up and the ground's warmth at
+/// each: even steps, and finer ones after each past tide starts and ends,
+/// when an ocean melts or freezes in tens of millions of years.
+pub(crate) fn heat_dates(
+    s: &SurfaceSettings,
+    b: &Body,
+    env: &SurfaceEnvelope,
+    old_s: f64,
+) -> Vec<faults::HeatDate> {
+    const EVEN: f64 = 0.025;
+    const AFTER: [f64; 11] = [
+        0.0, 0.001, 0.003, 0.006, 0.01, 0.015, 0.022, 0.03, 0.045, 0.06, 0.08,
+    ];
+    let mut cx = ctx_of(s.envelope_settings(), b);
+    // The world's own tide as its history worked it out (HF4c.1).
+    if let Some(c) = &env.core {
+        cx.tidal_steps = Some(cx.own_steps(c));
+    }
+    let to = (old_s / GYR_S).min(b.now().max(0.0));
+    let from = (b.magma_end_myr / 1000.0).max(0.0);
+    let mut at: Vec<f64> = (0..=(to / EVEN) as u32).map(|k| k as f64 * EVEN).collect();
+    for x in &b.tidal_history {
+        for edge in x.ends() {
+            at.extend(AFTER.iter().map(|d| edge + d));
+        }
+    }
+    at.push(to);
+    at.retain(|t| *t >= from && *t <= to);
+    at.sort_by(f64::total_cmp);
+    at.dedup();
+    at.into_iter()
+        .map(|t| faults::HeatDate {
+            age_s: t * GYR_S,
+            heat_w_m2: cx.radiogenic(t) + cx.tidal_at(t),
+            t_surface_k: cx.t_surface(t),
+        })
+        .collect()
+}
+
 fn ctx_of<'a>(s: EnvelopeSettings<'a>, b: &'a Body) -> Ctx<'a> {
     let fits = match &b.climate {
         Climate::Star { z, .. } => Some(Fits::new(*z)),
@@ -1360,6 +1470,17 @@ fn classify(
         }
         k += 1;
     }
+    // A past tide can come and go between two steps: look when it starts and
+    // ends (TX).
+    let edges: Vec<f64> = b
+        .tidal_history
+        .iter()
+        .flat_map(TidalSpan::ends)
+        .filter(|t| *t > me && *t < age)
+        .collect();
+    dates.extend(&edges);
+    dates.sort_by(f64::total_cmp);
+    dates.dedup();
     if age > 0.0 {
         dates.push(age);
     }
@@ -1373,7 +1494,7 @@ fn classify(
         if r != cur {
             // Bisect for the crossing between prev and t.
             let (mut lo, mut hi) = (prev, t);
-            if t != me {
+            if t != me && !edges.contains(&t) {
                 for _ in 0..s.bisect_steps {
                     let mid = 0.5 * (lo + hi);
                     if cx.rule_at(mid) == cur {
@@ -1383,7 +1504,7 @@ fn classify(
                     }
                 }
             }
-            let at = if t == me { me } else { hi };
+            let at = if t == me { me } else { hi.min(t) };
             let new = cx.rule_at(at);
             timeline.push(span(cx, &s.rules[cur].regime, start, at));
             events.push(RegimeEvent {
@@ -1395,6 +1516,11 @@ fn classify(
             });
             cur = new;
             start = at;
+        } else if edges.contains(&t) && t > start {
+            // The heat jumps here, so the span is told in two parts: each
+            // holds its own heat from end to end.
+            timeline.push(span(cx, &s.rules[cur].regime, start, t));
+            start = t;
         }
         prev = t;
     }
@@ -1440,6 +1566,7 @@ fn before_history<'a>(s: EnvelopeSettings<'a>, b: &'a Body) -> (SurfaceEnvelope,
         events,
         core: None,
         tide_orbit: b.tide_orbit.clone(),
+        lumps_m: lumps_m(b),
     };
     (env, cx)
 }
@@ -1510,7 +1637,7 @@ pub fn envelope_fresh(s: EnvelopeSettings<'_>, b: &Body) -> SurfaceEnvelope {
     // the classifier's shared copy): what the timeline's heat flow, plumes
     // and shells read. The history itself kept the first pass's lids.
     if let Some(c) = env.core.as_ref() {
-        cx.tidal_steps = Some(c.steps.iter().map(|x| (x.t_gyr, x.heat_tidal)).collect());
+        cx.tidal_steps = Some(cx.own_steps(c));
         cx.shell_steps = Some(c.steps.iter().map(|x| (x.t_gyr, x.shell_heat)).collect());
         let (timeline, events, regime) = classify(s, b, &cx);
         let def = &s.regimes[&regime];
@@ -1568,12 +1695,11 @@ fn mean_motion(b: &Body, o: &Orbit) -> f64 {
 }
 
 fn span(cx: &Ctx, regime: &str, from: f64, to: f64) -> RegimeSpan {
-    let q = |t| cx.radiogenic(t) + cx.tidal_at(t);
     RegimeSpan {
         regime: regime.to_string(),
         from_gyr: from,
         to_gyr: to,
-        heat_flow_w_m2: [q(from), q(to)],
+        heat_flow_w_m2: [cx.radiogenic(from) + cx.tidal_at(from), cx.heat_until(to)],
     }
 }
 
@@ -1651,6 +1777,8 @@ mod crater_ground_tests;
 #[cfg(test)]
 mod detail_tests;
 #[cfg(test)]
+mod faults_tests;
+#[cfg(test)]
 mod frames_tests;
 #[cfg(test)]
 mod ground_tests;
@@ -1658,6 +1786,8 @@ mod ground_tests;
 mod impacts_tests;
 #[cfg(test)]
 mod land_tests;
+#[cfg(test)]
+mod lumps_tests;
 #[cfg(test)]
 mod measured_tests;
 #[cfg(test)]

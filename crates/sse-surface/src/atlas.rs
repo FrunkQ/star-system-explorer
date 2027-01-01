@@ -1747,6 +1747,7 @@ impl Atlas {
                 lon_deg: lo,
                 size_km: 2.0 * p.radius_km,
                 width_km: (2.0 * p.radius_km).max(min_w),
+                bend_km: None,
                 height_m: delta,
                 formed_myr: p.at_myr,
                 cover: None,
@@ -1939,6 +1940,12 @@ impl Atlas {
             if k == 0.0 || pools::liquid_of(l).is_some() {
                 continue;
             }
+            if l.bend_km.is_some() && l.width_km < min_p {
+                // A fault cliff stands at every level whose samples carry its
+                // bent ground, its face as sharp as they can hold.
+                added = added.max(0.6 * l.height_m.abs());
+                continue;
+            }
             if l.width_km >= min_c && l.width_km < min_p {
                 added = added.max(1.2 * l.height_m.abs());
             }
@@ -1952,14 +1959,14 @@ impl Atlas {
         let mut cr_carried: f64 = 0.0;
         if let Some(ly) = &self.layers {
             let s = &ly.impact_settings;
-            let g = ly.gravity;
+            let ground = crate::laws::CraterGround::new(ly.gravity, ly.ice_km);
             for (d, relief) in &ly.crater_relief {
                 if *d >= min_c && *d < min_p {
                     cr_added = cr_added.max(*relief);
                 }
                 if *d >= min_p {
                     cr_carried =
-                        cr_carried.max(crate::impacts::crater_curvature_err(s, g, *d, sp_p));
+                        cr_carried.max(crate::impacts::crater_curvature_err(s, &ground, *d, sp_p));
                 }
             }
         }
@@ -2023,16 +2030,17 @@ impl Atlas {
             self.min_feature_km(child_level),
         );
         let s = ip.field.settings();
-        let g = ip.field.gravity();
+        let ground = ip.field.ground();
         let relief = |d: f64| {
-            let (_, a, b, c) = crate::impacts::crater_shape(s, g, d);
+            let (_, a, b, c) = crate::impacts::crater_shape(s, ground, d);
             a + b + c
         };
         // Craters entering at the child level (at most min_p across), fresh.
         let added = if min_c < min_p { relief(min_p) } else { 0.0 };
         // Curvature of craters both carry, worst at the smallest of each shape.
-        let gs = s.g_ref_m_s2 / g.max(1e-6);
-        let carried = [
+        let gs = s.g_ref_m_s2 / ground.gravity.max(1e-6);
+        let curved = |d: f64| crate::impacts::crater_curvature_err(s, ground, d, sp_p);
+        let mut carried = [
             min_p,
             s.simple_complex_km * gs,
             s.peak_ring_km * gs,
@@ -2040,8 +2048,19 @@ impl Atlas {
         ]
         .iter()
         .filter(|d| **d >= min_p)
-        .map(|d| crate::impacts::crater_curvature_err(s, g, *d, sp_p))
+        .map(|d| curved(*d))
         .fold(0.0, f64::max);
+        if ground.ice_km > 0.0 {
+            // In ice the form changes sooner, and where depends on how much
+            // of the hole is ice: look all the way up, each size standing for
+            // those a step below it (the error falls no faster than 1/D²).
+            const STEP: f64 = 1.1;
+            let mut d = min_p;
+            while d < 2.2 * self.radius_m / 1000.0 {
+                d *= STEP;
+                carried = carried.max(curved(d) * STEP * STEP);
+            }
+        }
         let mut sh_added: f64 = 0.0;
         let mut sh_carried: f64 = 0.0;
         for sh in &ip.features.shields {
@@ -2621,16 +2640,24 @@ impl Atlas {
             1.5 * self.spacing_m(key.level) * self.settings.tile_samples as f64 / self.radius_m;
         let min = self.min_feature_km(level);
         for l in self.all_landforms() {
-            let reach = (0.5 * l.size_km + 2.0 * l.width_km) / rk;
+            let aside = match l.bend_km {
+                Some(b) => crate::faults::reach_m(b, rk),
+                None => 2.0 * l.width_km,
+            };
+            let reach = (0.5 * l.size_km + aside) / rk;
             if angle(l.dir, centre) > half + reach {
                 continue;
             }
-            let relief = l.width_km >= min
+            let relief = l.bend_km.unwrap_or(l.width_km) >= min
                 && pools::liquid_of(l).is_none()
                 && self.fills_at(l.width_km.max(l.size_km), l.dir)
                 && crate::regimes::landform_curvature(&l.kind) > 0.0;
             if relief {
-                out.relief.push(l.clone());
+                let mut l = l.clone();
+                if l.bend_km.is_some() {
+                    l.width_km = l.width_km.max(min);
+                }
+                out.relief.push(l);
             }
             if l.cover.is_some() || l.material.is_some() {
                 out.regions.push(l.clone());

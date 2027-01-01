@@ -297,6 +297,7 @@ fn chain(
     let air = Air::of(s, &e, body, opts.gases.as_ref());
     let aerostat = aerostat_band(&s.cover, &e, &air, opts.wind_m_s);
     let regime_in = |f, c| RegimeInputs {
+        body: Some(body),
         rotation_hours: rotation,
         mass_earth: body.mass_earth,
         impacts: f,
@@ -374,6 +375,7 @@ fn chain(
         history: &hist,
         water: &water,
         pressure_bar: body.pressure_bar,
+        ice_km: crate::ice_ground::ice_depth_km(body, &e),
         plates: Some(h),
         ground: Some(crate::impacts::FloodGround(&flood)),
     };
@@ -431,6 +433,7 @@ fn chain(
     let inp = CoverInputs {
         air,
         water: oceans || body.water_fraction > 0.0,
+        ice_km: crate::ice_ground::ice_depth_km(body, &e),
         climate: &climate,
         life: opts.life,
         plates: Some(h),

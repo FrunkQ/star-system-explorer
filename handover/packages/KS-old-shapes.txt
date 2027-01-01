@@ -128,12 +128,12 @@ years crates/sse-surface/src/ice_ground.rs 1
 years crates/sse-surface/src/impacts.rs 67
 years crates/sse-surface/src/kept.rs 19
 years crates/sse-surface/src/landforms.rs 9
-years crates/sse-surface/src/lib.rs 81
+years crates/sse-surface/src/lib.rs 77
 years crates/sse-surface/src/measured.rs 1
 years crates/sse-surface/src/named.rs 31
 years crates/sse-surface/src/plates.rs 104
 years crates/sse-surface/src/rays.rs 3
-years crates/sse-surface/src/regimes.rs 21
+years crates/sse-surface/src/regimes.rs 19
 years crates/sse-surface/src/rivers.rs 7
 years crates/sse-surface/src/scenario.rs 27
 years crates/sse-surface/src/stains.rs 4

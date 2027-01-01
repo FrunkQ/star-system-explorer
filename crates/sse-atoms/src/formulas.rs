@@ -110,6 +110,8 @@ pub const FAMILIES: &[&str] = &[
     "comet",
     // A volcanic vent at work, on any world hot enough inside (VE1).
     "eruption",
+    // When an icy crust cracks into great cliffs, and what they are like (TX).
+    "fault",
     // Which plane a moon's orbit keeps to (MP1).
     "plane",
 ];

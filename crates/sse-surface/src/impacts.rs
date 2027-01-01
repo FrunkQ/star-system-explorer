@@ -23,7 +23,7 @@
 //! Each stage's rule is a named slot (`mechanisms`), so a pack can swap an
 //! alien mechanism in once an atom exists for it; unknown names are refused.
 
-use crate::laws::{ask_all, held, run, CraterLaws};
+use crate::laws::{ask_all, held, run, CraterGround, CraterLaws};
 use crate::plates::PlateHistory;
 use crate::profiles;
 use crate::sketch::dot;
@@ -500,6 +500,8 @@ pub struct CraterField {
     s: ImpactSettings,
     d: Draws,
     radius_km: f64,
+    /// What its craters are made in.
+    ground: CraterGround,
     g: f64,
     gscale: f64,
     flux: f64,
@@ -546,10 +548,21 @@ fn one_vent() -> u32 {
     1
 }
 
-/// Fresh crater geometry (Pike 1977 forms, transitions scaled as 1/g):
+/// Fresh crater geometry (rock as Pike 1977's Moon, ice as Ganymede; each
+/// change of form at a width going as strength over weight):
 /// (shape, depth m, rim m, peak m).
-pub fn crater_shape(s: &ImpactSettings, g: f64, d_km: f64) -> (&'static str, f64, f64, f64) {
-    crate::laws::fresh_shape(&crate::laws::held("sse.crater.fresh_shape"), s, g, d_km)
+pub fn crater_shape(
+    s: &ImpactSettings,
+    ground: &CraterGround,
+    d_km: f64,
+) -> (&'static str, f64, f64, f64) {
+    crate::laws::fresh_shape(
+        &held("sse.crater.fresh_shape"),
+        &held("sse.crater.ice_gives_way"),
+        s,
+        ground,
+        d_km,
+    )
 }
 
 /// Height of a crater at a unit direction, metres (smooth: C1 with bounded
@@ -588,8 +601,13 @@ pub fn crater_height_within(c: &Crater, v: [f64; 3], radius_km: f64, reach_cos: 
 /// Worst error of a 2 × 2 child average against a parent sample for a crater
 /// of this size, metres, at parent spacing `sp_m` (f'' s² / 16, with |f''| up
 /// to 8 (depth + rim) + 50 peak (central) or 200 peak (ring) over R²).
-pub fn crater_curvature_err(s: &ImpactSettings, g: f64, d_km: f64, sp_m: f64) -> f64 {
-    let (shape, depth, rim, peak) = crater_shape(s, g, d_km);
+pub fn crater_curvature_err(
+    s: &ImpactSettings,
+    ground: &CraterGround,
+    d_km: f64,
+    sp_m: f64,
+) -> f64 {
+    let (shape, depth, rim, peak) = crater_shape(s, ground, d_km);
     let k = 8.0 * (depth + rim)
         + match shape {
             "central-peak" => 50.0 * peak,
@@ -712,6 +730,11 @@ impl CraterField {
             self.laws
                 .creep_done([self.creep.dry_m2_s, steady, since, now, age_s])
         }
+    }
+
+    /// How far loose ground here has crept since `t` (Myr), m².
+    pub(crate) fn crept_since(&self, t: f64) -> f64 {
+        self.crept_m2(self.wet_share())(t)
     }
 
     /// Where a crater's date falls among craters `d_km` across: of those that ground open since the world formed keeps,
@@ -945,7 +968,7 @@ impl CraterField {
         let dm = d_km * 1000.0;
         let (fresh, f) = self.laws.fading(&self.s, k, dm);
         let ghost = fresh < self.s.ghost_fraction;
-        let (shape, mut depth, rim, mut peak) = self.laws.fresh_shape(&self.s, self.g, d_km);
+        let (shape, mut depth, rim, mut peak) = self.laws.fresh_shape(&self.s, &self.ground, d_km);
         if flooded.is_some() {
             // Lava fills the floor.
             depth = run("sse.crater.lava_floor", &[depth, rim]);
@@ -1126,7 +1149,7 @@ impl CraterField {
     pub fn cut_through_kept(&self, depth_m: f64, t0_myr: f64, t1_myr: f64) -> f64 {
         let t1 = t1_myr.max(t0_myr);
         // The smallest crater deep enough: a bowl's depth grows as D.
-        let (_, d1, _, _) = self.laws.fresh_shape(&self.s, self.g, 1.0);
+        let (_, d1, _, _) = self.laws.fresh_shape(&self.s, &self.ground, 1.0);
         let d_min = (depth_m / d1.max(1e-9)).max(1e-4);
         let bins = 96u32;
         let span = 4.0; // decades of size above d_min
@@ -1136,7 +1159,7 @@ impl CraterField {
             let hi = d_min * m::pow(10.0, span * (i + 1) as f64 / bins as f64);
             let n = self.n_prod(lo, t0_myr, t1) - self.n_prod(hi, t0_myr, t1);
             let d = m::sqrt(lo * hi);
-            let (_, depth, _, _) = self.laws.fresh_shape(&self.s, self.g, d);
+            let (_, depth, _, _) = self.laws.fresh_shape(&self.s, &self.ground, d);
             cut += self.laws.roof_cut(n.max(0.0), d, depth, depth_m);
         }
         self.laws.none_happen(cut)
@@ -1170,8 +1193,9 @@ impl CraterField {
     pub fn radius_km(&self) -> f64 {
         self.radius_km
     }
-    pub fn gravity(&self) -> f64 {
-        self.g
+    /// What its craters are made in.
+    pub fn ground(&self) -> &CraterGround {
+        &self.ground
     }
     pub fn settings(&self) -> &ImpactSettings {
         &self.s
@@ -1204,6 +1228,8 @@ pub struct ImpactInputs<'a> {
     pub history: &'a ImpactHistory,
     pub water: &'a WaterHistory,
     pub pressure_bar: f64,
+    /// How deep the ground is ice, km (`ice_ground::ice_depth_km`).
+    pub ice_km: f64,
     /// Plate crust ages on plate worlds.
     pub plates: Option<&'a PlateHistory>,
     /// PQ7: the ground lava floods over (None: level ground, so every flood
@@ -1308,6 +1334,7 @@ pub fn impacts(
         s: is.clone(),
         d,
         radius_km,
+        ground: CraterGround::new(g, inputs.ice_km),
         g,
         gscale,
         flux: inputs.history.flux_scale * focus,

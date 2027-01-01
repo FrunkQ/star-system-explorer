@@ -4424,6 +4424,280 @@
       },
       {
         "format": "sse.flow/1",
+        "hook": "surface.fault_cliffs",
+        "id": "sse.base.fault-cliffs",
+        "inputs": [
+          {
+            "kind": "fault.strain",
+            "name": "pulled_apart"
+          },
+          {
+            "kind": "layer.thickness",
+            "name": "shell"
+          },
+          {
+            "kind": "layer.conductive_heat_flow",
+            "name": "heat_out"
+          },
+          {
+            "kind": "climate.surface_temperature",
+            "name": "surface_temperature"
+          },
+          {
+            "kind": "body.surface_gravity",
+            "name": "gravity"
+          },
+          {
+            "kind": "body.radius",
+            "name": "radius"
+          },
+          {
+            "kind": "material.ice_density",
+            "name": "ice_density"
+          },
+          {
+            "kind": "material.liquid_density",
+            "name": "sea_density"
+          },
+          {
+            "kind": "material.rigidity",
+            "name": "rigidity"
+          },
+          {
+            "kind": "material.poisson_ratio",
+            "name": "poisson_ratio"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.fault.stiff_depth",
+            "id": "cold"
+          },
+          {
+            "atom": "sse.fault.tallest_drop",
+            "id": "drop"
+          },
+          {
+            "atom": "sse.fault.cliff_face",
+            "id": "face"
+          },
+          {
+            "atom": "sse.fault.how_many",
+            "id": "many"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "drop.drop",
+            "kind": "fault.drop"
+          },
+          {
+            "from": "drop.bend_length",
+            "kind": "fault.bend_length"
+          },
+          {
+            "from": "face.face_width",
+            "kind": "fault.face_width"
+          },
+          {
+            "from": "face.stands_to",
+            "kind": "fault.standing_height"
+          },
+          {
+            "from": "many.length",
+            "kind": "fault.length"
+          },
+          {
+            "from": "many.count",
+            "kind": "fault.count"
+          }
+        ],
+        "starts": [
+          {
+            "at": "world.resolved",
+            "when": {
+              "above": 0,
+              "field": "fault.strain",
+              "if": "range"
+            }
+          }
+        ],
+        "tests": [
+          {
+            "expect": {
+              "fault.drop": {
+                "tol": 3.0,
+                "unit": "km",
+                "value": 8.0
+              }
+            },
+            "inputs": {
+              "gravity": {
+                "unit": "m_s2",
+                "value": 0.0793
+              },
+              "heat_out": {
+                "unit": "w_m2",
+                "value": 0.045
+              },
+              "ice_density": {
+                "unit": "kg_m3",
+                "value": 917
+              },
+              "poisson_ratio": {
+                "unit": "one",
+                "value": 0.33
+              },
+              "pulled_apart": {
+                "unit": "one",
+                "value": 0.015
+              },
+              "radius": {
+                "unit": "km",
+                "value": 235.7
+              },
+              "rigidity": {
+                "unit": "pa",
+                "value": 3500000000.0
+              },
+              "sea_density": {
+                "unit": "kg_m3",
+                "value": 1000
+              },
+              "shell": {
+                "unit": "km",
+                "value": 20
+              },
+              "surface_temperature": {
+                "unit": "k",
+                "value": 60
+              }
+            },
+            "name": "Miranda while a deep ocean froze: Verona Rupes stands about 10 km in places (Beddingfield and Cartwright 2022, doi:10.3847/PSJ/ac9a4e), other faults of its rift system up to 8 km"
+          },
+          {
+            "expect": {
+              "fault.drop": {
+                "tol": 2.0,
+                "unit": "km",
+                "value": 4.5
+              }
+            },
+            "inputs": {
+              "gravity": {
+                "unit": "m_s2",
+                "value": 0.365
+              },
+              "heat_out": {
+                "unit": "w_m2",
+                "value": 0.0046
+              },
+              "ice_density": {
+                "unit": "kg_m3",
+                "value": 917
+              },
+              "poisson_ratio": {
+                "unit": "one",
+                "value": 0.33
+              },
+              "pulled_apart": {
+                "unit": "one",
+                "value": 0.007
+              },
+              "radius": {
+                "unit": "km",
+                "value": 788.9
+              },
+              "rigidity": {
+                "unit": "pa",
+                "value": 3500000000.0
+              },
+              "sea_density": {
+                "unit": "kg_m3",
+                "value": 1000
+              },
+              "shell": {
+                "unit": "km",
+                "value": 200
+              },
+              "surface_temperature": {
+                "unit": "k",
+                "value": 60
+              }
+            },
+            "name": "Titania as its first ocean froze: Messina Chasmata is up to 6 km deep (Beddingfield et al. 2023, doi:10.3847/PSJ/ad0367)"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.heat_out",
+            "to": "cold.heat_out"
+          },
+          {
+            "from": "in.surface_temperature",
+            "to": "cold.surface_temperature"
+          },
+          {
+            "from": "in.shell",
+            "to": "cold.shell"
+          },
+          {
+            "from": "cold.stiff_depth",
+            "to": "drop.stiff_depth"
+          },
+          {
+            "from": "in.gravity",
+            "to": "drop.gravity"
+          },
+          {
+            "from": "in.sea_density",
+            "to": "drop.sea_density"
+          },
+          {
+            "from": "in.rigidity",
+            "to": "drop.rigidity"
+          },
+          {
+            "from": "in.poisson_ratio",
+            "to": "drop.poisson_ratio"
+          },
+          {
+            "from": "drop.drop",
+            "to": "face.drop"
+          },
+          {
+            "from": "in.gravity",
+            "to": "face.gravity"
+          },
+          {
+            "from": "in.ice_density",
+            "to": "face.ice_density"
+          },
+          {
+            "from": "drop.grip",
+            "to": "face.grip"
+          },
+          {
+            "from": "face.opening",
+            "to": "many.opening"
+          },
+          {
+            "from": "drop.bend_length",
+            "to": "many.bend_length"
+          },
+          {
+            "from": "in.radius",
+            "to": "many.radius"
+          },
+          {
+            "from": "in.pulled_apart",
+            "to": "many.pulled_apart"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
         "hook": "ice.frozen_air",
         "id": "sse.base.frozen-air",
         "inputs": [
@@ -40385,6 +40659,197 @@
             "version": "1.0.0"
           },
           {
+            "constants": {
+              "G": "constants/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 5.62e+18,
+                  "R": 135000.0,
+                  "h": 16200.0,
+                  "ri": 930.0,
+                  "rr": 3500.0,
+                  "si": 1000000.0,
+                  "sr": 40000000.0,
+                  "w": 1.0
+                },
+                {
+                  "M": 2.59e+20,
+                  "R": 262700.0,
+                  "h": 6676.015551616193,
+                  "ri": 930.0,
+                  "rr": 3500.0,
+                  "si": 1000000.0,
+                  "sr": 40000000.0,
+                  "w": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "Hyperion looks like a bath sponge someone sat on; Mimas, not much bigger, is nearly a ball. A world's own weight pulls it round, and the bigger it is the less its ice or rock can hold out.",
+                "science": "While the middle of a world is stronger than the weight on it, its lumps may stand h/R = Y/(2P). Once the middle gives way only a shell holds them up, and that falls as the square: twice as wide a world has sixteen times less, over its radius. The two meet exactly where the middle gives way, so there is no step."
+              },
+              "formula": "rho = M / (4 / 3 * pi * R * R * R)\na = w / ri\nb = (1 - w) / rr\nf = if a + b > 0 then a / (a + b) else 0\ns = s1 * exp(f * ln(si / s1) + (1 - f) * ln(sr / s1))\nm = s / (4 / 3 * pi * G * rho * rho * R * R)\nt = min(m, 2 * m * m)\nh = R * min(j, t / k)",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "M": {
+                  "kind": "body.mass",
+                  "name": "how heavy the world is",
+                  "unit": "kg"
+                },
+                "R": {
+                  "kind": "body.radius",
+                  "name": "how far it is from the middle to the ground",
+                  "unit": "m"
+                },
+                "j": {
+                  "kind": "model.lumpiest",
+                  "name": "how far unflattened bodies typically stand from a ball, over their radius",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "model.tallest_lump",
+                  "name": "how many times the typical lump the tallest one is",
+                  "unit": "1"
+                },
+                "ri": {
+                  "kind": "material.ice_density",
+                  "name": "how dense its ice is",
+                  "unit": "kg m-3"
+                },
+                "rr": {
+                  "kind": "material.rock_density",
+                  "name": "how dense its rock is",
+                  "unit": "kg m-3"
+                },
+                "s1": {
+                  "kind": "material.yield_strength",
+                  "name": "one pascal, to take logarithms against",
+                  "unit": "Pa"
+                },
+                "si": {
+                  "kind": "material.yield_strength",
+                  "name": "how hard a push makes the ice give way",
+                  "unit": "Pa"
+                },
+                "sr": {
+                  "kind": "material.yield_strength",
+                  "name": "how hard a push makes the rock give way",
+                  "unit": "Pa"
+                },
+                "w": {
+                  "kind": "body.water_share",
+                  "name": "how much of its mass is water or ice, 0 to 1",
+                  "unit": "1"
+                }
+              },
+              "name": "How lumpy a world of this size can be",
+              "outputs": {
+                "h": {
+                  "kind": "surface.lumps",
+                  "name": "how far its ground typically stands from a ball, in lumps left from how it formed",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1016/0019-1035(73)90064-X",
+                "text": "Johnson, T. V. and McGetchin, T. R. 1973, Icarus 18, 612: the topography a satellite's strength can hold up",
+                "where": "a height h presses its base at about ρgh, so strength Y holds up h/R = m = Y/(2P), P the pressure at the middle. Where P is more than Y (m under a half) the middle gives way and only an outer shell, mR deep, is stiff: a dome of thickness mR carries ρgh at a push of ρghR/(2mR), which reaches Y at h/R = 2m² (Turcotte and others 1981)"
+              }
+            },
+            "id": "sse.surface.lumps_held",
+            "inputs": [
+              {
+                "letter": "R",
+                "port": "radius"
+              },
+              {
+                "letter": "M",
+                "port": "mass"
+              },
+              {
+                "letter": "w",
+                "port": "water_share"
+              },
+              {
+                "letter": "ri",
+                "port": "ice_density"
+              },
+              {
+                "letter": "rr",
+                "port": "rock_density"
+              },
+              {
+                "letter": "si",
+                "port": "ice_strength"
+              },
+              {
+                "letter": "sr",
+                "port": "rock_strength"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "h",
+                "port": "lumps"
+              }
+            ],
+            "params": [
+              {
+                "default": 1,
+                "description": "one pascal, to take logarithms against",
+                "letter": "s1",
+                "param": "one",
+                "range": [
+                  1,
+                  1
+                ]
+              },
+              {
+                "default": 0.12,
+                "description": "how far broken, gathered bodies typically stand from a ball where nothing flattens them, over their radius (small bodies are 0.26 to 0.85 as tall as they are long, Slyuta and Voropaev 1997)",
+                "letter": "j",
+                "param": "lumpiest",
+                "range": [
+                  0,
+                  0.3
+                ]
+              },
+              {
+                "default": 2.5,
+                "description": "how many times the typical lump the tallest one is",
+                "letter": "k",
+                "param": "tallest",
+                "range": [
+                  1,
+                  5
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "radius",
+                "says": "the radius"
+              },
+              {
+                "port": "mass",
+                "says": "the mass"
+              }
+            ],
+            "references": [
+              "Johnson, T. V. and McGetchin, T. R. 1973, Icarus 18, 612: the topography a satellite's strength can hold up. https://doi.org/10.1016/0019-1035(73)90064-X",
+              "Turcotte, D. L., Willemann, R. J., Haxby, W. F. and Norberry, J. 1981, J. Geophys. Res. 86, 3951: a small world's stiff shell holds up its topography by pushing along itself, like a dome. https://doi.org/10.1029/JB086iB05p03951",
+              "Slyuta, E. N. and Voropaev, S. A. 1997, Icarus 129, 401: how lumpy small bodies and how round larger ones are, and the strength that implies. https://doi.org/10.1006/icar.1997.5798"
+            ],
+            "shown": "h/R = m where the middle holds (m = Y/2P ≥ ½), else 2m²",
+            "version": "1.0.0"
+          },
+          {
             "cost": "trivial",
             "equation": {
               "examples": [
@@ -42802,7 +43267,9 @@
                   "g": 1.62,
                   "g0": 1.62,
                   "h": 180.0,
-                  "p": 0.0
+                  "p": 0.0,
+                  "w": 0.0,
+                  "y": 0.13685239491691106
                 },
                 {
                   "D": 100.0,
@@ -42814,14 +43281,44 @@
                   "g": 3.71,
                   "g0": 1.62,
                   "h": 900.8174844247651,
-                  "p": 935.8777501334052
+                  "p": 935.8777501334052,
+                  "w": 0.0,
+                  "y": 0.13685239491691106
+                },
+                {
+                  "D": 135.0,
+                  "Dc": 15.0,
+                  "Dm": 600.0,
+                  "Dp": 150.0,
+                  "d": 10556.554966512793,
+                  "f": 1.0,
+                  "g": 0.064,
+                  "g0": 1.62,
+                  "h": 2737.9692989323016,
+                  "p": 4222.621986605117,
+                  "w": 1.0,
+                  "y": 0.13685239491691106
+                },
+                {
+                  "D": 50.0,
+                  "Dc": 15.0,
+                  "Dm": 600.0,
+                  "Dp": 150.0,
+                  "d": 2440.002871091484,
+                  "f": 1.0,
+                  "g": 1.43,
+                  "g0": 1.62,
+                  "h": 766.7193264321309,
+                  "p": 976.0011484365937,
+                  "w": 0.48,
+                  "y": 0.13685239491691106
                 }
               ],
               "explain": {
-                "curious": "A small crater is a plain bowl. Make it bigger and the floor springs back up into a peak, bigger still and the peak falls into a ring, so the widest craters are surprisingly shallow for their size.",
-                "science": "Pike's lunar fits, with the simple crater's exponents taken as 1, written in D g / g☾ so the change from bowl to peak comes at a width going as 1/g (Melosh 1989)."
+                "curious": "A small crater is a plain bowl. Make it bigger and its own weight is too much for the ground: the walls slump and the floor springs back up into a peak, bigger still and the peak falls into a ring, so the widest craters are surprisingly shallow for their size. Ice gives way far sooner than rock, so craters on icy moons turn shallow while they are still small.",
+                "science": "Rock: Pike's lunar fits, with the simple crater's exponents taken as 1, written in D g / g☾ so the change from bowl to peak comes at a width going as 1/g (Melosh 1989). In ice the change comes sooner by how much weaker ice is for its weight (sse.crater.ice_gives_way), a complex crater starts as deep as the bowl it replaces, and deepens as Ganymede's do (Schenk 1991). Where the ice is thinner than the hole, the weak part carries the strain once it is a large share, so strength is mixed in proportion (as a world's own is when it rounds itself) and depths by how much of the hole is ice."
               },
-              "formula": "s = g0 / max(g, e)\nd = if D < Dc * s then b * D else c * s * (D / s) ^ n\nh = if D < Dc * s then bh * D else ch * s * (D / s) ^ nh\np = if D < Dc * s then 0 else k * d\nf = if D < Dc * s then 0 else if D >= Dm * s then 3 else if D >= Dp * s then 2 else 1",
+              "formula": "s = g0 / max(g, e)\nt = D / s\nu = y ^ w\nx = Dc * y\nbowl = if D < Dc * (s * u) then 1 else 0\ndr = if bowl > 0 then b * D else c * s * t ^ n\ndi = if bowl > 0 then bi * D else bi * x ^ (1 - ni) * s * t ^ ni\nhr = if bowl > 0 then bh * D else ch * s * t ^ nh\nhi = if bowl > 0 then bh * D else bh * x ^ (1 - nh) * s * t ^ nh\nd = (1 - w) * dr + w * di\nh = (1 - w) * hr + w * hi\np = if bowl > 0 then 0 else k * d\nf = if bowl > 0 then 0 else if D >= Dm * (s * u) then 3 else if D >= Dp * (s * u) then 2 else 1",
               "inputs": {
                 "D": {
                   "kind": "crater.diameter_km",
@@ -42851,6 +43348,11 @@
                 "bh": {
                   "kind": "model.bowl_rim",
                   "name": "a bowl's rim height, metres for each kilometre across",
+                  "unit": "1"
+                },
+                "bi": {
+                  "kind": "model.ice_bowl_depth",
+                  "name": "a bowl's depth in ice, metres for each kilometre across",
                   "unit": "1"
                 },
                 "c": {
@@ -42891,6 +43393,21 @@
                 "nh": {
                   "kind": "model.complex_rim_power",
                   "name": "how a complex crater's rim grows with width",
+                  "unit": "1"
+                },
+                "ni": {
+                  "kind": "model.ice_complex_depth_power",
+                  "name": "how a complex crater's depth grows with width in ice",
+                  "unit": "1"
+                },
+                "w": {
+                  "kind": "crater.ice_share",
+                  "name": "how much of the hole is dug in ice, 0 to 1",
+                  "unit": "1"
+                },
+                "y": {
+                  "kind": "crater.give_way",
+                  "name": "the width at which ice slumps, over the width at which rock does",
                   "unit": "1"
                 }
               },
@@ -42948,6 +43465,14 @@
               {
                 "letter": "Dm",
                 "port": "multi_ring_from"
+              },
+              {
+                "letter": "w",
+                "port": "ice_share"
+              },
+              {
+                "letter": "y",
+                "port": "give_way"
               }
             ],
             "outputs": [
@@ -43048,13 +43573,178 @@
                   0,
                   1
                 ]
+              },
+              {
+                "default": 140,
+                "description": "a bowl's depth in ice, metres for each kilometre across (Schenk 1991, Ganymede)",
+                "letter": "bi",
+                "param": "ice_bowl_depth",
+                "range": [
+                  50,
+                  400
+                ]
+              },
+              {
+                "default": 0.39,
+                "description": "how a complex crater's depth grows with width in ice (Schenk 1991, Ganymede)",
+                "letter": "ni",
+                "param": "ice_complex_depth_power",
+                "range": [
+                  0.1,
+                  1
+                ]
               }
             ],
             "references": [
               "Pike, R. J. 1977, in Impact and Explosion Cratering, 489: depth and rim height against diameter, simple and complex lunar craters. https://ui.adsabs.harvard.edu/abs/1977iecp.symp..489P",
-              "Melosh, H. J. 1989, Impact Cratering: A Geologic Process (Oxford): simple-to-complex transition scaling as 1/g; peak-ring and multi-ring basins. https://global.oup.com/academic/product/impact-cratering-9780195042849"
+              "Melosh, H. J. 1989, Impact Cratering: A Geologic Process (Oxford): simple-to-complex transition scaling as 1/g; peak-ring and multi-ring basins. https://global.oup.com/academic/product/impact-cratering-9780195042849",
+              "Schenk, P. M. 1989, JGR 94, 3813: bowls in ice 20 to 40% shallower than in rock; complex craters start at smaller widths because ice is weaker. https://doi.org/10.1029/jb094ib04p03813",
+              "Schenk, P. M. 1991, JGR 96, 15635: depth against diameter on Ganymede and Callisto; complex depths on icy moons go as 1/g. https://doi.org/10.1029/91je00932"
             ],
-            "shown": "d = 196 D; past the change, d = 1044 s (D/s)^0.301, s = g☾/g",
+            "shown": "d = 196 D; past the change, d = 1044 s (D/s)^0.301, s = g☾/g; in ice, d = 140 D, then deepening as (D/s)^0.39",
+            "version": "1.1.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 5.0,
+                  "L": 0.0,
+                  "Yi": 5600000.0,
+                  "Yr": 154000000.0,
+                  "ri": 930.0,
+                  "rr": 3500.0,
+                  "w": 0.0,
+                  "y": 0.13685239491691106
+                },
+                {
+                  "D": 50.0,
+                  "L": 8.0,
+                  "Yi": 5600000.0,
+                  "Yr": 154000000.0,
+                  "ri": 930.0,
+                  "rr": 3500.0,
+                  "w": 0.48,
+                  "y": 0.13685239491691106
+                }
+              ],
+              "explain": {
+                "curious": "A hole stays a bowl until the weight of its own walls is more than the ground can bear. Ice is lighter than rock, which helps it, but far weaker, so it gives way in craters about seven times smaller.",
+                "science": "A crater slumps past a width going as Y/(ρ g). The strengths and densities are the data sheet's for rock and ice, the same that settle how large a world must be to round itself, so nothing here is fitted to craters: it puts the change at 2.3 km on Ganymede and 13 km on Rhea, measured 2 to 2.5 km and 12 km (Schenk 2002; Aponte-Hernández et al. 2021)."
+              },
+              "formula": "w = if m * L >= D then 1 else m * L / D\ny = (Yi / ri) / (Yr / rr)",
+              "inputs": {
+                "D": {
+                  "kind": "crater.diameter_km",
+                  "name": "how wide the crater is, in kilometres",
+                  "unit": "1"
+                },
+                "L": {
+                  "kind": "surface.ice_depth_km",
+                  "name": "how deep the ground is ice, in kilometres; none for rock",
+                  "unit": "1"
+                },
+                "Yi": {
+                  "kind": "material.ice_strength",
+                  "name": "how hard ice must be pushed before it gives way",
+                  "unit": "Pa"
+                },
+                "Yr": {
+                  "kind": "material.rock_strength",
+                  "name": "how hard rock must be pushed before it gives way",
+                  "unit": "Pa"
+                },
+                "m": {
+                  "kind": "model.hole_width",
+                  "name": "how many times wider than deep the hole is before it slumps",
+                  "unit": "1"
+                },
+                "ri": {
+                  "kind": "material.ice_density",
+                  "name": "the ice's density",
+                  "unit": "kg m-3"
+                },
+                "rr": {
+                  "kind": "material.rock_density",
+                  "name": "the rock's density",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "How much sooner icy ground slumps",
+              "outputs": {
+                "w": {
+                  "kind": "crater.ice_share",
+                  "name": "how much of the hole is dug in ice, 0 to 1",
+                  "unit": "1"
+                },
+                "y": {
+                  "kind": "crater.give_way",
+                  "name": "the width at which ice slumps, over the width at which rock does",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Melosh, H. J. 1989, Impact Cratering: A Geologic Process (Oxford)",
+                "url": "https://global.oup.com/academic/product/impact-cratering-9780195042849",
+                "where": "a crater slumps when the weight of its walls is more than the ground can bear: the width goes as strength over density and gravity"
+              }
+            },
+            "id": "sse.crater.ice_gives_way",
+            "inputs": [
+              {
+                "letter": "D",
+                "port": "diameter_km"
+              },
+              {
+                "letter": "L",
+                "port": "ice_depth"
+              },
+              {
+                "letter": "Yr",
+                "port": "rock_strength"
+              },
+              {
+                "letter": "rr",
+                "port": "rock_density"
+              },
+              {
+                "letter": "Yi",
+                "port": "ice_strength"
+              },
+              {
+                "letter": "ri",
+                "port": "ice_density"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "w",
+                "port": "ice_share"
+              },
+              {
+                "letter": "y",
+                "port": "give_way"
+              }
+            ],
+            "params": [
+              {
+                "default": 3,
+                "description": "how many times wider than deep the hole is before it slumps: ground below that depth does not count (Melosh 1989)",
+                "letter": "m",
+                "param": "hole_width",
+                "range": [
+                  2,
+                  10
+                ]
+              }
+            ],
+            "references": [
+              "Melosh, H. J. 1989, Impact Cratering: A Geologic Process (Oxford): simple-to-complex transition scaling as 1/g; peak-ring and multi-ring basins. https://global.oup.com/academic/product/impact-cratering-9780195042849",
+              "Schenk, P. M. 1989, JGR 94, 3813: bowls in ice 20 to 40% shallower than in rock; complex craters start at smaller widths because ice is weaker. https://doi.org/10.1029/jb094ib04p03813",
+              "Lineweaver, C. H. and Norman, M. 2010, arXiv:1004.1091: the yield strengths of rock and ice that settle how large a world must be to round itself. https://arxiv.org/abs/1004.1091"
+            ],
+            "shown": "y = (Yᵢ/ρᵢ)/(Yᵣ/ρᵣ); w = the share of the hole that is ice",
             "version": "1.0.0"
           },
           {
@@ -131217,6 +131907,1416 @@
         "format": "sse.formulas/1"
       },
       {
+        "about": "When a world's icy crust cracks and drops into great cliffs, and how tall, steep, long and many they are (track TX). crates/sse-surface/src/faults.rs runs them through a world's life.",
+        "atoms": [
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 100000.0,
+                  "R": 236000.0,
+                  "a": 920.0,
+                  "b": 1000.0,
+                  "d": 20000.0,
+                  "g": 0.08,
+                  "s": 1468.2370966197445,
+                  "tolerance": 1e-6,
+                  "z": 0
+                },
+                {
+                  "L": 600000.0,
+                  "R": 2600000.0,
+                  "a": 920.0,
+                  "b": 1000.0,
+                  "d": 50000.0,
+                  "g": 1.4,
+                  "s": -9838.873515466486,
+                  "tolerance": 1e-6,
+                  "z": 230775.2857142857
+                },
+                {
+                  "L": 600000.0,
+                  "R": 2600000.0,
+                  "a": 920.0,
+                  "b": 1000.0,
+                  "d": 150000.0,
+                  "g": 1.4,
+                  "s": -15758.407652742142,
+                  "tolerance": 1e-6,
+                  "z": 415975.28571428574
+                }
+              ],
+              "explain": {
+                "curious": "Water swells when it freezes, which is how a bottle bursts in the freezer. An ocean freezing under a moon's ice pushes the whole crust outward. Deep inside big moons the pressure is so great that the ice there is heavier than water, and freezing shrinks it instead.",
+                "science": "The volume gained by turning water to ice Ih from the top, as a rise of the surface, less the volume lost where ice III, V or VI grows on the floor. The floor's ice starts where the sea's melting point, falling down the ice Ih line from the shell's base, meets the rising line of the dense ices. Both lines are straight here. Salt and ammonia, which keep a last part liquid, are left out."
+              },
+              "formula": "p = a * g * d\nq = P0 + max(P0 - p, 0) * m / n\nz = clamp((p + b * g * (L - d) - q) / (b * g), 0, L - d)\nB = R - L\nT = B + z\ns = (1 - a / b) * (R * R * R - (R - d) * (R - d) * (R - d)) / (3 * R * R) - k * (T * T * T - B * B * B) / (3 * R * R)",
+              "inputs": {
+                "L": {
+                  "kind": "layer.thickness",
+                  "name": "depth of all the water, frozen or not",
+                  "unit": "m"
+                },
+                "P0": {
+                  "kind": "model.triple_pressure",
+                  "name": "pressure where light and dense ice meet water",
+                  "unit": "Pa"
+                },
+                "R": {
+                  "kind": "body.radius",
+                  "name": "the world's radius",
+                  "unit": "m"
+                },
+                "a": {
+                  "kind": "material.ice_density",
+                  "name": "how dense the icy crust is",
+                  "unit": "kg m-3"
+                },
+                "b": {
+                  "kind": "material.liquid_density",
+                  "name": "how dense the sea under it is",
+                  "unit": "kg m-3"
+                },
+                "d": {
+                  "kind": "layer.thickness",
+                  "name": "thickness of the ice shell",
+                  "unit": "m"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "pull of the world's gravity",
+                  "unit": "m s-2"
+                },
+                "k": {
+                  "kind": "model.dense_ice_gain",
+                  "name": "share by which dense ice is smaller than its water",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "model.melting_slope",
+                  "name": "how fast pressure lowers the melting point of light ice",
+                  "unit": "K Pa-1"
+                },
+                "n": {
+                  "kind": "model.melting_slope",
+                  "name": "how fast pressure raises the melting point of dense ice",
+                  "unit": "K Pa-1"
+                }
+              },
+              "name": "How far a freezing ocean swells its world",
+              "outputs": {
+                "s": {
+                  "kind": "fault.swelling",
+                  "name": "how far the ground stands above where it would with every drop melted",
+                  "unit": "m"
+                },
+                "z": {
+                  "kind": "layer.thickness",
+                  "name": "thickness of heavy ice on the ocean's floor",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1029/2007GL029297",
+                "text": "Manga, M. and Wang, C.-Y. 2007, Geophysical Research Letters 34, L07202",
+                "where": "the ice takes more room than the water it came from"
+              }
+            },
+            "id": "sse.fault.ocean_swelling",
+            "inputs": [
+              {
+                "letter": "L",
+                "port": "water_layer"
+              },
+              {
+                "letter": "d",
+                "port": "shell"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "R",
+                "port": "radius"
+              },
+              {
+                "letter": "a",
+                "port": "ice_density"
+              },
+              {
+                "letter": "b",
+                "port": "sea_density"
+              }
+            ],
+            "models": {
+              "P0": {
+                "grade": "measured",
+                "source": "Wagner, W., Riethmann, T., Feistel, R. and Harvey, A. H. 2011, Journal of Physical and Chemical Reference Data 40, 043103: the melting pressure of the forms of ice. doi:10.1063/1.3657937",
+                "value": 208566000.0
+              },
+              "k": {
+                "grade": "assumed",
+                "source": "Wagner, W., Riethmann, T., Feistel, R. and Harvey, A. H. 2011, Journal of Physical and Chemical Reference Data 40, 043103: the melting pressure of the forms of ice. doi:10.1063/1.3657937",
+                "value": 0.09
+              },
+              "m": {
+                "grade": "fitted",
+                "source": "Wagner, W., Riethmann, T., Feistel, R. and Harvey, A. H. 2011, Journal of Physical and Chemical Reference Data 40, 043103: the melting pressure of the forms of ice. doi:10.1063/1.3657937",
+                "value": 1.05e-7
+              },
+              "n": {
+                "grade": "fitted",
+                "source": "Wagner, W., Riethmann, T., Feistel, R. and Harvey, A. H. 2011, Journal of Physical and Chemical Reference Data 40, 043103: the melting pressure of the forms of ice. doi:10.1063/1.3657937",
+                "value": 5e-8
+              }
+            },
+            "outputs": [
+              {
+                "letter": "s",
+                "port": "swelling"
+              },
+              {
+                "letter": "z",
+                "port": "deep_ice"
+              }
+            ],
+            "positive": [
+              {
+                "port": "gravity",
+                "says": "gravity"
+              },
+              {
+                "port": "radius",
+                "says": "radius"
+              },
+              {
+                "port": "sea_density",
+                "says": "the sea's density"
+              }
+            ],
+            "references": [
+              "Nimmo, F. 2004, Journal of Geophysical Research 109, E12001: stresses generated in cooling viscoelastic ice shells, application to Europa. doi:10.1029/2004JE002347",
+              "Manga, M. and Wang, C.-Y. 2007, Geophysical Research Letters 34, L07202: pressurized oceans and the eruption of liquid water on Europa and Enceladus. doi:10.1029/2007GL029297",
+              "Wagner, W., Riethmann, T., Feistel, R. and Harvey, A. H. 2011, Journal of Physical and Chemical Reference Data 40, 043103: the melting pressure of the forms of ice. doi:10.1063/1.3657937"
+            ],
+            "shown": "s = (1 − ρ_ice/ρ_sea) V_shell/4πR² − k V_deep/4πR²",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "kI": "sheet/h2o/conductivity_solid"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 14748.97350525628,
+                  "F": 0.06286931536237496,
+                  "L": 95000.0,
+                  "Tm": 273.0,
+                  "Ts": 60.0,
+                  "a": 920.0,
+                  "d": 10000.0,
+                  "l": 300000.0,
+                  "q": 0.005,
+                  "t": 30000000000000.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "D": 36100.18262389313,
+                  "F": 0.07,
+                  "L": 95000.0,
+                  "Tm": 273.0,
+                  "Ts": 60.0,
+                  "a": 920.0,
+                  "d": 95000.0,
+                  "l": 300000.0,
+                  "q": 0.07,
+                  "t": 300000000000000.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "D": 22740.24262796014,
+                  "F": 0.027028409277954028,
+                  "L": 150000.0,
+                  "Tm": 273.0,
+                  "Ts": 100.0,
+                  "a": 920.0,
+                  "d": 20000.0,
+                  "l": 300000.0,
+                  "q": 0.024,
+                  "t": 300000000000000.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "An ocean under ice freezes only as fast as its heat can leak out through the ice above. The thicker the ice grows, the slower it goes: the last of a deep ocean can take a hundred million years.",
+                "science": "The Stefan problem with conduction through ice of k = 612/T and heat supplied from below, one linearly implicit step, which settles on the steady thickness without overshooting. Once the whole layer is frozen only the heat from below flows out. Ice stirred by its own warmth (convection) would freeze it faster and is left out."
+              },
+              "formula": "W = kI * ln(Tm / Ts)\nC = a * l\nn = d + t * (W / d - q) / C / (1 + t * W / (C * d * d))\nD = min(max(n, min(d, W / q)), L)\nF = max(q, W / D)",
+              "inputs": {
+                "L": {
+                  "kind": "layer.thickness",
+                  "name": "depth of all the water, frozen or not",
+                  "unit": "m"
+                },
+                "Tm": {
+                  "kind": "layer.base_temperature",
+                  "name": "temperature where the ice melts",
+                  "unit": "K"
+                },
+                "Ts": {
+                  "kind": "climate.surface_temperature",
+                  "name": "how warm the ground is",
+                  "unit": "K"
+                },
+                "a": {
+                  "kind": "material.ice_density",
+                  "name": "how dense the icy crust is",
+                  "unit": "kg m-3"
+                },
+                "d": {
+                  "kind": "layer.thickness",
+                  "name": "thickness of the ice shell before",
+                  "unit": "m"
+                },
+                "kI": {
+                  "kind": "model.ice_conductivity_coefficient",
+                  "name": "ice's conductivity times temperature (k = 612/T)",
+                  "unit": "W m-1"
+                },
+                "l": {
+                  "kind": "material.latent_heat",
+                  "name": "heat given up as the water freezes",
+                  "unit": "J kg-1"
+                },
+                "q": {
+                  "kind": "body.internal_heat_flux",
+                  "name": "heat coming up from inside the world",
+                  "unit": "W m-2"
+                },
+                "t": {
+                  "kind": "time.step",
+                  "name": "how long this step lasts",
+                  "unit": "s"
+                }
+              },
+              "name": "How fast an ocean freezes under its ice",
+              "outputs": {
+                "D": {
+                  "kind": "layer.thickness",
+                  "name": "thickness of the ice shell after",
+                  "unit": "m"
+                },
+                "F": {
+                  "kind": "layer.conductive_heat_flow",
+                  "name": "heat flowing out through the shell",
+                  "unit": "W m-2"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9780511843877",
+                "text": "Turcotte and Schubert, G. 2014, Geodynamics",
+                "where": "section 4.18, the Stefan problem"
+              }
+            },
+            "id": "sse.fault.shell_growth",
+            "inputs": [
+              {
+                "letter": "d",
+                "port": "shell"
+              },
+              {
+                "letter": "L",
+                "port": "water_layer"
+              },
+              {
+                "letter": "q",
+                "port": "heat_below"
+              },
+              {
+                "letter": "Ts",
+                "port": "surface_temperature"
+              },
+              {
+                "letter": "Tm",
+                "port": "melting_temperature"
+              },
+              {
+                "letter": "a",
+                "port": "ice_density"
+              },
+              {
+                "letter": "l",
+                "port": "latent_heat"
+              },
+              {
+                "letter": "t",
+                "port": "time"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "D",
+                "port": "shell_after"
+              },
+              {
+                "letter": "F",
+                "port": "heat_out"
+              }
+            ],
+            "positive": [
+              {
+                "port": "shell",
+                "says": "the shell's thickness"
+              },
+              {
+                "port": "heat_below",
+                "says": "the heat from below"
+              },
+              {
+                "port": "surface_temperature",
+                "says": "the ground's temperature"
+              },
+              {
+                "port": "melting_temperature",
+                "says": "the melting point"
+              }
+            ],
+            "references": [
+              "Nimmo, F. 2004, Journal of Geophysical Research 109, E12001: stresses generated in cooling viscoelastic ice shells, application to Europa. doi:10.1029/2004JE002347",
+              "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press. doi:10.1017/CBO9780511843877"
+            ],
+            "shown": "ρ L dd/dt = (612/d) ln(T_m/T_s) − q",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "G": 3500000000.0,
+                  "K": 0.000042372881355932206,
+                  "R": 236000.0,
+                  "S": 10.0,
+                  "e": 0.0,
+                  "s": 0.0,
+                  "tolerance": 1e-6,
+                  "v": 0.33,
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "G": 3500000000.0,
+                  "K": 0.0000719656283566058,
+                  "R": 236000.0,
+                  "S": 400.0,
+                  "e": 0.00007,
+                  "s": 100.0,
+                  "tolerance": 1e-6,
+                  "v": 0.33,
+                  "x": 0.00126922081232136,
+                  "y": 0
+                },
+                {
+                  "G": 3500000000.0,
+                  "K": -0.0007196562835660578,
+                  "R": 236000.0,
+                  "S": 100.0,
+                  "e": 0.00007,
+                  "s": 400.0,
+                  "tolerance": 1e-6,
+                  "v": 0.33,
+                  "x": 0,
+                  "y": 0.0004815301571119082
+                }
+              ],
+              "explain": {
+                "curious": "Cold ice hardly stretches. Swell a moon by a part in ten thousand and its crust is already as tight as it can bear; anything more has to open cracks. Ice stands being squeezed far better than being pulled.",
+                "science": "A thin shell stretched equally both ways: stress E/(1 − ν) times the strain, with E = 2G(1 + ν). Strain past the tensile or the crushing strength is handed to faults and the crust keeps the rest, so the sign and order of a world's history count. The warm base of the shell flows and carries none of it; its slow relief of the cold part is left out."
+              },
+              "formula": "m = 2 * G * (1 + v) / (1 - v)\nh = T / m\nl = 0 - c * T / m\nw = e + (S - s) / R\nK = clamp(w, l, h)\nx = max(w - h, 0)\ny = max(l - w, 0)",
+              "inputs": {
+                "G": {
+                  "kind": "material.rigidity",
+                  "name": "how hard the crust is to shear",
+                  "unit": "Pa"
+                },
+                "R": {
+                  "kind": "body.radius",
+                  "name": "the world's radius",
+                  "unit": "m"
+                },
+                "S": {
+                  "kind": "fault.swelling",
+                  "name": "how far it has swelled now",
+                  "unit": "m"
+                },
+                "T": {
+                  "kind": "model.tensile_strength",
+                  "name": "pull at which a whole crust of ice breaks",
+                  "unit": "Pa"
+                },
+                "c": {
+                  "kind": "model.crush_ratio",
+                  "name": "how many times better it bears a squeeze than a pull",
+                  "unit": "1"
+                },
+                "e": {
+                  "kind": "fault.strain",
+                  "name": "stretch the crust already holds (below zero: squeezed)",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "fault.swelling",
+                  "name": "how far the ground had swelled before",
+                  "unit": "m"
+                },
+                "v": {
+                  "kind": "material.poisson_ratio",
+                  "name": "how much the crust thins when it is stretched",
+                  "unit": "1"
+                }
+              },
+              "name": "When a world's crust cracks",
+              "outputs": {
+                "K": {
+                  "kind": "fault.strain",
+                  "name": "stretch the crust still holds",
+                  "unit": "1"
+                },
+                "x": {
+                  "kind": "fault.strain",
+                  "name": "stretch taken up by cracks that open",
+                  "unit": "1"
+                },
+                "y": {
+                  "kind": "fault.strain",
+                  "name": "squeeze taken up by ground pushed over ground",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1002/2016GL069220",
+                "text": "Hammond, N. P., Barr, A. C. and Parmentier, E. M. 2016, Geophysical Research Letters 43, 6775",
+                "where": "strain from the change of radius, and ice that breaks at 1 MPa"
+              }
+            },
+            "id": "sse.fault.crust_strain",
+            "inputs": [
+              {
+                "letter": "e",
+                "port": "strain_held"
+              },
+              {
+                "letter": "s",
+                "port": "swelling_before"
+              },
+              {
+                "letter": "S",
+                "port": "swelling_after"
+              },
+              {
+                "letter": "R",
+                "port": "radius"
+              },
+              {
+                "letter": "G",
+                "port": "rigidity"
+              },
+              {
+                "letter": "v",
+                "port": "poisson_ratio"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "K",
+                "port": "strain_kept"
+              },
+              {
+                "letter": "x",
+                "port": "pulled_apart"
+              },
+              {
+                "letter": "y",
+                "port": "pushed_together"
+              }
+            ],
+            "params": [
+              {
+                "default": 1000000.0,
+                "description": "pull at which a whole crust of ice breaks (assumed: Hammond, N. P., Barr, A. C. and Parmentier, E. M. 2016, Geophysical Research Letters 43, 6775)",
+                "letter": "T",
+                "param": "tensile_strength",
+                "range": [
+                  10000.0,
+                  100000000.0
+                ]
+              },
+              {
+                "default": 10.0,
+                "description": "how many times better it bears a squeeze than a pull (assumed: Kirby, S. H., Durham, W. B., Beeman, M. L., Heard, H. C. and Daley, M. A. 1987, Journal de Physique Colloques 48, C1-227)",
+                "letter": "c",
+                "param": "crush_ratio",
+                "range": [
+                  1.0,
+                  50.0
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "radius",
+                "says": "radius"
+              },
+              {
+                "port": "rigidity",
+                "says": "rigidity"
+              }
+            ],
+            "references": [
+              "Nimmo, F. 2004, Journal of Geophysical Research 109, E12001: stresses generated in cooling viscoelastic ice shells, application to Europa. doi:10.1029/2004JE002347",
+              "Hammond, N. P., Barr, A. C. and Parmentier, E. M. 2016, Geophysical Research Letters 43, 6775: recent tectonic activity on Pluto driven by phase changes in the ice shell. doi:10.1002/2016GL069220"
+            ],
+            "shown": "σ = E/(1 − ν) ε, ε = ΔR/R; what passes the strength breaks",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "kI": "sheet/h2o/conductivity_solid"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 0.07,
+                  "H": 8844.282256388993,
+                  "Ts": 60.0,
+                  "d": 13000.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "F": 0.02,
+                  "H": 15323.723810122168,
+                  "Ts": 100.0,
+                  "d": 21000.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "F": 0.005,
+                  "H": 30000.0,
+                  "Ts": 60.0,
+                  "d": 30000.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Ice near its melting point flows like thick honey, as glaciers show. Far colder ice snaps like glass. A fault can only cut down as far as the ice is cold.",
+                "science": "The depth of the brittle to ductile change in conducting ice of k = 612/T. It moves with the rate of strain by about ten kelvin for each factor of a hundred; one temperature is taken for all."
+              },
+              "formula": "H = clamp(kI / F * ln(Tb / Ts), 0, d)",
+              "inputs": {
+                "F": {
+                  "kind": "layer.conductive_heat_flow",
+                  "name": "heat flowing out through the shell",
+                  "unit": "W m-2"
+                },
+                "Tb": {
+                  "kind": "model.brittle_temperature",
+                  "name": "temperature above which ice flows rather than snaps",
+                  "unit": "K"
+                },
+                "Ts": {
+                  "kind": "climate.surface_temperature",
+                  "name": "how warm the ground is",
+                  "unit": "K"
+                },
+                "d": {
+                  "kind": "layer.thickness",
+                  "name": "thickness of the ice shell",
+                  "unit": "m"
+                },
+                "kI": {
+                  "kind": "model.ice_conductivity_coefficient",
+                  "name": "ice's conductivity times temperature (k = 612/T)",
+                  "unit": "W m-1"
+                }
+              },
+              "name": "How deep the ice is cold enough to snap",
+              "outputs": {
+                "H": {
+                  "kind": "fault.stiff_depth",
+                  "name": "depth of crust cold enough to snap",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1051/jphyscol:1987131",
+                "text": "Kirby, S. H., Durham, W. B., Beeman, M. L., Heard, H. C. and Daley, M. A. 1987, Journal de Physique Colloques 48, C1-227",
+                "where": "colder ice breaks, warmer ice flows"
+              }
+            },
+            "id": "sse.fault.stiff_depth",
+            "inputs": [
+              {
+                "letter": "F",
+                "port": "heat_out"
+              },
+              {
+                "letter": "Ts",
+                "port": "surface_temperature"
+              },
+              {
+                "letter": "d",
+                "port": "shell"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "H",
+                "port": "stiff_depth"
+              }
+            ],
+            "params": [
+              {
+                "default": 165.0,
+                "description": "temperature above which ice flows rather than snaps (assumed: Kirby, S. H., Durham, W. B., Beeman, M. L., Heard, H. C. and Daley, M. A. 1987, Journal de Physique Colloques 48, C1-227)",
+                "letter": "Tb",
+                "param": "brittle_temperature",
+                "range": [
+                  90.0,
+                  260.0
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "heat_out",
+                "says": "the heat flowing out"
+              },
+              {
+                "port": "surface_temperature",
+                "says": "the ground's temperature"
+              }
+            ],
+            "references": [
+              "Kirby, S. H., Durham, W. B., Beeman, M. L., Heard, H. C. and Daley, M. A. 1987, Journal de Physique Colloques 48, C1-227: inelastic properties of ice Ih at low temperatures and high pressures. doi:10.1051/jphyscol:1987131",
+              "Beddingfield, C. B., Burr, D. M. and Emery, J. P. 2015, Icarus 247, 35: fault geometries on Uranus' satellite Miranda. doi:10.1016/j.icarus.2014.09.048"
+            ],
+            "shown": "H = (612/F) ln(165 K/T_s)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "G": 3500000000.0,
+                  "H": 9000.0,
+                  "T": 5995.530723156133,
+                  "b": 1000.0,
+                  "g": 0.08,
+                  "k": 1000000.0,
+                  "tolerance": 1e-6,
+                  "v": 0.33,
+                  "w": 75055.90760497573
+                },
+                {
+                  "G": 3500000000.0,
+                  "H": 15000.0,
+                  "T": 6812.23811990089,
+                  "b": 1000.0,
+                  "g": 0.08,
+                  "k": 1000000.0,
+                  "tolerance": 1e-6,
+                  "v": 0.33,
+                  "w": 110095.97533136608
+                },
+                {
+                  "G": 3500000000.0,
+                  "H": 100000.0,
+                  "T": 2356.626345840493,
+                  "b": 1000.0,
+                  "g": 0.62,
+                  "k": 1000000.0,
+                  "tolerance": 1e-6,
+                  "v": 0.33,
+                  "w": 273764.77881667885
+                },
+                {
+                  "G": 3500000000.0,
+                  "H": 9000.0,
+                  "T": 740.777203165573,
+                  "b": 1000.0,
+                  "g": 1.3,
+                  "k": 1000000.0,
+                  "tolerance": 1e-6,
+                  "v": 0.33,
+                  "w": 37382.77524466167
+                }
+              ],
+              "explain": {
+                "curious": "A cliff grows while it is easier to slip on the old crack than to make a new one. But each metre of slip lifts one side and sinks the other, and gravity wants both back. Where gravity is a hundredth of ours, that pull is feeble, and a cliff can grow from a few hundred metres to many kilometres.",
+                "science": "The grip c the ice lost along the fault, over its depth H, against the end load that holds two halves of a broken, floating elastic plate T/2 up and T/2 down: ρ g α T/4 (Turcotte and Schubert section 3.16). So T goes as c H^¼ g^−¾. The plate is taken as unbroken where it bends; cracks there would let the cliff stand taller, up to the whole stiff depth, so this is the low end. Loss of friction with slip is left out, which counts on heavy worlds."
+              },
+              "formula": "D = G * H * H * H / (6 * (1 - v))\nw = (4 * D / (b * g)) ^ (1 / 4)\nT = min(4 * c * H / (b * g * w), H)\nk = c",
+              "inputs": {
+                "G": {
+                  "kind": "material.rigidity",
+                  "name": "how hard the crust is to shear",
+                  "unit": "Pa"
+                },
+                "H": {
+                  "kind": "fault.stiff_depth",
+                  "name": "depth of crust cold enough to snap",
+                  "unit": "m"
+                },
+                "b": {
+                  "kind": "material.liquid_density",
+                  "name": "how dense what the crust floats on is",
+                  "unit": "kg m-3"
+                },
+                "c": {
+                  "kind": "model.cohesion",
+                  "name": "grip of a whole crust of cold ice before it breaks",
+                  "unit": "Pa"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "pull of the world's gravity",
+                  "unit": "m s-2"
+                },
+                "v": {
+                  "kind": "material.poisson_ratio",
+                  "name": "how much the crust thins when it is stretched",
+                  "unit": "1"
+                }
+              },
+              "name": "How tall a fault cliff can grow",
+              "outputs": {
+                "T": {
+                  "kind": "fault.drop",
+                  "name": "tallest drop one fault reaches before the next one breaks",
+                  "unit": "m"
+                },
+                "k": {
+                  "kind": "material.cohesion",
+                  "name": "grip of unbroken ice, lost where the fault cuts",
+                  "unit": "Pa"
+                },
+                "w": {
+                  "kind": "fault.bend_length",
+                  "name": "how far from the fault the ground stays bent",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1130/0091-7613(1998)026<0967:MOCRA>2.3.CO;2",
+                "text": "Scholz, C. H. and Contreras, J. C. 1998, Geology 26, 967",
+                "where": "a fault's growth ends where bending costs more than its weakness saves"
+              }
+            },
+            "id": "sse.fault.tallest_drop",
+            "inputs": [
+              {
+                "letter": "H",
+                "port": "stiff_depth"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "b",
+                "port": "sea_density"
+              },
+              {
+                "letter": "G",
+                "port": "rigidity"
+              },
+              {
+                "letter": "v",
+                "port": "poisson_ratio"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "drop"
+              },
+              {
+                "letter": "w",
+                "port": "bend_length"
+              },
+              {
+                "letter": "k",
+                "port": "grip"
+              }
+            ],
+            "params": [
+              {
+                "default": 1000000.0,
+                "description": "grip of a whole crust of cold ice before it breaks (assumed: Hammond, N. P., Barr, A. C. and Parmentier, E. M. 2016, Geophysical Research Letters 43, 6775)",
+                "letter": "c",
+                "param": "cohesion",
+                "range": [
+                  10000.0,
+                  100000000.0
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "stiff_depth",
+                "says": "the stiff depth"
+              },
+              {
+                "port": "gravity",
+                "says": "gravity"
+              },
+              {
+                "port": "sea_density",
+                "says": "the density below"
+              },
+              {
+                "port": "rigidity",
+                "says": "rigidity"
+              }
+            ],
+            "references": [
+              "Scholz, C. H. and Contreras, J. C. 1998, Geology 26, 967: mechanics of continental rift architecture (a fault stops growing when bending the crust costs more than the fault's own weakness saves). doi:10.1130/0091-7613(1998)026<0967:MOCRA>2.3.CO;2",
+              "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press. doi:10.1017/CBO9780511843877",
+              "Hammond, N. P., Barr, A. C. and Parmentier, E. M. 2016, Geophysical Research Letters 43, 6775: recent tectonic activity on Pluto driven by phase changes in the ice shell. doi:10.1002/2016GL069220"
+            ],
+            "shown": "T = 4 c H/(ρ g α), α = (4D/ρg)^¼, D = E H³/12(1 − ν²)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "T": 7000.0,
+                  "a": 920.0,
+                  "f": 5882.352941176471,
+                  "g": 0.08,
+                  "h": 541339.3144860561,
+                  "k": 1000000.0,
+                  "o": 5882.352941176471,
+                  "tolerance": 1e-6
+                },
+                {
+                  "T": 7000.0,
+                  "a": 920.0,
+                  "f": 5882.352941176471,
+                  "g": 1.3,
+                  "h": 33313.188583757306,
+                  "k": 1000000.0,
+                  "o": 5882.352941176471,
+                  "tolerance": 1e-6
+                },
+                {
+                  "T": 7000.0,
+                  "a": 2700.0,
+                  "f": 9465.698705731505,
+                  "g": 9.8,
+                  "h": 1505.7661960005194,
+                  "k": 1000000.0,
+                  "o": 5882.352941176471,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "A fresh fault face slopes at about fifty degrees, steeper than any sand heap. On a heavy world a tall one would slump into a pile of blocks. On a small moon the ice is strong enough, and weighs so little, that it just stands.",
+                "science": "Culmann's wedge: a slope of angle β holds until the weight of a wedge behind it beats the grip c and the friction φ on its base. Any part of the drop above that height lies at the angle loose ground rests at. The opening is the drop over tan β."
+              },
+              "formula": "B = atan2(b, 1)\nF = atan2(m, 1)\nh = if b > m then 4 * k / (a * g) * sin(B) * cos(F) / (1 - cos(B - F)) else T\ns = min(T, h)\nf = s / b + (T - s) / r\no = T / b",
+              "inputs": {
+                "T": {
+                  "kind": "fault.drop",
+                  "name": "how far one side has dropped",
+                  "unit": "m"
+                },
+                "a": {
+                  "kind": "material.ice_density",
+                  "name": "how dense the icy crust is",
+                  "unit": "kg m-3"
+                },
+                "b": {
+                  "kind": "model.fault_slope",
+                  "name": "slope a fresh fault breaks at, rise over run (1.19 is 50 degrees)",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "pull of the world's gravity",
+                  "unit": "m s-2"
+                },
+                "k": {
+                  "kind": "material.cohesion",
+                  "name": "grip of the ice the face is cut in",
+                  "unit": "Pa"
+                },
+                "m": {
+                  "kind": "model.friction",
+                  "name": "friction of cold ice on ice",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "model.rest_slope",
+                  "name": "slope loose blocks rest at, rise over run (0.67 is 34 degrees)",
+                  "unit": "1"
+                }
+              },
+              "name": "How steep a fault cliff stands",
+              "outputs": {
+                "f": {
+                  "kind": "fault.face_width",
+                  "name": "how far out the foot of the face stands from its top",
+                  "unit": "m"
+                },
+                "h": {
+                  "kind": "fault.standing_height",
+                  "name": "tallest face of this slope that holds itself up",
+                  "unit": "m"
+                },
+                "o": {
+                  "kind": "fault.opening",
+                  "name": "how far the ground has been pulled apart across the fault",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1029/97JE00802",
+                "text": "Pappalardo, R. T., Reynolds, S. J. and Greeley, R. 1997, Journal of Geophysical Research 102, 13369",
+                "where": "Miranda's faults broke at about 50 degrees"
+              }
+            },
+            "id": "sse.fault.cliff_face",
+            "inputs": [
+              {
+                "letter": "T",
+                "port": "drop"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "a",
+                "port": "ice_density"
+              },
+              {
+                "letter": "k",
+                "port": "grip"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "f",
+                "port": "face_width"
+              },
+              {
+                "letter": "o",
+                "port": "opening"
+              },
+              {
+                "letter": "h",
+                "port": "stands_to"
+              }
+            ],
+            "params": [
+              {
+                "default": 1.19,
+                "description": "slope a fresh fault breaks at, rise over run (1.19 is 50 degrees) (measured: Pappalardo, R. T., Reynolds, S. J. and Greeley, R. 1997, Journal of Geophysical Research 102, 13369)",
+                "letter": "b",
+                "param": "fault_slope",
+                "range": [
+                  0.3,
+                  4.0
+                ]
+              },
+              {
+                "default": 0.55,
+                "description": "friction of cold ice on ice (measured: Schulson, E. M. and Fortt, A. L. 2012, Journal of Geophysical Research 117, B12204)",
+                "letter": "m",
+                "param": "friction",
+                "range": [
+                  0.05,
+                  1.0
+                ]
+              },
+              {
+                "default": 0.67,
+                "description": "slope loose blocks rest at, rise over run (0.67 is 34 degrees) (assumed: Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press. doi)",
+                "letter": "r",
+                "param": "rest_slope",
+                "range": [
+                  0.2,
+                  1.0
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "gravity",
+                "says": "gravity"
+              },
+              {
+                "port": "ice_density",
+                "says": "the ice's density"
+              }
+            ],
+            "references": [
+              "Pappalardo, R. T., Reynolds, S. J. and Greeley, R. 1997, Journal of Geophysical Research 102, 13369: extensional tilt blocks on Miranda. doi:10.1029/97JE00802",
+              "Beddingfield, C. B., Burr, D. M. and Emery, J. P. 2015, Icarus 247, 35: fault geometries on Uranus' satellite Miranda. doi:10.1016/j.icarus.2014.09.048",
+              "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press. doi:10.1017/CBO9780511843877",
+              "Schulson, E. M. and Fortt, A. L. 2012, Journal of Geophysical Research 117, B12204: friction of ice on ice, 0.15 to 0.76 between 98 and 263 K. doi:10.1029/2012JB009219"
+            ],
+            "shown": "h = 4c/(ρg) · sin β cos φ/(1 − cos(β − φ)); f = h/tan β + (T − h)/tan 34°",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 160000.0,
+                  "R": 236000.0,
+                  "n": 37.76,
+                  "o": 5900.0,
+                  "tolerance": 1e-6,
+                  "w": 80000.0,
+                  "x": 0.015
+                },
+                {
+                  "L": 600000.0,
+                  "R": 1190000.0,
+                  "n": 530.0023391812866,
+                  "o": 1900.0,
+                  "tolerance": 1e-6,
+                  "w": 300000.0,
+                  "x": 0.01
+                },
+                {
+                  "L": 70000.0,
+                  "R": 1560000.0,
+                  "n": 1483.3371428571427,
+                  "o": 600.0,
+                  "tolerance": 1e-6,
+                  "w": 35000.0,
+                  "x": 0.0006
+                }
+              ],
+              "explain": {
+                "curious": "The crust has to find a certain amount of extra ground. A tall cliff opens a lot at once, so a small moon gets it over with in a dozen huge cliffs where a bigger one needs hundreds of small ones.",
+                "science": "Area made by the stretch, 2ε of the sphere, over the area one fault opens: its opening times its length, tapering to nothing at both ends as (1 − u²)^1.5, whose mean is 3π/16. One fault grows to its full drop before the next breaks, because a shell floating on water feels no drag at its base and a break relieves it for a long way round; on Charon the few largest faults do hold most of the stretch. The length is a stand-in: two bend lengths, so the ground at the middle is free to drop."
+              },
+              "formula": "L = min(k * w, pi / 2 * R)\nn = 2 * x * 4 * pi * R * R / (o * L * t)",
+              "inputs": {
+                "R": {
+                  "kind": "body.radius",
+                  "name": "the world's radius",
+                  "unit": "m"
+                },
+                "k": {
+                  "kind": "model.length_ratio",
+                  "name": "length of a cliff in bend lengths",
+                  "unit": "1"
+                },
+                "o": {
+                  "kind": "fault.opening",
+                  "name": "how far the ground is pulled apart across one fault",
+                  "unit": "m"
+                },
+                "t": {
+                  "kind": "model.taper_mean",
+                  "name": "mean drop along the cliff over its drop at the middle",
+                  "unit": "1"
+                },
+                "w": {
+                  "kind": "fault.bend_length",
+                  "name": "how far from the fault the ground stays bent",
+                  "unit": "m"
+                },
+                "x": {
+                  "kind": "fault.strain",
+                  "name": "stretch taken up by cracks that open",
+                  "unit": "1"
+                }
+              },
+              "name": "How many fault cliffs a stretch makes",
+              "outputs": {
+                "L": {
+                  "kind": "fault.length",
+                  "name": "how long one cliff runs",
+                  "unit": "m"
+                },
+                "n": {
+                  "kind": "fault.count",
+                  "name": "how many full-grown cliffs that stretch makes",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1130/0091-7613(1998)026<0967:MOCRA>2.3.CO;2",
+                "text": "Scholz, C. H. and Contreras, J. C. 1998, Geology 26, 967",
+                "where": "the stretch is shared out over faults of one size"
+              }
+            },
+            "id": "sse.fault.how_many",
+            "inputs": [
+              {
+                "letter": "o",
+                "port": "opening"
+              },
+              {
+                "letter": "w",
+                "port": "bend_length"
+              },
+              {
+                "letter": "R",
+                "port": "radius"
+              },
+              {
+                "letter": "x",
+                "port": "pulled_apart"
+              }
+            ],
+            "models": {
+              "t": {
+                "grade": "derived",
+                "source": "The mean of (1 − u²)^1.5 from end to end, 3π/16, the taper the cliff is drawn with.",
+                "value": 0.5890486225480862
+              }
+            },
+            "outputs": [
+              {
+                "letter": "L",
+                "port": "length"
+              },
+              {
+                "letter": "n",
+                "port": "count"
+              }
+            ],
+            "params": [
+              {
+                "default": 2.0,
+                "description": "length of a cliff in bend lengths (assumed: Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press. doi)",
+                "letter": "k",
+                "param": "length_ratio",
+                "range": [
+                  0.5,
+                  20.0
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "opening",
+                "says": "the opening"
+              },
+              {
+                "port": "bend_length",
+                "says": "the bend length"
+              },
+              {
+                "port": "radius",
+                "says": "radius"
+              }
+            ],
+            "references": [
+              "Scholz, C. H. and Contreras, J. C. 1998, Geology 26, 967: mechanics of continental rift architecture (a fault stops growing when bending the crust costs more than the fault's own weakness saves). doi:10.1130/0091-7613(1998)026<0967:MOCRA>2.3.CO;2",
+              "Hammond, N. P., Barr, A. C. and Parmentier, E. M. 2016, Geophysical Research Letters 43, 6775: recent tectonic activity on Pluto driven by phase changes in the ice shell. doi:10.1002/2016GL069220",
+              "Beyer, R. A. and others 2017, Icarus 287, 161: Charon tectonics (most of the stretch is in the few largest faults). doi:10.1016/j.icarus.2016.12.018"
+            ],
+            "shown": "n = 2 ε · 4πR²/(o L · 3π/16)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 5901.118538040056,
+                  "c": 550.0,
+                  "f": 5900.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "F": 700.0,
+                  "c": 20000.0,
+                  "f": 100.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Small impacts shake loose grains downhill, a little at a time. In a hundred million years that rounds off a few dozen metres, which Miranda's cliffs hardly notice.",
+                "science": "Topographic diffusion of a ramp: its squared width over 12 grows by 2Kt, exactly as the spread of heat in a bar. Bare cold ice sheds less than loose soil, so this is the most it can soften by creep."
+              },
+              "formula": "F = sqrt(f * f + 24 * max(c, 0))",
+              "inputs": {
+                "c": {
+                  "kind": "surface.creep_done",
+                  "name": "how far loose ground has crept since",
+                  "unit": "m2"
+                },
+                "f": {
+                  "kind": "fault.face_width",
+                  "name": "width of the face when it was fresh",
+                  "unit": "m"
+                }
+              },
+              "name": "How a cliff's face softens with age",
+              "outputs": {
+                "F": {
+                  "kind": "fault.face_width",
+                  "name": "width of the face now",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1002/2014JE004698",
+                "text": "Fassett, C. I. and Thomson, B. J. 2014, JGR Planets 119, 2255",
+                "where": "slopes soften as heat spreads"
+              }
+            },
+            "id": "sse.fault.worn_face",
+            "inputs": [
+              {
+                "letter": "f",
+                "port": "face_width"
+              },
+              {
+                "letter": "c",
+                "port": "creep_done"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "F",
+                "port": "face_width_now"
+              }
+            ],
+            "references": [
+              "Fassett, C. I. and Thomson, B. J. 2014, JGR Planets 119, 2255: lunar crater degradation read as topographic diffusion. doi:10.1002/2014JE004698"
+            ],
+            "shown": "f = √(f₀² + 24 K t)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "R": 236000.0,
+                  "S": 6000000.0,
+                  "a": 116649.42962289142,
+                  "b": 58324.71481144571,
+                  "tolerance": 1e-6,
+                  "w": 300000.0
+                },
+                {
+                  "R": 236000.0,
+                  "S": 6000000.0,
+                  "a": 116649.42962289142,
+                  "b": 40000.0,
+                  "tolerance": 1e-6,
+                  "w": 40000.0
+                }
+              ],
+              "explain": {
+                "curious": "One cliff alone tilts the land for a hundred kilometres. Put another cliff nearby and the land between them is a broken block, which tips as one piece and bends no further than halfway.",
+                "science": "The world's area over the length of all its cliffs, and the bend cut off half way to the next one. How breaking the plate up lowers the cost of more slip is left out."
+              },
+              "formula": "a = 4 * pi * R * R / S\nb = min(w, a / 2)",
+              "inputs": {
+                "R": {
+                  "kind": "body.radius",
+                  "name": "the world's radius",
+                  "unit": "m"
+                },
+                "S": {
+                  "kind": "fault.length",
+                  "name": "length of every cliff the crust has made, end to end",
+                  "unit": "m"
+                },
+                "w": {
+                  "kind": "fault.bend_length",
+                  "name": "how far from a lone fault the ground stays bent",
+                  "unit": "m"
+                }
+              },
+              "name": "How far apart fault cliffs stand",
+              "outputs": {
+                "a": {
+                  "kind": "fault.spacing",
+                  "name": "how far one cliff is from the next",
+                  "unit": "m"
+                },
+                "b": {
+                  "kind": "fault.bend_length",
+                  "name": "how far the ground stays bent among its neighbours",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.icarus.2016.12.018",
+                "text": "Beyer, R. A. and others 2017, Icarus 287, 161",
+                "where": "the stretch of a whole world shared among its faults"
+              }
+            },
+            "id": "sse.fault.cliff_spacing",
+            "inputs": [
+              {
+                "letter": "w",
+                "port": "bend_length"
+              },
+              {
+                "letter": "S",
+                "port": "length_of_all"
+              },
+              {
+                "letter": "R",
+                "port": "radius"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "a",
+                "port": "spacing"
+              },
+              {
+                "letter": "b",
+                "port": "bend_drawn"
+              }
+            ],
+            "positive": [
+              {
+                "port": "length_of_all",
+                "says": "the length of all the cliffs"
+              },
+              {
+                "port": "radius",
+                "says": "radius"
+              }
+            ],
+            "references": [
+              "Scholz, C. H. and Contreras, J. C. 1998, Geology 26, 967: mechanics of continental rift architecture (a fault stops growing when bending the crust costs more than the fault's own weakness saves). doi:10.1130/0091-7613(1998)026<0967:MOCRA>2.3.CO;2",
+              "Beyer, R. A. and others 2017, Icarus 287, 161: Charon tectonics (most of the stretch is in the few largest faults). doi:10.1016/j.icarus.2016.12.018"
+            ],
+            "shown": "a = 4πR²/ΣL;  b = min(α, a/2)",
+            "version": "1.0.0"
+          }
+        ],
+        "family": "fault",
+        "format": "sse.formulas/1"
+      },
+      {
         "about": "Physics blocks whose maths is a formula: which plane a moon's orbit keeps to, between its planet's equator and its planet's orbit (track MP). crates/sse-kernel/src/orbits.rs places every moon by them.",
         "atoms": [
           {
@@ -137986,6 +140086,20 @@
         "range": null
       },
       {
+        "description": "the width at which ice slumps, over the width at which rock does",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crater.give_way",
+        "range": null
+      },
+      {
         "description": "how gravity changes a crater's size, 1 at the reference gravity",
         "dim": [
           0,
@@ -138011,6 +140125,20 @@
           0
         ],
         "id": "crater.gravity_power",
+        "range": null
+      },
+      {
+        "description": "how much of a crater's hole is dug in ice",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crater.ice_share",
         "range": null
       },
       {
@@ -140839,6 +142967,160 @@
           0
         ],
         "id": "eye.wavelength_nm",
+        "range": null
+      },
+      {
+        "description": "how far from a fault the ground stays bent",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fault.bend_length",
+        "range": null
+      },
+      {
+        "description": "how many full-grown fault cliffs a stretch of the crust makes",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fault.count",
+        "range": null
+      },
+      {
+        "description": "how far the ground on one side of a fault has dropped",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fault.drop",
+        "range": null
+      },
+      {
+        "description": "how far out the foot of a cliff stands from its top",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fault.face_width",
+        "range": null
+      },
+      {
+        "description": "how long a fault cliff runs",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fault.length",
+        "range": null
+      },
+      {
+        "description": "how far the ground is pulled apart across a fault",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fault.opening",
+        "range": null
+      },
+      {
+        "description": "how far one fault cliff is from the next",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fault.spacing",
+        "range": null
+      },
+      {
+        "description": "tallest face that holds itself up",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fault.standing_height",
+        "range": null
+      },
+      {
+        "description": "depth of crust cold enough to snap",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fault.stiff_depth",
+        "range": null
+      },
+      {
+        "description": "stretch of the crust as a share of its length (below zero: squeezed)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fault.strain",
+        "range": null
+      },
+      {
+        "description": "how far the ground stands above where it would with every drop of its water melted",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fault.swelling",
         "range": null
       },
       {
@@ -150578,6 +152860,20 @@
         "range": null
       },
       {
+        "description": "how hard a solid grips itself before it breaks",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "material.cohesion",
+        "range": null
+      },
+      {
         "description": "the main gas's condensation temperature at its pressure (K)",
         "dim": [
           0,
@@ -150648,6 +152944,20 @@
         "range": null
       },
       {
+        "description": "how hard ice must be pushed before it gives way",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "material.ice_strength",
+        "range": null
+      },
+      {
         "description": "heat given out when a kilogram of a substance condenses (J/kg)",
         "dim": [
           2,
@@ -150659,6 +152969,20 @@
           0
         ],
         "id": "material.latent_heat",
+        "range": null
+      },
+      {
+        "description": "density of a liquid",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "material.liquid_density",
         "range": null
       },
       {
@@ -150732,6 +153056,20 @@
         "range": null
       },
       {
+        "description": "how much a solid thins when it is stretched",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "material.poisson_ratio",
+        "range": null
+      },
+      {
         "description": "share of light a material's ground sends back, against a white Lambertian surface",
         "dim": [
           0,
@@ -150746,6 +153084,20 @@
         "range": null
       },
       {
+        "description": "how hard a solid is to shear",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "material.rigidity",
+        "range": null
+      },
+      {
         "description": "density of rock at low pressure",
         "dim": [
           -3,
@@ -150757,6 +153109,20 @@
           0
         ],
         "id": "material.rock_density",
+        "range": null
+      },
+      {
+        "description": "how hard rock must be pushed before it gives way",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "material.rock_strength",
         "range": null
       },
       {
@@ -161480,6 +163846,20 @@
         "range": null
       },
       {
+        "description": "how deep the ground is ice, in kilometres; none for rock",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.ice_depth_km",
+        "range": null
+      },
+      {
         "description": "depth of open ice an airless world loses over its age",
         "dim": [
           1,
@@ -161743,6 +164123,20 @@
           0
         ],
         "id": "surface.low_pressure_shields",
+        "range": null
+      },
+      {
+        "description": "how far the ground typically stands from a ball, in lumps left from how the world formed",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.lumps",
         "range": null
       },
       {

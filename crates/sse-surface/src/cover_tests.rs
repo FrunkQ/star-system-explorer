@@ -60,6 +60,7 @@ fn inputs<'a>(
     CoverInputs {
         air: Air::guess(&s.cover, e, b.pressure_bar, b.oceans > 0.0),
         water: b.oceans > 0.0 || b.water_fraction > 0.0,
+        ice_km: crate::ice_ground::ice_depth_km(b, e),
         climate,
         life: 0.0,
         plates,
@@ -108,6 +109,7 @@ fn moon(s: &SurfaceSettings) -> (Body, SurfaceEnvelope, Atlas) {
         history: &hist,
         water: &water,
         pressure_bar: 0.0,
+        ice_km: crate::ice_ground::ice_depth_km(&b, &e),
         plates: None,
         ground: None,
     };

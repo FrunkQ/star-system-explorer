@@ -323,12 +323,13 @@ pub fn engines_at(at: &str) -> impl Iterator<Item = &'static Engine> + '_ {
 /// (CT4b): a flow of its own that starts at [`WORLD_RESOLVED`] and publishes
 /// one of these drives the world. Any other shipped flow a GM starts there
 /// is shown beside the facts.
-const WORLD_ASKS: [&str; 6] = [
+const WORLD_ASKS: [&str; 7] = [
     MAGNETIC_MOMENT,
     TIDAL_POWER,
     MOON_DUST,
     ICE_OPENS,
     AIR_FROM_ICE,
+    FAULT_DROP,
     PLANE_TILT,
 ];
 pub const MAGNETIC_MOMENT: &str = "body.magnetic_moment";
@@ -339,6 +340,8 @@ pub const MOON_DUST: &str = "dust.mass_inflow";
 pub const ICE_OPENS: &str = "icy.opens";
 /// IF3: whether a thin air is the breath of ice on the ground.
 pub const AIR_FROM_ICE: &str = "icy.air_from_ice";
+/// How tall the cliffs of a cracked icy crust are (TX).
+pub const FAULT_DROP: &str = "fault.drop";
 /// The plane a moon's orbit keeps to (MP1).
 pub const PLANE_TILT: &str = "plane.tilt";
 
