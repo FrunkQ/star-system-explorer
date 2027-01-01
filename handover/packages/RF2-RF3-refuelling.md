@@ -29,6 +29,12 @@ yes to all five steps. 19:15 UTC: one master element list, "just adding data to 
   `base-ship-roles` is in the app's own stack.
 - On a ship's card: Standing orders (this was RO3): stops, days, must refuel, top up where it can, go round again, start, stop after this trip.
 
+## Gaps or ice (after the coordinator's note, 20:05 UTC)
+
+Phobos and Deimos were offered as ice. Cause: `water_share` read any small world lighter than rock as part ice. Gaps make a world light too. New block `sse.surface.void_share`: the most of a world that
+could be empty gaps, from the weight at its middle. Where rock with that many gaps is light enough by itself, the density says nothing of ice: the surface is bare rock, and its water is "not known", not none.
+No world is named. Amalthea, Janus, Mimas, Enceladus, Ceres and Europa read as before (test `a_hollow_heap_of_rock_is_not_read_as_ice`).
+
 ## Left, known
 
 - The planner goes between worlds round the star and has never been handed moons, so an order cannot name Europa or Titan, though those are where most fuel is.
@@ -39,7 +45,8 @@ yes to all five steps. 19:15 UTC: one master element list, "just adding data to 
 - A jump drive's fuel counts for the answer, and is not put in its tank by a stop.
 - Two ships at one world: if the earlier plan is called off after the later one was made, the later total is not recounted.
 - A ship does not choose where to go, or make a detour for fuel: that is ship roles that pick (RO4), with the economy in 4.1.
-- Phobos and Deimos are offered as ice because their low density is read so (fudge row `rf2-phobos-ice.md`).
+- Deimos's mass in base-sol (2.4e15 kg, NSSDC) is well above the lighter, later figure (density about 1480 kg/m³, Ramsley and Head 2021). Not changed here; the ice reading is right at both.
+- `small_shape`, which draws a small body's lump, still reads a light body as rock and ice (fudge row SB-density-makeup): it has no gaps to give it at a given mass and size. It feeds no resource.
 
 Checks: see the pull request. Kernel tests `a_ship_refuels_where_a_world_holds_what_it_burns`, `a_route_refuels_and_resupplies_out_of_the_world_it_stops_at`;
 browser test `tests/ui/resources.e2e.mjs`; pictures `sse4/handover-screens/RF3-screens/`.

@@ -157,6 +157,12 @@ fn an_edit_to_a_ground_block_reaches_the_moons() {
     };
     moves("sse.surface.ice_share_from_density", 1.1, &ice);
     moves("sse.surface.open_ice_loss", 10.0, &ice);
+    // A light rubble heap with no gaps to speak of would have to be ice.
+    let mut heap = rubble();
+    heap.water_from_density = true;
+    heap.radius_earth *= 1.2;
+    let share = || crate::ice_ground::water_share(&heap).to_string();
+    moves("sse.surface.void_share", 0.1, &share);
 }
 
 /// RB8: an ice shell's depth, and the cracking that goes with it.
