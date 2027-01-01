@@ -74,6 +74,10 @@ try {
     assert.ok(said && Number(said[1]) > 100 && Number(said[2]) > 1400 && Number(said[3]) > 2, `Io erupts: ${await volcanoes.textContent()}`);
     await settled(io, "rest");
     await shot(io, "ve1-io-in-space");
+    // VE2: its own globe, on the World level and on the card beside it, wears the same plumes.
+    assert.deepEqual(await io.evaluate(() => window.sse.drive("world", { address: "u:kestrel/sys:sol/body:jupiter/body:io" })), { status: "done" });
+    await io.waitForFunction(() => Number(document.querySelector("[data-true-globe='drawn']")?.getAttribute("data-plumes") ?? 0) > 2, null, { timeout: 60000 });
+    await shot(io, "ve2-io-globe");
     await inSpace("u:kestrel/sys:sol/body:jupiter/body:europa");
     await settled(io, "rest");
     assert.ok(!/^Europa:/.test((await volcanoes.count()) ? await volcanoes.textContent() : ""), "Europa, ice outside and cool inside, has no volcanoes");

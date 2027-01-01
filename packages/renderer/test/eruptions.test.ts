@@ -1,7 +1,7 @@
 // Volcanoes at work in True (VE1): where a plume's dust hangs, and how bright a patch of lava smaller than a pixel looks.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { eruptionDraw, eruptionNote, eruptionsHold, plumeDepth, plumeDust, PLUME_DUST_ALL, spotHeat, spotLight, type EruptionFacts } from "../src/eruptions.ts";
+import { eruptionDraw, eruptionNote, eruptionsHold, plumeDepth, plumeDust, PLUME_DUST_ALL, spotHeat, spotLight, type EruptionFacts, plumesSeen, plumesSeenNote } from "../src/eruptions.ts";
 
 const R = 1.8216e6;
 const io: EruptionFacts = {
@@ -53,4 +53,26 @@ test("an answer stands while the same plumes do, and the note says what is up", 
   assert.match(eruptionNote("Io", io), /^Io: 1 volcano/);
   assert.match(eruptionNote("Io", io), /80 trillion watts.*1852 K.*80 km high/);
   assert.equal(eruptionNote("Europa", { ...io, floors: [] }), "");
+});
+
+test("from the ground: a plume's top stands over the horizon as far off as its height reaches, and where it is said", () => {
+  const R = 1.8216e6;
+  const at = (lat: number, lon: number, h: number) => {
+    const [a, o] = [(lat * Math.PI) / 180, (lon * Math.PI) / 180];
+    return { id: "v", kind: "pele", dir: [Math.cos(a) * Math.cos(o), Math.cos(a) * Math.sin(o), Math.sin(a)] as const, height_m: h, ring_m: 2 * h, flight_s: 1000, veil: [0, 0, 0] as const, until_s: 1 };
+  };
+  const site = { lat_deg: 0, lon_deg: 0 };
+  const see = (...plumes: ReturnType<typeof at>[]) => plumesSeen({ at_s: 0, erupted_w: 0, lava_k: 0, crust_k: 0, plumes, floors: [], resting: 0 }, R, site);
+  // Absolute, by hand: a 300 km canopy reaching 600 km out clears the horizon 30 degrees of Io (955 km) off, not 50.
+  assert.equal(see(at(0, 30, 3e5)).length, 1);
+  assert.equal(see(at(0, 50, 3e5)).length, 0);
+  assert.match(plumesSeenNote(see(at(10, 0, 1e5))), /^A volcano's plume 100 km high stands up to 15° high in the north, its vent 318 km off\.$/);
+  // Inside its ring of falling dust, 200 km out, it is overhead.
+  assert.match(plumesSeenNote(see(at(0, 5, 1e5), at(0, 25, 3e5))), /straight overhead, its vent 159 km off, and 1 more stands above the horizon\.$/);
+  assert.match(plumesSeenNote(see(at(0, -20, 3e5))), /high in the west/);
+  assert.equal(plumesSeenNote([]), "");
+});
+
+test("far over the canopy there is no dust, and no number that is none", () => {
+  for (const h of [1.3, 2, 2.1, 2.5, 4]) for (const r of [0, 0.5, 2.3]) assert.ok(plumeDust(r, h) >= 0 && plumeDust(r, h) < 1e-6, `${r} ${h}: ${plumeDust(r, h)}`);
 });

@@ -34,7 +34,7 @@ before and after the same plumes stand. A vent's life line (`features.rs`) is no
 - `true-store.ts` `readEruptions` reads again only when the date leaves `holds_s`.
 
 ## What the physics gives
-Io today: 293 vents carry 71 TW; 15 plumes, 68 to 478 km high (measured: about 50 to 500); lava at 1,839 K. Venus has
+Io on 26 November 2026: 293 vents carry 71 TW; 12 plumes, 74 to 478 km high (measured: about 50 to 500); lava at 1,839 K. Venus has
 volcanoes and its air stops every plume. The Moon, Mercury, Europa and Callisto: none.
 
 ## Learnt
@@ -50,8 +50,17 @@ volcanoes and its air stops every plume. The Moon, Mercury, Europa and Callisto:
 - `contract.jsonl` does not move. `time.json`: the manifest line only, for the process `vent.eruption`. `areas/`: eruptions is
   new; landforms (a life line is a spell) and physics-creator (new blocks listed) change.
 
+## VE2: on a globe of its own, and from the ground
+- One way to draw a plume: `gpu-eruptions.ts` again, in the site's frame (`gpu-surface.ts`), its light in that view's units and
+  dimmed by what air there is. Enceladus's jets (`plumes.ts`) are points of ice and show no shape from inside or close to.
+- The globes take it through the one True door: `views/body/src/eruptions-worn.ts`. They draw back to hold the tallest plume.
+- From the ground a line says where to look: "A volcano's plume 116 km high stands up to 11° high in the south, its vent 414 km off."
+- Found on the way: over twice a plume's height the sum took the root of a number below nothing, so a black hole stood in the
+  sky. From space it was black on black.
+
 ## Left
-- The Body card's globe and the ground view do not draw plumes yet.
+- A plume you stand inside is hidden by the far ground behind it when you look down from high up.
+- Lava's glow is not drawn from the ground.
 - A kept landform's plume does not change its deposit over the spell.
 
 Fudges: `docs/fudges/0680-power-books-track-rk-rk9/ve1-*.md`, `l5-vent-kinds.md`. Pictures: project files

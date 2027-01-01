@@ -20,7 +20,10 @@ import type { StageDevice } from "./stage/stage.ts";
 import { coarserGrid, vectorSpotColour, VECTOR_SPOT_PX, flatLitFill, FLAT_LIT_AMBIENT, wireColour, cellsOf, WIRE_COVERS, wireGround, wireQuadEdges, type WireLook } from "./wire-look.ts";
 import { wireStride } from "../../ui-contract/src/index.ts";
 import { makeAuroraSky, type AuroraSkyGpu } from "./gpu-aurora-sky.ts";
-import type { AuroraSky } from "./aurora.ts";
+import { toSite, type AuroraSky } from "./aurora.ts";
+import { makeEruptions, type EruptionGpu } from "./gpu-eruptions.ts";
+import type { EruptionDraw } from "./eruptions.ts";
+import { STAR_LIGHT } from "./star-light.ts";
 import type { SkyDome } from "./sky-dome.ts";
 import { fresnelNode } from "./sea-node.ts";
 import type { SurfaceLook } from "./materials/gpu-material.ts";
@@ -201,6 +204,8 @@ export interface SurfaceFrame {
   quality?: { /** Looks at each pixel's edges (finish.ts `samples`). */ samples?: number; rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number; jitter?: [number, number] };
   /** True look: the aurora over the site (aurora.ts `auroraSky`, VP-AU7), drawn by gpu-aurora-sky.ts. */
   aurora?: AuroraSky | null;
+  /** True look: the world's volcanoes at work (eruptions.ts), their plumes seen from this site, drawn as from space by gpu-eruptions.ts. */
+  eruptions?: { draw: EruptionDraw; site: { lat_deg: number; lon_deg: number } } | null;
   /**
    * The scene's lights (lights.ts, one light system): placed lamps, the ship's, the walker's own; positions in site
    * metres. Drawn in True only, with `lux_per_unit` the star's lux at the top of the air over the drawing's unit there
@@ -748,6 +753,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   site.add(stars);
   let starKey = "";
   let auroraSky: AuroraSkyGpu | null = null;
+  let eruptions: EruptionGpu | null = null;
+  const [eruptStand, eruptEye, eruptSun] = [new Matrix4(), new Vector3(), new Vector3()];
 
   // The land's own shadow, for the coarser sheets, the baked ground and what stands on it (gpu-far-land.ts).
   const farLand = createFarLand();
@@ -1693,6 +1700,35 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       }
       auroraSky?.set(isTrue ? (f.aurora ?? null) : null, { eye: 1 + Math.max(0, f.eye[2]) / Math.max(1, f.radius_m), sun: f.sun, tauEye: [f.tau[0] * thin, f.tau[1] * thin, f.tau[2] * thin], k: f.radius_m / Math.max(1, f.scale_height_m), exposure: f.exposure });
       const pxAngle = f.fovY / Math.max(1, f.height);
+      const plumes = isTrue && f.eruptions?.draw.plumes.length ? f.eruptions : null;
+      if (plumes && !eruptions) scene.add((eruptions = makeEruptions(true)).group);
+      if (eruptions) eruptions.group.visible = !!plumes;
+      if (plumes && eruptions) {
+        const { draw, site } = plumes;
+        const R = f.radius_m;
+        const of = (v: readonly number[]) => toSite(v, site.lat_deg, site.lon_deg);
+        const [x, y, z] = [of([1, 0, 0]), of([0, 1, 0]), of([0, 0, 1])];
+        // From the world's own frame and radius to the picture, whose middle is the eye: the world's own lies R under the site.
+        eruptStand.set(x[0] * R, y[0] * R, z[0] * R, -f.eye[0], x[1] * R, y[1] * R, z[1] * R, -f.eye[1], x[2] * R, y[2] * R, z[2] * R, -R - f.eye[2], 0, 0, 0, 1);
+        const k = R / Math.max(1, f.scale_height_m);
+        eruptions.set(
+          { ...draw, spots: [] },
+          {
+            stand: eruptStand,
+            eye: eruptEye,
+            toStar: eruptSun.set(...f.sun),
+            // The drawing's units here are the star's light itself, and what air there is dims what comes through it.
+            lit: (at) => {
+              const p = of(at);
+              const d = [p[0] * R - f.eye[0], p[1] * R - f.eye[1], (p[2] - 1) * R - f.eye[2]];
+              const mu = Math.max(0.02, d[2]! / (Math.hypot(...d) || 1));
+              const mass = Math.sqrt((k * mu) ** 2 + 2 * k + 1) - k * mu;
+              return [0, 1, 2].map((i) => ((f.sunRgb[i]! * f.exposure) / STAR_LIGHT) * Math.exp(-f.tau[i]! * thin * mass)) as [number, number, number];
+            },
+            px_per_rad: 1 / pxAngle,
+          },
+        );
+      }
       const rs = isTrue ? Math.max(0.25, Math.min(1, f.quality?.render_scale ?? 1)) : 1;
       // The weather: the light on level ground under a clear sky is what the deck soaks and the murk scatters.
       // Taken at the deck's top, above the haze that reddens the light lower down.
@@ -1844,6 +1880,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       for (const t of [farTex, tables.texture, viewTex]) t.dispose();
       stars.geometry.dispose();
       auroraSky?.dispose();
+      eruptions?.dispose();
       shellLight?.dispose();
       for (const c of shellCubes) c.into.dispose();
       weather.dispose();

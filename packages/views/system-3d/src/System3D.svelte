@@ -32,7 +32,7 @@
   import { shipNames } from "../../system-chart/src/ship-names.ts";
   import { besideOf, CraftFaces, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, visitFrom, type CraftHere, carried } from "./crafts.ts";
   import { docksDrawn, formAnchor, formDrawn, formLines, formMiddle, formReach, formShapes, hasHull, HULL_NEAR, lightAfter, NO_FORMS, type FormHere, type FormMiddle, type FormPlace } from "./forms.ts";
-  import { bandLines, CENTRE_DRAWN, hasChildren, layout, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D, openSpace } from "./bodies.ts";
+  import { bandLines, CENTRE_DRAWN, hasChildren, daylightAt, layout, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D, openSpace } from "./bodies.ts";
   import { keepFigures, keepWorn, mayBeSeen, type Figure, type Worn } from "./worn.ts";
 
   let {
@@ -1514,16 +1514,7 @@
   // The star's light: from the star itself when it is in the frame, else from where it lies as seen from this frame's
   // centre (opposite the centre's own place on its orbit round the star).
   // Hot glow (hot-glow.ts): the star's temperature, radius and distance from a world, through its parents.
-  function daylightOf(b: Body3D): { t_k: number; r_m: number; d_m: number } | null {
-    const st = bodies.find((x) => x.parent === null);
-    let top = b;
-    while (top.parent !== null && top.parent !== st?.id) {
-      const up = bodies.find((x) => x.id === top.parent);
-      if (!up) break;
-      top = up;
-    }
-    return st?.t_k && st.radius_m && top.a_m ? { t_k: st.t_k, r_m: st.radius_m, d_m: top.a_m } : null;
-  }
+  const daylightOf = (b: Body3D) => daylightAt(bodies, b);
   // Aurorae (aurora.ts): the world's plan under the view's exposure, its star's light at the top of its air as the
   // point light's strength (3) gives it (hot-glow.ts `daylightFlux`, the renderer's one copy of the light door's sum, weighed by the eye through lights.ts `starLuxAtTop`), so the shells and the lit ground share one exposure; Long lifts faint light.
   function auroraOf(b: Body3D): AuroraDraw | null {

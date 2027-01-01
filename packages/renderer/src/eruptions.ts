@@ -7,6 +7,7 @@
 // rise and fall: an umbrella, thick at the vent and along its canopy. Voyager's pictures of Prometheus are matched by
 // exactly that (Strom et al. 1981, doi:10.1029/ja086ia10p08593: one speed, angles from 0 to 55 degrees).
 import { planck } from "../../ui-contract/src/index.ts";
+import { toSite } from "./aurora.ts";
 import { engineHeat, starGrey } from "./drive-light.ts";
 import { hotGlow, type Daylight } from "./hot-glow.ts";
 import { THERMAL_IR_M } from "./true-look.ts";
@@ -58,7 +59,8 @@ export function plumeDust(r: number, h: number): number {
   const d = 4 - 4 * h - r * r;
   const w = Math.max(0.02, (8 - 4 * h) * PLUME_SPREAD_SHARE);
   const edge = step(-1.5 * w, w, d) / Math.sqrt(Math.sqrt(d * d + w * w));
-  const late = 2 * (2 - h + Math.sqrt(Math.max(0, d)));
+  // Far over the canopy no grain ever comes: kept above nothing, or its root is no number.
+  const late = Math.max(1e-3, 2 * (2 - h + Math.sqrt(Math.max(0, d))));
   const early = (4 * (r * r + h * h + PLUME_MOUTH ** 2)) / late;
   const cone = Math.cos((PLUME_CONE_DEG * Math.PI) / 180);
   let sum = 0;
@@ -108,6 +110,51 @@ export function eruptionDraw(f: EruptionFacts, o: { radius_m: number; at_s: numb
     heat: o.star && o.star.t_k > 0 ? { ground: ir(o.ground_k), crust: ir(f.crust_k), lava: ir(f.lava_k), star_k: o.star.t_k } : null,
     at_s: o.at_s,
   };
+}
+
+/** A plume as someone at a site sees it: how high in the sky its canopy reaches and how far round from north (to the east) its vent lies, and how far off its vent is. */
+export interface PlumeSeen {
+  top_deg: number;
+  bearing_deg: number;
+  away_m: number;
+  height_m: number;
+}
+
+/**
+ * The plumes that stand over the level horizon at a site, the highest in the sky first. Each is looked at along its
+ * canopy from over its vent to where it comes down nearest the site: from under its edge the near side stands highest.
+ */
+export function plumesSeen(f: EruptionFacts, radius_m: number, site: { lat_deg: number; lon_deg: number }): PlumeSeen[] {
+  const deg = 180 / Math.PI;
+  return f.plumes
+    .map((p) => {
+      const [e, n, u] = toSite(p.dir, site.lat_deg, site.lon_deg);
+      const along = Math.hypot(e, n);
+      const away = Math.atan2(along, u);
+      let top = -90;
+      for (let i = 0; i <= 32; i++) {
+        const out = (i / 32) * p.ring_m;
+        const r = radius_m + p.height_m * (1 - (out / p.ring_m) ** 2);
+        const a = away - out / radius_m;
+        // Under the canopy itself: it is overhead.
+        if (a <= 0) top = Math.max(top, 90);
+        else top = Math.max(top, Math.atan2(Math.cos(a) * r - radius_m, Math.sin(a) * r) * deg);
+      }
+      return { top_deg: top, bearing_deg: (Math.atan2(e, n) * deg + 360) % 360, away_m: away * radius_m, height_m: p.height_m };
+    })
+    .filter((p) => p.top_deg > 0)
+    .sort((a, b) => b.top_deg - a.top_deg);
+}
+
+const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+
+/** One line for the ground view's note: the plumes in the sky, the highest told. */
+export function plumesSeenNote(seen: readonly PlumeSeen[]): string {
+  const p = seen[0];
+  if (!p) return "";
+  const where = p.top_deg >= 89 ? "straight overhead" : `up to ${Math.max(1, Math.round(p.top_deg))}° high in the ${COMPASS[Math.round(p.bearing_deg / 45) % 8]}`;
+  const more = seen.length - 1;
+  return `A volcano's plume ${Math.round(p.height_m / 1000)} km high stands ${where}, its vent ${Math.round(p.away_m / 1000)} km off${more ? `, and ${more} more ${more === 1 ? "stands" : "stand"} above the horizon` : ""}.`;
 }
 
 /** What a soft spot of half width `s` shows of a patch whose light fills `area` of it, its middle brightest: the same light in all. */

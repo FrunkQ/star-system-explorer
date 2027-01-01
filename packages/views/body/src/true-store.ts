@@ -365,16 +365,18 @@ export async function readTrueWorld(ctx: StoreContext, system: string, address: 
 }
 
 const eruptionsOf = new Map<string, string | undefined>();
-const eruptionsReading = new Set<string>();
+const eruptionsReading = new Map<string, Promise<void>>();
 /**
  * VE1: a world's volcanoes at a date, into `trueEruptions`: read again only once the date leaves the time the kernel
- * says the same plumes stand, or the world is edited. Asked after its ground is read, which the answer is free on.
+ * says the same plumes stand, or the world is edited. Asked after its ground is read, which the answer is free on. A
+ * second asker while one read is under way waits for that one.
  */
-export async function readEruptions(ctx: StoreContext, system: string, address: string, at_s: number): Promise<void> {
+export function readEruptions(ctx: StoreContext, system: string, address: string, at_s: number): Promise<void> {
   const key = `${system}|${address}`;
-  if (eruptionsReading.has(key) || !ctx.session.readEruptions) return;
-  eruptionsReading.add(key);
-  try {
+  const under = eruptionsReading.get(key);
+  if (under) return under;
+  const p = (async () => {
+    if (!ctx.session.readEruptions) return;
     const picture = await ctx.session.pictureKey?.(system, address);
     const had = trueEruptions.get(key);
     if (eruptionsOf.has(key) && eruptionsOf.get(key) === picture && (!had || eruptionsHold(had, at_s))) return;
@@ -382,7 +384,7 @@ export async function readEruptions(ctx: StoreContext, system: string, address: 
     eruptionsOf.set(key, picture);
     if (r.ok && r.read.floors.length) trueEruptions.set(key, r.read);
     else trueEruptions.delete(key);
-  } finally {
-    eruptionsReading.delete(key);
-  }
+  })().finally(() => eruptionsReading.delete(key));
+  eruptionsReading.set(key, p);
+  return p;
 }

@@ -57,6 +57,18 @@ export interface Body3D {
   v_m_s?: [number, number, number];
 }
 
+/** A world's star as it lights it (renderer hot-glow.ts `Daylight`): its temperature and size, and how far off it is through the world's parents. */
+export function daylightAt(bodies: readonly Body3D[], b: Body3D): { t_k: number; r_m: number; d_m: number } | null {
+  const st = bodies.find((x) => x.parent === null);
+  let top = b;
+  while (top.parent !== null && top.parent !== st?.id) {
+    const up = bodies.find((x) => x.id === top.parent);
+    if (!up) break;
+    top = up;
+  }
+  return st?.t_k && st.radius_m && top.a_m ? { t_k: st.t_k, r_m: st.radius_m, d_m: top.a_m } : null;
+}
+
 /**
  * A place between the stars, for craft with no world near them: the picture stands beside them as it does beside craft
  * at a world, with nothing at the middle. Its size only sets the drawing's scale, and is a small world's.

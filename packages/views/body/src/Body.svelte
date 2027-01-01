@@ -49,6 +49,7 @@
   import { airRead, followDecks, isDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
   import { seasonal, yearOf } from "./ground-season.ts";
   import { onTrue, trueAirs, trueSurfaces } from "./true-store.ts";
+  import { eruptionsWorn, wantEruptions } from "./eruptions-worn.ts";
   import { thenLook, wantThen } from "./true-then.ts";
   import { fromSystemScene } from "../../system-3d/src/bodies.ts";
 
@@ -759,6 +760,14 @@
     void thenKey;
     if (a) untrack(() => wantThen(ctx, at, a));
   });
+  // VE2: its volcanoes at the date in view, once its ground is here.
+  $effect(() => {
+    void trueVersion;
+    const [sys, a, tm] = [scene.system, subject?.address, ws.time?.view_s];
+    void tm;
+    const grounded = !!got && !giant;
+    if (a) untrack(() => wantEruptions(ctx, sys, a, grounded));
+  });
   $effect(() => {
     void trueVersion;
     const dated = subject ? thenLook(scene, subject.address) : null;
@@ -771,8 +780,9 @@
       const t = dated ? dated.surface : trueSurfaces.get(k);
       const a = dated ? dated.air : trueAirs.get(k);
       const stored = t && typeof t !== "string" ? t : null;
+      const erupts = !dated && subject ? eruptionsWorn(scene, subject.address) : null;
       r.setTrueLook(
-        stored || ringed?.rings
+        stored || ringed?.rings || erupts
           ? {
               key: k,
               star: false,
@@ -783,6 +793,7 @@
               ...(a?.air ? { air: a.air } : {}),
               ...(a?.flatten ? { flatten: a.flatten } : {}),
               ...(ringed?.rings ? { rings: ringed.rings, ...(ringed.ring_kernel ? { ring_kernel: ringed.ring_kernel } : {}) } : {}),
+              ...(erupts ? { eruptions: erupts } : {}),
             }
           : null,
       );

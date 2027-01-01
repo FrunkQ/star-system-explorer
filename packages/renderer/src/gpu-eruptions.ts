@@ -47,7 +47,7 @@ interface Column {
   u: { dir: { value: Vector3 }; height: { value: number }; wide: { value: number }; reach: { value: number }; depth: { value: Vector3 }; light: { value: Vector3 }; eye: { value: Vector3 }; sun: { value: Vector3 }; now: { value: number }; puffs: { value: number } };
 }
 
-function column(): Column {
+function column(ground: boolean): Column {
   const u = { dir: uniform(new Vector3(0, 0, 1)), height: uniform(0.05), wide: uniform(1), reach: uniform(0.1), depth: uniform(new Vector3()), light: uniform(new Vector3()), eye: uniform(new Vector3()), sun: uniform(new Vector3(0, 0, 1)), now: uniform(0), puffs: uniform(0) };
   const cone = Math.cos((PLUME_CONE_DEG * Math.PI) / 180);
   const seen = Fn(() => {
@@ -90,8 +90,9 @@ function column(): Column {
       const d = float(4).sub(h.mul(4)).sub(r.mul(r)).toVar();
       const w = max(float(8).sub(h.mul(4)).mul(PLUME_SPREAD_SHARE), 0.02).toVar();
       const edge = smoothstep(w.mul(-1.5), w, d).div(sqrt(sqrt(d.mul(d).add(w.mul(w)))));
-      const late = float(2).sub(h).add(sqrt(max(d, 0))).mul(2).toVar();
-      const early = r.mul(r).add(h.mul(h)).add(PLUME_MOUTH * PLUME_MOUTH).mul(4).div(max(late, 1e-3)).toVar();
+      // (Far over the canopy no grain ever comes: kept above nothing, or its root is no number.)
+      const late = max(float(2).sub(h).add(sqrt(max(d, 0))).mul(2), 1e-3).toVar();
+      const early = r.mul(r).add(h.mul(h)).add(PLUME_MOUTH * PLUME_MOUTH).mul(4).div(late).toVar();
       const around = dot(side, e1).div(max(length(side), 1e-6));
       const flight = (t2: Node<"float">) => {
         const t1 = sqrt(t2);
@@ -111,12 +112,13 @@ function column(): Column {
     return vec4(min(u.light.mul(turned), float(MOST)), 1);
   });
   const made = (inside: boolean) => {
-    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: !inside, side: inside ? BackSide : FrontSide, ...ADDED });
+    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: !inside || ground, side: inside ? BackSide : FrontSide, ...ADDED });
     m.colorNode = seen() as never;
     const mesh = new Mesh(ball, m);
     mesh.frustumCulled = false;
     // Over the world's air and clouds: a plume stands above them (air thick enough to matter stifles it, in the chain).
-    mesh.renderOrder = 2;
+    // Over the ground view's sky too, with its aurora (gpu-aurora-sky.ts).
+    mesh.renderOrder = ground ? 998 : 2;
     return mesh;
   };
   return { outside: made(false), inside: made(true), u };
@@ -147,7 +149,8 @@ function spots(n: number, mapped: boolean) {
   return { mesh, n, mapped, at, look };
 }
 
-export function makeEruptions(): EruptionGpu {
+/** `ground`: seen by someone standing on the world, so hills and craft nearer than the plume hide it, even from inside it. */
+export function makeEruptions(ground = false): EruptionGpu {
   const group = new Group();
   group.matrixAutoUpdate = false;
   const columns: Column[] = [];
@@ -175,7 +178,7 @@ export function makeEruptions(): EruptionGpu {
       was_s = d.at_s;
       const shown = f.heat ? [] : d.plumes;
       while (columns.length < shown.length) {
-        const c = column();
+        const c = column(ground);
         columns.push(c);
         group.add(c.outside, c.inside);
       }
