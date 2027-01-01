@@ -348,7 +348,21 @@ impl Bearing {
     /// The sheet's (surface-rock, surface-ice) in force: the strengths that
     /// settle how large a world must be to round itself.
     pub fn in_force() -> (Bearing, Bearing) {
-        let of = |r: &sse_reference::Reference, name: &str| {
+        (Bearing::of("surface-rock"), Bearing::of("surface-ice"))
+    }
+
+    /// What rock and ice hold over geological time against a world's own
+    /// weight, the sheet's (formation-rock, formation-water) in force: the
+    /// strengths the small bodies' shapes read.
+    pub fn over_ages() -> (Bearing, Bearing) {
+        (
+            Bearing::of("formation-rock"),
+            Bearing::of("formation-water"),
+        )
+    }
+
+    fn of(name: &str) -> Bearing {
+        let from = |r: &sse_reference::Reference| {
             let row = r.row("mixtures", name)?;
             let v = |k: &str| {
                 let x = row.get(k)?;
@@ -360,12 +374,9 @@ impl Bearing {
             })
         };
         let ph = sse_physics::in_force();
-        let one = |name: &str| {
-            of(ph.sheet(), name)
-                .or_else(|| of(base_sheet(), name))
-                .expect("the base sheet carries surface-rock's and surface-ice's strength")
-        };
-        (one("surface-rock"), one("surface-ice"))
+        from(ph.sheet())
+            .or_else(|| from(base_sheet()))
+            .expect("the base sheet carries every ground's strength")
     }
 }
 

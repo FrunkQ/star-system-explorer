@@ -130,6 +130,7 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.surface.outweighs", Reach::Follows(&[])),
     ("sse.surface.polar_heat", Reach::Follows(&[])),
     ("sse.surface.roundness", Reach::Follows(&["G"])),
+    ("sse.surface.lumps_held", Reach::Follows(&["G"])),
     ("sse.surface.rust_coat", Reach::Follows(&[])),
     ("sse.surface.sea_cover", Reach::Follows(&[])),
     ("sse.surface.lies_liquid", Reach::Follows(&[])),

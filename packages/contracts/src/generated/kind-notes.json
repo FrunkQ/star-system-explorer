@@ -1976,6 +1976,7 @@
   "surface.lofting": "grains lifted by subliming ice, 0 to 1",
   "surface.lofting_width": "the width of the change as a share of the frost point",
   "surface.low_pressure_shields": "Andreotti et al.'s Shields number times D",
+  "surface.lumps": "how far the ground typically stands from a ball, in lumps left from how the world formed",
   "surface.lying_depth": "depth of snow or of an air's frost lying on the ground (m)",
   "surface.maturity": "how weathered bare ground is, 0 fresh to 1 fully mature",
   "surface.mean_wind_speed": "the mean wind near the ground (m s-1)",

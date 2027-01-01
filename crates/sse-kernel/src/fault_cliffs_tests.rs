@@ -59,3 +59,15 @@ fn mirandas_craters_do_not_reach_halfway_to_her_middle() {
     assert!(low > -20.0 && low < -5.0, "{low}");
     assert!(high < 15.0, "{high}");
 }
+
+/// A world just too small to count as round is still nearly a ball: its
+/// ground stood from 64 km down to 67 up when every such world was given
+/// lumps an eighth of its radius tall. Herschel's own floor lies about 11 km
+/// down.
+#[test]
+fn mimas_is_an_egg_and_no_sponge() {
+    let (low, high) = relief_km(&mut open_sol(&[]), "Mimas", 6);
+    eprintln!("Mimas's ground: {low:.1} to {high:.1} km");
+    assert!(low > -20.0, "{low}");
+    assert!(high < 15.0, "{high}");
+}

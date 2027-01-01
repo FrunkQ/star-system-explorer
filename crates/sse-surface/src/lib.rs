@@ -735,6 +735,11 @@ pub struct SurfaceEnvelope {
     /// HF6.1: the moon's tide budget, as the kernel worked it out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tide_orbit: Option<TideOrbit>,
+    /// How far its ground typically stands from a ball in lumps left from how
+    /// it formed, metres ([`lumps_m`]): worked out again with the envelope,
+    /// so not written out.
+    #[serde(skip)]
+    pub lumps_m: f64,
 }
 
 // ---------------------------------------------------------------- physics
@@ -1217,6 +1222,30 @@ pub fn round_ratio(b: &Body) -> f64 {
     laws::run("sse.surface.roundness", &x)
 }
 
+/// How far a world's ground typically stands from a ball in lumps left from
+/// how it formed, metres: what its rock and ice hold up over geological time
+/// against its own weight, by the small bodies' law and strengths
+/// (`sse.surface.lumps_held`). It fades as a world grows, with no step where
+/// it is big enough to be called round.
+pub fn lumps_m(b: &Body) -> f64 {
+    let r = b.radius_earth * R_EARTH_M;
+    let mass = b.mass_earth * M_EARTH_KG;
+    if b.deep_envelope || r <= 0.0 || mass <= 0.0 {
+        return 0.0;
+    }
+    let (rock, ice) = core::Bearing::over_ages();
+    let x = [
+        r,
+        mass,
+        crate::ice_ground::water_share(b).clamp(0.0, 1.0),
+        ice.density,
+        rock.density,
+        ice.strength,
+        rock.strength,
+    ];
+    laws::run("sse.surface.lumps_held", &x)
+}
+
 /// Ice's melting point at low pressure, K.
 const T_MELT_ICE_K: f64 = sse_core::sheet::T0C;
 /// Ice's conductivity k = 612 / T W m⁻¹ K⁻¹ (Carnahan et al. 2021).
@@ -1518,6 +1547,7 @@ fn before_history<'a>(s: EnvelopeSettings<'a>, b: &'a Body) -> (SurfaceEnvelope,
         events,
         core: None,
         tide_orbit: b.tide_orbit.clone(),
+        lumps_m: lumps_m(b),
     };
     (env, cx)
 }
@@ -1737,6 +1767,8 @@ mod ground_tests;
 mod impacts_tests;
 #[cfg(test)]
 mod land_tests;
+#[cfg(test)]
+mod lumps_tests;
 #[cfg(test)]
 mod measured_tests;
 #[cfg(test)]

@@ -46,7 +46,7 @@ Our Moon, Mercury, Mars and Vesta do not move: they have no ice layer, and a tes
 - Hyperion's small bowls should be deeper: it is full of holes.
 - Pluto's peaks start at 10 to 14 km, here 5.
 - On light rock worlds (Vesta) bowls end at too great a width. Left alone.
-- Mimas is drawn about 60 km out of round before any crater, because every world just too small to round itself gets the same lumps. Not craters, and not mended here.
+- Mimas is drawn about 60 km out of round before any crater, because every world just too small to round itself gets the same lumps. Mended next, in TX2c.
 
 ## Checks
 

@@ -1919,6 +1919,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("air.lapse_rate_m", "how fast the air cools with each metre up"),
     ("air.pressure_bar", "how hard the air presses, in bar"),
     ("body.roundness", "how many times bigger it is than the smallest round world of its make"),
+    ("surface.lumps", "how far the ground typically stands from a ball, in lumps left from how the world formed"),
     ("body.water_layer", "how deep the world's water and ice lie"),
     ("body.water_share", "how much of a world's mass is water or ice, 0 to 1"),
     ("core.compression", "how many times denser squeezing has made it"),
