@@ -472,6 +472,19 @@ fn titan_tiles_show_lakes_and_dunes() {
         .unwrap(),
     );
     assert!(t.cover.iter().any(|c| COVERS[*c as usize] == "hydrocarbon"));
+    // WC1: it is methane, to whoever comes down in it or builds beside it, and dry ground a lake's width off is not.
+    assert_eq!(a.open_liquid().as_deref(), Some("methane"));
+    let lim = crate::site::SiteLimits {
+        slope_limit_deg: 90.0,
+        roughness_limit_m: 1e9,
+        site_radius_m: 100.0,
+    };
+    let at = |lat: f64| crate::site::site(&a, lat, lake.lon_deg, &lim);
+    let sea = at(lake.lat_deg);
+    assert_eq!(sea.under_liquid.as_deref(), Some("methane"));
+    assert!(!sea.ok && sea.surface_m >= sea.height_m);
+    let dry = at(0.0);
+    assert!(dry.ok && dry.under_liquid.is_none(), "{:?}", dry.why);
     let dune = rs
         .landforms
         .iter()

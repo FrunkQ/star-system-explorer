@@ -722,6 +722,14 @@
    "to_s": null
   },
   {
+   "construct": "stm-arcadia-base-drives-1",
+   "path": "stm-arcadia-base-drives-1.json",
+   "name": "Arcadia base Hare",
+   "gcat": "STM-arcadia-base-drives-1",
+   "from_s": 998265600,
+   "to_s": null
+  },
+  {
    "construct": "stm-booster-lc-39a-b",
    "path": "stm-booster-lc-39a-b.json",
    "name": "Super Heavy at Kennedy Space Center, pad 39A (2033)",
@@ -1383,6 +1391,14 @@
    "name": "Mars-only ship (our design)",
    "gcat": "STM-2033-ship-20",
    "from_s": 1051714800,
+   "to_s": null
+  },
+  {
+   "construct": "stm-arcadia-base-drives-2",
+   "path": "stm-arcadia-base-drives-2.json",
+   "name": "Arcadia base Hare 2",
+   "gcat": "STM-arcadia-base-drives-2",
+   "from_s": 1076457600,
    "to_s": null
   }
  ]
