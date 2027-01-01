@@ -46,11 +46,26 @@ export const FLOOR_HZ = 30;
 const PULSE_S = 0.008;
 const LONGEST_S = 60;
 
+/** A stretch's length, m, short enough that its pulses overlap, and the most there are. */
+export const fineStep = (f: Flash): number => (f.size_m > 5000 ? 4 : 1.5);
+const MOST = 120000;
+
+/** How far the nearest of a flash is from an ear at a height over the site, m: from a coarse drawing of it, so it can be
+ * asked at every moment. The thunder itself says it exactly. */
+export function howFar(f: Flash, cloud_m: number, step_m = 100): (ear_m: number) => number {
+  const at = flashShape(f, cloud_m, step_m, MOST).stretches.map((s) => [s.b[0] ** 2 + s.b[1] ** 2, s.b[2]] as const);
+  return (ear_m) => {
+    let least = Infinity;
+    for (const [flat2, z] of at) least = Math.min(least, flat2 + (z - ear_m) ** 2);
+    return Math.sqrt(least);
+  };
+}
+
 /** The thunder of a flash heard at the site `ear_m` above the ground. Null where there is no air to carry it. */
 export function thunder(f: Flash, cloud_m: number, air: SoundAir, rate: number, ear_m = 2): Thunder | null {
   const c = soundSpeed(air);
   if (!(c > 0) || !(air.density_kg_m3 > 0)) return null;
-  const { stretches, strikes, forks } = flashShape(f, cloud_m, f.size_m > 5000 ? 4 : 1.5, 120000);
+  const { stretches, strikes, forks } = flashShape(f, cloud_m, fineStep(f), MOST);
   const r = keyedStream(`${f.key}/thunder`);
   let near = Infinity;
   let far = 0;

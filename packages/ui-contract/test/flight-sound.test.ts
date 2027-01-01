@@ -7,8 +7,12 @@ import type { CraftSound } from "../../sound/src/flight-laws.ts";
 import { FlightMix, type FlightNow } from "../../sound/src/flight-mix.ts";
 import { soundtrack, wavFile, type HeardPicture } from "../../sound/src/film-sound.ts";
 import { hearHere, heardAt, heardNow, NO_AIR, type HeardNow, type HeardPlace } from "../../sound/src/here.ts";
-import type { AscentPlan, SoundAir } from "../src/index.ts";
+import { flashesBetween, type AscentPlan, type FlashAsk, type SoundAir } from "../src/index.ts";
+import { Listening, TICK_S } from "../../sound/src/listening.ts";
+import { makeGround } from "../../sound/src/ground-worker.ts";
+import { fineStep, howFar, soundSpeed } from "../../sound/src/thunder.ts";
 
+type V3 = [number, number, number];
 const RATE = 44100;
 const EARTH = ((): SoundAir => {
   for (const l of readFileSync(new URL("../../../tests/golden/areas/sound.jsonl", import.meta.url), "utf8").trim().split("\n")) {
@@ -149,4 +153,55 @@ test("a stage watched on its way home is heard from where it is, not where the r
     return m.loud_db;
   };
   assert.ok(loud("stage-0") > loud() + 20, `${loud("stage-0")} against ${loud()}`);
+});
+
+test("an engine opened past its rated push stands out, and one within it plays as before", () => {
+  const ship = landerSound({ name: "Lander", mass_kg: 20000, area_m2: 25, engine: { thrust_n: 330000, isp_s: 300 } }, 17);
+  const burn = (b: number) => loud(part(play(at(ship), 4, () => ({ flight: flight({ ear: [16, 0, 2], burn: [b] }) })), 2, 4));
+  assert.ok(burn(1.59) > burn(0.9) + 3, `${burn(0.9).toFixed(1)} then ${burn(1.59).toFixed(1)} dB`);
+});
+
+test("a storm's wind stays under the engines and the rain's own level, and a breeze is still heard", () => {
+  const wind = (wind_m_s: number) => loud(part(play(at(null), 6, () => ({ wind_m_s, flight: null })), 1, 6));
+  assert.ok(wind(21) < -25, `${wind(21).toFixed(0)} dB in 21 m/s`);
+  assert.ok(wind(5) > -50 && wind(5) < wind(21) - 4, `${wind(5).toFixed(0)} dB in 5 m/s`);
+});
+
+test("a cut outside ends the sounds from inside at once, and a cut back in those from outside", () => {
+  // Her frame is bent harder and harder until the cut, so creaks are ringing when it comes.
+  const y = play(at(saturn, NO_AIR), 5, (t) => ({ flight: flight({ heard: t < 3 ? "aboard" : "alongside", ear: [0, 0, t < 3 ? 20 : 90], burn: [0, 0], thinner: 0, ear_thinner: 0, g: t * 4, load: t / 3, knocks: t < 2.8 ? 0 : 1 }) }));
+  assert.ok(loud(part(y, 2.8, 3)) > -45, `${loud(part(y, 2.8, 3)).toFixed(0)} dB before`);
+  assert.ok(loud(part(y, 3.2, 5)) < -100, `${loud(part(y, 3.2, 5)).toFixed(0)} dB after`);
+});
+
+test("thunder reaches the ear where it is by then: falling, still, or moved by a cut", () => {
+  const storm: FlashAsk = { key: "storm", rate_m2_s: 8.7e-11, reach_m: 30000, cloud_m: 2500, widest_m: 600000 };
+  const c = soundSpeed(EARTH);
+  const arrivals = (up: (t: number) => number, aboard: (t: number) => boolean) => {
+    const got: number[] = [];
+    const l = new Listening((w) => void (w.op === "cue" && w.cue.outside && got.push(w.cue.at_s)), makeGround, 8000);
+    l.at({ ...at(saturn), lightning: storm });
+    for (let i = 0; i < 90 / TICK_S; i++) {
+      const t = i * TICK_S;
+      const where: V3 = [0, 0, up(t)];
+      l.step(TICK_S, t, { time_s: t, wind_m_s: 0, under_cloud: false, rate: 1, up_m: up(t), flight: flight({ t_s: t, heard: aboard(t) ? "aboard" : "ground", at: where, ear: where, burn: [0, 0] }) });
+    }
+    return got;
+  };
+  const due = (up: (t: number) => number) =>
+    flashesBetween(storm, 0, 60).flatMap((f) => {
+      const away = howFar(f, storm.cloud_m, fineStep(f));
+      for (let t = f.at_s; t < 88; t += 0.05) if (away(up(t)) <= c * (t - f.at_s)) return [t];
+      return [];
+    }).sort((a, b) => a - b);
+  for (const [name, up, aboard] of [
+    ["standing still", () => 2, () => false],
+    ["falling from 20 km", (t: number) => Math.max(2, 20000 - 400 * t), () => true],
+    ["cut from 9 km up to the ground", (t: number) => (t < 30 ? 9000 : 2), (t: number) => t < 30],
+  ] as const) {
+    const [heard, want] = [arrivals(up, aboard), due(up)];
+    assert.ok(want.length > 3, name);
+    const missed = want.filter((w) => w < 80 && !(name.startsWith("cut") && Math.abs(w - 30) < 0.02) && !heard.some((h) => Math.abs(h - w) < 0.4));
+    assert.deepEqual(missed.map((t) => t.toFixed(1)), [], `${name}: heard ${heard.map((t) => t.toFixed(1))}`);
+  }
 });
