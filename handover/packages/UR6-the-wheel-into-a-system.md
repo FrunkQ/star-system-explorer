@@ -19,6 +19,8 @@ campaign's, on to one of its worlds, and back. Six levels share one picture, one
 - With nothing chosen, the world the camera is over counts as the chosen one (`chosen`, `SystemPicture.svelte`): its ground is read
   and the wheel goes on down to it in True (DN5). Seen in software: one turn from the Solar System to 3 km over Mars.
 - The last picture from orbit stays over Land's page until the ground has drawn (`LevelPicture.hold`, `reached`), then fades.
+- The ground is first drawn at orbit's exposure and the camera opens to its own reading over 2.5 s of pictures drawn (`openedUp`,
+  `Surface.svelte`, fudge UR7-opening): orbit's one exposure is 3 and Mars's ground reads about 7, so it went from brown to pink.
 
 **Checks.** `local-galaxy.e2e.mjs` wheels into the system under the hand and back out in Wireframe. Unit: the widths and the frame.
 `system3d.e2e.mjs`
@@ -36,9 +38,9 @@ the Solar System to the ground of Mars with no blank frame. Unit: `system3d-acro
   a wide faint stroke. The page left stays over the next level as it goes in, so what is slow on it holds up the next level too.
 
 **Not done.** The ground (UR7): Land is still a page with a picture
-of its own; the colour and brightness jump between orbit and the ground (Mars brown, then pink), and the way back up is a cut. A map seen exactly
+of its own and a light meter of its own, and the way back up is a cut. A map seen exactly
 edge on in Wireframe has no point under the hand, so the wheel does not go in there. Chart has its own look at each level and no wheel
 into a system (Alex, 1 Jan 2027). Players' screens have no live upper levels and keep a picture each. **Not looked at:** a real
 graphics card, a phone.
 
-Fudges UR6-into-a-system, UR6-into-a-world.
+Fudges UR6-into-a-system, UR6-into-a-world, UR7-opening.
