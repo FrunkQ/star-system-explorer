@@ -79,7 +79,8 @@ less than real for now?".
 
 ## Stored answers that move
 
-Recorded with HA1 on main 977744ed3 (auroras in). HA1's log lists its own; these are the rest.
+Recorded with HA1 on main 977744ed3 (auroras in). Joined later with snow and virga (WX, PR 1597): the same four
+`place-weather` lines were recorded again on the joined code, and nothing else moved. HA1's log lists its own; these are the rest.
 
 - Core: 161 (Earth's survey: a settlement takes another site), 280 and 287 (Earth's climate by belts: rain and cloud by under
   1%), 283 (Earth's report), 282 (Titan's field, in the seventh figure).
