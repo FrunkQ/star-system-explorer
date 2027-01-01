@@ -20,6 +20,7 @@ import type { StageDevice } from "./stage/stage.ts";
 import { coarserGrid, vectorSpotColour, VECTOR_SPOT_PX, flatLitFill, FLAT_LIT_AMBIENT, wireColour, cellsOf, WIRE_COVERS, wireGround, wireQuadEdges, type WireLook } from "./wire-look.ts";
 import { wireStride } from "../../ui-contract/src/index.ts";
 import { makeAuroraSky, type AuroraSkyGpu } from "./gpu-aurora-sky.ts";
+import { turnAuroraGrain } from "./gpu-aurora-march.ts";
 import type { AuroraSky } from "./aurora.ts";
 import type { SkyDome } from "./sky-dome.ts";
 import { fresnelNode } from "./sea-node.ts";
@@ -1700,6 +1701,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         auroraSky = makeAuroraSky();
         scene.add(auroraSky.mesh);
       }
+      turnAuroraGrain(f.quality?.accumulate);
       auroraSky?.set(isTrue ? (f.aurora ?? null) : null, { eye: 1 + Math.max(0, f.eye[2]) / Math.max(1, f.radius_m), sun: f.sun, tauEye: [f.tau[0] * thin, f.tau[1] * thin, f.tau[2] * thin], k: f.radius_m / Math.max(1, f.scale_height_m), exposure: f.exposure });
       const pxAngle = f.fovY / Math.max(1, f.height);
       const rs = isTrue ? Math.max(0.25, Math.min(1, f.quality?.render_scale ?? 1)) : 1;

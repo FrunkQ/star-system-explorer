@@ -2200,6 +2200,14 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         at_s: Option<i64>,
+        /// Of an adopted system: the star's ejections that have reached its
+        /// worlds (`read_activity` says which and when). While one blows past,
+        /// its wind stands in for the everyday one, so the world's bubble
+        /// shrinks and its aurora brightens and spreads; that world's answer
+        /// carries the `storm`, with how long it lasts.
+        #[serde(default)]
+        #[ts(as = "Option<Vec<crate::fields::StormAt>>", optional)]
+        storms: Vec<crate::fields::StormAt>,
         /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
         #[serde(default)]
         #[ts(optional)]

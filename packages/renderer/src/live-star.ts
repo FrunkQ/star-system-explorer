@@ -5,7 +5,7 @@
 // Nothing here is invented: spin, spot coverage, cycle phase, X-ray power and the flare list (times, rise, decay,
 // peak power, energy, drawn from the light track's flare-frequency law) all come from `read_activity` (O10). This
 // file only places them on the disc at a time and draws them with star.ts.
-import { BLACK_HOLE, constant, lightLeftOf, readPlaceWeather, type Json, type LightLeft, type PlaceWeatherReads, type StarStorm, type StarThen, type SystemScene } from "../../ui-contract/src/index.ts";
+import { BLACK_HOLE, constant, lightLeftOf, PRESENT_S, readPlaceWeather, weatherDay, type Json, type LightLeft, type PlaceWeatherReads, type StarStorm, type StarThen, type SystemScene } from "../../ui-contract/src/index.ts";
 import type { Prominence } from "./star-prominences.ts";
 import { spotsFromRegions, type Regions } from "./star-regions.ts";
 import { pulseFrom, type Pulse } from "./star-pulse.ts";
@@ -262,11 +262,58 @@ export async function starStorms(session: StarReader, system: string, world: str
     .sort((a, b) => a.in_days - b.in_days);
 }
 
+/** An ejection that meets a world, as the aurora's field read takes it: the day it strikes, days past the present. */
+export interface StormHit {
+  world: string;
+  arrives_day: number;
+  speed_m_s: number;
+  mass_kg: number;
+  half_width_rad: number;
+}
+/** Days read at a time, and how long before them an ejection may have struck and still be blowing past. */
+export const STORM_BLOCK_DAYS = 30;
+const STORM_BACK_DAYS = 14;
+const stormsKept = new Map<string, Promise<StormHit[]>>();
+
+/**
+ * Every ejection of a system's stars that meets one of its worlds in the 30 days round `day` (days past the present),
+ * from the same flares the stars' own pictures show. Read once for each 30 days; none where no star can be read.
+ */
+export function stormsRound(session: Pick<StarReader, "resolvedSystem" | "readActivity">, system: string, day: number): Promise<StormHit[]> {
+  const block = Math.floor(day / STORM_BLOCK_DAYS);
+  const key = `${system}|${block}`;
+  const had = stormsKept.get(key);
+  if (had) return had;
+  const read = (async () => {
+    const rs = await session.resolvedSystem(system);
+    if (!rs.ok) return [];
+    const facts = rs.result.facts as Facts;
+    const day_s = constant("day");
+    const stars = Object.keys(facts).filter((a) => Number(facts[a]?.["star.effective_temperature"]) > 0);
+    const asks = stars.map((a) => askOf(facts, system, a, {}, "system")).filter((x) => typeof x !== "string").filter((x) => (x.ask as { targets?: unknown }).targets);
+    if (!asks.length) return [];
+    const now = asks[0]!.star.age_s;
+    const from = now + block * STORM_BLOCK_DAYS * day_s;
+    // One that strikes early in these days left the star before them.
+    const r = await session.readActivity({ stars: asks.map((x) => x.ask), at_s: from, window: { from_s: from - 2 * STORM_BACK_DAYS * day_s, to_s: from + STORM_BLOCK_DAYS * day_s, min_energy_j: 1e24 } });
+    if (!r.ok) return [];
+    type Thrown = Flare & { ejection?: { hits?: { target: string; arrives_s: number }[] } };
+    return (r.stars as unknown as { flares?: { flares?: Thrown[] } }[])
+      .flatMap((s) => s.flares?.flares ?? [])
+      .flatMap((f) => (f.ejection?.hits ?? []).map((h) => ({ world: h.target, arrives_day: (h.arrives_s - now) / day_s, speed_m_s: f.ejection!.speed_m_s, mass_kg: f.ejection!.mass_kg, half_width_rad: f.ejection!.half_width_rad })))
+      .sort((a, b) => a.arrives_day - b.arrives_day);
+  })().catch(() => []);
+  stormsKept.set(key, read);
+  if (stormsKept.size > 64) stormsKept.delete(stormsKept.keys().next().value!);
+  return read;
+}
+
 /** `readPlaceWeather`, and where the world has no air the star's storms on their way to it. */
 export async function readPlaceAndStar(session: StarReader & PlaceWeatherReads, at: Parameters<typeof readPlaceWeather>[1]): ReturnType<typeof readPlaceWeather> {
   const r = await readPlaceWeather(session, at);
   if (!r.ok || !r.weather.airless) return r;
-  const storms = await starStorms(session, at.system, at.body, at.day).catch(() => null);
+  // The weather counts days from the universe's start, the star's clock from its present.
+  const storms = await starStorms(session, at.system, at.body, at.day - weatherDay(PRESENT_S)).catch(() => null);
   return storms ? { ok: true, weather: { ...r.weather, airless: { ...r.weather.airless, storms } } } : r;
 }
 
