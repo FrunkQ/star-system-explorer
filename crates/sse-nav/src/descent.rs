@@ -1049,7 +1049,9 @@ fn fly(
                 text: format!("let go at {:.0} m, {:.1} m/s", h - ground, speed),
             });
         }
-        let mut thrust = a_cmd * mass;
+        // Its engines' own push, and all that pushes it.
+        let engines_n = a_cmd * mass;
+        let mut thrust = engines_n;
         // Its last rockets are over in a moment, in the last metre: they are flown in steps fine enough to see it.
         let mut dt = s.step_s;
         let was_firing = firing;
@@ -1128,7 +1130,7 @@ fn fly(
             ng = -m::PI / 2.0;
         }
         if a_cmd > 0.0 && !on_air {
-            let used = a_cmd * mass / (isp * G0) * dt;
+            let used = engines_n / (isp * G0) * dt;
             let used = used.min(fuel.max(0.0));
             fuel -= used;
             mass -= used;
@@ -1168,7 +1170,7 @@ fn fly(
                 .into(),
                 // What burns, for the flame: blades have none.
                 thrust: match v.engine.as_ref().filter(|e| !e.on_air && a_cmd > 0.0) {
-                    Some(e) => a_cmd * mass / e.thrust_n,
+                    Some(e) => engines_n / e.thrust_n,
                     None if firing => 1.0,
                     None => 0.0,
                 },
