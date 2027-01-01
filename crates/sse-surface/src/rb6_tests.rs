@@ -5,7 +5,7 @@
 use crate::laws;
 use sse_core::constants::Constants;
 
-const RB6: [&str; 63] = [
+const RB6: [&str; 64] = [
     "sse.cave.field_length",
     "sse.cave.field_tubes",
     "sse.cave.roof_wear",
@@ -26,6 +26,7 @@ const RB6: [&str; 63] = [
     "sse.crater.fading_time",
     "sse.crater.fresh_shape",
     "sse.crater.gravity_size",
+    "sse.crater.ice_gives_way",
     "sse.crater.impact_focusing",
     "sse.crater.lava_floor",
     "sse.crater.moon_count",

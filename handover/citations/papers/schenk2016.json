@@ -1,0 +1,1 @@
+{"key": "schenk2016", "citation": "Schenk et al. 2016", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-surface/src/impacts_tests.rs"], "claims": ["// Impact craters up to 6 km deep (Schenk et al. 2016)."], "tier": 3}

@@ -74,6 +74,16 @@ pub fn water_share(b: &Body) -> f64 {
     }
 }
 
+/// How deep a world's ground is ice, km: its whole layer of water where the
+/// surface is frozen (a sea under the ice bears no more than the ice does),
+/// none where it is not.
+pub fn ice_depth_km(b: &Body, e: &SurfaceEnvelope) -> f64 {
+    if e.t_surface_now_k >= crate::core::Ice::in_force().melts {
+        return 0.0;
+    }
+    crate::water_layer_m(b) / 1000.0
+}
+
 /// The thickness, m, of a spherical shell of `volume_m3` laid on the outside
 /// of a world of radius `r`: r - cbrt(r³ - 3V/4π). (A thin sheet, V / 4πr²,
 /// overshoots once the shell is a fair share of the radius.)

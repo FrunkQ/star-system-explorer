@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `ice_bowl_depth` 140 and `ice_complex_depth_power` 0.39 in `sse.crater.fresh_shape` | every icy world's craters take their bowl depth and their growth of depth with width from Ganymede's (Schenk 1991) | measured, and his own finding is that icy moons' depths fall on one line once scaled by gravity. Everything else (where bowls end, how deep a wide crater is on another world) follows from strength, weight and gravity | a crater's slumping worked out from the ice's strength while it is shaken, which would give both numbers | measured on one moon; settings |

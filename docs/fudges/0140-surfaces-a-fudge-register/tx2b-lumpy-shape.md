@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `0.12 * reference_radius_m` for the `lumpy` style in `crates/sse-surface/src/sketch.rs` | every world too small to round itself stands 12% of its radius in lumps, whether it only just falls short or is a pebble | none given; found while checking craters on Mimas, which just falls short: its ground runs from about -60 to +60 km before any crater, and the real one is a smooth egg within about 10 km | lumps held up by strength against the world's own weight, which the small bodies already have (`round_km`, fudge SB-round-mix), fading to none as a world reaches its round size | open, not this package's |

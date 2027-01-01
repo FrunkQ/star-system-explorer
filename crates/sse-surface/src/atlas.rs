@@ -1819,14 +1819,14 @@ impl Atlas {
         let mut cr_carried: f64 = 0.0;
         if let Some(ly) = &self.layers {
             let s = &ly.impact_settings;
-            let g = ly.gravity;
+            let ground = crate::laws::CraterGround::new(ly.gravity, ly.ice_km);
             for (d, relief) in &ly.crater_relief {
                 if *d >= min_c && *d < min_p {
                     cr_added = cr_added.max(*relief);
                 }
                 if *d >= min_p {
                     cr_carried =
-                        cr_carried.max(crate::impacts::crater_curvature_err(s, g, *d, sp_p));
+                        cr_carried.max(crate::impacts::crater_curvature_err(s, &ground, *d, sp_p));
                 }
             }
         }
@@ -1890,16 +1890,17 @@ impl Atlas {
             self.min_feature_km(child_level),
         );
         let s = ip.field.settings();
-        let g = ip.field.gravity();
+        let ground = ip.field.ground();
         let relief = |d: f64| {
-            let (_, a, b, c) = crate::impacts::crater_shape(s, g, d);
+            let (_, a, b, c) = crate::impacts::crater_shape(s, ground, d);
             a + b + c
         };
         // Craters entering at the child level (at most min_p across), fresh.
         let added = if min_c < min_p { relief(min_p) } else { 0.0 };
         // Curvature of craters both carry, worst at the smallest of each shape.
-        let gs = s.g_ref_m_s2 / g.max(1e-6);
-        let carried = [
+        let gs = s.g_ref_m_s2 / ground.gravity.max(1e-6);
+        let curved = |d: f64| crate::impacts::crater_curvature_err(s, ground, d, sp_p);
+        let mut carried = [
             min_p,
             s.simple_complex_km * gs,
             s.peak_ring_km * gs,
@@ -1907,8 +1908,19 @@ impl Atlas {
         ]
         .iter()
         .filter(|d| **d >= min_p)
-        .map(|d| crate::impacts::crater_curvature_err(s, g, *d, sp_p))
+        .map(|d| curved(*d))
         .fold(0.0, f64::max);
+        if ground.ice_km > 0.0 {
+            // In ice the form changes sooner, and where depends on how much
+            // of the hole is ice: look all the way up, each size standing for
+            // those a step below it (the error falls no faster than 1/D²).
+            const STEP: f64 = 1.1;
+            let mut d = min_p;
+            while d < 2.2 * self.radius_m / 1000.0 {
+                d *= STEP;
+                carried = carried.max(curved(d) * STEP * STEP);
+            }
+        }
         let mut sh_added: f64 = 0.0;
         let mut sh_carried: f64 = 0.0;
         for sh in &ip.features.shields {

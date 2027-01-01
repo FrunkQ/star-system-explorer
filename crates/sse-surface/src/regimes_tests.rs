@@ -167,6 +167,7 @@ fn shrinking_lid_worlds_get_scarps_and_mars_a_rift() {
         history: &hist,
         water: &w,
         pressure_bar: b.pressure_bar,
+        ice_km: crate::ice_ground::ice_depth_km(&b, &e),
         plates: None,
         ground: None,
     };

@@ -38431,7 +38431,9 @@
                   "g": 1.62,
                   "g0": 1.62,
                   "h": 180.0,
-                  "p": 0.0
+                  "p": 0.0,
+                  "w": 0.0,
+                  "y": 0.13685239491691106
                 },
                 {
                   "D": 100.0,
@@ -38443,14 +38445,44 @@
                   "g": 3.71,
                   "g0": 1.62,
                   "h": 900.8174844247651,
-                  "p": 935.8777501334052
+                  "p": 935.8777501334052,
+                  "w": 0.0,
+                  "y": 0.13685239491691106
+                },
+                {
+                  "D": 135.0,
+                  "Dc": 15.0,
+                  "Dm": 600.0,
+                  "Dp": 150.0,
+                  "d": 10556.554966512793,
+                  "f": 1.0,
+                  "g": 0.064,
+                  "g0": 1.62,
+                  "h": 2737.9692989323016,
+                  "p": 4222.621986605117,
+                  "w": 1.0,
+                  "y": 0.13685239491691106
+                },
+                {
+                  "D": 50.0,
+                  "Dc": 15.0,
+                  "Dm": 600.0,
+                  "Dp": 150.0,
+                  "d": 2440.002871091484,
+                  "f": 1.0,
+                  "g": 1.43,
+                  "g0": 1.62,
+                  "h": 766.7193264321309,
+                  "p": 976.0011484365937,
+                  "w": 0.48,
+                  "y": 0.13685239491691106
                 }
               ],
               "explain": {
-                "curious": "A small crater is a plain bowl. Make it bigger and the floor springs back up into a peak, bigger still and the peak falls into a ring, so the widest craters are surprisingly shallow for their size.",
-                "science": "Pike's lunar fits, with the simple crater's exponents taken as 1, written in D g / g☾ so the change from bowl to peak comes at a width going as 1/g (Melosh 1989)."
+                "curious": "A small crater is a plain bowl. Make it bigger and its own weight is too much for the ground: the walls slump and the floor springs back up into a peak, bigger still and the peak falls into a ring, so the widest craters are surprisingly shallow for their size. Ice gives way far sooner than rock, so craters on icy moons turn shallow while they are still small.",
+                "science": "Rock: Pike's lunar fits, with the simple crater's exponents taken as 1, written in D g / g☾ so the change from bowl to peak comes at a width going as 1/g (Melosh 1989). In ice the change comes sooner by how much weaker ice is for its weight (sse.crater.ice_gives_way), a complex crater starts as deep as the bowl it replaces, and deepens as Ganymede's do (Schenk 1991). Where the ice is thinner than the hole, the weak part carries the strain once it is a large share, so strength is mixed in proportion (as a world's own is when it rounds itself) and depths by how much of the hole is ice."
               },
-              "formula": "s = g0 / max(g, e)\nd = if D < Dc * s then b * D else c * s * (D / s) ^ n\nh = if D < Dc * s then bh * D else ch * s * (D / s) ^ nh\np = if D < Dc * s then 0 else k * d\nf = if D < Dc * s then 0 else if D >= Dm * s then 3 else if D >= Dp * s then 2 else 1",
+              "formula": "s = g0 / max(g, e)\nt = D / s\nu = y ^ w\nx = Dc * y\nbowl = if D < Dc * (s * u) then 1 else 0\ndr = if bowl > 0 then b * D else c * s * t ^ n\ndi = if bowl > 0 then bi * D else bi * x ^ (1 - ni) * s * t ^ ni\nhr = if bowl > 0 then bh * D else ch * s * t ^ nh\nhi = if bowl > 0 then bh * D else bh * x ^ (1 - nh) * s * t ^ nh\nd = (1 - w) * dr + w * di\nh = (1 - w) * hr + w * hi\np = if bowl > 0 then 0 else k * d\nf = if bowl > 0 then 0 else if D >= Dm * (s * u) then 3 else if D >= Dp * (s * u) then 2 else 1",
               "inputs": {
                 "D": {
                   "kind": "crater.diameter_km",
@@ -38480,6 +38512,11 @@
                 "bh": {
                   "kind": "model.bowl_rim",
                   "name": "a bowl's rim height, metres for each kilometre across",
+                  "unit": "1"
+                },
+                "bi": {
+                  "kind": "model.ice_bowl_depth",
+                  "name": "a bowl's depth in ice, metres for each kilometre across",
                   "unit": "1"
                 },
                 "c": {
@@ -38520,6 +38557,21 @@
                 "nh": {
                   "kind": "model.complex_rim_power",
                   "name": "how a complex crater's rim grows with width",
+                  "unit": "1"
+                },
+                "ni": {
+                  "kind": "model.ice_complex_depth_power",
+                  "name": "how a complex crater's depth grows with width in ice",
+                  "unit": "1"
+                },
+                "w": {
+                  "kind": "crater.ice_share",
+                  "name": "how much of the hole is dug in ice, 0 to 1",
+                  "unit": "1"
+                },
+                "y": {
+                  "kind": "crater.give_way",
+                  "name": "the width at which ice slumps, over the width at which rock does",
                   "unit": "1"
                 }
               },
@@ -38577,6 +38629,14 @@
               {
                 "letter": "Dm",
                 "port": "multi_ring_from"
+              },
+              {
+                "letter": "w",
+                "port": "ice_share"
+              },
+              {
+                "letter": "y",
+                "port": "give_way"
               }
             ],
             "outputs": [
@@ -38677,13 +38737,178 @@
                   0,
                   1
                 ]
+              },
+              {
+                "default": 140,
+                "description": "a bowl's depth in ice, metres for each kilometre across (Schenk 1991, Ganymede)",
+                "letter": "bi",
+                "param": "ice_bowl_depth",
+                "range": [
+                  50,
+                  400
+                ]
+              },
+              {
+                "default": 0.39,
+                "description": "how a complex crater's depth grows with width in ice (Schenk 1991, Ganymede)",
+                "letter": "ni",
+                "param": "ice_complex_depth_power",
+                "range": [
+                  0.1,
+                  1
+                ]
               }
             ],
             "references": [
               "Pike, R. J. 1977, in Impact and Explosion Cratering, 489: depth and rim height against diameter, simple and complex lunar craters. https://ui.adsabs.harvard.edu/abs/1977iecp.symp..489P",
-              "Melosh, H. J. 1989, Impact Cratering: A Geologic Process (Oxford): simple-to-complex transition scaling as 1/g; peak-ring and multi-ring basins. https://global.oup.com/academic/product/impact-cratering-9780195042849"
+              "Melosh, H. J. 1989, Impact Cratering: A Geologic Process (Oxford): simple-to-complex transition scaling as 1/g; peak-ring and multi-ring basins. https://global.oup.com/academic/product/impact-cratering-9780195042849",
+              "Schenk, P. M. 1989, JGR 94, 3813: bowls in ice 20 to 40% shallower than in rock; complex craters start at smaller widths because ice is weaker. https://doi.org/10.1029/jb094ib04p03813",
+              "Schenk, P. M. 1991, JGR 96, 15635: depth against diameter on Ganymede and Callisto; complex depths on icy moons go as 1/g. https://doi.org/10.1029/91je00932"
             ],
-            "shown": "d = 196 D; past the change, d = 1044 s (D/s)^0.301, s = g☾/g",
+            "shown": "d = 196 D; past the change, d = 1044 s (D/s)^0.301, s = g☾/g; in ice, d = 140 D, then deepening as (D/s)^0.39",
+            "version": "1.1.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 5.0,
+                  "L": 0.0,
+                  "Yi": 5600000.0,
+                  "Yr": 154000000.0,
+                  "ri": 930.0,
+                  "rr": 3500.0,
+                  "w": 0.0,
+                  "y": 0.13685239491691106
+                },
+                {
+                  "D": 50.0,
+                  "L": 8.0,
+                  "Yi": 5600000.0,
+                  "Yr": 154000000.0,
+                  "ri": 930.0,
+                  "rr": 3500.0,
+                  "w": 0.48,
+                  "y": 0.13685239491691106
+                }
+              ],
+              "explain": {
+                "curious": "A hole stays a bowl until the weight of its own walls is more than the ground can bear. Ice is lighter than rock, which helps it, but far weaker, so it gives way in craters about seven times smaller.",
+                "science": "A crater slumps past a width going as Y/(ρ g). The strengths and densities are the data sheet's for rock and ice, the same that settle how large a world must be to round itself, so nothing here is fitted to craters: it puts the change at 2.3 km on Ganymede and 13 km on Rhea, measured 2 to 2.5 km and 12 km (Schenk 2002; Aponte-Hernández et al. 2021)."
+              },
+              "formula": "w = if m * L >= D then 1 else m * L / D\ny = (Yi / ri) / (Yr / rr)",
+              "inputs": {
+                "D": {
+                  "kind": "crater.diameter_km",
+                  "name": "how wide the crater is, in kilometres",
+                  "unit": "1"
+                },
+                "L": {
+                  "kind": "surface.ice_depth_km",
+                  "name": "how deep the ground is ice, in kilometres; none for rock",
+                  "unit": "1"
+                },
+                "Yi": {
+                  "kind": "material.ice_strength",
+                  "name": "how hard ice must be pushed before it gives way",
+                  "unit": "Pa"
+                },
+                "Yr": {
+                  "kind": "material.rock_strength",
+                  "name": "how hard rock must be pushed before it gives way",
+                  "unit": "Pa"
+                },
+                "m": {
+                  "kind": "model.hole_width",
+                  "name": "how many times wider than deep the hole is before it slumps",
+                  "unit": "1"
+                },
+                "ri": {
+                  "kind": "material.ice_density",
+                  "name": "the ice's density",
+                  "unit": "kg m-3"
+                },
+                "rr": {
+                  "kind": "material.rock_density",
+                  "name": "the rock's density",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "How much sooner icy ground slumps",
+              "outputs": {
+                "w": {
+                  "kind": "crater.ice_share",
+                  "name": "how much of the hole is dug in ice, 0 to 1",
+                  "unit": "1"
+                },
+                "y": {
+                  "kind": "crater.give_way",
+                  "name": "the width at which ice slumps, over the width at which rock does",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Melosh, H. J. 1989, Impact Cratering: A Geologic Process (Oxford)",
+                "url": "https://global.oup.com/academic/product/impact-cratering-9780195042849",
+                "where": "a crater slumps when the weight of its walls is more than the ground can bear: the width goes as strength over density and gravity"
+              }
+            },
+            "id": "sse.crater.ice_gives_way",
+            "inputs": [
+              {
+                "letter": "D",
+                "port": "diameter_km"
+              },
+              {
+                "letter": "L",
+                "port": "ice_depth"
+              },
+              {
+                "letter": "Yr",
+                "port": "rock_strength"
+              },
+              {
+                "letter": "rr",
+                "port": "rock_density"
+              },
+              {
+                "letter": "Yi",
+                "port": "ice_strength"
+              },
+              {
+                "letter": "ri",
+                "port": "ice_density"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "w",
+                "port": "ice_share"
+              },
+              {
+                "letter": "y",
+                "port": "give_way"
+              }
+            ],
+            "params": [
+              {
+                "default": 3,
+                "description": "how many times wider than deep the hole is before it slumps: ground below that depth does not count (Melosh 1989)",
+                "letter": "m",
+                "param": "hole_width",
+                "range": [
+                  2,
+                  10
+                ]
+              }
+            ],
+            "references": [
+              "Melosh, H. J. 1989, Impact Cratering: A Geologic Process (Oxford): simple-to-complex transition scaling as 1/g; peak-ring and multi-ring basins. https://global.oup.com/academic/product/impact-cratering-9780195042849",
+              "Schenk, P. M. 1989, JGR 94, 3813: bowls in ice 20 to 40% shallower than in rock; complex craters start at smaller widths because ice is weaker. https://doi.org/10.1029/jb094ib04p03813",
+              "Lineweaver, C. H. and Norman, M. 2010, arXiv:1004.1091: the yield strengths of rock and ice that settle how large a world must be to round itself. https://arxiv.org/abs/1004.1091"
+            ],
+            "shown": "y = (Yᵢ/ρᵢ)/(Yᵣ/ρᵣ); w = the share of the hole that is ice",
             "version": "1.0.0"
           },
           {
@@ -124386,6 +124611,20 @@
         "range": null
       },
       {
+        "description": "the width at which ice slumps, over the width at which rock does",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crater.give_way",
+        "range": null
+      },
+      {
         "description": "how gravity changes a crater's size, 1 at the reference gravity",
         "dim": [
           0,
@@ -124411,6 +124650,20 @@
           0
         ],
         "id": "crater.gravity_power",
+        "range": null
+      },
+      {
+        "description": "how much of a crater's hole is dug in ice",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crater.ice_share",
         "range": null
       },
       {
@@ -135858,6 +136111,20 @@
         "range": null
       },
       {
+        "description": "how hard ice must be pushed before it gives way",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "material.ice_strength",
+        "range": null
+      },
+      {
         "description": "heat given out when a kilogram of a substance condenses (J/kg)",
         "dim": [
           2,
@@ -135995,6 +136262,20 @@
           0
         ],
         "id": "material.rock_density",
+        "range": null
+      },
+      {
+        "description": "how hard rock must be pushed before it gives way",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "material.rock_strength",
         "range": null
       },
       {
@@ -146071,6 +146352,20 @@
           0
         ],
         "id": "surface.heat_transfer_coefficient",
+        "range": null
+      },
+      {
+        "description": "how deep the ground is ice, in kilometres; none for rock",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.ice_depth_km",
         "range": null
       },
       {

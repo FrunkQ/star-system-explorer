@@ -336,6 +336,39 @@ impl Ice {
     }
 }
 
+/// What a great crater's walls must overcome to slump: how hard a material
+/// is pushed before it gives way, Pa, and its density, kg/m³.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Bearing {
+    pub strength: f64,
+    pub density: f64,
+}
+
+impl Bearing {
+    /// The sheet's (surface-rock, surface-ice) in force: the strengths that
+    /// settle how large a world must be to round itself.
+    pub fn in_force() -> (Bearing, Bearing) {
+        let of = |r: &sse_reference::Reference, name: &str| {
+            let row = r.row("mixtures", name)?;
+            let v = |k: &str| {
+                let x = row.get(k)?;
+                x.get("v").and_then(|v| v.as_f64()).or_else(|| x.as_f64())
+            };
+            Some(Bearing {
+                strength: v("yield_strength")?,
+                density: v("density")?,
+            })
+        };
+        let ph = sse_physics::in_force();
+        let one = |name: &str| {
+            of(ph.sheet(), name)
+                .or_else(|| of(base_sheet(), name))
+                .expect("the base sheet carries surface-rock's and surface-ice's strength")
+        };
+        (one("surface-rock"), one("surface-ice"))
+    }
+}
+
 /// One step of the history.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct CoreStep {

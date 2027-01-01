@@ -1,4 +1,5 @@
 use crate::impacts::*;
+use crate::laws::CraterGround;
 use crate::scenario::{fixtures, settings};
 use crate::wear::WaterHistory;
 use crate::*;
@@ -27,6 +28,7 @@ fn run_with(
         history: hist,
         water: &w,
         pressure_bar: b.pressure_bar,
+        ice_km: crate::ice_ground::ice_depth_km(&b, &e),
         plates: Some(&plates),
         ground: None,
     };
@@ -115,7 +117,7 @@ fn shapes_follow_size_and_gravity() {
     // Simple-to-complex transition: about 15 km on the Moon, 6.5 on Mars, 2.5 on Earth.
     let first_complex = |g: f64| {
         let mut d = 0.5;
-        while crater_shape(&s, g, d).0 == "bowl" {
+        while crater_shape(&s, &CraterGround::new(g, 0.0), d).0 == "bowl" {
             d *= 1.01;
         }
         d
@@ -129,13 +131,114 @@ fn shapes_follow_size_and_gravity() {
     assert!(mars > 6.0 && mars < 7.0, "{mars}");
     assert!(earth > 2.3 && earth < 2.7, "{earth}");
     // Bowls are about a fifth as deep as they are wide; big craters are shallow.
-    let (_, d1, _, _) = crater_shape(&s, 1.62, 5.0);
+    let (_, d1, _, _) = crater_shape(&s, &CraterGround::new(1.62, 0.0), 5.0);
     assert!((d1 / 5000.0 - 0.196).abs() < 1e-9);
-    let (shape, d2, _, peak) = crater_shape(&s, 1.62, 100.0);
+    let (shape, d2, _, peak) = crater_shape(&s, &CraterGround::new(1.62, 0.0), 100.0);
     assert_eq!(shape, "central-peak");
     assert!(d2 / 100_000.0 < 0.05 && peak > 0.0);
-    assert_eq!(crater_shape(&s, 1.62, 300.0).0, "peak-ring");
-    assert_eq!(crater_shape(&s, 1.62, 900.0).0, "multi-ring");
+    assert_eq!(
+        crater_shape(&s, &CraterGround::new(1.62, 0.0), 300.0).0,
+        "peak-ring"
+    );
+    assert_eq!(
+        crater_shape(&s, &CraterGround::new(1.62, 0.0), 900.0).0,
+        "multi-ring"
+    );
+}
+
+/// Craters on icy worlds against what spacecraft measured. Nothing in the law
+/// is set to any world below but Ganymede, whose bowls and whose slope of
+/// depth with width it carries; the width where bowls end comes from the data
+/// sheet's strengths and densities alone.
+#[test]
+fn ice_craters_are_as_deep_as_measured() {
+    let s = settings().impacts;
+    let deep_ice = 1000.0;
+    let bowls_end = |g: f64| {
+        let at = CraterGround::new(g, deep_ice);
+        let mut d = 0.5;
+        while crater_shape(&s, &at, d).0 == "bowl" {
+            d *= 1.01;
+        }
+        d
+    };
+    // (world, gravity, measured width where bowls end, low and high), km.
+    for (world, g, low, high) in [
+        // Schenk 2002, 2 to 2.5; Croft, Passey up to 5.
+        ("Ganymede", 1.428, 2.0, 5.0),
+        // Aponte-Hernandez et al. 2021, 12 +- 2.
+        ("Rhea", 0.264, 10.0, 14.0),
+        // Robbins et al. 2021: peaks from 8.5, half have them by 13.5.
+        ("Charon", 0.288, 8.5, 15.0),
+        // Giese et al. 2008, 11 +- 3, with the 15 +- 5 of Rhea's kind.
+        ("Iapetus", 0.223, 8.0, 16.0),
+        // Borrelli et al. 2025: none seen up to 49 (one unsure at 48.8).
+        ("Miranda", 0.079, 40.0, f64::INFINITY),
+        // Herschel, 135 across, has a peak.
+        ("Mimas", 0.064, 20.0, 135.0),
+        // A crater 225 across has a peak, those of 30 do not (Basilevsky et al. 2025).
+        ("Hyperion", 0.020, 30.0, 225.0),
+    ] {
+        let d = bowls_end(g);
+        eprintln!("{world}: bowls end at {d:.1} km, measured {low} to {high}");
+        assert!(d >= low && d <= high, "{world}: {d}");
+    }
+    // (crater, gravity, width km, measured depth km, low and high).
+    for (what, g, d_km, low, high) in [
+        // 60 to 70% shallower than the Moon's (Schenk 1991).
+        ("Ganymede, 26 km", 1.428, 26.0, 0.8, 1.2),
+        // Fits of White and Schenk 2011 and White et al. 2013: 3.1 to 3.3.
+        ("Rhea, 50 km", 0.264, 50.0, 2.5, 3.8),
+        // Giese et al. 2008 2.6, White et al. 2013 3.3.
+        ("Iapetus, 50 km", 0.223, 50.0, 2.5, 3.8),
+        // Impact craters up to 6 km deep (Schenk et al. 2016).
+        ("Charon, 200 km", 0.288, 200.0, 3.0, 6.5),
+        ("Mimas, Herschel", 0.064, 135.0, 9.0, 12.5),
+        // About 35 (Basilevsky et al. 2025).
+        ("Hyperion, 225 km", 0.020, 225.0, 22.0, 40.0),
+    ] {
+        let (shape, depth, _, _) = crater_shape(&s, &CraterGround::new(g, deep_ice), d_km);
+        let rock = crater_shape(&s, &CraterGround::new(g, 0.0), d_km).1 / 1000.0;
+        let km = depth / 1000.0;
+        eprintln!("{what}: {km:.1} km deep ({shape}), measured {low} to {high}; as rock {rock:.1}");
+        assert!(km >= low && km <= high, "{what}: {km}");
+        assert!(rock > high, "{what}: rock's rule would pass too: {rock}");
+    }
+    // A bowl in ice is 20 to 40% shallower than one in rock (Schenk 1989).
+    let (ice, rock) = (
+        CraterGround::new(0.079, deep_ice),
+        CraterGround::new(0.079, 0.0),
+    );
+    let share = crater_shape(&s, &ice, 10.0).1 / crater_shape(&s, &rock, 10.0).1;
+    assert!(share > 0.6 && share < 0.8, "{share}");
+    // A skin of ice over rock hardly counts for a crater that goes through it.
+    let skin = crater_shape(&s, &CraterGround::new(0.264, 0.1), 60.0).1;
+    let bare = crater_shape(&s, &CraterGround::new(0.264, 0.0), 60.0).1;
+    assert!((skin / bare - 1.0).abs() < 0.02, "{}", skin / bare);
+}
+
+/// The two worlds nobody may move: what is made in rock is Pike's Moon still.
+#[test]
+fn rock_craters_keep_the_moons_measured_shape() {
+    let s = settings().impacts;
+    for n in ["Moon", "Mercury", "Mars", "Vesta"] {
+        let b = body(n);
+        assert_eq!(
+            crate::ice_ground::ice_depth_km(&b, &envelope(&settings(), &b)),
+            0.0,
+            "{n}"
+        );
+    }
+    let (_, d, rim, _) = crater_shape(&s, &CraterGround::new(1.62, 0.0), 86.0);
+    // Tycho: 86 km across, 4.7 km deep; Pike's fit gives 4.0.
+    assert!(
+        (d - 1044.0 * sse_core::math::pow(86.0, 0.301)).abs() < 1e-6,
+        "{d}"
+    );
+    assert!(
+        (rim - 236.0 * sse_core::math::pow(86.0, 0.399)).abs() < 1e-6,
+        "{rim}"
+    );
 }
 
 #[test]
@@ -161,7 +264,7 @@ fn every_feature_answers_why_it_is_here() {
         }
         for sh in &f.shields {
             assert!(sh.cause.to_lowercase().contains("gravity"), "{}", sh.cause);
-            assert!(sh.height_m <= 9000.0 * 9.81 / field.gravity() + 1.0);
+            assert!(sh.height_m <= 9000.0 * 9.81 / field.ground().gravity + 1.0);
         }
         assert!(
             !f.refs.is_empty()
@@ -307,6 +410,7 @@ fn cratered_atlas(name: &str, samples: u32) -> crate::atlas::Atlas {
         history: &ImpactHistory::lunar(),
         water: &w,
         pressure_bar: b.pressure_bar,
+        ice_km: crate::ice_ground::ice_depth_km(&b, &e),
         plates: Some(&plates),
         ground: Some(crate::impacts::FloodGround(&flood)),
     };
@@ -556,6 +660,7 @@ fn lava_surfaces_at_low_ground() {
             history: &hist,
             water: &w,
             pressure_bar: b.pressure_bar,
+            ice_km: crate::ice_ground::ice_depth_km(&b, &e),
             plates: Some(&plates),
             ground: Some(crate::impacts::FloodGround(&tilt)),
         };
