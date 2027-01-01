@@ -63,6 +63,7 @@
   }
   .fold {
     min-height: 32px;
+    margin-right: 12px;
     padding: 0;
     font: inherit;
     color: var(--sse-accent-ink);
