@@ -34,7 +34,21 @@
       "page.star": "A star",
       "page.station": "Somewhere to dock",
       "page.sector": "A patch of sky",
-      "note.margin": "Margin notes are the Guide's opinions and are not facts."
+      "note.margin": "Margin notes are the Guide's opinions and are not facts.",
+      "section.stars": "All the suns",
+      "section.orbit": "Round and round",
+      "section.life": "Things that live here",
+      "section.stations": "Places to park",
+      "section.belts": "Assorted rubble",
+      "section.rings": "Rings and other trimmings",
+      "section.extent": "Where to find it",
+      "section.about": "Small print",
+      "column.radius": "Radius",
+      "column.period": "Lap time",
+      "column.light": "How bright",
+      "column.kind": "What it is",
+      "column.inner": "Starts at",
+      "column.outer": "Stops at"
     }
   },
   "margin": {

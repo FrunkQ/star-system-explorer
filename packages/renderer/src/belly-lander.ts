@@ -1,6 +1,7 @@
 // A craft that comes down belly first and stands on its feet (a design whose lander says `belly_down`): its build drawn in
 // each of its two states, engines astern and feet folded for the air, engines and feet down for the ground, as the
 // Shipyard's own states put them (ship-states.ts). Its frame is the build's: x to the nose, y across, z up, metres.
+import { litRooms, type LitRooms } from "./lit-rooms.ts";
 import { lightsSetting, partLamps, runningLights, type ShipLamp } from "./running-lights.ts";
 import { Matrix4, Vector3 } from "three";
 import { nozzleOf, type PartsPalette, type ShipState } from "../../ui-contract/src/index.ts";
@@ -73,6 +74,8 @@ export interface BellyShip {
   jets: { at: V3; r_m: number }[];
   /** Its light parts and its running lights, where they are with its feet down. */
   lamps: ShipLamp[];
+  /** Its windows, lit from inside (lit-rooms.ts): none in what folds or turns on the way down. */
+  rooms?: LitRooms;
   /** Just ahead of its nose, at the height of its deck, from the middle of its feet and its soles: along and up, metres. */
   bow: [number, number];
 }
@@ -189,5 +192,6 @@ export function bellyShip(recipe: BuildRecipe, states: readonly ShipState[], pal
     }
     return out;
   };
-  return { onTheWay, entry: up.ship, landed: down.ship, hull: [lo, hi], feet, sole_m, jets, lamps, bow };
+  const rooms = litRooms(recipe, placed.filter((q) => !down.moved.has(q.key) && !up.moved.has(q.key)), [], { whole: placed });
+  return { ...(rooms ? { rooms } : {}), onTheWay, entry: up.ship, landed: down.ship, hull: [lo, hi], feet, sole_m, jets, lamps, bow };
 }
