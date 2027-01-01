@@ -66,6 +66,93 @@ fn glance(r: &sse_field::FieldRead, field: &str, dynamo_now: Option<bool>) -> se
     })
 }
 
+/// A star's ejection that has reached a world, as a caller hands it in
+/// (`read_activity` says which ejections hit what, and when).
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize, ts_rs::TS)]
+pub struct StormAt {
+    /// The world's address.
+    pub world: String,
+    pub speed_m_s: f64,
+    pub mass_kg: f64,
+    pub half_width_rad: f64,
+    /// Seconds since its front arrived.
+    pub arrived_s: f64,
+}
+
+/// Puts the strongest storm now blowing past `address` in place of the
+/// body's everyday wind. Says which, if one is.
+fn take_storm(
+    body: &mut sse_field::Body,
+    address: &str,
+    distance_m: f64,
+    storms: &[StormAt],
+) -> Result<Option<sse_field::Storm>, Response> {
+    let here: Vec<_> = storms
+        .iter()
+        .filter(|s| s.world == address)
+        .map(|s| sse_field::Ejection {
+            speed_m_s: s.speed_m_s,
+            mass_kg: s.mass_kg,
+            half_width_rad: s.half_width_rad,
+            arrived_s: s.arrived_s,
+        })
+        .collect();
+    let storm =
+        sse_field::storm_of(&body.wind, distance_m, &here).map_err(|e| err("bad_field", e))?;
+    if let Some(s) = &storm {
+        body.calm_wind = Some(std::mem::replace(&mut body.wind, s.wind));
+    }
+    Ok(storm)
+}
+
+/// The high air of a world from its own gases and its own air column
+/// (`cover::Air::profile`): none without air.
+fn upper_air(
+    ss: &sse_surface::SurfaceSettings,
+    env: &sse_surface::SurfaceEnvelope,
+    b: &sse_surface::Body,
+) -> Option<sse_field::UpperAir> {
+    let air = sse_surface::cover::Air::of(ss, env, b, None);
+    let g = env.gravity_m_s2;
+    if air.pressure_bar <= 0.0 || g <= 0.0 || air.molar_kg <= 0.0 {
+        return None;
+    }
+    let low = if !b.air.is_empty() {
+        b.air.clone()
+    } else if b.deep_envelope {
+        sse_surface::climate::giant_air(&ss.climate.defaults, b).0
+    } else {
+        ss.climate.defaults.gases.clone()
+    };
+    let gases = sse_field::glow::high_gases(&low).ok()?;
+    let r_gas = sse_physics::constant_or_shipped("R_gas")?;
+    let k_b = sse_physics::constant_or_shipped("k_B")?;
+    let m_u = sse_physics::constant_or_shipped("m_u")?;
+    let avogadro = r_gas / k_b;
+    let h = r_gas * air.t_surface_k / (air.molar_kg * g);
+    // Up to where the air is too thin to glow: forty of its scale heights.
+    let profile: Vec<_> = (0..=160)
+        .map(|i| {
+            let z = h * f64::from(i) / 4.0;
+            let (t, p) = air.profile(&ss.cover, g, z);
+            sse_field::AirLevel {
+                height_m: z,
+                number_density_m3: p * 1e5 / (k_b * t),
+                mean_mass_u: air.molar_kg / (avogadro * m_u),
+            }
+        })
+        .take_while(|l| l.number_density_m3 > 1e6 && l.number_density_m3.is_finite())
+        .collect();
+    (profile.len() > 1 && !gases.is_empty()).then_some(sse_field::UpperAir {
+        gases,
+        profile,
+        base_pressure_pa: None,
+        scale_height_m: None,
+        gravity_m_s2: None,
+        source: String::new(),
+    })
+}
+
 pub(crate) fn read_system(
     ch: &Chronicle,
     seed: &sse_core::Seed,
@@ -73,21 +160,34 @@ pub(crate) fn read_system(
     at_s: Option<i64>,
     run: Option<&SystemRun>,
     sheet: &sse_reference::Reference,
+    storms: &[StormAt],
 ) -> Result<Response, Response> {
     let ss = sse_surface::settings();
     let w = worlds_at(ch, seed, system, at_s, run, &ss)?;
-    let bodies = read_worlds(&w, seed, system, sheet, &|_| true)?;
+    let bodies = read_worlds_in(&w, seed, system, sheet, &|_| true, storms)?;
     Ok(Response::FieldRead { bodies })
 }
 
 /// The field reads of the planets asked for by address, from a system's
-/// worlds already in hand.
+/// worlds already in hand, in the star's everyday wind.
 pub(crate) fn read_worlds(
     w: &crate::adopt::Worlds,
     seed: &sse_core::Seed,
     system: &Address,
     sheet: &sse_reference::Reference,
     wanted: &dyn Fn(&str) -> bool,
+) -> Result<Vec<serde_json::Value>, Response> {
+    read_worlds_in(w, seed, system, sheet, wanted, &[])
+}
+
+/// As [`read_worlds`], with the star's ejections blowing past some worlds.
+fn read_worlds_in(
+    w: &crate::adopt::Worlds,
+    seed: &sse_core::Seed,
+    system: &Address,
+    sheet: &sse_reference::Reference,
+    wanted: &dyn Fn(&str) -> bool,
+    storms: &[StormAt],
 ) -> Result<Vec<serde_json::Value>, Response> {
     let ss = sse_surface::settings();
     let spec = w.spec.as_ref().ok_or_else(|| {
@@ -123,10 +223,21 @@ pub(crate) fn read_worlds(
         let fact = |k: &str| facts.and_then(|r| num(r.get(k)));
         let env = w.bodies.iter().find(|b| b.address == addr);
         if let Some(f) = sol.iter().find(|f| f.name.eq_ignore_ascii_case(&p.name)) {
-            let mut v = serde_json::to_value(&f.read).expect("serialisable");
+            let mut body = f.body.clone();
+            let storm = take_storm(&mut body, &p.address, p.a_au * AU, storms)?;
+            let read = match &storm {
+                Some(_) => (*sse_kept::get::<sse_field::Read>(&(&body, &set)))
+                    .clone()
+                    .map_err(|e| err("bad_field", e))?,
+                None => f.read.clone(),
+            };
+            let mut v = serde_json::to_value(&read).expect("serialisable");
+            if let Some(s) = &storm {
+                v["storm"] = serde_json::to_value(s).expect("serialisable");
+            }
             v["address"] = serde_json::Value::String(p.address.clone());
             v["name"] = serde_json::Value::String(p.name.clone());
-            v["glance"] = glance(&f.read, "measured", Some(true));
+            v["glance"] = glance(&read, "measured", Some(true));
             out.push(v);
             continue;
         }
@@ -162,7 +273,7 @@ pub(crate) fn read_worlds(
         let Some(wind) = wind_at(p.a_au.max(1e-3) * AU) else {
             return Err(err("bad_field", "the stellar wind block is missing"));
         };
-        let body = sse_field::Body {
+        let mut body = sse_field::Body {
             address: p.address.clone(),
             radius_m: radius,
             moment_a_m2: moment,
@@ -190,14 +301,17 @@ pub(crate) fn read_worlds(
                 .or_else(|| env.and_then(|b| b.spin_hours).map(|h| h * 3600.0))
                 .map(f64::abs)
                 .unwrap_or(0.0),
-            // The air's gases at height wait on the atmosphere stage; the
-            // ovals carry a power and no lines until then (stand-in said).
-            upper_air: None,
+            upper_air: env
+                .zip(envl.as_ref())
+                .filter(|_| !air_missing)
+                .and_then(|(b, e)| upper_air(&ss, e, b)),
             rings_outer_m: 0.0,
             gm_m3_s2: 0.0,
             radial_diffusion_d0_per_s: 0.0,
             polarity: 0.0,
+            calm_wind: None,
         };
+        let storm = take_storm(&mut body, &p.address, p.a_au * AU, storms)?;
         // Kept (stage `field.read`): the dose integrals were most of the op,
         // and the screens ask the same system again and again (audit
         // `slow-work-2026-12-06` item 13).
@@ -222,7 +336,13 @@ pub(crate) fn read_worlds(
             r.stand_ins.push("no air scale height fact: the air's top is taken at the surface for the ionopause and the belts' inner edge".into());
         }
         r.stand_ins.push("the star's wind is the stellar wind block's solar defaults at this orbit, until the star's own wind comes from its activity (O10)".into());
+        if body.upper_air.is_some() {
+            r.stand_ins.push("the high air is this world's own air column carried up at its cold steady warmth (no hot, thin top yet), with a third of its oxygen split into atoms, as over Earth (F-AU5)".into());
+        }
         let mut v = serde_json::to_value(&r).expect("serialisable");
+        if let Some(s) = &storm {
+            v["storm"] = serde_json::to_value(s).expect("serialisable");
+        }
         v["name"] = serde_json::Value::String(p.name.clone());
         let dynamo = envl
             .as_ref()
@@ -292,9 +412,49 @@ pub(crate) fn dose_among(
         gm_m3_s2: 0.0,
         radial_diffusion_d0_per_s: 0.0,
         polarity: 0.0,
+        calm_wind: None,
     };
     let set = crate::systems::field_settings(sheet);
     let r = sse_kept::get::<sse_field::Read>(&(&body, &set));
     let shield = r.as_ref().as_ref().ok()?.shield.as_ref()?;
     Some(yearly_msv(shield).1 * per_s)
+}
+
+#[cfg(test)]
+mod tests {
+    /// AU3: a world's high air is worked out from its own gases and its own
+    /// air column, and shines in those gases' own lines.
+    #[test]
+    fn the_high_air_shines_in_its_own_gases() {
+        let s = sse_surface::scenario::settings();
+        let f = sse_surface::scenario::fixtures();
+        let world = |address: &str| f.iter().map(|f| &f.body).find(|b| b.label == address);
+        let earth = world("Earth").expect("an Earth fixture");
+        let lines = |b: &sse_surface::Body| {
+            let air = super::upper_air(&s, &sse_surface::envelope(&s, b), b).expect("high air");
+            for w in air.profile.windows(2) {
+                assert!(w[1].height_m > w[0].height_m);
+                assert!(w[1].number_density_m3 < w[0].number_density_m3);
+            }
+            let g = sse_field::glow::glow(1e11, 4e3, &air, None).expect("a glow");
+            g.emissions
+                .iter()
+                .map(|e| e.line.clone())
+                .collect::<Vec<_>>()
+        };
+        let mut own = earth.clone();
+        own.air = [("n2".to_string(), 0.78), ("o2".to_string(), 0.21)].into();
+        own.pressure_bar = 1.0;
+        let green = lines(&own);
+        assert!(green.iter().any(|l| l.contains("oi")), "{green:?}");
+        // The same world with no oxygen has none of its lines.
+        own.air = [("n2".to_string(), 1.0)].into();
+        let blue = lines(&own);
+        assert!(!blue.is_empty(), "nitrogen shines");
+        assert!(!blue.iter().any(|l| l.contains("oi")), "{blue:?}");
+        // No air, no high air.
+        own.air.clear();
+        own.pressure_bar = 0.0;
+        assert!(super::upper_air(&s, &sse_surface::envelope(&s, &own), &own).is_none());
+    }
 }

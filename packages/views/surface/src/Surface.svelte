@@ -34,6 +34,7 @@
   import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, landerOverhead, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow, DEFAULT_LANDERS } from "../../../ui-contract/src/index.ts";
   import { liquidDensity, liquidOfPatch, liquidOfRivers, type LiquidAt, type AfloatOver, columnsHit, columnsOf, farthestFrom, madeRound, mustSlow, airDensity, nextMiddle, stainTilesSteps, withGroundSteps, onPatch, together, lightsSetting, litRooms, ROOM_NITS, padCleared, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckMeter, groundWeather, hullSeen, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, groundMarch, isPhone, levelCount, seedOf, siteFrame, localToDir, nearSea, swellSea, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, handAt, RESTS_S, windsDown, WINDS_DOWN_S, bellNow, heatSeen, lateBlast, flownAt, gatesAhead, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, seenAt, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow, blastOf, dustNow, stoneRoom, feetAt, nozzlesAft, scarShapes, flipUp, flipTurn, tailFeet, tailSole, caveLooks, siteCloud, COVER_ICE, inTheWay, vehicleEdge, cellsHit, groundBack, CAUGHT_FILM } from "../../../renderer/src/index.ts";
   import { siteLaunchOf, type SiteLaunch } from "../../../ui-contract/src/index.ts";
+  import { auroraAlong } from "../../../renderer/src/index.ts";
   import { carriedStar, discRadiance, holdDisc, sunThrough, findShore, hotGlow, keepStar, keptStar, liveFace, readLiveStar, readPlaceAndStar, STAR_SETTLE_MS, starGiven, starKey, type LiveStar, type StarReader } from "../../../renderer/src/index.ts";
   import { cavesWithin, spotClear } from "../../../renderer/src/index.ts";
   // This world at another date of its star's life (GD2).
@@ -47,7 +48,7 @@
   import { BESIDE_M, besideSpot, stepNearer, putAhead, heldList, heldPins, heldPlaces, heldRound, packParts, type HeldPlace, heldAcross } from "./held-here.ts";
   import { PAD_LOOKS, dirtOf, onTheGround, standToWatch, bellyMean, Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, formedParts, lampPoint, builtWay, clearedTo, clearing, covers, flashAt, standThings, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing, standOnDeck } from "../../../renderer/src/index.ts";
   import { between, driveEye, Flight, takeControls, type Ride, drovePiece, standOf, toldDrive, tracksFor, type DrivePose } from "./driving.ts";
-  import { stackPalette, epochSecond, lookAtSecond, packDesigns, packGroups, seenSecond, weatherDay, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign, roughAir, type RoughAir, type RideSample } from "../../../ui-contract/src/index.ts";
+  import { stackPalette, epochSecond, lookAtSecond, packDesigns, packGroups, seenFromPresent, seenSecond, weatherDay, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign, roughAir, type RoughAir, type RideSample } from "../../../ui-contract/src/index.ts";
   import GoDown from "./GoDown.svelte";
   import { NO_SPEED, speedShown } from "../../../ui-contract/src/index.ts";
   import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
@@ -58,9 +59,10 @@
   import BuiltNames from "./BuiltNames.svelte";
   import { filterLayers } from "../../../skins/player/src/filters.ts";
   import { crtGlass, curvedGlass, DAY_S, FilterChain, GlassSlider, InfoPanel, oldScreens, SpeedMark, onPhone, opensFrom, reducedMotion, WeatherCard } from "../../../chart-grammar/src/index.ts";
-  import { hearHere } from "../../../sound/src/here.ts";
+  import { hearHere, NO_AIR, type HeardNow } from "../../../sound/src/here.ts";
+  import { homePose, rocketAt } from "../../../renderer/src/index.ts";
+  import { climbKnocks, landerSound, rocketSound, stageBurns } from "../../../sound/src/craft-sound.ts";
   import ListenPanel from "../../../sound/src/ListenPanel.svelte";
-  import { landerHull } from "../../../sound/src/lander-hull.ts";
   import { fallingName, groundUnder, latLonWords, outsideFigures, placeWeatherForPlayers, placeWeatherOf, readPlaceWeather, weatherWords, type PlaceWeather, type SoundAir } from "../../../ui-contract/src/index.ts";
   import { hudOn, lightLeftOf, type LightLeft } from "../../../ui-contract/src/index.ts";
   import { findLand, LAND_GROUPS, readLand, landShare, type Land, type LandKind } from "../../../ui-contract/src/index.ts";
@@ -321,9 +323,18 @@
       setFound = [];
       // The aurora over the site (VP-AU7): the same plan as the Body globe's, from read_field and this air.
       auroraPlan = null;
-      void loadAurora(ctx!.session, sys, sub, { radius_m: radius, scale_height_m: air?.scale_height_m, composition: af?.composition }).then((v) => {
-        if (g === gen) auroraPlan = v?.plan ?? null;
-      });
+      let asking = false;
+      auroraAsked = () => {
+        if (asking) return;
+        asking = true;
+        void loadAurora(ctx!.session, sys, sub, { radius_m: radius, scale_height_m: air?.scale_height_m, composition: af?.composition }, auroraDay()).then((v) => {
+          asking = false;
+          if (g !== gen) return;
+          auroraPlan = v?.plan ?? null;
+          if (v) auroraHolds = v.holds;
+        });
+      };
+      auroraAsked();
       const lm: Landmark[] = marks.get(key) ?? (await ctx!.session.surfaceLandmarks(sys, sub.address).then((r) => (r.ok ? r.landmarks : [])));
       if (g !== gen) return;
       marks.set(key, lm);
@@ -816,32 +827,92 @@
     const sub = subject;
     const sys = system;
     const g = ++soundGen;
-    soundAir = null;
-    if (watching || !s || !sub || (phase !== "flying" && phase !== "down")) return;
-    const key = `${sub.address}/${s.lat}/${s.lon}`;
+    const there = !watching && s && sub && (phase === "flying" || phase === "down");
+    const key = there ? `${sub.address}/${s.lat}/${s.lon}` : "";
+    // The page takes a new copy of the world now and then, and the kernel can be busy for seconds: the same place is
+    // heard on in the air already known until the answer comes.
+    if (untrack(() => soundAir?.key) !== key) soundAir = null;
+    if (!there) return;
     void ctx!.session.weather({ want: "sound", system: sys, body: sub.address, lat: s.lat, lon: s.lon, day: campaignDay() }).then((r) => {
       const air = r.ok ? (r.data as { air?: SoundAir }).air : undefined;
-      if (g === soundGen && air) soundAir = { air, key };
+      if (g === soundGen && (r.ok || !soundAir)) soundAir = { air: air ?? NO_AIR, key };
     });
   });
+  /** The game master's screen reads the air; a player's is told it with the rest of the landing. */
+  const airHeard = $derived(watching ? (show?.sound_air ? { air: show.sound_air, key: `${followKey}/${show.site.lat_deg}/${show.site.lon_deg}` } : null) : soundAir);
+  let plantsHeard = $state.raw<LivingLook["kinds"] | null>(null);
   $effect(() => {
-    const [a, lightning, falls, p] = [soundAir, lightningHere, skyHere?.falls ?? null, plan];
-    const inside = phase === "flying" && !!p;
-    if (!a || !weatherHere) return void hearHere(null);
-    const [windHere, thick, cloudUp] = [weatherHere.now.wind_m_s, world?.air?.scale_height_m ?? 8000, skyHere?.deck?.lift_m ?? Infinity];
+    const [a, lightning, falls, p, climb] = [airHeard, lightningHere, skyHere?.falls ?? null, plan, takeoff.standing ? takeoff.plan : null];
+    if (!a || (phase !== "flying" && phase !== "down")) return void hearHere(null);
+    const craft = climb ? rocketSound(climb) : p ? landerSound(p.lander, landerSize || landerH, blastOf(landerShip, footing, landerH)) : null;
     hearHere({
-      key: `${a.key}/${falls ? `${falls.of}${falls.kind}${falls.width_m}` : "dry"}/${inside ? "inside" : "outside"}`,
+      key: `${a.key}/${falls ? `${falls.of}${falls.kind}${falls.width_m}` : "dry"}/${craft?.key ?? "nobody"}`,
       air: a.air,
       falls,
       lightning,
-      hull: inside ? landerHull(p.lander) : null,
-      now: () => {
-        const time_s = timesAt(performance.now())[1];
-        const t = inside ? tel : null;
-        return t ? { time_s, speed_m_s: t.speed_m_s, thinner: Math.exp(-t.altitude_m / thick), under_cloud: t.altitude_m < cloudUp, load: loadNow(rideAt(ride, plan?.descent.telemetry ?? [], flyT), shaken_s) } : { time_s, speed_m_s: windHere, thinner: 1, under_cloud: true, load: inside ? 0 : null };
-      },
+      craft,
+      plants: plantsHeard,
+      now: soundNow,
     });
   });
+  /** What is heard this moment, read from the picture's own figures. The one place this view says where the ear and the craft are. */
+  function soundNow(): HeardNow {
+    const page = pictureNow();
+    const thick = world?.air?.scale_height_m ?? 8000;
+    const thins = (up_m: number) => (world?.air ? Math.exp(-Math.max(0, up_m) / thick) : 0);
+    const up_m = Math.max(0, heightHere);
+    const woods = clip?.growthAt(eyeNow[0], eyeNow[1]) ?? null;
+    const here = { time_s: timesAt(page)[1], wind_m_s: weatherHere?.now.wind_m_s ?? 0, under_cloud: up_m < (skyHere?.deck?.lift_m ?? Infinity), up_m, woods };
+    const climb = takeoff.standing ? takeoff.plan : null;
+    if (climb) {
+      const [s, scene] = [takeoff.now, takeoff.scene];
+      if (!takeoff.flying || !s || !scene) return { ...here, rate: clockHeard(), flight: null };
+      const camera: string = takeoff.shot.camera;
+      // Bolted to her: on her side, or looking back from the stage above as one parts.
+      const aboard = camera === "aboard" || camera === "parting" || takeoff.onScreen;
+      // What the shot watches is what is heard: the rocket, or its stage on the way home.
+      const home = takeoff.shot.home ? takeoff.home : null;
+      const at = home ? homePose(climb, scene.rocket, home, scene.foot_z, scene.end_z, takeoff.t_s).at : rocketAt(climb, scene.foot_z, takeoff.t_s).at;
+      const thinner = climb.air_at_pad.pressure_pa > 0 ? s.air_pa / climb.air_at_pad.pressure_pa : 0;
+      const { max_q_pa, peak_g } = climb.ascent.outcome;
+      return {
+        ...here,
+        rate: takeoff.rate,
+        flight: {
+          ...(home ? { who: `stage-${home.stage}` } : {}), t_s: takeoff.t_s, at, ear: aboard ? at : eyeNow, heard: aboard ? "aboard" : camera === "beside" || camera === "behind" || camera === "home" ? "alongside" : "ground",
+          burn: stageBurns(climb, s), mass_kg: s.mass_kg, speed_m_s: s.speed_m_s, thinner, ear_thinner: aboard ? thinner : thins(up_m), g: s.accel_g,
+          // Built to bear the worst of its own climb, and that near its limit (fudge register, FS2-load).
+          load: 0.9 * Math.max(max_q_pa > 0 ? s.q_pa / max_q_pa : 0, peak_g > 0 ? s.accel_g / peak_g : 0), knocks: climbKnocks(climb, takeoff.t_s),
+        },
+      };
+    }
+    if (!plan || !craft || (phase === "down" && !flewDown && !rising)) return { ...here, rate: clockHeard(), flight: null };
+    const flown = !!tel;
+    const camera = phase === "flying" ? shotOn.camera : "ground";
+    const aboard = camera === "window";
+    const down_s = phase === "down" && !rising ? Math.max(0, (page - downAt) / 1000) : rested_s;
+    const felt = flown ? rideAt(ride, plan.descent.telemetry, flyT) : null;
+    const stands_g = plan.gravity_m_s2 / constant("g0");
+    const high = tel?.altitude_m ?? 0;
+    return {
+      ...here,
+      // A landing's clock only ever slows into true time; a pace picked over that is a fast forward.
+      ...(phase === "flying" ? { rate: playRateNow, eases: pace > 0 ? Math.max(1, playRateNow / pace) : 1 } : { rate: rising ? 1 : clockHeard() }),
+      ...(aboard ? { under_cloud: high < (skyHere?.deck?.lift_m ?? Infinity), up_m: high } : {}),
+      flight: {
+        t_s: flyT + down_s, at: craft.at, ear: aboard ? craft.at : eyeNow, heard: aboard ? "aboard" : camera === "ground" ? "ground" : "alongside",
+        burn: [flown ? tel!.thrust * burnNow() : 0], mass_kg: plan.lander.mass_kg, speed_m_s: flown && !(rested_s > 0) ? tel!.speed_m_s : 0,
+        thinner: thins(high), ear_thinner: aboard ? thins(high) : thins(up_m), g: flown && !(rested_s > 0) ? tel!.decel_g : stands_g,
+        load: felt ? loadNow(felt, shaken_s) : 0, jolt_g: felt?.jolt_g ?? 0, rock_deg: felt?.rock_deg ?? 0, swing_s: felt?.swing_s ?? 0,
+        knocks: down_s > 0 && !rising ? 1 : 0,
+      },
+    };
+  }
+  /** On the ground the campaign's clock is what runs fast; stopped, the weather keeps to the page's time and is heard. */
+  function clockHeard(): number {
+    const rate = watching ? 1 : (ctx?.workspace.clock?.rate ?? 1);
+    return rate === 0 ? 1 : rate;
+  }
   $effect(() => () => hearHere(null));
 
   // ── The dust and haze in the air over the site (GU1): the weather op's cell nearest the site today ──────────────
@@ -1175,6 +1246,7 @@
       const ground = await readClip(n2);
       clipTiles = ground.tiles;
       clipLiving = ground.look;
+      plantsHeard = ground.look?.kinds ?? null;
       growthRead = ground.look?.growth?.id ?? "";
       const cv = reads?.surveyCaves ? await reads.surveyCaves({ system, body: subject!.address, lat_deg: site!.lat, lon_deg: site!.lon, radius_km: 25 }) : null;
       return { openings: cv && cv.ok ? caveOpenings(cv.caves) : [], survey: cv && cv.ok ? (cv.caves as unknown) : null };
@@ -1350,6 +1422,7 @@
         far = got.b;
         clipTiles = ground.tiles;
         clipLiving = ground.look;
+        plantsHeard = ground.look?.kinds ?? null;
         growthRead = ground.look?.growth?.id ?? "";
         built = false;
         done = true;
@@ -3792,11 +3865,26 @@
     // The cloud over the view, and the shade it lays on the ground, as they are drawn.
     const deck = deckMeter(ga, skyHere, sun, eye[2]!, stars, glow, time_s);
     const shade = deck ? { sun: (l: ViewSample) => deck.ground.sun(eye[0]! + l.d[0]! * l.hit!.dist_m, eye[1]! + l.d[1]! * l.hit!.dist_m, l.hit!.z_m), sky: deck.ground.sky } : undefined;
-    return seen(adaptedExposureView(ga, 6, sun, eye[2]!, looks, lux, lampAt, stars, pools, glowAt, skyLightAlong(lux), deck?.seen, glow * opened, shade));
+    // The aurora overhead is light the meter reads too: its even mean, as a meter averages (AU3).
+    const night = skyLightAlong(lux);
+    const au = auroraPlan?.layers.length && lux > 0 ? auroraSky(auroraPlan, world!.radius_m, { lat_deg: site!.lat, lon_deg: site!.lon }, "camera", lux, 1) : null;
+    const even = au?.layers.map(({ curtains: _c, ...l }) => l);
+    const from = [0, 0, 1 + Math.max(0, eye[2]!) / world!.radius_m];
+    const behind = au && even ? (d: readonly number[]) => night(d) + (d[2]! > 0 ? auroraAlong(even, au.axis, sun, from, d, 6)[1] : 0) : night;
+    return seen(adaptedExposureView(ga, 6, sun, eye[2]!, looks, lux, lampAt, stars, pools, glowAt, behind, deck?.seen, glow * opened, shade));
   };
   // The aurora's plan for this world (aurora.ts), and its words as last drawn. Long exposure, the default in every True
   // view (Alex, 24 Nov), until VP1's shared Exposure control carries the choice here.
   let auroraPlan = $state.raw<AuroraPlan | null>(null);
+  /** The days past the present the plan holds for: a storm from the star comes and goes with the date (AU3). */
+  let auroraHolds = $state.raw<[number, number]>([0, 0]);
+  const auroraDay = (): number => seenFromPresent(ctx!.workspace) / DAY_S;
+  let auroraAsked: (() => void) | null = null;
+  $effect(() => {
+    const day = ctx ? auroraDay() : 0;
+    const [from, to] = auroraHolds;
+    if (auroraPlan && auroraAsked && (day < from || day >= to)) untrack(() => auroraAsked!());
+  });
   let auroraSays = $state("");
   const wrapDeg = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
   const sunHour = $derived(watching ? (show?.hour_deg ?? hour) : clock ? wrapDeg(clock.hour_deg + shift * 15) : hour);
@@ -3862,6 +3950,7 @@
       sea: seaHere ? seaRead : null,
       haze: hazeRead,
       ...(roughHere?.length ? { rough: roughHere } : {}),
+      ...(soundAir ? { sound_air: soundAir.air } : {}),
       ...(siteWeather ? { weather: placeWeatherForPlayers(siteWeather, weatherAll) } : {}),
       hour_deg: Math.round(sunHour * 100) / 100,
       decl_deg: Math.round(sunDecl * 100) / 100,
@@ -3895,7 +3984,7 @@
   // The choosing moments (a site, a lander, landing, taking off) go at once; the pose goes from the frame loop.
   $effect(() => {
     if (watching) return;
-    void [cargo.has, cargo.letAt, cargo.leftAt, site, landerKey, phase, filmPick, pacePick, alertPick, world, sunHour, sunDecl, drone, look, seaRead, seaHere, hazeRead, roughHere, ownModel, ownFace, standHere, worksForPlayers, damsForPlayers, siteWeather, weatherAll, plantsKey, takeoff.standing, takeoff.flying, takeoff.gone, takeoff.camera, takeoff.pace, catching.show];
+    void [cargo.has, cargo.letAt, cargo.leftAt, site, landerKey, phase, filmPick, pacePick, alertPick, world, sunHour, sunDecl, drone, look, seaRead, seaHere, hazeRead, roughHere, ownModel, ownFace, standHere, worksForPlayers, damsForPlayers, siteWeather, soundAir, weatherAll, plantsKey, takeoff.standing, takeoff.flying, takeoff.gone, takeoff.camera, takeoff.pace, catching.show];
     untrack(() => publish(pictureNow(), true));
   });
 
@@ -4535,7 +4624,7 @@
   /** The aurora for this frame: its plan at the site at its true brightness under the frame's exposure (the camera's
    * long shutter brings it out), and its words kept for the note. */
   function skyAurora(p: AuroraPlan, host_lsun: number, orbit_m: number) {
-    const a = auroraSky(p, world!.radius_m, { lat_deg: site!.lat, lon_deg: site!.lon }, "eye", sunLux(host_lsun, orbit_m, world!.star_k), seenExposure);
+    const a = auroraSky(p, world!.radius_m, { lat_deg: site!.lat, lon_deg: site!.lon }, shown.camera.mode === "eye" ? "eye" : "camera", sunLux(host_lsun, orbit_m, world!.star_k), seenExposure);
     const words = a ? `${p.note} ${a.says}` : "";
     if (words !== auroraSays) auroraSays = words;
     return a;
