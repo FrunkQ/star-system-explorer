@@ -57,5 +57,5 @@ def parts():
 
 def designs():
     return [{"format": "sse.design/1", "id": "landing-barge", "name": "Landing barge", "class": "vehicle", "year": 2015, "vehicle": {"moves": "floats"},
-             "about": "A flat cargo barge that holds itself in place at sea for a rocket to land on, with nobody aboard. Put it on any sea and land on it: how it floats and rides the waves is worked out there.",
+             "about": "A flat cargo barge that holds itself in place at sea for a rocket to land on, with nobody aboard. It is towed out and has no main engine. Put it on any sea and land on it: how it floats and rides the waves is worked out there.",
              "made": {"build": {"format": "sse.build/1", "name": "Landing barge", "parts": [{"key": "hull", "part": "landing-barge"}]}}}]

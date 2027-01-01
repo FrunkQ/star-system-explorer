@@ -5012,7 +5012,7 @@
      "vehicle": {
       "moves": "floats"
      },
-     "about": "A flat cargo barge that holds itself in place at sea for a rocket to land on, with nobody aboard. Put it on any sea and land on it: how it floats and rides the waves is worked out there.",
+     "about": "A flat cargo barge that holds itself in place at sea for a rocket to land on, with nobody aboard. It is towed out and has no main engine. Put it on any sea and land on it: how it floats and rides the waves is worked out there.",
      "made": {
       "build": {
        "format": "sse.build/1",
