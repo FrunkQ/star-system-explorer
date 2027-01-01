@@ -7,7 +7,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { dressed, type BuildRecipe, type DesignShip } from "../../../renderer/src/index.ts";
-  import { SHIP_DESIGN_FORMAT, STOCK_SHIPS, designIdOf, kindOfDesign, packShipDesigns, shipRecordOf, type ShipDesign, type ShipState, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { SHIP_DESIGN_FORMAT, STOCK_SHIPS, designIdOf, kindOfDesign, packDesigns, shipRecordOf, type ShipDesign, type ShipState, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { ShipBuilder } from "../../ship/src/index.ts";
   import BaseYard from "./BaseYard.svelte";
   import { DESIGN_ABOUT } from "./photograph-build.ts";
@@ -81,14 +81,14 @@
     const d = design ?? fromPack;
     ctx.askOrac?.(d ? `${design ? "Change my design" : "Start from the design"} "${d.name}" (design:${d.id}): ` : "Design a ship: ");
   }
-  // A pack's ships open as they are, after the catalogue's; keeping one keeps a copy as the campaign's own.
+  // A pack's ships and stations open as they are, after the catalogue's; keeping one keeps a copy as the campaign's own.
   const PACK = "pack:";
   const theirs = $derived.by(() => {
     void ctx.workspace.revision;
-    return packShipDesigns(ctx.session.stack().base).flatMap(({ design: d }) => ("build" in d.made && afloat(d) ? [{ id: d.id, name: d.name || d.id, build: dressed(d.made.build as BuildRecipe, d.look), states: d.states ?? [], was: d }] : []));
+    return packDesigns(ctx.session.stack().base).flatMap(({ design: d }) => (["ship", "vehicle", "station"].includes(d.class ?? "") && "build" in d.made && afloat(d) ? [{ id: d.id, name: d.name || d.id, build: dressed(d.made.build as BuildRecipe, d.look), states: d.states ?? [], was: d }] : []));
   });
   const fromPack = $derived(pick.startsWith(PACK) ? (theirs.find((d) => `${PACK}${d.id}` === pick) ?? null) : null);
-  const catalogue = $derived([...mine.map((d) => ({ id: `${MINE}${d.id}`, name: `${d.name} (your design)` })), ...STOCK_SHIPS, ...theirs.map((d) => ({ id: `${PACK}${d.id}`, name: d.name, ...(d.was.class === "vehicle" ? { vehicle: true } : {}), drive: "from a pack" }))]);
+  const catalogue = $derived([...mine.map((d) => ({ id: `${MINE}${d.id}`, name: `${d.name} (your design)` })), ...STOCK_SHIPS, ...theirs.map((d) => ({ id: `${PACK}${d.id}`, name: d.name, ...(d.was.class === "vehicle" ? { vehicle: true } : {}), drive: d.was.class === "station" ? "a station from a pack" : "from a pack" }))]);
   const design = $derived(pick.startsWith(MINE) ? (mine.find((d) => `${MINE}${d.id}` === pick) ?? null) : null);
   async function keepDesign(r: BuildRecipe, states: ShipState[]) {
     const taken = new Set(mine.map((d) => d.id));
