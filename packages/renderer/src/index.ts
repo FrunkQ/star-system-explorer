@@ -303,7 +303,7 @@ export { putSet, type PutSet } from "./put-set.ts";
 export { readStains, stainFacts, stainHue, stainNote, stainPrepared, stainTiles, stainTilesSteps, STAIN_GRAIN_UM } from "./stain-look.ts";
 export type { StainFact, StainHue, StainReader } from "./stain-look.ts";
 // Small bodies' own shapes in True (SB3, small-body.ts).
-export { figureRadius, meanRadius, smallBodyColour, smallBodyMesh, smallBodyShape } from "./small-body.ts";
+export { figureRadius, meanRadius, smallBodyColour, smallBodyMesh, smallBodyOutline, smallBodyShape } from "./small-body.ts";
 export { COMET_REFERENCES, comaSpot, cometNote, cometTails, hexLinear, ionColour, isActive, linearCss, showing, tailGrains } from "./comet.ts";
 export type { CometActivity } from "./comet.ts";
 export { loadSystemAurorae, type AuroraSystemReader } from "./true-aurora.ts";
