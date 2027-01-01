@@ -753,6 +753,7 @@ export function sceneFromResolved(r: SystemResolved, title?: string, at_s?: bigi
         ...(band ? { band_au: band, shape: v3BeltShape(name, band) } : a !== primary && sma !== undefined ? { orbit: { a_au: sma / AU_M, phase_deg: phase(i++) } } : {}),
         ...(ring ? { ring } : {}),
         ...(tilt !== undefined && kind !== "belt" ? { tilt_rad: tilt } : {}),
+        ...(kind !== "star" && kind !== "belt" && num(a, "body.albedo") !== undefined ? { bond_albedo: num(a, "body.albedo")! } : {}),
         // The tides hold one face to its host (the kernel's surface record, `locked`): the Sizes lineup keeps it still.
         ...(s?.locked || val(a, "spin.host_locked") === true || val(a, "spin.star_locked") === true ? { locked: true } : {}),
         ...(kind === "star" && lightLeftOf(facts[a]) ? { light_left: lightLeftOf(facts[a])! } : {}),
