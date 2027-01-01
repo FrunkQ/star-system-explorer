@@ -5089,15 +5089,17 @@
         {/if}
         {#if !watching}
           <div class="walk film" data-film-bar data-chart-overlay>
+            {#if display}
+              <div class="glass">
+                <button aria-pressed={display.alert} onclick={() => (alertPick = !display.alert)} title={display.alert ? "Take the ship's screen, and the players', out of red alert" : "Call a red alert on the ship's screen, and on the players'"} data-call-alert>Red alert</button>
+                <GlassSlider />
+              </div>
+            {/if}
             <div class="views" role="group" aria-label="Seen from">
               {#each FILM_CHOICES as c (c.id)}<button aria-pressed={filmPick === c.id} class:on-air={filmPick === "film" && c.id === (shotOn.screen ? "screen" : shotOn.camera)} title={c.says} onclick={() => (filmPick = c.id)} data-film-view={c.id}>{c.label}</button>{/each}
             </div>
             <label>Moment <input type="range" min="0" max="1" step="0.001" value={flyU} oninput={(e) => ((flyU = Math.min(0.999, Number(e.currentTarget.value))), groundStage?.invalidate())} aria-valuetext="T+{fmtT(flyT)}" data-film-at /></label>
             <label>Play speed <input type="range" min="0" max="1" step="0.02" value={paceAt} oninput={(e) => (paceAt = Number(e.currentTarget.value))} aria-valuetext={paceSays} data-film-pace /> <span class="says">{paceSays}</span></label>
-            {#if display}
-              <button aria-pressed={display.alert} onclick={() => (alertPick = !display.alert)} title={display.alert ? "Take the ship's screen, and the players', out of red alert" : "Call a red alert on the ship's screen, and on the players'"} data-call-alert>Red alert</button>
-              <GlassSlider />
-            {/if}
             <button onclick={skip} data-skip>Skip to the ground</button>
           </div>
         {/if}
@@ -5557,6 +5559,14 @@
   }
   .film {
     font-size: 0.85em;
+    justify-content: center;
+  }
+  /* The ship's screen is known a while into the way down: on a row of its own above, it moves no button under a press. */
+  .film .glass {
+    display: flex;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
     justify-content: center;
   }
   .film label {
