@@ -1,15 +1,20 @@
 // Driving a vehicle about a site (GV2): what it can do here, asked of the kernel for the ground under its wheels, and
 // its motion between those limits, stepped by the ground's own frames (renderer drive.ts has the sums).
-import { say, type GroundShape, type Json, type LandingBuilt } from "../../../ui-contract/src/index.ts";
-import { driveFigures, driveLimits, keepPath, rangeLeft, readWheelGround, rutsShape, startDrive, stepDrive, trackShapes, underWheels, wheelRow, wheelStand, type BuiltStand, type BuiltThing, type DriveFigures, type DriveKeys, type DriveLimits, type DriveReader, type DriveState, type PlacedPart, type TrackPoint } from "../../../renderer/src/index.ts";
+import { say, spanWords, type GroundShape, type Json, type LandingBuilt } from "../../../ui-contract/src/index.ts";
+import { canFly, driveFigures, flyFigures, flyLimits, flyTimeLeft, groundedWords, startFly, stepFly, driveLimits, keepPath, rangeLeft, readWheelGround, rutsShape, startDrive, stepDrive, trackShapes, underWheels, wheelRow, wheelStand, type BuiltStand, type BuiltThing, type DriveFigures, type DriveKeys, type FlyFigures, type FlyKeys, type FlyLimits, type FlyState, type DriveLimits, type DriveReader, type DriveState, type PlacedPart, type TrackPoint } from "../../../renderer/src/index.ts";
 
 export interface DriveSite {
   gravity: number;
-  /** Air at the ground, kg/m³; 0 where there is none. */
+  /** Air at the ground, kg/m³ and Pa; 0 where there is none. */
   air_density: number;
+  air_pressure: number;
   /** The drawn ground's height, m. */
   heightAt(x: number, y: number): number;
   blocked(x: number, y: number, z: number, heading: number): boolean;
+  /** Whether what stands there is as high as one flying with its feet at `z`. */
+  inAir(x: number, y: number, z: number, heading: number): boolean;
+  /** Whether a craft could be set down there. */
+  lands(x: number, y: number): boolean;
   /** Is this the last of the ground made here? */
   edgeAt(x: number, y: number): boolean;
   /** How deep the loose ground lies, and whether what is under it is ice. */
@@ -26,6 +31,8 @@ export interface DrivePose {
   heading: number;
   slope: [number, number];
   seat?: boolean;
+  /** It is in the air: its blades turn, or its wings beat. */
+  aloft?: boolean;
 }
 
 /** How quickly its floor follows the ground's lean, per second. */
@@ -37,6 +44,8 @@ const HELD: Readonly<Record<DriveState["held"], string>> = {
   steep: "Too steep for its wheels here.",
   side: "Any further and it goes over on its side.",
   empty: "Its store of energy is spent.",
+  thin: "It cannot leave the ground here.",
+  wet: "It cannot stand down there: find firm, level ground.",
 };
 
 /** One vehicle being driven. */
@@ -169,8 +178,135 @@ export class Drive {
     const m = (v: number) => say(v, "length", { class: "site" }, { sig: 2 }).text;
     const pace = say(Math.abs(s.speed), "speed", { class: "site" }, { sig: 2 }).text;
     const left = Number.isFinite(f.store_j) ? `, enough aboard for about ${m(rangeLeft(s, f, this.#now))} more` : "";
-    return [`${pace}. ${s.gone_m >= 0.1 ? `${m(s.gone_m)} driven` : "Ready to go"}${left}.`, s.load === 0 ? "Off the ground." : s.held === "blocked" && this.#site.edgeAt(s.x, s.y) ? "The ground made here ends: get out and take off to go further." : HELD[s.held]].filter(Boolean).join(" ");
+    return [`${pace}. ${s.gone_m >= 0.1 ? `${m(s.gone_m)} driven` : "Ready to go"}${left}.`, s.load === 0 ? "Off the ground." : s.held === "blocked" && this.#site.edgeAt(s.x, s.y) ? "The ground ahead is still being made." : HELD[s.held]].filter(Boolean).join(" ");
   }
+}
+
+/** What a screen needs of whatever is driven or flown. */
+export type Ride = Drive | Flight;
+
+/** Metres round it that a flight's camera keeps, whatever its size. */
+const FLIGHT_POINTS_M = 15;
+
+/** One small craft being flown (GV3): the same hand, the same log, and a height as well. */
+export class Flight {
+  readonly id: string;
+  readonly thing: BuiltThing;
+  readonly figures: FlyFigures;
+  readonly mass_kg: number;
+  readonly limits: FlyLimits;
+  state: FlyState;
+  readonly path: [number, number, number][] = [];
+  /** Its height over the ground at each point of its path, m. */
+  readonly ups: number[] = [];
+  took_s = 0;
+  /** A craft in the air leaves no ruts. */
+  readonly ruts: readonly GroundShape[] = [];
+  readonly track: TrackPoint[] = [];
+  readonly why: string;
+  /** It is asked to come down where it is, by whoever wants to get out. */
+  settling = false;
+  #slope: [number, number] = [0, 0];
+  #last = 0;
+  #site: DriveSite;
+
+  private constructor(o: { thing: BuiltThing; figures: FlyFigures; mass_kg: number; site: DriveSite; limits: FlyLimits; faces_deg: number }) {
+    [this.id, this.thing, this.figures, this.mass_kg, this.#site, this.limits] = [o.thing.id, o.thing, o.figures, o.mass_kg, o.site, o.limits];
+    const [x, y] = o.thing.at_m;
+    this.state = startFly(x, y, o.site.heightAt(x, y), o.faces_deg);
+    this.why = groundedWords(o.figures, o.limits, o.site);
+    this.#keep(true);
+    this.#lie(1);
+  }
+
+  static async start(reader: DriveReader, o: { thing: BuiltThing; figures: FlyFigures; mass_kg: number; site: DriveSite; faces_deg: number }): Promise<Flight | string> {
+    const mass_kg = o.mass_kg + o.figures.load_kg + o.figures.fuel_kg;
+    const { gravity, air_density, air_pressure } = o.site;
+    const limits = await flyLimits(reader, o.figures, mass_kg, { gravity, air_density, air_pressure }, o.thing.id);
+    return typeof limits === "string" ? limits : new Flight({ ...o, mass_kg, limits });
+  }
+
+  get moving(): boolean {
+    return this.state.aloft;
+  }
+
+  step(keys: DriveKeys & { rise?: number }, dt: number): void {
+    const asked: FlyKeys = this.settling ? { go: 0, turn: 0, brake: true, rise: -1 } : { ...keys, rise: keys.rise ?? 0 };
+    const s = this.#site;
+    this.state = stepFly(this.state, asked, this.figures, this.limits, this.mass_kg, s, { heightAt: (x, y) => s.heightAt(x, y), blocked: (x, y, z, h) => s.inAir(x, y, z, h), lands: (x, y) => s.lands(x, y) }, dt);
+    if (this.path.length > 1 || this.state.aloft) this.took_s += dt;
+    this.#keep(false);
+    this.#lie(dt);
+  }
+
+  get #up(): number {
+    return Math.max(0, this.state.z - this.#site.heightAt(this.state.x, this.state.y));
+  }
+
+  #keep(always: boolean): void {
+    const [s, p, up] = [this.state, this.path.at(-1), this.#up];
+    if (p && !always) {
+      const gone = Math.hypot(s.x - p[1], s.y - p[2]);
+      const rose = Math.abs(up - this.ups.at(-1)!);
+      if (this.took_s - p[0] < 0.2 || (gone < 1 && rose < 1)) return;
+      if (gone < FLIGHT_POINTS_M && rose < 3 && Math.abs(s.heading - this.#last) < 0.12) return;
+    }
+    this.path.push([this.took_s, s.x, s.y]);
+    this.ups.push(up);
+    this.#last = s.heading;
+    if (this.path.length > PATH_MOST) (thin(this.path), thin(this.ups));
+  }
+
+  /** On the ground it lies as the ground does; in the air as it leans. */
+  #lie(dt: number): void {
+    const { x, y, heading, aloft, lean } = this.state;
+    let u = { along: lean.along, across: lean.across };
+    if (!aloft) {
+      const r = 1;
+      const [s, c] = [Math.sin(heading), Math.cos(heading)];
+      const at = (a: number, b: number) => this.#site.heightAt(x + a * s + b * c, y + a * c - b * s);
+      u = { along: (at(r, 0) - at(-r, 0)) / (2 * r), across: (at(0, r) - at(0, -r)) / (2 * r) };
+    }
+    const to = slopeOf(u, heading);
+    const k = aloft ? 1 : 1 - Math.exp(-LEAN_PER_S * dt);
+    this.#slope = [this.#slope[0] + (to[0] - this.#slope[0]) * k, this.#slope[1] + (to[1] - this.#slope[1]) * k];
+  }
+
+  leaves(): GroundShape[] {
+    return [];
+  }
+
+  get pose(): DrivePose {
+    const { x, y, z, heading, aloft } = this.state;
+    return { id: this.id, at: [x, y, z], heading, slope: this.#slope, ...(aloft ? { aloft: true } : {}) };
+  }
+
+  end(): [number, number, number][] {
+    const p = this.path.at(-1)!;
+    if (Math.hypot(this.state.x - p[1], this.state.y - p[2]) > 0.05 || this.ups.at(-1)! > 0) {
+      this.path.push([Math.max(this.took_s, p[0] + 0.1), this.state.x, this.state.y]);
+      this.ups.push(0);
+    }
+    return this.path;
+  }
+
+  words(): string {
+    const { state: s, figures: f, limits: l } = this;
+    const m = (v: number) => say(v, "length", { class: "site" }, { sig: 2 }).text;
+    if (!canFly(l)) return this.why;
+    const left = flyTimeLeft(s, f, l);
+    const time = Number.isFinite(left) ? ` Enough left for about ${spanWords(left < 90 ? 5 * Math.round(left / 5) : left)}.` : "";
+    if (!s.aloft) return `Ready to fly: hold Up to leave the ground.${time}`;
+    const pace = say(Math.abs(s.speed), "speed", { class: "site" }, { sig: 2 }).text;
+    const why = s.held === "blocked" && this.#site.edgeAt(s.x, s.y) ? "The ground ahead is still being made." : s.held === "empty" ? "Its store is almost spent: it is coming down." : HELD[s.held];
+    return [`${m(this.#up)} up, ${pace}, ${m(s.gone_m)} flown.${time}`, why].filter(Boolean).join(" ");
+  }
+}
+
+/** Take a thing's controls, whichever way it goes; a sentence where it goes nowhere. */
+export async function takeControls(reader: DriveReader, o: { thing: BuiltThing; placed: readonly PlacedPart[]; mass_kg: number; site: DriveSite; faces_deg: number }): Promise<Ride | string> {
+  const figures = flyFigures(o.placed);
+  return figures ? Flight.start(reader, { ...o, figures }) : Drive.start(reader, o);
 }
 
 /** Where a pose stands it. */
@@ -240,12 +376,12 @@ export function tracksFor(vehicle: string, way: readonly { x: number; y: number 
 }
 
 /** The flight log piece a drive leaves: where it stands now, the way it went, and what that took. */
-export function drovePiece(a: { from_s: number; body: string; way: readonly (readonly [number, number, number])[]; faces_deg: number; used_j: number; latLon(x: number, y: number): [number, number] }): Json {
+export function drovePiece(a: { from_s: number; body: string; way: readonly (readonly [number, number, number])[]; up_m?: readonly number[]; faces_deg: number; used_j: number; latLon(x: number, y: number): [number, number] }): Json {
   const round = (v: number, k: number) => Math.round(v * k) / k;
   const drove = a.way.map(([t, x, y]) => {
     const [la, lo] = a.latLon(x, y);
     return [round(t, 10), round(la, 1e7), round(lo, 1e7)];
   });
   const [, lat_deg, lon_deg] = drove.at(-1)!;
-  return { from_s: a.from_s, mark: "authored", why: "driven there by hand", state: { kind: "landed", body: a.body, lat_deg, lon_deg, faces_deg: round(((a.faces_deg % 360) + 360) % 360, 10), drove, drove_mj: round(a.used_j / 1e6, 1e4) } } as Json;
+  return { from_s: a.from_s, mark: "authored", why: a.up_m ? "flown there by hand" : "driven there by hand", state: { kind: "landed", body: a.body, lat_deg, lon_deg, faces_deg: round(((a.faces_deg % 360) + 360) % 360, 10), drove, ...(a.up_m ? { flew_m: a.up_m.map((v) => round(Math.max(0, v), 10)) } : {}), drove_mj: round(a.used_j / 1e6, 1e4) } } as Json;
 }

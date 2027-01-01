@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.mothership-ships",
- "version": "0.1.3",
+ "version": "0.1.4",
  "kind": [
   "universe"
  ],
@@ -7413,9 +7413,15 @@
     {
      "id": "fan.mothership-ships.comoco-sawtooth",
      "jobs": [
+      "crew",
+      "survey",
       "guard"
      ],
      "look": "any",
+     "suits": [
+      "wet",
+      "wet"
+     ],
      "size_m": [
       8.0,
       3.6
