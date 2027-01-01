@@ -224,7 +224,7 @@ impl Kernel {
             Some(t) => {
                 // Taken away once, and picked again.
                 if withdraw::is_withdrawn(&state.facts, a) {
-                    self.set_withdrawn(&a.to_string(), 0, false)?;
+                    self.set_withdrawn(&a.to_string(), at_s, false)?;
                 }
                 t
             }

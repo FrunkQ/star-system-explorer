@@ -14,7 +14,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { BLACK_HOLE, LIGHT_ASKED, reachStart, pressFrames, sayNumber, primaryOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, DEFAULT_VIEW, readShapes, skyStore, SKY_LIFT_SAYS, SKY_STEPS, type KeptSky, type SmallShape, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { isCloudBody, BLACK_HOLE, LIGHT_ASKED, reachStart, pressFrames, sayNumber, primaryOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, DEFAULT_VIEW, readShapes, skyStore, SKY_LIFT_SAYS, SKY_STEPS, type KeptSky, type SmallShape, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { SYSTEM_CHART_CONTROLS } from "./controls.ts";
   import SkyCard from "./SkyCard.svelte";
   import { CraftModels } from "./crafts-here.ts";
@@ -842,17 +842,20 @@
   // wait for the worlds' surfaces (a surface read that stalled left every lump a ball, P10).
   let lumps = $state<{ key: string; map: Map<string, SmallShape> } | null>(null);
   let lumpsAsking = "";
+  // A comet that has come near since is a body more to read.
+  const lumpKey = $derived([scene.system, ...scene.subjects.map((x) => x.address).filter(isCloudBody)].join("|"));
   $effect(() => {
     const sys = scene.system;
-    if (!looksTrue || lumps?.key === sys || lumpsAsking === sys) return;
-    lumpsAsking = sys;
+    const key = lumpKey;
+    if (!looksTrue || lumps?.key === key || lumpsAsking === key) return;
+    lumpsAsking = key;
     const subjects = scene.subjects;
     untrack(() =>
       void (async () => {
         const map = await readShapes(ctx.session, sys, subjects, () => scene.system === sys && looksTrue);
         lumpsAsking = "";
-        if (scene.system !== sys || !looksTrue) return;
-        lumps = { key: sys, map };
+        if (lumpKey !== key || !looksTrue) return;
+        lumps = { key, map };
       })(),
     );
   });
@@ -905,7 +908,7 @@
   });
   const bodies3d = $derived.by(() => {
     if (dims !== "3d") return [];
-    const shaped = looksTrue && lumps?.key === scene.system ? lumps.map : null;
+    const shaped = looksTrue && lumps?.key.split("|")[0] === scene.system ? lumps.map : null;
     const kr = looksTrue && kernelRings?.key === ringKey ? kernelRings.list : null;
     const out = fromSystemScene(scene, ctx.mark).map((b) => {
       const f = shaped?.get(b.id);

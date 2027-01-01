@@ -11,6 +11,8 @@
   import { parseFact } from "./parse.ts";
   import Explain from "./Explain.svelte";
   import NameCard from "./NameCard.svelte";
+  import NameIt from "./NameIt.svelte";
+  import SmallBodies from "./SmallBodies.svelte";
   import Tags from "./Tags.svelte";
   import { Pictures } from "../../pictures/src/index.ts";
   import { craftModel } from "../../../renderer/src/index.ts";
@@ -356,7 +358,12 @@
         <p class="as" data-through={L?.id}>{L?.label}{through.subjects.some((x) => x.address === theirs) ? "" : ": not known to them"}</p>
         {#if pctx && through.subjects.some((x) => x.address === theirs)}<div class="theirs"><PlayerCard ctx={pctx} scene={through} /></div>{/if}
       {:else}
-      {#if nameLine && subject}<div class="its-name"><NameField session={ctx.session} workspace={ws} address={subject.address} fact={nameLine} /></div>{/if}
+      {#if subject.not_kept}
+        <div class="not-kept" data-not-kept={subject.address}>
+          <p>Nobody has named this comet. Name it and it is real: it stays, and you can go to it, land on it and mine it.</p>
+          {#key subject.address}<NameIt session={ctx.session} workspace={ws} address={subject.address} open />{/key}
+        </div>
+      {:else if nameLine && subject}<div class="its-name"><NameField session={ctx.session} workspace={ws} address={subject.address} fact={nameLine} /></div>{/if}
       {#if namesInPlay}
         <button type="button" class="names-open" aria-expanded={namesOpen} data-names-open onclick={() => (namesOpen = !namesOpen)}>{namesOpen ? "Hide names" : "Names ›"}</button>
         {#if namesOpen}<NameCard session={ctx.session} workspace={ws} address={subject.address} label={subject.label} {depth} onclose={() => (namesOpen = false)} />{/if}
@@ -372,6 +379,7 @@
       {#key subject.address}<Tags {ctx} address={subject.address} label={subject.label} {cls} />{/key}
       <!-- The handles (track ED): what you can set, one row; Build moves them, Explore shows them; Run has none. -->
       {#if ws.desk !== "run" && ctx.session.seat.authority === "gm"}<Handles {ctx} {scene} {subject} below={facts} />{:else}{@render facts()}{/if}
+      {#if subject.kind === "belt" && subject.address.includes("/cloud:") && ctx.session.seat.authority === "gm" && ws.desk !== "run"}{#key subject.address}<SmallBodies {ctx} system={scene.system} cloud={subject.address} shell={subject.shape === "sphere"} labels={scene.subjects} />{/key}{/if}
       {#if own.length}
         <section class="own" aria-label="From your physics">
           <h3>From your physics</h3>
@@ -454,6 +462,8 @@
 
 <style>
   .craft-rows { padding: 0 18px; }
+  .not-kept { padding: 10px 18px; font-size: 13px; line-height: 1.45; }
+  .not-kept p { margin: 0 0 8px; }
   .its-name {
     margin: 0 18px;
   }

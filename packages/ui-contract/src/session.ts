@@ -2,6 +2,7 @@
 // shells receive a ViewSession and never see the kernel client behind it.
 // Only this file and host-browser.ts may import the kernel client (checked by
 // tests/ui/boundary.test.ts).
+import type { Belt, CometsNear } from "./small-bodies.ts";
 import type { OrbitPlaced } from "./orbits.ts";
 import { systemKnown } from "./player-system.ts";
 import { shipsFrom } from "./ships.ts";
@@ -392,8 +393,8 @@ export interface ViewSession {
   /** One world's life (U7, kernel `life_view`): a body of any system on the chart (L3, with `held`: what was held at today's value), or one of the example fixtures. GM only. */
   /** A world's life; with `dials`, a read-only what-if under other dial values (the kernel changes nothing). */
   lifeView(by: { body?: string; fixture?: string; dials?: Record<string, number>; branch?: string }): Promise<{ ok: true; source: string; view: LifeView; held?: string[] } | { ok: false; code: string; message: string }>;
-  /** Bodies on their orbits at given times (kernel `orbits_at`, U11 part 2): relative to each host, up to 64 times. `bodies` places a scene the kernel does not hold. */
-  orbitsAt(system: string, at_s: readonly bigint[], bodies?: { address: string; facts: Record<string, number | string | bigint> }[]): Promise<{ ok: true; bodies: OrbitPlaced[] } | { ok: false; code: string; message: string }>;
+  /** Bodies on their orbits at given times (kernel `orbits_at`, U11 part 2): relative to each host, up to 64 times. `bodies` places a scene the kernel does not hold; `also` adds bodies nobody has kept to those it does. */
+  orbitsAt(system: string, at_s: readonly bigint[], bodies?: { address: string; facts: Record<string, number | string | bigint> }[], also?: { address: string; facts: Record<string, number | string | bigint> }[]): Promise<{ ok: true; bodies: OrbitPlaced[] } | { ok: false; code: string; message: string }>;
   /**
    * K1, the sweep (ED2): one field of a body run over a range on a what-if branch the kernel throws away, step by step
    * (`start_job` then `step_job`); per step the value, the asked results and the stability verdict, and where the
@@ -674,6 +675,10 @@ export interface ViewSession {
    * or `cloud` and `rank` (1 the largest); with neither, the notable bodies formation made. `r_au` sets where an icy
    * body's activity is worked out (where its orbit puts it, the answer's `place`, when left out). Nothing is stored; the same body comes back every time. */
   smallBody(ask: { system: string; member?: string; cloud?: string; rank?: number; r_au?: number }): Promise<{ ok: true; body: Json | null; notables: Json[] } | { ok: false; code: string; message: string }>;
+  /** R4: some of a belt's or cloud's bodies, the largest first, and how much of its matter is left in it (kernel `belt_members`). Read only. */
+  beltMembers(ask: { system: string; cloud: string; from?: number; count?: number }): Promise<{ ok: true; belt: Belt } | { ok: false; code: string; message: string }>;
+  /** R4: the comets near their star at a date or due within `ahead_s`, and the passing stars that send them (kernel `comets_near`). Read only. */
+  cometsNear(ask: { system: string; at_s?: bigint; ahead_s?: number; most?: number }): Promise<{ ok: true; near: CometsNear } | { ok: false; code: string; message: string }>;
   /** SB5: what an icy body gives off at a date and how it looks (kernel `comet_light`): the renderer's `CometLight`. */
   cometLight(ask: { system: string; body: string; at_s?: bigint }): Promise<{ ok: true; comet: Json } | { ok: false; code: string; message: string }>;
   /** RW16a: a small body made by hand (kernel `make_small_body`), with the designer's pins; its answer's `takes` says
@@ -2474,6 +2479,18 @@ export class Session implements ViewSession {
     return r.type === "small_body_is" ? { ok: true, body: o.body ?? null, notables: o.notables ?? [] } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
+  async beltMembers(ask: { system: string; cloud: string; from?: number; count?: number }): Promise<{ ok: true; belt: Belt } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master looks through a belt's bodies" };
+    const r = await this.#call({ op: "belt_members", ...ask } as Json);
+    return r.type === "belt_members" ? { ok: true, belt: (r as unknown as { belt: Belt }).belt } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async cometsNear(ask: { system: string; at_s?: bigint; ahead_s?: number; most?: number }): Promise<{ ok: true; near: CometsNear } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master is told of comets nobody has named" };
+    const r = await this.#call({ op: "comets_near", ...ask } as unknown as Json);
+    return r.type === "comets_near" ? { ok: true, near: (r as unknown as { near: CometsNear }).near } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
   async cometLight(ask: { system: string; body: string; at_s?: bigint }): Promise<{ ok: true; comet: Json } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "comet_light", ...ask } as unknown as Json);
     const o = r as { comet?: Json };
@@ -2965,10 +2982,10 @@ export class Session implements ViewSession {
     return r.type === "life_viewed" ? { ok: true, source: String(r.source), view: (r as unknown as { view: LifeView }).view, ...((r as unknown as { held?: string[] }).held ? { held: (r as unknown as { held: string[] }).held } : {}) } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async orbitsAt(system: string, at_s: readonly bigint[], bodies?: { address: string; facts: Record<string, number | string | bigint> }[]): Promise<{ ok: true; bodies: OrbitPlaced[] } | { ok: false; code: string; message: string }> {
+  async orbitsAt(system: string, at_s: readonly bigint[], bodies?: { address: string; facts: Record<string, number | string | bigint> }[], also?: { address: string; facts: Record<string, number | string | bigint> }[]): Promise<{ ok: true; bodies: OrbitPlaced[] } | { ok: false; code: string; message: string }> {
     // A player seat is told only of the orbits its own audience knows.
     const audience = this.seat.authority === "gm" ? undefined : this.seat.audience;
-    const r = await this.#call({ op: "orbits_at", system, at_s: [...at_s], ...(bodies ? { bodies } : {}), ...(audience ? { audience } : {}) });
+    const r = await this.#call({ op: "orbits_at", system, at_s: [...at_s], ...(bodies ? { bodies } : {}), ...(also?.length ? { also } : {}), ...(audience ? { audience } : {}) });
     return r.type === "orbits_placed" ? { ok: true, bodies: (r as unknown as { bodies: OrbitPlaced[] }).bodies } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 

@@ -6,6 +6,7 @@
 // the reply.
 import type { SceneSubject, SystemScene } from "./scene.ts";
 import { constant } from "./sheet.ts";
+import { notKept } from "./small-bodies.ts";
 
 export const M_SUN = constant("M_sun");
 export const M_EARTH = constant("M_earth");
@@ -133,7 +134,7 @@ export function axesFrom(bodies: readonly OrbitPlaced[]): Map<string, [[number, 
  * kernel that cannot say leaves the scene as it is.
  */
 export async function placedAt(session: Pick<import("./session.ts").ViewSession, "orbitsAt">, scene: SystemScene, at: bigint, epoch: bigint): Promise<SystemScene> {
-  const r = await session.orbitsAt(scene.system, [at, at - BigInt(MOTION_STEP_S)], orbitBodies(scene, epoch));
+  const r = await session.orbitsAt(scene.system, [at, at - BigInt(MOTION_STEP_S)], orbitBodies(scene, epoch), notKept(scene));
   if (!r.ok) return scene;
   const b = r.bodies;
   return withPhases(scene, phasesFrom(b), placesFrom(b), motionsFrom(b), { at_s: Number(at - epoch), periods: periodsFrom(b) }, axesFrom(b));

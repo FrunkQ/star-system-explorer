@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, hudShows, hudLayerOn, hudOn, placeLabels, textWidth, DEFAULT_VIEW, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { isCloudBody, pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, hudShows, hudLayerOn, hudOn, placeLabels, textWidth, DEFAULT_VIEW, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { coverOf, sameCover } from "../../../renderer/src/index.ts";
   import { SYSTEM_CHART_CONTROLS } from "./controls.ts";
   import RangeRings from "./RangeRings.svelte";
@@ -135,8 +135,9 @@
   const scale = $derived(
     fitScale(
       // A sphere round the system (the Oort cloud) is drawn as a haze from where it begins; the fit frames the worlds and
-      // belts, so they fill the chart instead of huddling in the middle of a cloud a thousand times wider.
-      [...(frame ? [] : (scene.drawn_au ?? [])), ...orbiting.filter((s) => !s.leaving).map((s) => s.orbit!.a_au), ...[...paths.values()].flatMap((p) => [p.near_m / AU_M, p.far_m / AU_M]), ...bands.filter((b) => !isShell(b)).flatMap((b) => b.band_au!)],
+      // belts, so they fill the chart instead of huddling in the middle of a cloud a thousand times wider. Nor is it made to fit a
+      // comet or anything else picked out of a cloud.
+      [...(frame ? [] : (scene.drawn_au ?? [])), ...orbiting.filter((s) => !s.leaving && !isCloudBody(s.address)).map((s) => s.orbit!.a_au), ...[...paths].filter(([a]) => !isCloudBody(a)).flatMap(([, p]) => [p.near_m / AU_M, p.far_m / AU_M]), ...bands.filter((b) => !isShell(b)).flatMap((b) => b.band_au!)],
       narrow ? 22 : 34,
       Math.max(60, Math.min(w, band.bottom - band.top) * (narrow ? 0.47 : 0.44) * zoom),
     ),

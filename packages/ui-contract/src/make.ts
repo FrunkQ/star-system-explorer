@@ -624,6 +624,11 @@ export interface SystemResolved {
   clouds?: LeftoverCloud[];
 }
 
+/** What a body of a belt or cloud goes by until someone names it: "Comet, 3.4 km". */
+export const smallLabel = (kind: string, diameter_km: number): string => `${kind === "comet" ? "Comet" : "Asteroid"}, ${sayNumber(diameter_km, 2)} km`;
+/** A body of a belt or cloud, on record because somebody picked it. */
+const ofCloud = (a: string) => a.includes("/cloud:") && a.includes("/obj:");
+
 /**
  * A system the universe holds, as a scene: read back with `resolved_system`
  * after `adopt` (or after a look-ahead's write-back), so the chart draws the
@@ -648,9 +653,9 @@ export function sceneFromResolved(r: SystemResolved, title?: string, at_s?: bigi
   const free = (a: string) => !str(a, "parent") && !str(a, "orbit.host");
   const primary = stars.find((a) => free(a) && num(a, "body.mass") !== undefined) ?? stars.find((a) => !str(a, "parent") && num(a, "body.mass") !== undefined) ?? stars[0];
   const grown = r.source === "formation";
-  const worldOrder = bodies.filter((a) => role(a) !== "star").sort((x, y) => (num(x, "orbit.semi_major_axis") ?? 0) - (num(y, "orbit.semi_major_axis") ?? 0));
+  const worldOrder = bodies.filter((a) => role(a) !== "star" && !ofCloud(a)).sort((x, y) => (num(x, "orbit.semi_major_axis") ?? 0) - (num(y, "orbit.semi_major_axis") ?? 0));
   const surf = new Map(r.surfaces.map((s) => [s.address, s]));
-  const nameOf = (a: string) => heldName(facts[a]) ?? (role(a) === "star" ? (stars.length > 1 ? `Star ${stars.indexOf(a) + 1}` : "Star") : `World ${worldOrder.indexOf(a) + 1}`);
+  const nameOf = (a: string) => heldName(facts[a]) ?? (role(a) === "star" ? (stars.length > 1 ? `Star ${stars.indexOf(a) + 1}` : "Star") : ofCloud(a) ? smallLabel(role(a), (2 * (num(a, "body.radius") ?? 0)) / 1000) : `World ${worldOrder.indexOf(a) + 1}`);
   // Each value is marked by the evidence the kernel holds for it: set in the save (authored, or authored against the
   // physics), from a real catalogue, or the physics' own (resolved by formation, derived by ageing).
   const evOf = (a: string, k: string) => r.evidence?.[a]?.[k];
@@ -767,7 +772,8 @@ export function sceneFromResolved(r: SystemResolved, title?: string, at_s?: bigi
   subjects.push(...cloudSubjects((r.clouds ?? []).filter((c) => !subjects.some((x) => x.address === c.address)), primary, facts));
   const age = num(system, "system.age");
   const now_yr = age !== undefined ? age / Number(YEAR_S) : 4.6e9;
-  const far = Math.max(1, ...subjects.filter((s) => s.orbit && s.parent === primary).map((s) => s.orbit!.a_au));
+  // A body picked out of the far cloud is thousands of times farther than the worlds: it does not stretch the chart.
+  const far = Math.max(1, ...subjects.filter((s) => s.orbit && s.parent === primary && !ofCloud(s.address)).map((s) => s.orbit!.a_au));
   return {
     schema: "sse.scene.system/0",
     fixture: false,

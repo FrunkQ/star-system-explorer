@@ -22,6 +22,7 @@ use crate::dust::Planet;
 use crate::{resolve_pinned, Host, Member, Pins, Settings};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::time::Instant;
 use sse_core::{Address, Draws, Seed, Stream};
 use sse_formation::leftovers::Cloud;
 use sse_physics::Law;
@@ -30,8 +31,8 @@ const YEAR_S: f64 = sse_core::quantity::consts::JULIAN_YEAR;
 /// The stretch of time new comets are drawn in, and the one comets that come
 /// back are drawn in for the smallest class (each class up doubles it, as
 /// its comets last twice as long).
-const NEW_STRETCH_S: f64 = 10.0 * YEAR_S;
-const BACK_STRETCH_S: f64 = 500.0 * YEAR_S;
+const NEW_STRETCH_S: i64 = 10 * YEAR_S as i64;
+const BACK_STRETCH_S: i64 = 500 * YEAR_S as i64;
 /// Size classes, each twice the one before, from 1 km across.
 const CLASSES: u64 = 7;
 /// Most stretches of one class looked back over.
@@ -68,6 +69,11 @@ pub struct Sky<'a> {
     pub passes: &'a [Pass],
 }
 
+/// How long from one date to another, seconds.
+fn since(to_s: i64, from_s: i64) -> f64 {
+    Instant::seconds(to_s).since(Instant::seconds(from_s))
+}
+
 /// The star and everything on a smaller orbit than `a_m`: what a body there
 /// goes round (as `orbits_at` places it).
 // plumbing: adds masses
@@ -95,10 +101,11 @@ impl Came {
             Came::Handed => "handed",
         }
     }
-    fn stretch_s(self, class: u64) -> f64 {
+    /// How long a stretch of time one key counts in, whole seconds.
+    fn stretch_s(self, class: u64) -> i64 {
         match self {
             Came::New => NEW_STRETCH_S,
-            _ => BACK_STRETCH_S * (1u64 << class) as f64,
+            _ => BACK_STRETCH_S * (1i64 << class),
         }
     }
     fn is_from(self, cloud: &Cloud) -> bool {
@@ -175,7 +182,7 @@ impl Comet {
     /// The times it comes nearest just before or at `at_s`, and after.
     // plumbing: counts whole periods
     pub fn nearest_times(&self, at_s: i64) -> (i64, i64) {
-        let k = m::floor((at_s - self.first_s) as f64 / self.period_s).max(0.0);
+        let k = m::floor(since(at_s, self.first_s) / self.period_s).max(0.0);
         let t = |k: f64| self.first_s.saturating_add((k * self.period_s) as i64);
         if at_s < self.first_s {
             (self.first_s, self.first_s)
@@ -187,7 +194,7 @@ impl Comet {
     // plumbing: the orbit block, run at a date
     pub fn distance_m(&self, at_s: i64) -> f64 {
         let (last, _) = self.nearest_times(at_s);
-        let mean = 2.0 * m::PI * (at_s - last) as f64 / self.period_s;
+        let mean = 2.0 * m::PI * since(at_s, last) / self.period_s;
         sse_physics::run("sse.orbit.kepler_position", &[mean, self.e])
             .ok()
             .and_then(|o| o.get(2).copied())
@@ -332,16 +339,16 @@ impl<'a> Arrivals<'a> {
 
     /// The smallest orbit comets come from at `at_s`, and the star that made it so.
     // plumbing: tries each pass through its block
-    fn fill_from(&self, at_s: f64) -> (f64, Option<&'a Pass>) {
+    fn fill_from(&self, at_s: i64) -> (f64, Option<&'a Pass>) {
         let mut best = (self.tide_m, None);
         for (p, reached) in &self.reached_m {
-            let since = at_s - p.at_s as f64;
-            if since <= 0.0 {
+            let gone = since(at_s, p.at_s);
+            if gone <= 0.0 {
                 continue;
             }
             let a = told(
                 &self.laws.after,
-                &[self.tide_m, *reached, since, self.all_kg],
+                &[self.tide_m, *reached, gone, self.all_kg],
             );
             if a > 0.0 && a < best.0 {
                 best = (a, Some(*p));
@@ -352,7 +359,7 @@ impl<'a> Arrivals<'a> {
 
     /// New arrivals a second from one cloud, every comet over 1 km.
     // plumbing: chooses the block for the supply
-    fn rate(&self, came: Came, cloud: &Cloud, at_s: f64) -> f64 {
+    fn rate(&self, came: Came, cloud: &Cloud, at_s: i64) -> f64 {
         let au = self.s.comet.au_m;
         let new = || {
             told(
@@ -393,8 +400,8 @@ impl<'a> Arrivals<'a> {
         let mut out = vec![];
         for c in self.sky.clouds {
             for came in Came::ALL.into_iter().filter(|k| k.is_from(c)) {
-                let rate = self.rate(came, c, at_s as f64);
-                let from = (came != Came::Handed).then(|| self.fill_from(at_s as f64));
+                let rate = self.rate(came, c, at_s);
+                let from = (came != Came::Handed).then(|| self.fill_from(at_s));
                 out.push(Supply {
                     cloud: c.address.to_string(),
                     came,
@@ -427,8 +434,8 @@ impl<'a> Arrivals<'a> {
     fn count(&self, cloud: &Cloud, k: Key) -> u64 {
         let d = self.draws(cloud, &format!("small.arrivals.{}.v1", k.came.name()));
         let long = k.came.stretch_s(k.class);
-        let mid = (k.stretch as f64 + 0.5) * long;
-        let mean = self.rate(k.came, cloud, mid) * long * self.class_share(k.class);
+        let mid = k.stretch.saturating_mul(long).saturating_add(long / 2);
+        let mean = self.rate(k.came, cloud, mid) * long as f64 * self.class_share(k.class);
         d.poisson(((k.stretch as u64) << 3) | k.class, mean)
     }
 
@@ -446,7 +453,7 @@ impl<'a> Arrivals<'a> {
                 n: 0,
             };
             found += self.count(c, k);
-            due += self.rate(came, c, stretch as f64 * long) * long * self.class_share(0);
+            due += self.rate(came, c, stretch * long) * long as f64 * self.class_share(0);
         }
         (found, due)
     }
@@ -468,7 +475,8 @@ impl<'a> Arrivals<'a> {
             Stream::new("small.arrival.v1").expect("valid"),
         );
         let long = k.came.stretch_s(k.class);
-        let first = (k.stretch as f64 + d.unit(0)) * long;
+        let first =
+            (k.stretch.saturating_mul(long)).saturating_add((d.unit(0) * long as f64) as i64);
         let (big, small) = (
             m::pow((1u64 << k.class) as f64, -self.slope),
             m::pow((2u64 << k.class) as f64, -self.slope),
@@ -509,8 +517,8 @@ impl<'a> Arrivals<'a> {
         let inside = inside_kg(self.sky, self.star_kg, a_m, self.s);
         let period_s = told(&self.laws.period, &[a_m, inside]);
         let ends = match k.came {
-            Came::New => first + 2.0 * YEAR_S.max(self.visit_s()),
-            _ => first + self.rounds(cloud, nearest, e, diameter_km) * period_s,
+            Came::New => 2.0 * YEAR_S.max(self.visit_s()),
+            _ => self.rounds(cloud, nearest, e, diameter_km) * period_s,
         };
         let sent = (k.came != Came::Handed).then_some(star).flatten();
         Some(Comet {
@@ -526,8 +534,8 @@ impl<'a> Arrivals<'a> {
             node_deg: 360.0 * d.unit(5),
             peri_deg: 360.0 * d.unit(6),
             period_s,
-            first_s: first as i64,
-            ends_s: ends as i64,
+            first_s: first,
+            ends_s: first.saturating_add(ends as i64),
         })
     }
 
@@ -574,8 +582,8 @@ impl<'a> Arrivals<'a> {
                         Came::New => self.visit_s(),
                         _ => self.longest_s(c, came, class),
                     };
-                    let last = m::floor((at_s as f64 + ahead_s as f64) / long) as i64;
-                    let first = (m::floor((at_s as f64 - back) / long) as i64)
+                    let last = at_s.saturating_add(ahead_s).div_euclid(long);
+                    let first = (at_s.saturating_sub(back as i64).div_euclid(long))
                         .max(last - MOST_STRETCHES)
                         .max(0);
                     let mut of_class = 0;
@@ -676,7 +684,7 @@ impl<'a> Arrivals<'a> {
         b.orbit.node_deg = x.node_deg;
         b.orbit.peri_deg = x.peri_deg;
         let (last, _) = x.nearest_times(at_s);
-        b.orbit.mean_anomaly_deg = 360.0 * ((at_s - last) as f64 / x.period_s);
+        b.orbit.mean_anomaly_deg = 360.0 * (since(at_s, last) / x.period_s);
         b.place = b.orbit.place();
         Some(b)
     }

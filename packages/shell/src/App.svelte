@@ -146,6 +146,7 @@
   import { folderRead, heldRoll, packFolder } from "./rollcall/feed.ts";
   import { ShipsFeed } from "./chart/ships-feed.svelte.ts";
   import { OrbitsFeed } from "./chart/orbits-feed.svelte.ts";
+  import { CometsFeed } from "./chart/comets-feed.svelte.ts";
   import Bookmarks from "./run/Bookmarks.svelte";
   import OnAir from "./run/OnAir.svelte";
   import { tablePort } from "./run/table-port.ts";
@@ -1871,9 +1872,19 @@
   // to each host). Views draw from the scene, so the phases go onto it and the chart, 3D view and sound move together.
   // A fixture scene sends its own elements, with its drawn phases as their places at the campaign's start.
   const orbitsFeed = new OrbitsFeed();
+  // R4: the comets near their star on that day, which nobody has named, stand in the scene with its bodies.
+  const cometsFeed = new CometsFeed();
+  const peopled = $derived(cometsFeed.on(scene));
   $effect(() => {
     const s = session;
     const sc = scene;
+    const at = seenSecond(ws);
+    const rev = ws.revision;
+    if (s) untrack(() => cometsFeed.want(s, sc, at, rev));
+  });
+  $effect(() => {
+    const s = session;
+    const sc = peopled;
     // One axis (TP2): the clock's own universe seconds, the date in view and the calendar's start.
     const at = seenSecond(ws);
     const epoch = epochSecond(ws);
@@ -1958,7 +1969,7 @@
     // campaign keeps a calendar of its own.
     s.calendar().then((r) => (ws.pack_calendar = r.ok && r.source === "campaign" ? (r.calendar ?? null) : sky !== null ? skyCalendar(sky) : r.ok ? (r.calendar ?? null) : null));
   });
-  const timed = $derived(orbitsFeed.on(scene));
+  const timed = $derived(orbitsFeed.on(peopled));
   // Names on the chart (NM6): a lens may label the chart by another name layer (designation, local); names only.
   let layerLabels = $state.raw<Map<string, string>>(new Map());
   $effect(() => {

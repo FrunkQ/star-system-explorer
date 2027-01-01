@@ -2,7 +2,7 @@
 // distance from it (metres, f64), never a flattened system-wide position.
 // The view shows one frame at a time (rendering rule 2): a centre body and
 // the bodies that orbit it, at log-scaled display distances.
-import { KM_PER_AU, STRETCHED_E, constant, fact, parentOf, primaryOf, subjectName, type LightLeft, type Mark, type PlayerScene, type PlayerSubject, type SceneSubject, type SystemScene } from "../../../ui-contract/src/index.ts";
+import { isCloudBody, KM_PER_AU, STRETCHED_E, constant, fact, parentOf, primaryOf, subjectName, type LightLeft, type Mark, type PlayerScene, type PlayerSubject, type SceneSubject, type SystemScene } from "../../../ui-contract/src/index.ts";
 import type { FrameNode } from "../../../renderer/src/index.ts";
 import type { SmallSample } from "./small-sample.ts";
 import type { SmallShape } from "../../../ui-contract/src/index.ts";
@@ -49,6 +49,8 @@ export interface Body3D {
   ring_kernel?: import("../../../renderer/src/index.ts").KernelRing;
   /** A belt member the kernel resolved for True (small-sample.ts): drawn in its own shape, with its coma and tails when active. */
   small?: SmallSample;
+  /** Out of a belt or the far cloud: its orbit may be thousands of times the worlds', so the frame is not made to fit it. */
+  passing?: true;
   /** RW16a: a scene body below the round size, drawn as its own lump (kernel `small_shape`, ui-contract small-shape.ts). */
   figure?: SmallShape;
   /** Its long, stretched orbit as it lies round its parent (`stretchedPath`): it is drawn there, not on a circle. */
@@ -94,9 +96,11 @@ export function stretchedPath(r: V3 | undefined, v: V3 | undefined, a_m: number 
   const z = h.map((c) => c / H) as V3;
   const y: V3 = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
   const b = a_m * Math.sqrt(1 - e * e);
-  // Even steps round the ellipse's own circle: closest together where it turns fastest, at its nearest.
+  // Even steps round the ellipse's own circle: closest together where it turns fastest, at its nearest. A new comet's
+  // orbit is ten thousand times longer than it is near, so there the steps close up towards the star.
   const points_m = Array.from({ length: PATH_POINTS + 1 }, (_, i): V3 => {
-    const E = (2 * Math.PI * i) / PATH_POINTS;
+    const u = (2 * i) / PATH_POINTS - 1;
+    const E = e < 0.98 ? (2 * Math.PI * i) / PATH_POINTS : Math.PI * u ** 5;
     const [p, q] = [a_m * (Math.cos(E) - e), b * Math.sin(E)];
     return [0, 1, 2].map((k) => p * x[k]! + q * y[k]!) as V3;
   });
@@ -108,7 +112,11 @@ export const awayOf = (b: Body3D): number | null => (b.path && b.r_m ? Math.hypo
 const nearOf = (b: Body3D) => b.path?.near_m ?? b.a_m!;
 const farOf = (b: Body3D) => b.path?.far_m ?? b.a_m!;
 /** The nearest and farthest any of these goes. */
-const span = (placed: readonly Body3D[]): [number, number] => [Math.min(...placed.map(nearOf)), Math.max(...placed.map(farOf))];
+const span = (all: readonly Body3D[]): [number, number] => {
+  const worlds = all.filter((b) => !b.passing);
+  const placed = worlds.length ? worlds : all;
+  return [Math.min(...placed.map(nearOf)), Math.max(...placed.map(farOf))];
+};
 /** Where a place round the centre is drawn, by a frame's scale of distance. */
 const drawnAt = (m: V3, dist: (a: number) => number): V3 => {
   const d = Math.hypot(...m);
@@ -160,7 +168,7 @@ export function fromSystemScene(scene: SystemScene, mark: (s: SceneSubject) => M
     .map((s) => {
       const rings = scene.subjects.filter((r) => r.ring && r.parent === s.address).map((r) => ({ name: r.label, ...r.ring! }));
       const path = s.leaving ? null : stretchedPath(s.orbit?.r_m, s.orbit?.v_m_s, s.orbit ? s.orbit.a_au * KM_PER_AU * 1000 : null, s.orbit?.period_s);
-      return { id: s.address, parent: s === star ? null : (s.parent ?? star?.address ?? null), name: s.label, ...(s.kind === "star" ? { star: true } : {}), a_m: s.orbit ? s.orbit.a_au * KM_PER_AU * 1000 : null, phase_deg: s.orbit?.phase_deg ?? 0, phase_known: !s.orbit?.spread, ...(s.orbit?.r_m ? { r_m: s.orbit.r_m } : {}), ...(s.orbit?.v_m_s ? { v_m_s: s.orbit.v_m_s } : {}), ...(s.orbit?.period_s && s.orbit.at_s !== undefined ? { period_s: s.orbit.period_s, phase_at_s: s.orbit.at_s } : {}), ...(path ? { path } : {}), ...(s.leaving ? { leaving: true } : {}), mark: mark(s), radius_m: radiusOf(s), t_k: tempOf(s), ...(s.light_left ? { light_left: s.light_left } : {}), ...lightOf(s), ...(rings.length ? { rings } : {}), ...(s.tilt_rad !== undefined ? { tilt_rad: s.tilt_rad } : {}), ...(s.orbit?.axes ? { axes: s.orbit.axes } : {}), ...massOf(s), ...j2Of(s) };
+      return { id: s.address, parent: s === star ? null : (s.parent ?? star?.address ?? null), name: s.label, ...(s.kind === "star" ? { star: true } : {}), a_m: s.orbit ? s.orbit.a_au * KM_PER_AU * 1000 : null, phase_deg: s.orbit?.phase_deg ?? 0, phase_known: !s.orbit?.spread, ...(s.orbit?.r_m ? { r_m: s.orbit.r_m } : {}), ...(s.orbit?.v_m_s ? { v_m_s: s.orbit.v_m_s } : {}), ...(s.orbit?.period_s && s.orbit.at_s !== undefined ? { period_s: s.orbit.period_s, phase_at_s: s.orbit.at_s } : {}), ...(path ? { path } : {}), ...(s.leaving ? { leaving: true } : {}), ...(isCloudBody(s.address) ? { passing: true as const } : {}), mark: mark(s), radius_m: radiusOf(s), t_k: tempOf(s), ...(s.light_left ? { light_left: s.light_left } : {}), ...lightOf(s), ...(rings.length ? { rings } : {}), ...(s.tilt_rad !== undefined ? { tilt_rad: s.tilt_rad } : {}), ...(s.orbit?.axes ? { axes: s.orbit.axes } : {}), ...massOf(s), ...j2Of(s) };
     });
 }
 

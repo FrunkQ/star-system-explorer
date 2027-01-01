@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| COMETS-orbits | `sse-small` `arrivals.rs` `draw`; pack `small_bodies` `handed_turn_spread` 0.1, `handed_tilt_deg` 10 | Each comet's nearest distance is drawn evenly out to where its ice wakes. One handed in turns back near the innermost giant, give or take a tenth, tilted by about 10 degrees. Its orbit is then fixed until it is worn away: no planet moves it again | Where each orbit wanders to next is an n-body run | The orbits kept from the same test bodies as COMETS-handed; for new ones, the loss cone's own spread | Stand-in; the evenness is the textbook answer for a full loss cone, the two spreads are estimates |
