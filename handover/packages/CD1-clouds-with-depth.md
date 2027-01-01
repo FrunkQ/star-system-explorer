@@ -1,0 +1,37 @@
+# CD1: clouds with depth, near by
+
+Thread "Make clouds look cloudier up close". Alex, 1 Jan 2027: "Clouds do need to be "cloudier"... On the jungle drop you
+notice the clouds being uniform at the top. Only is the GPU can cope. Simplify down as needed for mobile". Shown before and
+after pictures of the jungle and of Jupiter the same evening: "i love the lit cloud".
+
+## What was built
+
+- **One march for every deck** (`packages/renderer/src/gpu-cloud-volume.ts` `marchDeck`): heads that stand to their own
+  heights, billows on them, light toward the star through both. Where cloud is, how much, how deep and between which heights
+  stays the kernel's; the shapes are the picture's own (fudge rows CD1-heads, CD1-billows).
+- **Landings**: drawn once a frame, smaller than the picture and before it; every surface reads it through
+  `weather.through`, so a hill, a ship or the ground takes its share of the cloud before it. What falls (WX7) hangs under it.
+- **Inside giants** (`gpu-inside-clouds.ts`, opened for a page by `inside-picture.ts`): the same column as `drawInside`, with
+  the air between decks walked in even layers. What floats, falls and hangs is laid over by hand as before. Decks that
+  share a height are marched as one.
+- **Steps down**: `clouds` in the land recipe: 3 (Ultra), 2 (High), 1 (fewer looks, the first thing a slow card gives up),
+  0 the flat deck (Light, phones). A giant's picture starts by the same rule, times itself, and goes to fewer looks and
+  then to the picture by hand. Shaders are built in the background; the flat deck stands in meanwhile.
+
+## Traps
+
+- Nested loops need counters of their own names (`hops`): WebGL2 on Windows drew the clouds wrongly with one name.
+- No haze of its own in front of the deck from the ground: the air shell has it (PQ19d).
+- A look nearly level crosses a deck for hundreds of kilometres: steps lengthen with distance, and past 110 thicknesses a
+  giant's deck is its mean.
+- Steps too long near by show as dots on thin edges; steps too short far off leave a straight horizon between heads.
+- The cloud toward the star is the dearest part: asked again only once the last answer has stood for 5% of the light.
+
+## To look at it without the kernel
+
+`node tests/ui/cloud-lab/run.mjs VIEWS.json OUT_DIR [names]`: `looks.json`, `giant.json` (or any column by file), and the
+`time` files for milliseconds on a card.
+
+## Not done
+
+Clouds do not grow or turn over as they are watched; they drift with the wind. Clouds seen from orbit are another thread's.
