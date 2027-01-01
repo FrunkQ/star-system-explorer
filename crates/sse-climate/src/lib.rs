@@ -38,6 +38,7 @@ pub mod sea_air;
 pub mod settings;
 pub mod shade;
 pub mod stages;
+pub mod still_air;
 pub mod strengths;
 pub mod water;
 pub mod wind;
