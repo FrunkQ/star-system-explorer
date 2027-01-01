@@ -2949,11 +2949,15 @@
     if (watching || look !== "true" || phase !== "down" || below > 1 || !skyProject || !el("names")) return [];
     const faint = starsAlone ? faintestOf(starsAlone.light) : 0;
     const px = h / 2 / Math.tan(LAND_FOV / 2);
-    return others.worlds.flatMap((b) => {
+    // The widest then the brightest first: a name that would lie over one already told is left out (a giant's moons).
+    const told: { x: number; y: number; wide: number }[] = [];
+    const clear = (x: number, y: number, wide: number) => !told.some((t) => Math.abs(t.y - y) < 16 && x < t.x + t.wide && t.x < x + wide) && !!told.push({ x, y, wide });
+    const order = [...others.worlds].sort((p, q) => Math.max(q.half * px, 1) - Math.max(p.half * px, 1) || q.light[1] - p.light[1]);
+    return order.flatMap((b) => {
       // Lost in the light: one dimmer than the faintest star drawn.
       if (b.dir[2] < 0 || (b.light[1] < faint && b.half * px < 2)) return [];
       const p = skyProject!(b.dir);
-      return p && p.x > 0 && p.x < w && p.y > 0 && p.y < h && !groundUnderPress(p.x, p.y) ? [{ id: b.id, name: b.name, x: p.x + b.half * px, y: p.y }] : [];
+      return p && p.x > 0 && p.x < w && p.y > 0 && p.y < h && !groundUnderPress(p.x, p.y) && clear(p.x + b.half * px, p.y, 12 + 8 * b.name.length) ? [{ id: b.id, name: b.name, x: p.x + b.half * px, y: p.y }] : [];
     });
   });
   function faintestOf(light: Float32Array): number {
