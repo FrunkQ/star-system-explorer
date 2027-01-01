@@ -61,6 +61,8 @@ struct Part<'a> {
     l: &'a Leftovers,
     u: Option<&'a Upheaval>,
     host: Host,
+    /// Which of the run's stars.
+    star: usize,
 }
 
 /// Every disc's part, the primary's first.
@@ -71,6 +73,7 @@ fn parts(run: &SystemRun) -> Vec<Part<'_>> {
             l,
             u: run.upheaval.as_ref(),
             host: host_of(run),
+            star: 0,
         });
     }
     for o in &run.others {
@@ -84,6 +87,7 @@ fn parts(run: &SystemRun) -> Vec<Part<'_>> {
             l: &o.leftovers,
             u: Some(&o.upheaval),
             host: host_at(run, i),
+            star: i,
         });
     }
     v
@@ -233,6 +237,37 @@ pub(crate) struct Make<'a> {
     pub pins: Pins,
 }
 
+/// The run's star, or a Sun-like one where there is no run.
+pub(crate) fn host_or_sunlike(run: Option<&SystemRun>) -> Host {
+    run.map(host_of).unwrap_or_else(sunlike)
+}
+
+/// A belt member as facts for the comet chain, and the star its belt is round.
+pub(crate) fn comet_row(
+    run: Option<&SystemRun>,
+    member: &str,
+) -> Result<(crate::comet::Row, Option<Address>), Response> {
+    let none = || err("not_found", format!("no member {member} in this system"));
+    let run = run.ok_or_else(none)?;
+    let parts = parts(run);
+    let (cloud, k) = member.rsplit_once("/obj:").ok_or_else(none)?;
+    let k: u64 = k.parse().ok().filter(|k| *k > 0).ok_or_else(none)?;
+    let (p, c) = find_cloud(&parts, cloud).ok_or_else(none)?;
+    if c.around.is_some() {
+        return Err(err(
+            "bad_request",
+            format!("{member} goes round a planet; only bodies round a star are lit so far"),
+        ));
+    }
+    let s = settings();
+    let m = sse_small::resolve(&seed_of(run), c, k, &p.host, None, p.u, &s);
+    let star = run.history.stars.get(p.star).map(|x| x.address.clone());
+    Ok((
+        crate::comet::row_of(&m, &sse_small::ice_shares(c, &s.comet), &s),
+        star,
+    ))
+}
+
 /// A Sun-like host for a body designed in a system with no formation record
 /// (fudge SB-designed-field).
 fn sunlike() -> Host {
@@ -273,6 +308,16 @@ fn made_json(m: &Member, template: Option<&Cloud>, host: &Host, s: &Settings) ->
             j
         }
     };
+    if m.makeup.ice > 0.0 {
+        let shares = template.map_or_else(
+            || vec![1.0, 0.0, 0.0],
+            |c| sse_small::ice_shares(c, &s.comet),
+        );
+        let mut row = crate::comet::row_of(m, &shares, s);
+        // Lit at its closest to the star, as its activity is given.
+        row.remove("orbit.mean_anomaly_at_epoch");
+        j["comet_facts"] = serde_json::to_value(row).expect("plain");
+    }
     let t = sse_small::takes(m, s);
     if !t.is_empty() {
         j["takes"] = serde_json::to_value(t).expect("plain");

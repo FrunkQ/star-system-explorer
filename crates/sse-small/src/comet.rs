@@ -133,6 +133,7 @@ pub(crate) struct Laws {
     to_gas: Law,
     heat: Law,
     wakes: Law,
+    sets_off: Law,
     trapped: Law,
     pub(crate) reach: Law,
     gas_speed: Law,
@@ -150,6 +151,7 @@ impl Laws {
             to_gas: held("sse.comet.ice_to_gas"),
             heat: held("sse.comet.heat_balance"),
             wakes: held("sse.comet.wake_distance"),
+            sets_off: held("sse.comet.sets_off"),
             trapped: held("sse.comet.trapped_gas"),
             reach: held("sse.comet.gas_reach"),
             gas_speed: held("sse.surface.vent_gas_speed"),
@@ -334,7 +336,7 @@ impl<'a> Waking<'a> {
             .max_by(|a, b| a.1.production_per_s.total_cmp(&b.1.production_per_s))
             .or(rows.first());
         if let Some((v, row, _)) = lead {
-            self.chain(&mut out, v, row, &rows, awake().count() as f64);
+            self.chain(&mut out, v, row, &rows);
         }
         out.volatiles = rows.into_iter().map(|r| r.1).collect();
         out
@@ -347,7 +349,6 @@ impl<'a> Waking<'a> {
         v: &VolatileSettings,
         lead: &Volatile,
         rows: &[(&VolatileSettings, Volatile, f64)],
-        awake: f64,
     ) {
         let (n, s, l) = (self.n, self.s, &self.laws);
         let (r_m, lum) = (out.r_au * s.au_m, self.light_w());
@@ -364,7 +365,7 @@ impl<'a> Waking<'a> {
             }
         }
         let gas = out.gas_kg_s.max(f64::MIN_POSITIVE);
-        let ins = BTreeMap::from(
+        let mut ins = BTreeMap::from(
             [
                 ("luminosity", lum),
                 ("distance", r_m),
@@ -380,9 +381,14 @@ impl<'a> Waking<'a> {
             ]
             .map(|(k, x)| (k.to_string(), x)),
         );
+        // What starts it: the ice awake, and its gas fast enough to leave.
+        let mut off = [0.0; 2];
+        let _ = (l.sets_off).run_into(&[lead.onset_au * s.au_m, r_m, speed, escape], &mut off);
+        ins.insert("over_wake".into(), off[0]);
+        ins.insert("gas_over_escape".into(), off[1]);
         let facts = [
-            ("comet.ices_awake", awake),
-            ("comet.gas_over_escape", speed / escape.max(1e-9)),
+            ("comet.over_wake", off[0]),
+            ("comet.gas_over_escape", off[1]),
         ];
         let flow = starts::base("sse-small.comet", starts::ICE_SUNLIT, "comet.dust_rate");
         let run = match flow.run(&ins, &facts, &n.thing) {

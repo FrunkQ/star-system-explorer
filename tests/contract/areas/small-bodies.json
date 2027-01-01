@@ -10,6 +10,7 @@
  {"op": "make_small_body", "system": "u:small/sys:1", "address": "u:small/sys:1/small:gm-3", "kind": "contact-binary", "diameter_km": 2.0, "a_au": 2.5, "makeup": [0.0, 0.7, 0.2, 0.1], "structure": "rubble-pile", "spin_hours": 1.2, "battered": 0.8, "size_ratio": 0.7},
  {"op": "make_small_body", "system": "u:small/sys:1", "address": "u:small/sys:1/small:gm-4", "kind": "asteroid", "diameter_km": 1500.0, "a_au": 2.5, "pair": "single", "structure": "monolith"},
  {"op": "make_small_body", "system": "u:small/sys:2", "address": "u:small/sys:2/small:gm-1", "kind": "comet-nucleus", "diameter_km": 5.0, "a_au": 3.0, "e": 0.6},
+ {"op": "comet_light", "system": "u:small/sys:2", "body": "u:small/sys:2/small:gm-1", "at_s": 0, "facts": {"body.radius": 2500.0, "body.mass": 3e13, "body.albedo_geometric": 0.04, "body.active_fraction": 0.1, "makeup.ice": 0.3, "orbit.semi_major_axis": 4.5e11, "orbit.eccentricity": 0.6}},
  {"op": "small_shape", "system": "u:small/sys:2", "address": "u:small/sys:2/body:phobos", "diameter_km": 22.5, "mass_kg": 1.07e16, "spin_hours": 7.65, "a_au": 1.52},
  {"op": "small_shape", "system": "u:small/sys:2", "address": "u:small/sys:2/body:dwarf", "diameter_km": 1200.0, "ice": 0.5},
  {"op": "small_shape", "system": "u:small/sys:2", "address": "u:small/sys:2/body:none"},

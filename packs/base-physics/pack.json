@@ -1941,6 +1941,14 @@
           {
             "kind": "dust.grain_density",
             "name": "grain_density"
+          },
+          {
+            "kind": "comet.over_wake",
+            "name": "over_wake"
+          },
+          {
+            "kind": "comet.gas_over_escape",
+            "name": "gas_over_escape"
           }
         ],
         "nodes": [
@@ -2014,8 +2022,8 @@
               "if": "all",
               "of": [
                 {
-                  "above": 0,
-                  "field": "comet.ices_awake",
+                  "above": 1,
+                  "field": "comet.over_wake",
                   "if": "range"
                 },
                 {
@@ -2049,6 +2057,10 @@
               "gas_lifetime": {
                 "unit": "s",
                 "value": 83000.0
+              },
+              "gas_over_escape": {
+                "unit": "one",
+                "value": 350.0
               },
               "gas_rate": {
                 "unit": "kg_s",
@@ -2085,6 +2097,10 @@
               "molar_mass": {
                 "unit": "kg_mol",
                 "value": 0.018015
+              },
+              "over_wake": {
+                "unit": "one",
+                "value": 3.0
               }
             },
             "name": "Halley as Giotto met it, 0.89 au from the Sun: about 20 tonnes of water vapour a second, three times that in dust, gas leaving at about 0.8 km/s"
@@ -116731,6 +116747,110 @@
             "equation": {
               "examples": [
                 {
+                  "d": 130000000000.0,
+                  "e": 2.3,
+                  "k": 3.076923076923077,
+                  "tolerance": 0.0001,
+                  "v": 840.0,
+                  "w": 400000000000.0,
+                  "x": 365.21739130434787
+                },
+                {
+                  "d": 130000000000.0,
+                  "e": 2000.0,
+                  "k": 3.076923076923077,
+                  "tolerance": 0.0001,
+                  "v": 840.0,
+                  "w": 400000000000.0,
+                  "x": 0.42
+                }
+              ],
+              "explain": {
+                "curious": "It takes two things to grow a tail: ice near enough its star to turn to gas, and a body small enough to let the gas go. Icy moons have the first and not the second.",
+                "science": "The comet chain starts where both are above 1. Gas slower than the escape speed falls back or stays as air."
+              },
+              "formula": "k = w / d\nx = v / e",
+              "inputs": {
+                "d": {
+                  "kind": "orbit.semi_major_axis",
+                  "name": "distance from the star",
+                  "unit": "m"
+                },
+                "e": {
+                  "kind": "body.escape_velocity",
+                  "name": "speed it takes to leave the body for good",
+                  "unit": "m s-1"
+                },
+                "v": {
+                  "kind": "plume.gas_speed",
+                  "name": "how fast the gas leaves",
+                  "unit": "m s-1"
+                },
+                "w": {
+                  "kind": "orbit.semi_major_axis",
+                  "name": "distance inside which the ice is awake",
+                  "unit": "m"
+                }
+              },
+              "name": "Whether a body can grow a tail",
+              "outputs": {
+                "k": {
+                  "kind": "comet.over_wake",
+                  "name": "how far inside its waking distance the ice is: awake above 1",
+                  "unit": "1"
+                },
+                "x": {
+                  "kind": "comet.gas_over_escape",
+                  "name": "gas speed over the speed it takes to leave: away above 1",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Whipple, F. L. 1951, The Astrophysical Journal 113, 464: a comet model, II. Physical relations for comets and meteors.",
+                "url": "https://doi.org/10.1086/145416",
+                "where": "gas leaving a small nucleus for good"
+              }
+            },
+            "id": "sse.comet.sets_off",
+            "inputs": [
+              {
+                "letter": "w",
+                "port": "wakes_at"
+              },
+              {
+                "letter": "d",
+                "port": "distance"
+              },
+              {
+                "letter": "v",
+                "port": "gas_speed"
+              },
+              {
+                "letter": "e",
+                "port": "escape_speed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "k",
+                "port": "awake"
+              },
+              {
+                "letter": "x",
+                "port": "gets_away"
+              }
+            ],
+            "references": [
+              "Whipple, F. L. 1951, The Astrophysical Journal 113, 464: a comet model, II. Physical relations for comets and meteors. https://doi.org/10.1086/145416"
+            ],
+            "shown": "k = d_wake / d,  x = v / v_escape",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
                   "Q": 125.0,
                   "f": 100.0,
                   "k": 0.1,
@@ -123327,6 +123447,20 @@
         "range": null
       },
       {
+        "description": "gas speed over the speed it takes to leave the body: away above 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.gas_over_escape",
+        "range": null
+      },
+      {
         "description": "gas it would give off lying bare",
         "dim": [
           0,
@@ -123520,6 +123654,20 @@
           0
         ],
         "id": "comet.molecules",
+        "range": null
+      },
+      {
+        "description": "how far inside its waking distance the ice is: awake above 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.over_wake",
         "range": null
       },
       {

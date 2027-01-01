@@ -287,6 +287,9 @@ mod sky_seat_tests;
 mod slot;
 #[cfg(test)]
 mod slot_tests;
+mod comet;
+#[cfg(test)]
+mod comet_tests;
 mod small;
 #[cfg(test)]
 mod small_tests;

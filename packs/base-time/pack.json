@@ -98,7 +98,7 @@
       ],
       "ops": [
        "orbits_at",
-       "elements_in",
+       "comet_light", "elements_in",
        "orbit_stability",
        "place_chain"
       ],

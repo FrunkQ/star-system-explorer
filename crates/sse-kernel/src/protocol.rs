@@ -2258,6 +2258,32 @@ pub enum Request {
         #[ts(optional)]
         r_au: Option<f64>,
     },
+    /// SB5: what an icy body looks like at a date: whether its ice is awake and
+    /// what it gives off, and its coma, dust tail and gas tail as soft clouds of
+    /// light. Any body with ice, a size, a mass and an orbit, round any star: a
+    /// world of the record or a belt member by its address, or a body not in the
+    /// record by giving its `facts`. Nothing is stored.
+    #[op(
+        light,
+        reads,
+        answers = "comet_lit",
+        edge = "one body: the comet chain at fourteen moments of its past and a few hundred steps of falling dust"
+    )]
+    CometLight {
+        /// The system it is in.
+        system: String,
+        /// The body: a world's address, or a belt member's (`<cloud>/obj:<k>`).
+        body: String,
+        /// The date (the campaign's now when left out).
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+        /// Facts of a body that is not in the record, by name (`comet_facts` of a made body). With no date for
+        /// its orbit it is at its closest to the star.
+        #[serde(default)]
+        #[ts(optional, type = "Record<string, number | string>")]
+        facts: Option<BTreeMap<String, sse_core::cbor::Value>>,
+    },
     /// VP-R3: one ring, whole (sse-small ring.rs): its zones, the marks its
     /// moons leave (edges, gaps, density-wave trains), optical depth across
     /// it and its grains' colour from what they are made of. Give `ask`
@@ -8315,6 +8341,16 @@ pub enum Response {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional, type = "unknown[]")]
         notables: Option<Vec<serde_json::Value>>,
+    },
+    /// `comet_light`: `comet` {body, star, r_m and v_m_s (from the star, the
+    /// system's frame), activity (sse-small `Activity`), glow_nm {what glows:
+    /// nm}, puffs [{of, at_m (from the body), spread_m2 (covariance xx yy zz
+    /// xy xz yz), light (dust: candela for a lux of starlight at the body;
+    /// what glows: watts all ways)}], each_time_round {gas_kg, dust_kg,
+    /// layer_m}}.
+    CometLit {
+        #[ts(type = "unknown")]
+        comet: serde_json::Value,
     },
     /// `ring_structure`: `ring` (sse-small `RingSystem`: inner_m, outer_m,
     /// mass_kg, j2, variant, zones [{name?, inner_m, outer_m, mass_kg, tau,

@@ -405,6 +405,110 @@
    }
   },
   {
+   "id": "sse.comet.sets_off",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "wakes_at",
+     "letter": "w"
+    },
+    {
+     "port": "distance",
+     "letter": "d"
+    },
+    {
+     "port": "gas_speed",
+     "letter": "v"
+    },
+    {
+     "port": "escape_speed",
+     "letter": "e"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "awake",
+     "letter": "k"
+    },
+    {
+     "port": "gets_away",
+     "letter": "x"
+    }
+   ],
+   "references": [
+    "Whipple, F. L. 1951, The Astrophysical Journal 113, 464: a comet model, II. Physical relations for comets and meteors. https://doi.org/10.1086/145416"
+   ],
+   "shown": "k = d_wake / d,  x = v / v_escape",
+   "equation": {
+    "name": "Whether a body can grow a tail",
+    "formula": "k = w / d\nx = v / e",
+    "inputs": {
+     "w": {
+      "kind": "orbit.semi_major_axis",
+      "unit": "m",
+      "name": "distance inside which the ice is awake"
+     },
+     "d": {
+      "kind": "orbit.semi_major_axis",
+      "unit": "m",
+      "name": "distance from the star"
+     },
+     "v": {
+      "kind": "plume.gas_speed",
+      "unit": "m s-1",
+      "name": "how fast the gas leaves"
+     },
+     "e": {
+      "kind": "body.escape_velocity",
+      "unit": "m s-1",
+      "name": "speed it takes to leave the body for good"
+     }
+    },
+    "outputs": {
+     "k": {
+      "kind": "comet.over_wake",
+      "unit": "1",
+      "name": "how far inside its waking distance the ice is: awake above 1"
+     },
+     "x": {
+      "kind": "comet.gas_over_escape",
+      "unit": "1",
+      "name": "gas speed over the speed it takes to leave: away above 1"
+     }
+    },
+    "source": {
+     "text": "Whipple, F. L. 1951, The Astrophysical Journal 113, 464: a comet model, II. Physical relations for comets and meteors.",
+     "url": "https://doi.org/10.1086/145416",
+     "where": "gas leaving a small nucleus for good"
+    },
+    "explain": {
+     "curious": "It takes two things to grow a tail: ice near enough its star to turn to gas, and a body small enough to let the gas go. Icy moons have the first and not the second.",
+     "science": "The comet chain starts where both are above 1. Gas slower than the escape speed falls back or stays as air."
+    },
+    "examples": [
+     {
+      "w": 400000000000.0,
+      "d": 130000000000.0,
+      "v": 840.0,
+      "e": 2.3,
+      "k": 3.076923076923077,
+      "x": 365.21739130434787,
+      "tolerance": 0.0001
+     },
+     {
+      "w": 400000000000.0,
+      "d": 130000000000.0,
+      "v": 840.0,
+      "e": 2000.0,
+      "k": 3.076923076923077,
+      "x": 0.42,
+      "tolerance": 0.0001
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.comet.trapped_gas",
    "version": "1.0.0",
    "cost": "trivial",

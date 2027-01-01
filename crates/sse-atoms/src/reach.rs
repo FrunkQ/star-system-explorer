@@ -473,6 +473,7 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.comet.ice_to_gas", Reach::Follows(&[])),
     ("sse.comet.heat_balance", Reach::Follows(&[])),
     ("sse.comet.wake_distance", Reach::Follows(&[])),
+    ("sse.comet.sets_off", Reach::Follows(&[])),
     ("sse.comet.trapped_gas", Reach::Follows(&[])),
     ("sse.comet.gas_reach", Reach::Follows(&[])),
     ("sse.comet.dust_carried", Reach::Follows(&[])),

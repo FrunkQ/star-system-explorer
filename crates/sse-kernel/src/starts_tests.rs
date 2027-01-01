@@ -87,6 +87,12 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
         json!({"op": "ship_sums", "build": crate::ship_sums_tests::example("kestrel")}),
     );
     assert_eq!(r["type"], "ship_sums_are", "{r}");
+    // SB5: a comet at its closest to a star.
+    let r = ask(
+        &mut k,
+        json!({"op": "make_small_body", "system": sys, "address": "u:st/sys:1/small:gm-1", "kind": "comet-nucleus", "diameter_km": 5.0, "a_au": 3.0, "e": 0.8}),
+    );
+    assert_eq!(r["body"]["activity"]["active"], true, "{r}");
     // MG1: one of each structure, tried where it could stand.
     let r = ask(&mut k, json!({"op": "resolved_system", "system": sys}));
     let facts = r["facts"].as_object().unwrap();

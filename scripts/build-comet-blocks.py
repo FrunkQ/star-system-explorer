@@ -23,7 +23,7 @@ AH95 = ("A'Hearn, M. F. et al. 1995, Icarus 118, 223: the ensemble properties of
 # Where in the source each relation stands, in words.
 WHERE = {"sunlight_taken": "the energy balance of an icy surface: sunlight taken up", "ice_to_gas": "the energy balance of an icy surface: gas leaving freely",
          "heat_balance": "the energy balance of an icy surface: heat given out", "wake_distance": "the energy balance of an icy surface, solved for distance",
-         "trapped_gas": "the energy balance per ice; the carrier rule is this pack's", "gas_reach": "the scale lengths of the coma",
+         "sets_off": "gas leaving a small nucleus for good", "trapped_gas": "the energy balance per ice; the carrier rule is this pack's", "gas_reach": "the scale lengths of the coma",
          "dust_carried": "dust freed as the ice it is bound in goes", "grain_lift": "the largest particle the gas can lift", "grain_speed": "the speed of particles leaving the nucleus",
          "dust_face": "the grain size distribution and its moments", "dust_shine": "the definition of albedo times filling factor", "grain_pull": "the equation of motion, gravity less radiation pressure",
          "still_shining": "the density of a daughter species", "gas_shine": "fluorescence efficiencies, scaled by distance",
@@ -96,6 +96,13 @@ atom("wake_distance", [("absorbed", "a", "comet.sunlight", "W m-2", "starlight e
      "d = √((1 − A q) s L / 4πa)", "How near the star an ice wakes", "w = sqrt((1 - clamp(A * q, 0, 1)) * s * L / (4 * pi * a))",
      "Water ice wakes inside about three times the Earth's distance from the Sun. Frozen carbon monoxide wakes far beyond Neptune. Near a brighter star both wake further out.",
      "The light-taken law turned round.", lambda a, L, A, q, s: (math.sqrt((1 - A * q) * s * L / (4 * math.pi * a)),), [(200.0, LSUN, .04, .3, 1.0)])
+
+atom("sets_off", [("wakes_at", "w", "orbit.semi_major_axis", "m", "distance inside which the ice is awake"), D, V, ("escape_speed", "e", "body.escape_velocity", "m s-1", "speed it takes to leave the body for good")],
+     [("awake", "k", "comet.over_wake", "1", "how far inside its waking distance the ice is: awake above 1"), ("gets_away", "x", "comet.gas_over_escape", "1", "gas speed over the speed it takes to leave: away above 1")], [WH51],
+     "k = d_wake / d,  x = v / v_escape", "Whether a body can grow a tail", "k = w / d\nx = v / e",
+     "It takes two things to grow a tail: ice near enough its star to turn to gas, and a body small enough to let the gas go. Icy moons have the first and not the second.",
+     "The comet chain starts where both are above 1. Gas slower than the escape speed falls back or stays as air.",
+     lambda w, d, v, e: (w / d, v / e), [(4e11, 1.3e11, 840.0, 2.3), (4e11, 1.3e11, 840.0, 2000.0)])
 
 atom("trapped_gas", [("free_rate", "f", "comet.gas_rate", "kg s-1", "gas it would give off lying bare"), ("under_dust", "k", "comet.under_dust", "1", "share of that which gets out through the dust above it"), ("carrier_rate", "w", "comet.gas_rate", "kg s-1", "gas the ice it is trapped in gives off (none while that ice sleeps)"),
       ("share", "x", "comet.ice_mix", "1", "its share of the ice"), ("carrier_share", "y", "comet.ice_mix", "1", "the carrier's share of the ice")],

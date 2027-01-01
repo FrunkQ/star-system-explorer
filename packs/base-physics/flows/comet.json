@@ -1,289 +1,305 @@
 {
-  "format": "sse.flow/1",
-  "id": "sse.base.comet",
-  "version": "0.1.0",
-  "hook": "body.comet",
-  "starts": [
-    {
-      "at": "ice.sunlit",
-      "when": {
-        "if": "all",
-        "of": [
-          {
-            "if": "range",
-            "field": "comet.ices_awake",
-            "above": 0
-          },
-          {
-            "if": "range",
-            "field": "comet.gas_over_escape",
-            "above": 1
-          }
-        ]
-      }
+ "format": "sse.flow/1",
+ "id": "sse.base.comet",
+ "version": "0.1.0",
+ "hook": "body.comet",
+ "starts": [
+  {
+   "at": "ice.sunlit",
+   "when": {
+    "if": "all",
+    "of": [
+     {
+      "if": "range",
+      "field": "comet.over_wake",
+      "above": 1
+     },
+     {
+      "if": "range",
+      "field": "comet.gas_over_escape",
+      "above": 1
+     }
+    ]
+   }
+  }
+ ],
+ "inputs": [
+  {
+   "name": "luminosity",
+   "kind": "star.luminosity"
+  },
+  {
+   "name": "distance",
+   "kind": "orbit.semi_major_axis"
+  },
+  {
+   "name": "mass",
+   "kind": "body.mass"
+  },
+  {
+   "name": "gas_rate",
+   "kind": "comet.gas_rate"
+  },
+  {
+   "name": "ice_temperature",
+   "kind": "comet.ice_temperature"
+  },
+  {
+   "name": "molar_mass",
+   "kind": "material.molar_mass"
+  },
+  {
+   "name": "gas_lifetime",
+   "kind": "comet.gas_lifetime"
+  },
+  {
+   "name": "ionised",
+   "kind": "comet.ionised_rate"
+  },
+  {
+   "name": "ion_rate",
+   "kind": "comet.ion_rate"
+  },
+  {
+   "name": "ice",
+   "kind": "comet.ice_in_body"
+  },
+  {
+   "name": "grain_density",
+   "kind": "dust.grain_density"
+  },
+  {
+   "name": "over_wake",
+   "kind": "comet.over_wake"
+  },
+  {
+   "name": "gas_over_escape",
+   "kind": "comet.gas_over_escape"
+  }
+ ],
+ "nodes": [
+  {
+   "id": "leaves",
+   "atom": "sse.surface.vent_gas_speed"
+  },
+  {
+   "id": "reaches",
+   "atom": "sse.comet.gas_reach"
+  },
+  {
+   "id": "carries",
+   "atom": "sse.comet.dust_carried"
+  },
+  {
+   "id": "lifts",
+   "atom": "sse.comet.grain_lift"
+  },
+  {
+   "id": "wind",
+   "atom": "sse.light.stellar_wind"
+  },
+  {
+   "id": "holds_off",
+   "atom": "sse.comet.wind_standoff"
+  },
+  {
+   "id": "sweeps",
+   "atom": "sse.comet.ion_tail"
+  }
+ ],
+ "wires": [
+  {
+   "from": "in.ice_temperature",
+   "to": "leaves.temperature"
+  },
+  {
+   "from": "in.molar_mass",
+   "to": "leaves.molar_mass"
+  },
+  {
+   "from": "leaves.gas_speed",
+   "to": "reaches.gas_speed"
+  },
+  {
+   "from": "in.gas_lifetime",
+   "to": "reaches.lifetime"
+  },
+  {
+   "from": "in.distance",
+   "to": "reaches.distance"
+  },
+  {
+   "from": "in.luminosity",
+   "to": "reaches.luminosity"
+  },
+  {
+   "from": "in.gas_rate",
+   "to": "carries.gas_rate"
+  },
+  {
+   "from": "in.ice",
+   "to": "carries.ice"
+  },
+  {
+   "from": "in.gas_rate",
+   "to": "lifts.gas_rate"
+  },
+  {
+   "from": "leaves.gas_speed",
+   "to": "lifts.gas_speed"
+  },
+  {
+   "from": "in.mass",
+   "to": "lifts.mass"
+  },
+  {
+   "from": "in.grain_density",
+   "to": "lifts.grain_density"
+  },
+  {
+   "from": "in.distance",
+   "to": "wind.distance"
+  },
+  {
+   "from": "in.gas_rate",
+   "to": "holds_off.gas_rate"
+  },
+  {
+   "from": "in.ionised",
+   "to": "holds_off.ionised"
+  },
+  {
+   "from": "leaves.gas_speed",
+   "to": "holds_off.gas_speed"
+  },
+  {
+   "from": "wind.density",
+   "to": "holds_off.wind_density"
+  },
+  {
+   "from": "wind.speed",
+   "to": "holds_off.wind_speed"
+  },
+  {
+   "from": "in.ion_rate",
+   "to": "sweeps.ion_rate"
+  },
+  {
+   "from": "holds_off.standoff",
+   "to": "sweeps.standoff"
+  },
+  {
+   "from": "wind.density",
+   "to": "sweeps.wind_density"
+  },
+  {
+   "from": "wind.speed",
+   "to": "sweeps.wind_speed"
+  }
+ ],
+ "publishes": [
+  {
+   "kind": "plume.gas_speed",
+   "from": "leaves.gas_speed"
+  },
+  {
+   "kind": "comet.coma_radius",
+   "from": "reaches.reach"
+  },
+  {
+   "kind": "comet.dust_rate",
+   "from": "carries.dust_rate"
+  },
+  {
+   "kind": "comet.largest_grain",
+   "from": "lifts.largest"
+  },
+  {
+   "kind": "comet.standoff",
+   "from": "holds_off.standoff"
+  },
+  {
+   "kind": "comet.tail_half_width",
+   "from": "sweeps.half_width"
+  },
+  {
+   "kind": "comet.tail_speed",
+   "from": "sweeps.speed"
+  },
+  {
+   "kind": "wind.speed",
+   "from": "wind.speed"
+  }
+ ],
+ "tests": [
+  {
+   "name": "Halley as Giotto met it, 0.89 au from the Sun: about 20 tonnes of water vapour a second, three times that in dust, gas leaving at about 0.8 km/s",
+   "inputs": {
+    "luminosity": {
+     "value": 1.0,
+     "unit": "l_sun"
+    },
+    "distance": {
+     "value": 0.89,
+     "unit": "au"
+    },
+    "mass": {
+     "value": 220000000000000.0,
+     "unit": "kg"
+    },
+    "gas_rate": {
+     "value": 21000.0,
+     "unit": "kg_s"
+    },
+    "ice_temperature": {
+     "value": 195.0,
+     "unit": "k"
+    },
+    "molar_mass": {
+     "value": 0.018015,
+     "unit": "kg_mol"
+    },
+    "gas_lifetime": {
+     "value": 83000.0,
+     "unit": "s"
+    },
+    "ionised": {
+     "value": 4.2e-07,
+     "unit": "hz"
+    },
+    "ion_rate": {
+     "value": 600.0,
+     "unit": "kg_s"
+    },
+    "ice": {
+     "value": 0.25,
+     "unit": "one"
+    },
+    "grain_density": {
+     "value": 800.0,
+     "unit": "kg_m3"
+    },
+    "over_wake": {
+     "value": 3.0,
+     "unit": "one"
+    },
+    "gas_over_escape": {
+     "value": 350.0,
+     "unit": "one"
     }
-  ],
-  "inputs": [
-    {
-      "name": "luminosity",
-      "kind": "star.luminosity"
+   },
+   "expect": {
+    "plume.gas_speed": {
+     "value": 849.0,
+     "unit": "m_s",
+     "tol": 5.0
     },
-    {
-      "name": "distance",
-      "kind": "orbit.semi_major_axis"
-    },
-    {
-      "name": "mass",
-      "kind": "body.mass"
-    },
-    {
-      "name": "gas_rate",
-      "kind": "comet.gas_rate"
-    },
-    {
-      "name": "ice_temperature",
-      "kind": "comet.ice_temperature"
-    },
-    {
-      "name": "molar_mass",
-      "kind": "material.molar_mass"
-    },
-    {
-      "name": "gas_lifetime",
-      "kind": "comet.gas_lifetime"
-    },
-    {
-      "name": "ionised",
-      "kind": "comet.ionised_rate"
-    },
-    {
-      "name": "ion_rate",
-      "kind": "comet.ion_rate"
-    },
-    {
-      "name": "ice",
-      "kind": "comet.ice_in_body"
-    },
-    {
-      "name": "grain_density",
-      "kind": "dust.grain_density"
+    "comet.dust_rate": {
+     "value": 63000.0,
+     "unit": "kg_s",
+     "tol": 1.0
     }
-  ],
-  "nodes": [
-    {
-      "id": "leaves",
-      "atom": "sse.surface.vent_gas_speed"
-    },
-    {
-      "id": "reaches",
-      "atom": "sse.comet.gas_reach"
-    },
-    {
-      "id": "carries",
-      "atom": "sse.comet.dust_carried"
-    },
-    {
-      "id": "lifts",
-      "atom": "sse.comet.grain_lift"
-    },
-    {
-      "id": "wind",
-      "atom": "sse.light.stellar_wind"
-    },
-    {
-      "id": "holds_off",
-      "atom": "sse.comet.wind_standoff"
-    },
-    {
-      "id": "sweeps",
-      "atom": "sse.comet.ion_tail"
-    }
-  ],
-  "wires": [
-    {
-      "from": "in.ice_temperature",
-      "to": "leaves.temperature"
-    },
-    {
-      "from": "in.molar_mass",
-      "to": "leaves.molar_mass"
-    },
-    {
-      "from": "leaves.gas_speed",
-      "to": "reaches.gas_speed"
-    },
-    {
-      "from": "in.gas_lifetime",
-      "to": "reaches.lifetime"
-    },
-    {
-      "from": "in.distance",
-      "to": "reaches.distance"
-    },
-    {
-      "from": "in.luminosity",
-      "to": "reaches.luminosity"
-    },
-    {
-      "from": "in.gas_rate",
-      "to": "carries.gas_rate"
-    },
-    {
-      "from": "in.ice",
-      "to": "carries.ice"
-    },
-    {
-      "from": "in.gas_rate",
-      "to": "lifts.gas_rate"
-    },
-    {
-      "from": "leaves.gas_speed",
-      "to": "lifts.gas_speed"
-    },
-    {
-      "from": "in.mass",
-      "to": "lifts.mass"
-    },
-    {
-      "from": "in.grain_density",
-      "to": "lifts.grain_density"
-    },
-    {
-      "from": "in.distance",
-      "to": "wind.distance"
-    },
-    {
-      "from": "in.gas_rate",
-      "to": "holds_off.gas_rate"
-    },
-    {
-      "from": "in.ionised",
-      "to": "holds_off.ionised"
-    },
-    {
-      "from": "leaves.gas_speed",
-      "to": "holds_off.gas_speed"
-    },
-    {
-      "from": "wind.density",
-      "to": "holds_off.wind_density"
-    },
-    {
-      "from": "wind.speed",
-      "to": "holds_off.wind_speed"
-    },
-    {
-      "from": "in.ion_rate",
-      "to": "sweeps.ion_rate"
-    },
-    {
-      "from": "holds_off.standoff",
-      "to": "sweeps.standoff"
-    },
-    {
-      "from": "wind.density",
-      "to": "sweeps.wind_density"
-    },
-    {
-      "from": "wind.speed",
-      "to": "sweeps.wind_speed"
-    }
-  ],
-  "publishes": [
-    {
-      "kind": "plume.gas_speed",
-      "from": "leaves.gas_speed"
-    },
-    {
-      "kind": "comet.coma_radius",
-      "from": "reaches.reach"
-    },
-    {
-      "kind": "comet.dust_rate",
-      "from": "carries.dust_rate"
-    },
-    {
-      "kind": "comet.largest_grain",
-      "from": "lifts.largest"
-    },
-    {
-      "kind": "comet.standoff",
-      "from": "holds_off.standoff"
-    },
-    {
-      "kind": "comet.tail_half_width",
-      "from": "sweeps.half_width"
-    },
-    {
-      "kind": "comet.tail_speed",
-      "from": "sweeps.speed"
-    },
-    {
-      "kind": "wind.speed",
-      "from": "wind.speed"
-    }
-  ],
-  "tests": [
-    {
-      "name": "Halley as Giotto met it, 0.89 au from the Sun: about 20 tonnes of water vapour a second, three times that in dust, gas leaving at about 0.8 km/s",
-      "inputs": {
-        "luminosity": {
-          "value": 1.0,
-          "unit": "l_sun"
-        },
-        "distance": {
-          "value": 0.89,
-          "unit": "au"
-        },
-        "mass": {
-          "value": 220000000000000.0,
-          "unit": "kg"
-        },
-        "gas_rate": {
-          "value": 21000.0,
-          "unit": "kg_s"
-        },
-        "ice_temperature": {
-          "value": 195.0,
-          "unit": "k"
-        },
-        "molar_mass": {
-          "value": 0.018015,
-          "unit": "kg_mol"
-        },
-        "gas_lifetime": {
-          "value": 83000.0,
-          "unit": "s"
-        },
-        "ionised": {
-          "value": 4.2e-07,
-          "unit": "hz"
-        },
-        "ion_rate": {
-          "value": 600.0,
-          "unit": "kg_s"
-        },
-        "ice": {
-          "value": 0.25,
-          "unit": "one"
-        },
-        "grain_density": {
-          "value": 800.0,
-          "unit": "kg_m3"
-        }
-      },
-      "expect": {
-        "plume.gas_speed": {
-          "value": 849.0,
-          "unit": "m_s",
-          "tol": 5.0
-        },
-        "comet.dust_rate": {
-          "value": 63000.0,
-          "unit": "kg_s",
-          "tol": 1.0
-        }
-      }
-    }
-  ]
+   }
+  }
+ ]
 }

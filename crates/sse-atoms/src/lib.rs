@@ -1687,6 +1687,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("drive.top_speed", "fastest it goes on the level"),
     ("drive.energy_per_metre", "energy each metre takes at that speed"),
     // What an icy body does near its star (SB5).
+    ("comet.over_wake", "how far inside its waking distance the ice is: awake above 1"),
+    ("comet.gas_over_escape", "gas speed over the speed it takes to leave the body: away above 1"),
     ("comet.albedo", "share of light the surface sends straight back"),
     ("comet.phase_integral", "how that light spreads over all directions"),
     ("comet.facing", "how squarely the ice faces the star: 1 right under it, a quarter averaged over a turning ball"),
