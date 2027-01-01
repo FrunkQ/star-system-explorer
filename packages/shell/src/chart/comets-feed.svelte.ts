@@ -3,9 +3,10 @@
 // them without knowing. Asked again as the date moves on, when one is named, and when the system's record changes.
 import { constant, cometSubjects, type CometsNear, type SystemScene, type ViewSession } from "../../../ui-contract/src/index.ts";
 
-/** How far ahead of the date shown a comet still to come counts, seconds, and how many of each kind are shown. */
+/** How far ahead of the date shown a comet still to come counts, seconds, and how many of each kind are asked for (the map shows
+ * the brightest unless every one is ticked). */
 const AHEAD_S = constant("yr_julian");
-const MOST = 2;
+const MOST = 5;
 /** The date moves this far before they are asked for again. */
 const AGAIN_S = AHEAD_S / 12;
 

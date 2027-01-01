@@ -1742,6 +1742,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("comet.star_passes_speed", "how fast another star goes by"),
     ("comet.since_star", "how long ago another star passed"),
     ("comet.in_cloud", "comets in a cloud or disc"),
+    ("comet.handed_loose", "how loosely a planet has left a comet held: 0 as tight as it can, 1 as it first fell in"),
     ("comet.comes_within", "how near the star comets are counted"),
     ("comet.arrivals", "comets coming near the star each second"),
     ("comet.kick", "how much one visit to a planet changes one over the size of an orbit"),

@@ -187,10 +187,7 @@ pub struct CometSettings {
     pub ion_lasts_s: f64,
     /// How fast the tail of ions widens, over how fast it is swept along.
     pub ion_spread: f64,
-    /// Comets handed in by planets: how far either side of the planet's orbit
-    /// they turn back (one sigma, as a share), and how tilted they are.
-    #[serde(default)]
-    pub handed_turn_spread: f64,
+    /// Comets handed in by planets: how tilted they are.
     #[serde(default)]
     pub handed_tilt_deg: f64,
     pub radicals: Vec<RadicalSettings>,

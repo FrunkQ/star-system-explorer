@@ -239,7 +239,18 @@ impl Kernel {
             }
             None => {
                 let f = self.small_found(&sys, a, at_s)?;
-                small::thing(a, &f, at_s, level)
+                let mut t = small::thing(a, &f, at_s, level);
+                // Nobody at the table has found it yet (Alex, 1 Jan 2027): they see it once it is spotted and analysed.
+                // To spot it is to see that it is there and where it goes; while it is hidden these say nothing.
+                let sight = |f: &String| f == "body.kind" || f.starts_with("orbit.");
+                let seen: Vec<String> = (t.facts.keys().filter(|f| sight(f)))
+                    .map(|f| sse_observe::known::except_field(sse_observe::EVERYONE, f))
+                    .collect();
+                let open = sse_observe::known::Landmark::Known.id();
+                (t.facts).extend(seen.into_iter().map(|k| (k, Value::Text(open.into()))));
+                let hidden = self.starts_known(Some("gm_only"))?;
+                t.facts.extend(hidden.map(|(k, v)| (k, Value::Text(v))));
+                t
             }
         };
         self.keep_one(a, &thing, why)

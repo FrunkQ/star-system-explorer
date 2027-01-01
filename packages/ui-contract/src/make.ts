@@ -627,6 +627,8 @@ export interface SystemResolved {
 
 /** What a body of a belt or cloud goes by until someone names it: "Comet, 3.4 km". */
 export const smallLabel = (kind: string, diameter_km: number): string => `${kind === "comet" ? "Comet" : "Asteroid"}, ${sayNumber(diameter_km, 2)} km`;
+/** The kinds of body there are too many of for a map to show them all. */
+const SMALL: ReadonlySet<string> = new Set(["asteroid", "comet"]);
 /** A body of a belt or cloud, on record because somebody picked it. */
 const ofCloud = (a: string) => a.includes("/cloud:") && a.includes("/obj:");
 
@@ -669,7 +671,7 @@ export function sceneFromResolved(r: SystemResolved, title?: string, at_s?: bigi
   // The save's own bookkeeping (v3.name, v3.id and so on) is authored by definition, so only physical values decide the
   // stamps, except V3's overrides and anomalies, which carry the honesty mark (authored-impossible).
   // Bookkeeping (names, text, provenance, labels, the parked V3 fields) says nothing about where a value came from.
-  const bookkeeping = (k: string) => k === "name" || k.startsWith("name.") || k === "body.kind" || k === "description" || k.startsWith("description.") || k.startsWith("import.") || k.startsWith("tag.") || k.startsWith("v3.");
+  const bookkeeping = (k: string) => k === "name" || k.startsWith("name.") || k === "body.kind" || k === "description" || k.startsWith("description.") || k.startsWith("import.") || k.startsWith("tag.") || k.startsWith("observe.") || k.startsWith("v3.");
   const classes = (a: string) => new Set(Object.entries(r.evidence?.[a] ?? {}).filter(([k, e]) => !bookkeeping(k) || e.evidence === "authored-impossible").map(([, e]) => e.evidence));
   let i = 0;
   const subjects: SceneSubject[] = bodies
@@ -753,8 +755,9 @@ export function sceneFromResolved(r: SystemResolved, title?: string, at_s?: bigi
       return {
         address: a,
         kind,
+        ...(SMALL.has(role(a)) ? { small: role(a) as "asteroid" | "comet" } : {}),
         label: name,
-        subtitle: `${grown ? "Grown" : r.source === "v3" ? "Imported from V3" : "From the universe's facts"} · ${kind === "star" && str(a, "star.spectral_class") ? starClassWords(str(a, "star.spectral_class")!, str(a, "star.class_family")) : kind}${aged(a) ? " · aged by a kept look-ahead" : ""}${s?.regime_label ? ` · ${s.regime_label.toLowerCase()}` : ""}`,
+        subtitle: `${grown ? "Grown" : r.source === "v3" ? "Imported from V3" : "From the universe's facts"} · ${kind === "star" && str(a, "star.spectral_class") ? starClassWords(str(a, "star.spectral_class")!, str(a, "star.class_family")) : SMALL.has(role(a)) ? role(a) : kind}${aged(a) ? " · aged by a kept look-ahead" : ""}${s?.regime_label ? ` · ${s.regime_label.toLowerCase()}` : ""}`,
         ...(a !== primary && parent ? { parent } : {}),
         ...(band ? { band_au: band, shape: v3BeltShape(name, band) } : a !== primary && sma !== undefined ? { orbit: { a_au: sma / AU_M, phase_deg: phase(i++) } } : {}),
         ...(ring ? { ring } : {}),

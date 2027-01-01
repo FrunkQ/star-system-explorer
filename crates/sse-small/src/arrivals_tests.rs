@@ -279,3 +279,67 @@ fn a_close_in_giant_catches_what_crosses_its_path() {
     }
     assert!(seen > 0);
 }
+
+/// A comet falls from the outer system and goes back out towards it: long and
+/// narrow, whatever giants there are (Alex, 1 Jan 2027: "don't they have highly
+/// elliptical orbits"). The Sun's are Jupiter's: most turn back beyond it.
+#[test]
+fn comets_handed_in_are_long_and_narrow() {
+    let (s, c) = (Settings::default(), clouds());
+    let au = s.comet.au_m;
+    let giant = |a_au: f64| Planet {
+        a_au,
+        mass_kg: 1e28,
+        ..giants()[0].clone()
+    };
+    for planets in [
+        giants(),
+        vec![giant(1.0)],
+        vec![giant(1.0), giant(4.0), giant(9.0)],
+    ] {
+        let k = sky(&c, &planets, &[]);
+        let a = Arrivals::new(Seed::from_text("r4"), &k, &s);
+        let (p, from) = a.hands.unwrap();
+        let key = |stretch| Key {
+            came: Came::Handed,
+            stretch,
+            class: 0,
+            n: 0,
+        };
+        let mut e: Vec<f64> = (0..400)
+            .map(|n| a.draw(&c[1], key(n)).unwrap())
+            .map(|x| {
+                let far = x.a_m * (1.0 + x.e);
+                assert!(far > 0.999 * p.a_m, "turns back at {} AU", far / au);
+                assert!(far < 1.001 * from, "goes out to {} AU", far / au);
+                x.e
+            })
+            .collect();
+        e.sort_by(f64::total_cmp);
+        eprintln!(
+            "{} AU from {}: {:?}",
+            p.a_m / au,
+            from / au,
+            (e.len(), e.first(), e.get(e.len() / 2))
+        );
+        assert!(e[0] > 0.15 && e[200] > 0.5, "{e:?}");
+    }
+}
+/// The Sun's short-period comets coming within 2.5 AU: about 300 over a
+/// kilometre, the biggest some tens of kilometres across, since Jupiter throws
+/// them out before the Sun can gather the giants of their disc.
+#[test]
+fn the_suns_short_comets_are_as_many_and_as_big_as_those_seen() {
+    let (s, c, g) = (Settings::default(), clouds(), giants());
+    let k = sky(&c, &g, &[]);
+    for seed in ["a", "b", "c"] {
+        let a = Arrivals::new(Seed::from_text(seed), &k, &s);
+        let km: Vec<f64> = (a.near(NOW, years(20), 3000).iter())
+            .filter(|x| x.came == Came::Handed && x.nearest_m < 2.5 * s.comet.au_m)
+            .map(|x| x.diameter_km)
+            .collect();
+        let most = km.iter().copied().fold(0.0, f64::max);
+        assert!((200..400).contains(&km.len()), "{seed}: {}", km.len());
+        assert!(most > 5.0 && most < 60.0, "{seed}: {most} km");
+    }
+}

@@ -13,7 +13,9 @@
   const shown = $derived.by(() => {
     if (!subject) return [];
     const only = ctx.params.only_fields === true && order.length > 0;
-    const facts = subject.facts.filter((f) => !isName(f.field) && (ctx.params.unknown !== false || f.placeholder === undefined) && (!only || order.includes(f.field)));
+    // An orbit's other elements (its dates, angles and what it goes round) place it on the map: with no words of their own, no line.
+    const placing = (field: string) => field.startsWith("orbit.") && !ctx.vocab.fields[field] && !order.includes(field);
+    const facts = subject.facts.filter((f) => !isName(f.field) && !placing(f.field) && (ctx.params.unknown !== false || f.placeholder === undefined) && (!only || order.includes(f.field)));
     const rank = (f: string) => (order.includes(f) ? order.indexOf(f) : order.length);
     // Facts not given that read the same ("Air: not yet scanned" for each withheld gas) are said once.
     const said = new Set<string>();

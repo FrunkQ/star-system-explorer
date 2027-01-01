@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { isCloudBody, pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, hudShows, hudLayerOn, hudOn, placeLabels, textWidth, DEFAULT_VIEW, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { drawnSmall, isCloudBody, pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, hudShows, hudLayerOn, hudOn, placeLabels, textWidth, DEFAULT_VIEW, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { coverOf, sameCover } from "../../../renderer/src/index.ts";
   import { SYSTEM_CHART_CONTROLS } from "./controls.ts";
   import RangeRings from "./RangeRings.svelte";
@@ -23,7 +23,7 @@
 
   let {
     ctx,
-    scene,
+    scene: whole,
     params,
     onport,
     course = null,
@@ -41,6 +41,8 @@
     pressFrames?: boolean;
   } = $props();
 
+  // The small things its viewer has left out are in no style of it (R4); the cards and lists still have them.
+  const scene = $derived(drawnSmall(whole, ctx.workspace.view ?? DEFAULT_VIEW, ctx.workspace.selection));
   const prefix = "sc";
   let w = $state(0);
   let h = $state(0);

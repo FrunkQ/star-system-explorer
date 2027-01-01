@@ -53,9 +53,9 @@ pub struct Pass {
 
 /// A planet that can throw a comet.
 #[derive(Clone, Copy, PartialEq, Debug)]
-struct Thrower {
+pub(crate) struct Thrower {
     kg: f64,
-    a_m: f64,
+    pub(crate) a_m: f64,
 }
 
 /// What a system's comets answer to.
@@ -228,7 +228,9 @@ struct Laws {
     caught: Law,
     handed: Law,
     orbit: Law,
+    reach: Law,
     wears: Law,
+    thrown: Law,
     period: Law,
 }
 
@@ -243,7 +245,9 @@ impl Laws {
             caught: held("sse.comet.caught"),
             handed: held("sse.comet.handed_in"),
             orbit: held("sse.comet.handed_orbit"),
+            reach: held("sse.comet.handed_reach"),
             wears: held("sse.comet.wears_away"),
+            thrown: held("sse.comet.thrown_out"),
             period: held("sse.orbit.period"),
         }
     }
@@ -266,9 +270,9 @@ pub struct Arrivals<'a> {
     tide_m: f64,
     /// The passes that reached further in than the galaxy does, and how far.
     reached_m: Vec<(&'a Pass, f64)>,
-    /// The planet that hands comets in to the star, the one that keeps new
-    /// ones, and the one that stirs the disc.
-    inner: Option<Thrower>,
+    /// The planet that hands comets in to the star and how far out they fell
+    /// to it from, the one that keeps new ones, and the one that stirs the disc.
+    pub(crate) hands: Option<(Thrower, f64)>,
     keeper: Option<Thrower>,
     outer: Option<Thrower>,
     latent: f64,
@@ -315,6 +319,21 @@ impl<'a> Arrivals<'a> {
             .filter(|k| k[0] > hold)
             .map(|k| k[1])
             .fold(within_m, f64::max);
+        // Each planet passes comets down to the next. The one that first sends
+        // them in where their ice wakes is the one whose orbits they come on:
+        // those a nearer planet takes on after that are soon burnt away.
+        let disc_m = (sky.clouds.iter())
+            .find(|c| Came::Handed.is_from(c))
+            .map(|c| m::sqrt(c.a_min_au * c.a_max_au) * s.comet.au_m);
+        let falls = |i: usize| {
+            let from = throwers.get(i + 1).map(|p| p.a_m).or(disc_m);
+            (throwers[i], from.unwrap_or(0.0).max(throwers[i].a_m))
+        };
+        let hands = (0..throwers.len())
+            .rev()
+            .map(falls)
+            .find(|(p, from)| told(&laws.reach, &[p.a_m, *from]) < within_m)
+            .or_else(|| (!throwers.is_empty()).then(|| falls(0)));
         let tide_m = told(&laws.tide, &[all_kg, barrier_m, sky.nearby_kg_m3]);
         let reached_m = (sky.passes.iter())
             .map(|p| {
@@ -332,7 +351,7 @@ impl<'a> Arrivals<'a> {
             within_m,
             tide_m,
             reached_m,
-            inner: throwers.first().copied(),
+            hands,
             keeper: throwers
                 .iter()
                 .copied()
@@ -497,7 +516,7 @@ impl<'a> Arrivals<'a> {
     }
 
     // plumbing: the draws of one comet's orbit and size; its laws are blocks
-    fn draw(&self, cloud: &Cloud, k: Key) -> Option<Comet> {
+    pub(crate) fn draw(&self, cloud: &Cloud, k: Key) -> Option<Comet> {
         let address = cloud.address.child_key("obj", &k.text()).ok()?;
         let d = Draws::new(
             self.seed,
@@ -515,6 +534,7 @@ impl<'a> Arrivals<'a> {
         // A star's nearest reach is its own face; a comet that meets it is not seen again.
         let in_to = match k.came {
             Came::Caught => self.keeper.map_or(0.0, |p| p.a_m).min(self.within_m),
+            Came::Handed => self.hands.map_or(0.0, |(p, _)| p.a_m).min(self.within_m),
             _ => self.within_m,
         };
         let nearest = (in_to * d.unit(2)).max(0.002 * in_to);
@@ -538,10 +558,9 @@ impl<'a> Arrivals<'a> {
                 (a, 1.0 - nearest / a, any_way(d.unit(4)))
             }
             Came::Handed => {
-                let p = self.inner?;
-                let turn = p.a_m * m::exp(self.s.comet.handed_turn_spread * d.normal(20));
+                let (p, from) = self.hands?;
                 let o = (self.laws.orbit)
-                    .run_vec(&[turn.max(nearest), nearest.min(turn)])
+                    .run_vec(&[p.a_m, from, nearest, d.unit(20)])
                     .ok()?;
                 let i = self.s.comet.handed_tilt_deg * m::sqrt(-2.0 * m::ln(1.0 - d.unit(4)));
                 (o[0], o[1], i.min(180.0))
@@ -552,7 +571,10 @@ impl<'a> Arrivals<'a> {
         let period_s = told(&self.laws.period, &[a_m, inside]);
         let ends = match k.came {
             Came::New => 2.0 * YEAR_S.max(self.visit_s()),
-            _ => self.rounds(cloud, nearest, e, diameter_km) * period_s,
+            came => {
+                let worn = self.rounds(cloud, nearest, e, diameter_km);
+                worn.min(self.stays(came, a_m)) * period_s
+            }
         };
         let sent = (k.came != Came::Handed).then_some(star).flatten();
         Some(Comet {
@@ -599,6 +621,17 @@ impl<'a> Arrivals<'a> {
             .and_then(|o| o.get(1).copied())
             .filter(|n| n.is_finite())
             .unwrap_or(0.0)
+    }
+
+    /// Times round before the planet whose orbits it is on throws it out.
+    fn stays(&self, came: Came, a_m: f64) -> f64 {
+        let whose = match came {
+            Came::Caught => self.keeper,
+            _ => self.hands.map(|h| h.0),
+        };
+        whose.map_or(f64::INFINITY, |p| {
+            told(&self.laws.thrown, &[p.kg, self.star_kg, p.a_m, a_m])
+        })
     }
 
     /// The comets alive at `at_s` that are inside where their ice wakes, or
@@ -676,7 +709,7 @@ impl<'a> Arrivals<'a> {
             Came::Caught => self.keeper.map_or(0.0, |p| {
                 p.a_m * sse_physics::setting("sse.comet.caught", "widest").unwrap_or(1.0)
             }),
-            _ => self.inner.map_or(0.0, |p| p.a_m + self.within_m),
+            _ => (self.hands).map_or(0.0, |(p, from)| 0.5 * (from + p.a_m.min(self.within_m))),
         };
         let km = (2u64 << class) as f64;
         told(&self.laws.period, &[a, self.star_kg]) * self.rounds(c, self.within_m, 1.0, km)

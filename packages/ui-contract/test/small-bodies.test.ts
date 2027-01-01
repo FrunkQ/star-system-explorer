@@ -7,7 +7,10 @@ import { Session } from "../src/session.ts";
 import { gmSeat } from "../src/seat.ts";
 import { sceneFromResolved } from "../src/make.ts";
 import { undoEdit } from "../src/edit.ts";
-import { cometSubjects, nameSmallBody, notKept, writePass } from "../src/small-bodies.ts";
+import { cometSubjects, drawnSmall, findSmallBody, nameSmallBody, notKept, writePass } from "../src/small-bodies.ts";
+import { DEFAULT_VIEW } from "../src/view-controls.ts";
+import { withHudTick } from "../src/hud.ts";
+import type { SceneSubject, SystemScene } from "../src/scene.ts";
 import { nodeKernel } from "./node-kernel.ts";
 import { plainWorkspace } from "./workspace.ts";
 
@@ -69,6 +72,64 @@ test("comets come by themselves, and one named is a body of its system until und
     assert.ok(mine && often(shaken) > often(n), `${often(n)} -> ${often(shaken)}`);
     assert.equal(await writePass(s, ws, system, { years: -1e6, ly: 20, km_s: 20, suns: 1 }, n.at_s, mine), null);
     assert.ok(often(await near()) < often(shaken), "moved far off, it does nothing");
+  } finally {
+    await k.close();
+  }
+});
+
+test("a map leaves the small things out by its ticks, and opens with the named comets and the brightest", () => {
+  const s = (address: string, more: Partial<SceneSubject>): SceneSubject => ({ address, kind: "planet", label: address, facts: [], stamps: [], tags: [], ...more });
+  const scene = {
+    subjects: [
+      s("star", { kind: "star" }),
+      s("world", {}),
+      s("rings", { kind: "belt", ring: { inner_m: 1, outer_m: 2, tau: null, albedo: null } as SceneSubject["ring"] }),
+      s("belt", { kind: "belt" }),
+      s("rock", { small: "asteroid" }),
+      s("named", { small: "comet" }),
+      s("bright", { small: "comet", not_kept: {} }),
+      s("faint", { small: "comet", not_kept: {}, quiet: true }),
+    ],
+  } as unknown as SystemScene;
+  const seen = (c: typeof DEFAULT_VIEW, selected: string | null = null) => drawnSmall(scene, c, selected).subjects.map((x) => x.address);
+  const [all, opens] = [scene.subjects.map((x) => x.address), seen(DEFAULT_VIEW)];
+  assert.deepEqual(opens, all.filter((x) => x !== "faint"));
+  for (const style of ["true", "wireframe", "3d"] as const) assert.deepEqual(seen({ ...DEFAULT_VIEW, style }), opens, style);
+  assert.deepEqual(seen({ ...DEFAULT_VIEW, hud: false }), opens, "the HUD off moves none of them");
+  assert.deepEqual(seen(DEFAULT_VIEW, "faint"), all, "what is chosen always shows");
+  const every = withHudTick(DEFAULT_VIEW, "every-comet", true, true);
+  assert.deepEqual(seen(every), all);
+  assert.deepEqual(seen(withHudTick(every, "comets", false)), ["star", "world", "rings", "belt", "rock"]);
+  assert.deepEqual(seen(withHudTick(DEFAULT_VIEW, "asteroids", false)), opens.filter((x) => x !== "rock"));
+  assert.deepEqual(seen(withHudTick(DEFAULT_VIEW, "belts", false)), opens.filter((x) => x !== "belt"), "a world keeps its rings");
+});
+
+test("only one comet nobody has named is not quiet, and one found is real and hidden from the table", async () => {
+  const k = nodeKernel();
+  try {
+    const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, ["base-physics", "base-time"].map(pack));
+    assert.ok((await s.adopt({ formation: { seed: "first light", system } })).ok);
+    const r = await s.resolvedSystem(system);
+    assert.ok(r.ok);
+    const n = await s.cometsNear({ system, ahead_s: 100 * 31_557_600, most: 5 });
+    assert.ok(n.ok);
+    const loose = cometSubjects(n.near, sceneFromResolved(r.result));
+    assert.ok(loose.length > 1 && loose.every((c) => c.small === "comet"));
+    const of = (a: string) => n.near.comets.find((x) => x.address === a)!;
+    const star = (c: { facts: Record<string, unknown> }) => c.facts["orbit.host"];
+    const shows = loose.filter((c) => !c.quiet).map((c) => of(c.address));
+    const awake = n.near.comets.filter((c) => c.here);
+    assert.equal(shows.length, new Set(awake.map(star)).size, "one round each star that has any awake");
+    assert.ok(shows.every((c) => c.here && awake.every((x) => star(x) !== star(c) || x.body!.activity!.gas_kg_s <= c.body!.activity!.gas_kg_s)));
+    const ws = plainWorkspace();
+    const at = loose[0]!.address;
+    assert.equal(await findSmallBody(s, ws, at), null);
+    const again = await s.resolvedSystem(system);
+    assert.ok(again.ok);
+    const real = sceneFromResolved(again.result).subjects.find((x) => x.address === at);
+    assert.match(real!.label, /^Comet, /);
+    assert.equal(real!.small, "comet");
+    assert.equal((await undoEdit(s, ws))?.status, "applied");
   } finally {
     await k.close();
   }

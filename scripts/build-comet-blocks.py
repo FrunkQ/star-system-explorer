@@ -199,12 +199,13 @@ HT86 = ("Heisler, J. and Tremaine, S. 1986, Icarus 65, 13: the influence of the 
 HI90 = ("Heisler, J. 1990, Icarus 88, 104: Monte Carlo simulations of the Oort comet cloud.", "https://doi.org/10.1016/0019-1035(90)90180-H")
 HI81 = ("Hills, J. G. 1981, The Astronomical Journal 86, 1730: comet showers and the steady-state infall of comets from the Oort cloud.", "https://doi.org/10.1086/113058")
 DQT87 = ("Duncan, M., Quinn, T. and Tremaine, S. 1987, The Astronomical Journal 94, 1330: the formation and extent of the solar system comet cloud.", "https://doi.org/10.1086/114571")
+LD97 = ("Levison, H. F. and Duncan, M. J. 1997, Icarus 127, 13: from the Kuiper Belt to Jupiter-family comets: the spatial distribution of ecliptic comets.", "https://doi.org/10.1006/icar.1996.5637")
 BW15 = ("Brasser, R. and Wang, J.-H. 2015, Astronomy and Astrophysics 573, A102: an updated estimate of the number of Jupiter-family comets using a simple fading law.", "https://doi.org/10.1051/0004-6361/201423687")
 MT99 = ("Malyshkin, L. and Tremaine, S. 1999, Icarus 141, 341: the Keplerian map for the restricted three-body problem as a model of comet evolution.", "https://arxiv.org/abs/astro-ph/9808172")
 EB98 = ("Emel'yanenko, V. V. and Bailey, M. E. 1998, Monthly Notices of the Royal Astronomical Society 298, 212: capture of Halley-type comets from the near-parabolic flux.", "https://doi.org/10.1046/j.1365-8711.1998.01641.x")
 WHERE.update({"tide_fills": "the size of orbit whose loss cone the galactic tide keeps full", "star_fills": "comets a passing star throws inward: the impulse on a loose orbit", "fill_after": "how long a shower lasts: each orbit gives its comets once",
               "new_comets": "the flux from a full loss cone", "planet_kick": "energy a planet gives a comet passing it", "caught": "the share of new comets caught into short orbits", "handed_in": "the number of short-period comets against the scattered disc's",
-              "handed_orbit": "orbits handed from planet to planet", "wears_away": "the energy balance of an icy surface, summed over a near-parabolic orbit"})
+              "handed_orbit": "orbits handed from planet to planet, and the Tisserand parameter they keep", "handed_reach": "the Tisserand parameter ecliptic comets keep as each planet hands them on", "thrown_out": "the median life of a Jupiter-family comet among the planets, which sets the one number here", "wears_away": "the energy balance of an icy surface, summed over a near-parabolic orbit"})
 
 SM = ("star_mass", "M", "star.mass", "kg", "mass of the star")
 QB = ("barrier", "q", "comet.barrier", "m", "how near the star a comet must come before the planets take it")
@@ -256,15 +257,31 @@ atom("handed_in", [("in_disc", "N", "comet.in_cloud", "1", "comets the disc beyo
      [("rate", "r", "comet.arrivals", "s-1", "comets passed in near the star, each second")], [BW15, MT99],
      "r = k N x / (1 + x t)^(7/3),  x = (m/M)² / P", "Comets the giants pass in", "x = (m / M) ^ 2 * sqrt(G * M / a ^ 3) / (2 * pi)\nr = k * N * x / (1 + x * t) ^ (7 / 3)",
      "Short-period comets were passed down a chain of giant planets, like a bucket in a line, from beyond the last of them to the first. A heavy planet close in used its supply up long ago.",
-     "Kicks of m/M that add up at random empty the disc at the square of each, once an orbit of its nearest planet. Once that time is past, those left are the ones stuck beside resonances, and their number falls as about time to the power 4/3. The one number, k, is set by the comets seen: about 300 within 2.5 AU of the Sun from 6 billion now in its disc, each lasting 12,000 years.",
-     lambda N, m, M, a, t: ((lambda x: (.28 * N * x / (1 + x * t) ** (7 / 3),))((m / M) ** 2 * math.sqrt(G * M / a ** 3) / (2 * math.pi))), [(6.6e9, 1e26, 2e30, 4.5e12, 1.44e17), (1e10, 2e28, 2e30, 7.78e11, 1.44e17)], ("G",), (("handed", "k", .28, [.01, 10], "how much of what is shaken loose is passed right in"),))
+     "Kicks of m/M that add up at random empty the disc at the square of each, once an orbit of its nearest planet. Once that time is past, those left are the ones stuck beside resonances, and their number falls as about time to the power 4/3. The one number, k, is set by the comets seen: about 300 within 2.5 AU of the Sun from 6 billion now in its disc, each lasting about 25,000 years (twice what Brasser and Wang find for the ones seen).",
+     lambda N, m, M, a, t: ((lambda x: (.15 * N * x / (1 + x * t) ** (7 / 3),))((m / M) ** 2 * math.sqrt(G * M / a ** 3) / (2 * math.pi))), [(6.6e9, 1e26, 2e30, 4.5e12, 1.44e17), (1e10, 2e28, 2e30, 7.78e11, 1.44e17)], ("G",), (("handed", "k", .15, [.01, 10], "how much of what is shaken loose is passed right in"),))
 
-atom("handed_orbit", [PA, ("nearest", "q", "comet.nearest", "m", "how near the star it comes")],
-     [("size", "s", "orbit.semi_major_axis", "m", "size of its orbit"), ("stretch", "e", "orbit.eccentricity", "1", "how stretched the orbit is")], [BW15],
-     "a = (a_p + q)/2,  e = (a_p − q)/(a_p + q)", "The orbit a comet is handed", "s = (a + q) / 2\ne = (a - q) / (a + q)",
-     "Most of the Sun's short-period comets turn back near Jupiter's orbit: the planet that threw them in.",
-     "An orbit that reaches from where it comes nearest to the path of the planet that passed it in.",
-     lambda a, q: ((a + q) / 2, (a - q) / (a + q)), [(7.78e11, 2e11)])
+FROM = ("falls_from", "b", "orbit.semi_major_axis", "m", "how far out it falls from: the next planet, or the icy disc")
+def closest(a, b):
+    S = 2 - math.sqrt(2 * b / (a + b))
+    return (a * S * S / (2 - S * S),)
+def handed(a, b, q, w):
+    T, n = 3 - (math.sqrt(2 * b / (a + b)) - 1) ** 2, q / a
+    B = T - 2 * n * n
+    tight = min(B - math.sqrt(max(B * B - T * T + 8 * n, 0)), 2 / (1 + n)) / a
+    s = 1 / ((1 - w) * tight + w * 2 / (b + q))
+    return (s, 1 - q / s)
+atom("handed_reach", [PA, FROM], [("nearest", "q", "comet.nearest", "m", "how near the star it can send them")], [LD97],
+     "s = 2 − √(2b/(a+b)),  q = a s²/(2 − s²)", "How far in one planet can send a comet", "s = 2 - sqrt(2 * b / (a + b))\nq = a * s ^ 2 / (2 - s ^ 2)",
+     "A planet can only throw a comet so far in by itself. Jupiter reaches where ice wakes near the Sun; Saturn, Uranus and Neptune mostly pass theirs to the next planet down.",
+     "A comet that falls from b to touch the planet's orbit keeps its Tisserand parameter through every pass (all in one plane). The lowest orbit that still reaches the planet with that parameter comes this near the star.",
+     closest, [(7.78e11, 1.42e12), (1.5e11, 3e12)])
+
+atom("handed_orbit", [PA, FROM, ("nearest", "q", "comet.nearest", "m", "how near the star it comes"), ("loose", "w", "comet.handed_loose", "1", "how loosely the planet has left it held: 0 as tight as it can, 1 as it first fell in")],
+     [("size", "s", "orbit.semi_major_axis", "m", "size of its orbit"), ("stretch", "e", "orbit.eccentricity", "1", "how stretched the orbit is")], [LD97, BW15],
+     "T = 3 − (√(2b/(a+b)) − 1)²,  1/s = (1 − w)/s_tight + 2w/(b + q)", "The orbit a comet is handed", "t = 3 - (sqrt(2 * b / (a + b)) - 1) ^ 2\nn = q / a\nB = t - 2 * n ^ 2\nk = min(B - sqrt(max(B ^ 2 - t ^ 2 + 8 * n, 0)), 2 / (1 + n)) / a\ns = 1 / ((1 - w) * k + 2 * w / (b + q))\ne = 1 - q / s",
+     "A comet falls from the cold outer system and swings back out towards it, so its path is long and narrow, never a near-circle like a planet's.",
+     "The tightest orbit is the roundest the planet can leave it on: the one with the Tisserand parameter it fell in with, or the one that only just reaches the planet. The loosest still goes back to where it fell from. Passes change its energy in small steps either way, so it is found evenly between the two in energy.",
+     handed, [(7.78e11, 1.42e12, 2e11, 0.25), (1.5e11, 3e12, 1.2e11, 0.5)])
 
 atom("wears_away", [L, SM, ("nearest", "q", "comet.nearest", "m", "how near the star it comes"), ("stretch", "e", "orbit.eccentricity", "1", "how stretched the orbit is"), ("active", "f", "comet.active_share", "1", "share of its surface giving off gas"),
       ("latent_heat", "l", "comet.latent_heat", "J kg-1", "heat it takes to turn a kilogram of the ice to gas"), ("ice", "i", "comet.ice_in_body", "1", "share of the body that is ice, by mass"), ("density", "p", "body.bulk_density", "kg m-3", "density of the body"), RR],
@@ -273,6 +290,13 @@ atom("wears_away", [L, SM, ("nearest", "q", "comet.nearest", "m", "how near the 
      "Every visit costs a comet a skin of ice and dust. After a few hundred to a few thousand there is nothing left to shine.",
      "All the starlight falling on it over one orbit, a quarter of it square on, spent on turning ice to gas; the dust goes with it. What a comet spends staying warm, and crusts or break-ups that end it sooner, are left out.",
      lambda L, M, q, e, f, l, i, p, r: ((lambda d: (d, r / d))(f * L / (8 * l * i * p * math.sqrt(G * M * q * (1 + e))))), [(4e26, 2e30, 8.78e10, .967, .33, 2.8e6, .25, 550.0, 5500.0), (4e26, 2e30, 2.24e11, .55, .05, 2.8e6, .35, 550.0, 1150.0)], ("G",))
+
+atom("thrown_out", [PM, SM, PA, ("size", "s", "orbit.semi_major_axis", "m", "size of the comet's orbit")],
+     [("rounds", "n", "comet.rounds", "1", "times round before the planet throws it out")], [LD97, DQT87],
+     "n = (h M a_p / (m s))²", "How long a planet lets a comet stay", "n = (h * M * a / (m * s)) ^ 2",
+     "The giant that brought a comet in does not let it alone. Jupiter throws most of its comets out within a few hundred thousand years, so the big ones, which the Sun would take millions to wear down, are soon gone too.",
+     "Each time round the planet changes the comet's hold on its star by about m/(M a_p), at random, so it takes the square of the whole hold over one change to lose it. The one number, h, is set by the middle life of a comet of Jupiter's in integrations of thousands: 325,000 years. A comet sheltered by a resonance stays longer.",
+     lambda m, M, a, s: ((.144 * M * a / (m * s)) ** 2,), [(1.898e27, 1.989e30, 7.78e11, 5.4e11), (1e28, 2e30, 1.5e11, 1e12)], (), (("held", "h", .144, [.01, 3], "how much of its hold a comet loses, over the planet's share of it, before it is gone"),))
 
 text = json.dumps({"format": "sse.formulas/1", "family": "comet",
                    "about": "Physics blocks whose maths is a formula: what an icy body does near its star (track SB): its ice wakes, gas carries dust off, starlight and the star's wind sweep both into tails, and they shine; and where such bodies come from: the far cloud, the galaxy's pull, passing stars and the planets. Run by crates/sse-small comet.rs, comet_light.rs and arrivals.rs.",

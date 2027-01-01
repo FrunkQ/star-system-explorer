@@ -312,3 +312,65 @@ fn a_comet_of_a_wide_double_star_is_lit_by_its_own() {
         assert_eq!(r["comet"]["star"], c["facts"]["orbit.host"]);
     }
 }
+
+/// Picked by the game master, it is not yet known to the table: they see it
+/// on their map once it is spotted, and what it is once it is analysed.
+#[test]
+fn players_see_a_picked_body_once_it_is_spotted_and_analysed() {
+    let mut k = grown();
+    let pack = |p: &str| -> J {
+        let at = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        serde_json::from_str(&std::fs::read_to_string(at.join(p)).unwrap()).unwrap()
+    };
+    let packs = [
+        pack("packs/base-reference/pack.json"),
+        pack("packs/base-physics/pack.json"),
+        pack("packs/base-nav/pack.json"),
+        pack("packages/shell/src/documents/kestrel.player-data.pack.json"),
+    ];
+    let r = ask(&mut k, json!({"op": "load_stack", "packs": packs}));
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    let at = format!("{}/obj:1", cloud(&mut k, "oort"));
+    let r = ask(
+        &mut k,
+        json!({"op": "keep_thing", "address": at, "reason": "scan"}),
+    );
+    assert_eq!(r["type"], "thing_kept", "{r}");
+    let seen = |k: &mut crate::Kernel| {
+        let r = ask(
+            k,
+            json!({"op": "scene", "scope": SYS, "audience": "everyone", "at_s": 0}),
+        );
+        let all = r["scene"]["subjects"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{r}"));
+        (all.iter().find(|x| x["address"] == at.as_str()))
+            .map(|x| x["facts"].as_array().unwrap().clone())
+    };
+    let set = |k: &mut crate::Kernel, to: &str| {
+        let r = ask(
+            k,
+            json!({"op": "set_known", "address": at, "audience": "everyone", "landmark": to, "at_s": 0}),
+        );
+        assert_eq!(r["type"], "known_set", "{r}");
+    };
+    let says = |f: &[J], field: &str| {
+        f.iter()
+            .any(|x| x["field"] == field && (x["value"].is_number() || x["band"].is_array()))
+    };
+    assert_eq!(seen(&mut k), None, "nobody has found it");
+    set(&mut k, "heard_of");
+    let spotted = seen(&mut k).expect("on their map");
+    assert!(says(&spotted, "orbit.semi_major_axis"), "{spotted:?}");
+    for kept_back in ["body.mass", "body.radius", "makeup.ice"] {
+        assert!(!says(&spotted, kept_back), "{kept_back}: {spotted:?}");
+    }
+    set(&mut k, "known");
+    let studied = seen(&mut k).expect("still there");
+    assert!(
+        studied.len() > spotted.len() && says(&studied, "body.radius"),
+        "{studied:?}"
+    );
+    set(&mut k, "gm_only");
+    assert_eq!(seen(&mut k), None, "and can be taken back");
+}

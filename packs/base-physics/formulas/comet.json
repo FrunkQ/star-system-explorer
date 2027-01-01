@@ -2387,7 +2387,7 @@
     {
      "param": "handed",
      "letter": "k",
-     "default": 0.28,
+     "default": 0.15,
      "range": [
       0.01,
       10
@@ -2454,7 +2454,7 @@
     },
     "explain": {
      "curious": "Short-period comets were passed down a chain of giant planets, like a bucket in a line, from beyond the last of them to the first. A heavy planet close in used its supply up long ago.",
-     "science": "Kicks of m/M that add up at random empty the disc at the square of each, once an orbit of its nearest planet. Once that time is past, those left are the ones stuck beside resonances, and their number falls as about time to the power 4/3. The one number, k, is set by the comets seen: about 300 within 2.5 AU of the Sun from 6 billion now in its disc, each lasting 12,000 years."
+     "science": "Kicks of m/M that add up at random empty the disc at the square of each, once an orbit of its nearest planet. Once that time is past, those left are the ones stuck beside resonances, and their number falls as about time to the power 4/3. The one number, k, is set by the comets seen: about 300 within 2.5 AU of the Sun from 6 billion now in its disc, each lasting about 25,000 years (twice what Brasser and Wang find for the ones seen)."
     },
     "examples": [
      {
@@ -2463,7 +2463,7 @@
       "M": 2e+30,
       "a": 4500000000000.0,
       "t": 1.44e+17,
-      "r": 7.610594243692708e-10,
+      "r": 4.0771040591210934e-10,
       "tolerance": 0.0001
      },
      {
@@ -2472,7 +2472,78 @@
       "M": 2e+30,
       "a": 778000000000.0,
       "t": 1.44e+17,
-      "r": 1.4911722974826696e-14,
+      "r": 7.988423022228586e-15,
+      "tolerance": 0.0001
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.comet.handed_reach",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "planet_orbit",
+     "letter": "a"
+    },
+    {
+     "port": "falls_from",
+     "letter": "b"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "nearest",
+     "letter": "q"
+    }
+   ],
+   "references": [
+    "Levison, H. F. and Duncan, M. J. 1997, Icarus 127, 13: from the Kuiper Belt to Jupiter-family comets: the spatial distribution of ecliptic comets. https://doi.org/10.1006/icar.1996.5637"
+   ],
+   "shown": "s = 2 − √(2b/(a+b)),  q = a s²/(2 − s²)",
+   "equation": {
+    "name": "How far in one planet can send a comet",
+    "formula": "s = 2 - sqrt(2 * b / (a + b))\nq = a * s ^ 2 / (2 - s ^ 2)",
+    "inputs": {
+     "a": {
+      "kind": "orbit.semi_major_axis",
+      "unit": "m",
+      "name": "size of the planet's orbit"
+     },
+     "b": {
+      "kind": "orbit.semi_major_axis",
+      "unit": "m",
+      "name": "how far out it falls from: the next planet, or the icy disc"
+     }
+    },
+    "outputs": {
+     "q": {
+      "kind": "comet.nearest",
+      "unit": "m",
+      "name": "how near the star it can send them"
+     }
+    },
+    "source": {
+     "text": "Levison, H. F. and Duncan, M. J. 1997, Icarus 127, 13: from the Kuiper Belt to Jupiter-family comets: the spatial distribution of ecliptic comets.",
+     "url": "https://doi.org/10.1006/icar.1996.5637",
+     "where": "the Tisserand parameter ecliptic comets keep as each planet hands them on"
+    },
+    "explain": {
+     "curious": "A planet can only throw a comet so far in by itself. Jupiter reaches where ice wakes near the Sun; Saturn, Uranus and Neptune mostly pass theirs to the next planet down.",
+     "science": "A comet that falls from b to touch the planet's orbit keeps its Tisserand parameter through every pass (all in one plane). The lowest orbit that still reaches the planet with that parameter comes this near the star."
+    },
+    "examples": [
+     {
+      "a": 778000000000.0,
+      "b": 1420000000000.0,
+      "q": 462126512080.2617,
+      "tolerance": 0.0001
+     },
+     {
+      "a": 150000000000.0,
+      "b": 3000000000000.0,
+      "q": 35670843955.91835,
       "tolerance": 0.0001
      }
     ]
@@ -2488,8 +2559,16 @@
      "letter": "a"
     },
     {
+     "port": "falls_from",
+     "letter": "b"
+    },
+    {
      "port": "nearest",
      "letter": "q"
+    },
+    {
+     "port": "loose",
+     "letter": "w"
     }
    ],
    "outputs": [
@@ -2503,22 +2582,33 @@
     }
    ],
    "references": [
+    "Levison, H. F. and Duncan, M. J. 1997, Icarus 127, 13: from the Kuiper Belt to Jupiter-family comets: the spatial distribution of ecliptic comets. https://doi.org/10.1006/icar.1996.5637",
     "Brasser, R. and Wang, J.-H. 2015, Astronomy and Astrophysics 573, A102: an updated estimate of the number of Jupiter-family comets using a simple fading law. https://doi.org/10.1051/0004-6361/201423687"
    ],
-   "shown": "a = (a_p + q)/2,  e = (a_p − q)/(a_p + q)",
+   "shown": "T = 3 − (√(2b/(a+b)) − 1)²,  1/s = (1 − w)/s_tight + 2w/(b + q)",
    "equation": {
     "name": "The orbit a comet is handed",
-    "formula": "s = (a + q) / 2\ne = (a - q) / (a + q)",
+    "formula": "t = 3 - (sqrt(2 * b / (a + b)) - 1) ^ 2\nn = q / a\nB = t - 2 * n ^ 2\nk = min(B - sqrt(max(B ^ 2 - t ^ 2 + 8 * n, 0)), 2 / (1 + n)) / a\ns = 1 / ((1 - w) * k + 2 * w / (b + q))\ne = 1 - q / s",
     "inputs": {
      "a": {
       "kind": "orbit.semi_major_axis",
       "unit": "m",
       "name": "size of the planet's orbit"
      },
+     "b": {
+      "kind": "orbit.semi_major_axis",
+      "unit": "m",
+      "name": "how far out it falls from: the next planet, or the icy disc"
+     },
      "q": {
       "kind": "comet.nearest",
       "unit": "m",
       "name": "how near the star it comes"
+     },
+     "w": {
+      "kind": "comet.handed_loose",
+      "unit": "1",
+      "name": "how loosely the planet has left it held: 0 as tight as it can, 1 as it first fell in"
      }
     },
     "outputs": {
@@ -2534,20 +2624,31 @@
      }
     },
     "source": {
-     "text": "Brasser, R. and Wang, J.-H. 2015, Astronomy and Astrophysics 573, A102: an updated estimate of the number of Jupiter-family comets using a simple fading law.",
-     "url": "https://doi.org/10.1051/0004-6361/201423687",
-     "where": "orbits handed from planet to planet"
+     "text": "Levison, H. F. and Duncan, M. J. 1997, Icarus 127, 13: from the Kuiper Belt to Jupiter-family comets: the spatial distribution of ecliptic comets.",
+     "url": "https://doi.org/10.1006/icar.1996.5637",
+     "where": "orbits handed from planet to planet, and the Tisserand parameter they keep"
     },
     "explain": {
-     "curious": "Most of the Sun's short-period comets turn back near Jupiter's orbit: the planet that threw them in.",
-     "science": "An orbit that reaches from where it comes nearest to the path of the planet that passed it in."
+     "curious": "A comet falls from the cold outer system and swings back out towards it, so its path is long and narrow, never a near-circle like a planet's.",
+     "science": "The tightest orbit is the roundest the planet can leave it on: the one with the Tisserand parameter it fell in with, or the one that only just reaches the planet. The loosest still goes back to where it fell from. Passes change its energy in small steps either way, so it is found evenly between the two in energy."
     },
     "examples": [
      {
       "a": 778000000000.0,
+      "b": 1420000000000.0,
       "q": 200000000000.0,
-      "s": 489000000000.0,
-      "e": 0.591002044989775,
+      "w": 0.25,
+      "s": 542774922918.8078,
+      "e": 0.6315231386806028,
+      "tolerance": 0.0001
+     },
+     {
+      "a": 150000000000.0,
+      "b": 3000000000000.0,
+      "q": 120000000000.0,
+      "w": 0.5,
+      "s": 366641483884.6937,
+      "e": 0.6727047939895989,
       "tolerance": 0.0001
      }
     ]
@@ -2715,6 +2816,117 @@
       "r": 1150.0,
       "d": 0.6813080581466513,
       "n": 1687.9295441306272,
+      "tolerance": 0.0001
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.comet.thrown_out",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "planet_mass",
+     "letter": "m"
+    },
+    {
+     "port": "star_mass",
+     "letter": "M"
+    },
+    {
+     "port": "planet_orbit",
+     "letter": "a"
+    },
+    {
+     "port": "size",
+     "letter": "s"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "rounds",
+     "letter": "n"
+    }
+   ],
+   "params": [
+    {
+     "param": "held",
+     "letter": "h",
+     "default": 0.144,
+     "range": [
+      0.01,
+      3
+     ],
+     "description": "how much of its hold a comet loses, over the planet's share of it, before it is gone"
+    }
+   ],
+   "references": [
+    "Levison, H. F. and Duncan, M. J. 1997, Icarus 127, 13: from the Kuiper Belt to Jupiter-family comets: the spatial distribution of ecliptic comets. https://doi.org/10.1006/icar.1996.5637",
+    "Duncan, M., Quinn, T. and Tremaine, S. 1987, The Astronomical Journal 94, 1330: the formation and extent of the solar system comet cloud. https://doi.org/10.1086/114571"
+   ],
+   "shown": "n = (h M a_p / (m s))²",
+   "equation": {
+    "name": "How long a planet lets a comet stay",
+    "formula": "n = (h * M * a / (m * s)) ^ 2",
+    "inputs": {
+     "m": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "mass of the planet"
+     },
+     "M": {
+      "kind": "star.mass",
+      "unit": "kg",
+      "name": "mass of the star"
+     },
+     "a": {
+      "kind": "orbit.semi_major_axis",
+      "unit": "m",
+      "name": "size of the planet's orbit"
+     },
+     "s": {
+      "kind": "orbit.semi_major_axis",
+      "unit": "m",
+      "name": "size of the comet's orbit"
+     },
+     "h": {
+      "kind": "model.held",
+      "unit": "1",
+      "name": "how much of its hold a comet loses, over the planet's share of it, before it is gone"
+     }
+    },
+    "outputs": {
+     "n": {
+      "kind": "comet.rounds",
+      "unit": "1",
+      "name": "times round before the planet throws it out"
+     }
+    },
+    "source": {
+     "text": "Levison, H. F. and Duncan, M. J. 1997, Icarus 127, 13: from the Kuiper Belt to Jupiter-family comets: the spatial distribution of ecliptic comets.",
+     "url": "https://doi.org/10.1006/icar.1996.5637",
+     "where": "the median life of a Jupiter-family comet among the planets, which sets the one number here"
+    },
+    "explain": {
+     "curious": "The giant that brought a comet in does not let it alone. Jupiter throws most of its comets out within a few hundred thousand years, so the big ones, which the Sun would take millions to wear down, are soon gone too.",
+     "science": "Each time round the planet changes the comet's hold on its star by about m/(M a_p), at random, so it takes the square of the whole hold over one change to lose it. The one number, h, is set by the middle life of a comet of Jupiter's in integrations of thousands: 325,000 years. A comet sheltered by a resonance stays longer."
+    },
+    "examples": [
+     {
+      "m": 1.898e+27,
+      "M": 1.989e+30,
+      "a": 778000000000.0,
+      "s": 540000000000.0,
+      "n": 47268.716352036005,
+      "tolerance": 0.0001
+     },
+     {
+      "m": 1e+28,
+      "M": 2e+30,
+      "a": 150000000000.0,
+      "s": 1000000000000.0,
+      "n": 18.6624,
       "tolerance": 0.0001
      }
     ]

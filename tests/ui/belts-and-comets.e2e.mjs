@@ -2,9 +2,11 @@
 // Usage: node tests/ui/belts-and-comets.e2e.mjs [chromium firefox webkit] [--screens <dir>]
 // A grown system's far cloud sends comets in without anyone picking them: they are on the chart. Its card lists what is
 // in it; naming one makes it a body of the system with its mass out of the cloud, and a passing star can be written down.
+// The chart opens with the brightest comet only; its ticks bring the rest or take them all away. Players see nothing of
+// one until the game master says it is spotted, and what it is only once it is analysed.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { more } from "./nav.mjs";
+import { cameraBox, more } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, settled, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens, engines } = cli();
@@ -29,11 +31,27 @@ try {
     await settled(gm);
     await shot(gm, "r4-chart");
 
+    // One comet, not all of them; its viewer's ticks bring the rest, or leave comets and belts out.
+    const comets = gm.locator('.area-chart .body[aria-label^="Comet"]');
+    await comets.first().waitFor({ timeout: 20000 });
+    assert.equal(await comets.count(), 1, "only the brightest, to begin with");
+    const tick = async (id) => (await cameraBox(gm, "hud")).locator(`[data-hud-element='${id}']`);
+    await (await tick("every-comet")).check();
+    await gm.waitForFunction(() => document.querySelectorAll('.area-chart .body[aria-label^="Comet"]').length > 1, null, { timeout: 8000 });
+    await shot(gm, "r4-every-comet");
+    await (await tick("comets")).uncheck();
+    await comets.first().waitFor({ state: "detached", timeout: 8000 });
+    await (await tick("comets")).check();
+    await (await tick("every-comet")).uncheck();
+    await gm.keyboard.press("Escape");
+
     // The far cloud's card.
-    const comet = gm.locator('.area-chart .body[aria-label^="Comet"]').first();
+    const comet = comets.first();
     await comet.waitFor({ timeout: 20000 });
     await comet.dispatchEvent("pointerdown");
     await gm.locator("[data-not-kept]").waitFor({ timeout: 8000 });
+    const long = Number(await gm.locator("[data-path-shape]").getAttribute("data-path-shape"));
+    assert.ok(long > 0.25, `long and narrow: ${long}`);
     await shot(gm, "r4-comet-card");
     await gm.locator("[data-home-cloud]").click();
     const card = gm.locator("[data-belt-bodies]");
@@ -63,8 +81,37 @@ try {
     await card.getByRole("button", { name: "Write it down" }).click();
     await card.getByText("yours").first().waitFor({ timeout: 15000 });
     await gm.waitForFunction((b) => Number(document.querySelector("[data-comets-a-century]")?.getAttribute("data-comets-a-century")) > b, before, { timeout: 15000 });
+    const after = await often();
     await shot(gm, "r4-after-star");
-    console.log(`belts and comets e2e ${name}: ok (new comets a century ${before} -> ${await often()})`);
+
+    // A player at the table: nothing of any comet until one is spotted, then that it is there, then what it is.
+    const popup = gm.context().waitForEvent("page", { timeout: 3000 }).catch(() => null);
+    await gm.getByRole("button", { name: "Share with players" }).click();
+    (await popup)?.close();
+    const pl = await gm.context().newPage();
+    await pl.setViewportSize({ width: 1280, height: 860 });
+    collectErrors(pl, errors, "player");
+    await pl.goto(await gm.locator("[data-players-link]").first().getAttribute("data-players-link"));
+    await pl.waitForSelector("footer[data-link='live'][data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
+    const theirs = pl.getByText(/Unnamed comet/);
+    await comet.waitFor({ timeout: 20000 });
+    await comet.dispatchEvent("pointerdown");
+    const found = gm.locator("[data-found-by]");
+    await found.waitFor({ timeout: 8000 });
+    assert.equal(await found.getAttribute("data-found-by"), "gm_only");
+    assert.equal(await theirs.count() + (await pl.getByText("Old Snowball").count()), 0, "players have not found it, nor the one only named");
+    await shot(pl, "r4-player-before");
+    await found.getByRole("button", { name: "Spotted" }).click();
+    await gm.locator("[data-found-by='heard_of']").waitFor({ timeout: 15000 });
+    await pl.locator('.pchart .body[aria-label^="Unnamed comet"]').waitFor({ timeout: 20000 });
+    await shot(gm, "r4-spotted");
+    await shot(pl, "r4-player-spotted");
+    await found.getByRole("button", { name: "Analysed" }).click();
+    await gm.locator("[data-found-by='known']").waitFor({ timeout: 15000 });
+    await pl.locator('.pchart .body[aria-label^="Unnamed comet"]').dispatchEvent("click");
+    await pl.waitForFunction(() => /\d/.test(document.querySelector("[data-field='body.mass'] dd")?.textContent ?? ""), null, { timeout: 15000 });
+    await shot(pl, "r4-player-analysed");
+    console.log(`belts and comets e2e ${name}: ok (new comets a century ${before} -> ${after})`);
     await browser.close();
     assert.deepEqual(errors, [], `${name}: page errors`);
   }

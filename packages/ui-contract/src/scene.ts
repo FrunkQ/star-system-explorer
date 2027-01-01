@@ -66,6 +66,10 @@ export interface SceneSubject {
   clouds?: string[];
   /** A comet near its star that nobody has named yet (small-bodies.ts): the record it would have. Naming it makes it real. */
   not_kept?: Record<string, number | string | bigint>;
+  /** An asteroid or a comet: one of the many, which a map can leave out (`drawnSmall`). */
+  small?: "asteroid" | "comet";
+  /** A comet nobody has named, and not the brightest of those awake round its star now: on the map only when every one is asked for. */
+  quiet?: true;
   /** Known to be here, but not how far out: named, never placed (a player's scene). */
   unplaced?: true;
   /** Set loose by its star's death and on its way out (a look ahead): `orbit` is where it is, not a path it goes round. */

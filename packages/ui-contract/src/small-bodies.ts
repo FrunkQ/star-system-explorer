@@ -6,10 +6,13 @@ import { PRESENCE } from "./edit.ts";
 import { roundTo, sayNumber } from "./figures.ts";
 import { smallLabel, sceneFromResolved, type SystemResolved } from "./make.ts";
 import { readName } from "./rename.ts";
+import { HUD_ITEMS, hudTicked } from "./hud.ts";
 import type { Json } from "./json.ts";
+import type { Landmark } from "./known.ts";
 import type { SceneSubject, SystemScene } from "./scene.ts";
 import type { ViewSession } from "./session.ts";
 import { constant } from "./sheet.ts";
+import type { ViewChoice } from "./view-controls.ts";
 import type { Workspace } from "./view.ts";
 
 /** How a comet came: new from the far cloud, caught by a planet, or handed in by the giants. */
@@ -32,6 +35,8 @@ export interface NearComet {
   here: boolean;
   /** Somebody has named it: it is on record, and drawn from there. */
   kept: boolean;
+  /** What it is doing now: the gas it gives off, where it is awake. */
+  body?: { activity?: { gas_kg_s: number } | null };
   /** The record it would be kept with. */
   facts: Record<string, Json>;
 }
@@ -116,8 +121,16 @@ export function cometShort(c: Pick<NearComet, "came" | "period_s" | "last_s" | "
 /** The comets near their star that nobody has named, as the scene's own subjects: drawn, chosen and named like any. */
 export function cometSubjects(near: CometsNear, scene: Pick<SystemScene, "system" | "subjects">): SceneSubject[] {
   const held = new Set(scene.subjects.map((s) => s.address));
-  return near.comets
-    .filter((c) => !c.kept && !held.has(c.address))
+  const loose = near.comets.filter((c) => !c.kept && !held.has(c.address));
+  const gas = (c: NearComet) => c.body?.activity?.gas_kg_s ?? 0;
+  // Each star's brightest. Only one awake is bright: on its way in from the cold it is a dark speck, whatever its size.
+  const bright = new Map<unknown, NearComet>();
+  for (const c of loose) {
+    const star = c.facts["orbit.host"];
+    const was = bright.get(star);
+    if (c.here && (!was || gas(c) > gas(was))) bright.set(star, c);
+  }
+  return loose
     .flatMap((c) => {
       const alone = { system: scene.system, facts: { [c.address]: c.facts }, surfaces: [], source: "formation" } as unknown as SystemResolved;
       const s = sceneFromResolved(alone).subjects.find((x) => x.address === c.address);
@@ -125,7 +138,7 @@ export function cometSubjects(near: CometsNear, scene: Pick<SystemScene, "system
       const label = smallLabel("comet", c.diameter_km);
       const host = typeof c.facts["orbit.host"] === "string" ? (c.facts["orbit.host"] as string) : undefined;
       const orbit = s.orbit ?? { a_au: Number(c.facts["orbit.semi_major_axis"]) / constant("au"), phase_deg: 0 };
-      return [{ ...s, label, orbit, ...(host ? { parent: host } : {}), subtitle: c.came === "new" ? "Comes once" : `Back every ${yearsWords(c.period_s)}`, prose: `${cometWords(c, near.at_s)}.`, facts: s.facts.map((f) => ({ ...f, editable: f.field === "name" || f.field === "name.common" })), not_kept: c.facts as SceneSubject["not_kept"] }];
+      return [{ ...s, label, orbit, ...(c === bright.get(c.facts["orbit.host"]) ? {} : { quiet: true as const }), ...(host ? { parent: host } : {}), subtitle: c.came === "new" ? "Comes once" : `Back every ${yearsWords(c.period_s)}`, prose: `${cometWords(c, near.at_s)}.`, facts: s.facts.map((f) => ({ ...f, editable: f.field === "name" || f.field === "name.common" })), not_kept: c.facts as SceneSubject["not_kept"] }];
     });
 }
 
@@ -139,6 +152,45 @@ export const cloudOf = (address: string, subjects: readonly SceneSubject[]): Sce
 export function placedOnly(scene: SystemScene): SystemScene {
   const there = scene.subjects.filter((s) => !s.not_kept || s.orbit?.r_m);
   return there.length === scene.subjects.length ? scene : { ...scene, subjects: there };
+}
+
+/**
+ * What a map draws of the small things, by the ticks its viewer has (hud.ts): belts and clouds, asteroids, comets, and
+ * whether every comet passing through shows or only the named ones and each star's brightest (Alex, 1 Jan 2027: "we dont want
+ * them all"). What is selected always shows.
+ */
+export function drawnSmall(scene: SystemScene, choice: ViewChoice, selected: string | null = null): SystemScene {
+  const on = (id: string) => hudTicked(HUD_ITEMS.find((e) => e.id === id)!, choice);
+  const [belts, asteroids, comets, every] = [on("belts"), on("asteroids"), on("comets"), on("every-comet")];
+  const drawn = (s: SceneSubject) => {
+    if (s.address === selected) return true;
+    if (s.small === "comet") return comets && (every || !s.quiet);
+    if (s.small) return asteroids;
+    return s.kind !== "belt" || !!s.ring || belts;
+  };
+  const subjects = scene.subjects.filter(drawn);
+  return subjects.length === scene.subjects.length ? scene : { ...scene, subjects };
+}
+
+/** How far the table has got with a small body: nobody has found it, somebody has spotted it, or it has been studied. */
+export const FOUND_STEPS: readonly { value: Landmark; label: string; hint: string }[] = [
+  { value: "gm_only", label: "Not found", hint: "Players see nothing of it, anywhere" },
+  { value: "heard_of", label: "Spotted", hint: "Players see it on their maps, and that is all" },
+  { value: "known", label: "Analysed", hint: "Players see what it is: its size, its orbit and what it is made of" },
+];
+
+/**
+ * Makes an unnamed body of a belt or cloud real because somebody has found it. It starts hidden from the table; what
+ * they then know of it is said with `set_known`. One Undo step puts it back. Returns why not, or null.
+ */
+export async function findSmallBody(session: ViewSession, ws: Workspace, address: string): Promise<string | null> {
+  if (ws.branch) return "Keep or throw away the what-if first.";
+  const r = await session.send({ kind: "write", op: "keep_thing", ask: { address, reason: "scan" } });
+  if (r.status === "applied") {
+    ws.noteApplied({ address, field: PRESENCE, before: { value: null, display: "not found" }, after: { value: [address], display: "found" }, event_id: r.event_id });
+    return null;
+  }
+  return r.status === "pending" ? "Sent to the GM to approve." : r.status === "refused" ? r.reason : `The kernel refused this: ${r.message}`;
 }
 
 /** Several reservoirs of one cloud read as one: their matter added up, their largest bodies together. */

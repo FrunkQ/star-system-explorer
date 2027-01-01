@@ -115,7 +115,6 @@
      "grain_push": 1.0,
      "ion_lasts_s": 200000.0,
      "ion_spread": 0.05,
-     "handed_turn_spread": 0.1,
      "handed_tilt_deg": 10.0,
      "radicals": [
       {"id": "c2", "per_molecule": 0.0034, "of": "h2o", "made_after_s": 22000.0, "lasts_s": 66000.0, "glow": [[514.0, 4.5e-20]]}

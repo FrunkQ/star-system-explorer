@@ -403,6 +403,7 @@
   "comet.glow_each": "light each gives at the Earth's distance from the Sun",
   "comet.glow_power": "light they give",
   "comet.grain_speed": "how fast the grain leaves the body behind",
+  "comet.handed_loose": "how loosely a planet has left a comet held: 0 as tight as it can, 1 as it first fell in",
   "comet.ice_in_body": "share of the body that is ice, by mass",
   "comet.ice_mix": "its share of the ice",
   "comet.ice_share": "share of that heat the ice takes as it turns to gas",
