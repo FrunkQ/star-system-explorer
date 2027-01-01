@@ -237,3 +237,13 @@ runs there; the camera and the lander had not changed. Now no plants are laid be
 also says it is waiting as soon as its fine tiles are here: between those and the read, while the caves are surveyed, it was
 laid once more, rough and wooded. `aurora.e2e` asks for no early plants; with the read held back 70 s here, it was red on the
 old page and is green on this one. Owed: seen on the PC.
+
+## The ground's shaders were prepared too late, and for the wrong size, 1 Jan 2027
+
+On the PC in WebGL2 the prepare-ahead worker built the ground's shaders about 35 s after the page had needed them, and only
+at Light. `groundTier` (`stage/warm-page.ts`) asked for the device's speed under the backend `readCapabilities` names
+(WebGPU, whose adapter is there), where the views draw in WebGL2 and had measured under that: the speed was never found, and
+it then listened for a measuring long over, for its full 20 s. It now takes the speed this page has, or one kept from before,
+with the backend it was measured in, and waits on the measuring itself when one is under way (`speedSettled`, `device.ts`).
+`device-speed.test.ts`; the old wait ran out in the first two of its cases. In Chrome with WebGPU the two agree, so only
+browsers that fall back to WebGL2 gain. Owed: seen on the PC.
