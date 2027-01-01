@@ -233,7 +233,7 @@ const SUNLIT: f64 = 4.0;
 /// Bands of latitude the Sun's reach is asked in before any place is.
 const BANDS: usize = 180;
 /// The floor's level of ground a place's height is read at.
-const GROUND_LEVEL: u8 = 4;
+pub const GROUND_LEVEL: u8 = 4;
 
 /// What sunlight throws out of a world's ice `from_present_s` seconds after
 /// the universe's present: every place that throws then, and those that start

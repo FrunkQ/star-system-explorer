@@ -7762,6 +7762,8 @@ pub struct Eruption {
     pub kind: String,
     /// Where it stands, a unit vector in the world's own frame (+z north).
     pub dir: [f64; 3],
+    /// How high the ground stands there, m from the world's own level.
+    pub ground_m: f64,
     /// A volcano's heat, W; 0 for a cold vent.
     pub power_w: f64,
     pub height_m: f64,

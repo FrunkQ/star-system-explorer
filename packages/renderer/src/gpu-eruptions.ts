@@ -47,11 +47,11 @@ interface Column {
   shape: PlumeShape;
   outside: Mesh;
   inside: Mesh;
-  u: { dir: { value: Vector3 }; height: { value: number }; wide: { value: number }; reach: { value: number }; depth: { value: Vector3 }; light: { value: Vector3 }; eye: { value: Vector3 }; sun: { value: Vector3 }; now: { value: number }; puffs: { value: number }; way: { value: Vector3 }; length: { value: number }; trail: { value: number } };
+  u: { dir: { value: Vector3 }; height: { value: number }; wide: { value: number }; reach: { value: number }; depth: { value: Vector3 }; light: { value: Vector3 }; eye: { value: Vector3 }; sun: { value: Vector3 }; now: { value: number }; puffs: { value: number }; base: { value: number }; way: { value: Vector3 }; length: { value: number }; trail: { value: number } };
 }
 
 function column(ground: boolean, shape: PlumeShape): Column {
-  const u = { dir: uniform(new Vector3(0, 0, 1)), height: uniform(0.05), wide: uniform(1), reach: uniform(0.1), depth: uniform(new Vector3()), light: uniform(new Vector3()), eye: uniform(new Vector3()), sun: uniform(new Vector3(0, 0, 1)), now: uniform(0), puffs: uniform(0), way: uniform(new Vector3(1, 0, 0)), length: uniform(0), trail: uniform(0) };
+  const u = { dir: uniform(new Vector3(0, 0, 1)), height: uniform(0.05), wide: uniform(1), reach: uniform(0.1), depth: uniform(new Vector3()), light: uniform(new Vector3()), eye: uniform(new Vector3()), sun: uniform(new Vector3(0, 0, 1)), now: uniform(0), puffs: uniform(0), base: uniform(1), way: uniform(new Vector3(1, 0, 0)), length: uniform(0), trail: uniform(0) };
   const cone = Math.cos((PLUME_CONE_DEG * Math.PI) / 180);
   const steps = shape === "umbrella" ? STEPS : NARROW_STEPS;
   // eruptions.ts `dustWidth`.
@@ -69,7 +69,8 @@ function column(ground: boolean, shape: PlumeShape): Column {
     // The mesh is a unit ball round the vent: its own place from the vent, in the world's frame. Everything is reckoned
     // from there and not from the eye, which may be hundreds of radii away.
     const off = positionLocal.mul(u.reach).toVar();
-    const at = off.add(u.dir).toVar();
+    const foot = u.dir.mul(u.base).toVar();
+    const at = off.add(foot).toVar();
     const way = normalize(at.sub(u.eye)).toVar();
     const eyeAt = length(at.sub(u.eye)).negate().toVar();
     const closest = dot(off, way).negate().toVar();
@@ -80,7 +81,7 @@ function column(ground: boolean, shape: PlumeShape): Column {
     // Where the sight meets the ground.
     const g = dot(at, way);
     const clear = cross(at, way);
-    const ground = float(1).sub(dot(clear, clear));
+    const ground = u.base.mul(u.base).sub(dot(clear, clear));
     const hit = g.negate().sub(sqrt(max(ground, 0)));
     const to = closest.add(half).toVar();
     to.assign(ground.greaterThan(0).and(hit.greaterThan(eyeAt)).select(min(to, hit), to));
@@ -106,10 +107,10 @@ function column(ground: boolean, shape: PlumeShape): Column {
       const t = mid.add(a.mul(0.5).mul(q.sub(float(1).div(q))));
       const ds = a.mul(0.5).mul(q.add(float(1).div(q))).mul(du);
       const o = off.add(way.mul(t)).toVar();
-      const p = o.add(u.dir).toVar();
+      const p = o.add(foot).toVar();
       const far = length(p).toVar();
       // In the plume's heights, kept sharp however low the plume.
-      const h = dot(o, u.dir).mul(2).add(dot(o, o)).div(far.add(1)).div(u.height).toVar();
+      const h = dot(o, foot).mul(2).add(dot(o, o)).div(far.add(u.base)).div(u.height).toVar();
       const shown = h.greaterThan(0).select(float(1), float(0)).mul(day(p)).mul(ds).div(u.height);
       if (shape === "umbrella") {
         // eruptions.ts `plumeDust`.
@@ -148,11 +149,11 @@ function column(ground: boolean, shape: PlumeShape): Column {
       const p = vec3(0).toVar();
       const look = () => {
         const o = off.add(way.mul(t.mul(u.height))).toVar();
-        p.assign(o.add(u.dir));
+        p.assign(o.add(foot));
         const far = length(p).toVar();
         x.assign(dot(p, u.way).div(far).div(u.height));
         y.assign(dot(p, aside).div(far).div(u.height));
-        z.assign(dot(o, u.dir).mul(2).add(dot(o, o)).div(far.add(1)).div(u.height).sub(1));
+        z.assign(dot(o, foot).mul(2).add(dot(o, o)).div(far.add(u.base)).div(u.height).sub(1));
         const gone = min(max(x, 0), u.length).toVar();
         sy.assign(u.wide.div(Math.SQRT2).add(gone.mul(TRAIL.side)));
         sz.assign(gone.mul(TRAIL.grow).add(TRAIL.thick));
@@ -248,6 +249,7 @@ export function makeEruptions(ground = false): EruptionGpu {
         }
         const { u } = c;
         u.dir.value.set(...pl.dir);
+        u.base.value = 1 + (ground ? pl.ground : 0);
         u.height.value = pl.height;
         u.wide.value = pl.wide;
         const trail = pl.trail?.length ?? 0;
@@ -261,7 +263,7 @@ export function makeEruptions(ground = false): EruptionGpu {
         u.sun.value.copy(sun);
         u.now.value = (d.at_s / pl.flight_s) % ROUND;
         u.puffs.value = PLUME_PUFFS * Math.max(0, 1 - (8 * gone) / pl.flight_s);
-        v.copy(u.dir.value).sub(eye);
+        v.copy(u.dir.value).multiplyScalar(u.base.value).sub(eye);
         const away = v.length();
         // The star's light thrown on toward the eye, by the angle it turns through.
         const k = STAR_LIGHT * pl.whiteness * hgPhase(pl.onward, sun.dot(v) / (away || 1));
@@ -270,7 +272,7 @@ export function makeEruptions(ground = false): EruptionGpu {
         const m = away > reach * 1.02 ? c.outside : c.inside;
         // Lit or not, it dims what is behind it.
         m.visible = true;
-        m.position.copy(u.dir.value);
+        m.position.copy(u.dir.value).multiplyScalar(u.base.value);
         m.scale.setScalar(reach);
       }
       const mapped = !!f.heat;

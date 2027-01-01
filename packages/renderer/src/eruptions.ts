@@ -25,7 +25,7 @@ export interface EruptionFacts {
   erupted_w: number;
   lava_k: number;
   crust_k: number;
-  plumes: readonly { id: string; kind: string; dir: V3; height_m: number; ring_m: number; flight_s: number; gas_kg_s?: number; veil: V3; cone_deg: number; onward: number; whiteness: number; slow: boolean; drift_m_s?: readonly [number, number]; since_s: number; until_s: number }[];
+  plumes: readonly { id: string; kind: string; dir: V3; ground_m?: number; height_m: number; ring_m: number; flight_s: number; gas_kg_s?: number; veil: V3; cone_deg: number; onward: number; whiteness: number; slow: boolean; drift_m_s?: readonly [number, number]; since_s: number; until_s: number }[];
   floors: readonly { dir: V3; radius_m: number; glow_m2: number }[];
   resting: number;
   /** How long before and after `at_s` the same plumes stand, seconds; absent where nothing changes. */
@@ -113,6 +113,8 @@ export const plumeDepth = (veil: V3, shape: PlumeShape = "umbrella", ring = 2): 
 export interface PlumeDraw {
   shape: PlumeShape;
   dir: V3;
+  /** How far the vent's ground stands over the world's level, in its radius: only a view from the ground shows it. */
+  ground: number;
   height: number;
   ring: number;
   wide: number;
@@ -159,7 +161,7 @@ export function eruptionDraw(f: EruptionFacts, o: { radius_m: number; at_s: numb
       const ring = p.ring_m / p.height_m;
       const wide = shape === "umbrella" ? ring / 2 : shape === "jet" ? Math.tan((p.cone_deg * Math.PI) / 180) : ring;
       const t = trailOf(p);
-      return { shape, dir: p.dir, height: p.height_m / R, ring: p.ring_m / R, wide, flight_s: p.flight_s, depth: plumeDepth(p.veil, shape, ring), onward: p.onward, whiteness: p.whiteness, ...(t ? { trail: t } : {}) };
+      return { shape, dir: p.dir, ground: (p.ground_m ?? 0) / R, height: p.height_m / R, ring: p.ring_m / R, wide, flight_s: p.flight_s, depth: plumeDepth(p.veil, shape, ring), onward: p.onward, whiteness: p.whiteness, ...(t ? { trail: t } : {}) };
     }),
     spots: f.floors.map((s) => ({ dir: s.dir, radius: s.radius_m / R, glow: s.glow_m2 / (R * R) })),
     lava: glow?.full ?? [0, 0, 0],

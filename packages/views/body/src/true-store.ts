@@ -357,7 +357,7 @@ export async function readTrueWorld(ctx: StoreContext, system: string, address: 
   return p;
 }
 
-const eruptionsOf = new Map<string, string | undefined>();
+const eruptionsOf = new Map<string, { picture: string | undefined; said: EruptionFacts | null }>();
 const eruptionsReading = new Map<string, Promise<void>>();
 /**
  * VE1: a world's volcanoes at a date, into `trueEruptions`: read again only once the date leaves the time the kernel
@@ -371,10 +371,11 @@ export function readEruptions(ctx: StoreContext, system: string, address: string
   const p = (async () => {
     if (!ctx.session.readEruptions) return;
     const picture = await ctx.session.pictureKey?.(system, address);
-    const had = trueEruptions.get(key);
-    if (eruptionsOf.has(key) && eruptionsOf.get(key) === picture && (!had || eruptionsHold(had, at_s))) return;
+    // A quiet world's answer runs out too: its vents may wake.
+    const had = eruptionsOf.get(key);
+    if (had && had.picture === picture && (!had.said || eruptionsHold(had.said, at_s))) return;
     const r = await ctx.session.readEruptions(system, address, at_s);
-    eruptionsOf.set(key, picture);
+    eruptionsOf.set(key, { picture, said: r.ok ? r.read : null });
     if (r.ok && (r.read.floors.length || r.read.plumes.length)) trueEruptions.set(key, r.read);
     else trueEruptions.delete(key);
   })().finally(() => eruptionsReading.delete(key));

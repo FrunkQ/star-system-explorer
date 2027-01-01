@@ -316,10 +316,10 @@ atoms.append(atom(
 R_GAS = 8.31446261815324
 
 
-def sunlit(F, d, t, J, M, p, x, a=0.5, D=2.0, c=0.2, lo=3000.0, hi=9000.0, n=7.0):
+def sunlit(F, d, t, J, M, p, x, a=0.5, D=2.0, c=0.2, lo=3000.0, hi=9000.0, n=7.0, m=70.0):
     I = a * F
     w = I * min(d, D) / c
-    V = t + w
+    V = 1 / max(1 / (t + w), 1 / t - R_GAS * math.log(m) / (J * M))
     B = p * math.exp(J * M / R_GAS * (1 / t - 1 / V))
     C = lo * (hi / lo) ** x
     return {"s": 4.0 if B > n * p else 0.0, "V": V, "B": B, "y": 1.0, "G": math.pi * C * C * I / J, "k": 0.025, "r": 1.0e-6}
@@ -343,12 +343,13 @@ atoms.append(atom(
      par("least_catch", "l", 3000.0, [1.0, 100000.0], "How far round the smallest vent the gas is gathered, seeping sideways under the ice."),
      par("most_catch", "h", 9000.0, [1.0, 100000.0], "The same for the greatest. Several hundred kilograms a second need the sunlight of a patch this wide."),
      par("breaks_at", "n", 7.0, [1.0, 1000.0], "How many times harder than the air the gas must press to break through. About 3.5 K of warming does it on Triton."),
+     par("most_held", "m", 70.0, [1.0, 100000.0], "The most the gas is ever held at, in times the air's: past it the ice leaks as fast as the gas is made, however bright the sun."),
      par("dust_share", "b", 0.025, [0.0, 1.0], "Dark dust for each kilogram of gas: 10 kg a second in several hundred (Soderblom et al. 1990)."),
      par("grain_radius", "i", 1.0e-6, [1.0e-8, 1.0e-3], "Radius of the dust's grains.")],
     [cite(SO90, "columns 8 km high, dark clouds trailing over 100 km; up to 10 kg of dust and several hundred or more of nitrogen a second; less than 4 K of warming is plenty."), cite(BR90, "sunlight trapped under clear ice of low conductivity can drive them."), cite(SM89, "the gas under a clear layer of a metre or two.")],
     "ΔT = a F d / k, p_v = p exp(L M/R (1/T − 1/(T + ΔT))), Ṁ = π r² a F / L",
     "How sunlight under clear ice makes a geyser",
-    "I = a * F\nW = I * min(d, D) / c\nV = t + W\nY = p * exp(J * M / R * (1 / t - 1 / V))\nC = l * (h / l) ^ x\nG = pi * C * C * I / J\ns = if Y > n * p then 4 else 0\ny = 1\nk = b\nr = i",
+    "I = a * F\nw = I * min(d, D) / c\nV = 1 / max(1 / (t + w), 1 / t - R * ln(m) / (J * M))\nW = V - t\nY = p * exp(J * M / R * (1 / t - 1 / V))\nC = l * (h / l) ^ x\nG = pi * C * C * I / J\ns = if Y > n * p then 4 else 0\ny = 1\nk = b\nr = i",
     {"F": port("eruption.sunlight", "W m-2", "sunlight on the ground there, over a whole day"),
      "d": port("eruption.ice_depth", "m", "how deep the ice lies"),
      "t": port("climate.surface_temperature", "K", "how warm the ice's top is"),
@@ -363,6 +364,7 @@ atoms.append(atom(
      "l": port("eruption.catch_radius", "m", "the smallest patch"),
      "h": port("eruption.catch_radius", "m", "the greatest patch"),
      "n": port("eruption.breaks_at", "1", "pressure over the air's that breaks the ice"),
+     "m": port("eruption.breaks_at", "1", "the most the gas is held at, over the air's pressure"),
      "b": port("eruption.dust_share", "1", "dust for each kilogram of gas"),
      "i": port("eruption.grain_radius", "m", "radius of the dust's grains")},
     {"s": port(*SOURCE["s"]), "V": port(*SOURCE["V"]), "Y": port(*SOURCE["B"]), "y": port(*SOURCE["y"]), "G": port(*SOURCE["M"]), "k": port(*SOURCE["k"]),
@@ -370,7 +372,7 @@ atoms.append(atom(
     src(SO90, "the geyser's budget"),
     "Triton is among the coldest places ever seen, yet it has geysers. Weak sunlight shines through clear nitrogen ice and warms the dark ground under it by about four degrees. That is enough to burst out.",
     "Clear ice works like a greenhouse: light gets in, and the heat has to soak out through ice that conducts badly. The ice's own vapour pressure rises steeply with warmth, so a few degrees make it press many times harder than the air. All the sunlight caught round the vent goes into turning ice to gas.",
-    [dict(**dict(TRITON, **k), **sunlit_out(**dict(TRITON, **k))) for k in (dict(x=0.7), dict(x=0.2, F=0.3), dict(x=0.5, d=0.05))],
+    [dict(**dict(TRITON, **k), **sunlit_out(**dict(TRITON, **k))) for k in (dict(x=0.7), dict(x=0.2, F=0.3), dict(x=0.5, d=0.05), dict(x=0.5, F=130.0))],
     constants={"R": "sheet/R_gas"}))
 
 

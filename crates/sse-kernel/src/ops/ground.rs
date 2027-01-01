@@ -282,6 +282,10 @@ impl Kernel {
         let at_s = at_s.or(read_s).unwrap_or_else(crate::clock::present_s);
         // Five places of a unit vector are some tens of metres on Io.
         let place = |d: [f64; 3]| d.map(|x| sse_core::math::round(x * 1e5) / 1e5);
+        let ground_m = |d: [f64; 3]| {
+            let level = sse_surface::eruption::GROUND_LEVEL;
+            sse_core::math::round(sv.atlas.height_at(d, level))
+        };
         let none = sse_surface::vents::Vents::default();
         let vs = sv.atlas.vents().unwrap_or(&none);
         let (mut plumes, mut resting) = (vec![], 0);
@@ -298,6 +302,7 @@ impl Kernel {
                 id: v.id.clone(),
                 kind: v.kind.clone(),
                 dir: place(v.dir),
+                ground_m: ground_m(v.dir),
                 power_w: v.power_w,
                 height_m: v.plume_height_m,
                 ring_m: v.ring_radius_m,
@@ -357,6 +362,7 @@ impl Kernel {
                 id: v.id.clone(),
                 kind: v.kind.into(),
                 dir: place(v.dir),
+                ground_m: ground_m(v.dir),
                 power_w: 0.0,
                 height_m: v.plume.height_m,
                 ring_m: v.plume.ring_m,

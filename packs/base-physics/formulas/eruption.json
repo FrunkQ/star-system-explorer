@@ -1643,6 +1643,16 @@
      "description": "How many times harder than the air the gas must press to break through. About 3.5 K of warming does it on Triton."
     },
     {
+     "param": "most_held",
+     "letter": "m",
+     "default": 70.0,
+     "range": [
+      1.0,
+      100000.0
+     ],
+     "description": "The most the gas is ever held at, in times the air's: past it the ice leaks as fast as the gas is made, however bright the sun."
+    },
+    {
      "param": "dust_share",
      "letter": "b",
      "default": 0.025,
@@ -1671,7 +1681,7 @@
    "shown": "ΔT = a F d / k, p_v = p exp(L M/R (1/T − 1/(T + ΔT))), Ṁ = π r² a F / L",
    "equation": {
     "name": "How sunlight under clear ice makes a geyser",
-    "formula": "I = a * F\nW = I * min(d, D) / c\nV = t + W\nY = p * exp(J * M / R * (1 / t - 1 / V))\nC = l * (h / l) ^ x\nG = pi * C * C * I / J\ns = if Y > n * p then 4 else 0\ny = 1\nk = b\nr = i",
+    "formula": "I = a * F\nw = I * min(d, D) / c\nV = 1 / max(1 / (t + w), 1 / t - R * ln(m) / (J * M))\nW = V - t\nY = p * exp(J * M / R * (1 / t - 1 / V))\nC = l * (h / l) ^ x\nG = pi * C * C * I / J\ns = if Y > n * p then 4 else 0\ny = 1\nk = b\nr = i",
     "inputs": {
      "F": {
       "kind": "eruption.sunlight",
@@ -1742,6 +1752,11 @@
       "kind": "eruption.breaks_at",
       "unit": "1",
       "name": "pressure over the air's that breaks the ice"
+     },
+     "m": {
+      "kind": "eruption.breaks_at",
+      "unit": "1",
+      "name": "the most the gas is held at, over the air's pressure"
      },
      "b": {
       "kind": "eruption.dust_share",
@@ -1858,6 +1873,24 @@
       "r": 1e-06,
       "Y": 1.4838659505546536,
       "W": 0.10000000000000142,
+      "tolerance": 1e-06
+     },
+     {
+      "F": 130.0,
+      "d": 2.0,
+      "t": 38.0,
+      "J": 250000.0,
+      "M": 0.0280134,
+      "p": 1.4,
+      "x": 0.5,
+      "s": 4.0,
+      "V": 47.01032202684917,
+      "y": 1.0,
+      "G": 22053.98042820035,
+      "k": 0.025,
+      "r": 1e-06,
+      "Y": 98.00000000000011,
+      "W": 9.010322026849167,
       "tolerance": 1e-06
      }
     ]

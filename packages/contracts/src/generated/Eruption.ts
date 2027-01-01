@@ -18,6 +18,10 @@ kind: string,
  */
 dir: [number, number, number], 
 /**
+ * How high the ground stands there, m from the world's own level.
+ */
+ground_m: number, 
+/**
  * A volcano's heat, W; 0 for a cold vent.
  */
 power_w: number, height_m: number, 

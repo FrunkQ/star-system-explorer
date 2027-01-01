@@ -124664,13 +124664,31 @@
                   "tolerance": 1e-6,
                   "x": 0.5,
                   "y": 1.0
+                },
+                {
+                  "F": 130.0,
+                  "G": 22053.98042820035,
+                  "J": 250000.0,
+                  "M": 0.0280134,
+                  "V": 47.01032202684917,
+                  "W": 9.010322026849167,
+                  "Y": 98.00000000000011,
+                  "d": 2.0,
+                  "k": 0.025,
+                  "p": 1.4,
+                  "r": 1e-6,
+                  "s": 4.0,
+                  "t": 38.0,
+                  "tolerance": 1e-6,
+                  "x": 0.5,
+                  "y": 1.0
                 }
               ],
               "explain": {
                 "curious": "Triton is among the coldest places ever seen, yet it has geysers. Weak sunlight shines through clear nitrogen ice and warms the dark ground under it by about four degrees. That is enough to burst out.",
                 "science": "Clear ice works like a greenhouse: light gets in, and the heat has to soak out through ice that conducts badly. The ice's own vapour pressure rises steeply with warmth, so a few degrees make it press many times harder than the air. All the sunlight caught round the vent goes into turning ice to gas."
               },
-              "formula": "I = a * F\nW = I * min(d, D) / c\nV = t + W\nY = p * exp(J * M / R * (1 / t - 1 / V))\nC = l * (h / l) ^ x\nG = pi * C * C * I / J\ns = if Y > n * p then 4 else 0\ny = 1\nk = b\nr = i",
+              "formula": "I = a * F\nw = I * min(d, D) / c\nV = 1 / max(1 / (t + w), 1 / t - R * ln(m) / (J * M))\nW = V - t\nY = p * exp(J * M / R * (1 / t - 1 / V))\nC = l * (h / l) ^ x\nG = pi * C * C * I / J\ns = if Y > n * p then 4 else 0\ny = 1\nk = b\nr = i",
               "inputs": {
                 "D": {
                   "kind": "eruption.ice_depth",
@@ -124731,6 +124749,11 @@
                   "kind": "eruption.catch_radius",
                   "name": "the smallest patch",
                   "unit": "m"
+                },
+                "m": {
+                  "kind": "eruption.breaks_at",
+                  "name": "the most the gas is held at, over the air's pressure",
+                  "unit": "1"
                 },
                 "n": {
                   "kind": "eruption.breaks_at",
@@ -124926,6 +124949,16 @@
                 "range": [
                   1.0,
                   1000.0
+                ]
+              },
+              {
+                "default": 70.0,
+                "description": "The most the gas is ever held at, in times the air's: past it the ice leaks as fast as the gas is made, however bright the sun.",
+                "letter": "m",
+                "param": "most_held",
+                "range": [
+                  1.0,
+                  100000.0
                 ]
               },
               {

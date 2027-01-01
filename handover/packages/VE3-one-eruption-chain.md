@@ -30,7 +30,7 @@ points) is gone.
 | Enceladus: gas | 280 kg/s | about 200 (Hansen et al. 2011) |
 | Enceladus: ice aloft | about 50 tonnes | 25 to 166 (Gao et al. 2015) |
 | Enceladus: grains leave at | 121 m/s | 140 to 148 (Sharma et al. 2023) |
-| Triton, 1989: geysers at once | 1 | 2 to 4 (Soderblom et al. 1990) |
+| Triton, 1989: geysers at once | 5 in the middle of twelve made universes, 0 to 25; our own opens with none that year and a few in 2000 | 2 to 4 (Soderblom et al. 1990) |
 | Triton: height | 5.7 to 8.7 km | 8 km |
 | Triton, 2027 | none throwing | not seen since |
 | Europa | 16 jets, 6 km, 8 t/s in all | claimed now and then, up to 200 km, not proven |
@@ -49,5 +49,8 @@ Pluto is left as it comes out. Hofgartner et al. 2021 say sunlight is not proven
 - A column's wind is the whole wind, not the share of it felt at the ground (`eddy_share`).
 - From hundreds of radii away the sight line is reckoned from the plume's own ball, not from the eye: a geyser is half a hundredth
   of a radius high.
+- A quiet world is asked again when its answer runs out (`tests/ui/quiet-worlds-wake.test.ts`); before, it was asked once for good.
+- From the ground a plume stands on its vent's own ground (`ground_m`), not on the world's level.
+- Every geyser noting its own run pushed every other chain out of the kernel's list of what ran: they note once for the world.
 
 Fudges: `docs/fudges/0680-power-books-track-rk-rk9/ve3-*.md`. Pictures: project files `sse4/handover-screens/VE3-screens/`.
