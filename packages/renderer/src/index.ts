@@ -246,7 +246,7 @@ export { chooseFleet, fleetFor, fleetOfBuild, parkFleet, peopleOf, type FleetOne
 export { DIRT, dirtOf, drivenIn, type Dirt } from "./vehicle-dirt.ts";
 export { grownMine, minedFor, roomsOnDug, type MineGrown, type WorkedAt } from "./mine-growth.ts";
 export { makeRock } from "./base-rock.ts";
-export { aloftWords, belowTheRoof, makeFloating } from "./base-float.ts";
+export { aloftWords, belowTheRoof, hungUnder, makeFloating } from "./base-float.ts";
 export { smallPicture, type SmallScene } from "./small-picture.ts";
 export { hullIs, standardLivery, type PaintedPlate, type Stance } from "./livery.ts";
 export { fitsUnder, gone, hangs_m, leavingAt, letDown, LET_DOWN_S, LEAVES_S, slingRoom, slungStand, type SlingRoom } from "./lander-cargo.ts";

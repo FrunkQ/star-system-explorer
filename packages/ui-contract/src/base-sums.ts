@@ -30,6 +30,9 @@ export interface BaseSumsAsk {
   aloft_bar?: number;
   /** What its envelope is filled with (base-ships `float.fills`); nothing: the first that lifts enough. */
   fill?: string;
+  /** Hung under it that no people ask for (a design already made), and the ships it is to hold up docked, t. */
+  hangs_t?: number;
+  docks_t?: number;
   /** What its dishes are for (base-ships `radio.links`). */
   links?: string[];
 }

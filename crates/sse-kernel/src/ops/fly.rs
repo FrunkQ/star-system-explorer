@@ -681,11 +681,7 @@ impl Kernel {
             let to = if stop.refuel { "refuel at" } else { "stop at" };
             return Err(err("cannot_fly", format!("cannot {to} {name}: {why}")));
         }
-        let (mut down, mut up) = (d["leg_down"].clone(), d["leg_up"].clone());
-        if way.tank_kind {
-            down["tanks"] = serde_json::json!({"fuel.propellant": d["at_level_kg"]});
-            up["tanks"] = serde_json::json!({"fuel.propellant": d["back_with_kg"]});
-        }
+        let (down, up) = (d["leg_down"].clone(), d["leg_up"].clone());
         let [docks, leaves, back] =
             [&down["to_s"], &up["from_s"], &up["to_s"]].map(|v| v.as_i64().unwrap_or(flown.t));
         let left = d["back_with_kg"].as_f64().unwrap_or(0.0);

@@ -33,9 +33,25 @@ try {
   await maker.waitFor({ state: "hidden", timeout: 60000 });
   step("a station floats at Venus");
 
+  // A design already made floats too, once it is given an envelope: this one is weighed and hung under it.
   await drive("select", { address });
   assert.equal((await drive("add_construct", { at: address })).status, "done");
   const form = gm.locator("[data-add-construct]");
+  const pick = form.locator("[data-construct-design]");
+  await pick.first().waitFor({ timeout: 60000 });
+  step((await pick.evaluateAll((all) => all.map((e) => e.getAttribute("data-construct-design")))).join(" "));
+  await form.locator('[data-construct-design="kittiwake"]').click({ timeout: 60000 });
+  await form.locator("[data-construct-afloat]").check();
+  await form.locator("[data-construct-hangs]").waitFor({ timeout: 60000 }).catch(async () => assert.fail(await form.innerText()));
+  step(await form.locator("[data-construct-hangs]").innerText());
+  await shot(gm, "0-a-design-afloat");
+  await form.locator("[data-construct-name]").fill("Hung Kittiwake");
+  await form.locator("[data-construct-add]").click();
+  await form.waitFor({ state: "hidden", timeout: 30000 }).catch(async () => assert.fail(await form.innerText()));
+  step("a design from the list floats at Venus");
+
+  await drive("select", { address });
+  assert.equal((await drive("add_construct", { at: address })).status, "done");
   await form.locator('[data-construct-design="kittiwake"]').click({ timeout: 60000 });
   await form.locator("[data-construct-name]").fill("Kittiwake");
   await form.locator("[data-construct-add]").click();

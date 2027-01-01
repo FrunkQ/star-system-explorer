@@ -10,6 +10,7 @@
   import { CANS_MOST, craterNear, digsOf, digReach, makeBase, makeFloating, makeOrbital, makeRock, linksOf, shipsFuelled, groundReach, restyled, stationPackData, waresOf, type BasePlan, type BuildRecipe, type Bowl, type MadeBase, type MadeOrbital } from "../../../renderer/src/index.ts";
   import { baseOrders, packDesigns, placeWords, putConstructs, readBaseSpot, readPartsFile, say, sayNumber, shapeOf, spotBeside, systemOfPlace, type AloftAir, type AloftSpot, type BaseDesignRules, type BaseOrderRow, type BaseSite, type BaseSpot, type ConstructPlace, type DressingCandidate, type GroundSpot, type PartsFile, type PowerKind, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
   import Afloat from "./Afloat.svelte";
+  import { DOCKED_T } from "./afloat-docks.ts";
   import BasePicture from "./BasePicture.svelte";
   import FloorPlan from "./FloorPlan.svelte";
   import WhoKnows from "./WhoKnows.svelte";
@@ -66,6 +67,8 @@
   let rock = $state(false);
   /** Afloat in the world's air (BM4): how deep, 0 where it suits its people; how far from the equator; what fills its envelope. */
   let afloat = $state(false);
+  /** What ships docked to it may weigh, t: its envelope is made big enough. */
+  let docks_t = $state(DOCKED_T);
   let bar = $state(0);
   let lat = $state(untrack(() => Math.round(world?.ground?.lat_deg ?? 0)));
   let fill = $state("");
@@ -135,18 +138,18 @@
   let gen = 0;
   const kept = $derived(new Map([...packDesigns(session.stack().base).map((d) => d.design), ...(parts?.designs ?? [])].flatMap((d) => ((d.made as { build?: BuildRecipe }).build ? [[d.id, (d.made as unknown as { build: BuildRecipe }).build] as const] : []))));
   const palette = $derived(parts?.palette ?? null);
-  type Asked = { people: number; purpose: string; seed: number; style?: string; row?: BaseOrderRow; power: PowerKind[]; dome?: boolean; launch?: boolean; mine?: boolean; rock?: boolean; aloft?: { bar: number; lat: number; fill: string } };
+  type Asked = { people: number; purpose: string; seed: number; style?: string; row?: BaseOrderRow; power: PowerKind[]; dome?: boolean; launch?: boolean; mine?: boolean; rock?: boolean; aloft?: { bar: number; lat: number; fill: string; docks_t: number } };
   const asks = (o: Asked) => ({ name: "", people: o.people, purpose: o.purpose, seed: o.seed, ...(o.style ? { style: o.style } : {}), ...(o.dome ? { dome: true } : {}), ...(o.launch ? { launch: true } : {}), ...(o.mine !== undefined ? { mine: o.mine } : {}), ...(o.row?.words ? { words: o.row.words } : {}), ...(o.row?.pads !== undefined ? { pads: o.row.pads } : {}) });
   /** A station or colony laid out for this world's sky, or why it could not be. */
   async function inOrbit(o: Asked): Promise<(MadeOrbital & { aloft?: AloftSpot; air?: AloftAir }) | string> {
     const n = Math.max(1, o.people);
     const job = rules!.purposes.find((p) => p.id === o.purpose);
     if (o.aloft && world) {
-      const r = await session.baseSums({ population: n, world: world.world, aloft_bar: o.aloft.bar, latitude_deg: o.aloft.lat, ...(o.aloft.fill ? { fill: o.aloft.fill } : {}), power: o.power, wares: waresOf(rules!, job, false), ships_fuelled: shipsFuelled(job, o.row?.pads ?? job?.pads ?? 1), links: linksOf(rules!, job) });
+      const r = await session.baseSums({ population: n, world: world.world, aloft_bar: o.aloft.bar, latitude_deg: o.aloft.lat, docks_t: o.aloft.docks_t, ...(o.aloft.fill ? { fill: o.aloft.fill } : {}), power: o.power, wares: waresOf(rules!, job, false), ships_fuelled: shipsFuelled(job, o.row?.pads ?? job?.pads ?? 1), links: linksOf(rules!, job) });
       if (!r.ok) return sentence(`${r.message}.`);
       const a = r.sums.aloft!;
       const over = world.ground?.lon_deg ?? ((world.angle_deg + 540) % 360) - 180;
-      return { ...makeFloating(asks(o), rules!, palette!, r.sums), aloft: { p_bar: a.p_bar, z_m: a.z_m, lat_deg: o.aloft.lat, lon_deg: over, drift_deg_day: a.drift_deg_day, ...(r.sums.lift?.implausible ? { implausible: r.sums.lift.implausible } : {}) }, air: a };
+      return { ...makeFloating(asks(o), rules!, palette!, r.sums), aloft: { p_bar: a.p_bar, z_m: a.z_m, lat_deg: o.aloft.lat, lon_deg: over, drift_deg_day: a.drift_deg_day, envelope: { docks_kg: o.aloft.docks_t * 1000 }, ...(r.sums.lift?.implausible ? { implausible: r.sums.lift.implausible } : {}) }, air: a };
     }
     // No air there, a day of an hour and a half round the world, and the world's own sunlight.
     const fuel = await session.baseSums({ population: n, pressure_pa: 0, latitude_deg: 0, solar_day_s: 5400, power: o.power, ...(world ? { world: world.world } : {}), wares: waresOf(rules!, job, !!o.rock), ships_fuelled: shipsFuelled(job, o.row?.pads ?? job?.pads ?? 1), links: linksOf(rules!, job) });
@@ -183,7 +186,7 @@
   /** How much wider than what it covers a dome may be, for a crater to fit it (fudge register, BM2-dome). */
   const DOME_WIDER = 3;
   $effect(() => {
-    const o: Asked = { people: Math.max(0, Math.min(200_000, Math.round(Number(people) || 0))), purpose, seed, ...(styleId ? { style: styleId } : {}), ...(order ? { row: order.row } : {}), power: fuelled(power), dome, launch, ...(mine !== null && !isOrbit ? { mine } : {}), rock: rock && isOrbit, ...(floats ? { aloft: { bar, lat: Math.max(-89, Math.min(89, Number(lat) || 0)), fill } } : {}) };
+    const o: Asked = { people: Math.max(0, Math.min(200_000, Math.round(Number(people) || 0))), purpose, seed, ...(styleId ? { style: styleId } : {}), ...(order ? { row: order.row } : {}), power: fuelled(power), dome, launch, ...(mine !== null && !isOrbit ? { mine } : {}), rock: rock && isOrbit, ...(floats ? { aloft: { bar, lat: Math.max(-89, Math.min(89, Number(lat) || 0)), fill, docks_t: Math.max(0, Number(docks_t) || 0) } } : {}) };
     const [orb, sp, sm] = [isOrbit, spot, site];
     void shapes;
     if (!rules || !palette || (!orb && (!sp || !sm))) return;
@@ -220,7 +223,7 @@
         gone.push(here.spot);
         r = typeof got === "string" ? got : await putBase(session, workspace, { label: title, pieces: got.pieces, ...(got.digs ? { digs: got.digs } : {}), world, middle: got.crater?.at ?? here.spot, just_there: !!got.crater, ...(here.shore ? { shore: true } : {}), palette: palette!, adopt: c.id, players_know: known, ...(withVehicles ? {} : { no_vehicles: true }) });
       } else {
-        const got = await inOrbit(downOnIt(c) ? { ...o, aloft: { bar: 0, lat: 0, fill: "" } } : o);
+        const got = await inOrbit(downOnIt(c) ? { ...o, aloft: { bar: 0, lat: 0, fill: "", docks_t: DOCKED_T } } : o);
         // Each on its own part of the round, so two ports never share a spot.
         r = typeof got === "string" ? got : await putOrbital(got, title, { ...world, ground: undefined, angle_deg: (world.angle_deg + (360 * i) / list.length) % 360, ...(typeof got !== "string" && got.aloft ? { aloft: { ...got.aloft, lon_deg: ((got.aloft.lon_deg + (360 * i) / list.length + 540) % 360) - 180 } } : {}) }, c.id);
       }
@@ -354,7 +357,7 @@
       <button type="button" onclick={() => ((byHand = false), seed++)} data-base-roll>Another one</button>
     </div>
     {#if floats}
-      <Afloat {air} bind:bar bind:lat />
+      <Afloat {air} bind:bar bind:lat bind:docks_t />
       <div class="row">
         <label>Held up by
           <select bind:value={fill} data-base-fill>

@@ -202,6 +202,17 @@ impl Kernel {
         })
     }
 
+    /// The kept levels a flight leaves on arrival, of those the stack keeps: what is in its tanks, and how hard the air
+    /// presses on its hull for what its makers say it stands, which a pack's own rule can start on.
+    fn leaves(&self, fuel_kg: f64, strain: Option<f64>) -> J {
+        let all = [("fuel.propellant", Some(fuel_kg)), ("hull.strain", strain)];
+        all.into_iter()
+            .filter(|(k, _)| self.observe.record.get(k).is_some())
+            .filter_map(|(k, v)| Some((k.to_string(), json!(v?))))
+            .collect::<serde_json::Map<_, _>>()
+            .into()
+    }
+
     /// Whether a craft can dive to a level in a world's air and climb back.
     // plumbing: gathers the air, the craft and its joints for the dive's own sums.
     pub(crate) fn plan_dive(
@@ -518,6 +529,7 @@ impl Kernel {
                     "mark": "planned",
                     "state": hop(way, begin, end, then),
                 });
+                told["leg_down"]["tanks"] = self.leaves(d.at_level_kg, d.pressed.strain);
                 if let Some(r) = &filled {
                     told["leg_down"]["refuel"] = serde_json::to_value(r).expect("plain");
                 }
@@ -547,6 +559,9 @@ impl Kernel {
                     "mark": "planned",
                     "state": hop(way, begin, end, State::Orbit { around: world.clone(), elements: orbit }),
                 });
+                // Nothing presses on it once it is out of the air.
+                let eased = d.pressed.strain.map(|_| 0.0);
+                told["leg_up"]["tanks"] = self.leaves(d.back_with_kg, eased);
             }
         }
         Ok(Response::DivePlanned { dive: told })

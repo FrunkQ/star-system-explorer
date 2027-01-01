@@ -127,6 +127,8 @@ export interface AloftSpot {
   lat_deg: number;
   lon_deg: number;
   drift_deg_day: number;
+  /** What holds it up, and what ships docked to it may weigh before it sinks. */
+  envelope?: { docks_kg: number; fill?: string; radius_m?: number };
   /** Why it could not really float there: it is put there all the same, and says so. */
   implausible?: string;
 }

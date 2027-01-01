@@ -68,7 +68,7 @@ export interface DivePlan {
   gain_kg: number;
   full_kg: number;
   level: AloftAir;
-  /** Ready for `commit_flight` once it says what is left in the tanks. */
+  /** Ready for `commit_flight`. */
   leg_down?: DiveLeg;
   leg_up?: DiveLeg;
 }
@@ -108,8 +108,4 @@ export function pumpWords(p: Pick<DivePlan, "refuel" | "took_kg">): string {
 }
 
 /** The way down, or back up, as `commit_flight` takes it, with what it leaves in the tanks. Null when it cannot be flown. */
-export function diveLeg(p: DivePlan, way: "down" | "up"): Json | null {
-  const leg = way === "down" ? p.leg_down : p.leg_up;
-  if (!leg) return null;
-  return { ...leg, tanks: { [FUEL_FIELDS.propellant]: way === "down" ? p.at_level_kg : p.back_with_kg } } as unknown as Json;
-}
+export const diveLeg = (p: DivePlan, way: "down" | "up"): Json | null => ((way === "down" ? p.leg_down : p.leg_up) as unknown as Json | undefined) ?? null;

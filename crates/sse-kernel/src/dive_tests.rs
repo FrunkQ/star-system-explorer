@@ -309,8 +309,7 @@ fn a_station_gives_what_its_stores_hold() {
     assert!((d["refuel"]["most_kg"].as_f64().unwrap() - 2000.0).abs() < 1.0);
     let took = d["took_kg"].as_f64().unwrap();
     assert!(took > 1500.0 && took <= 2000.1, "{took}");
-    let mut down = d["leg_down"].clone();
-    down["tanks"] = json!({"fuel.propellant": d["at_level_kg"]});
+    let down = d["leg_down"].clone();
     let docks = down["to_s"].as_i64().unwrap();
     let r = send(
         &mut k,
@@ -341,7 +340,11 @@ fn a_station_gives_what_its_stores_hold() {
 
 /// A drop ship in orbit round Venus and a station afloat in its clouds, with every pack a refuelling round reads.
 fn depot() -> (Kernel, String, String) {
-    let packs: Vec<J> = [
+    depot_with(None)
+}
+
+fn depot_with(more: Option<J>) -> (Kernel, String, String) {
+    let mut packs: Vec<J> = [
         "base-nav",
         "base-resources",
         "base-manifest",
@@ -353,6 +356,7 @@ fn depot() -> (Kernel, String, String) {
         serde_json::from_str(&std::fs::read_to_string(at).unwrap()).unwrap()
     })
     .collect();
+    packs.extend(more);
     let mut k = crate::sol_tests::open_sol_with(&packs, &[]);
     let (sys, venus) = (crate::sol_tests::SOL, at("venus"));
     let mut made = |name: &str, id: &str, state: J| {
@@ -383,6 +387,64 @@ fn depot() -> (Kernel, String, String) {
         "epoch_s": 0, "p_bar": 0.55, "z_m": 53000.0, "drift_deg_day": 100.0}),
     );
     (k, ship, station)
+}
+
+/// Deep on Venus the hull is past its makers' rating: that is on the record for a rule to start on, and nothing else
+/// comes of it: the ship is still whole (Alex, 1 Jan 2027: "We don't destroy it").
+#[test]
+fn overpressure_is_a_value_a_rule_can_start_on() {
+    let rule = json!({
+        "format": "sse.pack/2", "id": "test.crush", "version": "0.1.0", "kind": ["game-system"],
+        "kernel_range": "^0.1", "licence": "Apache-2.0",
+        "provides": {"other": {"record": {"kept": [{"id": "test.crushed", "shape": "number", "range": [0.0, 1.0], "tier": "scanned", "writers": ["gm", "effect.test.crush.warns"], "describes": "pressed past its makers' rating"}]}, "triggers": {"rules": [{
+            "id": "test.crush.warns",
+            "when": {"on_condition": {"condition": {"if": "range", "field": "hull.strain", "above": 1.0}}},
+            "scope": {"under": crate::sol_tests::SOL},
+            "effects": [{"effect": "set_kept", "kind": "test.crushed", "value": 1.0, "reason": "pressed too hard"}],
+            "explain": "a ship pressed harder than its makers say it stands"
+        }]}}}
+    });
+    let (mut k, ship, _) = depot_with(Some(rule));
+    let t = crate::clock::present_s() + 86_400;
+    let r = send(
+        &mut k,
+        json!({"op": "plan_dive", "world": at("venus"), "bar": 40.0, "craft": {"design": "kittiwake"}, "ship": ship, "start_s": t}),
+    );
+    assert!(
+        r["dive"]["pressed"]["strain"].as_f64().unwrap() > 1.0,
+        "{r:.900}"
+    );
+    let down = r["dive"]["leg_down"].clone();
+    assert!(
+        down["tanks"]["hull.strain"].as_f64().unwrap() > 1.0,
+        "{r:.900}"
+    );
+    let there = down["to_s"].as_i64().unwrap();
+    let r = send(
+        &mut k,
+        json!({"op": "commit_flight", "construct": ship, "legs": [down], "at_s": t, "system": crate::sol_tests::SOL}),
+    );
+    assert_eq!(r["type"], "flight_committed", "{r}");
+    // In orbit before it goes nothing presses on it, and the rule keeps quiet.
+    let r = send(&mut k, json!({"op": "rules_step", "at_s": t + 1}));
+    assert_eq!(r["report"]["passes"], json!([]), "{r}");
+    let r = send(&mut k, json!({"op": "rules_step", "at_s": there + 10}));
+    let fired = r["report"]["passes"].to_string();
+    assert!(
+        fired.contains("test.crush.warns") && fired.contains(&ship),
+        "{r}"
+    );
+    let r = send(
+        &mut k,
+        json!({"op": "ships_at", "at_s": there + 10, "system": crate::sol_tests::SOL}),
+    );
+    let now = r["ships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["construct"] == json!(ship))
+        .unwrap();
+    assert!(now["broken"].is_null() && now["kind"] == "aloft", "{now}");
 }
 
 /// A standing stop at a station afloat is the trip to its world, the dive, the filling up and the climb (DV1).

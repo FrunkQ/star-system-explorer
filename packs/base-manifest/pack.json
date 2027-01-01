@@ -92,6 +92,20 @@
             "describes": "reaction mass in this ship's tanks now, tonnes; full (its own wet less dry mass) when never set"
           },
           {
+            "id": "hull.strain",
+            "shape": "number",
+            "range": [
+             0.0,
+             1000000.0
+            ],
+            "tier": "scanned",
+            "writers": [
+             "gm",
+             "program.*"
+            ],
+            "describes": "how hard the air outside presses on this ship's hull, over what its makers say it stands: 1 at their rating, more when it is past it, 0 in space. It creaks past 1; nothing breaks of itself, and a rule of the game master's own can start on it"
+          },
+          {
             "id": "fuel.jump",
             "shape": "number",
             "range": [0.0, 1e15],
