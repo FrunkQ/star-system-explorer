@@ -18,6 +18,8 @@ type V3 = [number, number, number];
 export interface Cover {
   material?: string;
   colour?: string;
+  /** It is a window's glass. */
+  pane?: boolean;
 }
 
 /** One cut across a hull. */
@@ -277,8 +279,8 @@ class Soup {
 class Soups {
   readonly by = new Map<string, { cover: Cover; soup: Soup }>();
   of(c: Cover): Soup {
-    const cover: Cover = { ...(c.material ? { material: c.material } : {}), ...(c.colour ? { colour: c.colour } : {}) };
-    const k = `${cover.material ?? ""}|${cover.colour ?? ""}`;
+    const cover: Cover = { ...(c.material ? { material: c.material } : {}), ...(c.colour ? { colour: c.colour } : {}), ...(c.pane ? { pane: true } : {}) };
+    const k = `${cover.material ?? ""}|${cover.colour ?? ""}${c.pane ? "|pane" : ""}`;
     let had = this.by.get(k);
     if (!had) this.by.set(k, (had = { cover, soup: new Soup() }));
     return had.soup;
@@ -633,7 +635,7 @@ function onSkin(skin: Skin, d: FormDetail, seg: number, b: FormBody, out: Soups,
         return [(p * out_ * d.wide_m) / 2, (q * out_ * d.high_m) / 2];
       });
       const frame = d.frame_m ?? 0;
-      const pane = out.of({ material: d.material ?? "glass-dark", ...(d.colour ? { colour: d.colour } : {}) });
+      const pane = out.of({ material: d.material ?? "glass-dark", ...(d.colour ? { colour: d.colour } : {}), ...(d.material ? {} : { pane: true }) });
       // Flat glass over a round skin: far enough off for the skin's bulge not to come through between its middle and its edge.
       const up = lift + Math.max(d.wide_m, d.high_m) ** 2 / (32 * Math.max(f.r, d.high_m / 2));
       const [m, mn] = lay(0, 0, up);

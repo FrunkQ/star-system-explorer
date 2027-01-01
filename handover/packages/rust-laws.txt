@@ -640,7 +640,7 @@ crates/sse-sky/src/glow.rs plumbing 1
 crates/sse-surface/src/air_mass.rs plumbing 1 grew 2026-12-30: solves the balance of land and sea air over the grid, a row at a time; how far air is carried is sse.surface.air_mass_reach (SE1)
 crates/sse-surface/src/atlas.rs plumbing 29 grew 2026-12-30: a tile's heights and covers alone, for a reader of nothing else; the cube-face grid, which features touch a tile, slopes between samples, rounding for storing, and the scattered drawn form of worn pits with its scaling (how tall they stand is sse.crater.pit_height), where a lake or a kind of rock ends between two plate cells (L7i), how a coast wanders between them, its sizes and the bound on coarser ground (L7k, a fudge row), and whether finished ground stands below the sea (L7n); the laws are blocks
 crates/sse-surface/src/caves.rs plumbing 3 grew 2026-12-27: walks the cells round a site and reads a key back to a place; the laws are blocks
-crates/sse-surface/src/climate.rs plumbing 2 grew 2026-12-27: counts land and coast cells by latitude
+crates/sse-surface/src/climate.rs plumbing 3 grew 2026-12-31: counts land and coast cells by latitude, and adds up lakes' areas by latitude (TS2)
 crates/sse-surface/src/climate_map.rs plumbing 4
 crates/sse-surface/src/core.rs plumbing 1
 crates/sse-surface/src/cover.rs plumbing 3
@@ -655,7 +655,7 @@ crates/sse-surface/src/measured.rs plumbing 3 grew 2026-12-27: statistics and ed
 crates/sse-surface/src/named.rs plumbing 2 grew 2026-12-27: the middle of a group of cells, and features named by counting them
 crates/sse-surface/src/ocean_cover.rs plumbing 2 grew 2026-12-30: draws each gyre, and each ring current right round a world, as lines on the map; the warmth, speed and steering are blocks (OC1, OC3)
 crates/sse-surface/src/plates.rs plumbing 5 grew 2026-12-27: the grid of cells, a random first pattern, plates turned about their poles and their edges found; the laws are blocks
-crates/sse-surface/src/pools.rs plumbing 2 grew 2026-12-31: a place on a circle round a pool's middle, and how closely a drawn level follows a bank; the bank's shape is code block sse.landform.shore_profile (TS1)
+crates/sse-surface/src/pools.rs plumbing 3 grew 2026-12-31: whether a place lies in a pool (TS2), a place on a circle round a pool's middle, and how closely a drawn level follows a bank; the bank's shape is code block sse.landform.shore_profile (TS1)
 crates/sse-surface/src/rain.rs plumbing 7 grew 2026-12-28: the rain grid (RN1): reads the climate and its blocks onto it, smooths its ground, moves the wind belts with the season, steps the solver, solves a ring, and moves shares between two grids; every law in it is a block; the rain block read off a table for the solver
 crates/sse-surface/src/rays.rs plumbing 1 grew 2026-12-27: lays a crater's rays out at random bearings; how far and how thick are blocks
 crates/sse-surface/src/regimes.rs plumbing 5 grew 2026-12-27: edges as cosines, where a place lies from a line or a band, places counted; the shapes are code blocks

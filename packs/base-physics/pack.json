@@ -2584,6 +2584,182 @@
       },
       {
         "format": "sse.flow/1",
+        "hook": "world.landform_seas",
+        "id": "sse.base.landform-seas",
+        "inputs": [
+          {
+            "kind": "surface.hollow_share",
+            "name": "hollow_share"
+          },
+          {
+            "kind": "planet.surface_temperature",
+            "name": "temperature"
+          },
+          {
+            "kind": "atmosphere.surface_pressure",
+            "name": "air_pressure"
+          },
+          {
+            "kind": "material.lowest_liquid_temperature",
+            "name": "lowest_liquid"
+          },
+          {
+            "kind": "material.critical_temperature",
+            "name": "critical_temperature"
+          },
+          {
+            "kind": "material.vapour_pressure",
+            "name": "vapour_pressure"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.surface.lies_liquid",
+            "id": "lies"
+          },
+          {
+            "atom": "sse.surface.hollows_filled",
+            "id": "filled"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "lies.lies",
+            "kind": "surface.lies_liquid"
+          },
+          {
+            "from": "filled.sea_share",
+            "kind": "planet.ocean_fraction"
+          }
+        ],
+        "starts": [
+          {
+            "at": "climate.asked",
+            "when": {
+              "above": 0,
+              "field": "surface.hollow_share",
+              "if": "range"
+            }
+          }
+        ],
+        "tests": [
+          {
+            "expect": {
+              "planet.ocean_fraction": {
+                "tol": 1e-12,
+                "unit": "one",
+                "value": 0.0106
+              },
+              "surface.lies_liquid": {
+                "tol": 0,
+                "unit": "one",
+                "value": 1.0
+              }
+            },
+            "inputs": {
+              "air_pressure": {
+                "unit": "pa",
+                "value": 146700.0
+              },
+              "critical_temperature": {
+                "unit": "k",
+                "value": 190.6
+              },
+              "hollow_share": {
+                "unit": "one",
+                "value": 0.0106
+              },
+              "lowest_liquid": {
+                "unit": "k",
+                "value": 90.7
+              },
+              "temperature": {
+                "unit": "k",
+                "value": 93.7
+              },
+              "vapour_pressure": {
+                "unit": "pa",
+                "value": 16000.0
+              }
+            },
+            "name": "Titan's methane lies liquid at 93.7 K, and its hollows are seas"
+          },
+          {
+            "expect": {
+              "planet.ocean_fraction": {
+                "tol": 1e-12,
+                "unit": "one",
+                "value": 0.0
+              },
+              "surface.lies_liquid": {
+                "tol": 0,
+                "unit": "one",
+                "value": 0.0
+              }
+            },
+            "inputs": {
+              "air_pressure": {
+                "unit": "pa",
+                "value": 146700.0
+              },
+              "critical_temperature": {
+                "unit": "k",
+                "value": 190.6
+              },
+              "hollow_share": {
+                "unit": "one",
+                "value": 0.0106
+              },
+              "lowest_liquid": {
+                "unit": "k",
+                "value": 90.7
+              },
+              "temperature": {
+                "unit": "k",
+                "value": 130.0
+              },
+              "vapour_pressure": {
+                "unit": "pa",
+                "value": 367000.0
+              }
+            },
+            "name": "The same hollows on a warmer Titan are dry: methane boils under its air"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.temperature",
+            "to": "lies.temperature"
+          },
+          {
+            "from": "in.lowest_liquid",
+            "to": "lies.lowest_liquid"
+          },
+          {
+            "from": "in.critical_temperature",
+            "to": "lies.critical_temperature"
+          },
+          {
+            "from": "in.vapour_pressure",
+            "to": "lies.vapour_pressure"
+          },
+          {
+            "from": "in.air_pressure",
+            "to": "lies.air_pressure"
+          },
+          {
+            "from": "in.hollow_share",
+            "to": "filled.hollow_share"
+          },
+          {
+            "from": "lies.lies",
+            "to": "filled.lies"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
         "hook": "star.mirror_engine",
         "id": "sse.base.mirror-engine",
         "inputs": [
@@ -38134,6 +38310,198 @@
               "North, G. R. 1975, Theory of energy-balance climate models, Journal of the Atmospheric Sciences 32, 2033. doi:10.1175/1520-0469(1975)032<2033:TOEBCM>2.0.CO;2"
             ],
             "shown": "s = B τ / C",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 1.0,
+                  "T": 93.7,
+                  "T_crit": 190.0,
+                  "T_low": 90.0,
+                  "p": 146700.0,
+                  "p_v": 16000.0
+                },
+                {
+                  "L": 0.0,
+                  "T": 80.0,
+                  "T_crit": 190.0,
+                  "T_low": 90.0,
+                  "p": 146700.0,
+                  "p_v": 2000.0
+                },
+                {
+                  "L": 0.0,
+                  "T": 130.0,
+                  "T_crit": 190.0,
+                  "T_low": 90.0,
+                  "p": 146700.0,
+                  "p_v": 367000.0
+                },
+                {
+                  "L": 0.0,
+                  "T": 288.0,
+                  "T_crit": 126.2,
+                  "T_low": 63.2,
+                  "p": 101300.0,
+                  "p_v": 1000.0
+                }
+              ],
+              "explain": {
+                "curious": "A lake needs ground that is not so cold that it freezes, not so warm that it boils away, and enough air on top to hold it down. On Titan that is methane; on Earth it is water.",
+                "science": "A pure liquid is stable above its triple point and below its critical point while its saturation vapour pressure is no more than the pressure on it. A mixture's lower vapour pressure is left out: Titan's methane holds dissolved nitrogen and ethane."
+              },
+              "formula": "L = if T >= T_low and T < T_crit and p_v <= p then 1 else 0",
+              "inputs": {
+                "T": {
+                  "kind": "planet.surface_temperature",
+                  "name": "temperature of the ground",
+                  "unit": "K"
+                },
+                "T_crit": {
+                  "kind": "material.critical_temperature",
+                  "name": "warmest it is ever a liquid",
+                  "unit": "K"
+                },
+                "T_low": {
+                  "kind": "material.lowest_liquid_temperature",
+                  "name": "coldest this substance is ever a liquid (its triple point; 0 for helium)",
+                  "unit": "K"
+                },
+                "p": {
+                  "kind": "atmosphere.surface_pressure",
+                  "name": "pressure of the air on the ground",
+                  "unit": "Pa"
+                },
+                "p_v": {
+                  "kind": "material.vapour_pressure",
+                  "name": "pressure of its own vapour at that temperature",
+                  "unit": "Pa"
+                }
+              },
+              "name": "Whether a gas of the air can lie on the ground as a liquid",
+              "outputs": {
+                "L": {
+                  "kind": "surface.lies_liquid",
+                  "name": "1 where it lies as a liquid, 0 where it can't",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Atkins, P. and de Paula, J. 2014, Atkins' Physical Chemistry, 10th edn",
+                "url": "https://global.oup.com/academic/product/atkins-physical-chemistry-9780199697403",
+                "where": "chapter 4: phase diagrams of pure substances"
+              }
+            },
+            "id": "sse.surface.lies_liquid",
+            "inputs": [
+              {
+                "letter": "T",
+                "port": "temperature"
+              },
+              {
+                "letter": "T_low",
+                "port": "lowest_liquid"
+              },
+              {
+                "letter": "T_crit",
+                "port": "critical_temperature"
+              },
+              {
+                "letter": "p_v",
+                "port": "vapour_pressure"
+              },
+              {
+                "letter": "p",
+                "port": "air_pressure"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "L",
+                "port": "lies"
+              }
+            ],
+            "references": [
+              "Atkins, P. and de Paula, J. 2014, Atkins' Physical Chemistry, 10th edn, Oxford University Press, chapter 4: phase boundaries, the triple point, boiling at an outside pressure and the critical point. https://global.oup.com/academic/product/atkins-physical-chemistry-9780199697403"
+            ],
+            "shown": "L = 1 where T_low ≤ T < T_crit and p_v ≤ p, else 0",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 1.0,
+                  "f": 0.0106,
+                  "h": 0.0106
+                },
+                {
+                  "L": 0.0,
+                  "f": 0.0,
+                  "h": 0.0106
+                },
+                {
+                  "L": 1.0,
+                  "f": 1.0,
+                  "h": 1.2
+                }
+              ],
+              "explain": {
+                "curious": "A world with no ocean can still have lakes, each in its own hollow. The weather only needs to know how much open liquid there is to dry from.",
+                "science": "The hollows are the ground's landforms, each filled to its rim; the climate counts them as sea when a gas of the air is a liquid there. Lakes that stand part empty are left out: change h or this block for a drier world."
+              },
+              "formula": "f = clamp(h * L, 0, 1)",
+              "inputs": {
+                "L": {
+                  "kind": "surface.lies_liquid",
+                  "name": "1 where a gas of the air lies liquid there, 0 where none does",
+                  "unit": "1"
+                },
+                "h": {
+                  "kind": "surface.hollow_share",
+                  "name": "share of the ground lying in lake hollows",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of a world its lakes cover",
+              "outputs": {
+                "f": {
+                  "kind": "planet.ocean_fraction",
+                  "name": "share of the world under open liquid",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1146/annurev-earth-060115-012247",
+                "text": "Hayes, A. G. 2016, Annual Review of Earth and Planetary Sciences 44, 57",
+                "where": "the area of Titan's lakes and seas"
+              }
+            },
+            "id": "sse.surface.hollows_filled",
+            "inputs": [
+              {
+                "letter": "h",
+                "port": "hollow_share"
+              },
+              {
+                "letter": "L",
+                "port": "lies"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "f",
+                "port": "sea_share"
+              }
+            ],
+            "references": [
+              "Hayes, A. G. 2016, The Lakes and Seas of Titan, Annual Review of Earth and Planetary Sciences 44, 57: the lakes and seas cover about 1 percent of Titan. doi:10.1146/annurev-earth-060115-012247"
+            ],
+            "shown": "f = h L",
             "version": "1.0.0"
           }
         ],
@@ -134501,6 +134869,20 @@
         "range": null
       },
       {
+        "description": "coldest a substance is ever a liquid",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "material.lowest_liquid_temperature",
+        "range": null
+      },
+      {
         "description": "temperature at which a pure substance's solid melts",
         "dim": [
           0,
@@ -144689,6 +145071,20 @@
         "range": null
       },
       {
+        "description": "share of the ground lying in lake hollows, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.hollow_share",
+        "range": null
+      },
+      {
         "description": "depth of open ice an airless world loses over its age",
         "dim": [
           1,
@@ -144896,6 +145292,20 @@
           0
         ],
         "id": "surface.layer_supply_total",
+        "range": null
+      },
+      {
+        "description": "whether a gas of the air lies on the ground as a liquid: 1 yes, 0 no",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.lies_liquid",
         "range": null
       },
       {

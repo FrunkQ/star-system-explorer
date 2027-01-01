@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "sse.traveller",
- "version": "0.1.1",
+ "version": "0.1.2",
  "kind": [
   "game-system"
  ],
@@ -9904,6 +9904,10 @@
       "planet.*": "scanned",
       "star.luminosity": "scanned",
       "story.hazards": "scanned",
+      "body.rotation_period": "surveyed",
+      "body.obliquity": "surveyed",
+      "star.effective_temperature": "surveyed",
+      "star.spectral_class": "surveyed",
       "interior.*": "surveyed",
       "story.resources": "surveyed",
       "settlements.*": "surveyed",
@@ -9945,7 +9949,7 @@
      {
       "id": "surveyed",
       "label": "Surveyed",
-      "description": "Adds interiors, resources, people and bases",
+      "description": "Adds day, tilt, star type, interiors, resources, people and bases",
       "show_tiers": [
        "obvious",
        "scanned",

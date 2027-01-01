@@ -193,6 +193,7 @@
     border: 0;
     padding: 0;
     cursor: pointer;
+    text-align: start;
     text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent);
     text-underline-offset: 3px;
   }
@@ -227,6 +228,9 @@
   td.pencil,
   h1.pencil {
     color: var(--sse-ink-muted);
+  }
+  h1.pencil {
+    color: var(--sse-head-ink, var(--sse-ink-muted));
   }
   .pencil dd,
   td.pencil,
@@ -275,21 +279,28 @@
     max-width: 980px;
     font-family: var(--sse-font-body);
   }
+  /* A look may set its title on a banner (head-ground, with head-ink for the words on it); without one, nothing shows. */
+  .head {
+    background: var(--sse-head-ground, none);
+    padding: var(--sse-head-pad, 0);
+    margin-bottom: var(--sse-head-gap, 0);
+    border-radius: var(--sse-radius);
+  }
   .sub {
     margin: 0;
     font-size: 13px;
     letter-spacing: 0.12em;
     text-transform: uppercase;
-    color: var(--sse-label-ink, var(--sse-ink-muted));
+    color: var(--sse-head-ink, var(--sse-label-ink, var(--sse-ink-muted)));
   }
   h1 {
     color: var(--sse-title-ink, var(--sse-ink));
     outline: none;
     margin: 4px 0 18px;
     font-family: var(--sse-font-display);
-    font-style: italic;
-    font-weight: 500;
-    font-size: 44px;
+    font-style: var(--sse-title-style, italic);
+    font-weight: var(--sse-title-weight, 500);
+    font-size: var(--sse-title-size, 44px);
     line-height: 1.1;
   }
   .verdict {
@@ -324,14 +335,14 @@
     font-size: 12px;
     letter-spacing: 0.12em;
     text-transform: uppercase;
-    color: var(--sse-label-ink, var(--sse-ink-muted));
+    color: var(--sse-head-ink, var(--sse-label-ink, var(--sse-ink-muted)));
   }
   .verdict ul {
     margin: 0;
     padding-left: 18px;
     font-family: var(--sse-font-mono);
     font-size: 13px;
-    color: var(--sse-ink-muted);
+    color: var(--sse-head-ink, var(--sse-ink-muted));
   }
   .cols {
     display: grid;
@@ -356,8 +367,11 @@
   }
   .facts {
     margin: 0;
+    columns: var(--sse-facts-columns, 1);
+    column-gap: 32px;
   }
   .row {
+    break-inside: avoid;
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: 12px;
@@ -547,7 +561,8 @@
   }
   .art {
     margin: 0;
-    font-family: var(--sse-font-mono);
+    /* Drawn with letters, so it needs a fixed width whatever face a look gives its figures. */
+    font-family: var(--sse-font-art, var(--sse-font-mono));
     font-size: 9px;
     line-height: 1.1;
     color: var(--sse-ink);
@@ -600,6 +615,9 @@
     }
     .cols.with-plate {
       grid-template-columns: minmax(0, 1fr);
+    }
+    .facts {
+      columns: 1;
     }
     .row {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
