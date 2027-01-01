@@ -1,6 +1,4 @@
-use crate::descent::{
-    descend, plan_down, plan_from_orbit, with_last_blast, EntryState, World,
-};
+use crate::descent::{descend, plan_down, plan_from_orbit, with_last_blast, EntryState, World};
 use crate::scenario::settings;
 use sse_core::math as m;
 
@@ -479,7 +477,10 @@ fn a_last_blast_stops_it_late_and_hard() {
             .map(|t| t.t_s)
             .collect();
         let past_s = past[past.len() - 1] - past[0];
-        assert!((0.5..=d.run.last_blast.s + 0.1).contains(&past_s), "{past_s}");
+        assert!(
+            (0.5..=d.run.last_blast.s + 0.1).contains(&past_s),
+            "{past_s}"
+        );
         assert!(hard.outcome.touchdown_m_s <= even.outcome.touchdown_m_s + 0.1);
         assert!(hard.outcome.propellant_used_kg < 1.01 * even.outcome.propellant_used_kg);
         assert!(hard.outcome.duration_s < even.outcome.duration_s);
@@ -496,6 +497,9 @@ fn a_last_blast_stops_it_late_and_hard() {
         assert!(!v.last_blast);
         v.engine = None;
         let falls = plan_down(&d.run, &w, &v, &e);
-        assert_eq!(with_last_blast(&d.run, &w, &mut v, &e, falls.clone()), falls);
+        assert_eq!(
+            with_last_blast(&d.run, &w, &mut v, &e, falls.clone()),
+            falls
+        );
     }
 }

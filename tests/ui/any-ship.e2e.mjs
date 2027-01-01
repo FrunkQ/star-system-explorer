@@ -65,6 +65,15 @@ try {
   await says(`${mars}tanker`, "no", "no legs");
   // Never refused: it can still be flown, danger and all.
   assert.match(await gm.locator("[data-land]").innerText(), /Land anyway/);
+  // A late, hard last burn (LA8): on for a drop ship whose maker asks for it, and off and on again by the tick.
+  await lander.selectOption("design:kittiwake");
+  const blast = (on) => gm.waitForFunction((on) => { const e = document.querySelector("[data-last-blast]"); return e?.checked === on && e.hasAttribute("data-blast-s") === on && !!document.querySelector("[data-hazard]"); }, on, { timeout: 60000 }).catch(async () => assert.fail(`last blast ${on ? "on" : "off"}: ${await gm.locator("[data-verdict-card]").innerText()}`));
+  await blast(true);
+  await shot(gm, "any-ship-6-last-blast");
+  await gm.locator("[data-last-blast]").uncheck();
+  await blast(false);
+  await gm.locator("[data-last-blast]").check();
+  await blast(true);
   assert.deepEqual(errors, []);
   await browser.close();
   console.log("any-ship.e2e: ok");

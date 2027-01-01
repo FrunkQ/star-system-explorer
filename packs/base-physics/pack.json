@@ -130476,6 +130476,62 @@
         "range": null
       },
       {
+        "description": "height a last hard burn begins at",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.blast_from_height",
+        "range": null
+      },
+      {
+        "description": "speed a craft may still have as its last hard burn begins",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.blast_from_speed",
+        "range": null
+      },
+      {
+        "description": "how hard a last burn slows a craft, its weight taken off",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.blast_slowing",
+        "range": null
+      },
+      {
+        "description": "how long a last hard burn lasts",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.blast_time",
+        "range": null
+      },
+      {
         "description": "distance a ship needs to stop at full thrust",
         "dim": [
           1,
@@ -131089,6 +131145,34 @@
           0
         ],
         "id": "flight.rock",
+        "range": null
+      },
+      {
+        "description": "height a craft settles onto the ground from",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.settle_height",
+        "range": null
+      },
+      {
+        "description": "speed a craft settles onto the ground at",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.settle_speed",
         "range": null
       },
       {
