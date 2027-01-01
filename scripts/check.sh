@@ -50,6 +50,8 @@ node scripts/build-hail-mary-postcards.mjs --check
 python3 -I scripts/build-blakes-7-pack.py --check
 # So is Ships with faces, from its expressions (SF1).
 python3 -I scripts/build-ships-with-faces-pack.py --check
+# The Solar System highlights pack: its cards, and a picture for each (SHL1).
+node scripts/build-sol-highlights.mjs --check
 # The Another Bug Hunt fan pack is written by its script.
 python3 -I scripts/build-another-bug-hunt-pack.py --check
 # The starship parts pack, and the Mothership ships fan pack built from it, are written by their scripts.
@@ -73,6 +75,8 @@ node scripts/build-missions-set.mjs --check
 # So do the Journeys of For All Mankind and Starship to Mars, for each flight chosen (TL8).
 node scripts/build-missions-set.mjs --check --pack=for-all-mankind
 node scripts/build-missions-set.mjs --check --pack=starship-to-mars
+# Its Flight 16 set: launch, orbit and catch, each going on to the next (LP6).
+node scripts/spaceflight/flight-16-cards.mjs --check
 # MP22 closed: no typed constant or material number anywhere outside the sheet.
 python3 scripts/test-audit-matter.py >/dev/null
 python3 scripts/audit-matter.py --closed

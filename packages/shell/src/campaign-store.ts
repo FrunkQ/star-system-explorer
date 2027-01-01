@@ -99,6 +99,23 @@ function inTurn<T>(f: () => Promise<T>): Promise<T> {
   return r;
 }
 
+/**
+ * The campaign's record and the state it makes, of one moment. They are two answers from the kernel, and a change that
+ * landed between them left a save marked with the new state but holding the old record (1 Jan 2027): asked again until
+ * the state is the same on both sides. Null when the record cannot be read, or changes too fast to be caught.
+ */
+export async function recordOf<R extends { ok: boolean }>(s: { stateHash(): Promise<string>; exportChronicle(): Promise<R> }): Promise<{ record: Extract<R, { ok: true }>; state_hash: string } | null> {
+  let before = await s.stateHash();
+  for (let i = 0; i < 20; i++) {
+    const record = await s.exportChronicle();
+    if (!record.ok) return null;
+    const after = await s.stateHash();
+    if (after === before) return { record: record as Extract<R, { ok: true }>, state_hash: after };
+    before = after;
+  }
+  return null;
+}
+
 /** Keep the open campaign (the autosave): slimmed, in its turn. Null when kept, else why not. */
 export function keepSave(full: CampaignSave): Promise<string | null> {
   return inTurn(async () => leaving ?? writeStored(await slimSave(full)));

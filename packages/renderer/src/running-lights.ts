@@ -68,6 +68,17 @@ export const lightsSetting = (recipe: Pick<BuildRecipe, "running_lights">, place
   Math.max(0, Math.min(1, recipe.running_lights ?? (placed.some((q) => q.part.kind === "engine") ? SIMPLE_LIGHTS : 0)));
 
 /**
+ * How lit a craft is inside, 0 (dark) to 1 (every room): its lights' one setting drives its rooms as well (Alex, 31 Dec
+ * 2026: "all ships have indoor lights also linked to # lights"). One that says nothing is lit as usual, engines or none; a
+ * real craft, drawn with what it had and no more, is dark until somebody lights it.
+ */
+export const indoorLights = (recipe: Pick<BuildRecipe, "running_lights" | "looks">): number =>
+  Math.max(0, Math.min(1, recipe.running_lights ?? (recipe.looks?.livery?.fittings === false ? 0 : SIMPLE_LIGHTS)));
+
+/** The share of its rooms with a light on, at a setting: none at 0, most in the middle, all at 1. */
+export const roomsLit = (setting: number): number => 1 - (1 - Math.max(0, Math.min(1, setting))) ** 2.65;
+
+/**
  * The order a row's places are lit in as the slider rises, from the one it starts with: each next is far from those already
  * lit, but not evenly so, by a throw of its own that is always the same. So a sparse row is irregular and never bunched, a
  * light once lit stays, and full on every place is.

@@ -3,11 +3,12 @@
 // the region scan round the place show (the scan in the background, the ground still drawing); you are marked on it;
 // Around here and the world both draw; pressing a point takes you there on the ground, and the time it takes is printed
 // (a record, never a gate: Alex 2 Dec, speed targets are soft).
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more, view } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 import { TRUE } from "./true.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const server = await serve();
@@ -109,6 +110,8 @@ try {
   }
   // Back to a place already seen: the tiles are kept, so it is quick.
   await gm.locator("[data-map-open]").click();
+  // The scan round this landing adds its own points to the record: let it, or the state read below is not the last one.
+  await gm.waitForFunction(() => /found within/.test(document.querySelector("[data-map-scan-says]")?.textContent ?? ""), null, { timeout: 60000 });
   await gm.locator("[data-map-world]").click();
   const back = gm.locator("[data-surface-map] [data-poi-row]").nth(2);
   const t2 = Date.now();
@@ -138,6 +141,29 @@ try {
   assert.doesNotMatch(await gm.locator("[data-map-scan-says]").innerText(), /New on this|could not/, "nothing is kept twice");
   assert.equal(await gm.locator("[data-surface-map] [data-poi='@port-test']").count(), 1, "the marked place is still there");
   await shot(gm, "r3-map-after-reload");
+
+  // CF1: the ground's Chart 2D is that map filling the picture, height lines and all; Map turns it back to the ground.
+  await gm.locator("[data-map-open]").click();
+  await gm.waitForSelector("[data-surface-map]", { state: "detached" });
+  await view(gm, "View style", "Chart");
+  await gm.waitForSelector("[data-surface-map='page'][data-contours]", { timeout: 20000 });
+  const [page, stage] = await gm.evaluate(() => {
+    const map = document.querySelector("[data-surface-map] canvas");
+    return [map, map.closest(".map-layer")].map((q) => q.getBoundingClientRect().width);
+  });
+  assert.ok(page > stage * 0.9, `the map fills the picture (${page} of ${stage})`);
+  assert.ok(Number(await gm.locator("[data-surface-map]").getAttribute("data-contours")) > 0, "a height between lines");
+  assert.match(await gm.locator("[data-map-contours]").innerText(), /every fifth brown/, "the lines are explained");
+  assert.equal(await gm.locator("[data-surface-map] [data-poi='@port-test']").count(), 1, "your own place is on it");
+  // You can walk while you read it.
+  const eye = () => gm.locator("[data-map-eye]").getAttribute("style");
+  await shot(gm, "cf1-ground-2d");
+  const stood = await eye();
+  await gm.getByRole("button", { name: "Turn left" }).click({ delay: 400 });
+  await gm.waitForFunction((was) => document.querySelector("[data-map-eye]")?.getAttribute("style") !== was, stood, { timeout: 15000 });
+  await gm.locator("[data-map-open]").click();
+  await gm.waitForSelector("[data-surface-map]", { state: "detached" });
+  await shot(gm, "cf1-ground-3d");
   assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
   await browser.close();
   console.log("surface-map.e2e: ok");

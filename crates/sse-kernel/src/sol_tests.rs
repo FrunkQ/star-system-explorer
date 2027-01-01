@@ -344,6 +344,30 @@ fn catalogued_sol_reads_its_measured_fields() {
         .expect("bodies");
     let earth = bodies.iter().find(|b| b["name"] == "Earth").expect("Earth");
     assert_eq!(earth["glance"]["field"], "measured", "{earth}");
+
+    // AU3: with an ejection blowing past it, Earth's bubble shrinks and its
+    // aurora brightens and spreads; no other world's answer changes, and
+    // neither does Earth's once it has passed.
+    let hit = |arrived_s: f64| {
+        serde_json::json!({"op": "read_field", "system": SOL, "storms": [{
+            "world": earth["address"], "speed_m_s": 1.5e6, "mass_kg": 1.6e13,
+            "half_width_rad": 0.52, "arrived_s": arrived_s}]})
+    };
+    let s = send(&mut k, hit(3600.0));
+    for (a, b) in bodies.iter().zip(s["bodies"].as_array().unwrap()) {
+        if a["name"] != "Earth" {
+            assert_eq!(a, b);
+            continue;
+        }
+        assert!(b["storm"]["lasts_s"].as_f64().unwrap() > 20_000.0, "{b}");
+        let of = |v: &serde_json::Value, k: &str| v["aurora"]["ovals"][0][k].clone();
+        let n = |v: serde_json::Value| v.as_f64().unwrap();
+        assert!(n(of(b, "power_w")) > 20.0 * n(of(a, "power_w")));
+        assert!(n(of(b, "edges_deg")[0].clone()) < n(of(a, "edges_deg")[0].clone()) - 2.0);
+        assert!(n(b["glance"]["bubble_m"].clone()) < n(a["glance"]["bubble_m"].clone()));
+        assert!(n(of(b, "curtains")["share"].clone()) > n(of(a, "curtains")["share"].clone()));
+    }
+    assert_eq!(send(&mut k, hit(1e6)), r);
 }
 
 /// A measured planet's orbit set by hand (27 Dec 2026). Mars follows its

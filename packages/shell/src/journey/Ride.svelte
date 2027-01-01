@@ -19,6 +19,7 @@
     name,
     approach = {},
     start = false,
+    ready = true,
     from_s,
     setDate,
     dateWords,
@@ -26,6 +27,7 @@
     onpick,
     onmoving,
     onclose,
+    onend,
   }: {
     session: ViewSession;
     route: RouteRef;
@@ -36,6 +38,8 @@
     approach?: Approach;
     /** Go at once (after a zoom: the zoom's last Go on started the ride). */
     start?: boolean;
+    /** The view has come to where the ride is seen from: one that goes at once waits for it, a while. */
+    ready?: boolean;
     /** The screen's date when the ride opens, seconds from the universe's present: the route's start when it names none. */
     from_s: number;
     /** Put the screen's date (seconds from the universe's present); never the campaign's clock. */
@@ -48,6 +52,8 @@
     /** Whether the date is running now, so that what can wait (the sky filling in) does not hold the ship's picture back. */
     onmoving?: (is: boolean) => void;
     onclose: () => void;
+    /** The ride has come to its end. */
+    onend?: () => void;
   } = $props();
 
   let picked = $state<{ words: string; at_s: number } | null>(null);
@@ -106,8 +112,12 @@
   });
   // After a zoom the ride goes at once: its start is released as the zoom's last Go on.
   let started = false;
+  const READY_MOST_MS = 40_000;
+  let waited = $state(false);
+  const patience = setTimeout(() => (waited = true), READY_MOST_MS);
+  onDestroy(() => clearTimeout(patience));
   $effect(() => {
-    if (!plan || started) return;
+    if (!plan || started || (start && !ready && !waited)) return;
     started = true;
     if (start) untrack(() => (released = 1));
   });
@@ -115,6 +125,9 @@
   const waits = $derived(plan ? plan.stops.filter((s) => s.hold_s === null) : []);
   const atStop = $derived(!!frame?.stop && frame.stop.hold_s === null && released <= waits.indexOf(frame.stop));
   const done = $derived(!!frame?.done);
+  $effect(() => {
+    if (done) untrack(() => onend?.());
+  });
   const runs = $derived(!!frame?.moving && playing);
   $effect(() => onmoving?.(runs));
   onDestroy(() => onmoving?.(false));

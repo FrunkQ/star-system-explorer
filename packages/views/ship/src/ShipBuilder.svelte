@@ -11,7 +11,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { modelOfPose, poseOfModel, type OrbitCam } from "../../../renderer/src/index.ts";
-  import { PAINT_SWATCHES, SIMPLE_LIGHTS, lightsSetting, assemblyAt, assemblySteps, heldBuilds, rocketLine, rocketRecipe, type CraftDesign, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, ShipStand, turnsSummed, withFloors, sectionAxis, type ShipFrame, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily, hullIs, addCrewWheel, crewWheelOf, setCrewWheel, spinCrewWheel, wheelLimits, wheelSection, WHEEL_ACROSS_M, WHEEL_PODS, movingHits, type CrewWheel, type MovingHit, type WheelAt, type WheelSettings, PARTS_YEAR, brokerDoors, DOOR_POSES, doorAsBuilt, doorLimits, doorStates, leafOf, takesDoor, usualDoor, withoutDoors, type BuiltDoor, type DoorOpens, type DoorPose, type DoorSide } from "../../../renderer/src/index.ts";
+  import { PAINT_SWATCHES, SIMPLE_LIGHTS, indoorLights, lightsSetting, windowed, assemblyAt, assemblySteps, heldBuilds, rocketLine, rocketRecipe, type CraftDesign, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, ShipStand, turnsSummed, withFloors, sectionAxis, type ShipFrame, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily, hullIs, addCrewWheel, crewWheelOf, setCrewWheel, spinCrewWheel, wheelLimits, wheelSection, WHEEL_ACROSS_M, WHEEL_PODS, movingHits, type CrewWheel, type MovingHit, type WheelAt, type WheelSettings, PARTS_YEAR, brokerDoors, DOOR_POSES, doorAsBuilt, doorLimits, doorStates, leafOf, takesDoor, usualDoor, withoutDoors, type BuiltDoor, type DoorOpens, type DoorPose, type DoorSide } from "../../../renderer/src/index.ts";
   import { pictureFrame, pictureNow, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, readPartsFile, type PartsFile, rangeRings, sayNumber, shipRecordOf, stackPalette, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords, sensorWords, seenFromPresent, statesFor, spinSection, stateName, type ShipState, type ShipSpin, type WheelKit } from "../../../ui-contract/src/index.ts";
   import { CALM, FACE_IRIS, FACE_STYLES, FACE_STYLE_WORDS, FacePlay, poseOf, type FacePose, type FaceWear, type PoseData } from "../../../renderer/src/index.ts";
   import { facesHere } from "../../../ui-contract/src/index.ts";
@@ -389,7 +389,9 @@
   function setLights(k: number) {
     recipe = { ...recipe, running_lights: k };
   }
-  const lightsNow = $derived(layout ? lightsSetting(recipe, layout.placed) : 0);
+  const lightsNow = $derived(indoorLights(recipe));
+  /** Nothing said, and no engines: its rooms are lit, and it wears no lights outside. */
+  const roomsOnly = $derived(lightsNow > 0 && !!layout && lightsSetting(recipe, layout.placed) === 0);
   function setFitting(id: string, n: number) {
     const f = { ...(recipe.fittings ?? {}) };
     if (n > 0) f[id] = Math.round(n);
@@ -923,7 +925,7 @@
     for (const q of l.placed) if (leafOf(q.key) && q.built.paint) paints[q.key] = q.built.paint;
     const frame = reframe !== lastFrame;
     lastFrame = reframe;
-    s.show({ layout: l, placed: l.placed, name: recipe.name, ghost: hover !== null ? "ghost" : null, selected: withLeaves(groupOf(selected), l.placed), paints, ...(recipe.looks ? { looks: recipe.looks } : {}), markers, hover, wire: viewStyle === "wire" ? wireLook : false, ...(stageGround ? { wireGround: stageGround } : {}), cut, face: faceNow, lights: lightsSetting(recipe, l.placed), frame, ...(ink ? { ink } : {}) });
+    s.show({ layout: l, placed: l.placed, name: recipe.name, ghost: hover !== null ? "ghost" : null, selected: withLeaves(groupOf(selected), l.placed), paints, ...(recipe.looks ? { looks: recipe.looks } : {}), markers, hover, wire: viewStyle === "wire" ? wireLook : false, ...(stageGround ? { wireGround: stageGround } : {}), cut, face: faceNow, indoor: indoorLights(recipe), windows: windowed(recipe), lights: lightsSetting(recipe, l.placed), frame, ...(ink ? { ink } : {}) });
     standFresh = true;
     world?.invalidate();
   });
@@ -1454,8 +1456,8 @@
           <ShipStates {states} hits={hits.filter((h) => h.state === shownState)} rows={stateRows} sums={sums?.states ?? []} shown={shownState} {selected} picked={groupOf(selected)} axisOf={(keys) => (layout ? sectionAxis(layout.placed, keys) : [1, 0, 0])} onshow={showState} onselect={(k) => (selected = k)} onchange={(s, fresh) => { if (fresh) push(); ownStates = s; }} />
         {:else if tab === "fit"}
           <div class="sect" data-fit-lights>
-            <div class="row"><label for="b-lights">Running lights</label><input id="b-lights" type="range" min="0" max="1" step="0.05" value={lightsNow} onpointerdown={push} oninput={(e) => setLights(+e.currentTarget.value)} data-lights /><output>{lightsNow === 0 ? "none" : lightsNow < SIMPLE_LIGHTS ? "sparse" : lightsNow === SIMPLE_LIGHTS ? "usual" : lightsNow < 1 ? "more" : "full rows"}</output></div>
-            <p class="note">Red to port, green to starboard, white low on the sides and aft, and beacons that flash: white on top, orange beneath. Each has a row of its own, longer on a longer ship. Turn it down for fewer, up for full rows. They find their own places as the ship changes.</p>
+            <div class="row"><label for="b-lights">Lights</label><input id="b-lights" type="range" min="0" max="1" step="0.05" value={lightsNow} onpointerdown={push} oninput={(e) => setLights(+e.currentTarget.value)} data-lights /><output>{lightsNow === 0 ? "none" : roomsOnly ? "rooms only" : lightsNow < SIMPLE_LIGHTS ? "sparse" : lightsNow === SIMPLE_LIGHTS ? "usual" : lightsNow < 1 ? "more" : "full rows"}</output></div>
+            <p class="note">Red to port, green to starboard, white low on the sides and aft, and beacons that flash: white on top, orange beneath. Each has a row of its own, longer on a longer ship. Turn it down for fewer, up for full rows. They find their own places as the ship changes. The same setting lights the rooms behind the windows: more of them as you turn it up, and a ship with none is dark inside and out.</p>
           </div>
           <div class="sect" data-fit-crew>
             <div class="row fitrow"><label for="b-crew">Crew aboard</label><input id="b-crew" type="number" class="inp num" min="0" max="10000" step="1" value={recipe.crew ?? 0} onfocus={push} oninput={(e) => setCrew(+e.currentTarget.value)} data-fit-crew-count /></div>

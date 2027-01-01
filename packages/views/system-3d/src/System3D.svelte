@@ -74,6 +74,7 @@
     onsky,
     skyMark = null,
     long = false,
+    eyes = false,
     skyLight = "eye",
     behind = null,
     exposure = 1,
@@ -182,6 +183,8 @@
     skyMark?: { kind: "star" | "galaxy"; i: number } | null;
     /** True: a long exposure that lifts the aurorae (a composite; the note says so). */
     long?: boolean;
+    /** True: seen by an eye, which loses colour in faint light, rather than by a camera, which records it (aurora.ts). */
+    eyes?: boolean;
     /** True: how the sky behind is lit (view-controls.ts `SkyLight`). */
     skyLight?: SkyLight;
     /** True, with no sky: the plain colour behind everything, "#rrggbb" (view-controls.ts `behindColour`); null for black. */
@@ -1518,7 +1521,7 @@
     const a = aurorae.get(b.id);
     const day = daylightOf(b);
     if (!a || !day) return null;
-    return exposeAurora(a.plan, a.radius_m, long ? "long" : "eye", 3, starLuxAtTop(daylightFlux(day), day.t_k));
+    return exposeAurora(a.plan, a.radius_m, long ? "long" : eyes ? "eye" : "camera", 3, starLuxAtTop(daylightFlux(day), day.t_k));
   }
   // The camera's meter: an incident reading in the light at the selected world (or the first lit one).
   const luxAt = (b: Body3D | undefined) => {

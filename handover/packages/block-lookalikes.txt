@@ -91,3 +91,4 @@ crates/sse-surface/src/giant_field.rs::glow_k sse.eruption.glow a giant world's 
 crates/sse-surface/src/eruption.rs::plume sse.eruption.plume runs the flow sse.base.eruption, which holds the block
 crates/sse-surface/src/eruption.rs::spell sse.eruption.spell runs the flow sse.base.eruption-spell, which holds the block
 crates/sse-surface/src/vents.rs::spell sse.eruption.spell runs the flow sse.base.eruption-spell, which holds the block
+crates/sse-weather/src/giants.rs::storm_wind sse.glow.storm_wind one name for two things: the winds round a giant planet's own storm, from its stream function; the block is the star's wind while an ejection blows past a world

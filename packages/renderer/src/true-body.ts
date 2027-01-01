@@ -201,7 +201,9 @@ export function trueLook(b: TrueBody): TrueLook {
     out.pole = b.pole;
     if (b.toward) out.toward = b.toward;
   }
-  if (!b.star && b.clouds) out.clouds = { key: `${b.key}|clouds`, texture: b.clouds, ...decksNow(b) };
+  // No air and no cloud: no clouds layer. Its clear sphere catches the star's light, a faint round disc behind a small
+  // body's lump (Phobos, 1 Jan 2027). With air it stays: the clock may bring clouds to a clear sky.
+  if (!b.star && b.clouds && (b.air || !b.clouds.clear)) out.clouds = { key: `${b.key}|clouds`, texture: b.clouds, ...decksNow(b) };
   if (!b.star && b.air) {
     const key = `${b.key}|air|${b.air.beta.join(",")}|${b.air.absorb?.join(",") ?? ""}|${b.air.scale_height}|${b.air.haze ? `${b.air.haze.tau},${b.air.haze.albedo.join(",")}` : ""}`;
     if (!tables.has(key)) tables.set(key, airLuts(b.air));

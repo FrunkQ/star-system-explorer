@@ -9,7 +9,7 @@
   Cutaway is a way of looking in the level's list. Nothing here invents terrain: no tiles, no globe.
 -->
 <script module lang="ts">
-  import type { ClimateSummary, Landmark, PointOfInterest, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
+  import type { ClimateSummary, Landmark, PointOfInterest, ViewPort, ViewStyle, WireLook } from "../../../ui-contract/src/index.ts";
   // The climate comes only when asked for (a quick survey, about half a second); kept per system, body and date.
   const climates = new Map<string, ClimateSummary>();
   const CLIMATES_KEPT = 40;
@@ -23,7 +23,7 @@
 </script>
 
 <script lang="ts">
-  import { exposureScale, heldDaySays, hudOn, meteredAt, SKY_LIFT_SAYS, weatherDay } from "../../../ui-contract/src/index.ts";
+  import { exposureScale, heldDaySays, hudOn, meteredAt, SKY_LIFT_SAYS, constant, seenFromPresent, weatherDay } from "../../../ui-contract/src/index.ts";
   import { groundThen, starFluxAt, luxOfStar } from "../../../renderer/src/index.ts";
   import { addCard, isStamp, fixDate, globeOfPose, statePort, keepStamp, poseOfGlobe, readShape, R_EARTH_M, R_SUN_M, STAMP_SIDE, stampOf } from "../../../ui-contract/src/index.ts";
   import { globeStats, regimeWords, tableLandmarks, viewOptions, DEFAULT_VIEW, type Globe, type ShownWeather, type Json, type SystemScene, type ViewContext, onMade, readMade, writeMade } from "../../../ui-contract/src/index.ts";
@@ -36,7 +36,7 @@
   import BodyCard from "../../body-card/src/BodyCard.svelte";
   import { InfoPanel, onPhone, WeatherCard } from "../../../chart-grammar/src/index.ts";
   import ListenPanel from "../../../sound/src/ListenPanel.svelte";
-  import { groundUnder, latLonOf, latLonWords, placeOnGlobe, stormAt, stormCard, viewToWorld, type PlaceWeather, type StormMark } from "../../../ui-contract/src/index.ts";
+  import { groundUnder, latLonOf, latLonWords, pickChart, placeOnGlobe, stormAt, stormCard, viewToWorld, type PlaceWeather, type StormMark } from "../../../ui-contract/src/index.ts";
   import StarDisc from "./StarDisc.svelte";
   import SpaceBehind from "./SpaceBehind.svelte";
   import ClimateWhy from "./ClimateWhy.svelte";
@@ -133,8 +133,17 @@
   // Aurorae (VP-AU5): where they glow from the kernel's field read (read_field's aurora), what colours and how high
   // from the air. The Solar System's own worlds read the measured fixture by name; any other adopted system is read
   // world by world from its facts. Asked once per world, only when True is shown.
-  const auroraCache = new Map<string, { plan: AuroraPlan; radius_m: number } | null>();
-  let aurora = $state.raw<{ plan: AuroraPlan; radius_m: number } | null>(null);
+  const auroraCache = new Map<string, { plan: AuroraPlan; radius_m: number; holds: [number, number] } | null>();
+  let aurora = $state.raw<{ plan: AuroraPlan; radius_m: number; holds: [number, number] } | null>(null);
+  // The date in view, days past the present: a storm from the star comes and goes (AU3), so the world is asked about
+  // again when the date leaves the days its answer holds for.
+  const auroraDay = (): number => seenFromPresent(ws) / constant("day");
+  let askAurora: (() => Promise<void>) | null = null;
+  $effect(() => {
+    const day = auroraDay();
+    const h = aurora?.holds;
+    if (h && (day < h[0] || day >= h[1])) untrack(() => void askAurora?.());
+  });
   $effect(() => {
     const sub = subject;
     const sys = scene.system;
@@ -143,16 +152,26 @@
     aurora = null;
     if (!sub || sub.kind === "star" || !got || !isTrue) return;
     let live = true;
-    void (async () => {
-      // KR2c: kept by the kernel's key of what the world is drawn from (its air and field are in it).
-      const key = `${sys}|${sub.address}|${(await ctx.session.pictureKey?.(sys, sub.address)) ?? ""}`;
-      if (!live) return;
-      if (auroraCache.has(key)) return void (aurora = auroraCache.get(key) ?? null);
-      const v = await loadAurora(ctx.session, sys, sub, { radius_m: air?.radius_m ?? 0, scale_height_m: air?.optics?.scale_height_m, composition: air?.composition });
-      if (!live) return;
-      auroraCache.set(key, v);
-      aurora = v;
-    })();
+    let asking = false;
+    askAurora = async () => {
+      if (asking) return;
+      asking = true;
+      try {
+        // KR2c: kept by the kernel's key of what the world is drawn from (its air and field are in it).
+        const key = `${sys}|${sub.address}|${(await ctx.session.pictureKey?.(sys, sub.address)) ?? ""}`;
+        if (!live) return;
+        const day = auroraDay();
+        const had = auroraCache.get(key);
+        if (had === null || (had && day >= had.holds[0] && day < had.holds[1])) return void (aurora = had);
+        const v = await loadAurora(ctx.session, sys, sub, { radius_m: air?.radius_m ?? 0, scale_height_m: air?.optics?.scale_height_m, composition: air?.composition }, day);
+        if (!live) return;
+        auroraCache.set(key, v);
+        aurora = v;
+      } finally {
+        asking = false;
+      }
+    };
+    untrack(() => void askAurora!());
     return () => {
       live = false;
     };
@@ -181,15 +200,20 @@
       climateBusy = false;
       climateFailed = null;
       places = mapPlaces.get(`${key}|${lineKey}`) ?? null;
-      mapOpen = false;
       mapBusy = false;
       mapFailed = null;
-      zonesOnGlobe = false;
       spot = null;
       storms = null;
     });
   });
 
+  // The standard view controls (rule 12): the style picks the recipe, "seen from" the latitude looked down from.
+  const viewed = $derived(viewOptions(bodyControlsFor(subject?.kind), ws.view ?? DEFAULT_VIEW));
+  const shownView = $derived(viewed.shown);
+  // Composite (XO17): the globe draws Visible only, so a mix of Visible and Mag shows the globe with the field's cut
+  // beside it; Mag alone replaces the globe as before.
+  const magOn = $derived(viewed.layers.some((l) => l.band === "mag"));
+  const globeOn = $derived(viewed.layers.some((l) => l.band !== "mag"));
   // The weather at a pressed place (WX0): any spot on the globe or the planet map, in every style, as one section of
   // the card. It follows the campaign's clock; pressing another place, or off the world, moves or closes it.
   type Spot = { lat: number; lon: number; label?: string; storm?: string };
@@ -209,7 +233,7 @@
     const sub = subject;
     const sys = scene.system;
     void [ws.revision, ws.time?.now_s];
-    if (!mapOpen || !sub) return;
+    if (!overlaid || !sub) return;
     let live = true;
     void (async () => {
       const day = await campaignDay();
@@ -261,17 +285,35 @@
   // The planet map: one flat map with overlays switched on together (points of interest, climate zones, ocean
   // currents). Opening it reads the climate and the register's places in one quick survey (kept by the kernel).
   let places = $state.raw<{ list: Landmark[]; made: PointOfInterest[]; measured: boolean } | null>(null);
-  let mapOpen = $state(false);
+  // The map is the World's Chart 2D and the globe its Chart 3D (Alex, 1 Jan 2027), both with these overlays.
+  const mapOpen = $derived(!!subject && subject.kind !== "star" && viewed.chartFace === "flat" && globeOn);
+  const marked = $derived(!!subject && subject.kind !== "star" && viewed.chartFace === "turned" && globeOn && !magOn);
+  const overlaid = $derived(mapOpen || marked);
   let mapBusy = $state(false);
   let mapFailed = $state<string | null>(null);
   let mapOn = $state<MapOverlay[]>(["places", "zones", "currents", "storms"]);
-  /** The climate zones laid over the globe's land too. */
-  let zonesOnGlobe = $state(false);
-  async function openMap(overlays?: MapOverlay[]) {
+  /** The style the card's "Show the map" was pressed from. */
+  let mapFrom: ViewStyle | null = null;
+  /** Lay the world flat, or turn it again: the Chart button's own two faces, pressed from the card. */
+  function openMap(overlays?: MapOverlay[]) {
     if (overlays) mapOn = overlays;
-    if (mapOpen && !overlays) return void (mapOpen = false);
-    mapOpen = true;
-    if ((climate && places) || !subject) return;
+    if (mapOpen && overlays) return;
+    const v = ws.view ?? DEFAULT_VIEW;
+    // Back from the map is back to the style it was opened from (True, say), or the turned chart.
+    const from = mapOpen ? null : shownView.style;
+    ws.pickView?.(mapOpen && mapFrom ? { ...v, style: mapFrom } : pickChart(v, bodyControlsFor(subject?.kind)));
+    mapFrom = from;
+  }
+  // Left any other way, the map forgets where it was opened from.
+  $effect(() => {
+    if (!mapOpen) mapFrom = null;
+  });
+  $effect(() => {
+    void worldKey;
+    if (overlaid && has) untrack(() => void readMap());
+  });
+  async function readMap() {
+    if ((climate && places) || !subject || mapBusy) return;
     mapBusy = true;
     mapFailed = null;
     const failed = await readClimate(true, true);
@@ -333,14 +375,14 @@
       if (!subject || !climate) return;
       // The map's places keep their marks until this line's are in.
       const mine = mapPlaces.get(`${scene.system}|${subject.address}|${on}`);
-      if (moved && (mine || !mapOpen)) places = mine ?? null;
-      if (!(climateOpen || mapOpen || zonesOnGlobe)) return void (climate = climates.get(`${scene.system}|${subject.address}|${on}|${thenKey}`) ?? null);
+      if (moved && (mine || !overlaid)) places = mine ?? null;
+      if (!(climateOpen || overlaid)) return void (climate = climates.get(`${scene.system}|${subject.address}|${on}|${thenKey}`) ?? null);
       if (following) return;
       following = true;
-      void readClimate(mapOpen, false, moved && mapOpen && !mine).finally(() => (following = false));
+      void readClimate(overlaid, false, moved && overlaid && !mine).finally(() => (following = false));
     });
   });
-  const globeZones = $derived(zonesOnGlobe ? (climate?.zones ?? null) : null);
+  const globeZones = $derived(marked && !ws.weatherOn && mapOn.includes("zones") ? (climate?.zones ?? null) : null);
   $effect(() => {
     const z = globeZones;
     untrack(() => run)?.setZones(z);
@@ -380,13 +422,6 @@
   /** Turns this view has sent the globe runtime and not yet seen come back, oldest first (not reactive). */
   let sentLons: number[] = [];
   let lat = $state(20);
-  // The standard view controls (rule 12): the style picks the recipe, "seen from" the latitude looked down from.
-  const viewed = $derived(viewOptions(bodyControlsFor(subject?.kind), ws.view ?? DEFAULT_VIEW));
-  const shownView = $derived(viewed.shown);
-  // Composite (XO17): the globe draws Visible only, so a mix of Visible and Mag shows the globe with the field's cut
-  // beside it; Mag alone replaces the globe as before.
-  const magOn = $derived(viewed.layers.some((l) => l.band === "mag"));
-  const globeOn = $derived(viewed.layers.some((l) => l.band !== "mag"));
   const styleRecipe = $derived(shownView.style === "true" ? "true-colour" : String(params.recipe ?? "survey-relief"));
   // Picking a fixed "Seen from" frames the globe afresh, even the one already shown.
   $effect(() => {
@@ -580,7 +615,7 @@
     size_px: size,
     label: subject?.label ?? "",
     air: got?.air ?? null,
-    aurora: aurora ? { ...aurora, exposure: shownView.exposure } : null,
+    aurora: aurora ? { ...aurora, exposure: shownView.exposure === "long" ? "long" : shownView.camera.mode === "eye" ? "eye" : "camera" } as const : null,
     exposure_scale: exposureNow,
     shape: lump,
     wire: wireOf(shownView.style === "wireframe" ? shownView.wire : null, host),
@@ -1018,7 +1053,6 @@
   });
   const goHome = () => {
     const s = shownView.seen;
-    mapOpen = false;
     lon = 0;
     lat = s === "free" ? 20 : GLOBE_LAT[s];
   };
@@ -1033,6 +1067,11 @@
   const kindWord = $derived(!subject ? "World" : subject.kind === "star" ? "Star" : subject.kind === "moon" ? "Moon" : "World");
 </script>
 
+<!-- The world's overlays, on the flat map or over the turned globe: one drawing. -->
+{#snippet marks(round: { lon: number; lat: number; size: number; radius: number } | null)}
+  {#if subject}<PlanetMap globe={globe} {climate} places={places ? (then ? placesThen(places.list, climate?.zones) : places.list) : null} made={places?.made ?? []} measured={places?.measured ?? false} bind:on={mapOn} label={subject.label} storms={then ? [] : (storms?.list ?? [])} day={storms?.day ?? 0} {giant} mark={spot} onpress={pressPlace} {round} />{/if}
+{/snippet}
+
 <div class="body" data-body={status}>
   <div class="picture" bind:clientWidth={picW} bind:clientHeight={picH}>
     {#if subject && subject.kind !== "star" && has && globeOn && shownView.style === "true" && picW > 0}
@@ -1042,7 +1081,7 @@
         <SpaceBehind {ctx} system={scene.system} lon={gs?.lon ?? lon} lat={gs?.lat ?? lat} {size} width={picW + cardRoom} height={picH} ready={(gs?.frames ?? 0) > 0} light={shownView.skyLight} exposure={exposureNow} stars={shownView.sky} behind={shownView.behind} axes={subject.orbit?.axes ?? null} />
       </div>
     {/if}
-    <div class="centre" style:right="{cardRoom}px">
+    <div class="centre" class:one={!magOn} style:right="{cardRoom}px">
       {#if !subject}
         <p class="note">Pick a world on the chart to see its globe.</p>
       {:else if subject.kind === "star"}
@@ -1094,11 +1133,14 @@
         <BodyMag session={ctx.session} system={scene.system} name={subject.label} tier={gs?.tier ?? "gpu-basic"} depth={ws.depth ?? "science"} size={size} on={magOn} />
       {/if}
     </div>
-    {#if subject && subject.kind !== "star" && mapOpen && climate && stats}
+    {#if marked && has && gs && gs.tier !== "text"}
+      <div class="marks-at" style:right="{cardRoom}px">{@render marks({ lon: gs.lon ?? lon, lat: gs.lat ?? lat, size, radius: (size / 2) * (gs.radius_share || 1) })}</div>
+    {/if}
+    {#if subject && subject.kind !== "star" && mapOpen && stats}
       <!-- The planet map in the picture's place (Alex 15 Dec: "The whole map being bigger would be nice"); the globe stays built under it. -->
       <div class="planet-map" style:right="{cardRoom + 12}px" data-map-picture>
-        <button type="button" class="link back" data-map-close onclick={() => (mapOpen = false)}>Back to the globe</button>
-        <PlanetMap globe={globe} {climate} places={places ? (then ? placesThen(places.list, climate.zones) : places.list) : null} made={places?.made ?? []} measured={places?.measured ?? false} bind:on={mapOn} label={subject.label} storms={then ? [] : (storms?.list ?? [])} day={storms?.day ?? 0} {giant} mark={spot} onpress={pressPlace} />
+        <button type="button" class="link back" data-map-close onclick={() => openMap()}>Back to the globe</button>
+        {@render marks(null)}
       </div>
     {/if}
   </div>
@@ -1236,7 +1278,6 @@
               <dt>Map</dt>
               <dd data-map>
                 <button class="link" aria-expanded={mapOpen} data-map-toggle onclick={() => openMap()}>{mapBusy ? "Reading the map…" : mapOpen ? "Hide the map" : "Show the map"}</button>
-                {#if climate?.zones?.areas.length}<label class="inline"><input type="checkbox" checked={zonesOnGlobe} onchange={(e) => ((zonesOnGlobe = e.currentTarget.checked), zonesOnGlobe && (mapOpen = false))} data-zones-globe /> Climate zones on the globe</label>{/if}
               </dd>
               {#if mapOpen && mapFailed && !climate}
                 <p class="note span" data-map-failed>No map: {mapFailed}</p>
@@ -1339,6 +1380,17 @@
     overflow: auto;
     background: var(--sse-ground);
     z-index: 2;
+  }
+  /* One thing in the middle: no gap beside it for the field's cut, which would push the globe off centre. */
+  .centre.one {
+    gap: 0;
+  }
+  /* The box the globe is centred in, so the marks lie on it. */
+  .marks-at {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
   }
   .planet-map .back {
     margin: 0 0 6px;
@@ -1525,10 +1577,6 @@
     background: var(--sse-line);
   }
   .photos a,
-  .inline {
-    margin-left: 10px;
-    font-size: 12px;
-  }
   .link {
     font: inherit;
     color: var(--sse-accent);
