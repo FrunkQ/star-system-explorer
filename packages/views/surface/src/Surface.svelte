@@ -16,7 +16,7 @@
   import type { Arrive, Landmark, LivingLook, NavShip, Part, PartsPalette, PlacedLight, ShipNeeds, ShipState, SurfaceTile, ViewPort } from "../../../ui-contract/src/index.ts";
   import { SURFACE_MATERIALS, exposureScale, meteredAt, nextLightId, onGround } from "../../../ui-contract/src/index.ts";
   import { keepNear, nearFloor, nearTiles } from "../../body/src/finer-tiles.ts";
-  import type { GroundOptics, StainHue } from "../../../renderer/src/index.ts";
+  import type { GroundOptics, LevelPicture, StainHue } from "../../../renderer/src/index.ts";
   // The world's map tiles (a second or so) and its landmarks, kept per world for the page's life.
   const globes = new Map<string, SurfaceTile[]>();
   /** What stains each world's ground (TRUE4), coloured from the sheet, kept with its globe for the finer patches. */
@@ -394,6 +394,10 @@
     if (asked?.arrive && (!subject || asked.body === subject.address)) return { lat: asked.lat_deg, lon: asked.lon_deg, height_m: asked.arrive.height_m };
     if (scout && phase !== "down" && site) return { lat: site.lat, lon: site.lon, height_m: hover ?? eyeM };
     return null;
+  });
+  // The picture the wheel came down from stands over this page until the ground is drawn, rough at first (UR7).
+  $effect(() => {
+    if (phase === "down" && (look !== "true" || groundLevels > 0)) (ctx?.picture as LevelPicture | undefined)?.reached();
   });
   // The lander picked on the card: a design ("design:" and its id), or "party" for the party's ship. A seat flies the GM's.
   let landerPick = $state<string>(`design:${DEFAULT_LANDERS.air}`);

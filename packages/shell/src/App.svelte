@@ -3647,7 +3647,9 @@
   $effect(() => {
     // Gone somewhere else than the wheel was going: its picture does not stay on.
     const there = !!crossing && LEVEL_SCALE[crossing] === railScale && (crossing === "local") === (ws.screen === LOCAL_GALAXY_SCREEN);
-    if (!there) (crossing = null), levelPicture?.drop();
+    // Down to the ground the last picture stays until the ground has drawn its own (`hold`).
+    const landing = railScale === "world" && ws.screen === "surface";
+    if (!there) (crossing = null), !(landing && levelPicture?.held) && levelPicture?.drop();
   });
   $effect(() => () => levelPicture?.dispose());
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {

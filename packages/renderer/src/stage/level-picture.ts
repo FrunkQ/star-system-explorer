@@ -131,6 +131,11 @@ export interface LevelPicture {
   page(el: HTMLElement, at: PageAt): { dispose(): void };
   /** The view zoomed by its own buttons: as the hand's. */
   zoomed(): void;
+  /** The view here goes on to a page with a picture of its own (the ground): what is on the screen stays over that page, as
+   * it is, until the page says its own is drawn (`reached`). */
+  hold(): void;
+  reached(): void;
+  readonly held: boolean;
   /** Another way out of the level than the wheel: the picture does not stay on. */
   drop(): void;
   dispose(): void;
@@ -156,6 +161,8 @@ interface Left {
   system?: string;
   /** It stays behind the next level's own. */
   stays?: boolean;
+  /** It stands over a page with a picture of its own, and no hand moves it. */
+  held?: boolean;
 }
 
 /** A page that is a map from above: its hand, as an orbit looking straight down (`page`). */
@@ -372,6 +379,7 @@ export function createLevelPicture(o: {
       if (sitting?.at.level !== "local") noneBehind();
     }
     left?.still?.remove();
+    if (left?.held) Object.assign(o.between.style, { transition: "", opacity: "" });
     left = null;
     if (sitting) o.between.hidden = true;
     if (sitting?.page) stow();
@@ -403,6 +411,7 @@ export function createLevelPicture(o: {
     if (behind) see(behind, at);
   }
   function see(left: Left, at: EyeAt) {
+    if (left.held) return;
     left.at = at;
     const d = sub(at.look, at.eye);
     const n = Math.hypot(...d) || 1;
@@ -458,7 +467,26 @@ export function createLevelPicture(o: {
   function takeBack() {
     sitting = null;
     overViews();
-    holdBetween();
+    if (left!.held) o.between.style.pointerEvents = "none";
+    else holdBetween();
+  }
+  function hold() {
+    const last = !left && sitting && !sitting.page && picture?.stage.last();
+    if (!last) return;
+    box = sitting!.el.getBoundingClientRect();
+    const { scene, camera } = last;
+    const stage = picture!.join({ host, frame: () => ({ scene, camera }) }, { share: () => ({ light: 1, order: 0 }) });
+    const here: Vec3 = [0, 0, 0];
+    left = { stage, still: null, light: false, camera: { forward: [...camera.forward] as Vec3, up: [...camera.up] as Vec3, fovY: camera.fovY }, at: { eye: here, look: here }, goal: here, held: true };
+    clearTimeout(giveUp);
+    giveUp = setTimeout(() => !sitting && drop(), GIVE_UP_MS);
+  }
+  function reached() {
+    const mine = left;
+    if (!mine?.held || sitting || o.between.style.opacity === "0") return;
+    const ms = reduced() ? 0 : CROSS_MS;
+    Object.assign(o.between.style, { transition: `opacity ${ms}ms`, opacity: "0" });
+    setTimeout(() => left === mine && !sitting && (drop(), stow()), ms);
   }
   function drop() {
     hand?.detach();
@@ -561,6 +589,11 @@ export function createLevelPicture(o: {
       };
     },
     zoomed: watch,
+    hold,
+    reached,
+    get held() {
+      return !!left?.held;
+    },
     drop,
     dispose() {
       clearTimeout(letGo);
