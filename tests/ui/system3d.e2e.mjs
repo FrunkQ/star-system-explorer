@@ -84,6 +84,18 @@ try {
       // Zooming out past the frame's reach hands back to the star's frame.
       for (let i = 0; i < 12 && (await view.getAttribute("data-frame")) === VAULT; i++) await view.getByRole("button", { name: "Zoom out" }).click();
       assert.notEqual(await view.getAttribute("data-frame"), VAULT, "zoom out hands back");
+      // UR6: the wheel over a world goes on into its own frame, the world under the hand, and back out to the star's.
+      if (mode === "gpu") {
+        const on = async () => { const b = await view.locator(`[data-body='${VAULT}']`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+        await gm.waitForFunction(() => !document.querySelector("[aria-roledescription='3D chart']")?.hasAttribute("data-flying"));
+        await gm.mouse.move(...(await on()));
+        for (let i = 0; i < 60 && (await view.getAttribute("data-frame")) !== VAULT; i++) (await gm.mouse.wheel(0, -120), await gm.waitForTimeout(60));
+        assert.equal(await view.getAttribute("data-frame"), VAULT, "the wheel goes on to the world under the hand");
+        assert.ok((await pins()).includes(`${VAULT}/body:0`), "with its moons round it");
+        await shot(gm, "ur6-wheel-in-to-vault");
+        for (let i = 0; i < 60 && (await view.getAttribute("data-frame")) === VAULT; i++) (await gm.mouse.wheel(0, 120), await gm.waitForTimeout(60));
+        assert.notEqual(await view.getAttribute("data-frame"), VAULT, "and back out to the star's frame");
+      }
       // Keyboard: arrows turn the camera, so a pin moves.
       const before = await view.locator(`[data-body='${VAULT}']`).getAttribute("data-x");
       await view.focus();

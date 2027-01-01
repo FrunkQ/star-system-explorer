@@ -17,7 +17,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { firstLook, darkLight, darkLux, starlight, linear255, closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeFor, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, infraredSoft, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, type EyeAt, type LevelFrame, type LevelPicture, type WayPlace, orbitIn, outEnd, placeFrame, skyUpIn, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, shellCloud, shellNote, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow, type HullTables } from "../../../renderer/src/index.ts";
+  import { firstLook, darkLight, darkLux, starlight, linear255, closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeFor, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, infraredSoft, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, type EyeAt, type LevelFrame, type LevelPicture, type WayPlace, closingIn, orbitIn, outEnd, placeFrame, skyUpIn, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, shellCloud, shellNote, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow, type HullTables } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import type { Pose, ShedShell, SkyLight, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
   import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, heatRgb, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
@@ -32,7 +32,7 @@
   import { shipNames } from "../../system-chart/src/ship-names.ts";
   import { besideOf, CraftFaces, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, visitFrom, type CraftHere, carried } from "./crafts.ts";
   import { docksDrawn, formAnchor, formDrawn, formLines, formMiddle, formReach, formShapes, hasHull, HULL_NEAR, lightAfter, NO_FORMS, type FormHere, type FormMiddle, type FormPlace } from "./forms.ts";
-  import { bandLines, CENTRE_DRAWN, hasChildren, layout, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D, openSpace } from "./bodies.ts";
+  import { acrossFrames, bandLines, CENTRE_DRAWN, COME_IN, GO_OUT, hasChildren, layout, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D, openSpace } from "./bodies.ts";
   import { keepFigures, keepWorn, mayBeSeen, type Figure, type Worn } from "./worn.ts";
 
   let {
@@ -495,6 +495,8 @@
   let metAt = $state.raw<Vec3 | null>(null);
   /** As far off as frames the whole system: past it the picture leans over to the star map's north and the worlds are one with their star. */
   const ROUND = 40;
+  /** As far off as it opens. */
+  const FRAMED = 26;
   const amongStars = $derived.by<LevelFrame | null>(() => {
     const at = levels?.place;
     if (!at || !lay || centreId !== root || between || visitAt || lookingAround || !(isTrue || wire)) return null;
@@ -864,21 +866,100 @@
     const sel = byId(selection);
     return !!sel && sel.id !== centreId && hasChildren(bodies, sel.id);
   }
+  // ── On to the world under the hand (UR6). The wheel closes on it where it is drawn, and its own frame takes over with the
+  // camera where it stands; going out it gives back to the one round it the same way. ──
+  const WORLD_PX = 40;
+  /** One turn of the wheel goes on to what it set out for, ms between notches. */
+  const SAME_TURN_MS = 600;
+  let wheelAt: { clientX: number; clientY: number; timeStamp: number } | null = null;
+  let toward: { id: string; at: number } | null = null;
+  const wheelGoesOn = $derived(!!levels && (isTrue || !!wire) && !visitAt && !between);
+  function underHand(): string | null {
+    const e = wheelAt;
+    wheelAt = null;
+    if (!e || !host || !wheelGoesOn || dist > ROUND) return null;
+    if (!toward || e.timeStamp - toward.at > SAME_TURN_MS || !drawnAt(toward.id)) {
+      const box = host.getBoundingClientRect();
+      const [x, y] = [e.clientX - box.left, e.clientY - box.top];
+      let near = WORLD_PX;
+      toward = null;
+      for (const { b, p } of pins) {
+        if (!p || !drawnAt(b.id)) continue;
+        const d = Math.hypot(p.x - x, p.y - y);
+        if (d < near) ((near = d), (toward = { id: b.id, at: 0 }));
+      }
+    }
+    if (toward) toward.at = e.timeStamp;
+    return toward?.id ?? null;
+  }
+  /** How many of this frame's units a world drawn in it has to one of its own frame's. */
+  function unitsOf(id: string, l: typeof lay): number {
+    const b = moving.find((x) => x.id === id);
+    const own = b && layFor(moving, id);
+    if (!b || !own || !l) return 0;
+    return realScale ? l.dist(b.radius_m ?? 0) / own.dist(b.radius_m ?? 0) : sizeOf(b, false) / sizeOf(b, true);
+  }
+  function takeFrame(id: string, c: { pan: [number, number]; dist: number }) {
+    flying += 1;
+    framings += 1;
+    ((tweening = false), (ladder = null), (following = null));
+    frame = id === root ? null : id;
+    ((pan = c.pan), (dist = c.dist));
+  }
+  /** The wheel, going in to a world: true when it has taken this notch. */
+  function wheelIn(f: number): boolean {
+    const id = underHand();
+    const at = id && drawnAt(id);
+    if (!at || (id === centreId && pan[0] === 0 && pan[1] === 0)) return false;
+    const size = id === centreId ? 1 : unitsOf(id!, lay);
+    if (!(size > 0)) return false;
+    const end = id === centreId ? Math.min(dist, ROUND / 4) : COME_IN * size;
+    const to = Math.max(id === centreId ? MIN : 0, dist * f);
+    const off = closingIn([pan[0] - at[0], pan[1] - at[1], 0], dist, to, end);
+    const k = Math.hypot(off[0], off[1]) < 1e-3 * to ? 0 : dist > end ? 1 : f * f;
+    pan = [at[0] + off[0] * k, at[1] + off[1] * k];
+    dist = to;
+    if (id === centreId || dist > end) return true;
+    takeFrame(id!, acrossFrames({ pan, dist }, at, size, true));
+    // A card already open follows; none is opened, or it would come up under the hand and take the wheel.
+    if (selection && selection !== root) onselect(id!);
+    return true;
+  }
+  /** The wheel, going out from a world's own frame: true when it has gone over to the one round it. */
+  function wheelOut(to: number): boolean {
+    const up = centreBody?.parent;
+    if (!wheelGoesOn || !up || to < GO_OUT) return false;
+    const l = layFor(moving, up);
+    const at = l?.nodes.find((n) => n.id === centreId)?.local;
+    const size = at ? unitsOf(centreId, l) : 0;
+    if (!at || !(size > 0)) return false;
+    takeFrame(up, acrossFrames({ pan, dist: to }, at, size, false));
+    return true;
+  }
+
   // Rule 4: zoom past what the frame carries hands over to the chosen body's frame, or back up.
   function zoomBy(f: number) {
     // Near a world in True a step scales the height over its ground, so the last kilometres take as many steps as the first.
     handMoved = true;
     // Looking around the eye stays put: the wheel and + and − change the Zoom instead (design 4.2).
     if (lookingAround) return setZoomFov(fovDeg * f);
+    if (f < 1 && wheelIn(f)) return;
+    wheelAt = null;
     const next = closeUp ? zoomNear(dist, centreR, f) : dist * f;
+    if (f > 1 && wheelOut(next)) return;
     if (next < MIN && dist <= MIN * (1 + 1e-9) && goDown()) return;
     const sel = byId(selection);
-    if (next < MIN && sel && sel.id !== centreId && hasChildren(bodies, sel.id)) return enter(sel.id);
+    if (f < 1 && next < MIN && sel && sel.id !== centreId && hasChildren(bodies, sel.id)) return enter(sel.id);
     if (next > MAX && (visiting || centreId !== root)) return leave();
-    const to = Math.min(OUT, Math.max(MIN, next));
+    const to = Math.min(OUT, Math.max(Math.min(MIN, dist), next));
     // In from the stars to a fixed way of seeing it: it is that by the time the system is framed.
     const [u, v] = [outward(dist), outward(to)];
     if (v < u && seen !== "free") pitch = SEEN_ELEVATION[seen] + ((pitch - SEEN_ELEVATION[seen]) * v) / u;
+    // Out from a world, its star comes back to the middle by the time the system is framed.
+    if (f > 1 && wheelGoesOn && dist < FRAMED && (pan[0] || pan[1])) {
+      const k = Math.max(0, (FRAMED - to) / (FRAMED - dist));
+      pan = [pan[0] * k, pan[1] * k];
+    }
     dist = to;
     if (amongStars) queueMicrotask(() => levels?.picture.zoomed());
   }
@@ -2576,6 +2657,7 @@
   aria-label={centreId === root ? `3D chart of ${title}` : `3D chart of ${byId(centreId)?.name} and its moons`}
   tabindex="0"
   ondblclick={dbl}
+  onwheelcapture={(e) => (wheelAt = e)}
   oncontextmenu={context}
   data-seen={seen}
   style:touch-action={seen === "free" ? "none" : "pan-y"}
