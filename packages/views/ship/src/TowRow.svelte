@@ -16,9 +16,10 @@
   const inSpace = $derived(!ship.aloft && !ship.ground && !ship.held && !ship.broken);
   const others = $derived(ships.filter((s) => s.construct !== ship.construct && s.source === "record" && !s.broken));
   let cables = $state.raw<Cable[]>([]);
+  const usual = (all: readonly Cable[]) => all.find((c) => c.id === USUAL_CABLE) ?? all[0];
   $effect(() => {
     let on = true;
-    void cablesOf(session).then((all) => on && ((cables = all), (of = all.find((c) => c.id === USUAL_CABLE)?.id ?? all[0]?.id ?? "")));
+    void cablesOf(session).then((all) => on && ((cables = all), (of ||= usual(all)?.id ?? "")));
     return () => (on = false);
   });
 
@@ -41,6 +42,9 @@
 
   type Outline = { path: string; back_m: number; nose_m: number; half_m: number };
   let busy = $state(false);
+  /** What it is doing while it works. */
+  let doing = $state("");
+  const models = new CraftModels();
   let why = $state<string | null>(null);
   let flown = $state.raw<{ tow: LineTows; thick_mm: number; ship: Outline; load: Outline; burn_s: number; name: string } | null>(null);
   $effect(() => {
@@ -71,8 +75,10 @@
   async function fly() {
     busy = true;
     why = null;
+    doing = to ? "Weighing both craft…" : "Weighing her…";
     try {
-      const r = await tried();
+      // A person pressed for it: ahead of the reads the page makes for itself.
+      const r = await (session.urgently ? session.urgently(tried) : tried(session));
       if (typeof r === "string") why = r;
       else {
         flown = r;
@@ -84,13 +90,13 @@
     }
     busy = false;
   }
-  async function tried(): Promise<NonNullable<typeof flown> | string> {
-    const [file, now] = await Promise.all([readPartsFile(), session.campaignNow()]);
-    const cable = cables.find((c) => c.id === of);
+  async function tried(session: ViewSession): Promise<NonNullable<typeof flown> | string> {
+    // What the lines are made of is asked for again: a press can come before the list beside it has.
+    const [file, now, ropes] = await Promise.all([readPartsFile(), session.campaignNow(), cablesOf(session)]);
+    const cable = ropes.find((c) => c.id === of) ?? usual(ropes);
     if (!now.ok) return now.message;
     if (!file || !cable || !ref) return "Its build could not be measured.";
     const palette = stackPalette(file.palette, session.stack().base);
-    const models = new CraftModels();
     const all = await models.of(session, system, [ship.construct, ...(to ? [to] : [])], secondsNow(now.at_s));
     const drawn = (c: string) => {
       const m = all.get(c);
@@ -110,7 +116,7 @@
       heavy_t = sums.sums.record.wet_t ?? NaN;
       load = its.o;
     }
-    const run = (radius_m: number) => session.towLine({
+    const run = (radius_m: number) => ((doing = `Trying a line ${thickWords(radius_m * 2000)} thick…`), session.towLine({
       design: ref,
       ...(standing ? { state: standing } : {}),
       load: { mass_t: heavy_t },
@@ -120,7 +126,7 @@
       slack_m,
       brakes_n: brakes_kn * 1000,
       run_s: Math.min(3600, burn_s + COAST_S),
-    });
+    }));
     const { r, radius_m } = thick_mm ? { r: await run(thick_mm / 2000), radius_m: thick_mm / 2000 } : await towThickEnough(run, { density_kg_m3: LINE_KG_M3, strength_j_kg: cable.strength_j_kg });
     if (!r.ok) return r.message;
     return { tow: r.tow, thick_mm: radius_m * 2000, ship: mine.o, load, burn_s, name: to ? others.find((s) => s.construct === to)?.name || "it" : `${sayNumber(heavy_t, 3)} t` };
@@ -170,11 +176,12 @@
   const pulls = $derived(flown ? flown.tow.run.moments.filter((m) => m.after_s <= ends_s).map((m) => `${(100 * m.after_s) / ends_s},${30 - (28 * Math.min(m.pull_n, flown!.tow.run.pull_most_n)) / flown!.tow.run.pull_most_n}`).join(" ") : "");
   const time = (s: number) => (s < 90 ? `${sayNumber(s, 2)} s` : s >= 5400 ? `${sayNumber(s / 3600, 2)} h` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`);
   const force = (n: number) => (n < 1 ? "no pull" : n >= 1e6 ? `${sayNumber(n / 1e6, 3)} MN` : `${sayNumber(n / 1000, 3)} kN`);
+  const thickWords = (mm: number) => (mm >= 1000 ? `${sayNumber(mm / 1000, 2)} m` : `${sayNumber(mm, 2)} mm`);
   const words = $derived.by(() => {
     if (!flown) return [];
     const { run: r, ship: a, load: b } = flown.tow;
     const she = ship.name || "her";
-    const thick = flown.thick_mm >= 1000 ? `${sayNumber(flown.thick_mm / 1000, 2)} m` : `${sayNumber(flown.thick_mm, 2)} mm`;
+    const thick = thickWords(flown.thick_mm);
     const over = (x: typeof a) => (x.g_limit && x.felt_most_g > x.g_limit ? `, more than the ${sayNumber(x.g_limit, 2)} g it is built for` : "");
     const jerk = `The jerk is ${sayNumber(a.felt_most_g, 2)} g aboard ${she}${over(a)}, and ${sayNumber(b.felt_most_g, 2)} g on ${flown.name}${over(b)}.`;
     if (r.parted_s !== null) return [`The line is ${thick} thick. It breaks ${time(r.parted_s)} in, at ${force(r.parts_at_n)}, and ${flown.name} is left behind.`, jerk];
@@ -212,6 +219,7 @@
       <p><label title="Once she stops, what she tows pushes back this hard, so it does not come on after her">What is towed holds back with <input type="number" min="0" step="any" bind:value={brakes_kn} data-tow-brakes /> kN once she stops</label></p>
     </details>
     <p><button type="button" disabled={busy} onclick={fly} data-tow-go>{busy ? "Working it out…" : "Try it"}</button></p>
+    {#if busy}<p class="muted" aria-live="polite" data-tow-doing>{doing}</p>{/if}
     {#if why}<p class="muted" aria-live="polite" data-tow-why>{why}</p>{/if}
     {#if flown && now && frame}
       <svg viewBox="{frame.left} {-frame.h / 2} {frame.w} {frame.h}" role="img" aria-label="Both craft and the line between them from the side, to scale" data-tow-picture>

@@ -233,6 +233,7 @@ export type { LeadingArmWords, GalaxySpin, GalaxyAsk, GalaxyChart, GalaxyRing, G
 export { LIKE_THE_MILKY_WAY, homeFits, findHomes, cellsAround } from "./home-finder.ts";
 export type { HomeWish, HomeFit } from "./home-finder.ts";
 export { SENSORS, camera, project, discPx, pointPx, towards, magWords, angleWords, unprojectCamera, windowFroms, moonOffset } from "./window.ts";
+export { orbitLoop, orbitPlane, orbitWay, type OnOrbit } from "./orbit-way.ts";
 export type { WindowAsk, WindowView, Seen, Camera, WindowFrom } from "./window.ts";
 export { SIGNIFICANCE_PARTS, valueWords, fieldWords, evidenceWords, storyBrief } from "./story.ts";
 export type { SifterDoc, StoryEvidence, StoryHit, SiftAsk, SiftResult } from "./story.ts";

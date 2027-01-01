@@ -172,7 +172,7 @@ const PICTURE: [&str; 20] = [
 /// Facts that say where a world is and how it stands on a date. Sent, on the
 /// same terms, for a world whose orbit they are shown and for what it goes
 /// round: a card may keep a star's mass back, but the orbit drawn needs it.
-const MOTION: [&str; 14] = [
+const MOTION: [&str; 15] = [
     "orbit.",
     "parent",
     "spin.",
@@ -183,6 +183,7 @@ const MOTION: [&str; 14] = [
     "body.rotation_period",
     "body.initial_spin_rate",
     "body.obliquity",
+    "body.j2",
     "body.prime_meridian",
     "body.moment_of_inertia_factor",
     "interior.tidal_k2_over_q",
