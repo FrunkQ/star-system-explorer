@@ -31,3 +31,7 @@ dots). The open sea's horizon from 2 m and 40 m up looks the same with the depth
 not to be had there, so that they stay away is not shown by picture. Not yet looked at on a graphics card.
 How the blobs were found: each material marked its own impossible pixels in a colour of its own, then the ground marked which
 part of its sum was wrong. Hiding parts of the scene misled: the picture softens between shots, and that alone removes them.
+
+## The free camera check read two things at two moments
+
+`free-camera.e2e` went red once here and once on another PR's branch (head 74d80ab2): "Vault is on the line of sight (515,339)". After "Look at", the side card opens about 50 ms later and the line of sight steps from 720 to 515, the world with it. The check asked where the world was, then where the line of sight was, and the card could open between the two. It now reads both at one moment, with the same 3 pixel limit.
