@@ -2,11 +2,12 @@
 // Usage: node tests/ui/party.e2e.mjs [--screens <dir>]. The Solar System with the Traveller pack: picking Earth makes
 // Earth the voyage's start; a far trader added at Earth becomes the party's ship; Voyages flies it from Earth to
 // Mars ("Fly … there" moves it) and offers "Land here", which opens Land on Mars. Voyages' names never overlap.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { desk as toDesk, go, pinClock, orbitsInALine } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const server = await serve();

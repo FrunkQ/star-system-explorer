@@ -2,12 +2,13 @@
 // system is exactly the colour asked for, on the page and in the saved picture; a postcard saves wide from the same
 // camera, at the same height of view; the size is remembered.
 // Usage: node tests/ui/picture-sizes.e2e.mjs [--screens <dir>] [--4k].
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import { copyFileSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { more } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 import { trueOnly } from "./true.mjs";
+keepGlobe();
 
 trueOnly();
 const { screens } = cli();
