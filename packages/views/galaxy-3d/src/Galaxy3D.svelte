@@ -10,7 +10,7 @@
 <script lang="ts">
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
-  import { AUTO_DIM_FLOOR, TELESCOPE, besideHeavy, camAxes, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, galaxyLightCloudOff, LONG_CLIP, GALAXY_CLOUDS, galaxyLightWords, heightAt, makeDissolve, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, movingGalaxy, takenFrom, turnedAt, turnedBy, wayClouds, wayExposure, wayGasScale, wayLeast, wayMeter, wayPointers, targetLight, type WayFrame, type WayNamed, wholeDwarfs, type GalaxyBand, type LightCloud, type OrbitCam, type SharedSeat, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WayStars } from "../../../renderer/src/index.ts";
+  import { AUTO_DIM_FLOOR, TELESCOPE, besideHeavy, camAxes, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, galaxyLightCloudOff, LONG_CLIP, GALAXY_CLOUDS, galaxyLightWords, heightAt, makeDissolve, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, movingGalaxy, takenFrom, turnedAt, turnedBy, wayClouds, wayExposure, wayGasScale, wayLeast, wayMeter, wayPointers, targetLight, type WayFrame, type WayNamed, wholeDwarfs, type GalaxyBand, type LevelPicture, type LightCloud, type OrbitCam, type SharedSeat, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WayStars } from "../../../renderer/src/index.ts";
   import { GALAXY_TRUE } from "../../../renderer/src/recipes.ts";
   import { adaptedKey, constant, discEdge, discNames, HUMAN_EYE, SUBJECT, longerWords, meteredAt, pictureFrame, pictureNow, pictureTime, sayNumber, SEEN_ELEVATION, type CameraMetered, type FaintExposure, type GalaxyChart, type GalaxyMotion, type GalaxyTails, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
@@ -46,6 +46,7 @@
     onway,
     named = [],
     shared = null,
+    picture = null,
   }: {
     chart: GalaxyChart;
     /** "3d": the chart's diagram turned in 3D; "true": the galaxy in light. */
@@ -108,6 +109,9 @@
     named?: readonly WayNamed[];
     /** Its place in a picture shared with other levels (renderer stage/shared.ts), in place of a canvas of its own. */
     shared?: SharedSeat | null;
+    /** The one picture behind the levels (renderer stage/level-picture.ts), in place of a canvas of its own: the wheel then
+     * goes on out of the galaxy, where it is ours. */
+    picture?: LevelPicture | null;
   } = $props();
   const sunOn = $derived(sunPath ?? hud);
   const edgeOn = $derived(edges ?? hud);
@@ -230,8 +234,9 @@
   // A journey carries the camera from the galaxies nearby, where our galaxy is a few hundred kiloparsecs across the
   // picture: the port must honour that width, or the galaxy arrives several times too big and then seems to shrink
   // (GZB1). Hand zooming keeps its own limit.
-  const MAX = $derived(outer * (journey ? 2000 : multi ? 24 : 8));
-  const zoomBy = (f: number) => (dist = zoomCam({ yaw, pitch, dist, pan }, f, { near: MIN, far: MAX }).dist);
+  const goesOn = $derived(!!picture && !!chart.home && isTrue && !wire && chart.at_gyr >= chart.now_gyr - 1e-6);
+  const MAX = $derived(outer * (journey ? 2000 : multi || goesOn ? 24 : 8));
+  const zoomBy = (f: number) => ((dist = zoomCam({ yaw, pitch, dist, pan }, f, { near: MIN, far: MAX }).dist), picture?.zoomed());
   const eye = $derived<Vec3>(orbitCamEye({ yaw, pitch, dist, pan, held }));
   const FOV = $derived((fov_deg * Math.PI) / 180);
   const rel = (p: readonly [number, number, number]): Vec3 => [Math.fround(p[0] - eye[0]), Math.fround(p[1] - eye[1]), Math.fround(p[2] - eye[2])];
@@ -247,6 +252,7 @@
   });
 
   let host: HTMLDivElement | undefined = $state();
+  let box: HTMLDivElement | undefined = $state();
   let w = $state(0);
   let h = $state(0);
   const token = (name: string, fallback?: string) => {
@@ -265,7 +271,8 @@
   // The one world stage (renderer stage/stage.ts): its GPU or, with none (or the canvas tier chosen), the face-on
   // picture tilted on the 2D canvas below.
   $effect(() => {
-    const seat = untrack(() => shared);
+    const front = untrack(() => picture);
+    const seat = untrack(() => (front && box ? front.sit(box, { level: "galaxy", frame: () => (goesOn ? { home: [0, 0, 0], m_per_unit: KPC_M } : null), arrive }) : shared));
     const el = seat ? host : canvas?.parentElement;
     if (!el || !host || (!seat && (!canvas || !canvas2d))) return;
     const st = createStage({
@@ -275,6 +282,7 @@
       pixelRatio: "rest",
       backend: untrack(() => tier) === "canvas" ? "canvas2d" : "auto",
       rest: 0,
+      busy: () => isTrue && !cloud,
       // Its cost is the card's, which the work handed to it does not show: the governor learns the card's own time.
       timing: true,
       frame,
@@ -402,6 +410,12 @@
   const setCam = (o: OrbitCam) => ((yaw = o.yaw), (pitch = o.pitch), (dist = o.dist), (pan = [o.pan[0], o.pan[1]]), (held = o.held ?? null), (roll = o.roll ?? 0));
   /** How far the eye is from the place a journey comes in to, kpc. */
   const toPlace = () => (place ? Math.hypot(eye[0] - place.kpc[0], eye[1] - place.kpc[1], eye[2] - place.kpc[2]) : Infinity);
+  /** The wheel brought the camera here from the galaxies nearby: this one looks from the same place. */
+  function arrive({ eye: at, look }: { eye: Vec3; look: Vec3 }) {
+    const d: Vec3 = [at[0] - look[0], at[1] - look[1], at[2] - look[2]];
+    const r = Math.hypot(...d) || 1;
+    setCam({ yaw: Math.atan2(d[1], d[0]), pitch: Math.asin(Math.max(-1, Math.min(1, d[2] / r))), dist: Math.max(MIN, Math.min(MAX, r * 1e3)), pan: [look[0] * 1e3, look[1] * 1e3] });
+  }
   /** A kiloparsec in metres (IAU 2015 B2: the parsec from the astronomical unit). */
   const KPC_M = 1e3 * constant("pc");
   const camFrame = () => ({ about: chart.halo, m_per_unit: KPC_M, fovY: FOV, frame: "still" as const });
@@ -701,8 +715,8 @@
   data-warped={warped ? "yes" : "no"}
   data-journey={journey ? "" : undefined}
 >
-  <div class="stage" bind:clientWidth={w} bind:clientHeight={h}>
-    {#if !shared}
+  <div class="stage" bind:this={box} bind:clientWidth={w} bind:clientHeight={h}>
+    {#if !shared && !picture}
       <canvas bind:this={canvas} class="gpu" class:off={using !== "gpu"} aria-hidden="true"></canvas>
       <canvas bind:this={canvas2d} class="c2d" class:off={using !== "canvas"} aria-hidden="true"></canvas>
     {/if}
