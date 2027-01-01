@@ -480,6 +480,8 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.float.drag_in_liquid", Reach::Follows(&[])),
     ("sse.float.pressure_below", Reach::Follows(&[])),
     ("sse.float.push_in_liquid", Reach::Follows(&[])),
+    ("sse.fly.lift_and_hover", Reach::Follows(&[])),
+    ("sse.fly.level_flight", Reach::Follows(&[])),
 ];
 
 /// The cosmos chain's stages (DM1, galaxy histories design section 3.3).
