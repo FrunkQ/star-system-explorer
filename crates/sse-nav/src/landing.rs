@@ -226,6 +226,13 @@ fn push_in(on: &Push, pressure_pa: f64) -> f64 {
     f
 }
 
+/// The share of their full push its engines keep in air at this pressure, where its parts say how hard they push.
+// plumbing: one push as a share of another; the push in air is a block's
+pub fn push_kept(f: &Figures, pressure_pa: f64) -> Option<f64> {
+    let on = if f.down.n > 0 { f.down } else { f.astern };
+    (on.thrust_n > 0.0).then(|| push_in(&on, pressure_pa) / on.thrust_n)
+}
+
 /// How long it takes to swing from its belly onto its tail, s, its engines pushing as hard as it weighs here.
 // plumbing: its weight, and how far its engines are from the middle of its mass; the turn is a block's
 fn turn_time(f: &Figures, on: &Push, propellant_kg: f64, gravity_m_s2: f64) -> f64 {
@@ -439,6 +446,12 @@ pub fn comes_down(
                     .join("; ")
             ),
         };
+    if let (Can::Yes, Some(r)) = (can, &out.outcome.roll) {
+        words.push_str(&format!(
+            " It comes in on its wings, so it needs a level runway: it rolls {:.1} km before it stops.",
+            r.distance_m / 1000.0
+        ));
+    }
     if left_behind && can == Can::Yes {
         words.push_str(" The rest is left behind to burn.");
     }
