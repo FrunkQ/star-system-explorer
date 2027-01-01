@@ -489,3 +489,31 @@ fn a_strong_ship_climbs_out_of_deep_air() {
         );
     }
 }
+
+/// A ship with push to spare eases off in Titan's thick air instead of spending itself on it, and comes up with about
+/// as much left as one with less push; flat out, ten times its weight fell short of orbit.
+#[test]
+fn a_very_strong_ship_eases_off_in_thick_air() {
+    let p = crate::settings().ascent.clone();
+    let (r, gm) = (2.5747e6, 8.978e12);
+    let g = gm / (r * r);
+    let (_, air) = giant_air(g, 94.0, 71.0, 0.028, 0.2, 1.4);
+    let site = Site {
+        name: "Titan".into(),
+        radius_m: r,
+        gravity_m_s2: g,
+        ground_m: 0.0,
+        spin_m_s: 11.7,
+        air: &air,
+    };
+    let left = [3.0, 10.0].map(|push| {
+        let mut v = single("trial", 28e3, 83e3, 1, 111e3 * push * g, 1000.0);
+        (v.length_m, v.width_m, v.g_limit) = (40.0, 8.0, Some(6.0));
+        v.stages[0].engines[0].exit_width_m = 0.0;
+        let o = ascend(&p, &site, &v, None).unwrap().outcome;
+        assert_eq!(o.result, "orbit", "{push}: {o:?}");
+        assert!(o.drag_loss_m_s < 1000.0, "{push}: {o:?}");
+        o.propellant_left_kg
+    });
+    near("propellant left", left[1], left[0], 3000.0);
+}

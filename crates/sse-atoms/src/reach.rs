@@ -455,6 +455,7 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.launch.nose_shape", Reach::Follows(&[])),
     ("sse.launch.rocket_drag", Reach::Follows(&[])),
     ("sse.launch.climb_rates", Reach::Follows(&[])),
+    ("sse.launch.ease_off", Reach::Follows(&[])),
     ("sse.launch.steer_to_orbit", Reach::Follows(&[])),
     ("sse.launch.orbit_reached", Reach::Follows(&[])),
     ("sse.launch.jet_width", Reach::Follows(&[])),

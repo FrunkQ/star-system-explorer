@@ -1685,6 +1685,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("launch.base_filled", "share of the base that burning engines fill"),
     ("launch.drag_coefficient", "drag over the air's push on the body's face"),
     ("launch.push", "thrust over the rocket's mass"),
+    ("launch.ease_from", "drag over weight at which a climbing rocket's engines begin to ease off"),
     ("launch.pitch", "how far the thrust points above level, radians"),
     ("launch.drag_slowing", "drag over the rocket's mass"),
     ("launch.air_path", "how far its way through the air points above level, radians"),

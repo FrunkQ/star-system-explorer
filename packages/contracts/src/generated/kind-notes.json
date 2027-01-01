@@ -1144,6 +1144,7 @@
   "launch.drag_coefficient": "drag over the air's push on the body's face",
   "launch.drag_slowing": "drag over the rocket's mass",
   "launch.dynamic_pressure": "push of the air on each square metre met head on",
+  "launch.ease_from": "drag over weight at which a climbing rocket's engines begin to ease off",
   "launch.exhaust_gamma": "ratio of the exhaust's heat capacities",
   "launch.exit_mach": "Mach number of the gas at the nozzle's mouth",
   "launch.exit_pressure": "pressure of the gas at the nozzle's mouth",
