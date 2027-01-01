@@ -6,11 +6,11 @@
   a ship. This asks and shows; what is flown is handed to `onfly`, so whoever holds the seat sends it their own way.
 -->
 <script lang="ts">
-  import { buildOf, DESIGN_FIELD, designRefOf, diveDangers, diveLeg, downWords, factOf, hullWords, pumpWords, type AloftAir, type DivePlan, type Json, type PlayerSubject, type ShipNow, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { buildOf, DESIGN_FIELD, designRefOf, diveDangers, diveLeg, downWords, factOf, hullWords, pumpWords, type AirWay, type AloftAir, type DivePlan, type Json, type PlayerSubject, type ShipNow, type ViewSession } from "../../../ui-contract/src/index.ts";
   import Afloat from "../../constructs/src/Afloat.svelte";
   import { secondsNow, tanksOf } from "./join.ts";
 
-  let { session, system, world, construct, ship, ships, now_s, trueLimit = false, onfly }: {
+  let { session, system, world, construct, ship, ships, now_s, trueLimit = false, onfly, onwatch }: {
     session: ViewSession;
     system: string;
     /** The world whose air it is. */
@@ -24,6 +24,8 @@
     trueLimit?: boolean;
     /** Fly it: the leg for `commit_flight`, and what was chosen. Answers with what went wrong, or null. */
     onfly: (leg: Json, chosen: { way: "down" | "up"; bar: number; station?: string }) => Promise<string | null>;
+    /** Show it going, as planned, without flying it. */
+    onwatch?: (way: AirWay) => void;
   } = $props();
 
   const up = $derived(!!ship.aloft || ship.kind === "docked");
@@ -109,6 +111,10 @@
     if (!why) open = false;
   }
   const goes = $derived(!!plan && (up ? plan.can : plan.gets_down));
+  const watched = $derived.by((): AirWay | null => {
+    const way = up ? plan?.up : plan?.down;
+    return way ? { way: up ? "up" : "down", gone_s: 0, path: way.path, ...(station ? { to: station.construct } : up && ship.kind === "docked" && ship.with ? { to: ship.with } : {}) } : null;
+  });
   const sentence = (t: string) => `${t[0]?.toUpperCase() ?? ""}${t.slice(1)}.`;
 </script>
 
@@ -134,7 +140,7 @@
         {#if !up && pumpWords(plan)}<p data-dive-fill>{pumpWords(plan)}</p>{/if}
         {#if hullWords(plan)}<p data-dive-hull class:warn={(plan.pressed.strain ?? 0) > 1}>{hullWords(plan)}</p>{/if}
         {#each diveDangers(plan).filter((h) => h.kind !== "pressure") as h, i (i)}<p class="warn" data-level={h.level}>{sentence(h.why)}</p>{/each}
-        {#if goes}<p><button type="button" class="go" disabled={flying} onclick={fly} data-dive-go>{flying ? "Setting out…" : up ? "Climb now" : station ? "Dive to it now" : "Dive now"}</button></p>{/if}
+        {#if goes}<p><button type="button" class="go" disabled={flying} onclick={fly} data-dive-go>{flying ? "Setting out…" : up ? "Climb now" : station ? "Dive to it now" : "Dive now"}</button>{#if onwatch && watched} <button type="button" class="go" onclick={() => onwatch(watched!)} data-dive-watch>Watch it first</button>{/if}</p>{/if}
       {/if}
       {#if why}<p class="warn" role="alert" data-dive-why>{why}</p>{/if}
     {/if}

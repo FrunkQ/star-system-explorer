@@ -4,8 +4,9 @@
 // does to its hull, sends it to the station, and brings it back to orbit.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { desk, go, more } from "./nav.mjs";
-import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { diveStart, floatStation, putShip } from "./dive-start.mjs";
+import { desk } from "./nav.mjs";
+import { chromium, cli, serve, shooter } from "./harness.mjs";
 
 const { screens } = cli();
 const server = await serve();
@@ -14,29 +15,13 @@ const step = (s) => console.log(`dive e2e: ${s}`);
 
 try {
   const browser = await chromium.launch();
-  const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: screens ? 2 : 1 })).newPage();
-  const errors = collectErrors(gm);
-  await startAt(gm, server.base, "sol");
-  const venus = gm.locator('.area-chart .body[aria-label^="Venus"]').first();
-  await venus.waitFor({ timeout: 60000 });
-  await venus.locator(".hit").click({ timeout: 30000 });
-  const address = `${decodeURIComponent(gm.url()).match(/u:[^/]+\/sys:[\w@-]+/)?.[0]}/body:venus`;
-  const drive = (c, a) => gm.evaluate(([x, y]) => globalThis.sse.drive(x, y), [c, a]);
-
-  assert.equal((await drive("add_construct", { at: address })).status, "done");
-  await gm.locator("[data-construct-make]").click();
-  const maker = gm.locator("[data-base-maker]");
-  await maker.locator("[data-base-afloat]").click({ timeout: 60000 });
-  await maker.locator("[data-afloat-level]").waitFor({ timeout: 60000 });
-  await maker.locator("[data-base-name]").fill("High Garden");
-  await maker.locator("[data-base-put]").click();
-  await maker.waitFor({ state: "hidden", timeout: 60000 });
+  const at = await diveStart(browser, server.base, "Venus", { scale: screens ? 2 : 1 });
+  const { gm, errors } = at;
+  await floatStation(at, "High Garden");
   step("a station floats at Venus");
 
   // A design already made floats too, once it is given an envelope: this one is weighed and hung under it.
-  await drive("select", { address });
-  assert.equal((await drive("add_construct", { at: address })).status, "done");
-  const form = gm.locator("[data-add-construct]");
+  const form = await at.put();
   const pick = form.locator("[data-construct-design]");
   await pick.first().waitFor({ timeout: 60000 });
   step((await pick.evaluateAll((all) => all.map((e) => e.getAttribute("data-construct-design")))).join(" "));
@@ -50,12 +35,7 @@ try {
   await form.waitFor({ state: "hidden", timeout: 30000 }).catch(async () => assert.fail(await form.innerText()));
   step("a design from the list floats at Venus");
 
-  await drive("select", { address });
-  assert.equal((await drive("add_construct", { at: address })).status, "done");
-  await form.locator('[data-construct-design="kittiwake"]').click({ timeout: 60000 });
-  await form.locator("[data-construct-name]").fill("Kittiwake");
-  await form.locator("[data-construct-add]").click();
-  await form.waitFor({ state: "hidden", timeout: 30000 }).catch(async () => assert.fail(await form.innerText()));
+  await putShip(at, "kittiwake", "Kittiwake");
 
   await desk(gm, "Edit");
   const row = gm.locator("[data-ship-card] [data-dive]");
@@ -89,5 +69,5 @@ try {
   assert.deepEqual(errors, []);
   await browser.close();
 } finally {
-  server.close?.();
+  server.kill();
 }

@@ -1532,6 +1532,7 @@ fn hop_json(p: &Piece, at_s: i64) -> Option<serde_json::Value> {
         to_lat_deg,
         to_lon_deg,
         path,
+        then,
         ..
     } = &p.state
     else {
@@ -1540,14 +1541,24 @@ fn hop_json(p: &Piece, at_s: i64) -> Option<serde_json::Value> {
     let gone = (at_s - p.from_s) as f64;
     let to = (*to_lat_deg, *to_lon_deg);
     let (lat, lon, h) = sse_nav::hop::along((*lat_deg, *lon_deg), to, path, gone);
-    Some(serde_json::json!({
+    let mut out = serde_json::json!({
         "lat_deg": lat,
         "lon_deg": lon,
         "height_m": h,
         "to_lat_deg": to.0,
         "to_lon_deg": to.1,
         "left_s": p.to_s.map(|t| t - at_s),
-    }))
+    });
+    // A dive or a climb (DV1): the whole way through the air, for a picture of it going.
+    if let Some(then) = then.as_deref() {
+        let up = matches!(then, State::Orbit { .. });
+        let mut a = serde_json::json!({ "way": if up { "up" } else { "down" }, "gone_s": gone, "path": path });
+        if let State::Docked { to } = then {
+            a["to"] = to.as_str().into();
+        }
+        out["air"] = a;
+    }
+    Some(out)
 }
 
 /// Where in a world's air something afloat is by now (BM4): over what

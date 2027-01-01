@@ -91,7 +91,7 @@ export interface ShipNow {
   /** Afloat in a world's air (BM4): over what, and at what level, the wind having carried it there by this date. */
   aloft?: { lat_deg: number; lon_deg: number; p_bar: number; z_m: number; implausible?: string; /** Held up on its engines with a line let down (HL1), not afloat. */ held?: import("./hang-line.ts").HeldThere };
   /** On its way over a world's ground from one spot to another (HP1): over what now, how high, and where it comes down. */
-  hop?: { lat_deg: number; lon_deg: number; height_m: number; to_lat_deg: number; to_lon_deg: number; left_s: number };
+  hop?: { lat_deg: number; lon_deg: number; height_m: number; to_lat_deg: number; to_lon_deg: number; left_s: number; /** Down into the world's air, or up out of it (DV1). */ air?: import("./air-way.ts").AirWay };
   words: string;
   progress?: number;
 }

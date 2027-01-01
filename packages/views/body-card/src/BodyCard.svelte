@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { constant, sayNumber, drawnInside, heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, ownRowsOf, ownValues, setValues, say, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, knownAt, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
+  import { inAir, constant, sayNumber, drawnInside, heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, ownRowsOf, ownValues, setValues, say, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, knownAt, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
   import PlayerCard from "../../player-stack/src/PlayerCard.svelte";
   import { Card, CardField, KnownTo, NameField, Stamp, ageWords, opensFrom, starsOf } from "../../../chart-grammar/src/index.ts";
   import { parseFact } from "./parse.ts";
@@ -58,7 +58,7 @@
     return of >= 0.001 ? `, at ${sayNumber(of * 100, 3, { decimals: 1 })}% of light's speed` : "";
   });
   /** UR8: see it where it is, beside the world it circles. */
-  const beside = $derived((shipNow?.near || shipNow?.aloft) && ctx.goBeside ? () => ctx.goBeside!(shipNow!.construct) : undefined);
+  const beside = $derived((shipNow?.near || (shipNow && inAir(ctx.ships?.()?.now.ships, shipNow.construct))) && ctx.goBeside ? () => ctx.goBeside!(shipNow!.construct) : undefined);
   // The world it is over is the next thing seen: its quick face is read while this card is open, as a world's own card
   // reads its own (BodyPicture), so going beside the ship does not arrive over a plain grey ball.
   // (A craft held by another says its carrier in `with` and the world in `near.with`; one bound for the star has no ground.)
@@ -430,7 +430,7 @@
           {#key craft.address}<Refuel {ctx} {scene} ship={shipNow} {craft} name={shipNow.name || "This ship"} /><Orders {ctx} {scene} ship={shipNow} />{/key}
           <div class="craft-rows" data-craft-rows={craft.address}>
           {#key craft.address}<StateRow session={ctx.session} construct={craft} way={stateWay(ws.desk, ctx.session.seat.authority === "gm")} now_s={ws.time?.now_s} tick={ws.revision} bind:standing={craftStanding} bind:design={craftDesign} />{/key}
-          {#if shipNow}{#key craft.address}<AttachRow session={ctx.session} system={scene.system} ship={shipNow} ships={ctx.ships?.()?.now.ships ?? []} way={stateWay(ws.desk, ctx.session.seat.authority === "gm")} />{/key}{#if ["set", "begin"].includes(stateWay(ws.desk, ctx.session.seat.authority === "gm"))}{#key craft.address}<HoldRow session={ctx.session} system={scene.system} construct={craft} ship={shipNow} standing={craftStanding?.state ?? null} subjects={scene.subjects} /><TowRow session={ctx.session} system={scene.system} construct={craft} ship={shipNow} ships={ctx.ships?.()?.now.ships ?? []} standing={craftStanding?.state ?? null} />{#if ws.time}<DiveRow session={ctx.session} system={scene.system} construct={craft} ship={shipNow} ships={ctx.ships?.()?.now.ships ?? []} subjects={scene.subjects} now_s={ws.time.now_s} />{/if}<DestroyRow {ctx} system={scene.system} ship={shipNow} ships={ctx.ships?.()?.now.ships ?? []} />{/key}{/if}{/if}
+          {#if shipNow}{#key craft.address}<AttachRow session={ctx.session} system={scene.system} ship={shipNow} ships={ctx.ships?.()?.now.ships ?? []} way={stateWay(ws.desk, ctx.session.seat.authority === "gm")} />{/key}{#if ["set", "begin"].includes(stateWay(ws.desk, ctx.session.seat.authority === "gm"))}{#key craft.address}<HoldRow session={ctx.session} system={scene.system} construct={craft} ship={shipNow} standing={craftStanding?.state ?? null} subjects={scene.subjects} /><TowRow session={ctx.session} system={scene.system} construct={craft} ship={shipNow} ships={ctx.ships?.()?.now.ships ?? []} standing={craftStanding?.state ?? null} />{#if ws.time}<DiveRow session={ctx.session} system={scene.system} construct={craft} ship={shipNow} ships={ctx.ships?.()?.now.ships ?? []} subjects={scene.subjects} now_s={ws.time.now_s} onwatch={ctx.goBeside && ((a) => ctx.goBeside!(a.construct, a))} />{/if}<DestroyRow {ctx} system={scene.system} ship={shipNow} ships={ctx.ships?.()?.now.ships ?? []} />{/key}{/if}{/if}
           {#key craft.address}<PartyButton session={ctx.session} {ws} system={scene.system} {craft} name={shipNow?.name || craft.address} />{/key}
           </div>
           {#if craftDesign}{#key craftDesign}<div class="craft-model" data-craft-model={craft.address}><ShipBuilder {ctx} saved={craftDesign.build} states={craftDesign.states} standing={craftStanding} ontrue={beside} readonly /></div>{/key}{/if}

@@ -3,12 +3,12 @@
   air. It flies at once, on the campaign's clock.
 -->
 <script lang="ts">
-  import { type Json, type PlayerSubject, type SceneSubject, type ShipNow, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { type AirWay, type Json, type PlayerSubject, type SceneSubject, type ShipNow, type ViewSession } from "../../../ui-contract/src/index.ts";
   import { surfacePressureOf } from "../../../renderer/src/index.ts";
   import DiveControl from "./DiveControl.svelte";
   import { secondsNow } from "./join.ts";
 
-  let { session, system, construct, ship, ships, subjects, now_s }: { session: ViewSession; system: string; construct: PlayerSubject; ship: ShipNow; ships: readonly ShipNow[]; subjects: readonly SceneSubject[]; now_s: bigint } = $props();
+  let { session, system, construct, ship, ships, subjects, now_s, onwatch }: { session: ViewSession; system: string; construct: PlayerSubject; ship: ShipNow; ships: readonly ShipNow[]; subjects: readonly SceneSubject[]; now_s: bigint; /** Show it going: the craft, the world, and its way through the air. */ onwatch?: (at: { construct: string; world: string; way: AirWay }) => void } = $props();
 
   // Docked to something afloat, it is where that is.
   const at = $derived(ship.aloft ? ship.with : ship.kind === "docked" ? ships.find((s) => s.construct === ship.with && s.aloft)?.with : ship.kind === "orbit" ? (ship.near?.with ?? ship.with) : undefined);
@@ -26,5 +26,5 @@
 </script>
 
 {#if host && airy && session.commitFlight && session.seat.authority === "gm"}
-  <DiveControl {session} {system} world={{ address: host.address, label: host.label }} {construct} {ship} {ships} {now_s} trueLimit onfly={fly} />
+  <DiveControl {session} {system} world={{ address: host.address, label: host.label }} {construct} {ship} {ships} {now_s} trueLimit onfly={fly} onwatch={onwatch && ((way) => onwatch({ construct: ship.construct, world: host.address, way }))} />
 {/if}

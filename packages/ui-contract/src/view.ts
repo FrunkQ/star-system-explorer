@@ -171,7 +171,7 @@ export interface Workspace {
   zoomAsk?: { mm: number; n: number } | null;
   /** UR8: something afloat in a world's air to be seen from beside it there: the ground view goes down into the air to
    * it, on a world with ground too. Null or absent: the ground. */
-  airAsk?: { id: string; body: string; /** From a card: where to watch it from and which way. */ from?: { seat: import("./bookmark.ts").AirSeat; pose: import("./pose.ts").Pose } } | null;
+  airAsk?: { id: string; body: string; /** From a card: where to watch it from and which way. */ from?: { seat: import("./bookmark.ts").AirSeat; pose: import("./pose.ts").Pose }; /** A way through that air to watch it go, planned or in hand (DV1). */ way?: import("./air-way.ts").AirWay } | null;
   /** How the ground view watches a craft held in the air now (HL1), kept current by it for a card, with `camera`. */
   airSeat?: (() => import("./bookmark.ts").AirSeat) | null;
   /** The sensor panel asks the Workshop's Sensors maker (CB3) to open on a new blend started from a lens (`from`), or on
@@ -340,7 +340,7 @@ export interface ViewContext {
   /** Go to a place, as a link or a step on the place line does (DN5: `groundPlace`, the zoom down onto the ground). */
   goPlace?(place: import("./place.ts").Place): void;
   /** UR8: see a craft in orbit where it is, beside its world, in the system's True picture. Absent where none can be shown. */
-  goBeside?(construct: string): void;
+  goBeside?(construct: string, /** Its way through a world's air, to watch it go (DV1). */ through?: { world: string; way: import("./air-way.ts").AirWay }): void;
   /** Put a ship, station or site on a world's ground at a spot (CP1, the `add_construct` command). */
   putOnGround?(at: { world: string; lat_deg: number; lon_deg: number }): void;
   /** Open a system in the chart (Y5e: Go there on a star in the sky, once it has grown into a system). */

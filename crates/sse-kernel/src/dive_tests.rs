@@ -47,7 +47,6 @@ fn census() {
             .keys()
             .filter(|d| std::env::var("ONLY").map_or(true, |o| *d == &o))
         {
-            let t = std::time::Instant::now();
             let r = ask(&mut k, &at(w), bar, id, json!({"true_limit": true}));
             let p = &r["dive"]["pressed"];
             let words = r["dive"]["words"].to_string();
@@ -56,14 +55,13 @@ fn census() {
                 && !words.contains("too weak")
             {
                 println!(
-                    "{w} {id}: {words} {} | {} {} {} | strain {:.2} heat {:.3} {} ms",
+                    "{w} {id}: {words} {} | {} {} {} | strain {:.2} heat {:.3}",
                     r["message"],
                     r["dive"]["down"],
                     r["dive"]["up"],
                     r["dive"]["full_kg"],
                     p["strain"].as_f64().unwrap_or(f64::NAN),
                     p["heat"].as_f64().unwrap_or(f64::NAN),
-                    t.elapsed().as_millis()
                 );
             }
         }
@@ -239,6 +237,14 @@ fn a_dive_to_a_station_is_flown_on_the_record() {
             .contains("diving into the air"),
         "{mid}"
     );
+    // What a picture of it going is drawn from: the whole way, and what it docks with.
+    let air = &mid["hop"]["air"];
+    assert_eq!(
+        (&air["way"], &air["to"]),
+        (&json!("down"), &json!(station)),
+        "{air}"
+    );
+    assert!(air["path"].as_array().unwrap().len() > 20, "{air}");
     let there = now(&mut k, docks + 10);
     assert_eq!(there["kind"], "docked", "{there}");
     // Docked there, only the climb is left, back to the orbit it came from.
