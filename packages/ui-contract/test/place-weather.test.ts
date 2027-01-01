@@ -41,11 +41,12 @@ test("cloud is the area's share, and what stands over the place itself where the
 });
 
 test("the world's own liquids and its own day", () => {
-  assert.match(line(at(0), "falling")!, /^Rain, 5\.\d mm a day$/);
+  const mm = (i: number) => at(i).now.falling_mm_day!.toFixed(1);
+  assert.equal(line(at(0), "falling"), `Rain, ${mm(0)} mm a day`);
   const methane = { ...at(0), now: { ...at(0).now, falling_of: "methane" } };
   assert.match(line(methane, "falling")!, /^Methane rain/);
   // FE3f: a day's trace of snow, whose word from the kernel is "none", and Titan's dry day are not named; 3 mm of snow is.
-  assert.match(line(at(2), "falling")!, /^Snow, 3\.\d mm a day$/);
+  assert.equal(line(at(2), "falling"), `Snow, ${mm(2)} mm a day`);
   const trace = { ...at(2), now: { ...at(2).now, falling: "none", falling_mm_day: 0.09 } };
   for (const p of [trace, at(4)]) assert.equal(line(p, "falling"), undefined);
   assert.equal(waitWords(3, 1), "3 days");
