@@ -21,5 +21,10 @@ Thread "Tag worlds with features physics finds". Alex, 1 Jan 2027: features' tag
 - A chain sees another chain's tag in id order, within one start. A chain started by a shipped feature's tag needs that feature worked out first.
 - The feature groups and the blocks in the feature flows.
 
+## Traps
+- `tags_in` takes a date, so base-time's `campaign.record` names it (TP4's ledger only shrinks).
+- The form's units come from `flowDoc(...).dims`, the packs' own declarations: a flow that has not run has no values to read them from.
+
 ## Checks
+- The core golden did not move; two new files in `tests/golden/reach/G` name the two blocks.
 - `crates/sse-kernel/src/flow_tags_tests.rs`, `a_tag_block_holds_above_its_limit...` in `sse-logic`, `packages/ui-contract/test/tags.test.ts`, `tests/ui/flow-tags.e2e.mjs`.

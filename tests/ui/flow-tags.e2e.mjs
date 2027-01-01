@@ -64,7 +64,7 @@ try {
     assert.equal(await chip.getAttribute("data-by"), "flow");
     await chip.click();
     const why = earth.locator("[data-tag-why]");
-    assert.match((await why.innerText()).replace(/\s+/g, " "), /^Found by the flow long years, for 26 November 2026\. Here, period: (365 days|1(\.0+)? (yr|years?)).*Open the flow$/);
+    assert.match((await why.innerText()).replace(/\s+/g, " "), /^Found by the flow long years, for 26 November 2026\. Here, period: 365 d.*Open the flow$/);
     await why.scrollIntoViewIfNeeded();
     await shot(gm, "flow-tag-card");
 
