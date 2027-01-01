@@ -66,6 +66,8 @@ export interface DivePlan {
   up: DiveWay | null;
   back_with_kg: number;
   gain_kg: number;
+  /** It gets out, but only to a low orbit this far from the middle: the one it came from is too far up. */
+  low_orbit_m?: number | null;
   full_kg: number;
   level: AloftAir;
   /** Ready for `commit_flight`. */

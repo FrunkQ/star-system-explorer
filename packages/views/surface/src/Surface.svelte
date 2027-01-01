@@ -5053,7 +5053,7 @@
   });
   const frameWords = $derived.by(() => {
     if (!subject || subject.kind === "star") return "Choose a world to land on: the World cell opens the system's list.";
-    if (inside?.at) return `In the air of ${subject.label}, beside what floats there. The ground is far below.`;
+    if (inside?.at) return `In the air of ${subject.label}, beside what floats there. ${(inside.first as { named?: { id: string }[] }).named?.some((n) => n.id === "ground") ? "The ground is far below." : "There is no ground below it."}`;
     if (inside) return `${subject.label} has no ground to stand on: going down into its air from the cloud tops, as deep as its physics is checked.`;
     if (failed) return failed;
     if (arriving) return `Coming down over ${fmtLat(arriving.lat)}, ${fmtLon(arriving.lon)} at ${fmtM(arriving.height_m)}: reading the ground there.`;

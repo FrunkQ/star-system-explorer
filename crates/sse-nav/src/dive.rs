@@ -135,6 +135,9 @@ pub struct Dive {
     /// Aboard back in the parking orbit, and how much more that is than it came with.
     pub back_with_kg: f64,
     pub gain_kg: f64,
+    /// It gets out, but only to this low orbit, metres from the middle: the
+    /// one it came from is too far up for what it can carry.
+    pub low_orbit_m: Option<f64>,
 }
 
 /// Push over weight a climb is also tried at, when a full ship would be too
@@ -223,6 +226,7 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
         up: None,
         back_with_kg: 0.0,
         gain_kg: 0.0,
+        low_orbit_m: None,
     };
     if let (Some(r), Some(s)) = (rated, v.strain) {
         out.hazards.push(Hazard {
@@ -362,7 +366,8 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
         moments.push((d.outcome.duration_s, d.outcome.downrange_km, 0.0));
         let d = d.outcome;
         let on_the_way_kg = braked_kg + d.propellant_used_kg;
-        out.hazards.extend(hazards(&lander, &d));
+        // It stops in the air: there is nothing to touch down on.
+        out.hazards.extend(hazards(&lander, &d).into_iter().filter(|h| h.kind != "touchdown"));
         out.at_level_kg = (aboard - on_the_way_kg).max(0.0);
         out.down = Some(Way {
             spent_kg: fare + on_the_way_kg,
@@ -437,6 +442,7 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
         air: w.air,
     };
     let mut best: Option<(f64, f64, Ascent)> = None;
+    let mut low: Option<(f64, f64, Ascent)> = None;
     let mut fell: Option<Ascent> = None;
     for kg in loads {
         // Less speed in its tanks than the orbit alone asks: not worth flying.
@@ -461,12 +467,17 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
             let (one, two) = hohmann_dv(w.gm, r_orbit, w.parking_m);
             let fare = burns(a.outcome.mass_in_orbit_kg, one + two, exhaust);
             let back = a.outcome.propellant_left_kg - fare;
-            if back >= 0.0 && best.as_ref().is_none_or(|b| back > b.1) {
-                best = Some((kg, back, a));
+            if back >= 0.0 {
+                if best.as_ref().is_none_or(|b| back > b.1) {
+                    best = Some((kg, back, a));
+                }
+            } else if low.as_ref().is_none_or(|b| back + fare > b.1) {
+                low = Some((kg, back + fare, a));
             }
         }
     }
-    let Some((kg, back, a)) = best else {
+    let home = best.is_some();
+    let Some((kg, back, a)) = best.or(low) else {
         let why = match &fell {
             Some(a) => a
                 .outcome
@@ -498,7 +509,12 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
         .collect();
     out.up = Some(Way {
         spent_kg: kg - back,
-        s: a.outcome.duration_s + half_round(w.gm, r_orbit, w.parking_m),
+        s: a.outcome.duration_s
+            + if home {
+                half_round(w.gm, r_orbit, w.parking_m)
+            } else {
+                0.0
+            },
         air_s: a.outcome.duration_s,
         peak_g: a.outcome.peak_g,
         downrange_km: a.outcome.downrange_km,
@@ -507,7 +523,14 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
     out.back_with_kg = back;
     out.gain_kg = back - v.arrives_kg;
     out.can = true;
-    out.words = if stop.there {
+    out.low_orbit_m = (!home).then_some(r_orbit);
+    out.words = if !home {
+        format!(
+            "{name} {down}can climb out to a low orbit {:.0} km up with {} left, not back up to the one it came from",
+            a.outcome.target_m / 1000.0,
+            tonnes(back)
+        )
+    } else if stop.there {
         format!("{name} can climb back to orbit with {} left", tonnes(back))
     } else if out.gain_kg.abs() < SAME_KG {
         format!("{name} can dive there and back, and comes back with as much as it has now")

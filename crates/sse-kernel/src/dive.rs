@@ -542,8 +542,10 @@ impl Kernel {
                 let end_s = leaves_s + secs(way.air_s).max(1);
                 let begin = over(leaves_s);
                 let end = lon_before(begin, lat, way.downrange_km, radius_m, !east);
-                let orbit = left.unwrap_or(OrbitElements {
-                    a_m: w.parking_m,
+                // Back to the orbit it left, unless it only gets to a low one.
+                let back = left.filter(|_| d.low_orbit_m.is_none());
+                let orbit = back.unwrap_or(OrbitElements {
+                    a_m: d.low_orbit_m.unwrap_or(w.parking_m),
                     e: 0.0,
                     i_deg: lat.abs(),
                     node_deg: 0.0,

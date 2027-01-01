@@ -20,13 +20,27 @@ export async function diveStart(browser, base, world, { scale = 1 } = {}) {
   return { gm, errors, address, drive, put };
 }
 
-/** A station laid out and put afloat where it suits. */
-export async function floatStation({ gm, put }, name) {
+/** A station laid out and put afloat where it suits, or at the level asked for. */
+export async function floatStation({ gm, put }, name, { bar, docks_t, purpose } = {}) {
   await put();
   await gm.locator("[data-construct-make]").click();
   const maker = gm.locator("[data-base-maker]");
   await maker.locator("[data-base-afloat]").click({ timeout: 60000 });
+  if (purpose) await maker.locator("[data-base-purpose]").selectOption(purpose);
   await maker.locator("[data-afloat-level]").waitFor({ timeout: 60000 });
+  if (docks_t) await maker.locator("[data-afloat-docks]").fill(String(docks_t));
+  if (bar) {
+    const level = async () => Number(await maker.locator("[data-afloat-level]").getAttribute("data-afloat-level"));
+    // The slider runs in even steps of pressure's logarithm: halve to it.
+    let [lo, hi] = await maker.locator("[data-afloat-depth]").evaluate((e) => [Number(e.min), Number(e.max)]);
+    for (let i = 0; i < 12 && Math.abs(Math.log((await level()) / bar)) > 0.02; i++) {
+      const mid = Math.round((lo + hi) / 2);
+      await maker.locator("[data-afloat-depth]").evaluate((e, v) => ((e.value = String(v)), e.dispatchEvent(new Event("input", { bubbles: true }))), mid);
+      await gm.waitForTimeout(600);
+      if ((await level()) < bar) lo = mid;
+      else hi = mid;
+    }
+  }
   await maker.locator("[data-base-name]").fill(name);
   await maker.locator("[data-base-put]").click();
   await maker.waitFor({ state: "hidden", timeout: 60000 });

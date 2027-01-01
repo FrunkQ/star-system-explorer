@@ -68,6 +68,31 @@ fn census() {
     }
 }
 
+/// The cloud diver is made for Saturn: full, it gets back from the 1 bar level with fuel to spare. From an orbit
+/// too far up it still gets out, and says it is only to a low one.
+#[test]
+fn a_ship_made_for_it_climbs_out_of_saturn() {
+    let mut k = sol();
+    let saturn = at("saturn");
+    let r = ask(&mut k, &saturn, 1.0, "guillemot", json!({}));
+    let d = &r["dive"];
+    assert_eq!(d["can"], true, "{r}");
+    assert!(d["low_orbit_m"].is_null(), "{r}");
+    assert!(d["back_with_kg"].as_f64().unwrap() > 3000.0, "{r}");
+    let far = json!({"parking_radii": 3.0, "start_s": 0});
+    let r = ask(&mut k, &saturn, 1.0, "guillemot", far);
+    let d = &r["dive"];
+    assert_eq!(d["can"], true, "{r}");
+    let low = d["low_orbit_m"].as_f64().unwrap();
+    assert!(low > 5.8e7 && low < 6.4e7, "{r}");
+    assert!(d["words"].as_str().unwrap().contains("a low orbit"), "{r}");
+    assert_eq!(
+        d["leg_up"]["state"]["then"]["elements"]["a_m"].as_f64(),
+        Some(low),
+        "{r}"
+    );
+}
+
 #[test]
 fn it_refuses_what_it_cannot_answer() {
     let mut k = Kernel::new();

@@ -91,9 +91,28 @@ async function venus(browser) {
   assert.deepEqual(errors, []);
 }
 
+/** The base set's card of a ship at a station in Saturn's air, opened where neither has ever been. */
+async function opened(browser) {
+  const { gm, errors } = await diveStart(browser, server.base, "Saturn");
+  await go(gm, "postcards");
+  await gm.locator("[data-postcard-tile]", { hasText: "Filling up at Long Fall, Saturn" }).first().click({ timeout: 60000 });
+  await gm.locator("[data-postcard-turn]").click({ timeout: 60000 });
+  await shot(gm, "base-set-card");
+  await gm.locator("[data-postcard-back] .foot").getByRole("button", { name: "Go there" }).click();
+  // They are not in this campaign: it offers to put them there.
+  await gm.getByRole("button", { name: "Put them there and go" }).click({ timeout: 60000 });
+  const canvas = gm.locator("[data-godown-canvas]");
+  await canvas.waitFor({ timeout: 90000 }).catch(async () => (await shot(gm, "not-there"), assert.fail(`${(await gm.locator("main").innerText()).slice(0, 1500)}\n${errors.join("\n")}`)));
+  await gm.waitForFunction(() => Number(document.querySelector("[data-godown-canvas]")?.getAttribute("data-afloat-pixels")) > 500, null, { timeout: 60000 });
+  await gm.waitForTimeout(1500);
+  await shot(gm, "base-set-there");
+  step("the base set's Saturn card opens beside its station");
+  assert.deepEqual(errors, []);
+}
+
 try {
   const browser = await chromium.launch();
-  await Promise.all([jupiter(browser), venus(browser)]);
+  await Promise.all([jupiter, venus, opened].filter((f) => !process.env.ONLY || f.name === process.env.ONLY).map((f) => f(browser)));
   await browser.close();
   step("ok");
 } finally {
