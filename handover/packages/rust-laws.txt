@@ -622,6 +622,7 @@ crates/sse-kernel/src/slot.rs plumbing 1 grew 2026-12-30: SV8, a slot star pinne
 crates/sse-kernel/src/star_engines.rs plumbing 2 grew 2026-12-28: what a kept course left of a star over what it had, and the course and path said in a screen's units; the laws are blocks
 crates/sse-kernel/src/survey.rs plumbing 1
 crates/sse-life/src/cover.rs plumbing 1 grew 2026-12-30: MG16, grams of carbon a year told in kilograms a second for the flow built.farm
+crates/sse-light/src/eclipse.rs plumbing 4 grew 2027-01-01: EC3, an arrow's length and the angle between two; bodies placed before a star and the flow in force run for each; air stepped along each look with the blocks in force
 crates/sse-nav/src/ascent.rs plumbing 8 grew 2026-12-28: how fast a place on a turning ball goes, the way through its air and over its ground as a stage is let go (geometry), a round face's width, reading between table rows, and the search over trial climbs; every law of the climb is a block (sse.launch.*); 2026-12-31: a stacked rocket's outline and the middle of its mass, and the search now shared by a start from the ground and one from a liquid
 crates/sse-nav/src/blast.rs plumbing 1 grew 2026-12-28: rings of ground added up over the last of the way down, and the one round dish that holds what they lost; every law of the blast is a block (sse.blast.*)
 crates/sse-nav/src/breakup.rs plumbing 1 grew 2026-12-27: DS1, the push at which the load block reaches the strength block's answer, the block turned round

@@ -1,0 +1,140 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.star-covered",
+  "version": "0.1.0",
+  "hook": "star.covered",
+  "starts": [
+    "picture.drawn"
+  ],
+  "inputs": [
+    {
+      "name": "star_radius",
+      "kind": "star.radius"
+    },
+    {
+      "name": "star_distance",
+      "kind": "shadow.star_distance"
+    },
+    {
+      "name": "body_radius",
+      "kind": "body.radius"
+    },
+    {
+      "name": "body_distance",
+      "kind": "shadow.body_distance"
+    },
+    {
+      "name": "separation",
+      "kind": "shadow.apparent_separation"
+    },
+    {
+      "name": "umbra_light",
+      "kind": "shadow.umbra_light"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "discs",
+      "atom": "sse.shadow.apparent_discs"
+    },
+    {
+      "id": "cover",
+      "atom": "sse.shade.disc_overlap"
+    },
+    {
+      "id": "left",
+      "atom": "sse.shadow.light_left"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.star_radius",
+      "to": "discs.star_radius"
+    },
+    {
+      "from": "in.star_distance",
+      "to": "discs.star_distance"
+    },
+    {
+      "from": "in.body_radius",
+      "to": "discs.body_radius"
+    },
+    {
+      "from": "in.body_distance",
+      "to": "discs.body_distance"
+    },
+    {
+      "from": "in.separation",
+      "to": "discs.separation"
+    },
+    {
+      "from": "discs.radius_ratio",
+      "to": "cover.radius_ratio"
+    },
+    {
+      "from": "discs.separation_ratio",
+      "to": "cover.separation_ratio"
+    },
+    {
+      "from": "cover.covered_share",
+      "to": "left.covered_share"
+    },
+    {
+      "from": "in.umbra_light",
+      "to": "left.umbra_light"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "shadow.covered_share",
+      "from": "cover.covered_share"
+    },
+    {
+      "kind": "shadow.light_left",
+      "from": "left.light_left"
+    }
+  ],
+  "tests": [
+    {
+      "name": "Luxor, 2 August 2027: the Moon hides the whole Sun",
+      "inputs": {
+        "star_radius": {
+          "value": 695700000.0,
+          "unit": "m"
+        },
+        "star_distance": {
+          "value": 151800000000.0,
+          "unit": "m"
+        },
+        "body_radius": {
+          "value": 1737400.0,
+          "unit": "m"
+        },
+        "body_distance": {
+          "value": 352000000.0,
+          "unit": "m"
+        },
+        "separation": {
+          "value": 0.0,
+          "unit": "one"
+        },
+        "umbra_light": {
+          "value": 0,
+          "unit": "one"
+        }
+      },
+      "expect": {
+        "shadow.covered_share": {
+          "value": 1,
+          "unit": "one",
+          "tol": 1e-12
+        },
+        "shadow.light_left": {
+          "value": 0,
+          "unit": "one",
+          "tol": 1e-12
+        }
+      }
+    }
+  ]
+}
