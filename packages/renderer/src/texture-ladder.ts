@@ -152,6 +152,14 @@ export interface FacePicture {
   /** The picture with texel `o` laid, and perhaps no more, for a view that reads a few of them. */
   texel?(o: number): { rgba: Uint8Array; height_m: Float32Array };
 }
+/** What a composite remembers of a tile laid in it: where it lies and how finely, not the tile itself. */
+export interface LaidTile {
+  key: TileKey;
+  /** Samples along its edge. */
+  n: number;
+  spacing_m: number;
+  hash: string;
+}
 /** One tile's samples as they are laid: colour (stained) with the edge kind in alpha, and height. */
 export interface TileSamples {
   key: TileKey;
@@ -172,8 +180,12 @@ export interface Composite {
   signature: string;
   /** The body's radius from the tiles' own spacing (spacing × samples × 2^level = a quarter of the way round), 0 with no tiles. */
   radius_m: number;
-  /** The tiles it was composed from, so finer ones can be laid over it later (withFiner). */
-  tiles: readonly SurfaceTile[];
+  /**
+   * The tiles it was composed from, so finer ones can be laid over it later (withFiner). Their samples as laid (8 bytes
+   * each), or only what they are where finer ones hide them; never the kernel's tiles, whose every channel (some 40
+   * bytes a sample) was once held here a second time for each world of the system (MEM1).
+   */
+  tiles: readonly (SampledTile | LaidTile)[];
   /** The stains laid on its bare ground (stain-look.ts, TRUE4), kept so finer tiles are stained alike. */
   stains?: readonly StainHue[];
 }
@@ -183,21 +195,32 @@ export interface Composite {
  * COMPOSE_MAX texels); coarser tiles are laid first and finer ones over them, so a part of the face read only at
  * level 0 still shows, at its own coarseness. A face with no tile is null (drawn plain, as today).
  */
-export function composeFaces(tiles: readonly SurfaceTile[], stains: readonly StainHue[] = [], reuse?: Reuse): Composite {
+export function composeFaces(tiles: readonly AnyTile[], stains: readonly StainHue[] = [], reuse?: Reuse): Composite {
   return drain(composeFacesSteps(tiles, stains, reuse));
 }
+
+/** A tile to compose: the kernel's, or one a composite already holds. */
+export type AnyTile = SurfaceTile | SampledTile | LaidTile;
+const isSamples = (t: AnyTile): t is SampledTile => "rgbk" in t;
+const isRaw = (t: AnyTile): t is SurfaceTile => "samples" in t;
+
+/** A tile's samples and what they came from. */
+export type SampledTile = TileSamples & LaidTile;
 
 /** What a composite is laid over: the pictures before it, and the tiles it adds to them. */
 export interface Reuse {
   faces: readonly (FacePicture | null)[];
-  added: ReadonlySet<SurfaceTile>;
+  added: ReadonlySet<AnyTile>;
 }
+
+/** What the tiles of a composite hold, bytes. */
+export const laidBytes = (tiles: readonly (SampledTile | LaidTile)[]): number => tiles.reduce((a, t) => a + (isSamples(t) ? t.rgbk.byteLength + t.height_m.byteLength : 0), 0);
 
 /** Whether tile `a` lies over part of the coarser tile `b`'s ground (one face). */
 const over = (a: TileKey, b: TileKey) => a.level > b.level && a.x >> (a.level - b.level) === b.x && a.y >> (a.level - b.level) === b.y;
 
 /** A tile's samples, coloured and stained, a row a step. */
-function* samplesOf(t: SurfaceTile, ground: ReturnType<typeof groundStains>): Generator<void, TileSamples, void> {
+function* samplesOf(t: SurfaceTile, ground: ReturnType<typeof groundStains>): Generator<void, SampledTile, void> {
   const n = t.samples;
   const rgbk = new Uint8Array(n * n * 4);
   const height_m = new Float32Array(n * n);
@@ -219,7 +242,7 @@ function* samplesOf(t: SurfaceTile, ground: ReturnType<typeof groundStains>): Ge
     if (h > high) high = h;
     wet ||= wetKind(kind);
   }
-  return { key: t.key, n, rgbk, height_m, range_m: [low, high], wet };
+  return { key: t.key, n, spacing_m: t.spacing_m, hash: t.hash, rgbk, height_m, range_m: [low, high], wet };
 }
 
 /** Whether finer tiles lie over the whole of a tile, so nothing of it shows. */
@@ -344,23 +367,25 @@ export function faceFrom(f: Pick<FacePicture, "n" | "wet" | "level" | "samples">
 }
 
 /** `composeFaces` a row of samples a step, so a page can take in a world's finer ground between its frames. */
-export function* composeFacesSteps(tiles: readonly SurfaceTile[], stains: readonly StainHue[] = [], reuse?: Reuse): Generator<void, Composite, void> {
+export function* composeFacesSteps(tiles: readonly AnyTile[], stains: readonly StainHue[] = [], reuse?: Reuse): Generator<void, Composite, void> {
   const ground = groundStains(stains);
-  const byFace: SurfaceTile[][] = [[], [], [], [], [], []];
+  const byFace: AnyTile[][] = [[], [], [], [], [], []];
+  const across = (t: AnyTile) => (isRaw(t) ? t.samples : t.n);
   for (const t of tiles) if (t && t.key.face >= 0 && t.key.face < 6) byFace[t.key.face]!.push(t);
   const sig: string[] = [];
   let radius_m = 0;
-  for (const t of tiles) if (t && t.spacing_m > 0 && !radius_m) radius_m = (t.spacing_m * t.samples * (1 << t.key.level)) / (Math.PI / 2);
+  for (const t of tiles) if (t && t.spacing_m > 0 && !radius_m) radius_m = (t.spacing_m * across(t) * (1 << t.key.level)) / (Math.PI / 2);
   const faces: (FacePicture | null)[] = [];
+  const laid: (SampledTile | LaidTile)[] = [];
   for (const [face, list] of byFace.entries()) {
     if (!list.length) {
       faces.push(null);
       continue;
     }
     list.sort((a, b) => a.key.level - b.key.level || a.key.y - b.key.y || a.key.x - b.key.x);
-    const s = list[0]!.samples;
+    const s = across(list[0]!);
     let level = 0;
-    for (const t of list) if (t.samples * (1 << t.key.level) <= COMPOSE_MAX) level = Math.max(level, t.key.level);
+    for (const t of list) if (across(t) * (1 << t.key.level) <= COMPOSE_MAX) level = Math.max(level, t.key.level);
     for (const t of list) if (t.key.level <= level) sig.push(`${t.key.face}/${t.key.level}/${t.key.x}/${t.key.y}:${t.hash}`);
     // PQ0, OB8: a face keeps its picture where no new tile touches it, and takes only the new tiles where one does (and
     // the finer ones lying on them). Laying a face of 1024 by 1024 texels again from all its tiles, for every four
@@ -369,18 +394,21 @@ export function* composeFacesSteps(tiles: readonly SurfaceTile[], stains: readon
     const kept = reuse?.faces[face]?.level === level ? reuse.faces[face]! : null;
     if (kept && !list.some((t) => t.key.level <= level && reuse!.added.has(t))) {
       faces.push(kept);
+      for (const t of list) laid.push(isRaw(t) ? { key: t.key, n: t.samples, spacing_m: t.spacing_m, hash: t.hash } : t);
       continue;
     }
     const samples: TileSamples[] = [];
     const keys = list.map((t) => t.key).filter((k) => k.level <= level);
     for (const t of list) {
-      if (t.key.level > level || hidden(t.key, keys)) continue;
-      const had = !reuse?.added.has(t) ? reuse?.faces[face]?.samples?.find((x) => x.key.level === t.key.level && x.key.x === t.key.x && x.key.y === t.key.y) : undefined;
-      samples.push(had ?? (yield* samplesOf(t, ground)));
+      const shows = t.key.level <= level && !hidden(t.key, keys);
+      // A level-0 tile is sampled even where it is hidden: a face that gives its finer ground up goes back to it.
+      const laidNow = isSamples(t) ? t : isRaw(t) && (shows || t.key.level === 0) ? yield* samplesOf(t, ground) : isRaw(t) ? { key: t.key, n: t.samples, spacing_m: t.spacing_m, hash: t.hash } : t;
+      laid.push(shows || t.key.level === 0 ? laidNow : { key: laidNow.key, n: laidNow.n, spacing_m: laidNow.spacing_m, hash: laidNow.hash });
+      if (shows && isSamples(laidNow)) samples.push(laidNow);
     }
     faces.push(faceFrom({ n: s * (1 << level), wet: samples.some((t) => wetShows(t, samples)), level, samples }));
   }
-  return { faces, signature: sig.join("|"), radius_m, tiles, ...(ground.length ? { stains } : {}) };
+  return { faces, signature: sig.join("|"), radius_m, tiles: laid, ...(ground.length ? { stains } : {}) };
 }
 
 /**
@@ -388,14 +416,14 @@ export function* composeFacesSteps(tiles: readonly SurfaceTile[], stains: readon
  * already in it are not doubled. A surface with no composed faces (a giant's cloud decks, or ground with clouds
  * painted over it) is returned as it is, since its picture is not the ground's alone.
  */
-export function withFiner<T extends { faces?: Composite }>(tex: T, fine: readonly SurfaceTile[]): T {
+export function withFiner<T extends { faces?: Composite }>(tex: T, fine: readonly AnyTile[]): T {
   return drain(withFinerSteps(tex, fine));
 }
 
 /** `withFiner` a row a step. */
-export function* withFinerSteps<T extends { faces?: Composite }>(tex: T, fine: readonly SurfaceTile[]): Generator<void, T, void> {
+export function* withFinerSteps<T extends { faces?: Composite }>(tex: T, fine: readonly AnyTile[]): Generator<void, T, void> {
   if (!tex.faces || !fine.length) return tex;
-  const k = (t: SurfaceTile) => `${t.key.face}/${t.key.level}/${t.key.x}/${t.key.y}`;
+  const k = (t: AnyTile) => `${t.key.face}/${t.key.level}/${t.key.x}/${t.key.y}`;
   const have = new Set(tex.faces.tiles.map(k));
   const more = fine.filter((t) => !have.has(k(t)));
   if (!more.length) return tex;

@@ -56,6 +56,8 @@ pub struct HangSettings {
     pub tones: usize,
     /// Run before the shaking is read, s, so its start is forgotten.
     pub settle_s: f64,
+    /// Weights a line is followed as between two craft in empty space, where nothing pushes on it along its way.
+    pub tow_pieces: usize,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -216,7 +218,7 @@ fn lies(s: &HangSettings, l: &Line, g: f64, air: Density, speed: f64) -> (Vec<V3
 }
 
 // plumbing: a round line's weight a metre is its section times its density.
-fn weight_m(l: &Line) -> f64 {
+pub(crate) fn weight_m(l: &Line) -> f64 {
     m::PI * l.radius_m * l.radius_m * l.density_kg_m3
 }
 
@@ -412,6 +414,47 @@ fn unit(a: V3) -> V3 {
     scale(a, 1.0 / norm(a).max(1e-9))
 }
 
+/// The pull in a length of line `long` whose own length is `ds`: a line pulls and cannot push.
+// plumbing: a spring that goes slack, with the stiffness its block's strength gives.
+pub(crate) fn pulls(stiff: f64, long: f64, ds: f64) -> f64 {
+    (stiff * (long - ds)).max(0.0)
+}
+
+/// What a line's stuff takes out of its stretching in one step, length by length, each pair of weights sharing it: from
+/// its first end down and then from its last end up, so neither way is favoured. `lightness`: one over each weight's
+/// mass, nought for one that is held. Gives the push its first end was given, N s.
+// plumbing: a dashpot between two weights, solved exactly over the step.
+pub(crate) fn settles(
+    x: &[V3],
+    v: &mut [V3],
+    ds: f64,
+    slow_dt: f64,
+    lightness: impl Fn(usize) -> f64,
+) -> V3 {
+    let n = x.len() - 1;
+    let mut first = [0.0; 3];
+    for back in [false, true] {
+        for j in 0..n {
+            let k = if back { n - 1 - j } else { j };
+            let d = sub(x[k + 1], x[k]);
+            let long = norm(d);
+            if long <= ds {
+                continue;
+            }
+            let e = scale(d, 1.0 / long);
+            let (a, b) = (lightness(k), lightness(k + 1));
+            let opens = dot(sub(v[k + 1], v[k]), e);
+            let takes = opens * (1.0 - m::exp(-0.5 * slow_dt * (a + b))) / (a + b);
+            v[k] = add(v[k], scale(e, takes * a));
+            v[k + 1] = sub(v[k + 1], scale(e, takes * b));
+            if k == 0 {
+                first = add(first, scale(e, takes));
+            }
+        }
+    }
+    first
+}
+
 /// How often the gusts on the line are read again, s.
 const GUST_STEP_S: f64 = 0.1;
 /// Moments and shapes are told this far apart, s.
@@ -570,8 +613,7 @@ pub fn shaken(
             let d = sub(x[k + 1], x[k]);
             let long = norm(d).max(1e-9);
             let e = scale(d, 1.0 / long);
-            // A line pulls and cannot push.
-            let pulls = (stiff * (long - ds)).max(0.0);
+            let pulls = pulls(stiff, long, ds);
             if k + 1 == n {
                 hauls = scale(e, -pulls);
             }
@@ -598,27 +640,15 @@ pub fn shaken(
         for k in 1..=n {
             v[k] = scale(add(v[k], scale(force[k], dt / mass(k))), held);
         }
-        // What its stuff takes out of a stretch, length by length, each pair of weights sharing it: from her end down
-        // and then from its end up, so neither way is favoured. Her end is held by her.
-        for back in [false, true] {
-            for j in 0..n {
-                let k = if back { n - 1 - j } else { j };
-                let d = sub(x[k + 1], x[k]);
-                let long = norm(d);
-                if long <= ds {
-                    continue;
-                }
-                let e = scale(d, 1.0 / long);
-                let (a, b) = (if k == 0 { 0.0 } else { 1.0 / mass(k) }, 1.0 / mass(k + 1));
-                let opens = dot(sub(v[k + 1], v[k]), e);
-                let takes = opens * (1.0 - m::exp(-0.5 * slow * dt * (a + b))) / (a + b);
-                v[k] = add(v[k], scale(e, takes * a));
-                v[k + 1] = sub(v[k + 1], scale(e, takes * b));
-                if k == 0 {
-                    pull = add(pull, scale(e, takes / dt));
-                }
+        // Her end is held by her.
+        let took = settles(&x, &mut v, ds, slow * dt, |k| {
+            if k == 0 {
+                0.0
+            } else {
+                1.0 / mass(k)
             }
-        }
+        });
+        pull = add(pull, scale(took, 1.0 / dt));
         for k in 1..=n {
             x[k] = add(x[k], scale(v[k], dt));
         }

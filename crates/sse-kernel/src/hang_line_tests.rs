@@ -56,3 +56,48 @@ fn it_refuses_what_it_cannot_answer() {
         assert_eq!(r["code"], code, "{more}: {r}");
     }
 }
+
+fn tows(k: &mut Kernel, more: J) -> J {
+    let mut v = json!({"op": "tow_line", "design": "kittiwake", "load": {"mass_t": 5000.0},
+        "line": {"length_m": 1000.0, "radius_m": 0.02, "density_kg_m3": 1500.0,
+            "strength_j_kg": 2e6, "end_mass_kg": 0.0},
+        "burn_s": 30.0, "run_s": 60.0, "meet_m": 50.0});
+    for (key, x) in more.as_object().unwrap() {
+        v[key] = x.clone();
+    }
+    serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
+}
+
+/// Any craft tows any other, or a lump, and the steady pull is the load's share of her push.
+#[test]
+fn one_craft_tows_another() {
+    let mut k = Kernel::new();
+    let r = tows(&mut k, json!({}));
+    let of = |p: &str| r["tow"].pointer(p).and_then(J::as_f64).unwrap_or(f64::NAN);
+    let (kg, load) = (of("/ship/mass_t"), of("/load/mass_t"));
+    assert_eq!(load, 5000.0, "{r}");
+    let share = of("/run/steady_n") / of("/thrust_n");
+    assert!((share - load / (load + kg)).abs() < 1e-9, "{share}");
+    // The lighter of the two is thrown about the most.
+    assert!(of("/ship/felt_most_g") > of("/load/felt_most_g"));
+    let twin = tows(&mut k, json!({"load": {"design": "kittiwake"}}));
+    assert_eq!(
+        twin["tow"]["load"]["mass_t"], twin["tow"]["ship"]["mass_t"],
+        "{twin}"
+    );
+    for (more, code) in [
+        (json!({"load": {}}), "bad_value"),
+        (
+            json!({"load": {"design": "kittiwake", "mass_t": 1.0}}),
+            "bad_value",
+        ),
+        (
+            json!({"load": {"design": "no-such-ship"}}),
+            "unknown_design",
+        ),
+        (json!({"burn_s": 90.0}), "bad_value"),
+    ] {
+        let r = tows(&mut k, more.clone());
+        assert_eq!(r["code"], code, "{more}: {r}");
+    }
+}
