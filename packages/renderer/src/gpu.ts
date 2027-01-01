@@ -373,7 +373,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     textures.set(c.key, map);
     const m = new MeshStandardNodeMaterial({ color: 0xffffff, map, roughness: 1, metalness: 0, transparent: true, depthWrite: false });
     // Clouds lie in the same shadows as the ground under them, and never lose to that ground in the depth test.
-    shadeOf(id).wear(m);
+    shadeOf(id).veil(m);
     overGround(m);
     // The texture is premultiplied already: add its light, dim what is behind by its alpha.
     m.blending = CustomBlending;
