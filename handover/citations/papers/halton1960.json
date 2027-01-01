@@ -1,0 +1,1 @@
+{"key": "halton1960", "citation": "Halton 1960", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-surface/src/twin_tests.rs"], "claims": ["/// prime `base` (Halton 1960)."], "tier": 3}

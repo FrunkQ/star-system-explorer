@@ -641,6 +641,7 @@ crates/sse-surface/src/atlas.rs plumbing 29 grew 2026-12-30: a tile's heights an
 crates/sse-surface/src/caves.rs plumbing 3 grew 2026-12-27: walks the cells round a site and reads a key back to a place; the laws are blocks
 crates/sse-surface/src/climate.rs plumbing 3 grew 2026-12-31: counts land and coast cells by latitude, and adds up lakes' areas by latitude (TS2)
 crates/sse-surface/src/climate_map.rs plumbing 4
+crates/sse-surface/src/composition.rs plumbing 1 grew 2027-01-01: RF1, groups the touching cells of one deposit into a place, no law
 crates/sse-surface/src/core.rs plumbing 1
 crates/sse-surface/src/cover.rs plumbing 3
 crates/sse-surface/src/dam.rs plumbing 13 grew 2026-12-27: geometry on a flat sheet, and the lake filled cell by cell, lowest ground first; the dam's law is block sse.surface.dam_lake

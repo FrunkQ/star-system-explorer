@@ -296,6 +296,13 @@ fn outer_ice_kg(mass: f64, water: f64, sea: f64) -> f64 {
     }
 }
 
+/// A mixture's density off the sheet in force, kg/m³.
+fn mixture_density(id: &str) -> Result<f64, String> {
+    sse_physics::row("mixtures", id)
+        .and_then(|r| sse_physics::row_number(&r, &["density"]))
+        .ok_or_else(|| format!("the sheet has no density for {id}"))
+}
+
 /// Each gas's share of the air's mass: its share by volume times its molar
 /// mass off the sheet in force, over the mix's own.
 fn gas_masses(mix: &BTreeMap<String, f64>, air_kg: f64) -> BTreeMap<String, f64> {
@@ -607,8 +614,8 @@ pub fn compose(
                     in_metal,
                     share_in.run1(&[fe.ci, r("fe"), 0.0, w_rock])?,
                     fe.oxide_oxygen,
-                    sse_core::sheet::mixture_density::FORMATION_METAL,
-                    sse_core::sheet::mixture_density::SURFACE_ICE,
+                    mixture_density("formation-metal")?,
+                    mixture_density("surface-ice")?,
                 ],
             )?[0]
         }
@@ -1026,7 +1033,7 @@ pub fn holdings(
         let m2 = sse_core::math::PI * rr * rr;
         let kg = sse_physics::run(
             "sse.composition.cold_trap_ice",
-            &[m2, sse_core::sheet::mixture_density::SURFACE_ICE],
+            &[m2, mixture_density("surface-ice")?],
         )?[0];
         traps_kg += kg;
         traps_m2 += m2;

@@ -1,0 +1,1 @@
+{"key": "karman1948", "citation": "Karman 1948", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-nav/src/hang.rs"], "claims": ["// Von Karman 1948: the energy at each pitch falls as its -5/3 past the main swirl."], "tier": 3}

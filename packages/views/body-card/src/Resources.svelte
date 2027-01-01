@@ -50,7 +50,7 @@
             {/each}
           </ul>
         {/each}
-        {#each notes as n (n)}<p class="quiet" data-resource-note>{n[0]?.toUpperCase()}{n.slice(1)}.</p>{/each}
+        {#each notes as n}<p class="quiet" data-resource-note>{n[0]?.toUpperCase()}{n.slice(1)}.</p>{/each}
       {/if}
     {/if}
   </section>

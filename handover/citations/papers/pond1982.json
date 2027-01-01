@@ -1,0 +1,1 @@
+{"key": "pond1982", "citation": "Pond 1982", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-climate/src/sea_air_tests.rs"], "claims": ["/// Pond 1982; Fairall et al. 2003), though waves double its drag; nothing here is fitted to it."], "tier": 3}

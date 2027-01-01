@@ -43,7 +43,7 @@ export function amountWords(k: ResourceAmount): string {
   if (k.out_of_reach && !some(k)) return "out of reach";
   if (k.known === false && !some(k)) return "not known";
   if (!some(k)) return "none";
-  return `${k.at_least ? "at least " : "about "}${say(k.held_kg, "mass", { class: "place", what: "amount" }, { sig: 2 }).text}`;
+  return `${k.at_least ? "at least " : "about "}${say(k.held_kg, "mass", { class: "planet", what: "amount" }, { sig: 2 }).text}`;
 }
 
 /** The kinds a card lists, under their headings, each heading's own in order of name. Kinds with no heading are not listed. */
@@ -94,7 +94,7 @@ const METALS: Readonly<Record<string, string>> = { cu: "copper", au: "gold", ni:
 
 /** What a tonne of its ore holds, richest by weight first: "nickel 12 kg, platinum 2.5 g in each tonne". */
 export function siteHolds(p: OrePlace): string {
-  if (p.elements.length === 1 && p.elements[0]!.grade >= 1) return `about ${say(p.elements[0]!.kg, "mass", { class: "place", what: "amount" }, { sig: 2 }).text} of water ice`;
+  if (p.elements.length === 1 && p.elements[0]!.grade >= 1) return `about ${say(p.elements[0]!.kg, "mass", { class: "planet", what: "amount" }, { sig: 2 }).text} of water ice`;
   const grade = (g: number) => (g >= 1e-3 ? `${sayNumber(g * 1000, 2)} kg` : g >= 1e-7 ? `${sayNumber(g * 1e6, 2)} g` : `${sayNumber(g * 1e9, 2)} mg`);
   const list = [...p.elements].filter((e) => e.grade > 0).sort((a, b) => b.grade - a.grade);
   return list.length ? `each tonne of its ore holds about ${list.map((e) => `${grade(e.grade)} of ${METALS[e.id] ?? e.id}`).join(", ")}` : "nothing worth digging";

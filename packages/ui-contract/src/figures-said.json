@@ -216,7 +216,7 @@
      { "id": "si", "family": "si", "rungs": [{ "unit": "kg", "exponent": true }] },
      { "id": "imperial", "family": "imperial", "rungs": [{ "unit": "lb", "exponent": true }] }
     ],
-    "place.amount": [
+    "*.amount": [
      { "id": "tonnes", "family": "scientific", "rungs": [{ "unit": "kg" }, { "unit": "tonne", "from": 1, "words": true, "exponent": true }] },
      { "id": "si", "family": "si", "rungs": [{ "unit": "kg", "exponent": true }] },
      { "id": "imperial", "family": "imperial", "rungs": [{ "unit": "lb", "exponent": true }] }

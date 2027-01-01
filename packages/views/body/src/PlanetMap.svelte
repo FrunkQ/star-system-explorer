@@ -450,10 +450,10 @@
     stroke-width: 0.6;
   }
   .ore .mark {
-    fill: #ffb000;
+    fill: var(--sse-map-4);
   }
   .ore.ice .mark {
-    fill: #9fd4ff;
+    fill: var(--sse-map-6);
   }
   .ore.picked .mark {
     stroke: var(--sse-ink);
