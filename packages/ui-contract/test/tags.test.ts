@@ -1,7 +1,7 @@
 // TG10: what the screens make of the kernel's one read of the tags.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tagRoles, tellRole, setTagKnown, findWords, groupAsk, knownWords, litChoices, litMarks, litSystems, matchesQuery, newTagId, offers, saidOf, sameTag, tagColour, tagCounts, tagLabel, tagsAsPack, tagsWithin, typeTag, removeTag, ruleWords, tagWhyWords, type TagsRead } from "../src/index.ts";
+import { tagRoles, tellRole, setTagKnown, findWords, groupAsk, knownWords, litChoices, litMarks, litSystems, matchesQuery, newTagId, offers, saidOf, sameTag, tagColour, tagCounts, tagLabel, tagsAsPack, tagsWithin, typeTag, removeTag, ruleWords, tagWhyWords, carried, dressTag, flagsOfSystems, imageRefs, packLook, tagImage, type TagsRead } from "../src/index.ts";
 import { withYours } from "../src/making.ts";
 import type { OwnRule } from "../src/own-tag-rules.ts";
 import type { PackDoc } from "../src/physics.ts";
@@ -141,4 +141,57 @@ test("one role is told of a tag, or kept from it; telling everyone or no one tak
   sent.length = 0;
   await setTagKnown(s, ws, read, a, on, "all").catch(() => null);
   assert.deepEqual([sent[0]!.kind, sent[0]!.audience, sent[0]!.landmark], ["set_known", "nav", null]);
+});
+
+const PNG = "data:image/png;base64,iVBORw0KGgo=";
+const dressed: TagsRead = {
+  ...read,
+  tags: [
+    { id: "owner.Earth", label: "Earth", group: "owner", colour: "#2244cc", carries: { image: "asset:earth" }, pack: "campaign" },
+    { id: "owner.Mars", label: "Mars", group: "owner", pack: "campaign" },
+  ],
+  groups: [{ id: "owner", label: "Political control", colour: "#ffffff", carries: { image: "builtin:seal", style: "glass towers" }, pack: "campaign" }],
+  things: {
+    [`${S}/body:a`]: { on: [{ tag: "owner.Earth", by: "gm", tier: "secret" }] },
+    [`${S}/body:b`]: { on: [{ tag: "owner.Mars", by: "gm", tier: "secret" }] },
+  },
+  images: { "asset:earth": { src: PNG }, "builtin:seal": { src: PNG.replace("Ggo", "Ggp"), mono: true } },
+};
+
+test("a group's colour and picture are its tags' until one has its own, and any other kind the same way", () => {
+  assert.deepEqual(["owner.Earth", "owner.Mars"].map((t) => tagColour(dressed, t)), ["#2244cc", "#ffffff"]);
+  assert.equal(tagImage(dressed, "owner.Earth")?.src, PNG);
+  assert.equal(tagImage(dressed, "owner.Mars")?.mono, true);
+  assert.equal(carried(dressed, "owner.Earth", "style"), "glass towers");
+  assert.deepEqual(imageRefs(dressed), ["asset:earth", "builtin:seal"]);
+  // Not held, or not a picture: a dot, never a broken or a running one.
+  const svg = "data:image/svg+xml;base64,PHN2Zz4=";
+  for (const image of ["asset:gone", svg, "https://example.com/x.png"]) assert.equal(tagImage({ ...dressed, groups: [], tags: [{ id: "x", label: "X", carries: { image }, pack: "p" }] }, "x"), undefined, image);
+  const m = litMarks(dressed, { group: "owner" });
+  assert.equal(m.flags.get(`${S}/body:a`)?.[0]?.src, PNG);
+  assert.equal(flagsOfSystems(m, [S, "u:t/sys:9"]).get(S)?.length, 2);
+  assert.equal(flagsOfSystems(m, [S, "u:t/sys:9"]).size, 1);
+});
+
+test("a tag typed into a group with a colour takes none of its own; dressing asks for what changed only", async () => {
+  const sent: unknown[] = [];
+  const s = {
+    seat: { authority: "gm" },
+    send: async () => ({ status: "applied", event_id: "e" }),
+    editTag: async (t: unknown) => (sent.push(t), { ok: true }),
+    editTagGroup: async (t: unknown) => (sent.push(t), { ok: true }),
+  } as never;
+  assert.equal(await typeTag(s, { desk: "build", noteApplied: () => {} } as never, dressed, `${S}/body:a`, "Ceres", "Political control"), null);
+  assert.deepEqual(sent.pop(), { id: "owner.ceres", label: "Ceres", gone: false, group: "owner" });
+  await dressTag(s, { tag: "owner.Mars" }, { colour: "#cc2200" });
+  await dressTag(s, { group: "owner" }, { image: "" });
+  assert.deepEqual(sent, [{ id: "owner.Mars", colour: "#cc2200" }, { id: "owner", carries: { image: "" } }]);
+});
+
+test("tags shared as a pack take their pictures with them, and a pack's own look is known apart from the GM's", () => {
+  const p = tagsAsPack(dressed, [], "Flags") as unknown as { provides: { other: { tags: { groups: { carries: object }[]; tags: { carries?: object }[] } } } };
+  assert.deepEqual(p.provides.other.tags.tags.map((t) => t.carries), [{ image: PNG }, undefined]);
+  assert.deepEqual(p.provides.other.tags.groups[0]!.carries, { style: "glass towers", image: "builtin:seal" });
+  assert.equal(packLook([p as unknown as PackDoc], { tag: "owner.Earth" }).colour, "#2244cc");
+  assert.deepEqual(packLook([], { tag: "owner.Earth" }), {});
 });

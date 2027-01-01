@@ -6,8 +6,10 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import ConditionRows from "../../../views/flow-editor/src/ConditionRows.svelte";
+  import TagLook from "../../../chart-grammar/src/TagLook.svelte";
+  import TagMark from "../../../chart-grammar/src/TagMark.svelte";
   import { offerBytes } from "../campaign-store.ts";
-  import { CAMPAIGN_TAGS, deskTries, groupAsk, groupOf, keepRule, litChoices, newTagId, ownRules, packName, removeTag, ruleWords, sameLit, sameTag, tagColour, tagCounts, tagLabel, tagsAsPack, type OwnRule, type SystemScene, type TagDecl, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { CAMPAIGN_TAGS, deskTries, groupAsk, groupOf, keepRule, litChoices, newTagId, ownRules, packName, removeTag, ruleWords, sameLit, sameTag, tagColour, tagCounts, tagImage, tagLabel, tagsAsPack, type OwnRule, type SystemScene, type TagDecl, type TagGroup, type ViewContext } from "../../../ui-contract/src/index.ts";
   import type { Json } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene }: { ctx: ViewContext; scene: SystemScene } = $props();
@@ -15,6 +17,16 @@
   const read = $derived(ws.tags ?? null);
   const counts = $derived(read ? tagCounts(read) : new Map<string, number>());
   const mine = $derived(read ? read.tags.filter((t) => t.pack === CAMPAIGN_TAGS && !t.gone).sort((a, b) => a.label.localeCompare(b.label)) : []);
+  /** Your tags under their groups, those in none last. */
+  const byGroup = $derived.by(() => {
+    const by = new Map<string, { group: TagGroup | undefined; tags: TagDecl[] }>();
+    for (const t of read ? mine : []) {
+      const group = groupOf(read!, t.id);
+      const k = group?.id ?? "";
+      by.set(k, { group, tags: [...(by.get(k)?.tags ?? []), t] });
+    }
+    return [...by.values()].sort((a, b) => Number(!a.group) - Number(!b.group) || (a.group?.label ?? "").localeCompare(b.group?.label ?? ""));
+  });
   const rules = $derived((void ws.revision, read, ownRules(ctx.session.stack().added as never)));
   const packs = $derived.by(() => {
     if (!read) return [];
@@ -116,23 +128,24 @@
 
     <h3>Put on by hand</h3>
     {#if mine.length}
-      <div class="scroll">
-        <table>
-          <thead><tr><th>Colour</th><th>Tag</th><th>Group</th><th>On</th><th></th></tr></thead>
-          <tbody>
-            {#each mine as t (t.id)}
+      <p class="quiet">A group's colour and image are what every tag in it wears, until you give a tag its own.</p>
+      {#each byGroup as b (b.group?.id ?? "")}
+        <section class="group" data-tag-group-block={b.group?.id ?? ""}>
+          {#if b.group}<div class="row head"><b>{b.group.label}</b><TagLook {read} of={{ group: b.group.id }} session={ctx.session} disabled={!edits} /></div>{:else if byGroup.length > 1}<div class="row head"><b>In no group</b></div>{/if}
+          <ul class="mine" class:in={b.group}>
+            {#each b.tags as t (t.id)}
               {@const n = counts.get(t.id) ?? 0}
-              <tr data-my-tag={t.id}>
-                <td><input type="color" value={tagColour(read, t.id)} disabled={!edits} aria-label="Colour of {t.label}" data-tag-colour onchange={(e) => void edit({ id: t.id, colour: e.currentTarget.value })} /></td>
-                <td><input type="text" value={t.label} maxlength="64" disabled={!edits} aria-label="Name of {t.label}" data-tag-name onchange={(e) => rename(t, e.currentTarget)} /></td>
-                <td><input type="text" value={groupOf(read, t.id)?.label ?? ""} maxlength="64" disabled={!edits} placeholder="none" list="{uid}-groups" aria-label="Group of {t.label}" data-tag-group onchange={(e) => regroup(t, e.currentTarget)} /></td>
-                <td>{#if n && ctx.find}<button type="button" class="link" onclick={() => ctx.find!(`#${t.label}`)} title="Find them">{n}</button>{:else}{n}{/if}</td>
-                <td>{#if edits}<button type="button" disabled={busy} data-tag-remove onclick={() => remove(t.id)} onblur={() => sure === t.id && (sure = null)}>{sure === t.id ? (n ? `Take it off ${n}?` : "Sure?") : "Remove"}</button>{/if}</td>
-              </tr>
+              <li class="row" data-my-tag={t.id}>
+                <input type="text" value={t.label} maxlength="64" disabled={!edits} aria-label="Name of {t.label}" data-tag-name onchange={(e) => rename(t, e.currentTarget)} />
+                <TagLook {read} of={{ tag: t.id }} session={ctx.session} disabled={!edits} />
+                <label class="quiet">Group <input type="text" value={b.group?.label ?? ""} maxlength="64" disabled={!edits} placeholder="none" list="{uid}-groups" aria-label="Group of {t.label}" data-tag-group onchange={(e) => regroup(t, e.currentTarget)} /></label>
+                <span>{#if n && ctx.find}<button type="button" class="link" onclick={() => ctx.find!(`#${t.label}`)} title="Find them">On {n}</button>{:else}<span class="quiet">On {n}</span>{/if}</span>
+                {#if edits}<button type="button" disabled={busy} data-tag-remove onclick={() => remove(t.id)} onblur={() => sure === t.id && (sure = null)}>{sure === t.id ? (n ? `Take it off ${n}?` : "Sure?") : "Remove"}</button>{/if}
+              </li>
             {/each}
-          </tbody>
-        </table>
-      </div>
+          </ul>
+        </section>
+      {/each}
     {:else}<p class="quiet">None yet. Open a world's card on Edit and press Add a tag.</p>{/if}
     <datalist id="{uid}-groups">{#each read.groups as g (g.id)}<option value={g.label}></option>{/each}</datalist>
 
@@ -141,7 +154,7 @@
       <ul class="rules">
         {#each rules as r (r.id)}
           <li data-own-rule={r.tag}>
-            <span class="chip auto" style:--c={tagColour(read, r.tag)}><i aria-hidden="true"></i>{r.label} <span class="n">{counts.get(r.tag) ?? 0}</span></span>
+            <span class="chip auto" style:--c={tagColour(read, r.tag)}><TagMark colour={tagColour(read, r.tag)} picture={tagImage(read, r.tag)} />{r.label} <span class="n">{counts.get(r.tag) ?? 0}</span></span>
             <span>{KINDS.find(([k]) => k === r.applies_to?.[0])?.[1] ?? "anything"} where {ruleWords(r.when)}</span>
             {#if edits}<span class="row"><button type="button" disabled={busy} data-rule-edit onclick={() => start(r)}>Change</button><button type="button" disabled={busy} data-rule-remove onclick={() => void run(() => keepRule(ctx.session, ws, r.id, null))}>Remove</button></span>{/if}
           </li>
@@ -168,8 +181,11 @@
 
     {#each packs as p (p.id)}
       <h3>From {p.name}</h3>
+      {#if edits}
+        {#each read.groups.filter((g) => p.tags.some((t) => groupOf(read, t.id)?.id === g.id)) as g (g.id)}<div class="row"><span class="quiet">{g.label}</span><TagLook {read} of={{ group: g.id }} session={ctx.session} /></div>{/each}
+      {/if}
       <div class="row" data-pack-tags={p.id}>
-        {#each p.tags as t (t.id)}<span class="chip" class:auto={t.source === "derived"} style:--c={tagColour(read, t.id)} title={t.about}><i aria-hidden="true"></i>{tagLabel(read, t.id)} <span class="n">{counts.get(t.id) ?? 0}</span></span>{/each}
+        {#each p.tags as t (t.id)}<span class="chip" class:auto={t.source === "derived"} style:--c={tagColour(read, t.id)} title={t.about}><TagMark colour={tagColour(read, t.id)} picture={tagImage(read, t.id)} />{tagLabel(read, t.id)} <span class="n">{counts.get(t.id) ?? 0}</span></span>{/each}
       </div>
     {/each}
   {/if}
@@ -215,21 +231,32 @@
     align-items: center;
     gap: 6px 8px;
   }
-  .scroll {
-    overflow-x: auto;
+  .group {
+    margin-bottom: 14px;
   }
-  table {
-    border-collapse: collapse;
+  .head {
+    align-items: flex-start;
+    margin-bottom: 4px;
   }
-  th {
-    padding: 0 12px 4px 0;
-    text-align: left;
-    font-size: 12px;
-    font-weight: 400;
-    color: var(--sse-ink-muted);
+  .head b {
+    line-height: 32px;
   }
-  td {
-    padding: 3px 12px 3px 0;
+  .mine {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .mine.in {
+    padding-left: 14px;
+    border-left: var(--sse-line) solid var(--sse-rule);
+  }
+  .mine [data-tag-name] {
+    width: 13em;
+  }
+  .mine label input {
+    width: 10em;
   }
   button,
   input,
@@ -296,18 +323,12 @@
     align-items: center;
     gap: 6px;
     padding: 2px 10px;
-    border: 1.5px solid var(--c);
+    border: 1.5px solid color-mix(in srgb, var(--c) 80%, var(--sse-ink));
     border-radius: 999px;
     font-size: 13px;
   }
   .chip.auto {
     border-style: dashed;
-  }
-  .chip i {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: var(--c);
   }
   .wrong {
     color: var(--sse-accent-ink);

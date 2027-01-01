@@ -16,11 +16,12 @@
   import SiteUpdate from "./SiteUpdate.svelte";
   import FillScreen from "./FillScreen.svelte";
   import SeatFrame from "./players/SeatFrame.svelte";
+  import { tagPictures } from "../../chart-grammar/src/tag-pictures.ts";
   import Journey from "./journey/Journey.svelte";
   import { findIndex, lastOf, DEFAULT_VIEW, seatLevel, systemFromPlayer, type SeatFill, type ViewChoice } from "../../ui-contract/src/index.ts";
   import { screenJourney, travelKey } from "../../ui-contract/src/index.ts";
   import { controlSetOf, kitScreen, resolveKit, reroot, SAMPLE_UNIVERSE, screenFor, SHIP_DISPLAY, situationOf, sentPart, withSentPart, DEFAULT_FREEDOM, FREEDOM_WORDS } from "../../ui-contract/src/index.ts";
-  import { sayNumber, checkPlayerScene, checkScreen, screenKey, landingViewKey, enterFacts, gmSeat, markerFor, observeOf, playerSubjectOf, subjectName, type AuthoredFacts, type CheckedScreen, type PlayerScene, type ScreenDoc, type Vocab, type ViewSession } from "../../ui-contract/src/index.ts";
+  import { refPicture, sayNumber, checkPlayerScene, checkScreen, screenKey, landingViewKey, enterFacts, gmSeat, markerFor, observeOf, playerSubjectOf, subjectName, type AuthoredFacts, type CheckedScreen, type PlayerScene, type ScreenDoc, type Vocab, type ViewSession } from "../../ui-contract/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { PlayerReplica, SealedReplica, audienceOf, broadcastHub, relayHub, sharedTableSeat, type Hub, type OwnRequest, type ReplicaStatus, type Shown, type HeldGround } from "../../ui-contract/src/index.ts";
   import { APP_VERSION } from "./share.svelte.ts";
@@ -430,6 +431,7 @@
         return `${asked ?? ""}|${kitWay}|${sentPart(shown) ?? ""}|${asked?.startsWith("mine.") ? JSON.stringify(replica.layouts.find((d) => (d as unknown as ScreenDoc).id === asked) ?? null) : ""}`;
       };
       replica.onUpdate = () => {
+        sentPictures = replica.pictures;
         oldScreens.now = replica.oldScreens;
         speedMarks.on = replica.speedMarks;
         viewsTold = replica.dataViews;
@@ -584,7 +586,25 @@
     void scene;
     if (tagKey) void session?.tagWords?.().then((w) => JSON.stringify(w) !== JSON.stringify(tagWords) && (tagWords = w));
   });
-  const vocab = $derived({ ...VOCABS[vocabId]!, tags: { ...tagWords, ...VOCABS[vocabId]!.tags } });
+  // And what each wears (TG16): a colour, and a picture that ships or that the game master's machine has sent.
+  let sentPictures = $state.raw<Readonly<Record<string, string>>>({});
+  let tagLooks = $state.raw<NonNullable<Vocab["tag_looks"]>>({});
+  $effect(() => {
+    void scene;
+    const keys = tagKey.split(" ").filter(Boolean);
+    const sent = sentPictures;
+    if (!keys.length) return;
+    void session?.tagLooks?.().then(async (all) => {
+      const mine = keys.flatMap((t) => (all[t] ? [[t, all[t]!] as const] : []));
+      const held = await tagPictures(mine.flatMap(([, l]) => l.image ?? []), Object.fromEntries(Object.entries(sent).map(([ref, src]) => [ref, { src }])));
+      const next = Object.fromEntries(mine.map(([t, l]) => {
+        const picture = refPicture({ things: {}, tags: [], groups: [], tiers: [], images: held }, l.image);
+        return [t, { ...(l.colour && /^#[0-9a-f]{3,6}$/i.test(l.colour) ? { colour: l.colour } : {}), ...(picture ? { picture } : {}) }];
+      }));
+      if (JSON.stringify(next) !== JSON.stringify(tagLooks)) tagLooks = next;
+    });
+  });
+  const vocab = $derived({ ...VOCABS[vocabId]!, tags: { ...tagWords, ...VOCABS[vocabId]!.tags }, tag_looks: tagLooks });
   // Symbols are the player's choice, apart from the theme; the theme says what it can carry.
   const savedSym = loadPref("player-symbology");
   let symbology = $state(SHIPPED.some((d) => d.id === savedSym) ? savedSym! : SHIPPED[0]!.id);

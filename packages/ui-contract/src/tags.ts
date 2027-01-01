@@ -19,14 +19,30 @@ import { stackPacks } from "./packs-edit.ts";
 import { PACK_FORMAT } from "./pack-check.ts";
 import { pushSlug } from "./push.ts";
 import { aboutOf } from "./pack-label.ts";
+import { isPicture } from "./brand.ts";
 
 /** One tag on one thing. `tier` is the rung of the disclosure ladder it is known from; `set_tier` when the GM chose it. `told`: the roles told of it (true) or kept from it (false), whatever the rest know. */
 export interface TagOn { tag: string; by: "gm" | "rule"; rule?: string; why?: { field: string; value: Json }[]; tier: string; set_tier?: true; told?: Record<string, boolean> }
 export interface TagThing { name?: string; on: TagOn[]; held?: string[] }
-export interface TagGroup { id: string; label: string; about?: string; colour?: string; applies_to?: string[]; exclusive?: boolean; pack: string }
-export interface TagDecl { id: string; label: string; about?: string; why?: string; group?: string; source?: string; tier?: string; colour?: string; gone?: boolean; pack: string }
+/** What a tag or a group carries besides its colour, by kind (TG16): `image` today, open to more. A group's are its tags' until one has its own. */
+export type Carries = Record<string, string>;
+export interface TagGroup { id: string; label: string; about?: string; colour?: string; carries?: Carries; applies_to?: string[]; exclusive?: boolean; pack: string }
+export interface TagDecl { id: string; label: string; about?: string; why?: string; group?: string; source?: string; tier?: string; colour?: string; carries?: Carries; gone?: boolean; pack: string }
 /** The kernel's `tags_in`: every tag on every thing, and every tag and group declared. */
-export interface TagsRead { things: Record<string, TagThing>; tags: TagDecl[]; groups: TagGroup[]; tiers: string[] }
+export interface TagsRead {
+  things: Record<string, TagThing>;
+  tags: TagDecl[];
+  groups: TagGroup[];
+  tiers: string[];
+  /** The pictures the tags name, by what names them (`asset:<id>`, `builtin:<id>`): filled in by whoever holds them, never by the kernel. */
+  images?: Record<string, TagPicture>;
+}
+/** A picture ready to draw: a flag, a company's symbol. */
+export interface TagPicture {
+  src: string;
+  /** A light mark for a dark ground (the built-in ones): drawn in the page's ink. */
+  mono?: boolean;
+}
 /** What is lit on the map: one tag, or every tag of a group, each in its own colour. */
 export type LitTags = { tag: string } | { group: string };
 
@@ -60,11 +76,28 @@ const NAMED: readonly (readonly [RegExp, (typeof TAG_PALETTE)[number]])[] = [
 ];
 /** A colour as a tag may give it. A pack is somebody else's file and this goes into a style: a hex colour or nothing. */
 const hex = (c: string | undefined): string | undefined => (c && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(c) ? c : undefined);
-/** What "Light up a group" colours by: a tag's own colour, else its place among its group's tags, so two tags of one
- * group never share a colour until the palette runs out. A group's own colour marks the group, not its tags. */
+/** What a tag carries of one kind: its own, else its group's (TG16). Any kind: "image", or one a pack or a GM made up. */
+export const carried = (r: TagsRead, tag: string, kind: string): string | undefined => declOf(r, tag)?.carries?.[kind] ?? groupOf(r, tag)?.carries?.[kind];
+/** The kind a picture is carried under. */
+export const TAG_IMAGE = "image";
+/** The picture something carries, where it is one and is to hand. A pack may give a small picture of its own in place of a name for one. */
+export function refPicture(r: TagsRead, ref: string | undefined): TagPicture | undefined {
+  if (!ref) return undefined;
+  const p = ref.startsWith("data:") ? { src: ref } : r.images?.[ref];
+  return p && isPicture(p.src) ? p : undefined;
+}
+/** A tag's picture (a flag, a company's symbol): its own, else its group's. Beside `tagColour`, all a screen needs to draw a tag. */
+export const tagImage = (r: TagsRead, tag: string): TagPicture | undefined => refPicture(r, carried(r, tag, TAG_IMAGE));
+/** Every picture the tags of a read name that has to be fetched. */
+export const imageRefs = (r: Pick<TagsRead, "tags" | "groups">): string[] => [...new Set([...r.tags, ...r.groups].flatMap((x) => x.carries?.[TAG_IMAGE] ?? []).filter((x) => !x.startsWith("data:")))];
+
+/** A tag's colour: its own, else the one its group gives all its tags (TG16), else its place among its group's tags, so
+ * two tags of a group nobody coloured never share one until the palette runs out. */
 export function tagColour(r: TagsRead, tag: string): string {
   const own = hex(declOf(r, tag)?.colour);
   if (own) return own;
+  const given = hex(groupOf(r, tag)?.colour);
+  if (given) return given;
   const g = groupOf(r, tag)?.id;
   const kin = r.tags.filter((t) => groupOf(r, t.id)?.id === g).map((t) => t.id).sort();
   const taken = new Set<string>(kin.flatMap((id) => hex(declOf(r, id)?.colour)?.toLowerCase() ?? []));
@@ -210,13 +243,30 @@ export async function typeTag(s: ViewSession, ws: Workspace, r: TagsRead, addres
   if (have?.source === "derived") return `${have.label} is worked out by a pack from the world's facts: give yours another name`;
   const id = have?.id ?? newTagId(r, label, g?.group);
   if (!have || have.gone) {
-    // Its colour is settled as it is made, so a tag added later never changes the ones on the map.
+    // Its colour is settled as it is made, so a tag added later never changes the ones on the map. In a group that has
+    // a colour it takes none: it is the group's until the GM gives it its own.
     const decl: TagDecl = { id, label, pack: CAMPAIGN_TAGS, ...(g ? { group: g.group } : {}) };
     const colour = tagColour({ ...r, tags: [...r.tags, decl], groups: g?.group_label ? [...r.groups, { id: g.group, label: g.group_label, pack: CAMPAIGN_TAGS }] : r.groups }, id);
-    const made = await s.editTag({ id, label: have?.label ?? label, gone: false, ...(have ? {} : { colour, ...(g ?? {}) }) });
+    const made = await s.editTag({ id, label: have?.label ?? label, gone: false, ...(have ? {} : { ...(hex(r.groups.find((x) => x.id === g?.group)?.colour) ? {} : { colour }), ...(g ?? {}) }) });
     if (!made.ok) return made.message;
   }
   return setTag(s, ws, r, address, id, true);
+}
+
+/** What is dressed: one tag, or every tag of a group that has nothing of its own. */
+export type Dressed = { tag: string } | { group: string };
+/** Give a tag or a group a colour or a picture; an empty text goes back to what is under it (the group's, the pack's). */
+export async function dressTag(s: ViewSession, of: Dressed, look: { colour?: string; image?: string }): Promise<string | null> {
+  const change = { ...(look.colour !== undefined ? { colour: look.colour } : {}), ...(look.image !== undefined ? { carries: { [TAG_IMAGE]: look.image } } : {}) };
+  const r = "tag" in of ? await s.editTag({ id: of.tag, ...change }) : await s.editTagGroup({ id: of.group, ...change });
+  return r.ok ? null : r.message;
+}
+/** What a pack itself gives one of its tags or groups, before the GM dressed it. */
+export function packLook(packs: readonly PackDoc[], of: Dressed): { colour?: string; carries?: Carries } {
+  const kind = "tag" in of ? "tags" : "groups";
+  const id = "tag" in of ? of.tag : of.group;
+  const all = packs.flatMap((p) => (p.provides as { other?: { tags?: Partial<Record<"tags" | "groups", { id: string; colour?: string; carries?: Carries }[]>> } } | undefined)?.other?.tags?.[kind] ?? []);
+  return all.filter((x) => x.id === id).at(-1) ?? {};
 }
 
 /** Who knows a tag on this one thing. */
@@ -269,9 +319,11 @@ export interface LitMarks {
   /** What is lit, in words, for the key. */
   title: string;
   /** The key: each tag with its colour and how many carry it. */
-  key: { tag: string; label: string; colour: string; count: number }[];
+  key: { tag: string; label: string; colour: string; picture?: TagPicture; count: number }[];
   /** Colours by address, in the key's order. */
   marks: Map<string, string[]>;
+  /** Pictures by address, in the key's order, of those whose tag has one. */
+  flags: Map<string, TagPicture[]>;
 }
 export const sameLit = (a: LitTags | null | undefined, b: LitTags | null | undefined): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
@@ -279,13 +331,29 @@ export const sameLit = (a: LitTags | null | undefined, b: LitTags | null | undef
 export function litMarks(r: TagsRead, lit: LitTags): LitMarks {
   const want = (tag: string) => ("tag" in lit ? tag === lit.tag : groupOf(r, tag)?.id === lit.group);
   const n = tagCounts(r);
-  const key = [...n.keys()].filter(want).map((tag) => ({ tag, label: tagLabel(r, tag), colour: tagColour(r, tag), count: n.get(tag)! })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  const key = [...n.keys()].filter(want).map((tag) => ({ tag, label: tagLabel(r, tag), colour: tagColour(r, tag), ...(tagImage(r, tag) ? { picture: tagImage(r, tag)! } : {}), count: n.get(tag)! })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
   const marks = new Map<string, string[]>();
+  const flags = new Map<string, TagPicture[]>();
   for (const [a, t] of Object.entries(r.things)) {
-    const c = key.filter((k) => t.on.some((x) => x.tag === k.tag)).map((k) => k.colour);
-    if (c.length) marks.set(a, c);
+    const on = key.filter((k) => t.on.some((x) => x.tag === k.tag));
+    // Two tags that wear their group's colour are one ring.
+    if (on.length) marks.set(a, [...new Set(on.map((k) => k.colour))]);
+    const p = on.flatMap((k) => k.picture ?? []);
+    if (p.length) flags.set(a, distinct(p));
   }
-  return { title: "tag" in lit ? tagLabel(r, lit.tag) : (r.groups.find((g) => g.id === lit.group)?.label ?? lit.group), key, marks };
+  return { title: "tag" in lit ? tagLabel(r, lit.tag) : (r.groups.find((g) => g.id === lit.group)?.label ?? lit.group), key, marks, flags };
+}
+const distinct = (p: readonly TagPicture[]): TagPicture[] => p.filter((x, i) => p.findIndex((y) => y.src === x.src) === i);
+
+/** The same pictures a level up: each system wears those of everything in it, for the map of systems. */
+export function flagsOfSystems(m: LitMarks, systems: readonly string[]): Map<string, TagPicture[]> {
+  const out = new Map<string, TagPicture[]>();
+  const order = m.key.flatMap((k) => k.picture?.src ?? []);
+  for (const s of systems) {
+    const p = distinct([...m.flags].filter(([a]) => a === s || a.startsWith(`${s}/`)).flatMap(([, l]) => l));
+    if (p.length) out.set(s, p.sort((a, b) => order.indexOf(a.src) - order.indexOf(b.src)));
+  }
+  return out;
 }
 
 /** The same marks a level up: each system coloured by everything in it, for the map of systems. */
@@ -333,7 +401,14 @@ export const packName = (packs: readonly PackDoc[], id: string | undefined): str
 /** The campaign's own tags, and its automatic ones, as a pack to give to somebody else. */
 export function tagsAsPack(r: TagsRead, rules: readonly OwnRule[], title: string): PackDoc {
   const own = ownDeclarations(rules);
-  const clean = <T extends { pack: string }>({ pack: _, ...x }: T) => x as unknown as Json;
+  // A pack is a file of its own, so a picture goes in it whole, not as a name only this campaign knows.
+  const clean = <T extends { pack: string; carries?: Carries }>({ pack: _, carries, ...x }: T) => {
+    const ref = carries?.[TAG_IMAGE];
+    const picture = ref?.startsWith("asset:") ? refPicture(r, ref)?.src : ref;
+    const { [TAG_IMAGE]: _ref, ...rest } = carries ?? {};
+    const all = { ...rest, ...(picture ? { [TAG_IMAGE]: picture } : {}) };
+    return { ...x, ...(Object.keys(all).length ? { carries: all } : {}) } as unknown as Json;
+  };
   const tags = r.tags.filter((t) => t.pack === CAMPAIGN_TAGS && !t.gone);
   const used = new Set(tags.map((t) => t.group).filter(Boolean));
   const groups = r.groups.filter((g) => used.has(g.id) && !own?.groups.some((x) => (x as { id: string }).id === g.id));

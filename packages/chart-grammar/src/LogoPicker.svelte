@@ -9,6 +9,8 @@
     logo: string;
     /** A light mark drawn in ink (the built-in ones). */
     mono?: boolean;
+    /** What names it in the campaign: `asset:<id>` for the GM's own, `builtin:<id>` for one that ships (TG16). */
+    ref: string;
   }
 </script>
 
@@ -41,8 +43,8 @@
     problem = "";
     const b = BUILTIN_LOGOS.find((l) => l.id === to);
     const o = own.find((l) => l.id === to);
-    if (b) onpick({ name: b.name, logo: b.logo, ...(b.mono ? { mono: true } : {}) });
-    else if (o) onpick({ name: o.name, logo: o.logo });
+    if (b) onpick({ ref: `builtin:${b.id}`, name: b.name, logo: b.logo, ...(b.mono ? { mono: true } : {}) });
+    else if (o) onpick({ ref: `asset:${o.id}`, name: o.name, logo: o.logo });
     else if (!to) onpick(null);
   }
   async function add(e: Event) {
@@ -54,7 +56,7 @@
     try {
       const l = await keepLogo(f);
       own = [...own, l];
-      onpick({ name: l.name, logo: l.logo });
+      onpick({ ref: `asset:${l.id}`, name: l.name, logo: l.logo });
       if (!l.lasts) problem = "This browser would not keep the logo: it lasts until the page is reloaded.";
     } catch (x) {
       problem = `That picture could not be used as a logo: ${(x as Error).message}.`;
@@ -64,7 +66,7 @@
     const l = mine;
     if (!l || !name.trim()) return;
     own = own.map((o) => (o.id === l.id ? { ...o, name: name.trim() } : o));
-    onpick({ name: name.trim(), logo: l.logo });
+    onpick({ ref: `asset:${l.id}`, name: name.trim(), logo: l.logo });
     await renameLogo(l.id, name.trim());
   }
   async function remove() {
@@ -114,7 +116,7 @@
     font: inherit;
     color: var(--sse-ink);
     background: var(--sse-ground);
-    border: 1px solid var(--sse-line);
+    border: var(--sse-line) solid var(--sse-rule);
     border-radius: var(--sse-radius);
     padding: 4px 6px;
     max-width: 100%;
