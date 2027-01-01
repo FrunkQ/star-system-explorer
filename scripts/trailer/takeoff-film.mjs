@@ -139,8 +139,9 @@ try {
   });
   await page.addStyleTag({
     content: `html,body{background:#000!important} body *{visibility:hidden!important}
+        ${S} [data-speed-mark]{right:calc(var(--h) * 0.035)!important}
       ${S} .picture{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;z-index:9999!important}
-      ${S} .picture canvas{visibility:visible!important}`,
+      ${S} .picture canvas,${S} [data-speed-mark],${S} [data-speed-mark] *{visibility:visible!important}`,
   });
   await page.setViewportSize({ width, height });
 

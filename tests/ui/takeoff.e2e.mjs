@@ -108,6 +108,28 @@ try {
   await shot(pl, "takeoff-3-player");
   for (const p of [gm, pl]) assert.equal((await heard(p)).from, "alongside", "the camera flies beside it, and both screens hear it from there");
 
+  // Run on faster than life, the picture says so in its corner on both screens, unless the game master turns that off.
+  const speedMarks = async (on) => {
+    await more(gm, "Campaign…");
+    await file.locator("[data-speed-marks]").setChecked(on);
+    await file.getByRole("button", { name: "Close", exact: true }).click();
+  };
+  const marks = (p) => p.locator(`${S} [data-speed-mark]`);
+  assert.equal(await marks(gm).count(), 0, "nothing said of a film that is stopped");
+  await speedMarks(false);
+  await gm.locator('[data-takeoff-view="film"]').click();
+  await slide("data-takeoff-at", 0.36);
+  await slide("data-takeoff-pace", 1);
+  await gm.waitForFunction(() => (JSON.parse(document.querySelector("[data-surface]").getAttribute("data-film-now") ?? "{}").u ?? 0) > 0.375, null, { timeout: 20000 });
+  assert.equal(await marks(gm).count(), 0, "turned off, it stays off while the film runs");
+  await speedMarks(true);
+  await slide("data-takeoff-at", 0.36);
+  for (const p of [gm, pl]) await marks(p).waitFor({ timeout: 20000 });
+  assert.match(await marks(gm).getAttribute("data-speed-mark"), /^×[2-8]$/);
+  await shot(gm, "takeoff-6-speed-mark");
+  await shot(pl, "takeoff-7-speed-mark-player");
+  await slide("data-takeoff-pace", 0);
+
   // The ship's own screen (RG2): the green ground with the way up drawn over it, for as long as it takes to reach orbit.
   await gm.locator('[data-takeoff-view="screen"]').click();
   for (const p of [gm, pl]) await p.waitForSelector(`${S} .ship-tube svg`, { timeout: 20000 });
