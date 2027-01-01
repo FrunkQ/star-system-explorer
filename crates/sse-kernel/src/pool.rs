@@ -382,10 +382,11 @@ pub struct Queue {
     went: Went,
 }
 
-/// Whether an atlas is worth making again on another kernel: `n` tiles wait for it and `h` kernels have it.
-// ponytail: a guess at an atlas's cost in tiles (1 to 6 of them, by world), worth measuring by world if it matters
+/// Whether an atlas is worth making again on another kernel: `n` tiles wait for it and `h` kernels have it. One costs as
+/// much as 1 to 6 tiles, by world, and some 100 MB while it is made, so those that have it must be longer over their
+/// tiles than that. Never for the six faces of a globe: the next world is asked for a moment after one is done.
 fn worth_again(n: usize, h: usize) -> bool {
-    h == 0 || n >= 2 * h
+    h == 0 || n > 6 * h
 }
 
 impl Queue {
@@ -603,10 +604,14 @@ impl Kernel {
     /// On a worker: work a job out. The key is worked out here, from the record as it arrived.
     pub fn run_job(&mut self, job: &[u8]) -> Vec<u8> {
         let physics = self.physics.clone();
+        // A browser kernel never gives back the most it has held, so a worker holds little: nothing to edit blocks with,
+        // and working for the one world it is on.
+        self.base_physics = Default::default();
         let done = match serde_json::from_slice::<(Option<Ground>, Work)>(job) {
             Ok((ground, work)) => self.standing(|| run(ground, work)),
             Err(_) => None,
         };
+        self.kept.cool(1);
         let (key, made) = done.map_or(([0; 32], None), |(k, m)| (k.0, Some(m)));
         Done {
             key,
@@ -650,17 +655,20 @@ impl Kernel {
     }
 }
 
+/// A stage's result for the kernel that asked, which keeps it: not kept here as well. None if it lacks a file still to be
+/// fetched.
+fn make<S: sse_kept::Stage>(ask: &S::Ask<'_>) -> Option<(Key, S::Out)> {
+    let (key, before) = (sse_kept::key::<S>(ask)?, sse_kept::partials());
+    let out = (S::WORK)(ask);
+    (sse_kept::partials() == before).then_some((key, out))
+}
+
 fn run(ground: Option<Ground>, work: Work) -> Option<(Key, Made)> {
     let s = sse_surface::settings();
     match work {
         Work::Envelope(b) => {
-            // Always worked out, never one kept from another job: what runs for it is to be noted.
-            let ask = (s.envelope_settings(), &*b);
-            let e = <Envelope as sse_kept::Stage>::WORK(&ask);
-            Some((
-                sse_kept::key::<Envelope>(&ask)?,
-                Made::Envelope(Box::new(e)),
-            ))
+            let (key, e) = make::<Envelope>(&(s.envelope_settings(), &*b))?;
+            Some((key, Made::Envelope(Box::new(e))))
         }
         Work::Tile {
             at,
@@ -686,14 +694,14 @@ fn run(ground: Option<Ground>, work: Work) -> Option<(Key, Made)> {
             let ask = TileAsk::of_survey(&atlas, at, SurveyState::Surveyed, season)
                 .ok()?
                 .coarse(samples);
-            let t = sse_kept::get_keyed::<AtlasTile>(&ask);
-            Some((t.key()?, Made::Tile(Box::new((**t.value()).clone()))))
+            let (key, t) = make::<AtlasTile>(&ask)?;
+            Some((key, Made::Tile(Box::new(t))))
         }
         Work::Sky(s, lane) => {
-            let r = sse_kept::get_keyed::<SkyRead>(&(&*s, lane));
+            let (key, r) = make::<SkyRead>(&(&*s, lane))?;
             // An ask the sky refuses is answered by the master, in the op's own words.
-            r.value().as_ref().as_ref().ok()?;
-            Some((r.key()?, Made::Sky((**r.value()).clone())))
+            r.as_ref().ok()?;
+            Some((key, Made::Sky(r)))
         }
     }
 }

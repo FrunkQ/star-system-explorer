@@ -480,6 +480,11 @@ impl Store {
         }
     }
 
+    /// Every result but the last `keep` read lets its own working go ([`Weigh::WORKING`]).
+    pub fn cool(&self, keep: usize) {
+        self.lock().cool(keep);
+    }
+
     /// Bytes held now.
     pub fn held(&self) -> usize {
         self.lock().held

@@ -288,8 +288,8 @@ fn only_the_very_result_asked_for_is_filed() {
         panic!("no tiles wanted");
     };
     assert_eq!(k.went().lost, 1);
-    // Now its six tiles: one kernel makes the atlas, and enough wait for two more to make it too.
-    assert_eq!((again, k.workers_wanted()), (first, 3));
+    // Now its six tiles: one kernel makes the atlas, and too few wait for it to be worth making on another.
+    assert_eq!((again, k.workers_wanted()), (first, 1));
     // A kernel under other physics works out something else, under another key.
     let job = k.next_job(1).unwrap();
     let other = Kernel::new().run_job(&job);
@@ -368,6 +368,16 @@ fn pool_bench() {
         }
         println!();
     }
+}
+
+/// A worker with nothing to do does not make another's atlas again for the last faces of a globe, as it did for 28 of the
+/// Solar System's 38 worlds: each costs the time of up to six tiles and the memory to make it.
+#[test]
+fn a_globes_atlas_is_made_once_however_many_workers_are_free() {
+    let mut k = fresh(Mode::On);
+    let asks = ["Io", "Mars"].map(|n| globe(&body(&mut k, n)));
+    pooled(&mut k, &asks, 4, false);
+    assert_eq!((k.went().atlases_again, k.went().lost), (0, 0));
 }
 
 /// What is laid on a star is in no record of it, so neither in a job nor in its key: such a sky is read at home, and

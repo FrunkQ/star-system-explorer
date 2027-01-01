@@ -141,8 +141,8 @@ async function serve(port: Port, another: () => PoolWorker) {
         if (m.pool) {
           const start = () => {
             const w = another();
-            // A worker keeps little: what it makes is kept by the kernel that asked.
-            w.postMessage({ kind: "init", jsUrl: m.jsUrl, compiled, budget: keptBudget(2) } satisfies ToWorker);
+            // A worker keeps little: what it makes is kept by the kernel that asked, so here are only the last few worlds' atlases.
+            w.postMessage({ kind: "init", jsUrl: m.jsUrl, compiled, budget: keptBudget(2) / 2 } satisfies ToWorker);
             return w;
           };
           pool = new Pool(kernel as KernelLike & PoolKernel, m.pool, start);
