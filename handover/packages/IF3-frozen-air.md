@@ -37,3 +37,8 @@ Thread "Give icy worlds their real faces", 1 Jan 2027, after `IF1-icy-faces.md`.
 
 See the fudge register, IF3 and IF4 rows. Largest: the belt is one even tone (no bright peaks on it, no second red
 ground); Triton's pits, ridges and dark streaks are not drawn; neither plain shows its cells.
+
+## Stored answers
+
+`contract.jsonl` does not move. In `areas/landforms.jsonl` only the test Triton's two lines do: nitrogen ice now fills its
+hollows, so its mean land is higher and its high ground is counted from lower down. Every other world's lines are the same.

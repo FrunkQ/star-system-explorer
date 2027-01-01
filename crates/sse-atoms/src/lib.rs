@@ -2004,9 +2004,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("icy.sine", "a direction's sine"),
     ("icy.sunlight", "starlight where the world is"),
     // Icy faces: air that is its own ice's vapour.
-    ("icy.frost_haze", "how much of a spring ground's top is dark haze"),
     ("icy.plain_part", "how much of a world a plain of ice covers"),
-    // Icy faces: air that is its own ice's vapour.
     ("icy.dark_year", "how much of half a year is night"),
     ("icy.haze_mass", "haze on each square metre"),
     ("icy.methane_left", "methane frost left on each square metre"),
