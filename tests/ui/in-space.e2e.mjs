@@ -67,6 +67,7 @@ try {
     const inSpace = async (a) => {
       assert.deepEqual(await io.evaluate((m) => window.sse.drive("world", { address: m }), a), { status: "done" });
       await way(io, "In space");
+      await pickView(io, "View style", "True");
       await io.waitForFunction(([s, m]) => document.querySelector(s)?.getAttribute("data-frame") === m, [S3D, a], { timeout: 30000 });
     };
     await inSpace("u:kestrel/sys:sol/body:jupiter/body:io");
