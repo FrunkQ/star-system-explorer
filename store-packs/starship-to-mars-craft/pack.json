@@ -6375,6 +6375,1226 @@
       "form": {"format":"sse.form/1","size":{"length_m":0.55,"radius_m":0.78},"bodies":[{"family":"hull","stations":[{"x":0,"r":0.6965399999999999},{"x":0.033,"r":0.741},{"x":0.275,"r":0.78},{"x":0.517,"r":0.741},{"x":0.55,"r":0.6965399999999999}],"curved":true,"ends":["open","open"],"material":"paint-aluminium","colour":"#a3a5a6"},{"family":"hull","stations":[{"x":0,"r":0.62244},{"x":0.0165,"r":0.6965399999999999,"hard":true},{"x":0.5335,"r":0.6965399999999999,"hard":true},{"x":0.55,"r":0.62244}],"ends":["open","open"],"material":"paint-smooth","colour":"#6b6e72"},{"family":"lattice","rods":[[[0.33,0,0.10920000000000002],[0.33,0.0936,0.42900000000000005]],[[0.33,0.0936,0.42900000000000005],[0.33,0,0.62244]]],"rod_m":0.0234,"array":[{"n":8,"step_deg":45.0}],"material":"paint-smooth","colour":"#6b6e72"},{"family":"hull","stations":[{"x":0,"r":0.6348888},{"x":0.55,"r":0.6348888}],"ends":["open","open"],"material":"paint-smooth","colour":"#6b6e72"},{"family":"hull","stations":[{"x":-0.066,"r":0.15600000000000003},{"x":0.528,"r":0.13260000000000002}],"material":"paint-smooth","colour":"#c8642a"},{"family":"hull","stations":[{"x":0,"r":[0.025,0.02]},{"x":0.2871084289950402,"r":[0.025,0.02]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"at":[0.275,0,0.78],"aim":[1,0.3,-0.040999999999999995],"array":[{"n":26,"step_deg":13.846153846153847}],"material":"paint-aluminium","colour":"#7c7f82"},{"family":"hull","stations":[{"x":0,"r":[0.025,0.02]},{"x":0.2871084289950402,"r":[0.025,0.02]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"at":[0.275,0,0.78],"aim":[-1,0.3,-0.040999999999999995],"array":[{"n":26,"step_deg":13.846153846153847}],"material":"paint-aluminium","colour":"#7c7f82"}],"why":"ours: a working vehicle of this size"},
       "year": 2031,
       "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "fan.starship-to-mars-craft.cranefly-pod",
+      "name": "Crane, its pod and arms",
+      "kind": "truss",
+      "alone": true,
+      "figures": {
+       "mass_t": {
+        "v": 0.36,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about what such works weigh in light alloy"
+       },
+       "drag_m2": {
+        "v": 1.6,
+        "unit": "m2",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: how it lies to the wind"
+       },
+       "steady_m_s": {
+        "v": 32.0,
+        "unit": "m s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: as fast as it holds steady"
+       },
+       "load_t": {
+        "v": 0.16,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: what it carries"
+       },
+       "store_j": {
+        "v": 46000000.0,
+        "unit": "J",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: hydrogen and oxygen through fuel cells, or its own heat source"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         4.5,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "w1",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         -0.8,
+         2.9,
+         -1.72
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w2",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         5.3,
+         2.9,
+         -1.72
+        ],
+        "facing": [
+         0,
+         1,
+         0
+        ]
+       },
+       {
+        "id": "w3",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         -0.8,
+         -2.9,
+         -1.72
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       },
+       {
+        "id": "w4",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         5.3,
+         -2.9,
+         -1.72
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       },
+       {
+        "id": "rotor-1",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         -3.9000000000000004,
+         6.15,
+         1.14
+        ],
+        "facing": [
+         0,
+         0,
+         1
+        ]
+       },
+       {
+        "id": "rotor-2",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         8.4,
+         6.15,
+         1.14
+        ],
+        "facing": [
+         0,
+         0,
+         1
+        ]
+       },
+       {
+        "id": "rotor-3",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         -3.9000000000000004,
+         -6.15,
+         1.14
+        ],
+        "facing": [
+         0,
+         0,
+         1
+        ]
+       },
+       {
+        "id": "rotor-4",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         8.4,
+         -6.15,
+         1.14
+        ],
+        "facing": [
+         0,
+         0,
+         1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 4.5,
+       "radius_m": 1.5,
+       "span_m": 3.0,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.2,
+           "corners": [
+            [
+             -0.4,
+             0.65333
+            ],
+            [
+             0.4,
+             0.65333
+            ],
+            [
+             0.4,
+             0.68667
+            ],
+            [
+             -0.4,
+             0.68667
+            ]
+           ]
+          },
+          {
+           "at": 0.55556,
+           "corners": [
+            [
+             -0.4,
+             0.65333
+            ],
+            [
+             0.4,
+             0.65333
+            ],
+            [
+             0.4,
+             0.68667
+            ],
+            [
+             -0.4,
+             0.68667
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.22222,
+           "corners": [
+            [
+             -0.33333,
+             -0.6
+            ],
+            [
+             0.33333,
+             -0.6
+            ],
+            [
+             0.33333,
+             -0.36667
+            ],
+            [
+             -0.33333,
+             -0.36667
+            ]
+           ]
+          },
+          {
+           "at": 0.66667,
+           "corners": [
+            [
+             -0.33333,
+             -0.6
+            ],
+            [
+             0.33333,
+             -0.6
+            ],
+            [
+             0.33333,
+             -0.36667
+            ],
+            [
+             -0.33333,
+             -0.36667
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {"format":"sse.form/1","size":{"length_m":4.5,"radius_m":1.5},"bodies":[{"family":"hull","stations":[{"x":0.3,"r":[0.3,0.3],"off":[0,0.2]},{"x":0.9,"r":[0.72,0.72],"off":[0,0.18]},{"x":2.4,"r":[0.86,0.86],"off":[0,0.16]},{"x":3.6,"r":[0.74,0.74],"off":[0,0.12]},{"x":4.3,"r":[0.34,0.34],"off":[0,0.04]},{"x":4.5,"r":[0.08,0.08],"off":[0,0.0]}],"curved":true,"material":"paint-smooth","colour":"#dedcd3"},{"family":"hull","stations":[{"x":2.7,"r":[0.72,0.6],"off":[0,0.46]},{"x":3.5,"r":[0.68,0.58],"off":[0,0.3]},{"x":4.15,"r":[0.36,0.32],"off":[0,0.14]}],"curved":true,"material":"glass-dark"},{"family":"lattice","rods":[[[1.55,0.6,0.5],[-3.9000000000000004,6.15,0.9],0.07],[[2.95,0.6,0.5],[8.4,6.15,0.9],0.07],[[1.65,0.6,-0.35],[-1.0499999999999998,3.2,0.68],0.035],[[2.85,0.6,-0.35],[5.55,3.2,0.68],0.035]],"rod_m":0.06,"mirror":"y","material":"carbon-composite","colour":"#2c2e31"},{"family":"hull","stations":[{"x":0,"r":0.12},{"x":0.45,"r":0.09}],"at":[-3.9000000000000004,6.15,0.72],"aim":[0,0,1],"mirror":"y","array":[{"n":2,"step":[12.3,0,0]}],"material":"paint-aluminium","colour":"#c9cbc8"},{"family":"lattice","rods":[[[-3.9000000000000004,0,0.9],[-3.9000000000000004,6.15,0.9],0.02],[[8.4,0,0.9],[8.4,6.15,0.9],0.02],[[-3.9000000000000004,6.15,0.9],[8.4,6.15,0.9],0.02]],"rod_m":0.02,"mirror":"y","material":"carbon-composite","colour":"#2c2e31"},{"family":"hull","stations":[{"x":0.9,"r":[0.6,0.025000000000000022],"off":[0.0,1.005]},{"x":2.5,"r":[0.6,0.025000000000000022],"off":[0.0,1.005]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"material":"glass-dark","colour":"#1d2440"},{"family":"hull","stations":[{"x":1.0,"r":[0.5,0.175],"off":[0.0,-0.7250000000000001]},{"x":3.0,"r":[0.5,0.175],"off":[0.0,-0.7250000000000001]}],"outline":[[-1,1],[1,1],[1,-1],[-1,-1]],"material":"film-gold","colour":"#c4a15a"},{"family":"lattice","rods":[[[1.2,0.5,-0.4],[-0.5,2.6,-0.2],0.03],[[-0.5,2.6,-0.2],[-0.8,2.9,-1.7],0.025],[[3.3,0.5,-0.4],[5.0,2.6,-0.2],0.03],[[5.0,2.6,-0.2],[5.3,2.9,-1.7],0.025]],"rod_m":0.028,"mirror":"y","material":"carbon-composite","colour":"#2c2e31"}],"why":"ours: a small craft flown by hand"},
+      "year": 2045,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "fan.starship-to-mars-craft.cranefly-wheel",
+      "name": "Crane, a wheel with its own motor",
+      "kind": "legs",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.003,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: what it stands on, and its strut"
+       }
+      },
+      "points": [
+       {
+        "id": "hub",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.12,
+       "radius_m": 0.12,
+       "shape_src": "ours",
+       "look": "wheel",
+       "profile": [
+        [
+         0.0,
+         0.7
+        ],
+        [
+         0.03,
+         0.95
+        ],
+        [
+         0.15,
+         1.0
+        ],
+        [
+         0.85,
+         1.0
+        ],
+        [
+         0.97,
+         0.95
+        ],
+        [
+         1.0,
+         0.7
+        ],
+        [
+         1.0,
+         0.0
+        ]
+       ]
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {"format":"sse.form/1","size":{"length_m":0.12,"radius_m":0.12},"bodies":[{"family":"hull","stations":[{"x":0,"r":0.096},{"x":0.012,"r":0.12},{"x":0.108,"r":0.12},{"x":0.12,"r":0.096}],"material":"paint-smooth","colour":"#25272a"},{"family":"hull","stations":[{"x":-0.012,"r":0.048},{"x":0.126,"r":0.048}],"material":"truss-metal","colour":"#a9abad"}],"why":"ours: a small craft flown by hand"},
+      "year": 2045,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "fan.starship-to-mars-craft.cranefly-rotor-1",
+      "name": "Crane, rotor 1 of four",
+      "kind": "truss",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.03,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about what blades of that size weigh"
+       },
+       "blade_m2": {
+        "v": 14.88,
+        "unit": "m2",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "worked out: blades times their length and width"
+       },
+       "disc_m2": {
+        "v": 113.097,
+        "unit": "m2",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "worked out: the circle they sweep"
+       },
+       "tip_m_s": {
+        "v": 188.0,
+        "unit": "m s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: as real blades of that size turn"
+       },
+       "sweep_share": {
+        "v": 0.333333,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "worked out: a turning blade is slow at its root, so a third of the lift of one all as fast as its tip"
+       },
+       "lift_coef": {
+        "v": 0.8,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: the most a blade like it is worked at"
+       },
+       "fly_w": {
+        "v": 60000.0,
+        "unit": "W",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: what its motors give its blades"
+       },
+       "merit": {
+        "v": 0.62,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: how near a perfect rotor real ones come"
+       },
+       "turns_hz": {
+        "v": -1.6,
+        "unit": "Hz",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: as fast as reads well on a screen; its true speed would seem to stand still"
+       }
+      },
+      "points": [
+       {
+        "id": "hub",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 0.24,
+       "radius_m": 6.0,
+       "span_m": 12.0,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.3,
+           "corners": [
+            [
+             -1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             0.04
+            ],
+            [
+             -1.0,
+             0.04
+            ]
+           ]
+          },
+          {
+           "at": 0.7,
+           "corners": [
+            [
+             -1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             0.04
+            ],
+            [
+             -1.0,
+             0.04
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.3,
+           "corners": [
+            [
+             -0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             1.0
+            ],
+            [
+             -0.04,
+             1.0
+            ]
+           ]
+          },
+          {
+           "at": 0.7,
+           "corners": [
+            [
+             -0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             1.0
+            ],
+            [
+             -0.04,
+             1.0
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {"format":"sse.form/1","size":{"length_m":0.24,"radius_m":6.0},"bodies":[{"family":"hull","stations":[{"x":0,"r":0.072},{"x":0.108,"r":0.08399999999999999,"hard":true},{"x":0.1104,"r":0.144,"hard":true},{"x":0.192,"r":0.144},{"x":0.24,"r":0.048}],"material":"truss-metal","colour":"#a9abad"},{"family":"lattice","rods":[[[0.144,0,0],[0.144,0,0.4800000000000001],0.0372]],"rod_m":0.0372,"array":[{"n":4,"step_deg":90.0}],"material":"truss-metal","colour":"#a9abad"},{"family":"hull","stations":[{"x":0.39000000000000007,"r":[0.31,0.027899999999999998]},{"x":6.0,"r":[0.2666,0.0186]}],"at":[0.144,0,0],"aim":[0,0,1],"roll_deg":80,"array":[{"n":4,"step_deg":90.0}],"material":"carbon-composite","colour":"#2c2e31"}],"why":"ours: a small craft flown by hand"},
+      "year": 2045,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "fan.starship-to-mars-craft.cranefly-rotor-2",
+      "name": "Crane, rotor 2 of four",
+      "kind": "truss",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.03,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about what blades of that size weigh"
+       },
+       "blade_m2": {
+        "v": 14.88,
+        "unit": "m2",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "worked out: blades times their length and width"
+       },
+       "disc_m2": {
+        "v": 113.097,
+        "unit": "m2",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "worked out: the circle they sweep"
+       },
+       "tip_m_s": {
+        "v": 188.0,
+        "unit": "m s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: as real blades of that size turn"
+       },
+       "sweep_share": {
+        "v": 0.333333,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "worked out: a turning blade is slow at its root, so a third of the lift of one all as fast as its tip"
+       },
+       "lift_coef": {
+        "v": 0.8,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: the most a blade like it is worked at"
+       },
+       "fly_w": {
+        "v": 60000.0,
+        "unit": "W",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: what its motors give its blades"
+       },
+       "merit": {
+        "v": 0.62,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: how near a perfect rotor real ones come"
+       },
+       "turns_hz": {
+        "v": 1.6,
+        "unit": "Hz",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: as fast as reads well on a screen; its true speed would seem to stand still"
+       }
+      },
+      "points": [
+       {
+        "id": "hub",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 0.24,
+       "radius_m": 6.0,
+       "span_m": 12.0,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.3,
+           "corners": [
+            [
+             -1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             0.04
+            ],
+            [
+             -1.0,
+             0.04
+            ]
+           ]
+          },
+          {
+           "at": 0.7,
+           "corners": [
+            [
+             -1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             0.04
+            ],
+            [
+             -1.0,
+             0.04
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.3,
+           "corners": [
+            [
+             -0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             1.0
+            ],
+            [
+             -0.04,
+             1.0
+            ]
+           ]
+          },
+          {
+           "at": 0.7,
+           "corners": [
+            [
+             -0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             1.0
+            ],
+            [
+             -0.04,
+             1.0
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {"format":"sse.form/1","size":{"length_m":0.24,"radius_m":6.0},"bodies":[{"family":"hull","stations":[{"x":0,"r":0.072},{"x":0.108,"r":0.08399999999999999,"hard":true},{"x":0.1104,"r":0.144,"hard":true},{"x":0.192,"r":0.144},{"x":0.24,"r":0.048}],"material":"truss-metal","colour":"#a9abad"},{"family":"lattice","rods":[[[0.144,0,0],[0.144,0,0.4800000000000001],0.0372]],"rod_m":0.0372,"array":[{"n":4,"step_deg":90.0}],"material":"truss-metal","colour":"#a9abad"},{"family":"hull","stations":[{"x":0.39000000000000007,"r":[0.31,0.027899999999999998]},{"x":6.0,"r":[0.2666,0.0186]}],"at":[0.144,0,0],"aim":[0,0,1],"roll_deg":80,"array":[{"n":4,"step_deg":90.0}],"material":"carbon-composite","colour":"#2c2e31"}],"why":"ours: a small craft flown by hand"},
+      "year": 2045,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "fan.starship-to-mars-craft.cranefly-rotor-3",
+      "name": "Crane, rotor 3 of four",
+      "kind": "truss",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.03,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about what blades of that size weigh"
+       },
+       "blade_m2": {
+        "v": 14.88,
+        "unit": "m2",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "worked out: blades times their length and width"
+       },
+       "disc_m2": {
+        "v": 113.097,
+        "unit": "m2",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "worked out: the circle they sweep"
+       },
+       "tip_m_s": {
+        "v": 188.0,
+        "unit": "m s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: as real blades of that size turn"
+       },
+       "sweep_share": {
+        "v": 0.333333,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "worked out: a turning blade is slow at its root, so a third of the lift of one all as fast as its tip"
+       },
+       "lift_coef": {
+        "v": 0.8,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: the most a blade like it is worked at"
+       },
+       "fly_w": {
+        "v": 60000.0,
+        "unit": "W",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: what its motors give its blades"
+       },
+       "merit": {
+        "v": 0.62,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: how near a perfect rotor real ones come"
+       },
+       "turns_hz": {
+        "v": 1.6,
+        "unit": "Hz",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: as fast as reads well on a screen; its true speed would seem to stand still"
+       }
+      },
+      "points": [
+       {
+        "id": "hub",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 0.24,
+       "radius_m": 6.0,
+       "span_m": 12.0,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.3,
+           "corners": [
+            [
+             -1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             0.04
+            ],
+            [
+             -1.0,
+             0.04
+            ]
+           ]
+          },
+          {
+           "at": 0.7,
+           "corners": [
+            [
+             -1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             0.04
+            ],
+            [
+             -1.0,
+             0.04
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.3,
+           "corners": [
+            [
+             -0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             1.0
+            ],
+            [
+             -0.04,
+             1.0
+            ]
+           ]
+          },
+          {
+           "at": 0.7,
+           "corners": [
+            [
+             -0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             1.0
+            ],
+            [
+             -0.04,
+             1.0
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {"format":"sse.form/1","size":{"length_m":0.24,"radius_m":6.0},"bodies":[{"family":"hull","stations":[{"x":0,"r":0.072},{"x":0.108,"r":0.08399999999999999,"hard":true},{"x":0.1104,"r":0.144,"hard":true},{"x":0.192,"r":0.144},{"x":0.24,"r":0.048}],"material":"truss-metal","colour":"#a9abad"},{"family":"lattice","rods":[[[0.144,0,0],[0.144,0,0.4800000000000001],0.0372]],"rod_m":0.0372,"array":[{"n":4,"step_deg":90.0}],"material":"truss-metal","colour":"#a9abad"},{"family":"hull","stations":[{"x":0.39000000000000007,"r":[0.31,0.027899999999999998]},{"x":6.0,"r":[0.2666,0.0186]}],"at":[0.144,0,0],"aim":[0,0,1],"roll_deg":80,"array":[{"n":4,"step_deg":90.0}],"material":"carbon-composite","colour":"#2c2e31"}],"why":"ours: a small craft flown by hand"},
+      "year": 2045,
+      "year_src": "ours: when such a thing might first be built"
+     },
+     {
+      "id": "fan.starship-to-mars-craft.cranefly-rotor-4",
+      "name": "Crane, rotor 4 of four",
+      "kind": "truss",
+      "alone": false,
+      "figures": {
+       "mass_t": {
+        "v": 0.03,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about what blades of that size weigh"
+       },
+       "blade_m2": {
+        "v": 14.88,
+        "unit": "m2",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "worked out: blades times their length and width"
+       },
+       "disc_m2": {
+        "v": 113.097,
+        "unit": "m2",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "worked out: the circle they sweep"
+       },
+       "tip_m_s": {
+        "v": 188.0,
+        "unit": "m s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: as real blades of that size turn"
+       },
+       "sweep_share": {
+        "v": 0.333333,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "worked out: a turning blade is slow at its root, so a third of the lift of one all as fast as its tip"
+       },
+       "lift_coef": {
+        "v": 0.8,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: the most a blade like it is worked at"
+       },
+       "fly_w": {
+        "v": 60000.0,
+        "unit": "W",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: what its motors give its blades"
+       },
+       "merit": {
+        "v": 0.62,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: how near a perfect rotor real ones come"
+       },
+       "turns_hz": {
+        "v": -1.6,
+        "unit": "Hz",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: as fast as reads well on a screen; its true speed would seem to stand still"
+       }
+      },
+      "points": [
+       {
+        "id": "hub",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 0.24,
+       "radius_m": 6.0,
+       "span_m": 12.0,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.3,
+           "corners": [
+            [
+             -1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             0.04
+            ],
+            [
+             -1.0,
+             0.04
+            ]
+           ]
+          },
+          {
+           "at": 0.7,
+           "corners": [
+            [
+             -1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             -0.04
+            ],
+            [
+             1.0,
+             0.04
+            ],
+            [
+             -1.0,
+             0.04
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0.3,
+           "corners": [
+            [
+             -0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             1.0
+            ],
+            [
+             -0.04,
+             1.0
+            ]
+           ]
+          },
+          {
+           "at": 0.7,
+           "corners": [
+            [
+             -0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             -1.0
+            ],
+            [
+             0.04,
+             1.0
+            ],
+            [
+             -0.04,
+             1.0
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "form": {"format":"sse.form/1","size":{"length_m":0.24,"radius_m":6.0},"bodies":[{"family":"hull","stations":[{"x":0,"r":0.072},{"x":0.108,"r":0.08399999999999999,"hard":true},{"x":0.1104,"r":0.144,"hard":true},{"x":0.192,"r":0.144},{"x":0.24,"r":0.048}],"material":"truss-metal","colour":"#a9abad"},{"family":"lattice","rods":[[[0.144,0,0],[0.144,0,0.4800000000000001],0.0372]],"rod_m":0.0372,"array":[{"n":4,"step_deg":90.0}],"material":"truss-metal","colour":"#a9abad"},{"family":"hull","stations":[{"x":0.39000000000000007,"r":[0.31,0.027899999999999998]},{"x":6.0,"r":[0.2666,0.0186]}],"at":[0.144,0,0],"aim":[0,0,1],"roll_deg":80,"array":[{"n":4,"step_deg":90.0}],"material":"carbon-composite","colour":"#2c2e31"}],"why":"ours: a small craft flown by hand"},
+      "year": 2045,
+      "year_src": "ours: when such a thing might first be built"
      }
     ]
    },
@@ -10763,6 +11983,107 @@
        ]
       }
      }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.starship-to-mars-craft.cranefly",
+     "name": "Crane Fly helicopter",
+     "class": "vehicle",
+     "about": "What it takes to lift one person into the air of Mars, which is as thin as ours thirty kilometres up: four rotors twelve metres across, everything of carbon, and nothing carried that is not needed. It flies for a quarter of an hour, then sits in the sun.",
+     "vehicle": {
+      "moves": "flies_on_air"
+     },
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Crane Fly helicopter",
+       "crew": 1,
+       "parts": [
+        {
+         "key": "chassis",
+         "part": "fan.starship-to-mars-craft.cranefly-pod"
+        },
+        {
+         "key": "wheel-1",
+         "part": "fan.starship-to-mars-craft.cranefly-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w1",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-2",
+         "part": "fan.starship-to-mars-craft.cranefly-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w2",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-3",
+         "part": "fan.starship-to-mars-craft.cranefly-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w3",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-4",
+         "part": "fan.starship-to-mars-craft.cranefly-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w4",
+         "sym": "wheels"
+        },
+        {
+         "key": "rotor-1",
+         "part": "fan.starship-to-mars-craft.cranefly-rotor-1",
+         "on": "chassis",
+         "place": "port",
+         "point": "rotor-1"
+        },
+        {
+         "key": "rotor-2",
+         "part": "fan.starship-to-mars-craft.cranefly-rotor-2",
+         "on": "chassis",
+         "place": "port",
+         "point": "rotor-2"
+        },
+        {
+         "key": "rotor-3",
+         "part": "fan.starship-to-mars-craft.cranefly-rotor-3",
+         "on": "chassis",
+         "place": "port",
+         "point": "rotor-3"
+        },
+        {
+         "key": "rotor-4",
+         "part": "fan.starship-to-mars-craft.cranefly-rotor-4",
+         "on": "chassis",
+         "place": "port",
+         "point": "rotor-4"
+        },
+        {
+         "key": "lamp-1",
+         "part": "fan.starship-to-mars-craft.vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 0.15,
+         "ring_m": 0.2828,
+         "clock_deg": 225.0
+        },
+        {
+         "key": "lamp-2",
+         "part": "fan.starship-to-mars-craft.vehicle-lamp",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 0.15,
+         "ring_m": 0.2828,
+         "clock_deg": 135.0
+        }
+       ]
+      }
+     }
     }
    ],
    "base_vehicles": [
@@ -10783,6 +12104,20 @@
      "size_m": [
       9.2,
       3.8
+     ]
+    },
+    {
+     "id": "fan.starship-to-mars-craft.cranefly",
+     "jobs": [
+      "fly"
+     ],
+     "look": "any",
+     "needs": [
+      "rare"
+     ],
+     "size_m": [
+      24.6,
+      24.6
      ]
     }
    ]

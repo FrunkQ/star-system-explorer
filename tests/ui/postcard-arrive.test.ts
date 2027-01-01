@@ -33,7 +33,7 @@ test("every card of a pack that brings systems opens in a campaign of any univer
 test("each ground card of the bug hunt is named for a thing of the pack's set", () => {
   const group = bug.provides.other.groups[0]!;
   const named = cards(bug).filter((c) => c.bookmark.site && !fliesLanding(c.bookmark as Card)).map((c) => namedFor(c, group)?.name);
-  assert.deepEqual(named, ["radio tower", "Heron Station", "Greta Base", "landing zone", "the ship in the hills"]);
+  assert.deepEqual(named, ["radio tower", "Heron Station", "Greta Base", "landing zone", "the ship in the hills", "Greta Base"]);
 });
 
 const session = (facts: Record<string, Record<string, unknown>>, p: PackDoc) => ({ stack: () => ({ base: [p], added: [] }), resolvedSystem: async () => ({ ok: true, result: { facts } }) }) as never;

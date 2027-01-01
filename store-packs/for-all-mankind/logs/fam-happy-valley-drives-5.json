@@ -1,0 +1,23 @@
+{
+ "construct": "fam-happy-valley-drives-5",
+ "name": "Happy Valley Hare 3",
+ "about": "Hare open buggy of Happy Valley, there from 2002 Jun  1. That it has one, and where it is parked, is ours.",
+ "gcat": "FAM-happy-valley-drives-5",
+ "pieces": [
+  {
+   "from_s": 76204800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": -10.0754369,
+    "lon_deg": -72.3003975,
+    "faces_deg": 178.1
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "parked by the base"
+  }
+ ],
+ "events": []
+}

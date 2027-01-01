@@ -31,6 +31,8 @@ export const HULL_PX = 6;
 /** How wide a star looks from where a world with a station goes round it, about: half its width, radians. */
 const STAR_RAD = 0.0047;
 const GROUND: Vec3 = [0.3, 0.3, 0.3];
+/** What of its star's light a ring's floor, land and sea and cloud, throws on a wall at its edge: half the wall's view is floor. */
+const FLOOR: Vec3 = [0.14, 0.15, 0.16];
 
 const add = (a: Vec3, b: Vec3, k = 1): Vec3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -63,6 +65,8 @@ export interface FormMiddle {
   up?: Vec3;
   /** How near the camera comes, as a share of `r`, where that is not a hull's: its ground is one map, and a blur from closer. */
   near?: number;
+  /** Another place on it worth going to, and what to call each of the two. */
+  other?: { name: string; back: string } & Omit<FormMiddle, "other">;
 }
 /**
  * Where to go to see it, from its host's middle in the drawing's units: a station; the whole of a shell, or a place on the strip people live on inside a spun one; a place on a ring,
@@ -97,7 +101,22 @@ export function formMiddle(f: FormDraw & Pick<GpuForm, "nights" | "floor">): For
     // Where it is noon, between two of its panels; the floor goes by underneath. With none it is day all round.
     const a = f.nights ? f.nights.zero + Math.PI / f.nights.count : turned(p.turn_s, f.t_s);
     const out = add(add([0, 0, 0], f.axes[0], Math.cos(a)), f.axes[1], Math.sin(a));
-    return { at: add([0, 0, 0], out, p.radius_m * k), r: (p.width_m / 2) * k, solid: false, gap: (eye) => fromBand(eye, f.axes[2], p, k) * k };
+    const gap = (eye: Vec3) => fromBand(eye, f.axes[2], p, k) * k;
+    // Low beside one of its rim walls and looking along it: a thousandth of its width, a wall is a line from anywhere else.
+    const up = add([0, 0, 0], out, -1);
+    const foot = add(add([0, 0, 0], out, p.radius_m * k), f.axes[2], (p.width_m / 2) * k);
+    const back = cross(out, f.axes[2]);
+    const wall: FormMiddle["other"] = {
+      name: "By the rim wall",
+      back: "Over the ground",
+      at: add(foot, up, p.wall_m * 0.45 * k),
+      r: p.wall_m * k,
+      solid: false,
+      gap: (eye) => Math.max(k, Math.min(gap(eye), Math.abs(dot(eye, f.axes[2]) - (p.width_m / 2) * k))),
+      from: unit(add(add(back, f.axes[2], -0.4), up, 0.04)),
+      up,
+    };
+    return { at: add([0, 0, 0], out, p.radius_m * k), r: (p.width_m / 2) * k, solid: false, gap, ...(p.wall_m > 0 ? { other: wall } : {}) };
   }
   if (p?.shape !== "ball" && p?.shape !== "shell") return null;
   if (p.shape === "shell" && f.floor?.lie === "strip") {
@@ -149,7 +168,7 @@ export function hullsOf(f: GpuForm): { hulls: GpuHull[]; instead: string[] } {
       const a = turned(p.turn_s, f.t_s);
       const [x, y, z] = f.axes;
       const x1 = add([x[0] * Math.cos(a), x[1] * Math.cos(a), x[2] * Math.cos(a)], y, Math.sin(a));
-      put({ shape: { type: "band", radius_m: p.radius_m, width_m: p.width_m, wall_m: p.wall_m, thick_m: Math.max(p.thick_m, 1), floor: false }, rel: f.rel, axes: [x1, cross(z, x1), z], sun: f.star, ...(f.at_star ? { round_star: true, light: { star: 1, world: [0, 0, 0] } } : { light: { star: 1, world: [0.02, 0.02, 0.02] } }) });
+      put({ shape: { type: "band", radius_m: p.radius_m, width_m: p.width_m, wall_m: p.wall_m, thick_m: Math.max(p.thick_m, 1), floor: false }, rel: f.rel, axes: [x1, cross(z, x1), z], sun: f.star, ...(f.at_star ? { round_star: true, light: { star: 1, world: [0, 0, 0] }, floor: { light: FLOOR, nights: f.nights ? [f.nights.count, f.nights.share, f.nights.edge, (f.nights.zero - a) / (2 * Math.PI)] : [0, 0, 0, 0] } } : { light: { star: 1, world: [0.02, 0.02, 0.02] } }) });
     } else if (p.shape === "shell" && p.made === "ground") {
       // Ground that has been planned is drawn as ground (built-ground.ts), not as plating.
       if (f.floor) continue;

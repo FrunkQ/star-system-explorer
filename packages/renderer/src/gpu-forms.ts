@@ -4,7 +4,7 @@
 // cities lit; a mirror and a shade are thin film, bright toward the star and dark behind.
 import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, DoubleSide, Group, Mesh, Color, Vector2, Vector3, type Scene } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
-import { abs, atan, asin, clamp, dot, float, floor, fract, fwidth, max, min, mix, mx_cell_noise_float, mx_fractal_noise_float, normalize, normalLocal, positionLocal, select, smoothstep, sin, texture, uniform, vec2, uv, vec3 } from "three/tsl";
+import { abs, atan, positionWorld, asin, clamp, dot, float, floor, fract, fwidth, max, min, mix, mx_cell_noise_float, mx_fractal_noise_float, normalize, normalLocal, positionLocal, select, smoothstep, sin, texture, uniform, vec2, uv, vec3 } from "three/tsl";
 import { formMeshes, type FormDraw, type FormMesh } from "./forms.ts";
 import { dotLook, type FormDress } from "./form-hull.ts";
 import type { Vec3 } from "./frames.ts";
@@ -62,10 +62,12 @@ function groundTexture(p: GroundPicture | null): DataTexture {
 const STREETS = 0.05;
 /** Plots of works and collectors up a spun sphere's sides, to half its strip's width. */
 const PLOTS = 5;
+/** The widest made-up country seen from close over a ring's floor, metres. */
+const NEAR_M = 2.5e6;
 
 /** One structure's own materials and what drives them, and its surfaces while nothing about them changes. */
 function kit() {
-  const n = { count: uniform(0), share: uniform(0), edge: uniform(0.01), zero: uniform(0), star: uniform(new Vector3(0, 0, 1)), emit: uniform(-1), eye: uniform(new Vector3()), glow: uniform(new Vector3()), paint: uniform(new Vector3()), lamps: uniform(new Vector3()), dressed: uniform(0), floor: uniform(0), stretches: uniform(1), half: uniform(0), lit: uniform(0), lamplight: uniform(0), round: uniform(60), long: uniform(1), wide: uniform(1), clouds: uniform(0), toward: uniform(new Vector2(1, 0)), phase: uniform(0), plots: uniform(1), plot0: uniform(0), plotPart: uniform(0), along: uniform(0) };
+  const n = { count: uniform(0), share: uniform(0), edge: uniform(0.01), zero: uniform(0), star: uniform(new Vector3(0, 0, 1)), emit: uniform(-1), eye: uniform(new Vector3()), glow: uniform(new Vector3()), paint: uniform(new Vector3()), lamps: uniform(new Vector3()), dressed: uniform(0), floor: uniform(0), stretches: uniform(1), half: uniform(0), lit: uniform(0), lamplight: uniform(0), round: uniform(60), long: uniform(1), wide: uniform(1), clouds: uniform(0), toward: uniform(new Vector2(1, 0)), phase: uniform(0), plots: uniform(1), plot0: uniform(0), plotPart: uniform(0), along: uniform(0), ahead: uniform(new Vector3()), pole: uniform(new Vector3()), from: uniform(new Vector2()), near_m: uniform(1) };
   // How squarely the star falls on it, from the side it is on.
   const inside = dot(normalLocal, n.eye.sub(positionLocal)).greaterThan(0);
   const face = normalLocal.mul(select(inside, float(1), float(-1)));
@@ -105,8 +107,18 @@ function kit() {
     const at = floor(c).add(mix(part, smoothstep(0.2, 0.8, part), far)).add(0.5);
     return texture(plan, vec2(at.x.div(n.long), clamp(at.y, 0.5, n.wide.sub(0.5)).div(n.wide)));
   };
-    const round = vec3(sin(u.mul(TAU).add(Math.PI / 2)).mul(LONG), sin(u.mul(TAU)).mul(LONG), v.mul(2.4));
+  const round = vec3(sin(u.mul(TAU).add(Math.PI / 2)).mul(LONG), sin(u.mul(TAU)).mul(LONG), v.mul(2.4));
   const around = on(u.mul(n.stretches), v, breakUp(round.mul(n.wide.div(2.4))));
+  // From close over a ring's floor a cell of its plan is wider than the picture. What is in it is made up from noise, read
+  // by how far each place is from the eye: from the ring's middle a graphics card counts in steps of ten kilometres.
+  const by = vec2(dot(positionWorld, n.ahead), dot(positionWorld, n.pole)).div(n.near_m);
+  const fine = max(fwidth(by.x), fwidth(by.y));
+  const spot = vec3(by.add(n.from), 9);
+  const lie = mx_fractal_noise_float(spot, 4, 2.1, 0.55).mul(smoothstep(0.03, 0.2, fine).oneMinus());
+  const lay = mx_fractal_noise_float(spot.mul(19), 4, 2.1, 0.6).mul(smoothstep(0.0015, 0.01, fine).oneMinus());
+  const country = vec3(around.xyz).mul(lie.mul(0.5).add(lay.mul(0.35)).add(1));
+  const lakes = smoothstep(0.42, 0.46, lie.add(lay.mul(0.22))).mul(0.9);
+  const ringFloor = mix(country, rgb("#0c2f4e"), lakes);
   const cloudy = (at: Node<"vec3">) => smoothstep(0.05, 0.45, mx_fractal_noise_float(at, 7, 2.2, 0.55)).mul(0.8).mul(n.clouds);
   const white = rgb("#f2f4f6");
   const cloud = cloudy(round.mul(vec3(1.3, 1.3, 1.9)).add(77));
@@ -159,7 +171,7 @@ function kit() {
   };
   const mats: Record<FormMesh["what"], MeshBasicNodeMaterial> = {
     // Its floor faces the star; the outside of it is bare hull that no star lights.
-    band: mat(select(inside, mix(vec3(around.xyz), white, cloud).mul(falls).mul(night).add(streets.mul(around.w).mul(float(1).sub(night)).mul(cloud.oneMinus())), vec3(hull).mul(0.02))),
+    band: mat(select(inside, mix(ringFloor, white, cloud).mul(falls).mul(night).add(streets.mul(around.w).mul(float(1).sub(night)).mul(cloud.oneMinus())), vec3(hull).mul(0.02))),
     wall: mat(rgb("#9aa0a6").mul(night).mul(0.35)),
     panel: mat(rgb("#20242b").mul(falls.mul(0.9).add(0.01))),
     // Collectors: dark blue glass toward the star, bare metal behind that no star lights, but for the heat it gives back.
@@ -248,6 +260,16 @@ export function createForms(): FormsLayer {
         k.n.plots.value = Math.round((TAU * PLOTS) / Math.max(k.n.half.value, 1e-6));
         // As far round as the eye is, in half widths of the strip, over and over: noise is read by it, and needs small numbers.
         k.n.along.value = (((round / TAU + 0.5) * TAU) / Math.max(k.n.half.value, 1e-6)) % 1024;
+        const wide = f.parts.find((p) => p.shape === "band");
+        if (wide?.shape === "band") {
+          const [x, y, z] = f.axes;
+          const on = (v: Vec3) => -(f.rel[0] * v[0] + f.rel[1] * v[1] + f.rel[2] * v[2]);
+          const at = Math.atan2(on(y), on(x));
+          k.n.ahead.value.set(...([0, 1, 2].map((i) => y[i]! * Math.cos(at) - x[i]! * Math.sin(at)) as Vec3));
+          k.n.pole.value.set(...z);
+          k.n.near_m.value = NEAR_M * f.per_m;
+          k.n.from.value.set((((at / TAU + 0.5) * TAU * wide.radius_m) / NEAR_M) % 1024, (on(z) / f.per_m / NEAR_M) % 1024);
+        }
         const plot = (round / TAU + 0.5) * k.n.plots.value;
         k.n.plot0.value = Math.floor(plot);
         k.n.plotPart.value = plot - Math.floor(plot);

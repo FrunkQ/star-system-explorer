@@ -234,3 +234,28 @@ test("layered rock on a slope stands in ledges, keeping the slope's average heig
   assert.ok(sumAbs / m > 0.15, `mean ledge ${sumAbs / m}`);
   assert.ok(Math.abs(sum / m) < 0.06, `mean shift ${sum / m} vs ${sumAbs / m}`);
 });
+
+test("fed the ground further on, it is the ground a clipmap made there would be, and what it holds stays (GV8)", () => {
+  const up = siteFrame(SITE.lat, SITE.lon).up;
+  const { face, u, v } = faceOf(up);
+  const N0 = 2 ** LEVEL * S;
+  const at = (dx: number, dy: number) => tilesRound(face, ((u + 1) / 2) * N0 + dx, ((v + 1) / 2) * N0 + dy, 80);
+  // Which way the face's nodes run, and 12 km that way: far past the first tiles.
+  const go = new GroundClipmap(setup({ reach_m: 1900 }));
+  const [n0, n1] = [go.nodeOfLocal(0, 0), go.nodeOfLocal(12000, 3000)];
+  const on = at(n1[0] - n0[0], n1[1] - n0[1]);
+  go.update(0, 0);
+  // Held to its middle until it is told of another.
+  go.update(12000, 3000);
+  assert.ok(Math.abs(go.square().x) < 2000 && Math.abs(go.square().y) < 2000);
+  go.feed({ tiles: on, middle: [11000, 3000] });
+  assert.ok(Number.isFinite(go.heightAt(1900, 1900)), "what was baked is still there");
+  go.update(12000, 3000);
+  const made = new GroundClipmap(setup({ tiles: on, reach_m: 1900, middle: [11000, 3000] }));
+  made.update(12000, 3000);
+  for (let k = 0; k < go.levels.length; k++) {
+    const [A, B] = [go.levels[k]!, made.levels[k]!];
+    assert.deepEqual([A.ox, A.oy], [B.ox, B.oy]);
+    for (let j = A.oy; j < A.oy + 31; j += 3) for (let i = A.ox; i < A.ox + 31; i += 3) assert.ok(Object.is(go.node(k, i, j), made.node(k, i, j)), `level ${k} node ${i},${j}`);
+  }
+});

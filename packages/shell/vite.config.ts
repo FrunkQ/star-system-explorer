@@ -4,6 +4,7 @@ import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { lookFingerprint } from "../../scripts/class-pictures-look.mjs";
 import { buildStamp } from "../../scripts/build-stamp.mjs";
+import { sharedWorkers } from "./shared-workers.ts";
 
 // The app version players must match (V4): package version and commit.
 function appVersion(): string {
@@ -22,7 +23,7 @@ function appVersion(): string {
 export default defineConfig({
   root: import.meta.dirname,
   base: "./",
-  plugins: [svelte()],
+  plugins: [sharedWorkers(), svelte()],
   // __SSE_BUILD__: this build's channel, commit and release tag (scripts/build-stamp.mjs; read through src/site.ts).
   // __SSE_LOOK__: the look the class gallery's pre-drawn globes must have been drawn with to be shown (V14i part 2).
   define: { __SSE_APP__: JSON.stringify(appVersion()), __SSE_BUILD__: JSON.stringify(buildStamp(`${import.meta.dirname}/../..`)), __SSE_LOOK__: JSON.stringify(lookFingerprint(`${import.meta.dirname}/../..`)) },

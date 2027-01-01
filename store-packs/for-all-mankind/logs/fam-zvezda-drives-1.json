@@ -1,0 +1,23 @@
+{
+ "construct": "fam-zvezda-drives-1",
+ "name": "Zvezda Zayats",
+ "about": "Zayats open buggy of Zvezda, there from 1974 Aug 15. That it has one, and where it is parked, is ours.",
+ "gcat": "FAM-zvezda-drives-1",
+ "pieces": [
+  {
+   "from_s": -800928000,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth/body:moon",
+    "lat_deg": -89.6797032,
+    "lon_deg": -61.8884012,
+    "faces_deg": 90
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "parked by the base"
+  }
+ ],
+ "events": []
+}

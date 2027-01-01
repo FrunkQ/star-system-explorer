@@ -34,7 +34,7 @@ Looked at with the software picture only: `scripts/trailer/takeoff-film.mjs --cr
   (`LaunchShow.heading_deg`; Flight 16 flew about 106.5°) is read but nothing sets it yet.
 - What is drawn by eye is fudge row LP5-home.
 
-Looked at in True on the graphics card (31 Dec), and mended here: a stage of many engines has its flame gathered into nine,
+Looked at in True on the graphics card (31 Dec), and mended here: a stage of many engines had its flame gathered into nine (nineteen now),
 picked round its rings, but engines of one ring differed in the last figure of how far out they are, so six stood on one side
 and none in the middle, and the fire came out as separate jets (`flameAt`, gate in `stage-home.test.ts`). At ignition the
 flame's box began level with the deck and fought it in stripes: it begins just under it (`gpu-launch.ts`). The ship's film
