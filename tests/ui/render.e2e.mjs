@@ -88,6 +88,18 @@ try {
     const auto = { tier: await globe(gm).getAttribute("data-tier"), backend: await globe(gm).getAttribute("data-backend") };
 
     // Every tier Survey relief declares.
+    // What the globe said and what it drew on, each time either changed: printed when a tier is not the one drawn.
+    await gm.evaluate(() => {
+      const seen = (window.__tiers = []);
+      const look = () => {
+        const el = document.querySelector("[data-body] [data-tier]");
+        const now = el ? `says ${el.dataset.tier || "nothing"} (${el.dataset.backend || "no backend"}), drawn on ${[...el.querySelectorAll("canvas[data-surface]")].map((c) => c.dataset.surface).join("+") || "no canvas"}` : "no globe";
+        if (seen.at(-1)?.now !== now) seen.push({ at: Math.round(performance.now()), now });
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    const told = async () => `\n${(await gm.evaluate(() => window.__tiers)).map((x) => `  ${x.at} ms  ${x.now}`).join("\n")}`;
     const colours = {};
     for (const t of ["gpu-basic", "canvas", "text"]) {
       await drawOn(gm, t);
@@ -95,14 +107,23 @@ try {
         const el = document.querySelector("[data-body] [data-tier]");
         return el && (el.getAttribute("data-tier") === t || (t === "gpu-basic" && el.getAttribute("data-tier") === "canvas")) && Number(el.getAttribute("data-frames")) > 0;
       }, t, { timeout: 15000 });
-      const got = await globe(gm).getAttribute("data-tier");
+      // The new canvas is in place a moment before its first frame says so: read the tier once the two agree.
+      await gm
+        .waitForFunction(() => {
+          const el = document.querySelector("[data-body] [data-tier]");
+          const on = { "gpu-basic": "gpu", "gpu-high": "gpu", "gpu-ultra": "gpu", canvas: "canvas" }[el?.getAttribute("data-tier")];
+          return !!el && (el.querySelector("canvas[data-surface]")?.getAttribute("data-surface") ?? undefined) === on;
+        }, null, { timeout: 15000 })
+        .catch(async () => assert.fail(`${t}: the globe never draws on what it says:${await told()}`));
       await gm.waitForTimeout(400);
+      const got = await globe(gm).getAttribute("data-tier");
+      if (TRUE) assert.equal(got, t, `the PC has a real GPU, so each tier asked for is the one drawn:${await told()}`);
       if (t === "text") {
         const words = await gm.locator("[data-narration]").innerText();
         assert.match(words, /^Earth \(sample\), the face centred on 30° N, \d+° [EW]: \d+% under water/);
         assert.equal(await gm.locator("[data-body] [data-tier] canvas").count(), 0, "words only: no canvas");
       } else {
-        assert.equal(await gm.locator(`[data-body] [data-tier] canvas[data-surface="${got === "gpu-basic" ? "gpu" : "canvas"}"]`).count(), 1);
+        assert.equal(await gm.locator(`[data-body] [data-tier] canvas[data-surface="${got === "gpu-basic" ? "gpu" : "canvas"}"]`).count(), 1, `${got}: one canvas, of its own kind:${await told()}`);
         colours[got] = await pixelsOf(gm, globe(gm));
         assert.notDeepEqual(colours[got].centre, colours[got].corner, `${got}: the globe is drawn`);
       }
