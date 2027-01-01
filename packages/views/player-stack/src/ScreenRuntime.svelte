@@ -33,6 +33,7 @@
     flight,
     ground,
     shown,
+    brand,
     still = false,
     places = {},
     controlSet,
@@ -57,7 +58,7 @@
     picture?: PlayerContext["picture"];
     /** The party's ship for its own display (PlayerContext `flight`). */
     flight?: PlayerContext["flight"];
-    freedom?: Freedom; controlSet?: import("../../../ui-contract/src/index.ts").ControlSet; still?: boolean; places?: Record<string, PlayerScene>; screen: CheckedScreen; scene: PlayerScene; vocab: Vocab; mark?: (s: PlayerSubject) => Mark; selection?: string | null; compact?: boolean; live?: Record<string, boolean>; landing?: () => LandingShow | null; landingView?: PlayerContext["landing_view"]; ground?: LandingGround; shown?: () => Shown | null } = $props();
+    freedom?: Freedom; controlSet?: import("../../../ui-contract/src/index.ts").ControlSet; still?: boolean; places?: Record<string, PlayerScene>; screen: CheckedScreen; scene: PlayerScene; vocab: Vocab; mark?: (s: PlayerSubject) => Mark; selection?: string | null; compact?: boolean; live?: Record<string, boolean>; landing?: () => LandingShow | null; landingView?: PlayerContext["landing_view"]; ground?: LandingGround; shown?: () => Shown | null; brand?: PlayerContext["brand"] } = $props();
 
   const handles: { h: ViewHandle<PlayerScene>; m: CheckedScreen["mounts"][number] }[] = [];
   // A box that holds a place (PB13 part 2) draws that place's scene; the rest draw what was sent.
@@ -93,7 +94,7 @@
     const framed = !!frame && m === pic;
     // The frame knows it holds a picture before the part has said a word; a part that says none leaves the screen's.
     if (framed) frame({ words: "" });
-    const ctx: PlayerContext = { params: withLive(m.params, m.module.params ?? [], live), vocab, selection: own ? () => own.focus ?? null : () => selection, select: own ? () => {} : pickThing, ...(mark ? { mark } : {}), ...(landing ? { landing: () => landing() } : {}), ...(landingView ? { landing_view: landingView } : {}), ...(ground ? { ground } : {}), ...(picture ? { picture: () => (own ? null : picture()) } : {}), ...(flight ? { flight: () => flight() } : {}), ...(shown ? { shown: () => shown() } : {}), controls: still ? Object.fromEntries(Object.keys(m.controls).map((k) => [k, false])) : controlsAt(m.module.switchable, m.controls, freedom), ...(controlSet ? { control_set: controlSet } : {}), ...(framed ? { frame: (f: SeatFill | null) => frame!(f), own_card: !hasPanel, view: () => ownView?.() ?? null } : {}) };
+    const ctx: PlayerContext = { params: withLive(m.params, m.module.params ?? [], live), vocab, selection: own ? () => own.focus ?? null : () => selection, select: own ? () => {} : pickThing, ...(mark ? { mark } : {}), ...(landing ? { landing: () => landing() } : {}), ...(landingView ? { landing_view: landingView } : {}), ...(ground ? { ground } : {}), ...(picture ? { picture: () => (own ? null : picture()) } : {}), ...(flight ? { flight: () => flight() } : {}), ...(shown ? { shown: () => shown() } : {}), ...(brand ? { brand: () => brand() } : {}), controls: still ? Object.fromEntries(Object.keys(m.controls).map((k) => [k, false])) : controlsAt(m.module.switchable, m.controls, freedom), ...(controlSet ? { control_set: controlSet } : {}), ...(framed ? { frame: (f: SeatFill | null) => frame!(f), own_card: !hasPanel, view: () => ownView?.() ?? null } : {}) };
     const h = m.module.mount(node, ctx, boundScene(sceneFor(m)!, m.bind)) as ViewHandle<PlayerScene>;
     const entry = { h, m };
     handles.push(entry);

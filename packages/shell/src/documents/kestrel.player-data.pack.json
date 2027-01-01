@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "kestrel.player-data",
- "version": "0.1.1",
+ "version": "0.1.2",
  "kind": [
   "game-system"
  ],
@@ -44,6 +44,10 @@
       "ocean.*": "scanned",
       "story.hazards": "scanned",
       "star.luminosity": "scanned",
+      "body.rotation_period": "surveyed",
+      "body.obliquity": "surveyed",
+      "star.effective_temperature": "surveyed",
+      "star.spectral_class": "surveyed",
       "interior.*": "surveyed",
       "story.resources": "surveyed",
       "settlements.*": "surveyed",
@@ -106,7 +110,7 @@
      {
       "id": "survey",
       "label": "Survey on file",
-      "description": "Adds interiors, resources, settlements",
+      "description": "Adds day, tilt, star type, interiors, resources, settlements",
       "show_tiers": [
        "obvious",
        "scanned",

@@ -2,10 +2,11 @@
 // Usage: node tests/ui/base-shore.e2e.mjs [--screens <dir>]. A settlement is laid out on Earth and on Titan: each goes to a shore,
 // to its shore, not into it. By the lake on Earth it has a dock and boats, which float, and is seen from over the water. (By Titan's
 // sea the bed falls about a metre in a mile, too gently for any dock to reach a boat's depth, so there it has vehicles alone.)
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { desk, go, kernelAsk, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const server = await serve();

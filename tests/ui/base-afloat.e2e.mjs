@@ -2,10 +2,11 @@
 // Usage: node tests/ui/base-afloat.e2e.mjs [--screens <dir>]. At Saturn the game master lays out a gas station held up in its
 // air, takes it deeper, gives it another look, puts it there, and finds it from inside the air. Then a ship with a line to let
 // down is held over a world by the form on her card, seen from her three places, and kept on a postcard (HL1).
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { desk, go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const server = await serve();

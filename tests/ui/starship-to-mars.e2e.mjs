@@ -2,7 +2,7 @@
 // timeline added through the Open door over the Solar System, Roll call while the first crew is on its way, a ship's
 // card with its model, and the base on the ground on the day you look, as big as it was then.
 // Usage: node tests/ui/starship-to-mars.e2e.mjs [--screens <dir>]
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const shot = shooter(screens, { settle: 2500 });
