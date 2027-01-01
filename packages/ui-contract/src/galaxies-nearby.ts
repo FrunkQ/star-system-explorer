@@ -309,6 +309,10 @@ export function nearbyRadius(g: Pick<NearGalaxy, "half_light_kpc">, size: number
  */
 export const readableFactor = (reach_mpc: number): number => (reach_mpc <= 0.5 ? 2 : reach_mpc <= 2 ? 8 : 30);
 
+/** The same for a picture any width across (True, under the wheel): their own size where the galaxy level takes over, and
+ * `readableFactor`'s for the neighbourhood by the width that shows it, evenly between (fudge UR4b-readable-by-width). */
+export const readableAt = (width_mpc: number): number => Math.max(1, Math.min(30, (width_mpc / 0.25) ** (Math.log(30) / Math.log(26 / 0.25))));
+
 /** A dark halo's r200 from its mass, scaled from home's own (r200 grows as the cube root of mass at one epoch). */
 export function haloR200(mass_msun: number, home: { r200_mpc: number; mass_msun: number }): number {
   return home.r200_mpc * Math.cbrt(mass_msun / home.mass_msun);
@@ -387,35 +391,6 @@ export function boundPairs(cells: readonly { haloes: readonly { address: string;
       if (!out.has(`${a}|${b}`)) out.set(`${a}|${b}`, { a, b, distance_mpc: n.distance_mpc, approach_gyr: n.approach_gyr });
     }
   return [...out.values()].sort((x, y) => x.distance_mpc - y.distance_mpc || (x.a < y.a ? -1 : 1));
-}
-
-/** How many of the biggest neighbours have their real history read in the background (design 7.3: "two or three"). */
-export const REAL_FACES = 3;
-
-/**
- * The neighbours whose real charts are read (design 7.3): the biggest in stars within the reach, not home's own
- * satellites (they are not catalogued haloes and have no chart of their own), biggest first.
- */
-export function biggestNeighbours(gs: readonly NearGalaxy[], reach_mpc: number, n = REAL_FACES): NearGalaxy[] {
-  return withinReach(gs, reach_mpc)
-    .filter((g) => !g.satellite)
-    .slice(0, n);
-}
-
-/** How many far galaxies are asked for their collisions' marks (GE7), the widest first. */
-export const AFTERMATHS = 24;
-
-/**
- * The galaxies worth asking (GE7): neighbours that can carry a mark (on a disc, or torn companions round any but a
- * dwarf), big enough on the page to show one (`radius` over `least`, page units), and not among those getting their
- * real faces.
- */
-export function markedNeighbours(gs: readonly NearGalaxy[], reach_mpc: number, radius: (g: NearGalaxy) => number, least = 2, n = AFTERMATHS): NearGalaxy[] {
-  const faces = new Set(biggestNeighbours(gs, reach_mpc).map((g) => g.address));
-  return withinReach(gs, reach_mpc)
-    .filter((g) => !g.satellite && !faces.has(g.address) && g.morphology !== "dwarf" && radius(g) > least)
-    .sort((a, b) => radius(b) - radius(a) || (a.address < b.address ? -1 : 1))
-    .slice(0, n);
 }
 
 /** "meet in about 4 Gyr", or "already meeting" when the kernel says now. */

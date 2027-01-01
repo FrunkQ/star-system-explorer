@@ -141,6 +141,17 @@ try {
   await gm.locator("[data-torn-figure]").waitFor({ state: "attached", timeout: 60000 });
   assert.ok((await gm.locator(".gal [data-torn] .dots").count()) > 0, "torn stars marked on the disc");
   assert.deepEqual(await gm.locator("[data-torn-side]").evaluateAll((a) => a.map((s) => [s.dataset.tornSide, s.querySelectorAll(".dots").length > 0])), [["above", true], ["side", true]]);
+  // Another ring asks for the chart again; the galaxy is the same, so its torn stars stay where they are.
+  await gm.evaluate(() => {
+    window.tornGone = 0;
+    const gal = document.querySelector(".gal");
+    new MutationObserver(() => { if (!document.querySelector("[data-torn-figure]")) window.tornGone += 1; }).observe(gal, { childList: true, subtree: true });
+  });
+  const passes = gm.locator("[data-ring] .row", { hasText: "Close stellar passes" }).locator(".v");
+  const before = await passes.textContent();
+  await gm.locator("[data-ring-pick]").selectOption("3");
+  for (const end = Date.now() + 30000; (await passes.textContent()) === before; await gm.waitForTimeout(50)) assert.ok(Date.now() < end, "the picked ring is read");
+  assert.equal(await gm.evaluate(() => window.tornGone), 0, "the torn stars stay while another ring is read");
   await gm.locator("[data-torn-figure]").scrollIntoViewIfNeeded();
   await shot(gm, "ge3b-galaxy-chart-torn");
   assert.equal(await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash"), hash0, "looking writes nothing");

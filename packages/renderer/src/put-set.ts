@@ -2,6 +2,7 @@
 // wants (find-ground.ts), settled there (settle-set.ts) and put down (by-hand.ts). "Put something here" asks for the
 // same steps one at a time; a postcard of something the campaign does not hold yet asks for them all at once.
 import { kindOfDesign, orbitSet, packDesigns, putConstructs, readPartsFile, sincePresent, spotBeside, weatherDay, type ConstructPlace, type DesignGroup, type GroundSpot, type MadeFrom, type ViewSession } from "../../ui-contract/src/index.ts";
+import { comesToBases } from "./base-round.ts";
 import { findSetting } from "./find-ground.ts";
 import { settleSet } from "./settle-set.ts";
 
@@ -41,9 +42,12 @@ export async function putSet(
   const high = down ? null : orbitSet(group.things, place);
   const settled = down ? await settleSet(session, system, body, R, from, group) : null;
   const spots = group.things.flatMap((t, i) => (settled?.spots[i] ? [{ name: t.name, at: settled.spots[i]! }] : []));
+  const grounded = group.things.flatMap((t, i) => (settled?.spots[i] ? [{ name: `${group.name} ${t.name}`, design: t.design, at: settled.spots[i]! }] : []));
+  // Whoever lives there has something to drive, and a dock where there is a shore.
+  const came = grounded.length ? await comesToBases(session, place, grounded).catch(() => []) : [];
   const r = await putConstructs(session, ws, {
     name: group.name,
-    set: group.things.map((t, i) => {
+    set: [...group.things.map((t, i) => {
       const spot = settled?.spots[i];
       return {
         from: designs.get(t.design)!,
@@ -52,7 +56,7 @@ export async function putSet(
         ...(t.wrecked !== undefined ? { wrecked: t.wrecked } : {}),
         ...(t.gm_only ? { gm_only: true } : {}),
       };
-    }),
+    }), ...came],
     ...(settled?.works.length ? { works: settled.works.map((w) => ({ ...w, world: body, name: `${group.name} ${w.name}` })) } : {}),
     since_present_s: sincePresent(o.at_s),
     taken: new Set(o.taken ?? []),

@@ -99,6 +99,8 @@ pub enum Moves {
     FliesOnAir,
     /// On its own engines' push, in air or none.
     FliesOnThrust,
+    /// On a liquid, pushing aside its own weight of it.
+    Floats,
 }
 
 /// What a design is made from: exactly one.
@@ -339,6 +341,7 @@ mod tests {
             ("rolls", Moves::Rolls),
             ("flies_on_air", Moves::FliesOnAir),
             ("flies_on_thrust", Moves::FliesOnThrust),
+            ("floats", Moves::Floats),
         ] {
             let d = design(serde_json::json!({ "moves": word })).unwrap();
             assert_eq!(d.vehicle.map(|v| v.moves), Some(moves));

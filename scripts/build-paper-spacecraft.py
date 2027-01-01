@@ -14,6 +14,7 @@ drive, NAV plans the course, and the tech reader marks each advance "not yet
 built". crates/sse-kernel/tests/paper_spacecraft.rs flies them.
 """
 
+import importlib.util
 import json
 import os
 import sys
@@ -26,16 +27,21 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "store-packs", "paper-spacecraft", "pack.json")
 
 
+_spec = importlib.util.spec_from_file_location("paper_craft", os.path.join(ROOT, "scripts", "paper-spacecraft-craft.py"))
+craft = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(craft)
+
 # How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
 # intro and a how to use). Checked by tests/ui/store-packs.test.ts.
 INTRODUCTION = {
-    "what": "Engines and ships that were designed in detail and never built, each from its own study: Discovery II, NASA's nuclear Mars ship, the ships to Callisto, Longshot, Orion and more.",
+    "what": "The realistic end of the engine shelf: 13 engines that were built and tested, or designed in detail and never flown, and seven ships built round them. Each comes from its own study, and the sums use that study's own figures.",
     "how": [
-        "Right-click a world and press Voyage to here. Its ships are among those you can send, each flown on its study's own engine.",
-        "Each engine says where every figure comes from, and which were worked out by us.",
+        "Open the Shipyard and look under engines: the pack's drives sit beside the ones you already have, with their stores, power plant, radiators and an inflatable crew house. Fit them to any ship.",
+        "Or start from one of the seven ships: Discovery II, NASA's nuclear Mars ship, Orion, two ships to Callisto, the fission fragment ship and Longshot. Open it, change it, keep your own.",
+        "Right-click a world and press Voyage to here. The studies' ships are among those you can send.",
+        "Each engine says where every figure comes from, and which were worked out by us. A ship's shape follows its study's drawings; where a study gave no size, the part says so.",
         "Each ship says what its study claimed, so you can set the claim beside what the app works out.",
         "Its drives join the list of technology, all marked not yet built.",
-        "Still to come: three tours (why torch ships are hard, how big radiators are, why nothing hides) and the Starshot sail."
     ]
 }
 
@@ -49,6 +55,11 @@ def jet_w(thrust_n, exhaust_km_s):
 
 
 SOURCES = {
+    "wiki-nerva": "Wikipedia, NERVA: sizes and masses of the NERVA XE engine. https://en.wikipedia.org/wiki/NERVA",
+    "wiki-nswr": "Wikipedia, Nuclear salt-water rocket (after Zubrin 1991). https://en.wikipedia.org/wiki/Nuclear_salt-water_rocket",
+    "wiki-daedalus": "Wikipedia, Project Daedalus (British Interplanetary Society, 1973 to 1978). https://en.wikipedia.org/wiki/Project_Daedalus",
+    "wiki-vasimr": "Wikipedia, Variable Specific Impulse Magnetoplasma Rocket: the VX-200 tests. https://en.wikipedia.org/wiki/Variable_Specific_Impulse_Magnetoplasma_Rocket",
+    "atomic-rockets-orion": "Chung, W., Atomic Rockets, Realistic Designs: the Orion's pulse unit and magazine sizes and masses, after Aerospace Projects Review v1n5. https://www.projectrho.com/public_html/rocket/realdesigns2.php",
     "williams2005": "Williams, C. H., Dudzinski, L. A., Borowski, S. K. and Juhasz, A. J. 2005, Realizing '2001: A Space Odyssey': piloted spherical torus nuclear fusion propulsion, NASA/TM-2005-213559 (AIAA-2001-3805), Tables 1 and 2. https://ntrs.nasa.gov/api/citations/20050160960/downloads/20050160960.pdf",
     "adams2003-callisto": "Adams, R. B. et al. 2003, Crewed mission to Callisto using advanced plasma propulsion systems, AIAA 2003-4527 (NASA HOPE study), Tables 1 to 8. https://ntrs.nasa.gov/api/citations/20030065984/downloads/20030065984_Update.pdf",
     "beals1988": "Beals, K. A. et al. 1988, Project Longshot: an unmanned probe to Alpha Centauri, US Naval Academy, NASA CR-184718 (OCR scan). https://ntrs.nasa.gov/api/citations/19890007533/downloads/19890007533.pdf",
@@ -445,7 +456,7 @@ def build():
     pack = {
         "format": "sse.pack/2",
         "id": "sse.paper-spacecraft",
-        "version": "0.1.3",
+        "version": "0.2.0",
         "kind": ["universe"],
         "kernel_range": "^0.1",
         "licence": "Apache-2.0",
@@ -453,12 +464,12 @@ def build():
             "introduction": INTRODUCTION,
             "about": {
                 "label": "Paper spacecraft",
-                "text": "Engines and ships that were designed in detail and never built, each from its own study: Discovery II, NASA's DRA 5.0 nuclear thermal Mars ship, NASA's HOPE ships to Callisto, Project Longshot, the Orion nuclear pulse ship, the fission fragment rocket, gaseous core engines and the Starshot sail. They fly on SSE4's own physics, marked not yet built.",
+                "text": "The realistic tech level for the Shipyard: 13 engines that were tested on the ground or designed in detail and never flown, with seven ready-made ships built round them, each from its own study. Discovery II, NASA's DRA 5.0 nuclear thermal Mars ship, NASA's HOPE ships to Callisto, Project Longshot, the Orion nuclear pulse ship, the fission fragment rocket, gaseous core engines and the Starshot sail. They fly on SSE4's own physics, marked not yet built.",
                 "fictional": False,
-                "note": "Published on Explorers, not built into SSE4. Built by scripts/build-paper-spacecraft.py; do not edit by hand.",
+                "note": "Published on Explorers, not built into SSE4.",
             },
             "credits": [
-                "Figures from NASA, NASA contractor and US Naval Academy reports (US Government works) and from Parkin 2018 (arXiv:1805.01306); each figure names its study. Our selection, arrangement and words are Apache-2.0.",
+                "Figures from NASA, NASA contractor and US Naval Academy reports (US Government works) and from Parkin 2018 (arXiv:1805.01306); each figure names its study. Four engines (NERVA XE, the nuclear salt-water rocket, Daedalus and VASIMR) use figures given on Wikipedia, and the Orion's bomb magazines use figures given on Atomic Rockets. Our selection, drawing, arrangement and words are Apache-2.0.",
                 "With thanks to Atomic Rockets by Winchell Chung (https://www.projectrho.com/public_html/rocket/): its engine lists and design pages led us to many of these studies. Read more there.",
             ],
             "engines": engines,
@@ -468,6 +479,8 @@ def build():
                 "ships": SHIPS,
             },
             "recipes": RECIPES,
+            "palette": {"parts": craft.parts(ENGINES)},
+            "designs": craft.designs(),
             "proposed_craft": WAITING,
             "tech": {"advances": ADVANCES, "sources": SOURCES},
             "tours": tours(),

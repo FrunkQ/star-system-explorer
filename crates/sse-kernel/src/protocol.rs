@@ -668,6 +668,20 @@ pub enum JobSpec {
     },
 }
 
+/// What `tow_line` tows: a design as it stands, or a lump of stated mass.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TowLoad {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub design: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aboard: Option<sse_nav::design::Aboard>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mass_t: Option<f64>,
+}
+
 #[derive(Clone, Debug, Serialize, TS, OpTable)]
 #[serde(tag = "op", rename_all = "snake_case")]
 #[ts(export)]
@@ -2186,6 +2200,14 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         at_s: Option<i64>,
+        /// Of an adopted system: the star's ejections that have reached its
+        /// worlds (`read_activity` says which and when). While one blows past,
+        /// its wind stands in for the everyday one, so the world's bubble
+        /// shrinks and its aurora brightens and spreads; that world's answer
+        /// carries the `storm`, with how long it lasts.
+        #[serde(default)]
+        #[ts(as = "Option<Vec<crate::fields::StormAt>>", optional)]
+        storms: Vec<crate::fields::StormAt>,
         /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
         #[serde(default)]
         #[ts(optional)]
@@ -3488,6 +3510,72 @@ pub enum Request {
             type = "{ exit_width_m: number; engines?: number; engine_ring_m?: number; nozzle_height_m: number; feet?: { count: number; width_m: number; give_m: number } }"
         )]
         blast: Option<sse_nav::blast::Blaster>,
+        /// FL1: the hull that meets the liquid, where the site is a sea, a lake or a river, and how far
+        /// it hangs from upright: the answer then has `splash` (how hard it is stopped, whether it floats,
+        /// which way up, and how it bobs until it lies still) and a verdict of splashed-down, sinks or
+        /// broken-by-the-splash. Left out: a site under a liquid is no place to land.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ hull: Record<string, unknown>; lean_deg?: number }"
+        )]
+        splash: Option<crate::afloat::Splash>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
+    },
+    /// How any craft, boat, dock or base floats at a place on a world, in the liquid that is there: how
+    /// deep it sits, every way up it can rest, whether it sinks, how long it bobs and rocks, and how
+    /// much ballast would stand it on end. `hull` is its outline from foot to tip (`{mass_kg, mass_at_m,
+    /// mass_up_m?, spread_m?, square?, stations: [{at_m, width_m, depth_m?, up_m?}]}`). With `waves` (the
+    /// sea report's trains) it says how each lifts and leans it; with `speed_m_s`, how hard the liquid
+    /// hits it coming down at `lean_deg` from upright and how it settles after.
+    #[op(
+        medium,
+        reads,
+        answers = "craft_floated",
+        edge = "a survey as survey_surface (cached for the same world), one site read, and sums over 60 slices of the hull at 46 leans"
+    )]
+    FloatCraft {
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        body: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        options: Option<sse_surface::survey::SurveyOptions>,
+        #[serde(default)]
+        #[ts(optional)]
+        quick: Option<bool>,
+        #[ts(type = "Record<string, unknown>")]
+        hull: sse_nav::float::Hull,
+        lat_deg: f64,
+        lon_deg: f64,
+        /// How far it leans from upright: 0 on its foot, 90 level with its deck up, 180 on its nose
+        /// (default the firmest way it can rest).
+        #[serde(default)]
+        #[ts(optional)]
+        lean_deg: Option<f64>,
+        /// How fast it comes down on the liquid, m/s.
+        #[serde(default)]
+        #[ts(optional)]
+        speed_m_s: Option<f64>,
+        /// The waves going by, and how far each one's way is from the hull's own heading, degrees.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ wavelength_m: number; amplitude_m: number; period_s: number; along_deg?: number }[]"
+        )]
+        waves: Option<Vec<crate::afloat::Passing>>,
         /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
         #[serde(default)]
         #[ts(optional)]
@@ -3543,6 +3631,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         pad_height_m: Option<f64>,
+        /// FL2: it stands in the liquid at the place in place of a pad, on ballast if it needs it to
+        /// stay upright, lets the ballast go and lights its engines under the surface. The answer then
+        /// has `afloat`.
+        #[serde(default)]
+        #[ts(optional)]
+        afloat: Option<bool>,
         /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
         #[serde(default)]
         #[ts(optional)]
@@ -4663,6 +4757,65 @@ pub enum Request {
         #[ts(optional)]
         state: Option<String>,
     },
+    /// HL1: one craft towing another, or a lump of stated mass, on a line in
+    /// empty space: the snatch as slack is taken up, the pull while she
+    /// burns, and what she tows coming on after her once she stops, until it
+    /// meets her, the line parts or `run_s` is out.
+    #[op(
+        light,
+        reads,
+        answers = "line_tows",
+        edge = "a string of weights between two craft stepped through run_s"
+    )]
+    TowLine {
+        /// The one that pulls, a kept or a pack's design, and the state she is in.
+        design: String,
+        #[serde(default)]
+        #[ts(optional)]
+        state: Option<String>,
+        /// What she has aboard now.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ crew?: number, cargo_t?: number, propellant_t?: number, fuel_shares?: Record<string, number> }"
+        )]
+        aboard: Option<sse_nav::design::Aboard>,
+        #[serde(default)]
+        #[ts(optional)]
+        at_s: Option<i64>,
+        /// What is towed: a design as it stands, or a mass.
+        #[ts(
+            type = "{ design?: string, state?: string, aboard?: { crew?: number, cargo_t?: number, propellant_t?: number }, mass_t?: number }"
+        )]
+        load: TowLoad,
+        /// The line; what is on its end is `load`'s.
+        #[ts(
+            type = "{ length_m: number, radius_m: number, density_kg_m3: number, strength_j_kg: number, end_mass_kg: number, end_radius_m?: number }"
+        )]
+        line: sse_nav::hang::Line,
+        /// Share of her engines' most, 0 to 1; absent, all of it.
+        #[serde(default)]
+        #[ts(optional)]
+        throttle: Option<f64>,
+        burn_s: f64,
+        /// Line lying loose between them at the start, m.
+        #[serde(default)]
+        #[ts(optional)]
+        slack_m: Option<f64>,
+        /// How far off her line of flight what she tows starts, m.
+        #[serde(default)]
+        #[ts(optional)]
+        aside_m: Option<f64>,
+        /// How hard what she tows holds itself back once she stops, N.
+        #[serde(default)]
+        #[ts(optional)]
+        brakes_n: Option<f64>,
+        /// How near the line's two ends may come before the craft touch, m.
+        #[serde(default)]
+        #[ts(optional)]
+        meet_m: Option<f64>,
+        run_s: f64,
+    },
     /// HL1: a ship held low over a world on her engines, leaning the way she
     /// flies, with a line let down into its air: the speed her lean goes
     /// with, how the line lies and how hard it pulls, what stirs the air
@@ -5434,7 +5587,9 @@ pub enum Request {
     /// with `hold_flights`, placed by one closed-form read of its log. A read
     /// only: nothing about a ship depends on whether it was asked for. With
     /// `audience` (absent: the GM), players get the constructs their scene
-    /// of the system shows, and held logs marked public.
+    /// of the system shows, and held logs marked public. `follow` names a
+    /// craft of the held logs to be listed by itself where it is, with its
+    /// place beside its world, and not counted among those gathered there.
     #[op(
         light,
         reads,
@@ -5456,6 +5611,9 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        follow: Option<String>,
     },
     /// TV3: hold flight logs for drawing, beside the record (a pack's
     /// recorded flights, such as Sol today's): kept in the open universe's
@@ -8444,6 +8602,13 @@ pub enum Response {
         #[ts(type = "unknown")]
         descent: serde_json::Value,
     },
+    /// `float_craft`: `{body, label, at_s?, liquid (name, density_kg_m3, gravity_m_s2, depth_m), level_m,
+    /// afloat (result: floats, aground or sinks, density_kg_m3, rests, why), rest, ballast, rides?, hit?,
+    /// settling?}`.
+    CraftFloated {
+        #[ts(type = "unknown")]
+        float: serde_json::Value,
+    },
     /// `plan_ascent`: `{body, label, source, at_s?, rocket, mass_kg, site,
     /// air_at_pad, gravity_m_s2, radius_m, spin_m_s, heading_deg, hazards,
     /// verdict (orbit, short-of-orbit, stays-on-the-pad), ascent (outcome,
@@ -8902,6 +9067,11 @@ pub enum Response {
     LineHangs {
         #[ts(type = "unknown")]
         hang: serde_json::Value,
+    },
+    /// `tow_line`: `{ship, load, thrust_n, every_s, run}`.
+    LineTows {
+        #[ts(type = "unknown")]
+        tow: serde_json::Value,
     },
     /// `station_sums`: the station's figures (sse-nav `StationSums`).
     StationSumsAre {

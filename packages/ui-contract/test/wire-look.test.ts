@@ -18,14 +18,14 @@ test("the first press on Wireframe shows it; each press after moves to the next 
   assert.equal(c.style, "wireframe");
   assert.equal(c.wire, undefined, "the first press keeps the look last used");
   assert.equal(viewOptions(spec, c).shown.wire, "lines");
-  assert.equal(viewOptions(spec, c).styles[3]!.label, "Wireframe · Lines");
+  assert.equal(viewOptions(spec, c).styles.find((x) => x.value === "wireframe")!.label, "Wireframe · Lines");
   const seen: string[] = [];
   for (let i = 0; i < 4; i++) {
     c = pickStyle(c, "wireframe", viewOptions(spec, c).shown.style);
     seen.push(viewOptions(spec, c).shown.wire);
   }
   assert.deepEqual(seen, ["vector", "flat", "flat-lit", "lines"]);
-  assert.equal(viewOptions(spec, { ...c, style: "chart" }).styles[3]!.label, "Wireframe", "not shown: just Wireframe");
+  assert.equal(viewOptions(spec, { ...c, style: "chart" }).styles.find((x) => x.value === "wireframe")!.label, "Wireframe", "not shown: just Wireframe");
   // Another style keeps the look for next time.
   assert.equal(pickStyle({ ...c, wire: "flat" }, "true", "wireframe").wire, "flat");
 });
@@ -68,6 +68,6 @@ test("a view that draws Wireframe as Lines only says so: no cycle, no look named
   const c = { style: "wireframe" as const, seen: "tilted" as const, wire: "vector" as const };
   const o = viewOptions(linesOnly, c);
   assert.equal(o.shown.wire, "lines");
-  assert.equal(o.styles[3]!.label, "Wireframe");
+  assert.equal(o.styles.find((x) => x.value === "wireframe")!.label, "Wireframe");
   assert.equal(pickStyle(c, "wireframe", "wireframe", linesOnly).wire, "vector", "the device's look is kept for other views");
 });

@@ -472,6 +472,7 @@ impl Kernel {
             fixture,
             nav,
             system,
+            follow,
         }: args::ShipsAt,
     ) -> Result<Response, Response> {
         let (mut s, key) = self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
@@ -490,6 +491,7 @@ impl Kernel {
             system.as_deref(),
             at_s,
             shown.as_deref(),
+            follow.as_deref(),
         );
         for s in &mut ships {
             self.time_kick(s, at_s);

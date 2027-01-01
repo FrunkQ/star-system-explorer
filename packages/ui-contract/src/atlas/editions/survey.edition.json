@@ -8,7 +8,7 @@
   "plates": "chart",
   "gaps": "plain",
   "sources": "endnotes",
-  "letterhead": { "use": "none" },
+  "letterhead": {"use": "none"},
   "voice": {
     "gap": "not yet surveyed",
     "gap_short": "—",
@@ -38,48 +38,315 @@
       "page.world": "World",
       "page.moon": "Moon",
       "page.station": "Station",
-      "page.other": "Entry"
+      "page.other": "Entry",
+      "section.stars": "Stars",
+      "section.orbit": "Orbit and day",
+      "section.life": "Life",
+      "section.stations": "Stations and ships",
+      "section.belts": "Belts",
+      "section.rings": "Rings and the rest",
+      "section.extent": "Where it lies",
+      "column.radius": "Radius",
+      "column.period": "Time round",
+      "column.light": "Brightness",
+      "column.kind": "Kind",
+      "column.inner": "Inner edge",
+      "column.outer": "Outer edge",
+      "section.about": "Notes"
     }
   },
   "templates": {
     "sector": [
-      { "key": "section.summary", "block": "prose", "lines": ["name"] },
-      { "key": "section.systems", "block": "table", "table": { "columns": ["column.name", "column.star"], "lines": ["name", "star.spectral_type"] } }
+      {"key": "section.summary", "block": "prose", "lines": ["name"]},
+      {
+        "key": "section.systems",
+        "block": "table",
+        "table": {
+          "columns": ["column.name", "column.star", "column.light", "column.mass"],
+          "lines": ["name", "star.spectral_type", "star.luminosity", "body.mass"]
+        },
+        "when_known": ["star.luminosity", "body.mass"]
+      }
     ],
     "system": [
-      { "key": "section.summary", "block": "prose", "lines": ["star.spectral_type", "star.luminosity"] },
-      { "key": "section.plate", "block": "plate" },
-      { "key": "section.star", "lines": ["star.spectral_type", "star.luminosity", "body.mass"] },
-      { "key": "section.worlds", "block": "table", "table": { "columns": ["column.name", "column.size", "column.orbit"], "lines": ["name", "body.size_label", "orbit.semi_major_axis"] } },
-      { "key": "section.story", "block": "story" }
+      {"key": "section.summary", "block": "prose", "lines": ["star.spectral_type", "star.luminosity", "system.age"]},
+      {"key": "section.plate", "block": "plate"},
+      {
+        "key": "section.star",
+        "lines": ["star.spectral_type", "star.luminosity", "star.effective_temperature", "body.mass", "body.radius", "star.phase", "system.age"],
+        "when_known": ["star.spectral_type", "star.effective_temperature", "star.phase", "system.age"]
+      },
+      {
+        "key": "section.stars",
+        "block": "table",
+        "table": {
+          "columns": ["column.name", "column.star", "column.light", "column.mass"],
+          "lines": ["name", "star.spectral_type", "star.luminosity", "body.mass"],
+          "kinds": ["star"],
+          "at_least": 2
+        },
+        "when_known": ["star.spectral_type"]
+      },
+      {
+        "key": "section.worlds",
+        "block": "table",
+        "table": {
+          "columns": ["column.name", "column.size", "column.radius", "column.orbit", "column.period"],
+          "lines": ["name", "body.size_label", "body.radius", "orbit.semi_major_axis", "orbit.period"],
+          "kinds": ["world"]
+        },
+        "when_known": ["body.size_label", "orbit.period"]
+      },
+      {
+        "key": "section.belts",
+        "block": "table",
+        "table": {
+          "columns": ["column.name", "column.kind", "column.inner", "column.outer"],
+          "lines": ["name", "body.kind", "body.radius_inner", "body.radius_outer"],
+          "kinds": ["other"]
+        },
+        "when_known": ["body.kind", "body.radius_inner", "body.radius_outer"]
+      },
+      {
+        "key": "section.stations",
+        "block": "table",
+        "table": {"columns": ["column.name", "column.kind", "column.orbit"], "lines": ["name", "class", "orbit.semi_major_axis"], "kinds": ["station"]},
+        "when_known": ["class", "orbit.semi_major_axis"]
+      },
+      {"key": "section.about", "lines": ["description"], "when_known": ["description"]},
+      {"key": "section.story", "block": "story"}
     ],
     "star": [
-      { "key": "section.summary", "block": "prose", "lines": ["star.spectral_type", "star.luminosity"] },
-      { "key": "section.star", "lines": ["star.spectral_type", "star.luminosity", "body.mass"] },
-      { "key": "section.story", "block": "story" }
+      {"key": "section.summary", "block": "prose", "lines": ["star.spectral_type", "star.luminosity"]},
+      {
+        "key": "section.star",
+        "lines": ["star.spectral_type", "star.luminosity", "star.effective_temperature", "body.mass", "body.radius", "star.phase"],
+        "when_known": ["star.spectral_type", "star.effective_temperature", "star.phase"]
+      },
+      {"key": "section.orbit", "lines": ["orbit.semi_major_axis", "orbit.period"], "when_known": ["orbit.semi_major_axis", "orbit.period"]},
+      {"key": "section.about", "lines": ["description"], "when_known": ["description"]},
+      {"key": "section.story", "block": "story"}
     ],
     "world": [
-      { "key": "section.summary", "block": "prose", "lines": ["class", "body.size_label", "body.colour", "orbit.semi_major_axis", "orbit.period", "atmosphere.composition_label", "surface.liquid_fraction", "story.hazards"] },
-      { "key": "section.world", "lines": ["class", "body.size_label", "body.colour", "body.mass", "orbit.semi_major_axis", "orbit.period", "interior.core_mass_fraction"] },
-      { "key": "section.air", "lines": ["atmosphere.composition_label", "atmosphere.surface_pressure", "surface.liquid_fraction", "surface.class", "planet.surface_temperature"] },
-      { "key": "section.hazards", "lines": ["story.hazards", "story.resources"] },
-      { "key": "section.people", "lines": ["settlements.count"] },
-      { "key": "section.moons", "block": "table", "table": { "columns": ["column.name", "column.size", "column.mass"], "lines": ["name", "body.size_label", "body.mass"] } },
-      { "key": "section.story", "block": "story" }
+      {
+        "key": "section.summary",
+        "block": "prose",
+        "lines": [
+          "class",
+          "body.size_label",
+          "body.colour",
+          "body.radius",
+          "orbit.semi_major_axis",
+          "orbit.period",
+          "body.surface_gravity",
+          "atmosphere.composition_label",
+          "planet.surface_temperature",
+          "surface.liquid_fraction",
+          "story.hazards"
+        ]
+      },
+      {
+        "key": "section.world",
+        "lines": [
+          "class",
+          "body.size_label",
+          "body.colour",
+          "body.radius",
+          "body.mass",
+          "body.surface_gravity",
+          "body.escape_velocity",
+          "body.bulk_density",
+          "interior.core_mass_fraction"
+        ],
+        "when_known": ["class", "body.size_label", "body.colour", "body.surface_gravity", "body.escape_velocity", "body.bulk_density"]
+      },
+      {
+        "key": "section.orbit",
+        "lines": ["orbit.semi_major_axis", "orbit.period", "body.rotation_period", "body.obliquity"],
+        "when_known": ["body.rotation_period", "body.obliquity"]
+      },
+      {
+        "key": "section.air",
+        "lines": [
+          "atmosphere.composition_label",
+          "atmosphere.makeup",
+          "atmosphere.surface_pressure",
+          "planet.surface_temperature",
+          "surface.liquid_fraction",
+          "sea.liquid",
+          "surface.ice_fraction",
+          "hydrosphere.water_mass",
+          "interior.subsurface_ocean",
+          "surface.class"
+        ],
+        "when_known": [
+          "atmosphere.makeup",
+          "surface.liquid_fraction",
+          "sea.liquid",
+          "surface.ice_fraction",
+          "hydrosphere.water_mass",
+          "interior.subsurface_ocean",
+          "surface.class"
+        ]
+      },
+      {"key": "section.hazards", "lines": ["story.hazards", "story.resources"]},
+      {
+        "key": "section.life",
+        "lines": ["life.present", "life.stage", "life.survey.summary", "life.survey.hazard"],
+        "when_known": ["life.present", "life.stage", "life.survey.summary", "life.survey.hazard"]
+      },
+      {
+        "key": "section.people",
+        "lines": ["settlements.count", "settlements.label", "settlements.population", "society.starport", "society.tech_level"],
+        "when_known": ["settlements.label", "settlements.population", "society.starport", "society.tech_level"]
+      },
+      {
+        "key": "section.moons",
+        "block": "table",
+        "table": {
+          "columns": ["column.name", "column.size", "column.radius", "column.orbit", "column.mass"],
+          "lines": ["name", "body.size_label", "body.radius", "orbit.semi_major_axis", "body.mass"],
+          "kinds": ["moon", "world"]
+        },
+        "when_known": ["body.size_label"]
+      },
+      {
+        "key": "section.rings",
+        "block": "table",
+        "table": {
+          "columns": ["column.name", "column.kind", "column.inner", "column.outer"],
+          "lines": ["name", "body.kind", "body.radius_inner", "body.radius_outer"],
+          "kinds": ["other"]
+        },
+        "when_known": ["body.kind", "body.radius_inner", "body.radius_outer"]
+      },
+      {
+        "key": "section.stations",
+        "block": "table",
+        "table": {"columns": ["column.name", "column.kind", "column.orbit"], "lines": ["name", "class", "orbit.semi_major_axis"], "kinds": ["station"]},
+        "when_known": ["class", "orbit.semi_major_axis"]
+      },
+      {"key": "section.about", "lines": ["description"], "when_known": ["description"]},
+      {"key": "section.story", "block": "story"}
     ],
     "moon": [
-      { "key": "section.summary", "block": "prose", "lines": ["body.size_label", "body.colour", "orbit.semi_major_axis"] },
-      { "key": "section.world", "lines": ["body.size_label", "body.mass", "orbit.semi_major_axis", "orbit.period"] },
-      { "key": "section.story", "block": "story" }
+      {
+        "key": "section.summary",
+        "block": "prose",
+        "lines": ["body.size_label", "body.colour", "body.radius", "orbit.semi_major_axis", "orbit.period", "body.surface_gravity"]
+      },
+      {
+        "key": "section.world",
+        "lines": [
+          "class",
+          "body.size_label",
+          "body.colour",
+          "body.radius",
+          "body.mass",
+          "body.surface_gravity",
+          "body.escape_velocity",
+          "body.bulk_density",
+          "interior.core_mass_fraction"
+        ],
+        "when_known": [
+          "class",
+          "body.size_label",
+          "body.colour",
+          "body.surface_gravity",
+          "body.escape_velocity",
+          "body.bulk_density",
+          "interior.core_mass_fraction"
+        ]
+      },
+      {
+        "key": "section.orbit",
+        "lines": ["orbit.semi_major_axis", "orbit.period", "body.rotation_period", "body.obliquity"],
+        "when_known": ["body.rotation_period", "body.obliquity"]
+      },
+      {
+        "key": "section.air",
+        "lines": [
+          "atmosphere.composition_label",
+          "atmosphere.makeup",
+          "atmosphere.surface_pressure",
+          "planet.surface_temperature",
+          "surface.liquid_fraction",
+          "sea.liquid",
+          "surface.ice_fraction",
+          "hydrosphere.water_mass",
+          "interior.subsurface_ocean",
+          "surface.class"
+        ],
+        "when_known": [
+          "atmosphere.composition_label",
+          "atmosphere.makeup",
+          "atmosphere.surface_pressure",
+          "planet.surface_temperature",
+          "surface.liquid_fraction",
+          "sea.liquid",
+          "surface.ice_fraction",
+          "hydrosphere.water_mass",
+          "interior.subsurface_ocean",
+          "surface.class"
+        ]
+      },
+      {"key": "section.hazards", "lines": ["story.hazards", "story.resources"], "when_known": ["story.hazards", "story.resources"]},
+      {
+        "key": "section.life",
+        "lines": ["life.present", "life.stage", "life.survey.summary", "life.survey.hazard"],
+        "when_known": ["life.present", "life.stage", "life.survey.summary", "life.survey.hazard"]
+      },
+      {
+        "key": "section.people",
+        "lines": ["settlements.count", "settlements.label", "settlements.population", "society.starport", "society.tech_level"],
+        "when_known": ["settlements.count", "settlements.label", "settlements.population", "society.starport", "society.tech_level"]
+      },
+      {
+        "key": "section.stations",
+        "block": "table",
+        "table": {"columns": ["column.name", "column.kind", "column.orbit"], "lines": ["name", "class", "orbit.semi_major_axis"], "kinds": ["station"]},
+        "when_known": ["class", "orbit.semi_major_axis"]
+      },
+      {"key": "section.about", "lines": ["description"], "when_known": ["description"]},
+      {"key": "section.story", "block": "story"}
     ],
     "station": [
-      { "key": "section.summary", "block": "prose", "lines": ["class"] },
-      { "key": "section.world", "lines": ["class", "orbit.semi_major_axis"] },
-      { "key": "section.story", "block": "story" }
+      {"key": "section.summary", "block": "prose", "lines": ["class"]},
+      {
+        "key": "section.world",
+        "lines": [
+          "class",
+          "construct.design",
+          "construct.length",
+          "construct.mass",
+          "construct.crew_max",
+          "station.crew",
+          "construct.cargo_capacity",
+          "construct.power"
+        ],
+        "when_known": [
+          "construct.design",
+          "construct.length",
+          "construct.mass",
+          "construct.crew_max",
+          "station.crew",
+          "construct.cargo_capacity",
+          "construct.power"
+        ]
+      },
+      {"key": "section.orbit", "lines": ["orbit.semi_major_axis", "orbit.period"], "when_known": ["orbit.period"]},
+      {"key": "section.about", "lines": ["description"], "when_known": ["description"]},
+      {"key": "section.story", "block": "story"}
     ],
     "other": [
-      { "key": "section.summary", "block": "prose", "lines": ["class"] },
-      { "key": "section.story", "block": "story" }
+      {"key": "section.summary", "block": "prose", "lines": ["class"]},
+      {
+        "key": "section.extent",
+        "lines": ["body.kind", "body.radius_inner", "body.radius_outer", "ring.optical_depth"],
+        "when_known": ["body.kind", "body.radius_inner", "body.radius_outer", "ring.optical_depth"]
+      },
+      {"key": "section.about", "lines": ["description"], "when_known": ["description"]},
+      {"key": "section.story", "block": "story"}
     ]
   }
 }

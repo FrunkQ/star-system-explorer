@@ -119,6 +119,19 @@ export interface AscentAsk {
   pad_height_m?: number;
 }
 
+/** A stage's way back to its pad (`plan_hop`), kept small: what every seat needs to draw the same one. Seconds are from the
+ * rocket's letting go of the pad, but for the path's own, which are from the stage's. */
+export interface StageHome {
+  stage: number;
+  /** When the climb let it go. */
+  from_s: number;
+  /** From under where it was let go to the pad, metres. */
+  far_m: number;
+  /** [s, m over where it is held, km gone, m/s, m/s up, nose over level toward the pad in degrees, engines lit, their thrust's share]. */
+  path: number[][];
+  events: AscentEvent[];
+}
+
 export const ASCENT_WORDS: Record<string, string> = {
   orbit: "It reaches orbit",
   "short-of-orbit": "It falls short of orbit",

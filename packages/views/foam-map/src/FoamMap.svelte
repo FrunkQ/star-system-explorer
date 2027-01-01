@@ -10,7 +10,7 @@
   import { untrack } from "svelte";
   import { InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
   import { announcePlace, constant, cubeShares, exposureScale, frameDate, hudOn, partShows, type CameraMetered, type FrameMark, foamCells, parseWebId, sayNumber, sci, viewOptions, webId, DARK_MATTER_LENS, DEFAULT_VIEW, FOAM_CONTROLS, WEB_SLICES_MPC, WHOLE_WEB_MPC, type Json, type SystemScene, type ViewContext, type ViewPort, type WebCube, type WebGalaxies, type WebSlice, type WebStrands, type HomeGalaxy } from "../../../ui-contract/src/index.ts";
-  import { SPACE_CSS, SPACE_MARK_CSS } from "../../../renderer/src/index.ts";
+  import { SPACE_CSS, SPACE_MARK_CSS, type LevelPicture } from "../../../renderer/src/index.ts";
   import Web3D from "./Web3D.svelte";
 
   let { ctx, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
@@ -156,6 +156,14 @@
   // With the way there along the strands, from the place on the web the campaign keeps as its way in.
   const readHome = () => ctx.session.homeGalaxy(true).then((r) => void (r.ok && (home = r.home)));
   void untrack(readHome);
+  // Where home is drawn here today: its own spot once the galaxies are read, else its place in the catalogue.
+  const homeAt = $derived.by((): [number, number, number] | null => {
+    const h = home;
+    if (!h || step !== STEPS.length - 1) return null;
+    const g = listedHere.find((x) => x.address === h.halo);
+    const [x, y, z] = g?.position ?? h.position_mpc;
+    return [x, y, z];
+  });
   // The place in the middle of the picture now, and where this visit came in.
   let middle = $state.raw<[number, number, number]>([0, 0, 0]);
   const canMakeHome = $derived(ctx.workspace.mode === "edit" && ctx.session.seat.authority === "gm");
@@ -375,7 +383,7 @@
     {#if turned}
       {#if cube}
         <div class="frame3d">
-          <Web3D {cube} {chosen} home={home?.halo ?? null} route={matterOn && !busy && step === STEPS.length - 1 ? (home?.route ?? null) : null} onpick={pick} ondrawn={() => (cubeDrawn = true)} onplace={placeStrands} galaxies={matterOn ? matterHaloes : galaxies && galaxies.extent === cube.volume.extent && Math.abs(galaxies.t_gyr - cube.t_gyr) < 1e-6 ? galaxies : null} look={shownView.style === "true" ? "true" : "3d"} wire={shownView.style === "wireframe" ? shownView.wire : null} seen={shownView.seen} hud={hudTick("structure")} edges={gridOn} reframe={shownView.framed} shrink={real ? cube.volume.scale_factor : 1} onturned={() => ctx.workspace.turned?.()} {onport} exposure={shownView.style === "true" ? exposureScale(shownView.camera, metered?.auto_s, metered?.eye_scale) : 1} onmetered={(m) => ((metered = m), (ctx.workspace.metered = m))} lens={webLens} marks={hudTick("structure")} strands={matterOn && strands && Math.abs(strands.extent / STRANDS_OVER - cube.volume.extent) < 1e-6 ? strands : null} strandHaloes={matterHaloes} />
+          <Web3D picture={(ctx.picture as LevelPicture | undefined) ?? null} level={whole ? "web" : "filament"} {homeAt} through={matterOn} reading={shownView.style === "true" && !failed && (matterOn ? !strands || strandsBusy : !galaxies)} {cube} {chosen} home={home?.halo ?? null} route={matterOn && !busy && step === STEPS.length - 1 ? (home?.route ?? null) : null} onpick={pick} ondrawn={() => (cubeDrawn = true)} onplace={placeStrands} galaxies={matterOn ? matterHaloes : galaxies && galaxies.extent === cube.volume.extent && Math.abs(galaxies.t_gyr - cube.t_gyr) < 1e-6 ? galaxies : null} look={shownView.style === "true" ? "true" : "3d"} wire={shownView.style === "wireframe" ? shownView.wire : null} seen={shownView.seen} hud={hudTick("structure")} edges={gridOn} reframe={shownView.framed} shrink={real ? cube.volume.scale_factor : 1} onturned={() => ctx.workspace.turned?.()} {onport} exposure={shownView.style === "true" ? exposureScale(shownView.camera, metered?.auto_s, metered?.eye_scale) : 1} onmetered={(m) => ((metered = m), (ctx.workspace.metered = m))} lens={webLens} marks={hudTick("structure")} strands={matterOn && strands && Math.abs(strands.extent / STRANDS_OVER - cube.volume.extent) < 1e-6 ? strands : null} strandHaloes={matterHaloes} />
         </div>
       {/if}
       {#if !cubeDrawn}<p class="note" style:background={shownView.style === "true" ? SPACE_CSS : undefined} style:color={shownView.style === "true" ? SPACE_MARK_CSS : undefined} role="status" data-web-drawing>{failed ? `The web could not be grown: ${failed}` : "Drawing the strands of the cosmic web here…"}</p>{/if}

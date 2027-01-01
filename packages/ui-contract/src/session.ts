@@ -96,6 +96,7 @@ import { providerOf, type FlowDoc, type PackDoc } from "./physics.ts";
 import type { PlayerScene } from "./player-scene.ts";
 import type { WorldStackRead } from "./world.ts";
 import { unpackTile, type SurfaceTile } from "./globe.ts";
+import { groundHeldBy, trimGround } from "./picture-memory.ts";
 import { unpackLiving } from "./living.ts";
 import type { LifeView } from "./life.ts";
 import type { Adopted, FormationRan, FormationRequest, ListedSystem, SystemResolved, V3Imported } from "./make.ts";
@@ -476,7 +477,7 @@ export interface ViewSession {
   /** TV6: the Flight HUD's figures for a construct at a second and the light delay to its home or `light_to` (kernel `flight_figures`). Writes nothing. */
   flightFigures?(ask: { construct: string; at_s: number; ship?: unknown; light_to?: string; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; figures: import("./flight-hud.ts").FlightFiguresRead } | { ok: false; code: string; message: string }>;
   /** TV3: every ship in a system at a date, each placed from its flight log (record ships, and logs held with `holdFlights`). Writes nothing. */
-  shipsAt?(ask: { at_s: number; audience?: string; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; ships: import("./ships.ts").ShipsAt } | { ok: false; code: string; message: string }>;
+  shipsAt?(ask: { at_s: number; audience?: string; fixture?: string; nav?: unknown; system?: string; follow?: string }): Promise<{ ok: true; ships: import("./ships.ts").ShipsAt } | { ok: false; code: string; message: string }>;
   /** TV3: a ship's track for drawing (ink behind the date, pencil ahead). Writes nothing. */
   flightTrack?(ask: { construct: string; at_s: number; from_s?: number; to_s?: number; all?: boolean; points?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; track: import("./ships.ts").Track } | { ok: false; code: string; message: string }>;
   /** TV3: hold a pack's flight logs beside the record for drawing (never in the record); an empty list lets the source go. */
@@ -485,9 +486,6 @@ export interface ViewSession {
   /** `background`: a read nobody is waiting on (a neighbour's face, read ahead), asked in the picture lane behind every
    * click, view and edit, so it never holds up a screen being opened. */
   galaxyChart(ask: import("./galaxy.ts").GalaxyAsk, o?: { light?: boolean; background?: boolean }): Promise<{ ok: true; chart: import("./galaxy.ts").GalaxyChart } | { ok: false; code: string; message: string }>;
-  /** GE7: what a far galaxy's last collisions left on it (kernel `galaxy_aftermath`), for its type picture. Asked in the
-   * picture lane, behind everything a person waits on. Null when the kernel cannot say. */
-  galaxyAftermath?(address: string): Promise<import("./galaxy.ts").GalaxyAftermath | null>;
   /** GE3b: how a charted galaxy's satellites and torn stars move (kernel `galaxy_motion`), read once to play time.
    * Null when the kernel cannot say. */
   galaxyMotion?(chart: import("./galaxy.ts").GalaxyChart, over_msun: number, edits?: import("./galaxy.ts").GalaxyAsk["edits"]): Promise<import("./galaxy.ts").GalaxyMotion | null>;
@@ -581,6 +579,8 @@ export interface ViewSession {
   stationSums(ask: import("./station-sums.ts").StationSumsAsk): Promise<{ ok: true; sums: import("./station-sums.ts").StationSums } | { ok: false; code: string; message: string }>;
   /** HL1: a craft held over a world on her engines with a line let down into its air (`hang_line`). */
   hangLine(ask: import("./hang-line.ts").HangLineAsk): Promise<{ ok: true; hang: import("./hang-line.ts").LineHangs } | { ok: false; code: string; message: string }>;
+  /** HL1: one craft towing another, or a lump, on a line in empty space (`tow_line`). */
+  towLine(ask: import("./tow-line.ts").TowLineAsk): Promise<{ ok: true; tow: import("./tow-line.ts").LineTows } | { ok: false; code: string; message: string }>;
   /** SD5: settings blocks by key as the packs in force have them, the topmost pack's first (`settings_in_force`); a key no
    * pack carries is missing. A screen reads its rules here, never from a built-in pack file. */
   settings(keys: readonly string[]): Promise<Record<string, unknown>>;
@@ -669,7 +669,7 @@ export interface ViewSession {
    * and with `from_s`, `to_s` and `samples` that many samples. Read only. */
   readLightCurve(ask: { stars: Json[]; seed?: string; at_s?: number; from_s?: number; to_s?: number; samples?: number }): Promise<{ ok: true; stars: Json[] } | { ok: false; code: string; message: string }>;
   /** What stops the wind at each body, and its field (read only): `fixture: "solar-system"` or handed `bodies`. */
-  readField(ask: { fixture?: string; bodies?: Json[]; system?: string; branch?: string }): Promise<{ ok: true; bodies: Json[] } | { ok: false; code: string; message: string }>;
+  readField(ask: { fixture?: string; bodies?: Json[]; system?: string; branch?: string; storms?: { world: string; speed_m_s: number; mass_kg: number; half_width_rad: number; arrived_s: number }[] }): Promise<{ ok: true; bodies: Json[] } | { ok: false; code: string; message: string }>;
   /** SB2: one member of a belt, ring or cloud resolved into a definite body (kernel `small_body`): by `member` address,
    * or `cloud` and `rank` (1 the largest); with neither, the notable bodies formation made. `r_au` sets where an icy
    * body's activity is worked out (where its orbit puts it, the answer's `place`, when left out). Nothing is stored; the same body comes back every time. */
@@ -934,9 +934,11 @@ export type SurfaceAnswer = { ok: true; tiles: SurfaceTile[]; refused: Json[]; r
  * system view read last. About 14 MB a world as plain arrays, so about 110 MB at most: a starting figure until WP0
  * measures it and WP2 sets a byte budget by device. The shell raises it to the background pictures' count for the
  * device (`keepGround`, views/body warm-worlds.ts): the card's kept pictures share these tiles' arrays, so a world
- * warmed is held once, not twice.
+ * warmed is held once, not twice. Fewer where the page's pictures are over their budget (MEM1, picture-memory.ts
+ * `trimGround`), but never fewer than GROUND_LEAST: a world's readers follow one another.
  */
 export const GROUND_KEEP = 8;
+const GROUND_LEAST = 2;
 /**
  * How many plain system reads (`resolvedSystem`) the session keeps (KR1, speed plan). A read is about 7 MB of text for
  * the Solar System; on 2 Dec 2026 Play asked for the same one five times a second and a five-minute visit asked 67 times.
@@ -1019,7 +1021,7 @@ export class Session implements ViewSession {
    * again. Concurrent asks share the read in flight. A changed universe (any edit, a new date, a new stack) gives a
    * new hash, so an old answer is never handed out. The most recently asked GROUND_KEEP worlds are kept.
    */
-  readonly #ground = new Map<string, { state: string; answer: Promise<SurfaceAnswer> }>();
+  readonly #ground = new Map<string, { state: string; answer: Promise<SurfaceAnswer>; tiles?: readonly SurfaceTile[] }>();
   /**
    * Plain system reads (KR1, speed plan): the kernel's answer to `resolved_system` without tiles, filed under the state
    * it was read from (the stack hash, the state hash and `#era`) and kept for the SYSTEMS_KEEP most recently asked.
@@ -1060,6 +1062,19 @@ export class Session implements ViewSession {
   private constructor(client: KernelClient, seat: Seat, universe: { id: string; seed: string; root: string }, scratch?: () => KernelClient) {
     this.#client = client;
     this.#scratch = scratch;
+    // Held weakly: a visit's session (a postcard's) goes when the visit does.
+    const me = new WeakRef(this);
+    groundHeldBy({
+      tiles: () => {
+        const s = me.deref();
+        return s ? s.#groundTiles() : [];
+      },
+      give: () => {
+        const s = me.deref();
+        return !!s && s.#giveGround();
+      },
+      spare: true,
+    });
     this.seat = Object.freeze({ ...seat });
     this.universe = Object.freeze(universe);
   }
@@ -1978,13 +1993,26 @@ export class Session implements ViewSession {
     }
     const answer = this.#readGround(system, body, branch);
     this.#ground.delete(key);
-    this.#ground.set(key, { state, answer });
+    const entry: { state: string; answer: Promise<SurfaceAnswer>; tiles?: readonly SurfaceTile[] } = { state, answer };
+    this.#ground.set(key, entry);
     while (this.#ground.size > this.#groundKeep) this.#ground.delete(this.#ground.keys().next().value!);
     // A refusal is not kept: the next ask tries again.
     void answer.then((r) => {
-      if (!r.ok && this.#ground.get(key)?.answer === answer) this.#ground.delete(key);
+      if (!r.ok) return void (this.#ground.get(key)?.answer === answer && this.#ground.delete(key));
+      entry.tiles = r.tiles;
+      trimGround();
     });
     return answer;
+  }
+
+  *#groundTiles(): Iterable<SurfaceTile> {
+    for (const e of this.#ground.values()) if (e.tiles) yield* e.tiles;
+  }
+
+  /** Let the world asked for longest ago go, unless only the last few are left. */
+  #giveGround(): boolean {
+    if (this.#ground.size <= GROUND_LEAST) return false;
+    return this.#ground.delete(this.#ground.keys().next().value!);
   }
 
   /**
@@ -2313,7 +2341,7 @@ export class Session implements ViewSession {
     return r.type === "flight_figures_are" ? { ok: true, figures: r.figures as unknown as import("./flight-hud.ts").FlightFiguresRead } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async shipsAt(ask: { at_s: number; audience?: string; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; ships: import("./ships.ts").ShipsAt } | { ok: false; code: string; message: string }> {
+  async shipsAt(ask: { at_s: number; audience?: string; fixture?: string; nav?: unknown; system?: string; follow?: string }): Promise<{ ok: true; ships: import("./ships.ts").ShipsAt } | { ok: false; code: string; message: string }> {
     // A player seat reads as its own audience; only the game master sees every ship.
     const audience = this.seat.authority === "gm" ? ask.audience : this.seat.audience;
     const r = await this.#call({ op: "ships_at", ...ask, at_s: Math.round(ask.at_s), ...(audience ? { audience } : {}) } as Json);
@@ -2474,7 +2502,7 @@ export class Session implements ViewSession {
     return r.type === "ring_structure_is" ? { ok: true, ring: (r as unknown as { ring: Json }).ring } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async readField(ask: { fixture?: string; bodies?: Json[]; system?: string; branch?: string }): Promise<{ ok: true; bodies: Json[] } | { ok: false; code: string; message: string }> {
+  async readField(ask: { fixture?: string; bodies?: Json[]; system?: string; branch?: string; storms?: { world: string; speed_m_s: number; mass_kg: number; half_width_rad: number; arrived_s: number }[] }): Promise<{ ok: true; bodies: Json[] } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "read_field", ...ask } as Json);
     return r.type === "field_read" ? { ok: true, bodies: (r as unknown as { bodies: Json[] }).bodies } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
@@ -2582,12 +2610,6 @@ export class Session implements ViewSession {
     // UR2: its light for True, unless the caller draws only the chart for now (it asks `galaxyLight` when True shows).
     // The kept chart is shared, so the light goes on a copy.
     return { ok: true, chart: { ...r.chart, light: o.light === false ? null : await this.#lightOf(r.chart, ask.edits, !!o.background) } };
-  }
-
-  async galaxyAftermath(address: string): Promise<import("./galaxy.ts").GalaxyAftermath | null> {
-    if (!this.#mayChart()) return null;
-    const r = await this.#node("galaxy_aftermath", { address }, ["sky", "system"], (r) => ({ ok: r.type === "galaxy_aftermath_read", aftermath: (r as unknown as { aftermath?: import("./galaxy.ts").GalaxyAftermath }).aftermath ?? null }), true);
-    return r.aftermath;
   }
 
   async galaxyMotion(chart: import("./galaxy.ts").GalaxyChart, over_msun: number, edits?: import("./galaxy.ts").GalaxyAsk["edits"]): Promise<import("./galaxy.ts").GalaxyMotion | null> {
@@ -2746,6 +2768,12 @@ export class Session implements ViewSession {
   async hangLine(ask: import("./hang-line.ts").HangLineAsk): Promise<{ ok: true; hang: import("./hang-line.ts").LineHangs } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "hang_line", ...ask } as unknown as Json);
     return r.type === "line_hangs" ? { ok: true, hang: (r as unknown as { hang: import("./hang-line.ts").LineHangs }).hang } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  /** One craft towing another on a line in empty space (HL1 `tow_line`). */
+  async towLine(ask: import("./tow-line.ts").TowLineAsk): Promise<{ ok: true; tow: import("./tow-line.ts").LineTows } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "tow_line", ...ask } as unknown as Json);
+    return r.type === "line_tows" ? { ok: true, tow: (r as unknown as { tow: import("./tow-line.ts").LineTows }).tow } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async settingsOfEach(keys: readonly string[]): Promise<Record<string, unknown[]>> {

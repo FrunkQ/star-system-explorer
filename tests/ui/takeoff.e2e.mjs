@@ -4,7 +4,7 @@
 // and launches it. The film cuts between views by itself; stopped and moved, it clears its tower, and the
 // players' screen shows the same rocket at the same moment from the same view.
 // Staging, the widening jet and a rocket too heavy to leave are takeoff-film.test.ts's and the kernel's.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { desk, go, more, pinClock } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const pack = join(mkdtempSync(join(tmpdir(), "takeoff-")), "parts.json");
@@ -97,6 +98,28 @@ try {
   await pl.waitForFunction(() => { const f = JSON.parse(document.querySelector("[data-surface]").getAttribute("data-film-now") ?? "{}"); return f.camera === "beside" && Math.abs(f.u - 0.42) < 0.01; }, null, { timeout: 20000 }).catch(async () => assert.fail(`the player is at ${JSON.stringify(await now(pl))} (${await pl.locator(S).evaluate((e) => ['data-rocket', 'data-phase', 'data-rocket-drawn'].map((k) => e.getAttribute(k)).join(' '))}), the game master at ${JSON.stringify(await now(gm))}`));
   assert.equal(Math.round((await now(pl)).altitude_m / 50), Math.round((await now(gm)).altitude_m / 50), "worked out alike on both kernels");
   await shot(pl, "takeoff-3-player");
+
+  // Run on faster than life, the picture says so in its corner on both screens, unless the game master turns that off.
+  const speedMarks = async (on) => {
+    await more(gm, "Campaign…");
+    await file.locator("[data-speed-marks]").setChecked(on);
+    await file.getByRole("button", { name: "Close", exact: true }).click();
+  };
+  const marks = (p) => p.locator(`${S} [data-speed-mark]`);
+  assert.equal(await marks(gm).count(), 0, "nothing said of a film that is stopped");
+  await speedMarks(false);
+  await gm.locator('[data-takeoff-view="film"]').click();
+  await slide("data-takeoff-at", 0.36);
+  await slide("data-takeoff-pace", 1);
+  await gm.waitForFunction(() => (JSON.parse(document.querySelector("[data-surface]").getAttribute("data-film-now") ?? "{}").u ?? 0) > 0.375, null, { timeout: 20000 });
+  assert.equal(await marks(gm).count(), 0, "turned off, it stays off while the film runs");
+  await speedMarks(true);
+  await slide("data-takeoff-at", 0.36);
+  for (const p of [gm, pl]) await marks(p).waitFor({ timeout: 20000 });
+  assert.match(await marks(gm).getAttribute("data-speed-mark"), /^×[2-8]$/);
+  await shot(gm, "takeoff-6-speed-mark");
+  await shot(pl, "takeoff-7-speed-mark-player");
+  await slide("data-takeoff-pace", 0);
 
   // The ship's own screen (RG2): the green ground with the way up drawn over it, for as long as it takes to reach orbit.
   await gm.locator('[data-takeoff-view="screen"]').click();

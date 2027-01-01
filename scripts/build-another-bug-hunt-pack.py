@@ -19,13 +19,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "spaceflight"))
+import flying_vehicles  # noqa: E402
 import working_vehicles  # noqa: E402
 
 OUT = ROOT / "store-packs" / "another-bug-hunt" / "pack.json"
 # Taken in the app (BH1 log): each card is a view with its picture, so they are kept as they were taken.
 CARDS = OUT.parent / "postcards.json"
 NS = "fan.another-bug-hunt"
-VERSION = "0.2.4"
+VERSION = "0.2.6"
 
 G = 6.6743e-11
 EARTH_KG, EARTH_M = 5.9722e24, 6.371e6
@@ -497,7 +498,7 @@ TITLE = "Another Bug Hunt: Samsa and its sixth world (unofficial fan pack)"
 
 def build():
     # The colony's own transport, for jungle and river.
-    truck_parts, truck_designs = working_vehicles.of(["capybara"], lambda v, unit, why: {"v": v, "unit": unit, "src": "pack-choice", "mark": "authored", "why": why}, f"{NS}.")
+    truck_parts, truck_designs = working_vehicles.of(["capybara", *flying_vehicles.JUNGLE], lambda v, unit, why: {"v": v, "unit": unit, "src": "pack-choice", "mark": "authored", "why": why}, f"{NS}.")
     return {
         "format": "sse.pack/2", "id": NS, "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1",
         "requires": [{"id": "sse.starship-parts", "range": "^0.1"}, {"id": "fan.mothership-ships", "range": "^0.1"}],
@@ -523,8 +524,8 @@ def build():
                 "headline": "Another Bug Hunt: Mothership, made compatible with physics",
                 "what": "A storm-soaked jungle world, a colony that has stopped answering, and the ship that brought you.",
                 "how": [
-                    "Make a system, From your packs: press Samsa. Samsa VI is the sixth world out.",
-                    "Right-click Samsa VI and press Land, then Find a place for Samsa VI colony: jungle beside a river whose valley holds a 60 m dam, hills and a storm on its way. Then Go to just before the storm.",
+                    "The quick way: on Postcards, press The landing drop. It offers to put Samsa VI colony down, waits for the storm, and flies the drop ship in. To keep a landing of your own, press Take a postcard on the way down: pressing it flies that landing again.",
+                    "By hand: go to Samsa, right-click Samsa VI, the sixth world out, and press Land, then Find a place for Samsa VI colony: jungle beside a river whose valley holds a 60 m dam, hills and a storm on its way. Then Go to just before the storm.",
                     "Press Put something here, then Samsa VI colony: the dam and its lake, the station at one end and the radio tower at the other, the pad and the base down the valley where the storm's water goes, and two ships in orbit, all in one press.",
                     "Pick a drop ship and a time of day, and press Land. For jungle and rivers there is the Capybara river truck: once down, press Put something here, pick it under Ground vehicles, then press Drive. The arrow keys drive.",
                     "Everything you put down starts known to you alone, the ship in the hills included. When the players should know of a place, open Ships and stations on the Edit or Play desk and press the eye beside its name; press it again to hide it. "
@@ -535,7 +536,7 @@ def build():
             "systems": {"samsa": samsa()},
             "palette": {"parts": [*heron_parts(), *hulk_parts(), grown_drive(), *truck_parts]},
             "designs": [heron(), turbine_halls(), radio_tower(), hulk(), *truck_designs],
-            "base_vehicles": working_vehicles.parked(["capybara"], f"{NS}."),
+            "base_vehicles": working_vehicles.parked(["capybara", *flying_vehicles.JUNGLE], f"{NS}."),
             "groups": sites(),
             "postcard_sets": [json.loads(CARDS.read_text(encoding="utf-8"))],
         }},

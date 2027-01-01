@@ -344,6 +344,30 @@ fn catalogued_sol_reads_its_measured_fields() {
         .expect("bodies");
     let earth = bodies.iter().find(|b| b["name"] == "Earth").expect("Earth");
     assert_eq!(earth["glance"]["field"], "measured", "{earth}");
+
+    // AU3: with an ejection blowing past it, Earth's bubble shrinks and its
+    // aurora brightens and spreads; no other world's answer changes, and
+    // neither does Earth's once it has passed.
+    let hit = |arrived_s: f64| {
+        serde_json::json!({"op": "read_field", "system": SOL, "storms": [{
+            "world": earth["address"], "speed_m_s": 1.5e6, "mass_kg": 1.6e13,
+            "half_width_rad": 0.52, "arrived_s": arrived_s}]})
+    };
+    let s = send(&mut k, hit(3600.0));
+    for (a, b) in bodies.iter().zip(s["bodies"].as_array().unwrap()) {
+        if a["name"] != "Earth" {
+            assert_eq!(a, b);
+            continue;
+        }
+        assert!(b["storm"]["lasts_s"].as_f64().unwrap() > 20_000.0, "{b}");
+        let of = |v: &serde_json::Value, k: &str| v["aurora"]["ovals"][0][k].clone();
+        let n = |v: serde_json::Value| v.as_f64().unwrap();
+        assert!(n(of(b, "power_w")) > 20.0 * n(of(a, "power_w")));
+        assert!(n(of(b, "edges_deg")[0].clone()) < n(of(a, "edges_deg")[0].clone()) - 2.0);
+        assert!(n(b["glance"]["bubble_m"].clone()) < n(a["glance"]["bubble_m"].clone()));
+        assert!(n(of(b, "curtains")["share"].clone()) > n(of(a, "curtains")["share"].clone()));
+    }
+    assert_eq!(send(&mut k, hit(1e6)), r);
 }
 
 /// A measured planet's orbit set by hand (27 Dec 2026). Mars follows its
@@ -1976,6 +2000,33 @@ fn bare_ground_under_air_is_measured_rock() {
         moon["rows"]["basalt"]["mature"], "lunar-soil-mature-mare",
         "{moon}"
     );
+}
+
+/// TS2: Titan's lakes are landforms of its regime, on a world with no sea on record. Its climate has them as open
+/// liquid methane, so it rains, has waves, and its weather knows when it stands over one.
+#[test]
+fn titans_climate_counts_its_lakes() {
+    let mut k = open_sol(&[]);
+    let t = world(&mut k, "Titan");
+    let addr = t["address"].as_str().unwrap().to_string();
+    let c = send(
+        &mut k,
+        serde_json::json!({"op":"weather","want":"climate","system":SOL,"body":addr}),
+    );
+    let on = &c["data"]["core"]["conditions"];
+    assert_eq!(on["liquid"], "methane", "{on}");
+    let sea = on["ocean_fraction"].as_f64().unwrap();
+    assert!((0.004..0.03).contains(&sea), "{sea}");
+    // On one of its northern lakes: waves of methane.
+    let p = send(
+        &mut k,
+        serde_json::json!({"op":"weather","want":"place","system":SOL,"body":addr,"lat":72.0,"lon":0.0,"day":10.0,"sea":true}),
+    );
+    let sea = &p["data"]["sea"];
+    assert_eq!(sea["liquid"], "methane", "{p:.900}");
+    // Saturn always stands over the same side of it, so its bulge of 150 m stands still and no tide of it comes and goes.
+    assert_eq!(sea["tides"]["by"][0]["fixed_bulge"], true, "{sea}");
+    assert_eq!(sea["tides"]["spring_range_m"], 0.0, "{sea}");
 }
 
 /// The giants carry their measured 1 bar temperatures, so Saturn's top deck

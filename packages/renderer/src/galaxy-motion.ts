@@ -791,10 +791,11 @@ export function movingGalaxy(m: GalaxyMotion, lit: LitAt, band: GalaxyBand = "vi
   // gas is as dusty as the host's.
   const dusty = (l: LitAt) => (l.dust && l.lit_gas_msun! > 0 ? l.parts.reduce((a, p) => a + (p.part === "ring" ? p.tau_v * Math.PI * (p.outer_kpc ** 2 - p.inner_kpc ** 2) : 0), 0) / l.lit_gas_msun! : 0);
   const bodies = new Map<string, { disc: CompanionDisc; spin: readonly number[] }>();
+  const told = new Map(m.satellites.map((s) => [s.address, s.spin]));
   const bodyOf = (address: string, half_kpc: number, sheet: TailDisc | undefined) => {
     const seed = seedOf(address);
     const area_kpc2 = sheet ? dusty(lit) * sheet.disc_msun[1] : 0;
-    bodies.set(address, { disc: companionDisc(seed, Math.max(0.02, half_kpc), band, telescope, area_kpc2 > 0 ? { by: lit.dust!, area_kpc2 } : null), spin: sheet?.spin ?? keyedSpin(seed) });
+    bodies.set(address, { disc: companionDisc(seed, Math.max(0.02, half_kpc), band, telescope, area_kpc2 > 0 ? { by: lit.dust!, area_kpc2 } : null), spin: sheet?.spin ?? told.get(address) ?? keyedSpin(seed) });
   };
   const arriving = (address: string) => tails?.read.meetings.find((g) => g.with === address)?.discs.find((d) => d.of === "arriving");
   for (const s of m.satellites) if (arriving(s.address) || s.stars_msun >= DISC.over_msun) bodyOf(s.address, s.half_kpc, arriving(s.address));
@@ -832,7 +833,7 @@ export function movingGalaxy(m: GalaxyMotion, lit: LitAt, band: GalaxyBand = "vi
       x.lay({ at: pick(l.disc.at, 3), sigma: pick(l.disc.sigma, 1), shape: pick(l.disc.shape, 6), lum: Float64Array.from(some, (i) => l.disc!.lum[i]!), hue: Float32Array.from(some.flatMap((i) => [0, 1, 2].map((j) => (rgb[3 * i + j]! * 8 * Math.PI * Math.PI * (sigma[i]! * kpc) ** 2) / lum[i]!))), kind: Uint8Array.from(some, (i) => kind[i]!), small: Uint8Array.from(some, (i) => small[i]!), dust });
     }
   };
-  const own = m.satellites.map((s) => (bodies.has(s.address) ? null : { lights: dwarfLights(seedOf(s.address)), axes: dwarfAxes(seedOf(s.address)) }));
+  const own = m.satellites.map((s) => (bodies.has(s.address) ? null : { lights: dwarfLights(seedOf(s.address)), axes: dwarfAxes(seedOf(s.address), s.spin) }));
   // Each with its old stars and its young ones apart: two colours.
   const tidal = tails
     ? tails.read.meetings.flatMap((g) =>

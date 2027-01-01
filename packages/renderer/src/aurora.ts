@@ -7,7 +7,9 @@
 // and only on a world whose air holds oxygen; anywhere else the glow waits and says so.
 //
 // This file is the plan: pure numbers, no GPU. gpu-aurora.ts draws it; the Body globe hands it in.
+import { ovalsOf } from "./aurora-curtains.ts";
 import type { FieldReadJson, V3 } from "./field.ts";
+import { stormsRound, STORM_BLOCK_DAYS, type StarReader } from "./live-star.ts";
 import { dipoleAxis, fieldFromRead } from "./field.ts";
 import { constant, say } from "../../ui-contract/src/index.ts";
 
@@ -63,6 +65,8 @@ export interface AuroraOvalJson {
   night_shift_deg?: number;
   /** Its power by magnetic local time φ (0 at midnight) goes as 1 + b cos φ: b (same block). */
   midnight_bias?: number;
+  /** How its light gathers into curtains: their share of the power, one's width in degrees, how many lie side by side and how much brighter than the oval's mean each is (kernel block sse.glow.curtains). */
+  curtains?: { share: number; width_deg: number; count: number; contrast: number };
   emissions?: AuroraEmissionJson[];
   colour?: { hex?: string; linear_srgb: [number, number, number] };
 }
@@ -85,6 +89,13 @@ export interface AuroraJson {
   diffuse_glow?: { power_w?: number; emissions?: AuroraEmissionJson[] } | null;
 }
 
+/** An oval's curtains: their share of its light, one's full width in radians, how many. */
+export interface CurtainShape {
+  share: number;
+  width_rad: number;
+  count: number;
+}
+
 /** One glowing shell: a line of one driver, at its height, over its place. */
 export interface AuroraLayer {
   kind: "oval" | "diffuse";
@@ -98,6 +109,8 @@ export interface AuroraLayer {
   /** The oval's centre moved toward midnight, radians, and its midnight bias (kernel's; 0 when it gives none). */
   night_shift_rad?: number;
   midnight_bias?: number;
+  /** Its curtains (the kernel's), when it gives them: an even glow without. */
+  curtains?: CurtainShape;
   /** Peak height and half-peak thickness, m. */
   height_m: number;
   thickness_m: number;
@@ -110,6 +123,8 @@ export interface AuroraLayer {
 
 export interface AuroraPlan {
   layers: AuroraLayer[];
+  /** A star's ejection blowing past the world now: how fast, and its dates in days past the present. */
+  storm?: { speed_m_s: number; from_day: number; to_day: number };
   /** The magnetic axis in the globe's frame (z the spin pole), pointing to the pole where the field enters. */
   axis: V3;
   /** True when any layer is the oxygen stand-in. */
@@ -212,7 +227,7 @@ export function planAurora(read: (FieldReadJson & { aurora?: AuroraJson | null }
   const layers: AuroraLayer[] = [];
   let stand = false;
   let waiting = 0;
-  const fromKernel = (kind: AuroraLayer["kind"], driver: string, colat: number, width: number, area: number, em: AuroraEmissionJson, night?: Pick<AuroraLayer, "night_shift_rad" | "midnight_bias">) => {
+  const fromKernel = (kind: AuroraLayer["kind"], driver: string, colat: number, width: number, area: number, em: AuroraEmissionJson, night?: Pick<AuroraLayer, "night_shift_rad" | "midnight_bias" | "curtains">) => {
     const rgb = kernelRgb(em) ?? lineRgb(em.wavelength_m);
     // Power spread over the glowing area, sent equally into every direction: radiance looking straight down.
     const L = area > 0 ? em.power_w / (4 * Math.PI * area) : 0;
@@ -224,7 +239,7 @@ export function planAurora(read: (FieldReadJson & { aurora?: AuroraJson | null }
     const lat = e ? (Math.abs(e[0]) + Math.abs(e[1])) / 2 : Math.abs(o.magnetic_latitude_deg);
     const colat = ((90 - lat) * Math.PI) / 180;
     // The kernel's night side (offset circle): the centre toward midnight and the midnight bias, the same for every line.
-    const night = { ...(o.night_shift_deg ? { night_shift_rad: (o.night_shift_deg * Math.PI) / 180 } : {}), ...(o.midnight_bias ? { midnight_bias: o.midnight_bias } : {}) };
+    const night = { ...(o.night_shift_deg ? { night_shift_rad: (o.night_shift_deg * Math.PI) / 180 } : {}), ...(o.midnight_bias ? { midnight_bias: o.midnight_bias } : {}), ...(o.curtains ? { curtains: { share: o.curtains.share, width_rad: (o.curtains.width_deg * Math.PI) / 180, count: o.curtains.count } } : {}) };
     if (o.emissions?.length) {
       const width = (((o.width_deg ?? (e ? Math.abs(Math.abs(e[1]) - Math.abs(e[0])) : OXYGEN_STAND_IN.width_deg)) * Math.PI) / 180);
       const area = 2 * bandArea(R, colat, width);
@@ -250,6 +265,8 @@ export function planAurora(read: (FieldReadJson & { aurora?: AuroraJson | null }
   else {
     const hs = layers.map((l) => `${l.line} at about ${Math.round(l.height_m / 1000)} km`);
     note = `Aurora: ${drivers.join(" and ")}, glowing in ${[...new Set(hs)].join(", ")}.${stand ? ` Stand-in: oxygen's two lines at Earth's heights scaled by this air's ${H ? say(H, "length", undefined, { sig: 2 }).text : "unknown"} scale height, until the kernel gives each line's height and power.` : ""}`;
+    const most = layers.reduce<AuroraLayer | null>((a, l) => (l.curtains && (!a || l.radiance_w_m2_sr > a.radiance_w_m2_sr) ? l : a), null)?.curtains;
+    if (most) note += ` ${Math.round(100 * most.share)}% of the power comes down in curtains about ${say(most.width_rad * R, "length", undefined, { sig: 2 }).text} wide, the rest as an even glow.`;
     if (waiting) note += ` ${waiting === 1 ? "One more glow waits" : `${waiting} more glows wait`} on the air's own lines.`;
     void lines;
   }
@@ -282,8 +299,12 @@ export function ringShare(layer: Pick<AuroraDrawLayer, "colatitude_rad" | "width
   return ring * (1 + (layer.midnight_bias ?? 0) * cosPhi);
 }
 
-/** The two exposures (section 16.7): eye, the honest single exposure, is the default (Alex 9 Dec 2026); long lifts faint light. */
-export type AuroraExposure = "long" | "eye";
+/**
+ * How the aurora is seen (section 16.7). "eye" and "camera" both keep its true brightness under the view's one exposure;
+ * the eye loses colour in faint light, and a camera records it however faint (AU3). "long" lifts faint light.
+ */
+export type AuroraExposure = "long" | "eye" | "camera";
+export const auroraSeen = (x: unknown): AuroraExposure => (x === "eye" || x === "camera" ? x : "long");
 
 /** Luminous efficacy at 555 nm, lm/W (CIE). */
 const KM = 683;
@@ -300,6 +321,8 @@ export interface AuroraDrawLayer {
   /** The ring's centre moved toward midnight (radians) and its midnight bias: power by local time φ goes as 1 + b cos φ. */
   night_shift_rad?: number;
   midnight_bias?: number;
+  /** The oval's curtains (aurora-curtains.ts lays them out); an even glow without. */
+  curtains?: CurtainShape;
   /** Shell radius and half-peak thickness in globe radii. */
   radius: number;
   thickness: number;
@@ -346,16 +369,17 @@ export function exposeAurora(plan: AuroraPlan, radius_m: number, mode: AuroraExp
   // the line of sight runs √(2r/t) times the layer's face-on column (gpu-aurora.ts draws exactly that). Long exposure
   // puts this, not the face-on glow, at `target`, as the ground view does with its own longest paths (`auroraSky`):
   // before LT3 the face-on glow sat at the target and the limb, up to ten times brighter, outshone the sunlit cloud.
+  // Curtains are left out: along the limb a look runs through many, and their mean is the oval's.
   const chord = (l: AuroraLayer) => Math.sqrt((2 * (1 + l.height_m / radius_m)) / Math.max(1e-5, l.thickness_m / radius_m));
   const peak = Math.max(...plan.layers.map((l) => seenRadiance(l) * (1 + (l.midnight_bias ?? 0)) * chord(l))) * toUnits;
   const lift = mode === "long" && peak > 0 ? Math.max(1, (target * ground) / peak) : 1;
   const layers = plan.layers.map((l): AuroraDrawLayer => {
     const rgb = lineColour(l, mode, seenRadiance(l) * toUnits * lift);
-    return { colatitude_rad: l.colatitude_rad, width_rad: l.width_rad, diffuse: l.kind === "diffuse", ...(l.night_shift_rad ? { night_shift_rad: l.night_shift_rad } : {}), ...(l.midnight_bias ? { midnight_bias: l.midnight_bias } : {}), radius: 1 + l.height_m / radius_m, thickness: Math.max(1e-5, l.thickness_m / radius_m), rgb };
+    return { colatitude_rad: l.colatitude_rad, width_rad: l.width_rad, diffuse: l.kind === "diffuse", ...(l.night_shift_rad ? { night_shift_rad: l.night_shift_rad } : {}), ...(l.midnight_bias ? { midnight_bias: l.midnight_bias } : {}), ...(l.curtains ? { curtains: l.curtains } : {}), radius: 1 + l.height_m / radius_m, thickness: Math.max(1e-5, l.thickness_m / radius_m), rgb };
   });
-  const top = Math.max(...layers.map((l) => l.radius + l.thickness / 2));
+  const top = ovalsOf(layers).high;
   const real = lift > 1 ? ` (×${lift.toExponential(1).replace("e+", "×10^")})` : "";
-  const says = mode === "long" ? `Long exposure: faint light is lifted${real}, so the aurora shows in full colour.` : "True brightness: one exposure for the sunlit world; the aurora as bright as it is, grey where it is too faint for colour vision. A longer shutter brings it out.";
+  const says = mode === "long" ? `Long exposure: faint light is lifted${real}, so the aurora shows in full colour.` : mode === "camera" ? "True brightness, in the colour a camera records; how much shows is up to the shutter." : "True brightness: one exposure for the sunlit world; the aurora as bright as it is, grey where it is too faint for colour vision. A longer shutter brings it out.";
   return { axis: plan.axis, layers, top, says, lift };
 }
 
@@ -414,7 +438,7 @@ export function auroraSky(plan: AuroraPlan, radius_m: number, site: { lat_deg: n
   if (!plan.layers.length) return null;
   const per = KM / Math.max(lux, 1e-30);
   const axis = toSite(plan.axis, site.lat_deg, site.lon_deg);
-  const shells = plan.layers.map((l): AuroraDrawLayer => ({ colatitude_rad: l.colatitude_rad, width_rad: l.width_rad, diffuse: l.kind === "diffuse", radius: 1 + l.height_m / radius_m, thickness: Math.max(1e-6, l.thickness_m / radius_m), rgb: [1, 1, 1] }));
+  const shells = plan.layers.map((l): AuroraDrawLayer => ({ colatitude_rad: l.colatitude_rad, width_rad: l.width_rad, diffuse: l.kind === "diffuse", ...(l.night_shift_rad ? { night_shift_rad: l.night_shift_rad } : {}), ...(l.midnight_bias ? { midnight_bias: l.midnight_bias } : {}), ...(l.curtains ? { curtains: l.curtains } : {}), radius: 1 + l.height_m / radius_m, thickness: Math.max(1e-6, l.thickness_m / radius_m), rgb: [1, 1, 1] }));
   // The brightest the sky gets from here, where it is above the horizon: each line's face-on light times its path at
   // a coarse grid of directions (the path grows toward the horizon, as all-sky cameras record: the van Rhijn effect).
   let peak = 0;
@@ -431,7 +455,7 @@ export function auroraSky(plan: AuroraPlan, radius_m: number, site: { lat_deg: n
   const lift = mode === "long" && seen > 0 ? Math.max(1, target / seen) : 1;
   const layers = shells.map((sh, i) => ({ ...sh, rgb: lineColour(plan.layers[i]!, mode, seenRadiance(plan.layers[i]!) * per * lift) }));
   const real = lift > 1 ? ` (×${lift.toExponential(1).replace("e+", "×10^")})` : "";
-  const says = mode === "long" ? `Long exposure: faint light is lifted${real}, so the aurora shows in full colour.` : "True brightness: the aurora as bright as it is, grey where it is too faint for colour vision. A longer shutter brings it out.";
+  const says = mode === "long" ? `Long exposure: faint light is lifted${real}, so the aurora shows in full colour.` : mode === "camera" ? "True brightness, in the colour a camera records; how much shows is up to the shutter." : "True brightness: the aurora as bright as it is, grey where it is too faint for colour vision. A longer shutter brings it out.";
   return { axis, layers, says, lift };
 }
 
@@ -467,16 +491,60 @@ export const AURORA_REFERENCES = [
   { text: "CIE 191:2010. Recommended system for mesopic photometry based on visual performance.", url: "https://cie.co.at/publications/recommended-system-mesopic-photometry-based-visual-performance" },
 ];
 
-/** What `loadAurora` asks of the session: the field read and (for a generated world's tilt) the resolved facts. */
+/** What `loadAurora` asks of the session: the field read, the resolved facts, and the star's storms. */
 export interface AuroraSession {
-  readField(ask: { fixture?: string; system?: string }): Promise<{ ok: true; bodies: unknown[] } | { ok: false; code: string; message: string }>;
+  readField(ask: { fixture?: string; system?: string; storms?: { world: string; speed_m_s: number; mass_kg: number; half_width_rad: number; arrived_s: number }[] }): Promise<{ ok: true; bodies: unknown[] } | { ok: false; code: string; message: string }>;
   resolvedSystem(system: string): Promise<{ ok: true; result: { facts: Record<string, Record<string, unknown>> } } | { ok: false; [k: string]: unknown }>;
+  /** The star's ejections (kernel `read_activity`); without it every day is a quiet one. */
+  readActivity?: StarReader["readActivity"];
+}
+
+type FieldBody = FieldReadJson & { aurora?: AuroraJson | null; address?: string; name?: string; storm?: { arrived_s: number; lasts_s: number; wind: { speed_m_s: number } } };
+
+/**
+ * A system's field reads on a day (days past the present), with the star's ejections then blowing past its worlds, and
+ * the days that answer holds for: until the next one strikes or this one has passed. The Solar System's own planets
+ * read the measured fixture on a quiet day; the kernel knows them by address when a storm stands on one.
+ */
+export async function auroraFields(session: AuroraSession, system: string, day = 0): Promise<{ of(w: { address: string; label: string }): FieldBody | undefined; holds: [number, number] }> {
+  const sol = /\/sys:sol$/.test(system);
+  const fixed = await session.readField(sol ? { fixture: "solar-system" } : { system });
+  const quiet = fixed.ok ? (fixed.bodies as FieldBody[]) : [];
+  const day_s = constant("day");
+  const block = Math.floor(day / STORM_BLOCK_DAYS) * STORM_BLOCK_DAYS;
+  const hits = session.readActivity ? await stormsRound({ resolvedSystem: session.resolvedSystem.bind(session) as StarReader["resolvedSystem"], readActivity: session.readActivity.bind(session) }, system, day) : [];
+  const here = hits.filter((h) => h.arrives_day <= day);
+  let to = Math.min(block + STORM_BLOCK_DAYS, ...hits.filter((h) => h.arrives_day > day).map((h) => h.arrives_day));
+  let stormy: FieldBody[] = [];
+  if (here.length) {
+    const r = await session.readField({ system, storms: here.map((h) => ({ world: h.world, speed_m_s: h.speed_m_s, mass_kg: h.mass_kg, half_width_rad: h.half_width_rad, arrived_s: (day - h.arrives_day) * day_s })) });
+    if (r.ok) stormy = (r.bodies as FieldBody[]).filter((b) => b.storm);
+    for (const b of stormy) to = Math.min(to, day + (b.storm!.lasts_s - b.storm!.arrived_s) / day_s);
+  }
+  return {
+    // From the day asked for when nothing stands on a world: a little is read again on going back, never a wrong day.
+    holds: [stormy.length ? Math.max(block, ...here.map((h) => h.arrives_day)) : day, to],
+    of(w) {
+      const calm = sol ? quiet.find((b) => b.name === w.label) : quiet.find((b) => b.address === w.address);
+      const storm = stormy.find((b) => b.address === w.address);
+      return storm ? { ...(calm?.field ? { field: calm.field } : {}), ...storm } : calm;
+    },
+  };
+}
+
+/** The plan with the storm its read was made in, said. */
+export function stormInto(plan: AuroraPlan, read: FieldBody, day: number): AuroraPlan {
+  const s = read.storm;
+  if (!s || !plan.layers.length) return plan;
+  const day_s = constant("day");
+  const from_day = day - s.arrived_s / day_s;
+  return { ...plan, storm: { speed_m_s: s.wind.speed_m_s, from_day, to_day: from_day + s.lasts_s / day_s }, note: `A storm from the star is blowing past at ${say(s.wind.speed_m_s, "speed", undefined, { sig: 2 }).text}, and will for ${say(s.lasts_s - s.arrived_s, "time", undefined, { sig: 2 }).text} more. ${plan.note}` };
 }
 
 /**
  * One world's aurora plan, read once: the Solar System's own worlds from read_field's measured fixture (matched by
  * name inside the campaign's Solar System), any other adopted system world by world from its facts, with its MF3
- * `field.tilt`. Null when the kernel has no read for it. Shared by the Body globe and the Land screen.
+ * `field.tilt`, on `day` (days past the present) in whatever storm the star has sent it, and the days that holds for. Null when the kernel has no read for it. Shared by the Body globe and the Land screen.
  */
 /**
  * The star's light at a world, from the resolved facts: up the chain of hosts (a moon's planet, then its star) to the
@@ -502,11 +570,10 @@ export function starFluxAt(facts: Record<string, Record<string, unknown>>, addre
   return null;
 }
 
-export async function loadAurora(session: AuroraSession, system: string, body: { address: string; label: string }, world: Omit<AuroraWorld, "tilt_deg">): Promise<{ plan: AuroraPlan; radius_m: number; star?: { flux_w_m2: number; t_k: number } } | null> {
+export async function loadAurora(session: AuroraSession, system: string, body: { address: string; label: string }, world: Omit<AuroraWorld, "tilt_deg">, day = 0): Promise<{ plan: AuroraPlan; radius_m: number; star?: { flux_w_m2: number; t_k: number }; holds: [number, number] } | null> {
   const sol = /\/sys:sol$/.test(system);
-  const r = await session.readField(sol ? { fixture: "solar-system" } : { system });
-  const bodies = r.ok ? (r.bodies as (FieldReadJson & { aurora?: AuroraJson | null })[]) : [];
-  const read = sol ? bodies.find((b) => b.name === body.label) : bodies.find((b) => b.address === body.address);
+  const fields = await auroraFields(session, system, day);
+  const read = fields.of(body);
   if (!read) return null;
   let tilt: number | undefined;
   const rs = await session.resolvedSystem(system);
@@ -519,5 +586,5 @@ export async function loadAurora(session: AuroraSession, system: string, body: {
   const star = starFluxAt(facts, body.address);
   const radius = world.radius_m > 0 ? world.radius_m : (read.field?.reference_radius_m ?? 0);
   if (!(radius > 0)) return null;
-  return { plan: planAurora(read, { ...world, radius_m: radius, ...(tilt !== undefined ? { tilt_deg: tilt } : {}) }), radius_m: radius, ...(star ? { star } : {}) };
+  return { plan: stormInto(planAurora(read, { ...world, radius_m: radius, ...(tilt !== undefined ? { tilt_deg: tilt } : {}) }), read, day), radius_m: radius, holds: fields.holds, ...(star ? { star } : {}) };
 }

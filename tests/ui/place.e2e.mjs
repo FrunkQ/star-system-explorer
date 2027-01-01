@@ -6,10 +6,11 @@
 // campaign's systems and recent places. Esc climbs a level. Each place is the address bar's hash: the line's Back and
 // Forward (and the browser's) move through places, and a link opens straight on its place with no start sheet. On a
 // phone the line is its own row and scrolls sideways. Moving about writes nothing.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const server = await serve();

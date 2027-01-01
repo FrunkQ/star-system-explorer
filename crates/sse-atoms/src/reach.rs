@@ -121,6 +121,8 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.surface.roundness", Reach::Follows(&["G"])),
     ("sse.surface.rust_coat", Reach::Follows(&[])),
     ("sse.surface.sea_cover", Reach::Follows(&[])),
+    ("sse.surface.lies_liquid", Reach::Follows(&[])),
+    ("sse.surface.hollows_filled", Reach::Follows(&[])),
     ("sse.surface.season_depth", Reach::Follows(&[])),
     ("sse.surface.settling_fit", Reach::Follows(&[])),
     ("sse.surface.sulphur_coat", Reach::Follows(&[])),
@@ -468,6 +470,20 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.drive.wheel_grip", Reach::Follows(&[])),
     ("sse.drive.slope_and_turn", Reach::Follows(&[])),
     ("sse.drive.top_speed", Reach::Follows(&[])),
+    // How anything floats (FL1): closed forms, run slice by slice.
+    ("sse.float.slice_under", Reach::Follows(&[])),
+    ("sse.float.held_up", Reach::Follows(&[])),
+    ("sse.float.stands_up", Reach::Follows(&[])),
+    ("sse.float.moves_with_it", Reach::Follows(&[])),
+    ("sse.float.bob_time", Reach::Follows(&[])),
+    ("sse.float.rock_time", Reach::Follows(&[])),
+    ("sse.float.rides_wave", Reach::Follows(&[])),
+    ("sse.float.meets_liquid", Reach::Follows(&[])),
+    ("sse.float.drag_in_liquid", Reach::Follows(&[])),
+    ("sse.float.pressure_below", Reach::Follows(&[])),
+    ("sse.float.push_in_liquid", Reach::Follows(&[])),
+    ("sse.fly.lift_and_hover", Reach::Follows(&[])),
+    ("sse.fly.level_flight", Reach::Follows(&[])),
 ];
 
 /// The cosmos chain's stages (DM1, galaxy histories design section 3.3).

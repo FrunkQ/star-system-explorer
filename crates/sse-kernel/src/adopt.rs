@@ -3863,6 +3863,10 @@ pub(crate) fn resolved_system(
                                 let physics = sse_physics::in_force();
                                 let mut sea = crate::sea::optics(physics.sheet(), &s.climate, name);
                                 sea["liquid"] = serde_json::json!(name);
+                                // TS2: lakes in hollows of a world with no ocean: they leave the rest of its land dry.
+                                if b.oceans <= 0.0 {
+                                    sea["lakes"] = true.into();
+                                }
                                 v["sea"] = sea;
                             }
                             // Its sea on record, and none of it liquid: why, in words.

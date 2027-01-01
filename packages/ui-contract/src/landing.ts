@@ -1,4 +1,4 @@
-import type { LandingTime, Place } from "./place.ts";
+import { siteLaunchOf, type LandingTime, type Place } from "./place.ts";
 import type { Json } from "./json.ts";
 import { constant } from "./sheet.ts";
 
@@ -304,16 +304,28 @@ export interface LandingDeck {
 
 /** A rocket on its pad at the site, or leaving it (LP3): what a seat needs to draw and fly the same one. */
 export interface LaunchShow {
+  /** Which of the packs' rockets it is, as the launch panel lists it. */
+  id?: string;
   name: string;
   /** Its build, and the parts of it the app's own parts pack does not have. */
   build: Json;
   parts?: Json[];
   /** Which pad it stands on (renderer launch-pad.ts). */
   look: string;
+  /** The way it goes, degrees from north; missing: east, with the world's own spin. */
+  heading_deg?: number;
+  /** A stage of it that flies back to the pad's arms: worked out on the game master's screen. */
+  home?: import("./launching.ts").StageHome;
   /** Leaving: how far through the film, how it is watched and how fast. Absent: it stands on the pad. */
   fly?: { u: number; camera: string; pace: number };
   /** It has gone. */
   gone?: boolean;
+}
+
+/** The tower a craft comes down to be caught by: its pad is sized for the rocket that craft flew up on. */
+export interface CatchShow extends Pick<LaunchShow, "name" | "build" | "parts" | "look"> {
+  /** How far up the craft the arms take it, over its lowest point, metres. */
+  held_m: number;
 }
 
 /** One landing as the table watches it. */
@@ -336,6 +348,8 @@ export interface LandingShow {
   film?: { camera: string; pace: number; /** The game master called a red alert on the ship's own screen, or called it off; absent: its instruments decide. */ alert?: boolean };
   pose?: LandingPose;
   launch?: LaunchShow;
+  /** Arms wait for it here. */
+  arms?: CatchShow;
   /**
    * Where the lander set down, metres east and north of the site (LR7: off the aim when the aimed spot was too steep
    * or rough for it), so every seat stands it on the same spot; each seat settles it on its own drawn ground there.
@@ -425,6 +439,7 @@ export interface LandingGround {
   surfaceTilesAt: import("./session.ts").ViewSession["surfaceTilesAt"];
   planDescent: import("./session.ts").ViewSession["planDescent"];
   planAscent?: import("./session.ts").ViewSession["planAscent"];
+  planHop?: import("./session.ts").ViewSession["planHop"];
   surveyCaves?: import("./session.ts").ViewSession["surveyCaves"];
   groundCharacter?: import("./session.ts").ViewSession["groundCharacter"];
   livingCover?: import("./session.ts").ViewSession["livingCover"];
@@ -484,8 +499,9 @@ export function landingLinkSite(show: unknown): Place["site"] | null {
   if (!s) return null;
   const time = landingTimeOf(s.hour_deg);
   const lander = typeof s.lander === "object" && "ship" in s.lander ? "party" : typeof s.design === "string" ? s.design : null;
+  const launch = siteLaunchOf({ rocket: s.launch?.id, pad: s.launch?.look, heading_deg: s.launch?.heading_deg });
   const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
-  return { lat_deg: r4(s.site.lat_deg), lon_deg: r4(s.site.lon_deg), ...(time ? { time } : {}), ...(lander ? { lander } : {}) };
+  return { lat_deg: r4(s.site.lat_deg), lon_deg: r4(s.site.lon_deg), ...(time ? { time } : {}), ...(lander ? { lander } : {}), ...(launch ? { launch } : {}) };
 }
 
 /** A landing as the table and the Playbook name it: "Mars, landing at Dribeque Planitia, midday". */

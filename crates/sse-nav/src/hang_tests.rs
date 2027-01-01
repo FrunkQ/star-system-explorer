@@ -2,7 +2,7 @@
 
 use crate::descent::RideSettings;
 use crate::hang::*;
-use crate::kepler::{norm, V3};
+use crate::kepler::{dot, norm, V3};
 use sse_core::math as m;
 
 fn settings() -> (HangSettings, RideSettings) {
@@ -108,6 +108,37 @@ fn in_still_air_only_her_wake_shakes_her_and_gusts_shake_her_more() {
     assert!(rough.jolt_g > 3.0 * still.jolt_g);
     assert!(rough.rock_deg > 2.0 * still.rock_deg);
     assert!(rough.pull_most_n - rough.pull_least_n > 1000.0);
+    // Dragged through rough air it moves more the farther down it is looked at, and its end is thrown the most.
+    let moves = |k: usize| {
+        let n = rough.shapes.len() as f64;
+        let at = |j: usize| rough.shapes.iter().map(|q| q[k][j]).sum::<f64>() / n;
+        let mid = [at(0), at(1), at(2)];
+        let sum: f64 = rough
+            .shapes
+            .iter()
+            .map(|q| crate::kepler::sub(q[k], mid))
+            .map(|d| dot(d, d))
+            .sum();
+        m::sqrt(sum / n)
+    };
+    let end = rough.shapes[0].len() - 1;
+    let [quarter, half, tip] = [moves(end / 4), moves(end / 2), moves(end)];
+    assert!(quarter < half && half < tip, "{quarter} {half} {tip}");
+    assert!(tip > 3.0 * quarter, "{quarter} {tip}");
+    // What hangs on the end hangs along the line in still air, and is swung about in rough.
+    let turned = |r: &Shaken| {
+        let steady = crate::kepler::sub(st.line_m[end - 1], st.line_m[end]);
+        r.moments
+            .iter()
+            .map(|q| dot(q.end_way, steady) / norm(steady))
+            .fold(1.0, f64::min)
+    };
+    assert!(turned(&still) > 0.99, "{}", turned(&still));
+    assert!(turned(&rough) < 0.98, "{}", turned(&rough));
+    assert!(rough
+        .moments
+        .iter()
+        .all(|q| (norm(q.end_way) - 1.0).abs() < 1e-3));
     // The same key shakes her the same way.
     assert_eq!(rough, go(12.0));
 }

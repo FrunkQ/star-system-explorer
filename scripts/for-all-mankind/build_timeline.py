@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 OUT = ROOT / "store-packs" / "for-all-mankind"
 CRAFT = "fan.for-all-mankind-parts"
-VERSION = "0.1.3"
+VERSION = "0.1.5"
 SHOW, OURS, REAL = "authored", "estimated", "recorded"
 SRC = {SHOW: "for-all-mankind", OURS: "estimate", REAL: "gcat"}
 
@@ -535,12 +535,25 @@ OWN_SIZES = {
 }
 
 
+def drives():
+    """What the bases drive (WC1): worked out by scripts/base-round.mjs, by the rules the app parks a base's vehicles by."""
+    bases = {c.id: c for c in ALL}
+    for v in json.loads((Path(__file__).with_name("base-round.json")).read_text(encoding="utf-8")):
+        base = bases[v["base"]]
+        c = Craft(v["id"], v["name"], f"design:{v['design']}", f"{v['kind']} of {base.name}, there from {day_of(at(v['from'])).strip()}. That it has one, and where it is parked, is ours.", base.state, base.owner)
+        c.step(v["from"], {"kind": "landed", "body": v["body"], "lat_deg": v["lat_deg"], "lon_deg": v["lon_deg"], "faces_deg": v["faces_deg"]}, OURS, "parked by the base")
+        if "wrecked" in v:
+            c.step(v["wrecked"]["from"], {**c.pieces[-1]["state"], "wrecked": v["wrecked"]["by"]}, OURS, "lost with the base")
+        SIZES[c.drawn] = (v["size_m"][0], v["size_m"][1])
+
+
 def dump(doc, tight=False):
     return json.dumps(doc, indent=None if tight else 1, ensure_ascii=False) + "\n"
 
 
 def build():
     schedule()
+    drives()
     for c in ALL:
         if ":" not in c.drawn:
             c.drawn = own(c.drawn)
@@ -576,8 +589,9 @@ def build():
                               "It flies the real rockets of the Spaceflight history parts pack to its own launch schedule.",
                       "note": "Written by scripts/for-all-mankind/build_timeline.py. A time marked authored is the show's; estimated is ours."},
             "introduction": {
-                "what": f"Four decades of the show's space race on this campaign's Solar System: {len(launches)} launches, {len(ALL) - sum(c.id.startswith('fam-rocket-') for c in ALL)} ships, stations and bases, and who was aboard.",
+                "what": f"Four decades of the show's space race on this campaign's Solar System: {len(launches)} launches, {len(ALL) - sum(c.id.startswith('fam-rocket-') or '-drives-' in c.id for c in ALL)} ships, stations and bases, what the bases drive, and who was aboard.",
                 "how": ["Roll call says who was in space on any day, and aboard what. Press a craft to go to it.",
+                        "Postcards has its Journeys: press Sojourner lands on Mars, or any other, to ride that flight along its route.",
                         "Set the clock: Jamestown lands on 12 October 1973, Happy Valley starts on 18 February 1995, and both grow as the years pass.",
                         "Three days before a launch, its rocket is on the pad at Kennedy or Baikonur, or afloat in the South Pacific.",
                         "Every step in a flight log says whether its day is the show's or ours. The show often gives only a month or a year.",
@@ -587,6 +601,7 @@ def build():
             "credits": ["For All Mankind (Apple TV+, Sony Pictures Television; Ronald D. Moore, Matt Wolpert and Ben Nedivi): the names, the people and the story's dates.", credit,
                         "Rockets and real craft: the Spaceflight history parts pack, from GCAT, Jonathan C. McDowell, https://planet4589.org/space/gcat/ , CC BY 4.0."],
             "dates": {"count_from": "present", "about": "Every date in this pack is whole seconds from J2000.0 (2000 January 1, 12:00), negative before it; the universe's present is J2000.0."},
+            "postcard_sets": [json.loads((OUT / "postcards.json").read_text(encoding="utf-8"))],
             "crews": "crews.json", "calendar": calendar,
             "files": {"catalogue": "catalogue.json", "logs": "logs/", "crews": "crews.json", "craft_designs": "craft-designs.json"},
         }},
@@ -601,7 +616,7 @@ NOTICE = ("Unofficial and free, made by a fan for other fans. Not affiliated wit
 
 def main():
     files = build()
-    held = {p.relative_to(OUT).as_posix() for p in OUT.rglob("*.json")} if OUT.exists() else set()
+    held = {p.relative_to(OUT).as_posix() for p in OUT.rglob("*.json")} - {"postcards.json"} if OUT.exists() else set()
     if "--check" in sys.argv:
         if held != set(files) or any((OUT / f).read_text(encoding="utf-8") != t for f, t in files.items()):
             raise SystemExit("stale: run python3 -I scripts/for-all-mankind/build_timeline.py")
