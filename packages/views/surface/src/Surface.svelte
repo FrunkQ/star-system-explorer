@@ -450,7 +450,7 @@
   // Designs that can be flown down (a design with `lander` figures): the campaign's packs' first, then the app's own.
   let flown = $state.raw<ShipDesign[]>([]);
   // Every other design with parts: the kernel works out from them whether it can land (LA1).
-  let others = $state.raw<ShipDesign[]>([]);
+  let otherCraft = $state.raw<ShipDesign[]>([]);
   /** The designs have been asked for and answered, with some or with none. */
   let flownRead = $state(false);
   $effect(() => {
@@ -460,7 +460,7 @@
       const all = [...packDesigns(base).map((x) => x.design), ...(f?.designs ?? [])].filter((d) => "build" in d.made);
       const once = [...new Map([...all].reverse().map((d) => [d.id, d] as const)).values()].reverse();
       flown = once.filter((d) => d.lander);
-      others = once.filter((d) => !d.lander).sort((a, b) => (a.name ?? a.id).localeCompare(b.name ?? b.id));
+      otherCraft = once.filter((d) => !d.lander).sort((a, b) => (a.name ?? a.id).localeCompare(b.name ?? b.id));
       flownRead = true;
     });
   });
@@ -489,7 +489,7 @@
     const d = landerOverhead(flown, overhead, setFound);
     if (d) landerPick = `design:${d.id}`;
   });
-  const flownPick = $derived([...flown, ...others].find((d) => `design:${d.id}` === landerPick) ?? null);
+  const flownPick = $derived([...flown, ...otherCraft].find((d) => `design:${d.id}` === landerPick) ?? null);
   // A link's craft that is not among the designs (one of a pack not loaded, or a craft no longer offered).
   $effect(() => {
     if (!flownRead || !world || flownPick || !landerPick.startsWith("design:")) return;
@@ -5148,7 +5148,7 @@
           <select bind:value={landerPick} onchange={() => (landerChosen = true)} data-lander>
             {#if partyHere}<option value="party">{partyHere.name} (the party's ship)</option>{/if}
             <optgroup label="Landers">{#each flown as d (d.id)}<option value="design:{d.id}">{d.name ?? d.id}</option>{/each}</optgroup>
-            {#if others.length}<optgroup label="Any other craft">{#each others as d (d.id)}<option value="design:{d.id}">{d.name ?? d.id}</option>{/each}</optgroup>{/if}
+            {#if otherCraft.length}<optgroup label="Any other craft">{#each otherCraft as d (d.id)}<option value="design:{d.id}">{d.name ?? d.id}</option>{/each}</optgroup>{/if}
           </select>
         </label>
         {#if catching.found}<label class="lander"><input type="checkbox" bind:checked={catching.on} data-caught /> Caught by a tower's arms</label>{/if}

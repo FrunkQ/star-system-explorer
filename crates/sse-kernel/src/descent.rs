@@ -140,7 +140,8 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
     let radius = sv.atlas.radius_m;
     let air = &layers.air;
     let has_air = air.pressure_bar > 0.0;
-    let over = crate::ascent::air_over(&sv, layers, crate::life::star_teff_of(&body, &sv.atlas));
+    let star_k = crate::life::star_teff_of(&body, &sv.atlas);
+    let over = crate::ascent::air_over(&sv, layers, star_k);
     let air_fn = |z: f64| -> (f64, f64) {
         let a = over(z);
         (a.density_kg_m3, a.sound_m_s)
@@ -176,7 +177,7 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         }
     };
     let pressure_pa = if has_air {
-        air.profile(&cover, g, ground_m).1 * 1.0e5
+        over(ground_m).pressure_pa
     } else {
         0.0
     };
@@ -423,7 +424,7 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
     }
     // Where its gas bag would hold it up instead, whether or not it can land (LA5).
     if let Some((craft, _)) = &a.lander.parts {
-        let held = crate::ascent::held_over(&craft.figures, air, &cover, g, ground_m);
+        let held = crate::ascent::held_over(&craft.figures, &sv, layers, star_k, ground_m);
         if let Some(h) = held {
             o["held_up"] = serde_json::json!({"words": h.words(&body.label, ground_m), "held": h});
         }

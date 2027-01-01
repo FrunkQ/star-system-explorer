@@ -40,16 +40,17 @@ const NO_BALLOON_KG_M3: f64 = 1.0e-5;
 // plumbing: looks up for the height where the air is too thin for any bag; the lift is a block's
 pub(crate) fn held_over(
     f: &sse_nav::figures::Figures,
-    air: &sse_surface::cover::Air,
-    cover: &sse_surface::cover::CoverSettings,
-    g: f64,
+    sv: &sse_surface::survey::Survey,
+    layers: &sse_surface::cover::Layers,
+    star_k: Option<f64>,
     ground_m: f64,
 ) -> Option<sse_nav::balloon::Held> {
     let bag = f.bag.as_ref()?;
-    let over = air_over(air, cover, g);
+    let over = air_over(sv, layers, star_k);
+    let above = air_above(sv, layers, star_k);
     let here = |z: f64| sse_nav::balloon::AirHere {
         pressure_pa: over(z).pressure_pa,
-        temperature_k: air.profile(cover, g, z).0.max(1.0),
+        temperature_k: above.as_ref().map_or(1.0, |a| a.at(z).0.max(1.0)),
         density_kg_m3: over(z).density_kg_m3,
     };
     let mut top = ground_m;
@@ -59,7 +60,7 @@ pub(crate) fn held_over(
     Some(sse_nav::balloon::held(
         bag,
         f.dry_kg + f.propellant_kg,
-        g,
+        sv.envelope.gravity_m_s2,
         ground_m,
         top,
         &here,
@@ -75,6 +76,17 @@ fn first(id: &str, x: &[f64]) -> f64 {
     sse_physics::run(id, x).map_or(f64::NAN, |v| v[0])
 }
 
+/// A world's own air, warm where its star's light is taken up high in it; none where it has none.
+fn air_above(
+    sv: &sse_surface::survey::Survey,
+    layers: &sse_surface::cover::Layers,
+    star_k: Option<f64>,
+) -> Option<AirAbove> {
+    let c = &sv.climate.as_ref()?.climate.conditions;
+    let s = &sv.settings;
+    AirAbove::of(&layers.air, &s.cover, &s.climate, c, star_k)
+}
+
 /// A world's air by height, as a flight up, down or across reads it: nothing where it has none.
 pub(crate) fn air_over(
     sv: &sse_surface::survey::Survey,
@@ -83,10 +95,7 @@ pub(crate) fn air_over(
 ) -> impl Fn(f64) -> AirAt {
     let air = layers.air.clone();
     let molar = air.molar_kg.max(1e-4);
-    let above = sv.climate.as_ref().and_then(|c| {
-        let c = &c.climate.conditions;
-        AirAbove::of(&air, &sv.settings.cover, &sv.settings.climate, c, star_k)
-    });
+    let above = air_above(sv, layers, star_k);
     move |z: f64| -> AirAt {
         let Some(above) = &above else {
             return AirAt::default();
@@ -144,7 +153,8 @@ pub(crate) fn plan_ascent(a: Ask) -> Result<serde_json::Value, Response> {
     // Over a sea or a lake the pad stands on a platform at its surface, or on its ice.
     let stands_m = ground.surface_m;
     let g = sv.envelope.gravity_m_s2;
-    let air_fn = air_over(&sv, layers, crate::life::star_teff_of(&body, &sv.atlas));
+    let star_k = crate::life::star_teff_of(&body, &sv.atlas);
+    let air_fn = air_over(&sv, layers, star_k);
     // The day the climate reads, its sense with it.
     let spin = sv.climate.as_ref().map_or(0.0, |c| {
         let h = c.climate.conditions.rotation_hours;
@@ -188,7 +198,7 @@ pub(crate) fn plan_ascent(a: Ask) -> Result<serde_json::Value, Response> {
         Some(Aloft::At(_)) => return Err(bad("aloft: height_m is 0 to 1000000")),
         Some(Aloft::Craft(c)) => {
             let f = c.parts.as_ref().map(|(c, _)| &c.figures);
-            let h = f.and_then(|f| held_over(f, &layers.air, &sv.settings.cover, g, stands_m));
+            let h = f.and_then(|f| held_over(f, &sv, layers, star_k, stands_m));
             let h = h.ok_or_else(|| err("no_gas_bag", "it has no gas bag to hang from"))?;
             match h {
                 sse_nav::balloon::Held::Floats { height_m, .. } => {
