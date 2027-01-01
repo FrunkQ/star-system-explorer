@@ -88,6 +88,21 @@ export function refPicture(r: TagsRead, ref: string | undefined): TagPicture | u
 }
 /** A tag's picture (a flag, a company's symbol): its own, else its group's. Beside `tagColour`, all a screen needs to draw a tag. */
 export const tagImage = (r: TagsRead, tag: string): TagPicture | undefined => refPicture(r, carried(r, tag, TAG_IMAGE));
+/** What a category can keep quiet, for a cleaner view (TG16, Alex 1 Jan 2027). It is a look and no secret: who knows a tag is settled elsewhere. */
+export const TAG_MUTES = ["names", "colours", "images"] as const;
+export type TagMute = (typeof TAG_MUTES)[number];
+/** The kind a category's mutes are carried under: the muted ones with a space between, or "none" over a pack's. */
+export const TAG_MUTE = "mute";
+export const mutesIn = (said: string | undefined): ReadonlySet<TagMute> => new Set(TAG_MUTES.filter((m) => said?.split(" ").includes(m)));
+/** What a tag keeps quiet on the map and on players' cards: its category's. */
+export const tagMutes = (r: TagsRead, tag: string): ReadonlySet<TagMute> => mutesIn(carried(r, tag, TAG_MUTE));
+/** Say all a category mutes; what is left out shows again. */
+export async function muteGroup(s: ViewSession, g: TagGroup, muted: ReadonlySet<TagMute>): Promise<string | null> {
+  const said = TAG_MUTES.filter((m) => muted.has(m)).join(" ");
+  // A pack's category may come with something muted, so nothing muted has to be said there.
+  const r = await s.editTagGroup({ id: g.id, carries: { [TAG_MUTE]: said || (g.pack === CAMPAIGN_TAGS ? "" : "none") } });
+  return r.ok ? null : r.message;
+}
 /** Every picture the tags of a read name that has to be fetched. */
 export const imageRefs = (r: Pick<TagsRead, "tags" | "groups">): string[] => [...new Set([...r.tags, ...r.groups].flatMap((x) => x.carries?.[TAG_IMAGE] ?? []).filter((x) => !x.startsWith("data:")))];
 
@@ -322,9 +337,11 @@ export interface LitMarks {
   key: { tag: string; label: string; colour: string; picture?: TagPicture; count: number }[];
   /** Colours by address, in the key's order. */
   marks: Map<string, string[]>;
-  /** Pictures by address, in the key's order, of those whose tag has one. */
-  flags: Map<string, TagPicture[]>;
+  /** What stands beside each mark, by address, in the key's order: a tag's picture, its name, or both. */
+  badges: Map<string, LitBadge[]>;
 }
+/** A tag beside a mark on the map, less what its category mutes. */
+export interface LitBadge { tag: string; picture?: TagPicture; name?: string }
 export const sameLit = (a: LitTags | null | undefined, b: LitTags | null | undefined): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /** Everything a lit tag or group marks, each in its tag's own colour. */
@@ -333,25 +350,29 @@ export function litMarks(r: TagsRead, lit: LitTags): LitMarks {
   const n = tagCounts(r);
   const key = [...n.keys()].filter(want).map((tag) => ({ tag, label: tagLabel(r, tag), colour: tagColour(r, tag), ...(tagImage(r, tag) ? { picture: tagImage(r, tag)! } : {}), count: n.get(tag)! })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
   const marks = new Map<string, string[]>();
-  const flags = new Map<string, TagPicture[]>();
+  const badges = new Map<string, LitBadge[]>();
+  const quiet = new Map(key.map((k) => [k.tag, tagMutes(r, k.tag)]));
   for (const [a, t] of Object.entries(r.things)) {
     const on = key.filter((k) => t.on.some((x) => x.tag === k.tag));
     // Two tags that wear their group's colour are one ring.
-    if (on.length) marks.set(a, [...new Set(on.map((k) => k.colour))]);
-    const p = on.flatMap((k) => k.picture ?? []);
-    if (p.length) flags.set(a, distinct(p));
+    const c = new Set(on.filter((k) => !quiet.get(k.tag)!.has("colours")).map((k) => k.colour));
+    if (c.size) marks.set(a, [...c]);
+    const b = distinct(on.map((k) => ({ tag: k.tag, ...(k.picture && !quiet.get(k.tag)!.has("images") ? { picture: k.picture } : {}), ...(quiet.get(k.tag)!.has("names") ? {} : { name: k.label }) })));
+    if (b.length) badges.set(a, b);
   }
-  return { title: "tag" in lit ? tagLabel(r, lit.tag) : (r.groups.find((g) => g.id === lit.group)?.label ?? lit.group), key, marks, flags };
+  return { title: "tag" in lit ? tagLabel(r, lit.tag) : (r.groups.find((g) => g.id === lit.group)?.label ?? lit.group), key, marks, badges };
 }
-const distinct = (p: readonly TagPicture[]): TagPicture[] => p.filter((x, i) => p.findIndex((y) => y.src === x.src) === i);
+/** Those that say something, each once: tags that share a picture and have their names muted are one picture. */
+const distinct = (l: readonly LitBadge[]): LitBadge[] => l.filter((x, i) => (x.picture || x.name) && l.findIndex((y) => y.name === x.name && y.picture?.src === x.picture?.src) === i);
 
-/** The same pictures a level up: each system wears those of everything in it, for the map of systems. */
-export function flagsOfSystems(m: LitMarks, systems: readonly string[]): Map<string, TagPicture[]> {
-  const out = new Map<string, TagPicture[]>();
-  const order = m.key.flatMap((k) => k.picture?.src ?? []);
+/** The same a level up: each system has beside it the tags of everything in it, for the map of systems. */
+export function badgesOfSystems(m: LitMarks, systems: readonly string[]): Map<string, LitBadge[]> {
+  const out = new Map<string, LitBadge[]>();
+  const order = m.key.map((k) => k.tag);
   for (const s of systems) {
-    const p = distinct([...m.flags].filter(([a]) => a === s || a.startsWith(`${s}/`)).flatMap(([, l]) => l));
-    if (p.length) out.set(s, p.sort((a, b) => order.indexOf(a.src) - order.indexOf(b.src)));
+    const all = [...m.badges].filter(([a]) => a === s || a.startsWith(`${s}/`)).flatMap(([, l]) => l);
+    const b = distinct(all.sort((x, y) => order.indexOf(x.tag) - order.indexOf(y.tag)));
+    if (b.length) out.set(s, b);
   }
   return out;
 }

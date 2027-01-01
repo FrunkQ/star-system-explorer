@@ -7,6 +7,7 @@
   import { untrack } from "svelte";
   import ConditionRows from "../../../views/flow-editor/src/ConditionRows.svelte";
   import TagLook from "../../../chart-grammar/src/TagLook.svelte";
+  import TagShow from "../../../chart-grammar/src/TagShow.svelte";
   import TagMark from "../../../chart-grammar/src/TagMark.svelte";
   import { offerBytes } from "../campaign-store.ts";
   import { CAMPAIGN_TAGS, deskTries, groupAsk, groupOf, keepRule, litChoices, newTagId, ownRules, packName, removeTag, ruleWords, sameLit, sameTag, tagColour, tagCounts, tagImage, tagLabel, tagsAsPack, type OwnRule, type SystemScene, type TagDecl, type TagGroup, type ViewContext } from "../../../ui-contract/src/index.ts";
@@ -128,10 +129,10 @@
 
     <h3>Put on by hand</h3>
     {#if mine.length}
-      <p class="quiet">A group's colour and image are what every tag in it wears, until you give a tag its own.</p>
+      <p class="quiet">A group's colour and image are what every tag in it wears, until you give a tag its own. Turn off its names, colours or images for a cleaner map and cleaner players' cards.</p>
       {#each byGroup as b (b.group?.id ?? "")}
         <section class="group" data-tag-group-block={b.group?.id ?? ""}>
-          {#if b.group}<div class="row head"><b>{b.group.label}</b><TagLook {read} of={{ group: b.group.id }} session={ctx.session} disabled={!edits} /></div>{:else if byGroup.length > 1}<div class="row head"><b>In no group</b></div>{/if}
+          {#if b.group}<div class="row head"><b>{b.group.label}</b><TagLook {read} of={{ group: b.group.id }} session={ctx.session} disabled={!edits} /><TagShow group={b.group} session={ctx.session} disabled={!edits} /></div>{:else if byGroup.length > 1}<div class="row head"><b>In no group</b></div>{/if}
           <ul class="mine" class:in={b.group}>
             {#each b.tags as t (t.id)}
               {@const n = counts.get(t.id) ?? 0}
@@ -182,7 +183,7 @@
     {#each packs as p (p.id)}
       <h3>From {p.name}</h3>
       {#if edits}
-        {#each read.groups.filter((g) => p.tags.some((t) => groupOf(read, t.id)?.id === g.id)) as g (g.id)}<div class="row"><span class="quiet">{g.label}</span><TagLook {read} of={{ group: g.id }} session={ctx.session} /></div>{/each}
+        {#each read.groups.filter((g) => p.tags.some((t) => groupOf(read, t.id)?.id === g.id)) as g (g.id)}<div class="row"><span class="quiet">{g.label}</span><TagLook {read} of={{ group: g.id }} session={ctx.session} /><TagShow group={g} session={ctx.session} /></div>{/each}
       {/if}
       <div class="row" data-pack-tags={p.id}>
         {#each p.tags as t (t.id)}<span class="chip" class:auto={t.source === "derived"} style:--c={tagColour(read, t.id)} title={t.about}><TagMark colour={tagColour(read, t.id)} picture={tagImage(read, t.id)} />{tagLabel(read, t.id)} <span class="n">{counts.get(t.id) ?? 0}</span></span>{/each}

@@ -139,6 +139,7 @@
   import { trying } from "./scenarios/trying.svelte.ts";
   import { draftsFrom, MakingDesk } from "../../ui-contract/src/index.ts";
   import { makeKinds } from "./making/kinds.ts";
+  import { deskTries } from "../../ui-contract/src/index.ts";
   import LitKey from "./tags/LitKey.svelte";
   import { TAG_SCREENS } from "./tags/your-tags.svelte.ts";
   import { followTags } from "./tags/feed.svelte.ts";
@@ -3955,7 +3956,7 @@
     <main class="problem" aria-busy="true"><p>Opening the chart…</p></main>
   {:else}
     <div class="middle">
-      {#if ws.tags && ws.litTags && ws.screen !== "tags"}<LitKey tags={ws.tags} lit={ws.litTags} systems={[base.system, ...adoptedSystems.map((a) => a.system)]} onoff={() => void drive("light_tags")} />{/if}
+      {#if ws.tags && ws.litTags && ws.screen !== "tags"}<LitKey tags={ws.tags} lit={ws.litTags} {session} edits={!deskTries(ws.desk)} systems={[base.system, ...adoptedSystems.map((a) => a.system)]} onoff={() => void drive("light_tags")} />{/if}
       <div class="between" bind:this={between} data-between-levels hidden></div>
       {#key ws.screen}
       <Stage

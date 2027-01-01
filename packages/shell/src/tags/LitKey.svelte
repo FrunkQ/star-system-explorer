@@ -5,13 +5,16 @@
   sent or kept, and players' screens never have it.
 -->
 <script lang="ts">
-  import { flagsOfSystems, litMarks, litSystems, type TagPicture, type LitTags, type TagsRead } from "../../../ui-contract/src/index.ts";
+  import { badgesOfSystems, groupOf, litMarks, litSystems, type LitBadge, type LitTags, type TagsRead, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   import TagMark from "../../../chart-grammar/src/TagMark.svelte";
+  import TagShow from "../../../chart-grammar/src/TagShow.svelte";
 
-  let { tags, lit, systems, onoff }: { tags: TagsRead; lit: LitTags; systems: readonly string[]; onoff: () => void } = $props();
+  let { tags, lit, session, edits, systems, onoff }: { tags: TagsRead; lit: LitTags; session: ViewSession; edits: boolean; systems: readonly string[]; onoff: () => void } = $props();
 
   const m = $derived(litMarks(tags, lit));
+  /** The category lit, or the one the lit tag is in: it says what shows. */
+  const group = $derived("group" in lit ? tags.groups.find((g) => g.id === lit.group) : groupOf(tags, lit.tag));
   const brightness = (hex: string) => {
     const [r, g, b] = [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
     return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
@@ -33,18 +36,18 @@
     for (const [s, c] of lits) out.push(`svg [data-system=${q(s)}] > :not(text, .stalk) { ${glow(c)} }`);
     return out.join("\n");
   });
-  // A flag beside each mark whose tag has a picture (TG16). The pictures sit over the map and follow the marks, because a
+  // Beside each mark, its tag's picture and name, less what the category mutes (TG16). They sit over the map and follow the marks, because a
   // mark is drawn by whichever view is in front: SVG on a chart, a pin over a 3D picture.
   const MOST = 200;
   /** A mark's box may be the wide circle that takes its press: a flag stands no further above its middle than this, in pixels. */
   const CLEAR = 12;
   const flags = $derived.by(() => {
-    const out: { key: string; where: string; pictures: TagPicture[] }[] = [];
-    for (const [a, p] of m.flags) {
+    const out: { key: string; where: string; badges: LitBadge[] }[] = [];
+    for (const [a, b] of m.badges) {
       const k = `"${CSS.escape(a)}"`;
-      out.push({ key: a, where: `svg [data-address=${k}], svg [data-ship=${k}], .pin[data-address=${k}] .dot, .ship-pin[data-ship=${k}]`, pictures: p.slice(0, 2) });
+      out.push({ key: a, where: `svg [data-address=${k}], svg [data-ship=${k}], .pin[data-address=${k}] .dot, .ship-pin[data-ship=${k}]`, badges: b.slice(0, 2) });
     }
-    for (const [s, p] of flagsOfSystems(m, systems)) out.push({ key: `in:${s}`, where: `svg [data-system="${CSS.escape(s)}"] > :not(text, .stalk)`, pictures: p.slice(0, 3) });
+    for (const [s, b] of badgesOfSystems(m, systems)) out.push({ key: `in:${s}`, where: `svg [data-system="${CSS.escape(s)}"] > :not(text, .stalk)`, badges: b.slice(0, 3) });
     return out.slice(0, MOST);
   });
   let layer = $state<HTMLElement | undefined>();
@@ -71,7 +74,7 @@
       [...over.children].forEach((el, i) => {
         const r = boxes[i];
         (el as HTMLElement).style.display = r ? "" : "none";
-        if (r) (el as HTMLElement).style.transform = `translate(${(r.left + r.width / 2 - at.left).toFixed(1)}px, ${(r.top + r.height / 2 - Math.min(r.height / 2, CLEAR) - 3 - at.top).toFixed(1)}px) translate(-50%, -100%)`;
+        if (r) (el as HTMLElement).style.transform = `translate(${(r.left + r.width / 2 - at.left)}px, ${(r.top + r.height / 2 - Math.min(r.height / 2, CLEAR) - 3 - at.top)}px) translate(-50%, -100%)`;
       });
     };
     frame = requestAnimationFrame(place);
@@ -89,7 +92,7 @@
 
 {#if flags.length}
   <div class="flags" bind:this={layer} aria-hidden="true" data-lit-flags>
-    {#each flags as f (f.key)}<span style:display="none" data-lit-flag={f.key}>{#each f.pictures as p (p.src)}<TagMark colour="" picture={p} size={14} />{/each}</span>{/each}
+    {#each flags as f (f.key)}<span style:display="none" data-lit-flag={f.key}>{#each f.badges as b (b.tag)}<b class:named={b.name}>{b.name ?? ""}{#if b.picture}<TagMark colour="" picture={b.picture} size={14} />{/if}</b>{/each}</span>{/each}
   </div>
 {/if}
 <aside class="key" aria-label="Tags lit on the map" data-lit-key>
@@ -98,6 +101,7 @@
     {#each m.key as k (k.tag)}<li data-lit-tag-key={k.tag}>{#if k.picture}<i style:background={k.colour} aria-hidden="true"></i>{/if}<TagMark colour={k.colour} picture={k.picture} />{k.label}<span class="n">{k.count}</span></li>
     {:else}<li>Nothing carries it now.</li>{/each}
   </ul>
+  {#if group}<TagShow {group} {session} disabled={!edits} />{/if}
 </aside>
 
 <style>
@@ -175,8 +179,26 @@
     left: 0;
     top: 0;
     display: flex;
-    gap: 2px;
+    gap: 2px 6px;
     color: var(--sse-ink);
+  }
+  .flags b {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 2px;
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 14px;
+    white-space: nowrap;
+    /* Readable over rings and pictures. */
+    text-shadow: 0 0 2px var(--sse-ground), 0 0 3px var(--sse-ground), 0 0 4px var(--sse-ground);
+  }
+  /* A name stands where it would over a flag, flag or none: clear of the world's own name, which is beside its mark. */
+  .flags .named {
+    justify-content: flex-start;
+    min-height: 32px;
   }
   .n {
     margin-left: auto;

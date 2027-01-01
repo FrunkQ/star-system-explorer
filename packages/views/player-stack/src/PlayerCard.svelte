@@ -4,7 +4,7 @@
   add. Fields listed in `fields` come first, in that order.
 -->
 <script lang="ts">
-  import { controlOn, describeFact, isName, plainTag, subjectName, type PlayerContext, type PlayerScene } from "../../../ui-contract/src/index.ts";
+  import { controlOn, describeFact, isName, mutesIn, plainTag, subjectName, type PlayerContext, type PlayerScene } from "../../../ui-contract/src/index.ts";
   import TagMark from "../../../chart-grammar/src/TagMark.svelte";
   import { childrenOf, focusOf } from "./pick.ts";
 
@@ -33,7 +33,7 @@
       {#if ctx.params.show_view !== false}<span class="view">{subject.view.replace(/-/g, " ")}</span>{/if}
     </header>
     {#if subject.tags.length && ctx.params.show_tags !== false}
-      <ul class="tags" aria-label="Tags">{#each subject.tags as t}{@const look = ctx.vocab.tag_looks?.[t]}<li>{#if look?.colour || look?.picture}<TagMark colour={look.colour ?? "currentColor"} picture={look.picture} />{/if}{ctx.vocab.tags?.[t] ?? plainTag(t)}</li>{/each}</ul>
+      <ul class="tags" aria-label="Tags">{#each subject.tags as t}{@const look = ctx.vocab.tag_looks?.[t]}{@const quiet = mutesIn(look?.mute)}{@const picture = quiet.has("images") ? undefined : look?.picture}{@const colour = quiet.has("colours") ? undefined : look?.colour}{#if picture || colour || !quiet.has("names")}<li>{#if picture || colour}<TagMark colour={colour ?? "currentColor"} {picture} />{/if}{quiet.has("names") ? "" : (ctx.vocab.tags?.[t] ?? plainTag(t))}</li>{/if}{/each}</ul>
     {/if}
     <dl>
       {#each shown as { f, d } (f.field)}

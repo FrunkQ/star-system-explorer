@@ -1,7 +1,7 @@
 // TG10: what the screens make of the kernel's one read of the tags.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tagRoles, tellRole, setTagKnown, findWords, groupAsk, knownWords, litChoices, litMarks, litSystems, matchesQuery, newTagId, offers, saidOf, sameTag, tagColour, tagCounts, tagLabel, tagsAsPack, tagsWithin, typeTag, removeTag, ruleWords, tagWhyWords, carried, dressTag, flagsOfSystems, imageRefs, packLook, tagImage, type TagsRead } from "../src/index.ts";
+import { tagRoles, tellRole, setTagKnown, findWords, groupAsk, knownWords, litChoices, litMarks, litSystems, matchesQuery, newTagId, offers, saidOf, sameTag, tagColour, tagCounts, tagLabel, tagsAsPack, tagsWithin, typeTag, removeTag, ruleWords, tagWhyWords, carried, dressTag, badgesOfSystems, muteGroup, tagMutes, imageRefs, packLook, tagImage, type TagsRead } from "../src/index.ts";
 import { withYours } from "../src/making.ts";
 import type { OwnRule } from "../src/own-tag-rules.ts";
 import type { PackDoc } from "../src/physics.ts";
@@ -168,9 +168,28 @@ test("a group's colour and picture are its tags' until one has its own, and any 
   const svg = "data:image/svg+xml;base64,PHN2Zz4=";
   for (const image of ["asset:gone", svg, "https://example.com/x.png"]) assert.equal(tagImage({ ...dressed, groups: [], tags: [{ id: "x", label: "X", carries: { image }, pack: "p" }] }, "x"), undefined, image);
   const m = litMarks(dressed, { group: "owner" });
-  assert.equal(m.flags.get(`${S}/body:a`)?.[0]?.src, PNG);
-  assert.equal(flagsOfSystems(m, [S, "u:t/sys:9"]).get(S)?.length, 2);
-  assert.equal(flagsOfSystems(m, [S, "u:t/sys:9"]).size, 1);
+  assert.equal(m.badges.get(`${S}/body:a`)?.[0]?.picture?.src, PNG);
+  assert.equal(badgesOfSystems(m, [S, "u:t/sys:9"]).get(S)?.length, 2);
+  assert.equal(badgesOfSystems(m, [S, "u:t/sys:9"]).size, 1);
+});
+
+test("a category mutes its names, colours and images on the map, one by one", async () => {
+  const muted = (mute: string): TagsRead => ({ ...dressed, groups: dressed.groups.map((g) => (g.id === "owner" ? { ...g, carries: { ...g.carries, mute } } : g)) });
+  const at = (r: TagsRead) => { const m = litMarks(r, { group: "owner" }); return [m.marks.get(`${S}/body:a`)?.length ?? 0, m.badges.get(`${S}/body:a`)?.[0]]; };
+  const picture = { src: PNG };
+  assert.deepEqual(at(dressed), [1, { tag: "owner.Earth", picture, name: "Earth" }]);
+  assert.deepEqual(at(muted("names")), [1, { tag: "owner.Earth", picture }]);
+  assert.deepEqual(at(muted("colours images")), [0, { tag: "owner.Earth", name: "Earth" }]);
+  assert.deepEqual(at(muted("names colours images")), [0, undefined]);
+  assert.equal(litMarks(muted("names colours images"), { group: "owner" }).key.length, 2, "the key still says what is lit");
+  assert.equal(tagMutes(muted("none"), "owner.Earth").size, 0);
+  const sent: unknown[] = [];
+  const s = { editTagGroup: async (t: unknown) => (sent.push(t), { ok: true }) } as never;
+  const own = (pack: string) => ({ id: "g", label: "G", pack });
+  await muteGroup(s, own("campaign"), new Set(["images", "names"]));
+  await muteGroup(s, own("campaign"), new Set());
+  await muteGroup(s, own("some.pack"), new Set());
+  assert.deepEqual(sent, ["names images", "", "none"].map((mute) => ({ id: "g", carries: { mute } })));
 });
 
 test("a tag typed into a group with a colour takes none of its own; dressing asks for what changed only", async () => {

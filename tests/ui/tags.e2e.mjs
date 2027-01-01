@@ -145,8 +145,22 @@ try {
   // Its flag is in the key and beside both things that carry it; the other owner has a dot.
   assert.equal(await key.locator("[data-tag-picture]").count(), 1);
   await page.waitForFunction(([a, b]) => [a, b].every((x) => document.querySelector(`[data-lit-flag="${x}"]`)?.style.display === ""), [w2, ship], { timeout: 30000 });
-  assert.equal(await page.locator('[data-lit-flag]:not([data-lit-flag^="in:"])').count(), 2);
+  assert.equal(await page.locator('[data-lit-flag]:not([data-lit-flag^="in:"]) [data-tag-picture]').count(), 2);
   await shot(page, "5-owners-lit");
+  // The category keeps its names, then its colours, off the map, from the key; the flag stays.
+  const beside = (a) => page.locator(`[data-lit-flag="${a}"]`);
+  assert.match(await beside(w2).innerText(), /Blue Fleet/);
+  await key.locator('[data-tag-mute="names"]').click();
+  await page.waitForFunction((a) => document.querySelector(`[data-lit-flag="${a}"]`)?.textContent.trim() === "", w2, { timeout: 30000 });
+  await key.locator('[data-tag-mute="colours"]').click();
+  await page.waitForFunction((a) => getComputedStyle(document.querySelector(`svg .body[data-address="${a}"]`)).filter === "none", w2, { timeout: 30000 });
+  assert.equal(await beside(w2).locator("[data-tag-picture]").count(), 1);
+  assert.equal(await beside(w1).count(), 0, "a tag with no flag and no name says nothing");
+  await shot(page, "5c-names-and-colours-muted");
+  await key.locator('[data-tag-mute="colours"]').click();
+  await key.locator('[data-tag-mute="names"]').click(); // at once: neither press is lost
+  await page.waitForFunction((a) => getComputedStyle(document.querySelector(`svg .body[data-address="${a}"]`)).filter !== "none", w2, { timeout: 30000 });
+  await page.waitForFunction((a) => /Crimson|Red/.test(document.querySelector(`[data-lit-flag="${a}"]`)?.textContent ?? ""), w1, { timeout: 30000 });
   // In 3D, on the same worlds' pins.
   await view(page, "View style", "3D");
   const pin = (a) => page.evaluate((x) => { const d = document.querySelector(`.pin[data-address="${x}"] .dot`); return d && getComputedStyle(d).boxShadow; }, a);
@@ -280,6 +294,11 @@ try {
   await player.getByRole("button", { name: /Tarn/ }).first().click().catch(() => {});
   await shot(player, "10-a-player");
   await player.locator('ul.tags li', { hasText: "Blue Fleet" }).locator("[data-tag-picture]").waitFor({ timeout: 30000 });
+  // Muted names: the flag alone, there too.
+  await drive(page, "light_tags", { group: "owner" });
+  await page.locator('[data-lit-key] [data-tag-mute="names"]').click();
+  await player.waitForFunction(() => [...document.querySelectorAll("ul.tags li")].some((l) => l.querySelector("[data-tag-picture]") && !l.textContent.trim()), null, { timeout: 30000 });
+  await shot(player, "11-a-player-names-muted");
   await player.close();
   assert.deepEqual(errors, []);
   console.log("tags e2e: a tag typed, told to everyone or to one role, and taken off; a pack's label with why, held off and put back; found by #; a group lit in each tag's colour; renamed, coloured and removed in Your tags; an automatic tag made and undone; saved as a pack");
