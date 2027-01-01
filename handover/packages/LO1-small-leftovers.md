@@ -10,3 +10,5 @@ Finished work that had never reached main, found by comparing every branch with 
   (Voyager by hand) was done again since by HC10.
 - True's ground shaders are prepared in time where the views draw in WebGL2 (P3D1 log): `packages/renderer/src/device.ts`.
   A run on the PC that shows it is owed.
+- The flight display drew lines with no numbers in them as a second landing began, while the picture still had no size
+  (`Surface.svelte`). `surface.e2e.mjs` now fails on it.
