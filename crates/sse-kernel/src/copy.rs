@@ -404,10 +404,12 @@ fn rewritten<D: Clone>(forms: Vec<Form<D>>, ended: impl Fn(&mut D)) -> Vec<(i64,
 type Line<'a> = Vec<(UniverseTime, usize, Option<&'a Value>)>;
 
 impl Kernel {
-    /// The parts of the copy `whose` may hold.
-    fn copy_parts(&mut self, whose: &Whose) -> Result<Parts, Response> {
+    /// The parts of the copy `whose` may hold, and the campaign's own
+    /// pictures its tags carry.
+    fn copy_parts(&mut self, whose: &Whose) -> Result<(Parts, Vec<String>), Response> {
         let (told, sets) = self.told_all(whose)?;
         let names = self.facts();
+        let stack_tags = self.observe.tags.clone();
         let u = self.universe()?;
         let root = u.root.clone();
         let ever = UniverseTime::seconds(i64::MAX);
@@ -616,6 +618,60 @@ impl Kernel {
             .values()
             .flat_map(|s| s.tags.iter().map(String::as_str))
             .collect();
+        // TG16: each tag they know goes wearing what it carries, its group's
+        // where it has none of its own, and with no word of the group: who
+        // else is in it, or that there is one, is the GM's.
+        let all_tags = crate::campaign_tags(u, &stack_tags)?;
+        let mut worn: BTreeMap<String, Value> = BTreeMap::new();
+        let mut pack_looks: BTreeMap<String, Value> = BTreeMap::new();
+        let mut images: BTreeSet<String> = BTreeSet::new();
+        for tag in &their_tags {
+            let Some((pack, d)) = all_tags.tags.get(*tag) else {
+                continue;
+            };
+            let look = all_tags.look_of(tag);
+            images.extend(
+                look.carries
+                    .get(tags::IMAGE)
+                    .filter(|i| i.starts_with("asset:"))
+                    .cloned(),
+            );
+            let text = |s: Result<String, _>| Value::Text(s.expect("plain data"));
+            if pack == "campaign" {
+                let mut out = d.clone();
+                out.group = None;
+                out.wear(look);
+                if out != *d {
+                    worn.insert(
+                        format!("{}{tag}", tags::CAMPAIGN_FIELD),
+                        text(serde_json::to_string(&out)),
+                    );
+                }
+            } else if look != stack_tags.look_of(tag) {
+                pack_looks.insert(
+                    format!("{}{tag}", tags::LOOK_TAG),
+                    text(serde_json::to_string(&look)),
+                );
+            }
+        }
+        if !pack_looks.is_empty() {
+            let mut payload = Payload::default();
+            payload.set.insert(root.clone(), pack_looks);
+            records.put(
+                0,
+                EventBody {
+                    kind: tags::CAMPAIGN_KIND.into(),
+                    subject: vec![root.clone()],
+                    occurred_at: UniverseTime::seconds(0),
+                    activated_at: UniverseTime::seconds(0),
+                    recognised_at: SessionStamp(0),
+                    causes: vec![],
+                    payload,
+                    evidence: Evidence::Authored,
+                    publisher: plain("sse.kernel"),
+                },
+            );
+        }
         for (ch, state, out, of_record) in [
             (&u.chronicle, &main, &mut mains, false),
             (&u.record, &record, &mut records, true),
@@ -670,7 +726,8 @@ impl Kernel {
                 let shown = told
                     .get(a)
                     .and_then(|s| s.facts.iter().find(|x| x.field == f))
-                    .and_then(|x| x.value.as_ref());
+                    .and_then(|x| x.value.as_ref())
+                    .or_else(|| (of_record && *a == root).then(|| worn.get(f)).flatten());
                 let campaign = *a == root
                     && match f.strip_prefix(tags::CAMPAIGN_FIELD) {
                         Some(tag) => of_record && their_tags.contains(tag),
@@ -1156,13 +1213,14 @@ impl Kernel {
             record: Some(b),
             ..Default::default()
         }));
-        Ok(parts
+        let parts = parts
             .iter()
             .map(|p| {
                 let bytes = sse_core::cbor::to_canonical(p).expect("parts are plain data");
                 (key_of(&bytes), bytes)
             })
-            .collect())
+            .collect();
+        Ok((parts, images.into_iter().collect()))
     }
 
     /// Every thing the audience is shown anywhere, as their scenes show it:
@@ -1300,7 +1358,7 @@ impl Kernel {
         for g in grounds.unwrap_or_default() {
             whose.grounds.insert(crate::in_universe(&root, &g)?);
         }
-        let parts = self.copy_parts(&whose)?;
+        let (parts, images) = self.copy_parts(&whose)?;
         let u = self.universe()?;
         let header = Header {
             format: COPY_FORMAT.into(),
@@ -1347,6 +1405,7 @@ impl Kernel {
             head: head.hex(),
             parts: parts.len() as u32,
             copy,
+            images,
         })
     }
 

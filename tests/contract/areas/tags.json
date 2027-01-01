@@ -134,5 +134,53 @@
   "op": "edit_tag",
   "id": "owner.red",
   "gone": true
+ },
+ {
+  "op": "edit_tag_group",
+  "id": "owner",
+  "colour": "#FFFFFF",
+  "carries": {
+   "image": "asset:seal",
+   "style": "glass towers"
+  }
+ },
+ {
+  "op": "edit_tag_group",
+  "id": "hook",
+  "colour": "#8a6fc0"
+ },
+ {
+  "op": "edit_tag_group",
+  "id": "nowhere",
+  "colour": "#ffffff"
+ },
+ {
+  "op": "edit_tag_group",
+  "id": "owner",
+  "carries": {
+   "image": "https://example.com/x.png"
+  }
+ },
+ {
+  "op": "edit_tag",
+  "id": "owner.red",
+  "colour": "",
+  "carries": {
+   "image": "builtin:star"
+  }
+ },
+ {
+  "op": "edit_tag",
+  "id": "hook.heavy",
+  "carries": {
+   "image": "asset:anvil"
+  }
+ },
+ {
+  "op": "tags_in",
+  "scope": "u:tg/sys:1"
+ },
+ {
+  "op": "campaign_tags"
  }
 ]

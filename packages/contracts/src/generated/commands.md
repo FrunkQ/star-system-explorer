@@ -3600,7 +3600,7 @@ TG10: every tag on every thing at or under `scope` (all of the universe without 
 
 ## `edit_tag`
 
-TG10: name, describe, colour or group one of the campaign's own tags; what is left out stays as it is. `group` is a group's id, and with `group_label` a new one is made (an empty id takes the tag out of its group). `gone` takes the tag off the list of tags on offer: a thing still carrying it keeps it. A pack's own tag is the pack's to change.
+TG10: name, describe, colour or group one of the campaign's own tags; what is left out stays as it is. `group` is a group's id, and with `group_label` a new one is made (an empty id takes the tag out of its group). `gone` takes the tag off the list of tags on offer: a thing still carrying it keeps it. `carries` is what it carries besides a colour (`image`); an empty text, or colour, goes back to its group's. A pack's own tag is the pack's to change, all but what it wears.
 
 - trivial, writes (shared); touches record; needs gm; settling
 - Answers: `tag_edited`
@@ -3612,9 +3612,24 @@ TG10: name, describe, colour or group one of the campaign's own tags; what is le
 | `label` | text | optional |  |
 | `about` | text | optional |  |
 | `colour` | text | optional |  |
+| `carries` | map | optional |  |
 | `group` | text | optional |  |
 | `group_label` | text | optional |  |
 | `gone` | true or false | optional |  |
+
+## `edit_tag_group`
+
+TG16: the colour a tag group gives its tags, and whatever else it gives them to carry (`image`: `asset:<id>` or `builtin:<id>`), where a tag has none of its own. Any group, a pack's too; what is left out stays, and an empty text takes one away.
+
+- trivial, writes (shared); touches record; needs gm; settling
+- Answers: `tag_group_edited`
+- Edge: one record event
+
+| argument | type | | what |
+|---|---|---|---|
+| `id` | text | required |  |
+| `colour` | text | optional |  |
+| `carries` | map | optional |  |
 
 ## `read_matter`
 

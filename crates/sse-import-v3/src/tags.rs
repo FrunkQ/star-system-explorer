@@ -18,6 +18,12 @@ struct Table {
     runtime_keys: Vec<String>,
     world_resource_namespace: String,
     note_keys: Vec<String>,
+    shipped_categories: BTreeMap<String, crate::TagGroup>,
+}
+
+/// The tag categories V3 ships, by id: what one is called and its colour.
+pub fn shipped_categories() -> BTreeMap<String, crate::TagGroup> {
+    table().shipped_categories.clone()
 }
 
 fn table() -> &'static Table {
