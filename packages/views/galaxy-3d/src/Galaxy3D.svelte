@@ -722,7 +722,7 @@
     const beyond = Math.hypot(...from) > Math.hypot(...eye);
     return [...(composed && hidden.includes(SUBJECT) ? [] : [...(beyond ? pulled : []), ...drawn.flatMap(({ of: x, share }) => {
       const close = x === c ? near : nearOf(x);
-      return [{ ...itsOf(x), gives: x.gives, dust: x.dust, order: dustOrder(its.eye, its.fw, chart.disc_kpc), origin: its.eye, turn, scale: smooth * (played ? moving!.of.host : 1), pixel_sr, alpha: share, most } as LightCloud, ...(close ? [{ ...close, turn, scale: smooth, pixel_sr, alpha: share, most }] : [])];
+      return [{ ...itsOf(x), disc: chart.disc_kpc, gives: x.gives, dust: x.dust, order: dustOrder(its.eye, its.fw, chart.disc_kpc), origin: its.eye, turn, scale: smooth * (played ? moving!.of.host : 1), pixel_sr, alpha: share, most } as LightCloud, ...(close ? [{ ...close, turn, scale: smooth, pixel_sr, alpha: share, most }] : [])];
     }), ...(beyond ? [] : pulled)]), ...(played && !composed ? played.map((g) => ({ ...g, times: 1 })) : lifted.filter((g) => !hidden.includes(g.kind))).map((g) => ({
       key: g.key, at: g.at, sigma: g.sigma, rgb: g.rgb, origin: [eye[0], eye[1], eye[2]] as Vec3, scale: scale * g.times, pixel_sr,
       shape: g.shape, ...("live" in g ? { live: g.live } : {}),

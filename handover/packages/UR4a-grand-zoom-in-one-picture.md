@@ -57,3 +57,9 @@ is now drawn first (`LightCloud.behind`, `stage/shared.ts`), so the disc's dust 
 no long exposure's print; the galaxies nearby are. The print's harder contrast came in whole with their first trace of light. The print
 now comes in as far as the levels printed so are up (`FinishFrame.print`, `sharedFinish`); once one is all there nothing has changed.
 Measured with `out-and-in.mjs` at 480 by 270 in software: 24.3 to 12.0 before; after, no step over 0.2 from 1.6 to 1.9 s. Unit tested.
+
+**Mended 1 Jan 2027, the web's galaxies as dots over our disc** (9 to 11 s of the film, measured on the PC at 4K). Each was drawn at the
+web's own exposure, set for its faint glow, about three times brighter than the disc it shone through. Over the disc they are now at the
+disc's exposure, as in a composite photograph (`LightCloud.veil`, fudge UR6-sky-over-a-disc). Tried first and dropped: all of them at the
+disc's exposure, which emptied the sky in 0.3 s. At full quality, in software, the sky round the disc is the same to one part in 255.
+Compare two builds with `out-and-in.mjs --quality full`: left to itself the quality setting drew one at a lower size, with larger dots.

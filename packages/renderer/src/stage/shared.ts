@@ -9,7 +9,9 @@
 // the same lens: whoever carries the camera sees to that. Their light is added before the finish, so a level coming up
 // over another is a sum of light and nothing hides anything.
 import { AIMED, refused, type AimResult, type Pose, type SettleLevel, type Vec3, type ViewPort } from "../../../ui-contract/src/index.ts";
+import type { LightCloud } from "../gpu-light-cloud.ts";
 import type { RecipeDoc } from "../recipe.ts";
+import { turnedBy } from "../turned.ts";
 import { createStage, type Stage, type StageCameraSpec, type StageFrame, type StageOptions, type StageScene, type StageStatus } from "./stage.ts";
 import { pickItem, projectPoint, type StageCamera } from "./project.ts";
 
@@ -84,13 +86,23 @@ export function togetherAs(parts: readonly Drawn[]): { scene: StageScene; camera
   const finish = sharedFinish(parts.map((p) => ({ light: p.light, ...(p.scene.finish ? { finish: p.scene.finish } : {}) })));
   // The front one's clouds first: those with dust among them are put in order by their place in the list.
   // A wider level's, with no dust of its own, is all behind the front one's: its dust dims them.
+  // Its galaxies, points at the exposure of its own faint glow, outshone the disc they lay behind: over the disc they are
+  // seen at the disc's.
+  const disc = front.scene.lightClouds?.find((c) => c.disc);
+  const veilOf = (own: number, lies: readonly (readonly number[])[] | null): LightCloud["veil"] => {
+    const taken = disc ? (disc.scale * (front.scene.finish?.exposure ?? 1)) / own : 1;
+    if (!disc || !(taken < 1)) return null;
+    // The disc stands still and is turned under the eye; the eye from its middle, in the front one's axes and then this one's.
+    const inIts = (v: Vec3): Vec3 => (lies ? ([0, 1, 2].map((i) => lies[0]![i]! * v[0] + lies[1]![i]! * v[1] + lies[2]![i]! * v[2]) as Vec3) : v);
+    return { eye: inIts(turnedBy(disc.origin, disc.turn ?? 0)), normal: inIts([0, 0, 1]), radius: disc.disc!, to: taken ** front.light };
+  };
   const lightClouds = [...parts].reverse().flatMap((part) => {
     const { scene, light, camera } = part;
     const behind = part !== front && !scene.lightClouds?.some((c) => c.dust);
     const lies = turnBetween(camera.axes, front.camera.axes);
     // The camera's compensation is each level's own until they share one lens bar: in the light, as the finish has one.
     const ev = scene.finish?.exposure ?? 1;
-    return (scene.lightClouds ?? []).map((c) => ({ ...c, scale: c.scale * ev, alpha: (c.alpha ?? 1) * light, ...(lies ? { lies } : {}), ...(behind ? { behind } : {}) }));
+    return (scene.lightClouds ?? []).map((c) => ({ ...c, scale: c.scale * ev, ...(behind && c.points ? { veil: veilOf(c.scale * ev, lies) } : {}), alpha: (c.alpha ?? 1) * light, ...(lies ? { lies } : {}), ...(behind ? { behind } : {}) }));
   });
   const shown = parts.filter((p) => p.light > 0);
   const { finish: _own, lightClouds: _its, stars: _sky, ...base } = front.scene;
