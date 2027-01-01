@@ -5,11 +5,12 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { knownAt, stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, DEFAULT_VIEW, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, levelOfPlace, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingMoved, landingTitle, orbitTitle, ORBIT_SCREEN, safeHref, besideable } from "../../ui-contract/src/index.ts";
+  import { setPictureBudget, pictureBudgetFor, knownAt, stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, DEFAULT_VIEW, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, levelOfPlace, type Level, LEVEL_SCALE, WHOLE_WEB_ID, FILAMENT_WEB_ID, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingMoved, landingTitle, orbitTitle, ORBIT_SCREEN, safeHref, besideable } from "../../ui-contract/src/index.ts";
   import { PLACE_SCREENS } from "./documents/scales.ts";
   import FlightFollower from "./run/FlightFollower.svelte";
   import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewContext, type ViewSession } from "../../ui-contract/src/index.ts";
-  import { airFactsOf, airFromOptics, airRequest, isPhone } from "../../renderer/src/index.ts";
+  import { airFactsOf, airFromOptics, airRequest, createLevelPicture, isPhone, type LevelPicture } from "../../renderer/src/index.ts";
+  import { GALAXY_TRUE } from "../../renderer/src/recipes.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { APP_VERSION, createShare, type Share } from "./share.svelte.ts";
   import SiteUpdate from "./SiteUpdate.svelte";
@@ -46,7 +47,7 @@
   import LookAhead from "./LookAhead.svelte";
   import Journey from "./journey/Journey.svelte";
   import Ride from "./journey/Ride.svelte";
-  import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, overToWorld, journeyPose, endingOn, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
+  import { canLand, fliesLanding, travelFor, galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, overToWorld, journeyPose, endingOn, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
   import { enterSol, packSystemAddress, packSystems, packSystemsOffered, readSol, unverifiedRows, SOL_TITLE, type SheetEntered, type SolSheet } from "../../ui-contract/src/index.ts";
   import { aboutOf, findIndex, groundPlace, packWorlds, rootOf, standBeside, type FoundSystem, type ShipsAt } from "../../ui-contract/src/index.ts";
   import { fmtAge, formerNames, heldName, isCampaignSystem, listedTitle, typedName, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, reachStart, thingsOf, draftChain, draftStarts, PAGE_BUILT, WORLD_RESOLVED, SYSTEM_FORMED, type LookedAhead, type OwnFrom, type SystemSpec } from "../../ui-contract/src/index.ts";
@@ -496,6 +497,8 @@
   /** This view as a postcard: its date fixed, and the weather drawn on it now (never one left on the view by a card opened before). */
   function postcardHere(): Card & { at_yr: number } {
     const b = fixDate(markHere(), ageYears(seenSecond(ws), ws.birth_s ?? PRESENT_S));
+    // Taken on the way down (TL8), it comes back by that landing: the moment itself is nowhere else to be found.
+    if (canLand(b) && (lastLanding as { phase?: string } | null)?.phase === "flying") b.travel = travelFor({ by: "landing" }, undefined)!;
     const { weather: _was, ...look } = b.view ?? DEFAULT_VIEW;
     const view = ws.weatherOn ? { ...look, weather: ws.weatherOn } : look;
     return b.view || ws.weatherOn ? { ...b, view } : b;
@@ -507,7 +510,7 @@
    * instrument, the landing site, the date, the view style and the camera. Refused in words, before anything moves, when it
    * cannot be reached from here.
    */
-  function go(to: ViewRecord): string | void {
+  function go(to: ViewRecord, fly = false): string | void {
     // The system as the place line names it: "" is the campaign's own first system.
     const sys = to.scope === base.system ? "" : to.scope;
     if (!cardReachable(to, scene.system)) return "That place is in another universe, not this campaign's";
@@ -543,7 +546,7 @@
       if (railScale === "world" && key === "system" && !(exact && to.pose)) void inSpace();
     }
     // A landing site (Voyages' "Land here"): the Land screen picks it up once it has read the world.
-    if (to.site && world) ((ws.landing_site = { body: world, ...to.site }), (lastLanding = toldLanding = null));
+    if (to.site && world) ((ws.landing_site = { body: world, ...to.site, ...(fly ? { fly: true as const } : {}) }), (lastLanding = toldLanding = null));
     // Watched from inside a world's air (HL1): the ground view goes down to the craft the camera is about.
     if (to.aloft && to.pose && world) ws.airAsk = { id: to.pose.about, body: world, from: { seat: to.aloft, pose: to.pose } };
     if (typeof to.at_s === "number" && ws.time) ws.setClock!(lookAt(ws.time, fromPresent(to.at_s)));
@@ -612,7 +615,7 @@
       if (!o) return void (clipNote = `“${card.name}” is of a system that is not in this campaign. ${card.world.how === "clip" ? "Open the card and press Keep this system to put it in." : ""}`);
       await drive(o.command, "id" in o ? { id: o.id } : {});
     }
-    const a = await arrival(s, card, to, pack, dateOfCard(to));
+    const a = await arrival(s, card, to, pack, dateOfCard(to), ws.birth_s ?? PRESENT_S);
     if (turn !== going) return;
     if (!a.lacks) return void setOff(a.to);
     lackWhy = null;
@@ -647,7 +650,7 @@
     if (put) {
       putting = true;
       lackWhy = null;
-      const r = await putThere(session, ws, l.card, l.from, l.lacks, dateOfCard(to), l.pack);
+      const r = await putThere(session, ws, l.card, l.from, l.lacks, dateOfCard(l.from), l.pack, ws.birth_s ?? PRESENT_S);
       putting = false;
       if (!r.ok) return void (lackWhy = `It could not be put there: ${r.message}.`);
       if (r.note) clipNote = r.note;
@@ -827,8 +830,10 @@
     const t = travelFrom(card.travel);
     // A card that rides its route (TL3) opens as kept, then rides; after a zoom, the ride follows the zoom's end.
     const rides = ridesRoute({ travel: t ?? undefined, ...(card.route ? { route: card.route } : {}) });
+    // One of a landing (TL8) flies it: at once, or when the zoom to its site has ended.
+    const flies = fliesLanding(card);
     const cut = () => {
-      const why = go(to);
+      const why = go(to, flies);
       if (!why && rides) openRide(card, false);
       return why;
     };
@@ -849,6 +854,7 @@
     if (rungRank(from) >= rungRank(end)) return cut();
     journeyGoes = { to: end, system: card.scope, world: rungRank(end) >= rungRank("world") ? (card.world ?? card.pose?.about ?? card.selected ?? null) : null, handover: false, card, approach: { ...t, from }, room: cardRoom(card), ...(framesItself(card) ? { end: framesItself(card)! } : {}) };
     rideAfter = rides ? card : null;
+    flyAfter = flies ? card : null;
     journeyOpen = true;
   }
 
@@ -856,6 +862,7 @@
   // or when its zoom has ended; the zoom's last Go on starts it.
   let riding = $state.raw<{ card: Card; start: boolean; from_s: number } | null>(null);
   let rideAfter: Card | null = null;
+  let flyAfter: Card | null = null;
   // Any picture along the ride may be the card's (Alex 31 Dec 2026): the view in front becomes its front and where a
   // press on it opens. A pack's own card is left alone, and the campaign keeps one of its own.
   let rideSays = "";
@@ -884,8 +891,10 @@
     journeyOpen = false;
     journeyGoes = null;
     const then = rideAfter;
-    rideAfter = null;
+    const down = flyAfter;
+    rideAfter = flyAfter = null;
     if (finished && then) openRide(then, true);
+    if (finished && down) go(down, true);
   }
 
   /** The port of the view in front now: the last mounted view with a camera. */
@@ -1896,6 +1905,7 @@
   // (views/body warm-worlds.ts). How many, and how many are kept, follow the device's memory.
   const warmN = warmCount((typeof navigator !== "undefined" ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory : undefined));
   keepSurfaces(warmN + 6);
+  setPictureBudget(pictureBudgetFor((navigator as Navigator & { deviceMemory?: number }).deviceMemory));
   // Only a new system (or seat, or the stage held) restarts it: the scene object itself is replaced as bodies move.
   const warmSystem = $derived(scene.fixture ? null : scene.system);
   $effect(() => {
@@ -2278,7 +2288,7 @@
     // then hashchange, and the address bar written between them from the last landing sent Land back to it.
     const asked = ws.landing_site;
     if (asked && asked.body === ws.selection) {
-      const { body: _b, arrive: _a, next: _n, ...site } = asked;
+      const { body: _b, arrive: _a, next: _n, fly: _f, ...site } = asked;
       return JSON.stringify(site);
     }
     if (!lastLanding) return "";
@@ -3615,8 +3625,33 @@
   function viewContext(params: Record<string, Json> = {}): ViewContext {
     return { get session() { return onWhatIf(session!, ws.branch?.id); }, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goBeside: (c) => void seeCraft(c), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), making: { desk: making, run: async (c, a) => { const r = await drive(c, a); return r.status === "done" ? undefined : r.why; } }, openScenario: (scenario) => void drive("scenario_open", { scenario }), setScenario: (figure, value) => void drive("scenario_set", { figure, value }), resetScenario: (figure) => void drive("scenario_reset", figure ? { figure } : {}), flyScenario: async (on) => { const r = await drive(on ? "scenario_fly" : "scenario_unfly"); return r.status === "done" ? undefined : r.why; }, toEdit: () => void drive("desk", { desk: "build" }), pages: { screens: PAGE_SCREENS, open: (a) => fromStart(a), get back() { return { to: about.start ? "the start sheet" : beforeAbout.scale === "workshop" ? (SCREENS[beforeAbout.screen]?.label ?? scene.title) : scene.title, go: () => void drive("back") }; } }, startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), lightTags: (l) => void drive("light_tags", l ?? {}), find: (query) => void drive("find", { query }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(oracHost ? { askOrac: (r: string) => void drive("agents", { orac: r }) } : {}), openHelp: (page) => void drive("help", { page }), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
   }
+  // The one picture behind the levels, and the wheel across them (UR4b, renderer stage/level-picture.ts).
+  let between = $state<HTMLElement | undefined>();
+  let levelPicture: LevelPicture | null = null;
+  let crossing: Level | null = null;
+  const overPicture = (c: ViewContext): ViewContext => {
+    if (between) levelPicture ??= createLevelPicture({ between, recipe: GALAXY_TRUE, oncross: crossTo });
+    if (levelPicture) c.picture = levelPicture;
+    return c;
+  };
+  function crossTo(to: Level): boolean {
+    const system = viewing?.system ?? "";
+    const scale = LEVEL_SCALE[to];
+    if (!session || !scale) return false;
+    crossing = to;
+    // It is home the wheel goes in to and out from, whatever galaxy was picked on the way.
+    if (cellHalo(ws.selection)) ws.select(null);
+    goPlace({ scale, system, ...(to === "web" ? { id: WHOLE_WEB_ID } : to === "filament" ? { id: FILAMENT_WEB_ID } : to === "galaxy" ? { id: "home" } : {}) });
+    return true;
+  }
+  $effect(() => {
+    // Gone somewhere else than the wheel was going: its picture does not stay on.
+    const there = !!crossing && LEVEL_SCALE[crossing] === railScale && ws.screen !== LOCAL_GALAXY_SCREEN;
+    if (!there) (crossing = null), levelPicture?.drop();
+  });
+  $effect(() => () => levelPicture?.dispose());
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
-    const h = m.module.mount(node, viewContext(m.params), shown);
+    const h = m.module.mount(node, overPicture(viewContext(m.params)), shown);
     handles.push(h);
     return {
       destroy: () => {
@@ -3696,7 +3731,7 @@
 <svelte:window {onkeydown} {oncopy} {oncut} {onpaste} ondragover={(e) => e.dataTransfer?.types.includes("Files") && e.preventDefault()} ondrop={dropFile} onpopstate={fromHash} onhashchange={fromHash} onpointerdown={(e) => moreOpen && !(e.target as HTMLElement).closest(".more") && (moreOpen = false)} />
 
 {#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={journeyEndOf(j)} goes={journeyDest} named={() => namedBeside(j.system)} changes={ws.revision} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
-{#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} nameOf={(id) => shipsFeed.heldName(id)} onpick={() => { rideSays = ""; void drive("postcard_picture", { front: "here" }); return rideSays; }} onclose={() => (riding = null)} />{/if}
+{#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} nameOf={(id) => shipsFeed.heldName(id)} onmoving={(is) => (ws.rides = is)} onpick={() => { rideSays = ""; void drive("postcard_picture", { front: "here" }); return rideSays; }} onclose={() => (riding = null)} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
 {#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onabout={(pack) => void drive("about_pack", { pack })} onopen={fromStart} onsystem={(id) => ((startOpen = false), void drive("pack_system", { id }))} onfresh={() => void drive("fresh")} />{/if}
 <div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-framed={framed ? "" : undefined} data-filled={filled ? "" : undefined} data-peek={filled && (peek || finding) ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
@@ -3826,6 +3861,7 @@
   {:else}
     <div class="middle">
       {#if ws.tags && ws.litTags && ws.screen !== "tags"}<LitKey tags={ws.tags} lit={ws.litTags} systems={[base.system, ...adoptedSystems.map((a) => a.system)]} onoff={() => void drive("light_tags")} />{/if}
+      <div class="between" bind:this={between} data-between-levels hidden></div>
       {#key ws.screen}
       <Stage
         {ws}
@@ -4360,9 +4396,17 @@
   }
   /* The picture takes the width: the ways of looking live in each level's list on the level line (UF1b, 17.1). */
   .middle {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     min-height: 0;
+  }
+  /* Where the picture stays while one level's view gives way to the next (UR4b): over the picture, under the tools. */
+  .between {
+    position: absolute;
+    z-index: 1;
+    overflow: hidden;
+    touch-action: none;
   }
   /* When the bar is full the kicker gives way first, then the place's name ends in "…"; nothing overlaps. */
   .kicker {

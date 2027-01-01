@@ -71,6 +71,7 @@ export type { GlobeRun, GlobeRunOptions, GlobeStatus } from "./runtime.ts";
 // stills (stage/stage.ts). three.js loads only when a stage starts its GPU.
 export { createStage, type RestStep, type Stage, type StageBackend, type StageCameraSpec, type StageDevice, type StageFrame, type Insets, type StageOptions, type StageScene, type StageStatus } from "./stage/stage.ts";
 export { createSharedPicture, sharedFinish, togetherAs, type Share, type SharedPicture, type SharedSeat } from "./stage/shared.ts";
+export { closingIn, createLevelPicture, CROSS_MS, LEVEL_WIDTHS, levelOfWidth, type EyeAt, type LevelPicture, type SitAt } from "./stage/level-picture.ts";
 import type { StageDevice } from "./stage/stage.ts";
 export { cameraAxes, clearCentre, coverOf, sameCover, discPx, pickItem, pixelScale, projectPoint, type StageCamera } from "./stage/project.ts";
 export { drawStill, withStills, STILL_IDLE_MS, type Still, type StillOptions, type StillScene } from "./stage/stills.ts";
@@ -140,6 +141,8 @@ export type { BayFacts, CompoundLayout, CompoundMember, CompoundRules, MountFact
 export { budgets, PAINT_SWATCHES, buildLayout, buildPieces, buildShape, buildSize, buildTotals, freePoints, fromLayout, frameOf, partAsBuilt, placeBuild, portFacts } from "./ship-build.ts";
 export { PARTS_YEAR, betterDriveYear, brokerDoors, brokerDrives, brokerRecipe, drawUp, driveFor, enginesThatFit, jobLegs, readFuelRecipes, waysOut } from "./ship-broker.ts";
 export type { BrokerCourse, BrokerDoors, BrokerDrive, BrokerJob, BrokerLeg, BrokerResult, BrokerSize, BrokerWayOut, FuelRecipes } from "./ship-broker.ts";
+export { doorPlaces, IN_WAYS, insideOf, insidePort, type DoorPlace, type Inside, type InWay, type Within } from "./inside.ts";
+export { DOOR_POSES, doorAsBuilt, doorLimits, doorStates, withoutDoors, leafOf, takesDoor, usualDoor, type BuiltDoor, type DoorOpens, type DoorPose, type DoorSide } from "./doors.ts";
 export { hangingOff, wayOut, MAX_DRAWN_RPM, ShipStand, shipPose, type ShipFrame, type ShipPose, carriedBy, sectionAxis, sectionId, steadyTurns, turnsSummed, withFloors, type SpinAbout, type StateTurns } from "./ship-states.ts";
 export { legsFor, stance, standOnLegs } from "./landing-legs.ts";
 export { addCrewWheel, crewWheelOf, setCrewWheel, spinCrewWheel, wheelLimits, wheelSection, WHEEL_ACROSS_M, WHEEL_FLOOR_MAX_M, WHEEL_PODS, type CrewWheel, type WheelAt, type WheelSettings } from "./crew-wheel.ts";
@@ -186,7 +189,7 @@ export function stationLayer(...a: Parameters<typeof import("./gpu-station.ts").
   return async (d: StageDevice) => (await import("./gpu-station.ts")).stationLayer(...a)(d);
 }
 
-export { curveDrop, eyeLevel, nearSea, descentTrack, floorFromRefusal, flownEyeZ, groundBack, groundColours, groundMesh, heightAt as groundHeightAt, horizonDistance, levelFor, localToDir, patchHasSea, patchKeys, patchPoint, seenAt, wetCover, COVER_ICE, playbackKeys, readPatch, siteFrame, sunSeenFrom, tileSpot, wetOnly } from "./surface-patch.ts";
+export { curveDrop, eyeLevel, nearSea, swellSea, swellShare, descentTrack, floorFromRefusal, flownEyeZ, groundBack, groundColours, groundMesh, heightAt as groundHeightAt, horizonDistance, levelFor, localToDir, patchHasSea, patchKeys, patchPoint, seenAt, wetCover, COVER_ICE, playbackKeys, readPatch, siteFrame, sunSeenFrom, tileSpot, wetOnly } from "./surface-patch.ts";
 export type { GroundPoint, Patch, TileKey as SurfaceTileKey } from "./surface-patch.ts";
 // The baked ground below the fact floor (GU2).
 export { finestLevel, levelCentre, levelSpacing, stackPlan, stackSignature, STACK_HALF_TILES, STACK_LEVELS, STACK_N, STACK_PX_PER_SAMPLE, STACK_TILES, STACK_TOP, type GroundStack, type StackLevel, type StackView } from "./ground-stack.ts";
@@ -209,8 +212,8 @@ export { workedCells, workedMesh } from "./ground-worked.ts";
 export type { DrawnWork } from "./ground-works.ts";
 export { craterNear, craterOn, levellest, levelNear, patchRound, type Bowl, settleSet, type SetReader } from "./settle-set.ts";
 export { type DamWork } from "./settle-dam.ts";
-export { fresnel, MAX_TRAINS, readSeaOptics, SEA_STEPS, seaBody, seaWords } from "./sea.ts";
-export type { SeaOptics, WaveTrain } from "./sea.ts";
+export { fresnel, MAX_TRAINS, readSeaOptics, SEA_STEPS, seaBody, seaWords, swellAt, trainsToDraw } from "./sea.ts";
+export type { SeaOptics, TrainDraw, WaveTrain } from "./sea.ts";
 export { airMass, rayleighPhase, skyIrradiance, skyRadiance, sunAt, sunFromAxes, sunDirection, sunTransmittance } from "./surface-sky.ts";
 export { prepare, type Prepared } from "./surface.ts";
 export type { SurfaceFrame, SurfaceGpu, SurfaceMesh } from "./gpu-surface.ts";
@@ -228,7 +231,7 @@ export { TOWN, digsOf, isSized, linkWords, linksOf, loadsOf, makeBase, powerWord
 export { routeWays, type Blocked, type WayAsked } from "./base-ways.ts";
 export { CANS_MOST, makeOrbital, type MadeOrbital, type OrbitOrder } from "./base-orbit.ts";
 export { airHull, partsLetDown, letsDown, type HeldParts } from "./let-down.ts";
-export { HeldMotion, heldAxes, smoothLine, thrown, toEast, type HeldNow } from "./held-picture.ts";
+export { HeldMotion, heldAxes, rideDown, smoothLine, thrown, toEast, type HeldNow } from "./held-picture.ts";
 export { drawGlares, drawHung, drawLine, LOOK_DOWN, standOff, type Hung, type SeenLamp } from "./afloat-picture.ts";
 export { deepOf, digReach, movedBy, pitOf, tipOf, type Dig } from "./base-digs.ts";
 export { chooseFleet, fleetFor, parkFleet, peopleOf, type FleetOne, type Parked } from "./base-vehicles.ts";
@@ -288,7 +291,7 @@ export { grainAlbedo, indexTableOf, layerReflectance, mixAlbedo, seenColour, GRA
 export type { GrainShare, IndexTable } from "./sheet-optics.ts";
 export { CROWN_SHADE, grown, grownNear, kindRgb, kindWeight, MOIST_SPAN, plantsOver, plantsRgba, readLiving, standRgb, withLiving } from "./living-look.ts";
 export type { LivingReader } from "./living-look.ts";
-export { findSetting } from "./find-ground.ts";
+export { findSetting, stormOverhead } from "./find-ground.ts";
 export { putSet, type PutSet } from "./put-set.ts";
 export { readStains, stainFacts, stainHue, stainNote, stainPrepared, stainTiles, STAIN_GRAIN_UM } from "./stain-look.ts";
 export type { StainFact, StainHue, StainReader } from "./stain-look.ts";
@@ -326,8 +329,8 @@ export { cell, curl, NOISE_REFERENCES, NUM, PERIOD, ridged, simplex, SIMPLEX_SCA
 export type { Ops, V3 } from "./ladder-noise.ts";
 // VP3: the texture ladder (face sizes by screen, tiles to read, face pictures from any tile levels, relief normals).
 // The GPU bake is texture-ladder-gpu.ts, used by gpu.ts.
-export { BAKE_BUDGET, composeFaces, composeFacesSteps, COMPOSE_MAX, cubeBytes, directionFace, FACE_CAP, FACE_MIN, faceDirection, faceSize, faceWords, facesEquirect, levelFor as tileLevelFor, reliefNormal, sampleFaces, texelAngle, TILE_SAMPLES, tilesFacing, withFiner, withFinerSteps, composePatch, composePatchSteps, frameAt, patchDirection, patchFor, patchLevel, PATCH_N, PATCH_PX_PER_SAMPLE, PATCH_TILES, samplePatch, tilesNear } from "./texture-ladder.ts";
-export type { Composite, FacePicture, GroundAsk, PatchPicture, TileKey } from "./texture-ladder.ts";
+export { BAKE_BUDGET, composeFaces, composeFacesSteps, COMPOSE_MAX, cubeBytes, directionFace, FACE_CAP, FACE_MIN, faceDirection, faceSize, faceWords, facesEquirect, laidBytes, levelFor as tileLevelFor, reliefNormal, sampleFaces, texelAngle, TILE_SAMPLES, tilesFacing, withFiner, withFinerSteps, composePatch, composePatchSteps, frameAt, patchDirection, patchFor, patchLevel, PATCH_N, PATCH_PX_PER_SAMPLE, PATCH_TILES, samplePatch, tilesNear } from "./texture-ladder.ts";
+export type { AnyTile, Composite, FacePicture, GroundAsk, LaidTile, PatchPicture, TileKey } from "./texture-ladder.ts";
 export { discCover, GLINT_FALLBACK, glintBrdf, MAX_CASTERS, ringPassAt, seenFrom, shadeFor, starLightAt, turnOnto, umbraLight, type Caster, type Placed, type Shade, type ShadowLightRead } from "./eclipse.ts";
 export { readSeaGlint, readUmbras, umbraKey, type GlintReader, type SeaGlint, type UmbraPair, type UmbraReader } from "./eclipse-read.ts";
 // The ship builder's working view (CM14b): the build part by part over its fixed blueprint room, with connection points.
@@ -359,3 +362,4 @@ export { hullOf, usualFeatures, type Hull, type HullShape } from "./hull-sheets.
 export { HullTiles, type HullPort } from "./hull-tiles.ts";
 export { linear255 } from "./srgb.ts";
 export { nameInk, nameLines, type NameInk } from "./name-paint.ts";
+export { drawWisps, wispsAbout, type Wisp } from "./wisps.ts";

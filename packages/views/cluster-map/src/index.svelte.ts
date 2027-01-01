@@ -1,5 +1,5 @@
 import { mount, unmount } from "svelte";
-import { type ViewModule } from "../../../ui-contract/src/index.ts";
+import { portHost, type ViewModule } from "../../../ui-contract/src/index.ts";
 import { CLUSTER_CONTROLS, HALO_CELLS_CONTROLS } from "./controls.ts";
 import ClusterMap from "./ClusterMap.svelte";
 import HaloCells from "./HaloCells.svelte";
@@ -23,13 +23,17 @@ export const clusterMap: ViewModule = {
   ],
   intents: [],
   mount(el, ctx, scene) {
-    const props = $state({ ctx, scene, params: ctx.params });
+    // The camera's port: there from mount, joined to True's picture while it is drawn.
+    const ph = portHost();
+    const props = $state({ ctx, scene, params: ctx.params, onport: ph.attach });
     const c = mount(ClusterMap, { target: el, props });
     return {
+      port: ph.port,
       update(s) {
         props.scene = s;
       },
       dispose() {
+        ph.attach(null);
         void unmount(c);
       },
     };

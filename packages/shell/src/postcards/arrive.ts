@@ -2,8 +2,8 @@
 // on to go to that point in time"). A pack's cards name the universe and the system they were taken in; here each is
 // read as this campaign's own, its system said how to open where that has never been done, and what the card shows that
 // the campaign does not hold yet is found, so the page can offer to put it there first. Nothing is written unasked.
-import { addressSlug, layShips, missingWords, packDesigns, packGroups, packSystems, poisFromPlaces, PRESENCE, readPartsFile, reroot, sincePresent, spotBeside, universeOf, type Card, kindOfDesign, type DesignGroup, type Json, type PackDoc, type Postcard, type PointOfInterest, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
-import { buildShape, everyPart, putSet, type BuildRecipe } from "../../../renderer/src/index.ts";
+import { ageYears, fliesLanding, GREGORIAN, weatherDay, addressSlug, layShips, missingWords, packDesigns, packGroups, packSystems, poisFromPlaces, PRESENCE, readPartsFile, reroot, sincePresent, spotBeside, universeOf, type Card, kindOfDesign, type DesignGroup, type Json, type PackDoc, type Postcard, type PointOfInterest, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+import { stormOverhead, buildShape, everyPart, putSet, type BuildRecipe } from "../../../renderer/src/index.ts";
 
 export const DESIGN = "construct.design";
 /** The design on the Shipyard's stage that a pose looks at ("design:id#state"), if it looks at one. */
@@ -63,12 +63,12 @@ function shipsHere(p: Postcard, b: Card, facts: Facts, pack: string | null): { a
   return put ? { about: put } : null;
 }
 
-/** The record with its camera and selection moved from the ship it named to the one put down here. */
+/** The record with its camera, its selection and the flight it rides moved from the ship it named to the one put down here. */
 export function aboutShip(b: Card, ship: string | null): Card {
   if (!ship) return b;
   const was = b.pose?.about ?? b.selected;
   const move = (a: string | null | undefined) => (a === was ? ship : a);
-  return { ...b, selected: move(b.selected) ?? null, ...(b.pose ? { pose: { ...b.pose, about: move(b.pose.about)! } } : {}) } as Card;
+  return { ...b, selected: move(b.selected) ?? null, ...(b.route ? { route: { ...b.route, ship: move(b.route.ship)! } } : {}), ...(b.pose ? { pose: { ...b.pose, about: move(b.pose.about)! } } : {}) } as Card;
 }
 
 const D = Math.PI / 180;
@@ -112,7 +112,7 @@ async function seenAs(session: ViewSession, system: string, thing: DesignGroup["
  * the side they leave open, the way it faces.
  */
 function overThe(b: Card, places: readonly PointOfInterest[], p: Postcard, group: DesignGroup | undefined, R: number, seen: Seen | null): Card {
-  if (!b.site || b.site.arrive) return b;
+  if (!b.site || b.site.arrive || fliesLanding(b)) return b;
   const thing = group && namedFor(p, group);
   const placeOf = (t: { name: string }) => places.find((q) => q.name?.endsWith(` ${t.name}`));
   const at = thing && placeOf(thing);
@@ -130,6 +130,22 @@ function overThe(b: Card, places: readonly PointOfInterest[], p: Postcard, group
   return { ...b, site: { ...b.site, lat_deg: eye.lat_deg, lon_deg: eye.lon_deg, arrive: { height_m: Math.round(wide * HIGH), heading_deg, pitch_deg: -Math.round(Math.atan2(down, wide * BACK) / D) } } };
 }
 
+/**
+ * TL8: where and when a pack's landing comes down in this campaign. Its ground is this campaign's own, so the craft goes
+ * to the thing the set is measured from (its first: a pad), wherever that was put. A set that asks for a storm on its
+ * way is landed at with the storm overhead: the climate's own next one from the card's date, looked for, never put there.
+ */
+async function downTo(session: ViewSession, b: Card, places: readonly PointOfInterest[], group: DesignGroup, R: number, at_s: bigint | null, birth_s: bigint | null): Promise<Card> {
+  const pad = places.find((q) => q.name?.endsWith(` ${group.things[0]!.name}`));
+  if (!pad || !b.site) return b;
+  const site = { ...b.site, lat_deg: pad.lat_deg, lon_deg: pad.lon_deg };
+  if (at_s === null || !group.setting?.includes("storm")) return { ...b, site };
+  const days = await stormOverhead(session, { system: b.scope, body: (b.world ?? b.selected)!, day: weatherDay(at_s), radius_m: R }, site);
+  if (days === null) return { ...b, site };
+  const then = at_s + BigInt(Math.round(days * GREGORIAN.day_s));
+  return { ...b, site, at_s: sincePresent(then), ...(birth_s !== null ? { at_yr: ageYears(then, birth_s) } : {}) };
+}
+
 export interface Arrival {
   /** The record to go to. */
   to: Card;
@@ -140,7 +156,7 @@ export interface Arrival {
 const radiusOf = (facts: Facts, world: string) => (typeof facts[world]?.["body.radius"] === "number" ? (facts[world]!["body.radius"] as number) : 6.4e6);
 
 /** Where a card goes in this campaign, and what of it is missing. Its system is open (in the campaign) by now. */
-export async function arrival(session: ViewSession, p: Postcard, b: Card, pack: string | null, at_s: bigint | null = null): Promise<Arrival> {
+export async function arrival(session: ViewSession, p: Postcard, b: Card, pack: string | null, at_s: bigint | null = null, birth_s: bigint | null = null): Promise<Arrival> {
   const r = await session.resolvedSystem(b.scope);
   if (!r.ok) return { to: b, lacks: null };
   const facts = r.result.facts as Facts;
@@ -153,13 +169,14 @@ export async function arrival(session: ViewSession, p: Postcard, b: Card, pack: 
   // The pack's own set of things for a world's ground, where none of it has been put down on this one.
   const group = packGroups(session.stack().base).find((g) => g.pack === pack && g.group.setting?.length)?.group;
   const thing = group && namedFor(p, group);
-  const at = overThe(to, places, p, group, radiusOf(facts, world), thing ? await seenAs(session, to.scope, thing, at_s) : null);
+  const over = overThe(to, places, p, group, radiusOf(facts, world), thing ? await seenAs(session, to.scope, thing, at_s) : null);
   const down = !group || group.things.some((t) => places.some((q) => q.name?.endsWith(` ${t.name}`)));
+  const at = group && down && fliesLanding(to) ? await downTo(session, to, places, group, radiusOf(facts, world), at_s, birth_s) : over;
   return { to: at, lacks: down ? null : { what: "set", group } };
 }
 
 /** Put what a card shows into the campaign, as one change that one Undo takes back; then where to go. */
-export async function putThere(session: ViewSession, ws: Workspace, p: Postcard, b: Card, lacks: Lacks, at_s: bigint, pack: string | null): Promise<{ ok: true; to: Card; note: string | null } | { ok: false; message: string }> {
+export async function putThere(session: ViewSession, ws: Workspace, p: Postcard, b: Card, lacks: Lacks, at_s: bigint, pack: string | null, birth_s: bigint | null = null): Promise<{ ok: true; to: Card; note: string | null } | { ok: false; message: string }> {
   const r = await session.resolvedSystem(b.scope);
   if (!r.ok) return { ok: false, message: r.message };
   const facts = r.result.facts as Facts;
@@ -174,7 +191,7 @@ export async function putThere(session: ViewSession, ws: Workspace, p: Postcard,
       taken: poisFromPlaces(facts, world).map((q) => q.id.replace(/^@/, "")),
     });
     if (!done.ok) return done;
-    return { ok: true, to: (await arrival(session, p, b, pack, at_s)).to, note: null };
+    return { ok: true, to: (await arrival(session, p, b, pack, at_s, birth_s)).to, note: null };
   }
   const w = p.world as Extract<Postcard["world"], { how: "clip" }>;
   const from = w.origin?.universe.id;

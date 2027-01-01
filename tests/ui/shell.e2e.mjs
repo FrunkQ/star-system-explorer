@@ -17,6 +17,7 @@ import { nodeKernel } from "../../packages/ui-contract/test/node-kernel.ts";
 import { enterFacts } from "../../packages/ui-contract/src/data-views.ts";
 import { readFileSync } from "node:fs";
 import { chromium, firefox, webkit, cli, collectErrors, serve } from "./harness.mjs";
+import { everyWorkerAnswers } from "./workers.mjs";
 /** Wait until the Draft card's Adopt can be pressed; if it never can, fail with what the card says. */
 const adoptable = (page) =>
   page.waitForFunction(() => { const b = [...document.querySelectorAll(".area-card button")].find((x) => x.textContent.trim() === "Adopt"); return b && !b.disabled; }, null, { timeout: 15000 }).catch(async (e) => {
@@ -92,6 +93,7 @@ try {
     collectErrors(page, errors);
     await page.goto(url + "#chart");
     await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
+    await everyWorkerAnswers(page);
     await desk(page, "Edit");
     // The campaign opens with its recorded player-facing facts, inked at year 0; count edits after them.
     await page.waitForFunction(() => document.querySelectorAll("[data-event-id]").length > 0);

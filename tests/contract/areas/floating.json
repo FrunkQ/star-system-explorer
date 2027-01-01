@@ -1,0 +1,260 @@
+[
+ {
+  "op": "load_stack",
+  "packs": [
+   "$pack:base-physics"
+  ]
+ },
+ {
+  "op": "float_craft",
+  "fixture": "Earth",
+  "quick": true,
+  "lat_deg": 10,
+  "lon_deg": -150,
+  "hull": {
+   "name": "Capsule",
+   "mass_kg": 5000,
+   "mass_at_m": 1.05,
+   "spread_m": 1.15,
+   "stations": [
+    {
+     "at_m": 0,
+     "width_m": 0
+    },
+    {
+     "at_m": 0.03,
+     "width_m": 1.05
+    },
+    {
+     "at_m": 0.12,
+     "width_m": 2.1
+    },
+    {
+     "at_m": 0.43,
+     "width_m": 3.91
+    },
+    {
+     "at_m": 3.2,
+     "width_m": 0.8
+    }
+   ]
+  },
+  "lean_deg": 27.5,
+  "speed_m_s": 9.5,
+  "waves": [
+   {
+    "wavelength_m": 150,
+    "amplitude_m": 1,
+    "period_s": 9.8
+   }
+  ]
+ },
+ {
+  "op": "float_craft",
+  "fixture": "Earth",
+  "quick": true,
+  "lat_deg": 10,
+  "lon_deg": -150,
+  "hull": {
+   "name": "Barge",
+   "mass_kg": 4000000.0,
+   "mass_at_m": 45,
+   "square": true,
+   "stations": [
+    {
+     "at_m": 0,
+     "width_m": 45,
+     "depth_m": 6
+    },
+    {
+     "at_m": 90,
+     "width_m": 45,
+     "depth_m": 6
+    }
+   ]
+  },
+  "lean_deg": 90,
+  "waves": [
+   {
+    "wavelength_m": 20,
+    "amplitude_m": 1,
+    "period_s": 3.6
+   },
+   {
+    "wavelength_m": 300,
+    "amplitude_m": 1,
+    "period_s": 13.9,
+    "along_deg": 90
+   }
+  ]
+ },
+ {
+  "op": "float_craft",
+  "fixture": "Earth",
+  "quick": true,
+  "lat_deg": 10,
+  "lon_deg": -150,
+  "hull": {
+   "name": "Capsule",
+   "mass_kg": 60000,
+   "mass_at_m": 1.05,
+   "spread_m": 1.15,
+   "stations": [
+    {
+     "at_m": 0,
+     "width_m": 0
+    },
+    {
+     "at_m": 0.03,
+     "width_m": 1.05
+    },
+    {
+     "at_m": 0.12,
+     "width_m": 2.1
+    },
+    {
+     "at_m": 0.43,
+     "width_m": 3.91
+    },
+    {
+     "at_m": 3.2,
+     "width_m": 0.8
+    }
+   ]
+  }
+ },
+ {
+  "op": "float_craft",
+  "fixture": "Moon",
+  "quick": true,
+  "lat_deg": 0.7,
+  "lon_deg": 23.5,
+  "hull": {
+   "name": "Capsule",
+   "mass_kg": 5000,
+   "mass_at_m": 1.05,
+   "spread_m": 1.15,
+   "stations": [
+    {
+     "at_m": 0,
+     "width_m": 0
+    },
+    {
+     "at_m": 0.03,
+     "width_m": 1.05
+    },
+    {
+     "at_m": 0.12,
+     "width_m": 2.1
+    },
+    {
+     "at_m": 0.43,
+     "width_m": 3.91
+    },
+    {
+     "at_m": 3.2,
+     "width_m": 0.8
+    }
+   ]
+  }
+ },
+ {
+  "op": "plan_descent",
+  "fixture": "Earth",
+  "quick": true,
+  "lat_deg": 10,
+  "lon_deg": -150,
+  "lander": {
+   "name": "Capsule",
+   "mass_kg": 5000,
+   "area_m2": 12,
+   "cd": 1.3,
+   "nose_radius_m": 4.7,
+   "lift_to_drag": 0.3,
+   "g_limit": 20,
+   "chute": {
+    "area_m2": 1500,
+    "cd": 0.75,
+    "max_mach": 0.6,
+    "max_q_pa": 6000
+   }
+  },
+  "splash": {
+   "hull": {
+    "name": "Capsule",
+    "mass_kg": 5000,
+    "mass_at_m": 1.05,
+    "spread_m": 1.15,
+    "stations": [
+     {
+      "at_m": 0,
+      "width_m": 0
+     },
+     {
+      "at_m": 0.03,
+      "width_m": 1.05
+     },
+     {
+      "at_m": 0.12,
+      "width_m": 2.1
+     },
+     {
+      "at_m": 0.43,
+      "width_m": 3.91
+     },
+     {
+      "at_m": 3.2,
+      "width_m": 0.8
+     }
+    ]
+   },
+   "lean_deg": 27.5
+  }
+ },
+ {
+  "op": "plan_ascent",
+  "fixture": "Earth",
+  "quick": true,
+  "lat_deg": 10,
+  "lon_deg": -150,
+  "afloat": true,
+  "rocket": {
+   "name": "Small sea rocket",
+   "payload_kg": 500,
+   "length_m": 30,
+   "width_m": 3,
+   "stages": [
+    {
+     "name": "first stage",
+     "dry_kg": 6000,
+     "propellant_kg": 90000,
+     "length_m": 18,
+     "width_m": 3,
+     "engines": [
+      {
+       "count": 1,
+       "thrust_n": 1700000.0,
+       "isp_s": 270,
+       "exit_width_m": 1.5
+      }
+     ]
+    },
+    {
+     "name": "second stage",
+     "dry_kg": 1500,
+     "propellant_kg": 18000,
+     "length_m": 8,
+     "width_m": 3,
+     "engines": [
+      {
+       "count": 1,
+       "vacuum_thrust_n": 250000.0,
+       "vacuum_isp_s": 340,
+       "exit_width_m": 1.8
+      }
+     ]
+    }
+   ]
+  }
+ }
+]

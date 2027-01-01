@@ -1631,6 +1631,31 @@ S5's descent scene: survey a world as `survey_surface` does (a `fixture`, or a `
 | `deck` | Deck | optional | GC2: a built deck at the site, judged in place of the bare ground. |
 | `rough` | list of RoughAir | optional | The rough air on the way down (the weather column's bands, metres above the site): the answer then has `ride`, how far the craft rocks and how hard it is jolted at each telemetry line. |
 | `blast` | Blaster | optional | LB1: the ship's nozzles (each one's mouth and their number, how far from the middle they stand, their height above the feet) and its feet: the answer then has `blast`, what the landing does to open ground (a swept dish, a pit, the widest stone rolled away, how far the feet sink), or null where it leaves no mark (a deck, a liquid, no engine, not landed). |
+| `splash` | Splash | optional | FL1: the hull that meets the liquid, where the site is a sea, a lake or a river, and how far it hangs from upright: the answer then has `splash` (how hard it is stopped, whether it floats, which way up, and how it bobs until it lies still) and a verdict of splashed-down, sinks or broken-by-the-splash. Left out: a site under a liquid is no place to land. |
+| `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
+
+## `float_craft`
+
+How any craft, boat, dock or base floats at a place on a world, in the liquid that is there: how deep it sits, every way up it can rest, whether it sinks, how long it bobs and rocks, and how much ballast would stand it on end. `hull` is its outline from foot to tip (`{mass_kg, mass_at_m, mass_up_m?, spread_m?, square?, stations: [{at_m, width_m, depth_m?, up_m?}]}`). With `waves` (the sea report's trains) it says how each lifts and leans it; with `speed_m_s`, how hard the liquid hits it coming down at `lean_deg` from upright and how it settles after.
+
+- medium, reads; needs seat; settling
+- Answers: `craft_floated`
+- Edge: a survey as survey_surface (cached for the same world), one site read, and sums over 60 slices of the hull at 46 leans
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | optional |  |
+| `body` | text | optional |  |
+| `fixture` | text | optional |  |
+| `at_s` | date (universe seconds) | optional |  |
+| `options` | SurveyOptions | optional |  |
+| `quick` | true or false | optional |  |
+| `hull` | Hull | required |  |
+| `lat_deg` | number (degrees) | required |  |
+| `lon_deg` | number (degrees) | required |  |
+| `lean_deg` | number (degrees) | optional | How far it leans from upright: 0 on its foot, 90 level with its deck up, 180 on its nose (default the firmest way it can rest). |
+| `speed_m_s` | number (m/s) | optional | How fast it comes down on the liquid, m/s. |
+| `waves` | list of Passing | optional | The waves going by, and how far each one's way is from the hull's own heading, degrees. |
 | `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `plan_ascent`
@@ -1655,6 +1680,7 @@ LP1's climb, the landing's mirror: survey a world as `plan_descent` does, stand 
 | `heading_deg` | number (degrees) | optional | The way it heads, degrees east of north (default 90, east). |
 | `orbit_m` | number (metres) | optional | The orbit's height above the world's mean radius, m (default the lowest clear of the air). |
 | `pad_height_m` | number (metres) | optional | Height of the pad's table above the ground, m. |
+| `afloat` | true or false | optional | FL2: it stands in the liquid at the place in place of a pad, on ballast if it needs it to stay upright, lets the ballast go and lights its engines under the surface. The answer then has `afloat`. |
 | `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `plan_hop`
@@ -2289,6 +2315,30 @@ SS1: the one set of ship sums. Give `ship` (a stock id or a record) or `build` (
 | `aboard` | Aboard | optional | What the craft has aboard now: crew, cargo, propellant. |
 | `states` | list of State | optional | YD19: named states given beside a `build` that is not kept yet, each summed as a design's are. |
 | `state` | text | optional | YD19: the state it is in: the sums are of the build as it stands there, with what it let go gone. |
+
+## `tow_line`
+
+HL1: one craft towing another, or a lump of stated mass, on a line in empty space: the snatch as slack is taken up, the pull while she burns, and what she tows coming on after her once she stops, until it meets her, the line parts or `run_s` is out.
+
+- light, reads; needs seat; settling
+- Answers: `line_tows`
+- Edge: a string of weights between two craft stepped through run_s
+
+| argument | type | | what |
+|---|---|---|---|
+| `design` | text | required | The one that pulls, a kept or a pack's design, and the state she is in. |
+| `state` | text | optional |  |
+| `aboard` | Aboard | optional | What she has aboard now. |
+| `at_s` | date (universe seconds) | optional |  |
+| `load` | TowLoad | required | What is towed: a design as it stands, or a mass. |
+| `line` | Line | required | The line; what is on its end is `load`'s. |
+| `throttle` | number | optional | Share of her engines' most, 0 to 1; absent, all of it. |
+| `burn_s` | number (seconds) | required |  |
+| `slack_m` | number (metres) | optional | Line lying loose between them at the start, m. |
+| `aside_m` | number (metres) | optional | How far off her line of flight what she tows starts, m. |
+| `brakes_n` | number | optional | How hard what she tows holds itself back once she stops, N. |
+| `meet_m` | number (metres) | optional | How near the line's two ends may come before the craft touch, m. |
+| `run_s` | number (seconds) | required |  |
 
 ## `hang_line`
 

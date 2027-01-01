@@ -23,7 +23,6 @@ export const SCAR_SHAPES = {
   ring: { expand_kms: 70, width: 0.12, hole: 0.7, lift: 1.5 },
   /** One-armed (lopsided) and two-armed (driven) brightness waves, at most these contrasts. */
   lopsided: { max: 0.35 },
-  driven_arms: { max: 0.6 },
   /** Thin and thick disc scale heights in kpc (the Milky Way's, Bland-Hawthorn and Gerhard 2016). */
   heights: { thin_kpc: 0.3, thick_kpc: 0.9 },
   /** Knots of new stars along the disturbed side: up to this many. */
@@ -90,7 +89,6 @@ export interface DiscScars {
   thick: number;
   rings: Ring[];
   lopsided: { amp: number; phase: number };
-  arms: { amp: number; phase: number };
   knots: { r_kpc: number; phi: number; size: number }[];
   /** Seen only in other bands: a gas trail in radio, a warm side of the hot halo in X-rays. */
   gas_trail: number;
@@ -144,7 +142,6 @@ export function scarsAt(marks: readonly GalaxyMark[], t_gyr: number, disc_kpc: n
     thick: of("thick_disc")[0]?.strength ?? 0,
     rings,
     lopsided: { amp: S.lopsided.max * lop.amp, phase: lop.phase },
-    arms: { amp: S.driven_arms.max * vec("driven_arms").amp, phase: vec("driven_arms").phase },
     knots,
     gas_trail: union(of("gas_trail").map((l) => l.strength)),
     warm_side: vec("warm_side"),
@@ -178,11 +175,9 @@ export function ringsAt(sc: Pick<DiscScars, "rings">, r: number): number {
 }
 
 /** Brightness of the disc at (r, φ) against the undisturbed disc (1): rings and their emptied middles, a lopsided
- * side. The arms a pass raised are the kernel's own (`sse.galaxy.pass_arms`) and come with the chart's; only a galaxy
- * too far off to have a chart (`far`) shows its mark for them, as a plain two-sided wave. */
-export function brightnessAt(sc: DiscScars, r: number, phi: number, far = false): number {
-  const arms = far ? sc.arms.amp * Math.cos(2 * (phi - sc.arms.phase)) : 0;
-  return Math.max(0, ringsAt(sc, r) * (1 + sc.lopsided.amp * Math.cos(phi - sc.lopsided.phase) + arms));
+ * side. The arms a pass raised are the kernel's own (`sse.galaxy.pass_arms`) and come with the chart's. */
+export function brightnessAt(sc: DiscScars, r: number, phi: number): number {
+  return Math.max(0, ringsAt(sc, r) * (1 + sc.lopsided.amp * Math.cos(phi - sc.lopsided.phase)));
 }
 
 /**

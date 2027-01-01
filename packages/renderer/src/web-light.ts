@@ -150,9 +150,10 @@ export function webLightCloud(v: WebCubeData, galaxies: readonly WebGalaxyData[]
 
 /**
  * What the camera's meter reads looking at the web, cd/m²: the light reaching the eye from everything in the frame
- * over the frame's solid angle (a meter's linear mean). `eye`, `forward`, `up` in display units, as drawn.
+ * over the frame's solid angle (a meter's linear mean). `eye`, `forward`, `up` in display units, as drawn. What `fade`
+ * leaves out of the picture is left out of the reading too.
  */
-export function webGlowMeter(w: WebLightCloud, view: { eye: Vec3; forward: Vec3; up: Vec3; fovY: number; aspect: number }): number {
+export function webGlowMeter(w: WebLightCloud, view: { eye: Vec3; forward: Vec3; up: Vec3; fovY: number; aspect: number }, fade: { centre: Vec3; radius: number; inside: number } | null = null): number {
   const { eye, forward: f, up: u } = view;
   const r: Vec3 = [f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]];
   const ty = Math.tan(view.fovY / 2);
@@ -171,7 +172,8 @@ export function webGlowMeter(w: WebLightCloud, view: { eye: Vec3; forward: Vec3;
       const held = (past: number) => Math.max(0, Math.min(1, 0.5 + past / (2 * wide)));
       const seen = held(d * tx - Math.abs(x * r[0] + y * r[1] + z * r[2])) * held(d * ty - Math.abs(x * u[0] + y * u[1] + z * u[2]));
       // What comes level with the eye thins out rather than going in one step, as the glows are drawn to (`ahead`).
-      const share = seen * aheadShare(d, wide);
+      const left = fade && (at[3 * i]! - fade.centre[0]) ** 2 + (at[3 * i + 1]! - fade.centre[1]) ** 2 + (at[3 * i + 2]! - fade.centre[2]) ** 2 < fade.radius ** 2 ? fade.inside : 1;
+      const share = seen * left * aheadShare(d, wide);
       if (share <= 0) continue;
       // Inside a glow its light comes from all round: count it as seen from its own width. A point stops growing close by.
       const r2 = x * x + y * y + z * z;
