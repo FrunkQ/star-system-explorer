@@ -11,7 +11,7 @@ export const OVALS_MAX = 2;
 export const LINES_MAX = 4;
 export const CURTAINS_MAX = 4;
 /** Steps a look takes through the glowing air, on each side of its lowest point. */
-export const MARCH_STEPS = 48;
+export const MARCH_STEPS = 24;
 /** From the ground a look cuts across a curtain's finest rays, so it takes more: at 48 the sum moved by a fifth with where
  * the steps fell, and the picture was hatched. */
 export const SKY_STEPS = 96;
@@ -100,6 +100,8 @@ export const SWAY = { by: 2.8, over: 2.7 };
 /** Curtains' places across the oval: spread over this share of its width, each wandering by this share. */
 export const SPREAD = 0.85;
 export const WANDER = 0.1;
+/** The farthest from its oval's middle a curtain's own middle can lie, over the oval's width: its place, its wander and every fold at once. */
+export const REACH = SPREAD * (0.5 - 0.5 / CURTAINS_MAX) + WANDER + FOLDS.reduce((a, w) => a + w.a * Math.hypot(...w.to), 0);
 /** Full width at half height over a bell curve's own width. */
 export const FWHM = 2 * Math.sqrt(2 * Math.log(2));
 

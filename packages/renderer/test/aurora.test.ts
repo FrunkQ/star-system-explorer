@@ -363,3 +363,18 @@ test("a look from the ground takes enough steps that where they fall does not sh
     }
   assert.ok(worst < 0.01, `the sum moves by ${(100 * worst).toFixed(1)} % with where its steps fall`);
 });
+
+test("no curtain hangs farther from its oval than the picture looks for one", async () => {
+  const { FOLDS, REACH, ovalLight } = await import("../src/aurora-curtains.ts");
+  assert.ok(FOLDS.length > 0);
+  const o = { colatitude: 0.5, width: 0.19, diffuse: false, shift: 0, bias: 0, share: 1, curtain: 0.004, count: 4, contrast: 12, lines: [] };
+  let inside = 0;
+  for (let i = 0; i < 40000; i++) {
+    const c = 0.2 + 0.6 * ((i * 0.6180339887) % 1);
+    const a = i * 0.0137;
+    const light = ovalLight(o, [0, 0, 1], [0, 0, 0], [Math.sin(c) * Math.cos(a), Math.sin(c) * Math.sin(a), Math.cos(c)]);
+    if (Math.abs(c - o.colatitude) > REACH * o.width + 3 * o.curtain) assert.ok(light < 1e-6, `${light} at ${c}`);
+    else inside = Math.max(inside, light);
+  }
+  assert.ok(inside > 1);
+});
