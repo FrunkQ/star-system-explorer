@@ -5161,7 +5161,7 @@
           </select>
         </label>
         {#if blastOffered}
-          <label class="lander" title="It falls for longer, then stops in one short burn just over the ground, its engines pushed past full"><input type="checkbox" checked={lastBlast ?? plan?.lander["last_blast"] === true} onchange={(e) => (lastBlast = e.currentTarget.checked)} data-last-blast data-blast-s={blastAt ?? undefined} /> Late, hard last burn</label>
+          <label class="lander" style:display="block" title="It falls for longer, then stops in one short burn just over the ground, its engines pushed past full"><input type="checkbox" checked={lastBlast ?? plan?.lander["last_blast"] === true} onchange={(e) => (lastBlast = e.currentTarget.checked)} data-last-blast data-blast-s={blastAt ?? undefined} /> Late, hard last burn</label>
           {#if noBlast}<p class="quiet" data-no-blast>{noBlast}</p>{/if}
         {/if}
         {#if catching.found}<label class="lander"><input type="checkbox" bind:checked={catching.on} data-caught /> Caught by a tower's arms</label>{/if}
