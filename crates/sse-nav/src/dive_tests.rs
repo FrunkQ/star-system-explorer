@@ -249,10 +249,10 @@ fn a_weak_ship_is_told_it_is_too_weak() {
 fn jupiter_is_too_much_for_a_ship_like_it() {
     let mut c = strong();
     c.push_n = 4.5e6;
-    c.heat = 1000.0;
+    c.heat = 66.0;
     let d = fly(&jupiter(), &c, 1.0, 30_000.0, STATION);
     assert!(!d.can && !d.gets_down);
-    assert!(d.words.contains("brake first"), "{}", d.words);
+    assert!(d.words.contains("skin"), "{}", d.words);
     // With a skin that stands it, it gets down and stays there.
     c.heat = 2000.0;
     let d = fly(&jupiter(), &c, 1.0, 30_000.0, STATION);

@@ -10,7 +10,9 @@
 
 use crate::ascent::{ascend, AirAt, Ascent, AscentPack, Engines, Rocket, Site, Stage};
 use crate::breakup::Squeeze;
-use crate::descent::{hazards, level, plan_down, DescentPack, EntryState, Hazard, Lander};
+use crate::descent::{
+    descend, hazards, level, plan_down, DescentOutcome, DescentPack, EntryState, Hazard, Lander,
+};
 use crate::figures::Stands;
 use crate::landing::Craft;
 use crate::{courses::hohmann_dv, sums, G0};
@@ -111,7 +113,12 @@ pub struct Dive {
 /// heavy to leave well (fudge register DV1-climb-loads).
 const LIGHTER: [f64; 2] = [1.5, 1.2];
 /// How steep the ways in it tries are, in shares of the usual one.
-const SLANTS: [f64; 3] = [1.0, 0.6, 0.35];
+const SLANTS: [f64; 6] = [1.0, 0.8, 0.65, 0.55, 0.45, 0.35];
+/// How much of its speed it tries burning off before the air, least first. The burn is taken as done at once
+/// (fudge register DV1-braked-entry).
+const BRAKED: [f64; 6] = [0.0, 0.1, 0.2, 0.3, 0.45, 0.6];
+/// Most push over its weight a climb out of thick air is flown at, where more would be lost to drag.
+const THROTTLED: f64 = 2.0;
 /// A climb starting with less push than this over its weight isn't flown.
 const LEAST_PUSH: f64 = 1.02;
 /// Heights the top of the air is looked for in, m.
@@ -264,45 +271,65 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
         air: &air,
         sutton_graves_k: w.sutton_graves_k,
         surface_wind_m_s: 0.0,
+        spin_m_s: w.spin_m_s,
     };
-    let lander = (v.lander)(aboard);
-    // A crew comes in as steep as suits the world and the ship: the way with the fewest dangers, and of
-    // those the one that leaves most in the tanks.
-    let (mut d, mut told) = (None, (usize::MAX, f64::NAN));
-    for k in SLANTS {
-        let entry = EntryState {
-            altitude_m: top,
-            speed_m_s: m::sqrt(w.gm / r_top) + fall - w.spin_m_s,
-            flight_path_deg: k * pack.entry_fpa_deg,
-        };
-        let o = plan_down(&pack.run, &world_down, &lander, &entry).outcome;
-        let bad = hazards(&lander, &o)
-            .iter()
-            .filter(|h| h.level == "danger")
-            .count()
-            + 10 * usize::from(o.result != "landed");
-        let used = o.propellant_used_kg;
-        if d.is_none() || bad < told.0 || (bad == told.0 && used < told.1) {
-            (d, told) = (Some(o), (bad, used));
+    let speed = m::sqrt(w.gm / r_top) + fall - w.spin_m_s;
+    let into = |k: f64, share: f64| EntryState {
+        altitude_m: top,
+        speed_m_s: speed * (1.0 - share),
+        flight_path_deg: k * pack.entry_fpa_deg,
+    };
+    let bad = |l: &Lander, o: &DescentOutcome| {
+        let dangers = hazards(l, o).iter().filter(|h| h.level == "danger").count();
+        dangers
+            + match o.result.as_str() {
+                "landed" => 0,
+                // Skipped off the air: no way down at all.
+                "still-descending" => 100,
+                _ => 10,
+            }
+    };
+    // A crew comes in as steep as suits the world and the ship, and where the air alone is too much for it
+    // brakes first, no more than it must.
+    let mut found: Option<(usize, f64, f64, Lander, DescentOutcome)> = None;
+    'braked: for share in BRAKED {
+        let burnt = burns(dry_kg + aboard, speed * share, exhaust);
+        if burnt >= aboard {
+            break;
+        }
+        let l = (v.lander)(aboard - burnt);
+        for k in SLANTS {
+            let o = descend(&pack.run, &world_down, &l, &into(k, share)).outcome;
+            let n = bad(&l, &o);
+            if found.as_ref().is_none_or(|f| n < f.0) {
+                found = Some((n, k, burnt, l.clone(), o));
+            }
+            if n == 0 {
+                break 'braked;
+            }
         }
     }
-    let d = d.expect("one way in is always flown");
+    let (n, k, mut braked_kg, mut lander, mut d) = found.expect("the plain way in is always flown");
+    if n > 0 {
+        // All the way down on its engines, as a craft lands where there is no air.
+        let l = (v.lander)(aboard);
+        let o = plan_down(&pack.run, &world_down, &l, &into(k, 0.0)).outcome;
+        if bad(&l, &o) < n {
+            (braked_kg, lander, d) = (0.0, l, o);
+        }
+    }
+    let on_the_way_kg = braked_kg + d.propellant_used_kg;
     out.hazards.extend(hazards(&lander, &d));
-    out.at_level_kg = (aboard - d.propellant_used_kg).max(0.0);
+    out.at_level_kg = (aboard - on_the_way_kg).max(0.0);
     out.down = Some(Way {
-        spent_kg: fare + d.propellant_used_kg,
+        spent_kg: fare + on_the_way_kg,
         s: d.duration_s + half_round(w.gm, r_top, w.parking_m),
         peak_g: d.peak_g,
     });
     if d.result != "landed" {
         let why = match d.result.as_str() {
-            // The planner braked only because the plain way in ends badly.
-            _ if d.method == "engines-from-orbit" => {
-                "the way in is more than it can take, and it hasn't the propellant to brake first"
-                    .into()
-            }
             "burned-up" => format!(
-                "it meets the air too fast for its skin ({:.0} W/cm² against {:.0})",
+                "however it brakes, the air is too hot for its skin ({:.0} W/cm² against {:.0})",
                 d.peak_heat_w_cm2, lander.heat_limit_w_cm2
             ),
             "out-of-fuel" => "it runs out of propellant before it has stopped".into(),
@@ -368,27 +395,37 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
         if spare(kg) < LEAST_PUSH || sums::stage_dv(exhaust, dry_kg + kg, dry_kg) < needs {
             continue;
         }
-        let Ok(a) = (v.rocket)(kg).and_then(|r| ascend(climb, &site, &r, None)) else {
+        let Ok(full) = (v.rocket)(kg) else {
             continue;
         };
-        if a.outcome.result != "orbit" {
-            fell.get_or_insert(a);
-            continue;
-        }
-        let r_orbit = w.radius_m + a.outcome.target_m;
-        let (one, two) = hohmann_dv(w.gm, r_orbit, w.parking_m);
-        let fare = burns(a.outcome.mass_in_orbit_kg, one + two, exhaust);
-        let back = a.outcome.propellant_left_kg - fare;
-        if back >= 0.0 && best.as_ref().is_none_or(|b| back > b.1) {
-            best = Some((kg, back, a));
+        for throttle in [1.0, THROTTLED / spare(kg)] {
+            if throttle > 1.0 {
+                continue;
+            }
+            let Ok(a) = ascend(climb, &site, &held_back(&full, throttle), None) else {
+                continue;
+            };
+            if a.outcome.result != "orbit" {
+                fell.get_or_insert(a);
+                continue;
+            }
+            let r_orbit = w.radius_m + a.outcome.target_m;
+            let (one, two) = hohmann_dv(w.gm, r_orbit, w.parking_m);
+            let fare = burns(a.outcome.mass_in_orbit_kg, one + two, exhaust);
+            let back = a.outcome.propellant_left_kg - fare;
+            if back >= 0.0 && best.as_ref().is_none_or(|b| back > b.1) {
+                best = Some((kg, back, a));
+            }
         }
     }
     let Some((kg, back, a)) = best else {
         let why = match &fell {
-            Some(a) => format!(
-                "its climb falls {:.1} km/s short of an orbit",
-                (m::sqrt(w.gm / r_top) - a.outcome.orbit_speed_m_s).max(0.0) / 1000.0
-            ),
+            Some(a) => a
+                .outcome
+                .why
+                .first()
+                .cloned()
+                .unwrap_or_else(|| "its climb falls short of an orbit".into()),
             None => format!(
                 "with {} aboard it has {:.1} km/s in its tanks, and the orbit alone takes {:.1}",
                 tonnes(most),
@@ -424,6 +461,17 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
         )
     };
     out
+}
+
+/// The same craft with its engines held back to a share of their push.
+// plumbing: one share laid on each engine's push
+fn held_back(r: &Rocket, share: f64) -> Rocket {
+    let mut r = r.clone();
+    for e in r.stages.iter_mut().flat_map(|s| &mut s.engines) {
+        e.thrust_n = e.thrust_n.map(|n| n * share);
+        e.vacuum_thrust_n = e.vacuum_thrust_n.map(|n| n * share);
+    }
+    r
 }
 
 /// The heat a skin gives off when it is as warm as this, W/m²: what the air round it must

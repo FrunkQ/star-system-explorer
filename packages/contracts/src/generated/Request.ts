@@ -732,7 +732,39 @@ brakes_n?: number,
 /**
  * How near the line's two ends may come before the craft touch, m.
  */
-meet_m?: number, run_s: number, } | { "op": "hang_line", 
+meet_m?: number, run_s: number, } | { "op": "plan_dive", 
+/**
+ * The world: its address, or a weather fixture's name.
+ */
+world: string, lat?: number, 
+/**
+ * How deep: the pressure of the level.
+ */
+bar: number, 
+/**
+ * The craft, as `plan_descent`'s `lander` gives one.
+ */
+craft: { design: string } | { build: unknown, year?: number } | unknown, 
+/**
+ * What it has aboard in its parking orbit, t (default full).
+ */
+aboard_t?: number, 
+/**
+ * It hangs on a station there, its engines at rest; else they hold it up.
+ */
+docked?: boolean, 
+/**
+ * The most propellant it can take on there, t (default none).
+ */
+takes_t?: number, stays_s?: number, 
+/**
+ * The parking orbit, in the world's radii from its middle (default the planner's).
+ */
+parking_radii?: number, at_s?: number, 
+/**
+ * Tell where its hull really gives way too: for the GM alone. Without it only its makers' rating is told.
+ */
+true_limit?: boolean, } | { "op": "hang_line", 
 /**
  * The world whose air it is let down into: its address, or a weather fixture's name.
  */
