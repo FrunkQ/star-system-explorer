@@ -1,7 +1,7 @@
 {
  "format": "sse.formulas/1",
  "family": "sse.shadow",
- "about": "Light inside a world's shadow (VP-L3): starlight bent through the limb of its air, reddened along the grazing path and spread out by the bending.",
+ "about": "Shadows and the light in them (VP-L3, GS-E): starlight bent through the limb of a world's air into its shadow, and how much of a star's light and of the sky's is left where a body stands in front of the star.",
  "atoms": [
   {
    "id": "sse.shadow.grazing_column",
@@ -278,6 +278,618 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.shadow.apparent_discs",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "star_radius",
+     "letter": "R"
+    },
+    {
+     "port": "star_distance",
+     "letter": "D"
+    },
+    {
+     "port": "body_radius",
+     "letter": "r"
+    },
+    {
+     "port": "body_distance",
+     "letter": "d"
+    },
+    {
+     "port": "separation",
+     "letter": "theta"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "radius_ratio",
+     "letter": "k"
+    },
+    {
+     "port": "separation_ratio",
+     "letter": "x"
+    }
+   ],
+   "checks": [
+    {
+     "port": "star_radius",
+     "min": 0,
+     "finite": true,
+     "says": "star radius must be zero or more, got {}"
+    },
+    {
+     "port": "star_distance",
+     "min": 0,
+     "finite": true,
+     "says": "star distance must be zero or more, got {}"
+    },
+    {
+     "port": "body_radius",
+     "min": 0,
+     "finite": true,
+     "says": "body radius must be zero or more, got {}"
+    },
+    {
+     "port": "body_distance",
+     "min": 0,
+     "finite": true,
+     "says": "body distance must be zero or more, got {}"
+    },
+    {
+     "port": "separation",
+     "min": 0,
+     "finite": true,
+     "says": "separation must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Winn, J. N. 2010, Transits and Occultations, in Exoplanets, ed. S. Seager, University of Arizona Press: section 2: a transit's depth and shape follow from the two discs' radius ratio and the distance between their centres. https://arxiv.org/abs/1001.2010"
+   ],
+   "shown": "k = asin(r/d) / asin(R/D), x = θ / asin(R/D)",
+   "equation": {
+    "name": "How big a body looks beside its star, and how far off its middle",
+    "formula": "a = asin(min(R / D, 1))\nk = asin(min(r / d, 1)) / a\nx = theta / a",
+    "inputs": {
+     "R": {
+      "kind": "star.radius",
+      "unit": "m",
+      "name": "the star's radius"
+     },
+     "D": {
+      "kind": "shadow.star_distance",
+      "unit": "m",
+      "name": "how far the star is from where you stand"
+     },
+     "r": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "the radius of the body in front"
+     },
+     "d": {
+      "kind": "shadow.body_distance",
+      "unit": "m",
+      "name": "how far that body is from where you stand"
+     },
+     "theta": {
+      "kind": "shadow.apparent_separation",
+      "unit": "1",
+      "name": "angle in the sky between their middles, in radians"
+     }
+    },
+    "outputs": {
+     "k": {
+      "kind": "shadow.radius_ratio",
+      "unit": "1",
+      "name": "how wide the body looks over how wide the star looks"
+     },
+     "x": {
+      "kind": "shadow.separation_ratio",
+      "unit": "1",
+      "name": "how far apart their middles look, over the star's apparent radius"
+     }
+    },
+    "source": {
+     "text": "Winn, J. N. 2010, Transits and Occultations, in Exoplanets, ed. S. Seager, University of Arizona Press",
+     "url": "https://arxiv.org/abs/1001.2010",
+     "where": "section 2"
+    },
+    "explain": {
+     "curious": "The Moon is 400 times smaller than the Sun and 400 times nearer, so the two look the same size. Move the Moon a little further off and it no longer hides the whole Sun: a ring of light is left.",
+     "science": "Angular radii are the arcsines of radius over distance. Their ratio and the separation over the star's angular radius are what the covered share depends on; the sky is taken as flat across the discs."
+    },
+    "examples": [
+     {
+      "R": 695700000.0,
+      "D": 151800000000.0,
+      "r": 1737400.0,
+      "d": 352000000.0,
+      "theta": 0.0,
+      "k": 1.0769788261583522,
+      "x": 0.0
+     },
+     {
+      "R": 695700000.0,
+      "D": 149600000000.0,
+      "r": 1737400.0,
+      "d": 400000000.0,
+      "theta": 0.002,
+      "k": 0.9340050324386588,
+      "x": 0.4300688825145665
+     },
+     {
+      "R": 695700000.0,
+      "D": 149600000000.0,
+      "r": 6371000.0,
+      "d": 384000000.0,
+      "theta": 0.01,
+      "k": 3.567831470711115,
+      "x": 2.1503444125728324
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.shadow.light_left",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "covered_share",
+     "letter": "f"
+    },
+    {
+     "port": "umbra_light",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "light_left",
+     "letter": "L"
+    }
+   ],
+   "checks": [
+    {
+     "port": "covered_share",
+     "min": 0,
+     "max": 1,
+     "finite": true,
+     "says": "covered share must be between 0 and 1, got {}"
+    },
+    {
+     "port": "umbra_light",
+     "min": 0,
+     "finite": true,
+     "says": "umbra light must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Winn, J. N. 2010, Transits and Occultations, in Exoplanets, ed. S. Seager, University of Arizona Press: equation 22 and section 2.3: the light lost is the covered share of an evenly bright disc. https://arxiv.org/abs/1001.2010"
+   ],
+   "shown": "L = 1 − f + f u",
+   "equation": {
+    "name": "How much of a star's light is left when a body stands in front of it",
+    "formula": "L = 1 - f + f * u",
+    "inputs": {
+     "f": {
+      "kind": "shadow.covered_share",
+      "unit": "1",
+      "name": "share of the star's face that is hidden"
+     },
+     "u": {
+      "kind": "shadow.umbra_light",
+      "unit": "1",
+      "name": "light the body's air bends into its full shadow, over the star's own"
+     }
+    },
+    "outputs": {
+     "L": {
+      "kind": "shadow.light_left",
+      "unit": "1",
+      "name": "share of the star's light that still arrives"
+     }
+    },
+    "source": {
+     "text": "Winn, J. N. 2010, Transits and Occultations, in Exoplanets, ed. S. Seager, University of Arizona Press",
+     "url": "https://arxiv.org/abs/1001.2010",
+     "where": "section 2.3"
+    },
+    "explain": {
+     "curious": "Half the Sun hidden leaves half its light. You would hardly notice: the eye adjusts. Only the last sliver going turns day into night.",
+     "science": "Uniform source: limb darkening is left out, which makes the last moments of a partial eclipse up to about twice too bright. Light refracted through the occulter's air replaces the star's where the disc is covered."
+    },
+    "examples": [
+     {
+      "f": 0.0,
+      "u": 0.0,
+      "L": 1.0
+     },
+     {
+      "f": 0.5,
+      "u": 0.0,
+      "L": 0.5
+     },
+     {
+      "f": 1.0,
+      "u": 0.0,
+      "L": 0.0
+     },
+     {
+      "f": 1.0,
+      "u": 0.0002,
+      "L": 0.0002
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.shadow.sight_weight",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "height",
+     "letter": "z"
+    },
+    {
+     "port": "scale_height",
+     "letter": "H"
+    },
+    {
+     "port": "optical_depth",
+     "letter": "tau"
+    },
+    {
+     "port": "air_between",
+     "letter": "X"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "weight",
+     "letter": "w"
+    }
+   ],
+   "checks": [
+    {
+     "port": "scale_height",
+     "min": 0,
+     "finite": true,
+     "says": "scale height must be zero or more, got {}"
+    },
+    {
+     "port": "optical_depth",
+     "min": 0,
+     "finite": true,
+     "says": "optical depth must be zero or more, got {}"
+    },
+    {
+     "port": "air_between",
+     "min": 0,
+     "finite": true,
+     "says": "air between must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Shaw, G. E. 1978, Sky radiance during a total solar eclipse: a theoretical model, Applied Optics 17, 272: the sky's light is summed along the line of sight, each piece of air lit by what the shadow leaves it. https://opg.optica.org/ao/abstract.cfm?uri=ao-17-2-272"
+   ],
+   "shown": "w = e^(−z/H − τ X)",
+   "equation": {
+    "name": "How much a piece of air along a look adds to the sky there",
+    "formula": "w = exp(-z / H - tau * X)",
+    "inputs": {
+     "z": {
+      "kind": "shadow.air_height",
+      "unit": "m",
+      "name": "height of that piece of air over the ground"
+     },
+     "H": {
+      "kind": "atmosphere.scale_height",
+      "unit": "m",
+      "name": "height over which the air thins by e"
+     },
+     "tau": {
+      "kind": "atmosphere.scattering_depth",
+      "unit": "1",
+      "name": "the air's optical depth straight up, in this colour"
+     },
+     "X": {
+      "kind": "shadow.air_between",
+      "unit": "1",
+      "name": "air between you and it, in whole columns straight up"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "shadow.sight_weight",
+      "unit": "1",
+      "name": "its weight in the sky's light"
+     }
+    },
+    "source": {
+     "text": "Shaw, G. E. 1978, Sky radiance during a total solar eclipse: a theoretical model, Applied Optics 17, 272",
+     "url": "https://opg.optica.org/ao/abstract.cfm?uri=ao-17-2-272",
+     "where": "section II"
+    },
+    "explain": {
+     "curious": "Under a total eclipse the sky low down all round glows like a sunset: that far air is outside the shadow and still in sunlight. Its blue is lost on the long way to you, so it looks orange.",
+     "science": "Single scattering in an exponential air: the scatterers at height z go as exp(-z/H), and their light is dimmed by exp(-tau X) on the way. Dimming of the star's light on its way to each piece of air is taken as the same along the look."
+    },
+    "examples": [
+     {
+      "z": 0.0,
+      "H": 8000.0,
+      "tau": 0.1,
+      "X": 0.0,
+      "w": 1.0
+     },
+     {
+      "z": 8000.0,
+      "H": 8000.0,
+      "tau": 0.1,
+      "X": 0.632,
+      "w": 0.34534892370015224
+     },
+     {
+      "z": 4000.0,
+      "H": 8000.0,
+      "tau": 0.24,
+      "X": 10.0,
+      "w": 0.05502322005640723
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.shadow.sky_left",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "sky_direct",
+     "letter": "a"
+    },
+    {
+     "port": "sky_mean",
+     "letter": "b"
+    },
+    {
+     "port": "optical_depth",
+     "letter": "tau"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "sky_left",
+     "letter": "S"
+    }
+   ],
+   "checks": [
+    {
+     "port": "sky_direct",
+     "min": 0,
+     "finite": true,
+     "says": "direct sky share must be zero or more, got {}"
+    },
+    {
+     "port": "sky_mean",
+     "min": 0,
+     "finite": true,
+     "says": "mean sky share must be zero or more, got {}"
+    },
+    {
+     "port": "optical_depth",
+     "min": 0,
+     "finite": true,
+     "says": "optical depth must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Shaw, G. E. 1978, Sky radiance during a total solar eclipse: a theoretical model, Applied Optics 17, 272: in totality the sky overhead is lit by second scattering of light from air outside the shadow. https://opg.optica.org/ao/abstract.cfm?uri=ao-17-2-272",
+    "Shaw, G. E. 1975, Sky brightness and polarization during the 1973 African eclipse, Applied Optics 14, 388: measured: overhead the sky falls by a factor of about 10^4 in totality. https://opg.optica.org/ao/abstract.cfm?uri=ao-14-2-388"
+   ],
+   "shown": "S = a + m (b − a), m = 1 − (1 − e^(−τ)) / τ",
+   "equation": {
+    "name": "How much of the sky's brightness is left in an eclipse",
+    "formula": "m = if tau > 1 / (32 * 32 * 32) then 1 - (1 - exp(-tau)) / tau else tau / 2\nS = a + m * (b - a)",
+    "inputs": {
+     "a": {
+      "kind": "shadow.sky_direct",
+      "unit": "1",
+      "name": "share of starlight left on the air along this look"
+     },
+     "b": {
+      "kind": "shadow.sky_mean",
+      "unit": "1",
+      "name": "share left over the whole sky's light"
+     },
+     "tau": {
+      "kind": "atmosphere.scattering_depth",
+      "unit": "1",
+      "name": "the air's optical depth straight up, in this colour"
+     }
+    },
+    "outputs": {
+     "S": {
+      "kind": "shadow.sky_left",
+      "unit": "1",
+      "name": "share of the sky's brightness left there"
+     }
+    },
+    "source": {
+     "text": "Shaw, G. E. 1978, Sky radiance during a total solar eclipse: a theoretical model, Applied Optics 17, 272",
+     "url": "https://opg.optica.org/ao/abstract.cfm?uri=ao-17-2-272",
+     "where": "section II"
+    },
+    "explain": {
+     "curious": "Even deep in the Moon's shadow the sky is not black. Light from the bright air beyond the shadow's edge is scattered in from all round, so it looks like deep dusk.",
+     "science": "The share of light scattered again on its way out of a slab of optical depth tau is 1 - (1 - exp(-tau))/tau; that share takes the sky's mean light, the rest the light left on the look itself. Scattering beyond the second order is left out."
+    },
+    "examples": [
+     {
+      "a": 1.0,
+      "b": 1.0,
+      "tau": 0.2,
+      "S": 1.0,
+      "tolerance": 1e-09
+     },
+     {
+      "a": 0.0,
+      "b": 0.001,
+      "tau": 0.1,
+      "S": 4.837418035959518e-05,
+      "tolerance": 1e-09
+     },
+     {
+      "a": 0.5,
+      "b": 0.4,
+      "tau": 0.0,
+      "S": 0.5,
+      "tolerance": 1e-09
+     },
+     {
+      "a": 1e-05,
+      "b": 0.001,
+      "tau": 0.24,
+      "S": 0.00011983992689953304,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.shadow.corona_brightness",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "distance",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "brightness",
+     "letter": "B"
+    }
+   ],
+   "checks": [
+    {
+     "port": "distance",
+     "min": 1,
+     "finite": true,
+     "says": "distance must be one stellar radius or more, got {}"
+    }
+   ],
+   "references": [
+    "Baumbach, S. 1937, Strahlung, Ergiebigkeit und Elektronendichte der Sonnenkorona, Astronomische Nachrichten 263, 121: I/I_sun = 1e-6 (0.0532 r^-2.5 + 1.425 r^-7 + 2.565 r^-17), from eclipse photographs. Unverified: from the standard form of the fit. https://ui.adsabs.harvard.edu/abs/1937AN....263..121B"
+   ],
+   "shown": "B = 10⁻⁶ (0.0532 r^−2.5 + 1.425 r^−7 + 2.565 r^−17)",
+   "equation": {
+    "name": "How bright a star's corona looks beside its hidden disc",
+    "formula": "B = millionth * (a * r ^ (-5 / 2) + b * r ^ (-7) + c * r ^ (-17))",
+    "inputs": {
+     "r": {
+      "kind": "shadow.corona_distance",
+      "unit": "1",
+      "name": "distance from the star's middle, in its radii"
+     },
+     "millionth": {
+      "kind": "model.millionth",
+      "unit": "1",
+      "name": "a millionth"
+     },
+     "a": {
+      "kind": "model.corona_far",
+      "unit": "1",
+      "name": "the far corona's share"
+     },
+     "b": {
+      "kind": "model.corona_middle",
+      "unit": "1",
+      "name": "the middle corona's share"
+     },
+     "c": {
+      "kind": "model.corona_near",
+      "unit": "1",
+      "name": "the share close to the edge"
+     }
+    },
+    "outputs": {
+     "B": {
+      "kind": "shadow.corona_brightness",
+      "unit": "1",
+      "name": "brightness over the middle brightness of the star's disc"
+     }
+    },
+    "source": {
+     "text": "Baumbach, S. 1937, Strahlung, Ergiebigkeit und Elektronendichte der Sonnenkorona, Astronomische Nachrichten 263, 121",
+     "url": "https://ui.adsabs.harvard.edu/abs/1937AN....263..121B",
+     "where": "the brightness law"
+    },
+    "explain": {
+     "curious": "The Sun's pale crown is always there, a million times fainter than its face. Only when something hides the whole face can you see it.",
+     "science": "Baumbach's fit to ten eclipses' photometry, K and F corona together, averaged round the disc. Used for every star until the kernel has a coronal density model."
+    },
+    "examples": [
+     {
+      "r": 1.0,
+      "B": 4.0432e-06
+     },
+     {
+      "r": 1.5,
+      "B": 1.0531089890277606e-07
+     },
+     {
+      "r": 3.0,
+      "B": 4.0643789567791646e-09
+     }
+    ]
+   },
+   "models": {
+    "millionth": {
+     "value": 1e-06,
+     "grade": "derived",
+     "source": "one in a million"
+    }
+   },
+   "params": [
+    {
+     "param": "a",
+     "letter": "a",
+     "default": 0.0532,
+     "range": [
+      0.0,
+      20.0
+     ],
+     "description": "millionths of the disc's brightness in the slow r^-2.5 fall (Baumbach 1937: 0.0532)"
+    },
+    {
+     "param": "b",
+     "letter": "b",
+     "default": 1.425,
+     "range": [
+      0.0,
+      20.0
+     ],
+     "description": "millionths in the r^-7 fall (1.425)"
+    },
+    {
+     "param": "c",
+     "letter": "c",
+     "default": 2.565,
+     "range": [
+      0.0,
+      20.0
+     ],
+     "description": "millionths in the r^-17 fall, close to the edge (2.565)"
+    }
+   ]
   }
  ]
 }
