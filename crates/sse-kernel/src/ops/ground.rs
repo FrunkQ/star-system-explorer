@@ -159,6 +159,26 @@ impl Kernel {
         let mut raisers = None;
         let mut space = None;
         let mut map = None;
+        // A place on land gets its own share of its band's rain, off the ground the map shows.
+        let rain_share = match (&want[..], &conditions, &system, &body, height_m) {
+            ("place", None, Some(s), Some(b), Some(_)) if sea != Some(true) => {
+                let w = self.world_ask(None, Some(s.clone()), Some(b.clone()), at_s)?;
+                survey::surveyed(self.world_from(&w), None, true)
+                    .ok()
+                    .and_then(|(_, _, _, sv, _, _)| {
+                        let layers = sv.atlas.layers()?;
+                        let (la, lo) = (lat.unwrap_or(0.0), lon.unwrap_or(0.0));
+                        let d = sse_weather::formations::dir(la, lo);
+                        layers.climate.liquid.as_ref()?;
+                        Some(
+                            layers
+                                .climate
+                                .rain_share(la.to_radians(), layers.wetness(d)),
+                        )
+                    })
+            }
+            _ => None,
+        };
         let conditions = match (conditions, system, body) {
             (Some(c), _, _) => Some(c),
             (None, Some(system), Some(body)) => {
@@ -211,6 +231,7 @@ impl Kernel {
             ground: (height_m.is_some() || sea.is_some()).then(|| sse_weather::place::Ground {
                 height_m: height_m.unwrap_or(0.0),
                 sea: sea.unwrap_or(false) || frozen_sea,
+                rain_share,
             }),
             frozen_sea,
             atlas: self.observe.atlas.clone(),
