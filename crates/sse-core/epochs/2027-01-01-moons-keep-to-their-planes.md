@@ -1,0 +1,1 @@
+A moon's orbit is read on the plane it keeps to (its planet's equator close in, its planet's orbit far out), no longer the system's own plane, and 31 Solar System moons stand where JPL's ephemerides have them. In the stored answers only Sol's place chain moves: Earth, swung by its Moon, by about 20 km.

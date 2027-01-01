@@ -374,6 +374,9 @@ jobs:
       - run: node tests/ui/pack-pages.e2e.mjs --screens ui-screens/pack-pages
       # Tags (TG10): put on, told, held off, found, lit on the map in their colours, kept in Your tags, automatic ones.
       - run: node tests/ui/tags.e2e.mjs --screens ui-screens/tags
+      # Consoles (CN1): what stays on each player's screen, secrets waiting for the GM; the big screen from any view.
+      - run: node tests/ui/consoles.e2e.mjs --screens ui-screens/consoles
+      - run: node tests/ui/big-screen.e2e.mjs --screens ui-screens/big-screen
       # Mission plans: a pack's plan changed by its figures and flown (MS1 to MS4), and a plan made by hand (MS5).
       - run: node tests/ui/scenarios.e2e.mjs --screens ui-screens/scenarios
       - run: node tests/ui/plan-maker.e2e.mjs --screens ui-screens/plan-maker

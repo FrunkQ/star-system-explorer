@@ -305,9 +305,11 @@ pub fn engines_at(at: &str) -> impl Iterator<Item = &'static Engine> + '_ {
 /// (CT4b): a flow of its own that starts at [`WORLD_RESOLVED`] and publishes
 /// one of these drives the world. Any other shipped flow a GM starts there
 /// is shown beside the facts.
-const WORLD_ASKS: [&str; 2] = [MAGNETIC_MOMENT, TIDAL_POWER];
+const WORLD_ASKS: [&str; 3] = [MAGNETIC_MOMENT, TIDAL_POWER, PLANE_TILT];
 pub const MAGNETIC_MOMENT: &str = "body.magnetic_moment";
 pub const TIDAL_POWER: &str = "tides.heating_power";
+/// The plane a moon's orbit keeps to (MP1).
+pub const PLANE_TILT: &str = "plane.tilt";
 
 /// Whether the kernel's own work runs `doc` while a world's facts are worked
 /// out.

@@ -148,6 +148,8 @@ export const SHELL_PARTS: readonly ShellPart[] = [
   { id: "stepper", words: "The stepper: Out and In at the end of the level line (Page Up, Page Down)", desks: ["run"] },
   { id: "subtitle", words: "The line under the name: the place's subtitle and the date" },
   { id: "desk-switch", words: "The desk switch: Explore, Edit, Play" },
+  // Always on Play; on the other two while a screen is up, or the GM has opened it with S (CN1).
+  { id: "big-screen", words: "Big screen: change what the table sees from wherever you are (S); on the other desks while a screen is up", desks: ["run"] },
   // On Play, three kinds only: Game master, The table, each role (design section 3.1); the rest and Make your own are
   // Explore's and Build's.
   {
