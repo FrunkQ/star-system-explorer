@@ -58,6 +58,8 @@ export type SkyLight = "lifted" | "eye" | "camera";
 /** The sky's light for a camera mode (a postcard keeps its own; none kept is Auto). */
 export const skyLightOf = (mode: CameraMode | undefined): SkyLight => (mode === "eye" ? "eye" : mode === "manual" ? "camera" : "lifted");
 export const SKY_LIFT_SAYS = "The sky behind is lifted, a composite: Human eye shows it at its real brightness.";
+/** Said until the sky behind is all in: a first visit's comes in behind the worlds, and is kept for every place seen after. */
+export const SKY_FILLS_SAYS = "The sky behind is still filling in: its stars first, then the Milky Way.";
 export const EXPOSURE_WORDS: Record<ViewExposure, string> = { long: "Long exposure", eye: "Eye" };
 /** The exposure amount in True (design 3.7): stops either side of what the exposure gives, each doubling or halving the light. */
 /** Compensation steps (camera.ts COMP_STEPS: thirds of a stop from −6 to +6). */

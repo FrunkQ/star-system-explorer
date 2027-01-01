@@ -10,7 +10,7 @@ import { ADDED } from "./added-light.ts";
 import { farFirst, keepShapes, letGo, nearFirst } from "./kept-shapes.ts";
 import { dotAngle, dotPx, dotSprite, ribbon, roundDots, setDots } from "./screen-dots.ts";
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, PointsNodeMaterial, SpriteNodeMaterial } from "three/webgpu";
-import { attribute, clamp, dot, float, fwidth, length, max, normalize, normalView, positionView, texture as textureNode, sRGBTransferEOTF, uniform, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
+import { attribute, clamp, dot, float, Fn, fwidth, length, materialColor, max, min, normalize, normalView, positionView, select, sqrt, texture as textureNode, sRGBTransferEOTF, uniform, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
 import type { TrueTexture } from "./true-look.ts";
 import { ringLight, RING_LOOK_SCALE, type RingLookData } from "./rings.ts";
@@ -34,7 +34,7 @@ import { makeDeckMaterial, overGround, type DeckMaterial, type DeckTime } from "
 import { makeFaceRoll, type FaceRoll } from "./gpu-face-roll.ts";
 import type { FlowStorm } from "./true-air.ts";
 import type { CloudDecks } from "./cloud-cover.ts";
-import { STAR_LIGHT } from "./star-light.ts";
+import { STAR_LIGHT, toneChoice } from "./star-light.ts";
 import type { AuroraDraw } from "./aurora.ts";
 import { disposeWireEdges, VECTOR_SPOTS_FROM_PX, type WireSpots, wireDots, wireGround, wireLights, wireLines, wireMesh, WIRE_KEEP, type WireLook } from "./wire-look.ts";
 
@@ -233,6 +233,8 @@ export interface GpuStars {
   dome_weight?: number;
   /** The dome's own gain at a long exposure (sky-dome.ts `domeGain`); absent, the stars' `gain`. */
   dome_gain?: number;
+  /** That gain gives the dome's level on the screen: what the tone curve's toe takes is put back (sky-dome.ts `domeFor`). */
+  dome_shown?: boolean;
 }
 
 import { createForms, type FormsLayer, type GpuForm } from "./gpu-forms.ts";
@@ -328,7 +330,16 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
   let starSig = "";
   // The sky's dome (Y5d): one sphere, its texture replaced when the dome's key changes. Half floats hold the dome
   // over its brightest texel; that scale rides on the material's colour with the gain.
-  const domeMat = new MeshBasicMaterial({ side: BackSide, depthWrite: false, depthTest: false });
+  const domeMat = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, depthTest: false });
+  // A lifted sky's gain gives its level on the screen, so what the tone curve's toe will take is put back first
+  // (star-light.ts `toeTakes`, the same sum). 0: nothing put back; else the finish's exposure.
+  const uDomeToe = uniform(0);
+  domeMat.colorNode = Fn(() => {
+    const c = vec3(materialColor as unknown as ReturnType<typeof vec3>).toVar();
+    const least = min(c.r, min(c.g, c.b)).mul(uDomeToe);
+    const back = select(least.lessThan(0.04), sqrt(max(least, 0).div(6.25)).sub(least), float(0.04));
+    return vec4(c.add(select(uDomeToe.greaterThan(0), back.div(max(uDomeToe, 1e-9)), float(0))), 1);
+  })();
   const domeMesh = new Mesh(new SphereGeometry(8e3, 64, 32), domeMat);
   domeMesh.renderOrder = -2;
   domeMesh.frustumCulled = false;
@@ -1198,6 +1209,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
             domeKey = dome.key;
           }
           domeMat.color.setScalar(domeScale * (o.stars.dome_gain ?? o.stars.gain ?? 1) * (o.stars.dome_weight ?? 1));
+          uDomeToe.value = o.stars.dome_shown && o.finish && !o.finish.stretch && toneChoice() === "neutral" ? (o.finish.exposure ?? 1) : 0;
           scene.add(domeMesh);
         }
       }

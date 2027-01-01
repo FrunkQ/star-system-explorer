@@ -106,13 +106,28 @@ export function homeShare(host_lsun: number, orbit_m: number): number {
 export const ADAPT_RANGE = 1e5;
 
 /**
+ * The light a star's disc lays on level ground, over what it would from straight overhead: its height (`sun_z`, a sine)
+ * averaged over the part of it above the horizon. A star half set still lights the land; taken as a point it was gone
+ * at that moment, and an airless world's picture opened for the dead of night with the star still in it (Mercury).
+ */
+export function discHeight(sun_z: number, r: number): number {
+  const s = Math.sin(Math.min(Math.PI / 2, Math.max(0, r)));
+  if (sun_z >= s) return sun_z;
+  if (sun_z <= -s) return 0;
+  // The mean over a disc of max(0, z + s x), x across it: the cap's integral.
+  const c = -sun_z / s;
+  const q = Math.sqrt(1 - c * c);
+  return (sun_z * (Math.acos(c) - c * q) + (2 / 3) * s * q ** 3) / Math.PI;
+}
+
+/**
  * The exposure for the light about the eye: `day` (the exposure for a sunlit scene) times how much darker the scene is
  * than with the sun 45° up, capped at ADAPT_RANGE. The scene's light is the zenith sky's plus sunlit ground of albedo
  * 0.1, so an airless world in daylight stays at the day's exposure (its ground is bright, its stars too faint to show)
  * and any world at night opens up until its stars show. A stand-in for the eye's adaptation (fudge register).
  */
-export function adaptedExposure(day: number, o: { sun_z: number; tau_green: number; radius_m: number; scale_height_m: number }): number {
-  const light = (muS: number) => skyRadiance(o.tau_green, 1, muS, muS, o.radius_m, o.scale_height_m) + (Math.max(0, muS) * sunTransmittance(o.tau_green, muS, o.radius_m, o.scale_height_m) * 0.1) / Math.PI;
+export function adaptedExposure(day: number, o: { sun_z: number; /** The star's angular radius, radians; absent: a point. */ sun_radius?: number; tau_green: number; radius_m: number; scale_height_m: number }): number {
+  const light = (muS: number) => skyRadiance(o.tau_green, 1, muS, muS, o.radius_m, o.scale_height_m) + (discHeight(muS, o.sun_radius ?? 0) * sunTransmittance(o.tau_green, muS, o.radius_m, o.scale_height_m) * 0.1) / Math.PI;
   const ref = light(Math.SQRT1_2);
   const now = light(o.sun_z);
   return day * Math.min(ADAPT_RANGE, ref / Math.max(now, ref / ADAPT_RANGE));

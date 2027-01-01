@@ -7,14 +7,14 @@
 <script lang="ts" module>
   import { composeFaces, TILE_SAMPLES, type FieldReadJson, type LiveStar } from "../../../renderer/src/index.ts";
   // Every world's True look, read once for the page and shared with the body card's globe (body/src/true-store.ts).
-  import { trueSurfaces, truePlumes, trueSaid, trueAirs, laidTiles, layFiner, readRoughWorld, readTrueWorld, roughAir, trueRough, onStirred, onTrue, noteClockRunning, type TrueAir } from "../../body/src/true-store.ts";
+  import { trueSurfaces, truePlumes, trueSaid, trueAirs, laidTiles, layFiner, readRoughWorld, readTrueWorld, roughAir, trueRough, onStirred, onTrue, noteClockRunning, faceStale, type TrueAir } from "../../body/src/true-store.ts";
   /** read_field's Solar System fixture, read once for the page (Mag, V10e). */
   let solFields: Promise<FieldReadJson[]> | null = null;
 </script>
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { BLACK_HOLE, LIGHT_ASKED, reachStart, pressFrames, sayNumber, primaryOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, DEFAULT_VIEW, readShapes, skyStore, SKY_LIFT_SAYS, SKY_STEPS, type KeptSky, type SmallShape, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { BLACK_HOLE, LIGHT_ASKED, reachStart, pressFrames, sayNumber, primaryOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, DEFAULT_VIEW, readShapes, skyStore, SKY_LIFT_SAYS, SKY_FILLS_SAYS, SKY_STEPS, type KeptSky, type SmallShape, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { SYSTEM_CHART_CONTROLS } from "./controls.ts";
   import SkyCard from "./SkyCard.svelte";
   import { CraftModels } from "./crafts-here.ts";
@@ -308,16 +308,13 @@
       // and once the clock stops away from its date or after a quick read (mixed face, folds, then the traced still).
       const c0 = untrack(() => ctx.workspace.clock);
       const tm0 = untrack(() => ctx.workspace.time);
-      // The kernel's date now, as the faces carry theirs.
-      const T0 = c0 && tm0 ? Number(tm0.epoch_s) + clockAt(c0, pictureNow()) : undefined;
+      // The kernel's date now, as the faces carry theirs. A world's clouds go by it too (Y5s): the day's weather, whatever
+      // date the world was first read at. The chosen world's follow the clock by themselves (PQ-CL2, below).
+      const T0 = c0 && tm0 ? Number(tm0.epoch_s) + clockAt(c0, pictureNow()) : now !== undefined ? Number(now) : undefined;
       if (T0 !== undefined)
         for (const w of worlds) {
           const key = `${sys}|${w.address}`;
-          const a = trueAirs.get(key);
-          if (a?.faceAt_s === undefined || !trueSurfaces.has(key)) continue;
-          const off = Math.abs(T0 - a.faceAt_s);
-          const running = c0!.rate !== 0;
-          if (running ? off < GIANT_REKEY_S : off < GIANT_REST_S && !a.quick) continue;
+          if (!trueSurfaces.has(key) || (w.address === sel && trueAirs.get(key)?.skyAt_s !== undefined) || !faceStale(trueAirs.get(key), T0, !!c0 && c0.rate !== 0)) continue;
           trueSurfaces.delete(key), trueAirs.delete(key), trueSaid.delete(key);
         }
       let none = 0;
@@ -440,7 +437,7 @@
       const tm = untrack(() => ctx.workspace.time);
       if (!tm) return;
       const T = Number(tm.epoch_s) + clockAt(c, pictureNow());
-      for (const [key, a] of trueAirs) if (key.startsWith(`${sys}|`) && a.faceAt_s !== undefined && Math.abs(T - a.faceAt_s) >= GIANT_REKEY_S) return void giantTick++;
+      for (const [key, a] of trueAirs) if (key.startsWith(`${sys}|`) && faceStale(a, T, true)) return void giantTick++;
     }, 1000);
     return () => clearInterval(timer);
   });
@@ -462,9 +459,6 @@
   // deck's zonal wind (gpu-cloud-decks.ts). Stopped, the decks are the kernel's for the date shown. A few small
   // pictures a world, dropped once the clock has passed them.
   const CLOUD_KEY_WALL_S = 2;
-  /** JB7: how far the clock runs from a giant's face before a fresh one is read while it plays, and once it stops. */
-  const GIANT_REKEY_S = 2 * sheetConstant("day");
-  const GIANT_REST_S = sheetConstant("day") / 4;
   $effect(() => {
     const sys = scene.system;
     const sel = ctx.workspace.selection;
@@ -778,7 +772,7 @@
   );
   // Auto's lifted sky (Alex, 22 Dec 2026: the starfield always there) says its lift, so the picture never claims to be
   // what an eye sees; at the eye's exposure the faint stars speak for themselves.
-  const skyNote = $derived(!shownView.sky && looksTrue ? "Sky off: the background stars and galaxy glow are not drawn." : skyBehind && shownView.skyLight === "lifted" ? SKY_LIFT_SAYS : "");
+  const skyNote = $derived(!shownView.sky && looksTrue ? "Sky off: the background stars and galaxy glow are not drawn." : looksTrue && shownView.sky && !skyWhole ? SKY_FILLS_SAYS : skyBehind && shownView.skyLight === "lifted" ? SKY_LIFT_SAYS : "");
   // What the chosen world's face could not show (a colour the sheet lacks, a giant's dark deep air, its shape's
   // source), said for that world alone: every world's lines at once ran to 8,700 characters over the whole picture on
   // Sol (the PQ0 shoot, 2 Dec).

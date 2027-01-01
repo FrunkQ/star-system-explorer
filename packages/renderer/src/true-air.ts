@@ -49,6 +49,8 @@ export interface AirLook {
    * ground. `tex` is the two laid together.
    */
   clouds?: TrueTexture;
+  /** With `clouds`: the kernel's date the weather is for, seconds. */
+  sky_at_s?: number;
   /** The world's air in its own radius, from the kernel's optics (VP-A3), for the rim and terminator. */
   air?: AirShape;
   /**
@@ -605,7 +607,7 @@ export function withAir(ground: TrueTexture, tiles: readonly WeatherTile[], colo
   const tex = paint(st, g, ground.width, ground.height, tint, null, c, DEEP_AIR, f, n ? layers : null);
   const decks: CloudDecks | undefined = n ? { width: ground.width, height: ground.height, layers, freq: coverFrequency(spacing(st.n)), offsets: coverOffsets(seed, at_s), ...(at_s !== undefined ? { banks: { seed, at_s } } : {}), zonal: new Float32Array(ground.height * 4), ...deckHeights(cells, n) } : undefined;
   const clear = (!st.cover || st.cover.every((v) => v === 0)) && c.every((v) => v === 0) && f.every((v) => v === 255);
-  return { tex, said: words(st, false), ground, clouds: { width: ground.width, height: ground.height, data: c, mean: [0, 0, 0], filter: f, ...(decks ? { decks } : {}), ...(clear ? { clear } : {}) } };
+  return { tex, said: words(st, false), ground, clouds: { width: ground.width, height: ground.height, data: c, mean: [0, 0, 0], filter: f, ...(decks ? { decks } : {}), ...(clear ? { clear } : {}) }, ...(at_s !== undefined ? { sky_at_s: at_s } : {}) };
 }
 
 // ------------------------------------------------------------------ the picture carried by its winds (VP-A1)
