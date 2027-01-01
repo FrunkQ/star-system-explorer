@@ -2,7 +2,7 @@
 // distance from it (metres, f64), never a flattened system-wide position.
 // The view shows one frame at a time (rendering rule 2): a centre body and
 // the bodies that orbit it, at log-scaled display distances.
-import { KM_PER_AU, constant, fact, parentOf, primaryOf, subjectName, type LightLeft, type Mark, type PlayerScene, type PlayerSubject, type SceneSubject, type SystemScene } from "../../../ui-contract/src/index.ts";
+import { KM_PER_AU, constant, fact, orbitWay, parentOf, primaryOf, subjectName, type LightLeft, type Mark, type PlayerScene, type PlayerSubject, type SceneSubject, type SystemScene } from "../../../ui-contract/src/index.ts";
 import type { FrameNode } from "../../../renderer/src/index.ts";
 import type { SmallSample } from "./small-sample.ts";
 import type { SmallShape } from "../../../ui-contract/src/index.ts";
@@ -23,6 +23,8 @@ export interface Body3D {
   /** Its period (seconds) and the clock time its phase is for (seconds since the campaign's epoch), when the kernel gave them: the picture runs it on between answers (CLK1). */
   period_s?: number;
   phase_at_s?: number;
+  /** The clock time it is drawn at, when the picture has run it on from `phase_at_s`. */
+  drawn_at_s?: number;
   mark: Mark | null;
   /** Set loose by its star and on its way out (a look ahead): `a_m` is where it is, so no orbit is drawn for it and the frame's scale does not follow it. */
   leaving?: boolean;
@@ -109,7 +111,7 @@ function lightOf(s: SceneSubject): { luminosity_w?: number; bond_albedo?: number
     return typeof f?.value === "number" && f.value >= 0 ? f.value : null;
   };
   const l = v("luminosity_sun");
-  const a = v("albedo");
+  const a = v("albedo") ?? s.bond_albedo ?? null;
   return { ...(l !== null && l > 0 ? { luminosity_w: l * constant("L_sun") } : {}), ...(a !== null && a <= 1 ? { bond_albedo: a } : {}) };
 }
 
@@ -217,6 +219,9 @@ export function fromPlayerScene(scene: PlayerScene, field: string, mark?: (s: Pl
 
 export const AU = KM_PER_AU * 1000;
 
+/** The unit direction a body is drawn in from its parent: round its own orbit's plane, run on to the picture's time. */
+export const wayOf = (b: Body3D): [number, number, number] => orbitWay({ ...b, at_s: b.phase_at_s }, b.drawn_at_s);
+
 export interface FrameLayout {
   centre: Body3D;
   placed: Body3D[];
@@ -247,9 +252,9 @@ export function layout(bodies: readonly Body3D[], centreId: string, held?: reado
   const nodes: FrameNode[] = [{ id: centre.id, parent: null, local: [0, 0, 0] }];
   for (const b of placed) {
     const d = r(b.a_m!);
-    const t = (b.phase_deg * Math.PI) / 180;
+    const w = wayOf(b);
     ring.set(b.id, d);
-    nodes.push({ id: b.id, parent: centre.id, local: [d * Math.cos(t), d * Math.sin(t), 0] });
+    nodes.push({ id: b.id, parent: centre.id, local: [d * w[0], d * w[1], d * w[2]] });
   }
   return { centre, placed, unplaced, nodes, ring, inner_m: inner, outer_m: outer, dist: r };
 }
@@ -273,9 +278,9 @@ export function layoutReal(bodies: readonly Body3D[], centreId: string, held?: r
   const nodes: FrameNode[] = [{ id: centre.id, parent: null, local: [0, 0, 0] }];
   for (const b of placed) {
     const d = r(b.a_m!);
-    const t = (b.phase_deg * Math.PI) / 180;
+    const w = wayOf(b);
     ring.set(b.id, d);
-    nodes.push({ id: b.id, parent: centre.id, local: [d * Math.cos(t), d * Math.sin(t), 0] });
+    nodes.push({ id: b.id, parent: centre.id, local: [d * w[0], d * w[1], d * w[2]] });
   }
   return { centre, placed, unplaced, nodes, ring, inner_m: placed.length ? placed[0]!.a_m! : 0, outer_m: outer, dist: r };
 }
@@ -302,7 +307,7 @@ export interface RestBody {
  * star): its true place would sit nowhere near its planet as drawn. Real leaves nothing out.
  *
  * One mechanism for any world: parent, siblings, the star, other planets and their moons. Places are worked out down
- * from the bodies' nearest shared parent, each its distance and phase in its parent's plane (the layout's own rule),
+ * from the bodies' nearest shared parent, each its distance and the way to it round its own orbit (the layout's own rule, `wayOf`),
  * never as one flattened system-wide position (rendering rule 2). A body whose place is spread for display
  * (`phase_known` false) is left out: a made-up place would tell a lie.
  */
@@ -326,8 +331,8 @@ export function restOfSystem(bodies: readonly Body3D[], lay: FrameLayout, real: 
   const own = (b: Body3D): [number, number, number] | null => {
     if (b.parent === null) return [0, 0, 0];
     if (b.a_m === null || !(b.a_m > 0) || !b.phase_known) return null;
-    const t = (b.phase_deg * Math.PI) / 180;
-    return [b.a_m * Math.cos(t), b.a_m * Math.sin(t), 0];
+    const w = wayOf(b);
+    return [b.a_m * w[0], b.a_m * w[1], b.a_m * w[2]];
   };
   // A chain's first `stop` steps summed: where its first body is from the chain's body at `stop`.
   const down = (c: Body3D[], stop: number): [number, number, number] | null => {
@@ -382,8 +387,8 @@ export function placedBodies(bodies: readonly Body3D[]): Map<string, { id: strin
     else if (depth < 16 && b.phase_known) {
       const up = byId.get(b.parent);
       const base = up ? place(up, depth + 1) : null;
-      const t = (b.phase_deg * Math.PI) / 180;
-      const own: V | null = b.r_m ?? (b.a_m !== null ? [b.a_m * Math.cos(t), b.a_m * Math.sin(t), 0] : null);
+      const w = wayOf(b);
+      const own: V | null = b.r_m ?? (b.a_m !== null ? [b.a_m * w[0], b.a_m * w[1], b.a_m * w[2]] : null);
       // A velocity only where the whole chain up to the star has one (each from the kernel's two times).
       const v: V | null = base?.v && b.v_m_s ? [base.v[0] + b.v_m_s[0], base.v[1] + b.v_m_s[1], base.v[2] + b.v_m_s[2]] : null;
       out = base && own ? { p: [base.p[0] + own[0], base.p[1] + own[1], base.p[2] + own[2]], v } : null;

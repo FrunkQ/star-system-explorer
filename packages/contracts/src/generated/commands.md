@@ -850,6 +850,18 @@ The colour of light inside a world's shadow (VP-L3): each of `items` is `sse_lig
 |---|---|---|---|
 | `items` | list of ShadowAsk | required |  |
 
+## `read_eclipse`
+
+An eclipse seen from a place on the ground: each of `items` is `sse_light::eclipse::EclipseAsk` `{id, star {at_m, radius_m}, bodies [{at_m, radius_m, umbra?}], world_radius_m, air? {scale_height_m, tau}}`, places in metres east, north and up. It says how much of the star is hidden, the light left, and the sky's light left each way.
+
+- light, reads; needs seat; settling
+- Answers: `eclipse_read`
+- Edge: per item: 96 looks of 12 pieces of air each, one flow run a piece and body
+
+| argument | type | | what |
+|---|---|---|---|
+| `items` | list of EclipseAsk | required |  |
+
 ## `formation_record`
 
 How a system in the open universe was made (the Formation screen, F10): a grown system's formation request, re-run through the same pure pipeline as `run_formation`. Read-only; an imported or authored system answers with no record and why.
@@ -1233,7 +1245,7 @@ Preview a class atlas scheme over the open campaign (GM machine): label every bo
 
 ## `elements_in`
 
-K17 (editing design 10B, F4): orbital elements typed in another convention, converted to the kernel's (the system's own plane, about the host, with the orbit's own epoch). `measured_from` is `system` (the default) or a plane `{pole_lon_rad, pole_lat_rad, zero_lon_rad?}` in the system's frame (Earth's equator in an ecliptic frame: pole at longitude 90°, latitude 90° less the obliquity, zero 0). `centred_on` is `parent` (the default) or `shared`, the pair's shared centre, which needs the masses (read from the record, or `mass_kg`). `true_on_s` is the elements' date, kept as the orbit's epoch. Nothing is written: the reply holds the edits to send (`set_authored_batch`).
+K17 (editing design 10B, F4): orbital elements typed in another convention, converted to the kernel's (the system's own plane, or for a moon the plane its orbit keeps to, about the host, with the orbit's own epoch). `measured_from` is `system` (the default), `host` (that plane already) or a plane `{pole_lon_rad, pole_lat_rad, zero_lon_rad?}` in the system's frame (Earth's equator in an ecliptic frame: pole at longitude 90°, latitude 90° less the obliquity, zero 0). `centred_on` is `parent` (the default) or `shared`, the pair's shared centre, which needs the masses (read from the record, or `mass_kg`). `true_on_s` is the elements' date, kept as the orbit's epoch. Nothing is written: the reply holds the edits to send (`set_authored_batch`).
 
 - trivial, reads; needs seat; settling
 - Answers: `elements_converted`

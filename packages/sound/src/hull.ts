@@ -41,10 +41,9 @@ const KINDS = [
 type Draw = () => number;
 const between = (r: Draw, a: number, b: number): number => a + r() * (b - a);
 
-/** How long the whole structure takes to fall quiet, s; how many stages of smearing its length gives; and how low its joints sing: a bigger craft is slower, later and lower. */
+/** How long the whole structure takes to fall quiet, s; how many stages of smearing its length gives (a bigger craft is slower and later). */
 const settles = (h: HullSpec): number => Math.min(1.4, 0.1 + 0.16 * h.radius_m);
 const spread = (h: HullSpec): number => Math.min(130, 30 + 14 * h.radius_m);
-const voice = (h: HullSpec): number => Math.min(2, Math.max(0.5, 1.7 / Math.sqrt(h.radius_m)));
 
 const known = new Map<string, Part[]>();
 export function hullParts(h: HullSpec): Part[] {
@@ -194,49 +193,48 @@ function through(r: Draw, y: Float32Array, h: HullSpec, far: number, rate: numbe
   }
 }
 
-/** A joint that grabs and lets go again and again: evenly it sings, raggedly it grinds, and it comes in bursts. */
-function friction(r: Draw, len: number, dur: number, lo: number, hi: number, locks: number[], rate: number): Float32Array {
-  const x = new Float32Array(len);
-  let t = between(r, 0, 0.01);
-  let f = Math.exp(between(r, Math.log(lo), Math.log(hi)));
-  let slide = between(r, -4, 4);
-  let sing = r() < 0.3;
-  let level = 1;
-  let change = between(r, 0.05, 0.3);
-  let quiet = 0;
-  while (t < dur) {
-    if (t > change) {
-      change = t + between(r, 0.06, 0.4);
-      sing = r() < 0.3;
-      slide = (r() < 0.5 ? -1 : 1) * between(r, 0.6, 5);
-      level = between(r, 0.3, 1);
-      if (r() < 0.15 && locks.length) {
-        let g = locks[Math.floor(r() * locks.length)]!;
-        while (g > hi) g /= 2;
-        while (g < lo) g *= 2;
-        f = g;
-        slide = between(r, -0.4, 0.4);
-        sing = true;
-      }
-      if (r() < 0.4) quiet = t + between(r, 0.06, 0.4);
-    }
-    const step = (sing ? between(r, 0.96, 1.04) : between(r, 0.5, 1.7)) / f;
-    if (t > quiet) {
-      const u = t / dur;
-      const env = Math.min(1, u * 15) * Math.min(1, (1 - u) * 6) * level * (sing ? between(r, 0.8, 1) : between(r, 0.3, 1));
+/** What a bolted joint does as the push on it changes: a push of 1 g slides one some 40 thousandths of a millimetre, in
+ * three to eleven small sharp slips. A creak is a handful of joints, each at its own part, and the frame taking them up.
+ * Alex, 30 Dec 2026, of this voice against three others: "by far the best". */
+function joints(r: Draw, h: HullSpec, parts: Part[], groan: boolean, rate: number): Float32Array {
+  const lg = (a: number, b: number): number => Math.exp(between(r, Math.log(a), Math.log(b)));
+  const len = Math.floor(rate * 3.4);
+  const y = new Float32Array(len);
+  const n = 3 + Math.floor(r() * 4);
+  for (let j = 0; j < n; j++) {
+    const [x, s, z] = [new Float32Array(len), new Float32Array(len), new Float32Array(len)];
+    let t = r() * 1.6;
+    let gap = between(r, 0.03, 0.16);
+    for (let k = 3 + Math.floor(r() * 9); k > 0; k--) {
+      const size = lg(0.25, 1);
       const i = Math.floor(t * rate);
-      const fr = t * rate - i;
-      if (i + 1 < len) {
-        x[i]! += env * (1 - fr);
-        x[i + 1]! += env * fr;
+      if (i + 60 < len) {
+        x[i]! += size;
+        x[i + 11]! -= size * 0.95;
+        snap(r, s, i, between(r, 0.15, 0.5), size * 0.25, rate);
       }
+      t += gap * between(r, 0.55, 1.6);
+      gap *= between(r, 0.92, 1.2);
     }
-    t += step;
-    f *= Math.pow(2, slide * step);
-    if (f > hi) (f = hi), (slide = -Math.abs(slide));
-    if (f < lo) (f = lo), (slide = Math.abs(slide));
+    // The things it holds: many notes, as loud by pitch as real creaks were measured, none held long.
+    const mid = lg(700, 2000);
+    for (let k = 0; k < 14; k++) {
+      const f = lg(220, 5200);
+      const o = Math.log2(f / mid);
+      resonate(x, z, f, 0.014 * between(r, 0.5, 1.5) * Math.min(1.6, Math.sqrt(mid / f)), 10 ** (-(o < 0 ? -o * 6 : o * 4) / 20) * between(r, 0.4, 1), rate);
+    }
+    norm(z, 1);
+    for (let i = 0; i < len; i++) z[i]! += s[i]!;
+    through(r, z, h, pick(r, parts, "mid").far, rate, 0.25);
+    norm(z, lg(0.25, 1));
+    for (let i = 0; i < len; i++) y[i]! += z[i]!;
+    if (!groan && j >= 2) continue;
+    const w = new Float32Array(len);
+    for (const [f, g] of [[44, 1], [67, 0.8], [98, 0.6], [143, 0.4]] as const) resonate(x, w, f * between(r, 0.92, 1.08), 0.09, g, rate);
+    norm(w, groan ? 0.5 : 0.22);
+    for (let i = 0; i < len; i++) y[i]! += w[i]!;
   }
-  return x;
+  return y;
 }
 
 export interface HullSound {
@@ -257,26 +255,7 @@ export function hullSound(h: HullSpec, kind: HullKind, strength: number, key: st
   let p: Part;
   let y: Float32Array;
   if (kind === "creak" || kind === "groan") {
-    const groan = kind === "groan";
-    p = pick(r, parts, groan ? "big" : "mid");
-    const q = pick(r, parts, groan ? "big" : "any");
-    const dur = groan ? between(r, 1.5, 4) : between(r, 0.8, 3.6);
-    const len = Math.floor(rate * (dur + 0.3 + ringing));
-    const lo = (groan ? 35 : 140) * voice(h);
-    const hi = (groan ? 220 : 1400) * voice(h);
-    const x = friction(r, len, dur, lo, hi, [...p.notes, ...q.notes], rate);
-    y = new Float32Array(len);
-    for (const part of [p, q]) {
-      const sung = part.notes.filter((f) => f > lo * 0.8).map((f) => ({ f, at: r() }));
-      for (const { f } of sung.sort((a, b) => a.at - b.at).slice(0, 7)) resonate(x, y, f, between(r, 3, 10) / (Math.PI * f), between(r, 0.3, 1), rate);
-    }
-    norm(y, 1);
-    // And the raw rasp of the joint itself.
-    let lp = 0;
-    for (let i = 0; i < len; i++) {
-      lp += 0.35 * (x[i]! - lp);
-      y[i]! += lp * 1.2;
-    }
+    return { samples: norm(joints(r, h, parts, kind === "groan", rate), 0.85 * strength), pan: between(r, -0.6, 0.6), part: "joint" };
   } else if (kind === "crack") {
     p = pick(r, parts, "mid");
     let x: Float32Array;
@@ -327,7 +306,7 @@ export function hullSound(h: HullSpec, kind: HullKind, strength: number, key: st
     norm(y, ping ? between(r, 0.3, 0.7) : between(r, 0.2, 0.5));
     snap(r, y, 0, ping ? between(r, 0.3, 1) : between(r, 0.2, 0.7), 1, rate);
   }
-  through(r, y, h, p.far, rate, { crack: 0.75, bang: 0.7, tick: 0.45, ping: 0.3, creak: 0, groan: 0 }[kind]);
+  through(r, y, h, p.far, rate, { crack: 0.75, bang: 0.7, tick: 0.45, ping: 0.3 }[kind]);
   return { samples: norm(y, strength / (1 + 1.2 * p.far)), pan: p.pan, part: p.kind };
 }
 

@@ -1941,6 +1941,22 @@ pub enum Request {
         #[arg(code = "bad_shadow")]
         items: Vec<sse_light::shadow::ShadowAsk>,
     },
+    /// An eclipse seen from a place on the ground: each of `items` is
+    /// `sse_light::eclipse::EclipseAsk` `{id, star {at_m, radius_m}, bodies
+    /// [{at_m, radius_m, umbra?}], world_radius_m, air? {scale_height_m,
+    /// tau}}`, places in metres east, north and up. It says how much of the
+    /// star is hidden, the light left, and the sky's light left each way.
+    #[op(
+        light,
+        reads,
+        answers = "eclipse_read",
+        edge = "per item: 96 looks of 12 pieces of air each, one flow run a piece and body"
+    )]
+    ReadEclipse {
+        #[ts(type = "unknown[]")]
+        #[arg(code = "bad_eclipse")]
+        items: Vec<sse_light::eclipse::EclipseAsk>,
+    },
     /// How a system in the open universe was made (the Formation screen, F10):
     /// a grown system's formation request, re-run through the same pure
     /// pipeline as `run_formation`. Read-only; an imported or authored system
@@ -2636,9 +2652,10 @@ pub enum Request {
         at_s: Option<i64>,
     },
     /// K17 (editing design 10B, F4): orbital elements typed in another
-    /// convention, converted to the kernel's (the system's own plane, about
-    /// the host, with the orbit's own epoch). `measured_from` is `system`
-    /// (the default) or a plane `{pole_lon_rad, pole_lat_rad, zero_lon_rad?}`
+    /// convention, converted to the kernel's (the system's own plane, or for
+    /// a moon the plane its orbit keeps to, about the host, with the orbit's
+    /// own epoch). `measured_from` is `system` (the default), `host` (that
+    /// plane already) or a plane `{pole_lon_rad, pole_lat_rad, zero_lon_rad?}`
     /// in the system's frame (Earth's equator in an ecliptic frame: pole at
     /// longitude 90°, latitude 90° less the obliquity, zero 0). `centred_on`
     /// is `parent` (the default) or `shared`, the pair's shared centre,
@@ -8250,6 +8267,11 @@ pub enum Response {
     },
     /// `read_shadow_light`: each of `items` is `sse_light::shadow::ShadowLight`.
     ShadowLightRead {
+        #[ts(type = "unknown[]")]
+        items: Vec<serde_json::Value>,
+    },
+    /// `read_eclipse`: each of `items` is `sse_light::eclipse::Eclipse`.
+    EclipseRead {
         #[ts(type = "unknown[]")]
         items: Vec<serde_json::Value>,
     },

@@ -64,6 +64,8 @@ export interface CampaignSave {
     bookmarks?: import("./bookmark.ts").Card[];
     /** The Playbook, `sse.playbook/1` (older saves have none). */
     playbook?: import("./playbook.ts").Playbook;
+    /** What is on each role's console, `sse.consoles/1` (older saves have none). */
+    consoles?: import("./console.ts").Consoles;
     /** Layouts the GM made, `sse.screen/1` with `mine.` ids (older saves have none). */
     layouts?: import("./screen.ts").ScreenDoc[];
     /** How the campaign's old screens look (tube.ts; older saves have none: green and red). */
