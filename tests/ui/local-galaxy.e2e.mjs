@@ -215,10 +215,12 @@ try {
   // UR5b: one turn of the wheel goes out from here to the galaxy's own level and back in, in Wireframe and on the chart.
   // The hand rests while a level is on its way: turned on through that wait, the wheel goes past the level, as it should.
   const arrived = () => page.waitForFunction(() => document.querySelector("[data-between-levels]")?.hidden, null, { timeout: 60000 });
+  // One notch: at twice the sharpness this browser hands the page half of what the hand turned.
+  const notch = 120 * (await page.evaluate(() => devicePixelRatio));
   const wheelTo = async (way, there) => {
     const b = await page.locator("[data-level-page], [data-level-picture]").first().boundingBox();
     await page.mouse.move(b.x + b.width * 0.4, b.y + b.height * 0.6);
-    for (let i = 0; i < 90 && !(await page.locator(there).count()); i++) (await page.mouse.wheel(0, way === "in" ? -120 : 120), await page.waitForTimeout(120), await arrived());
+    for (let i = 0; i < 90 && !(await page.locator(there).count()); i++) (await page.mouse.wheel(0, way === "in" ? -notch : notch), await page.waitForTimeout(120), await arrived());
     await page.locator(there).first().waitFor({ timeout: 60000 });
     await arrived();
   };
@@ -231,7 +233,7 @@ try {
   for (let i = 0; i < 90 && (await into.count()); i++) {
     const m = await into.locator("circle").first().boundingBox().catch(() => null);
     if (m) await page.mouse.move(m.x + m.width / 2, m.y + m.height / 2);
-    await page.mouse.wheel(0, -120);
+    await page.mouse.wheel(0, -notch);
     await page.waitForTimeout(120);
     await arrived();
   }

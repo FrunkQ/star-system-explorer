@@ -38,6 +38,8 @@ the leaning hand, the far exposure. Pictures: project files `sse4/handover-scree
   hand (CI, 1 Jan 2027; check in `tags.e2e.mjs`).
 - The shared picture answers whoever asks for a whole picture while one is being looked at (`drawnWhole`). Before, that
   one waited for ever on a slow machine, and the level left lay over the galaxy. Seen at CPU x5 and x8; cleared after.
+- With `--screens` a test's page is twice as sharp, and Chromium then hands it half of each wheel turn (60 for 120; a third
+  at three times). Count notches in `120 * devicePixelRatio`. CI runs with it, so run a wheel test that way before a push.
 - A test that turns the wheel until a level is drawn must rest while `[data-between-levels]` shows. A slow machine draws the
   level late, the hand is on the picture between, and the wheel goes past it to the next (CI, 1 Jan 2027).
 
