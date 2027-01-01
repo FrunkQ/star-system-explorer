@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { composeFaces, directionFace, faceDirection, faceSize, faceWords, levelFor, reliefNormal, sampleFaces, texelAngle, tilesFacing, TILE_SAMPLES, withFiner, patchLevel, tilesNear, patchFor, PATCH_TILES, composePatch, facesAt, patchDirection } from "../src/texture-ladder.ts";
+import { composeFaces, directionFace, faceDirection, faceSize, faceWords, laidBytes, levelFor, reliefNormal, sampleFaces, texelAngle, tilesFacing, TILE_SAMPLES, withFiner, patchLevel, tilesNear, patchFor, PATCH_TILES, composePatch, facesAt, patchDirection } from "../src/texture-ladder.ts";
 import { faceOf, topHeight, waterDepth, type SurfaceTile } from "../../ui-contract/src/index.ts";
 
 /** A tile filled from a height function of direction (metres), sea below `sea`. */
@@ -254,4 +254,21 @@ test("L7i: a lake up on high ground lies flat at its own level, not as a pit dow
   const sea = tile(0, 0, 0, 0, () => -200, 4, 0);
   assert.equal(waterDepth(sea, 0), 200);
   assert.equal(topHeight(sea, 0), 0);
+});
+
+test("MEM1: a picture holds its tiles as laid, not the kernel's, and goes back to its first ground as if never sharpened", () => {
+  const h = (p: readonly number[]) => 1000 * p[2]!;
+  const quarters = [0, 1, 2, 3].map((q) => tile(0, 1, q & 1, q >> 1, () => 5000));
+  const base = composeFaces(globe(h));
+  const fine = withFiner({ faces: base }, quarters).faces!;
+  assert.ok(fine.tiles.every((t) => !("elevation_dm" in t) && !("albedo" in t)));
+  // Six at level 0 (one hidden, kept to go back to) and four finer: 8 bytes a sample.
+  assert.equal(laidBytes(fine.tiles), 10 * 8 * fine.tiles[0]!.n ** 2);
+  const back = composeFaces(fine.tiles.filter((t) => t.key.level === 0));
+  assert.equal(back.signature, base.signature);
+  assert.equal(back.radius_m, base.radius_m);
+  assert.deepEqual(back.faces.map((f) => [...f!.rgba]), base.faces.map((f) => [...f!.rgba]));
+  // Laid tiles put over a face read afresh give the picture the kernel's gave.
+  const again = withFiner({ faces: composeFaces(globe(h)) }, fine.tiles.filter((t) => t.key.level === 1)).faces!;
+  assert.deepEqual([...again.faces[0]!.rgba], [...fine.faces[0]!.rgba]);
 });

@@ -515,6 +515,13 @@ export class WarmCache {
     return n;
   }
 
+  /** What the pictures warmed ahead hold: all that may go for the sake of something else than this cache's own budget. */
+  get warmBytes(): number {
+    let n = 0;
+    for (const p of this.#kept.values()) if (p.warm) n += p.bytes;
+    return n;
+  }
+
   /** Free at least `need` bytes; `at_level` is where the viewer is. Returns the keys given up, in order. */
   shed(need: number, at_level: number): string[] {
     const gone: string[] = [];

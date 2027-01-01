@@ -37,6 +37,12 @@ reaches for `document`. No large file is now in two places; the rest is the app'
 **Looked at**, in software (WebGL2, 900 by 700), in and out: project files `sse4/handover-screens/UR4b-screens/`.
 `cluster.e2e.mjs` turns the wheel in to our galaxy, out to the web and back (its True part, so the PC's list) and passes in software.
 
+**The web stays behind our galaxy in the Grand Zoom** (UR4d, after the first film on a real card: main 3237bbc1, RTX 4070, 4K, no
+errors and no jumps, but the web was nearly gone by 6 s and the sky behind the galaxy black at 7 to 9 s). UR4a faded it by width to
+hide its brightness wandering. The wandering was the web's meter reading light the level below had taken over, so what was left
+dimmed; the meters now leave out what the picture leaves out, and the web is steady. It is whole to 1e23 m across, about half behind
+our galaxy, and gone among its stars. Looked at in software from the web to 65 light years; pictures in `UR4b-screens/`.
+
 **Traps**
 - A file a worker imports must not touch `document` or `localStorage` as it loads: it may be in a file the page shares.
 - In those three packages a file imported only for what it does on loading (`import "./x.ts"`) is left out of the build. Give it something to import.
