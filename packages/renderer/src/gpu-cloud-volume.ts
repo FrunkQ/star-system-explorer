@@ -285,7 +285,8 @@ export function marchDeck(block: Data3DTexture, pattern: { scattered(at: N, lod:
     const { high, tau, x } = headAt(xy.add(vec2(lean, lean.mul(-0.7)).mul(thick.mul(0.75))), lod);
     const head: N = high.toVar();
     const gap: N = max(up.sub(head), up.negate()).toVar();
-    const fine: N = max(least, wide.mul(1.5)).toVar();
+    // Near by the steps are as short as the eye would see; far off they lengthen, so that a level look reaches the horizon's own heads.
+    const fine: N = max(max(min(least, t.mul(0.035)), thick.div(400)), max(wide.mul(1.5), t.mul(0.02).sub(thick.mul(0.1)))).toVar();
     const step: N = select(t.lessThan(careful), fine, clamp(gap.mul(0.5), fine, thick.mul(0.14).add(t.mul(0.012)))).toVar();
     const shell: N = thick.mul(0.17);
     const back: N = gap.lessThan(shell.mul(0.9)).and(long.greaterThan(fine.mul(1.5))).toVar();
@@ -432,7 +433,9 @@ export function createCloudVolume(p: DeckParts): CloudVolume {
           // Crevices, and heads lower than those round them, see less of the sky.
           const open: N = soaks(over).mul(mix(float(0.45), float(1), smoothstep(float(0.2), float(0.75), bumps))).mul(mix(float(0.55), float(1.15), clamp(up.div(thick), 0, 1)));
           const below: N = p.uBelow.mul(float(1).sub(soaks(over))).mul(mix(float(1.35), float(0.6), clamp(head.div(thick).mul(0.7).add(bumps.mul(0.5)).sub(0.2), 0, 1)));
-          return S.mul(R.mul(beam.mul(direct).mul(steeply).add(open.mul(float(1).sub(direct)).mul(1.1)))).add(S.mul(below)).add(p.flashOn(d.mul(min(t, float(4e5)))).div(Math.PI));
+          // Light that has wandered from head to head fills a crevice less than a crest: what gives a cloud its shape under a high sun.
+          const crest: N = mix(float(0.62), float(1), smoothstep(float(0.25), float(0.8), bumps));
+          return S.mul(R.mul(beam.mul(crest).mul(direct).mul(steeply).add(open.mul(float(1).sub(direct)).mul(1.1)))).add(S.mul(below)).add(p.flashOn(d.mul(min(t, float(4e5)))).div(Math.PI));
         },
       });
       light.assign(got.light);
