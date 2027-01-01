@@ -3,11 +3,13 @@
 // `photographView` (PC2 part 2); other views join as they gain stills, and until then the card says so plainly and
 // shows the stamp if it has one.
 import type { Globe, Postcard, ShipsAt, SystemScene, ViewContext } from "../../../ui-contract/src/index.ts";
-import { behindColour, besideable, atAge, epochSecond, fromPresent, placedAt, sincePresent, COMPOSITE, COMPOSITE_WORD, GLOBE_INSTRUMENT, SHIP_BUILDER_INSTRUMENT, SYSTEM_INSTRUMENT, choiceBand, frontView, globeOfPose, sceneFromResolved, skyLightOf, skyStore, type SkyLight, VIEW_BAND_WORDS, type PostcardView } from "../../../ui-contract/src/index.ts";
+import type { ViewChoice } from "../../../ui-contract/src/index.ts";
+import { behindColour, liftCss, besideable, atAge, epochSecond, fromPresent, placedAt, sincePresent, COMPOSITE, COMPOSITE_WORD, GLOBE_INSTRUMENT, SHIP_BUILDER_INSTRUMENT, SYSTEM_INSTRUMENT, choiceBand, frontView, globeOfPose, sceneFromResolved, skyLightOf, skyStore, viewOptions, type SkyLight, VIEW_BAND_WORDS, type PostcardView } from "../../../ui-contract/src/index.ts";
 import { LIBRARY, paintSpaceBehind, photograph, TRUE_RELIEF, type Photo } from "../../../renderer/src/index.ts";
 import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
 import { loadSurface } from "../../../views/body/src/surface.ts";
 import { airOver, dayWeather, wearing } from "../../../views/body/src/day-weather.ts";
+import { BODY_CONTROLS } from "../../../views/body/src/controls.ts";
 import { yearOf } from "../../../views/body/src/ground-season.ts";
 import { layVisit } from "./visiting.ts";
 import { photographHeld } from "../../../views/surface/src/held-read.ts";
@@ -140,9 +142,9 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
   const recipe = view.style === "true" ? "true-colour" : "survey-relief";
   // The weather it was taken with, read again for its date; a world that no longer gives it is drawn bare, and says so.
   const wx = view.weather ? await dayWeather(where.ctx.session, where.system, where.about, view.weather) : null;
-  const photo = await photograph({ registry: SHIPPED_RECIPES, library: LIBRARY, recipe, knobs: { relief: TRUE_RELIEF, detail: 0.5 }, globe, air: wx && typeof wx !== "string" ? airOver(wx, surf.air) : surf.air, label: where.label, lon, lat, size: Math.min(at_size.width, at_size.height), frames: opts.frames ?? 16, ...(wx && typeof wx !== "string" ? { prepared: wearing(wx) } : {}), ...(opts.onProgress ? { onProgress: opts.onProgress } : {}) });
+  const photo = await photograph({ registry: SHIPPED_RECIPES, library: LIBRARY, recipe, knobs: { relief: TRUE_RELIEF, detail: 0.5 }, grade: viewOptions(BODY_CONTROLS, view as ViewChoice).shown.grade, globe, air: wx && typeof wx !== "string" ? airOver(wx, surf.air) : surf.air, label: where.label, lon, lat, size: Math.min(at_size.width, at_size.height), frames: opts.frames ?? 16, ...(wx && typeof wx !== "string" ? { prepared: wearing(wx) } : {}), ...(opts.onProgress ? { onProgress: opts.onProgress } : {}) });
   if (typeof wx === "string") photo.note += ` Its weather could not be read again: ${wx}`;
-  if (view.style === "true") await inSpace(photo, where.ctx, where.system, lon, lat, skyLightOf(view.camera), where.scene.subjects.find((b) => b.address === where.about)?.orbit?.axes ?? null, { size: at_size, withSky: view.sky !== false, behind: view.sky === false ? behindColour(view.behind) : null });
+  if (view.style === "true") await inSpace(photo, where.ctx, where.system, lon, lat, skyLightOf(view.camera), where.scene.subjects.find((b) => b.address === where.about)?.orbit?.axes ?? null, { size: at_size, withSky: view.sky !== false, behind: view.sky === false ? behindColour(view.behind) : null, lift: liftCss(viewOptions(BODY_CONTROLS, view as ViewChoice).shown.grade) });
   else if (at_size.width !== at_size.height) onto(photo, at_size);
   return { ok: true, photo, lon, lat };
 }
@@ -151,7 +153,7 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
  * A true-colour globe's front in black space with the sky's stars behind it, as the Body screen draws it (Alex, 2 Dec;
  * renderer space-behind.ts), tilted by the world's own axes.
  */
-async function inSpace(photo: Photo, ctx: ViewContext, system: string, lon: number, lat: number, light: SkyLight, axes: readonly [readonly [number, number, number], readonly [number, number, number]] | null, { size, withSky, behind }: { size: StillSize; withSky: boolean; behind: string | null }): Promise<void> {
+async function inSpace(photo: Photo, ctx: ViewContext, system: string, lon: number, lat: number, light: SkyLight, axes: readonly [readonly [number, number, number], readonly [number, number, number]] | null, { size, withSky, behind, lift }: { size: StillSize; withSky: boolean; behind: string | null; /** A filter's own black (ui-contract liftCss). */ lift: string | null }): Promise<void> {
   // The stars and the band behind them (the same dome as True's), waited for whole, nebulae too, since a card is kept; a
   // sky that cannot be read whole gives what was read of it, or black space, and so
   // does a card whose Sky is off (Alex, 4 Dec 2026).
@@ -160,11 +162,16 @@ async function inSpace(photo: Photo, ctx: ViewContext, system: string, lon: numb
     if (behind) {
       g.fillStyle = behind;
       g.fillRect(0, 0, size.width, size.height);
-      return;
+    } else {
+      const img = g.createImageData(size.width, size.height);
+      paintSpaceBehind(img, sky, lon, lat, { light, axes });
+      g.putImageData(img, 0, 0);
     }
-    const img = g.createImageData(size.width, size.height);
-    paintSpaceBehind(img, sky, lon, lat, { light, axes });
-    g.putImageData(img, 0, 0);
+    if (!lift) return;
+    g.globalCompositeOperation = "screen";
+    g.fillStyle = lift;
+    g.fillRect(0, 0, size.width, size.height);
+    g.globalCompositeOperation = "source-over";
   });
 }
 

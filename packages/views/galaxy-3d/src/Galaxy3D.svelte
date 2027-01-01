@@ -12,7 +12,7 @@
   import { untrack } from "svelte";
   import { AUTO_DIM_FLOOR, TELESCOPE, besideHeavy, camAxes, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, galaxyLightCloudOff, LONG_CLIP, GALAXY_CLOUDS, galaxyLightWords, heightAt, makeDissolve, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, movingGalaxy, takenFrom, turnedAt, turnedBy, wayClouds, wayExposure, wayGasScale, wayLeast, wayMeter, wayPointers, targetLight, type WayFrame, type WayNamed, wholeDwarfs, type GalaxyBand, type LevelPicture, type LightCloud, type OrbitCam, type SharedSeat, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WayStars } from "../../../renderer/src/index.ts";
   import { GALAXY_TRUE } from "../../../renderer/src/recipes.ts";
-  import { adaptedKey, constant, discEdge, discNames, HUMAN_EYE, SUBJECT, longerWords, meteredAt, pictureFrame, pictureNow, pictureTime, sayNumber, SEEN_ELEVATION, type CameraMetered, type FaintExposure, type GalaxyChart, type GalaxyMotion, type GalaxyTails, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
+  import { adaptedKey, constant, discEdge, discNames, HUMAN_EYE, SUBJECT, longerWords, meteredAt, pictureFrame, pictureNow, pictureTime, sayNumber, SEEN_ELEVATION, type CameraMetered, type FaintExposure, type GalaxyChart, type GalaxyMotion, type GalaxyTails, type Grade, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
   let {
     chart,
@@ -35,6 +35,7 @@
     fov_deg = 45,
     centre = undefined,
     exposure = 1,
+    grade = null,
     telescope = true,
     multi = false,
     motion = null,
@@ -85,6 +86,8 @@
     centre?: readonly [number, number] | undefined;
     /** True: the camera's brightness over auto's own (ui-contract camera.ts `exposureScale`), in the shared finish. */
     exposure?: number;
+    /** True: the camera's contrast and filter (renderer grade.ts). */
+    grade?: Grade | null;
     /** True: a space telescope's filters in place of the eye's (galaxy-light.ts TELESCOPE): the hydrogen line brought up
      * and the colours spread wider. */
     telescope?: boolean;
@@ -334,7 +337,7 @@
   // Anything the picture is built from changed: the stage draws again. The camera moved (a framing, the zoom
   // buttons, the hand, the port): it draws and tells the port's listeners.
   $effect(() => {
-    void [stage, moving, moment, w, h, isTrue, cloud, stars, FOV, centre, sunOn, edgeOn, chart, shownBand, wire, exposure, hidden];
+    void [stage, moving, moment, w, h, isTrue, cloud, stars, FOV, centre, sunOn, edgeOn, chart, shownBand, wire, exposure, grade, hidden];
     untrack(() => stage?.invalidate());
   });
   $effect(() => {
@@ -439,6 +442,7 @@
     const fin = q?.params["finish"] ?? {};
     return {
       exposure,
+      ...(grade ? { grade } : {}),
       // A telescope's picture is printed with its bright core held back, so the disc and the middle both show.
       ...(telescope && shownBand === "visible" ? { stretch: TELESCOPE.stretch } : {}),
       ...(typeof fin["glare_rungs"] === "number" ? { rungs: fin["glare_rungs"] } : {}),

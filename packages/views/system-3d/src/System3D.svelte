@@ -19,7 +19,7 @@
   import { tick, untrack } from "svelte";
   import { firstLook, darkLight, darkLux, starlight, linear255, closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeFor, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, infraredSoft, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, shellCloud, shellNote, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow, type HullTables } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
-  import type { Pose, ShedShell, SkyLight, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
+  import type { Grade, Pose, ShedShell, SkyLight, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
   import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, heatRgb, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
   import { meteredAt, splitAtNow, type CameraMetered, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
   import { frameStepWords, frameSteps, nextFrameStep, shotFor, shotForSet, type FrameAsk, type FrameFacts, type FrameStep, type Framing } from "../../../ui-contract/src/index.ts";
@@ -77,6 +77,7 @@
     skyLight = "eye",
     behind = null,
     exposure = 1,
+    grade = null,
     heatColours = true,
     onmetered,
     onground,
@@ -188,6 +189,8 @@
     behind?: string | null;
     /** True: the camera's brightness over the view's own exposure (ui-contract camera.ts `exposureScale`), in the shared finish. */
     exposure?: number;
+    /** True: the camera's contrast and filter (renderer grade.ts), in visible light. */
+    grade?: Grade | null;
     /** True's infrared in false colour by temperature; false: in grey, for a composite to lay in one colour. */
     heatColours?: boolean;
     /** True: the camera's meter (camera.ts): auto's shutter time for a grey card face-on in the star's light at the
@@ -2071,6 +2074,7 @@
             glare: halo === null && !(visited && !star && !mag && trueBand === "visible"),
             ...(hot && !mag ? { soft: infraredSoft() } : {}),
             ...(keyed ? { mapped: true } : exposure !== 1 ? { exposure } : {}),
+            ...(grade ? { grade } : {}),
             ...(plainBehind ? { behind: plainBehind } : {}),
           },
           ...(plainBehind ? { clear: true } : {}),

@@ -2,7 +2,7 @@
 // recipe, draws it, measures every frame, lets the governor walk the degrade
 // order, and reports what it did so the view can show the quality badge.
 // Presentation only: nothing here reaches the kernel or the state hash.
-import { constant, cubeDirection, perf, pictureTime, type Globe, type Tier, type ZoneMap } from "../../ui-contract/src/index.ts";
+import { constant, cubeDirection, perf, pictureTime, type Globe, type Grade, type Tier, type ZoneMap } from "../../ui-contract/src/index.ts";
 import { iceAges, iceAgeWords, layersFor, narrateFrame, pickAt, recolour, type LayerSpec, type TimeLapse } from "./timelapse.ts";
 import { narrateWeather, weatherAt, withWeather, type WeatherMap } from "./weather.ts";
 import { withFace } from "./globe-face.ts";
@@ -76,6 +76,8 @@ export interface GlobeRunOptions {
   /** The camera's brightness over its own exposure (ui-contract camera.ts `exposureScale`): 1 in auto at no
    * compensation. Presentation only. */
   exposure_scale?: number;
+  /** The camera's contrast and filter (grade.ts), on the GPU. */
+  grade?: Grade | null;
   /** A small body's lump (small-body.ts `smallBodyShape`, RW16a): the GPU tiers draw the globe as it. */
   shape?: { key: string; at: (d: [number, number, number]) => number } | null;
   /** Wireframe (WF2): the globe in the viewer's look with its coasts and contours (globe-scene.ts); the canvas tier keeps
@@ -344,7 +346,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
     const l = look(pl);
     if (!l) return null;
     drawn = l;
-    const sc = globeScene({ shown: l.surface, plan: pl, lon, lat, air: airPhys, aurora: l.auNow, shape: o.shape ?? null, stored: lapse || wx || face ? underWorn(stored) : stored, wire: o.wire ?? null, exposure_scale: o.exposure_scale ?? 1 });
+    const sc = globeScene({ shown: l.surface, plan: pl, lon, lat, air: airPhys, aurora: l.auNow, shape: o.shape ?? null, stored: lapse || wx || face ? underWorn(stored) : stored, wire: o.wire ?? null, exposure_scale: o.exposure_scale ?? 1, grade: o.grade ?? null });
     halfWidth = (sc.camera.ortho?.width ?? 2) / 2;
     return sc;
   }

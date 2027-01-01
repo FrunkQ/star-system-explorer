@@ -11,7 +11,7 @@
   /** Each map on the page its own mask ids. */
   let maps = 0;
   import type { Pen as PenT } from "../../../chart-grammar/src/index.ts";
-  import type { CameraMetered, CameraSetting, LocalStar as LocalStarT, MapPoint as MapPointT, SkyLight, ViewPort, ViewSession } from "../../../ui-contract/src/index.ts";
+  import type { CameraMetered, CameraSetting, Grade, LocalStar as LocalStarT, MapPoint as MapPointT, SkyLight, ViewPort, ViewSession } from "../../../ui-contract/src/index.ts";
   import type { NearStar } from "../../../renderer/src/index.ts";
   export interface MapSystem {
     system: string;
@@ -34,6 +34,7 @@
     known: ReadonlySet<string>;
     camera: CameraSetting;
     skyLight: SkyLight;
+    grade?: Grade | null;
     /** The sky behind them. */
     on: boolean;
     onmetered?: (m: CameraMetered | null) => void;
@@ -617,7 +618,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <figure class="map" class:true-look={isTrue} class:wire-look={isWire} class:armed={!!armed} bind:this={host} bind:clientWidth={w} bind:clientHeight={h} tabindex={lit ? 0 : undefined} onwheelcapture={(e) => (wheelAt = e)} data-map-light={style === "true" ? (gpu === true && lit ? "gpu" : gpu === false || !sky ? "dots" : "starting") : undefined}>
   {#if style === "true" && sky && gpu !== false && host}
-    <LocalSky session={sky.session} centre={sky.centre} near={sky.near} known={sky.known} {cam} from={flown} {limits} onzoom={flying} fov={FOV} width={w} height={h} middle={centreAt} target={host} camera={sky.camera} skyLight={sky.skyLight} sky={sky.on} {free} oncam={(c, at) => ((own = c), at && (flown = at))} onpress={onlit} onturned={() => onturned?.()} ongpu={(on) => (gpu = on)} onmetered={sky.onmetered} ontimes={sky.ontimes} onport={sky.onport} />
+    <LocalSky session={sky.session} centre={sky.centre} near={sky.near} known={sky.known} {cam} from={flown} {limits} onzoom={flying} fov={FOV} width={w} height={h} middle={centreAt} target={host} camera={sky.camera} skyLight={sky.skyLight} grade={sky.grade} sky={sky.on} {free} oncam={(c, at) => ((own = c), at && (flown = at))} onpress={onlit} onturned={() => onturned?.()} ongpu={(on) => (gpu = on)} onmetered={sky.onmetered} ontimes={sky.ontimes} onport={sky.onport} />
     {#if picture && laidPicture}<img class="laid" src={picture.url} alt="" style="width: {PICTURE_PX}px; height: {PICTURE_PX * picture.aspect}px; opacity: {picture.opacity}; transform: {laidPicture}" data-map-picture />{/if}
   {/if}
   <!-- svelte-ignore a11y_no_static_element_interactions -->

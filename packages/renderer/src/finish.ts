@@ -19,6 +19,8 @@ import { clamp, float, fract, log, max, min, mix, pow, renderOutput, screenCoord
 import { GlareBlurNode } from "./glare-blur.ts";
 import { glareLadder, glareTotal, KERNEL, rungScale } from "./finish-glare.ts";
 import { enlargeNode } from "./enlarge.ts";
+import { GRADE, gradeNode, printNode, surroundNode } from "./grade.ts";
+import type { Grade } from "../../ui-contract/src/index.ts";
 import { toneChoice } from "./star-light.ts";
 import { buildsOf } from "./stage/builds.ts";
 
@@ -38,6 +40,8 @@ export interface FinishFrame {
    * their detail. 0 or absent: none.
    */
   stretch?: number;
+  /** The camera's contrast and filter (grade.ts), on the finished picture. Absent: the picture as the light is. */
+  grade?: Grade;
   /** The scene's colours stand for something by a key (infrared's false colour): shown as they are, with no exposure and no tone map to shift them. */
   mapped?: boolean;
   /** The angle one pixel spans, degrees (the view's vertical field over its height): sets the glare's size. */
@@ -113,6 +117,12 @@ export function startFinish(renderer: WebGPURenderer): Finish {
   const spreadRT = new RenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
   const spread = texture(spreadRT.texture);
   const uSrcSize = uniform(new Vector2(1, 1));
+  // The camera's grade (grade.ts): the light round each place, in a small picture read back on the card alone.
+  const uGraded = uniform(0);
+  const roundRT = new RenderTarget(GRADE.grid, GRADE.grid, { type: HalfFloatType, depthBuffer: false });
+  const uRoundLevel = uniform(0);
+  const uAspect = uniform(1);
+  const uGrade = { power: uniform(1), colour: uniform(1), local: uniform(0), mix: [uniform(new Vector3(1, 0, 0)), uniform(new Vector3(0, 1, 0)), uniform(new Vector3(0, 0, 1))] as const, black: uniform(new Vector3()), white: uniform(new Vector3(1, 1, 1)), grain: uniform(0) };
   const size = new Vector2();
   // Built once: six blur slots whose weight, reach and picture size are set each frame, and a switch for enlarging.
   // A tier step or rest changes only these numbers, never the shaders, so the picture never waits on a compile (a
@@ -151,17 +161,28 @@ export function startFinish(renderer: WebGPURenderer): Finish {
   // The sharp picture keeps what the eye does not scatter; each rung adds its share, blurred to its width.
   let light: Node<"vec3"> = select(uMapped.greaterThan(0.5), full(sharp.rgb), sharp.rgb).mul(uSharp);
   for (const k of slots) light = light.add(min(k.blur.rgb, vec3(TOP)).mul(k.weight));
-  const exposed = light.mul(uExposure).toVar();
   // asinh(x) = log(x + sqrt(x² + 1)); a switch by value, never a second shader.
-  const level = max(dot(exposed, vec3(0.2126, 0.7152, 0.0722)), float(1e-9));
-  const harder = level.mul(pow(level.div(GREY), PRINT - 1));
-  const over = harder.div(max(uStretch, float(1e-6)));
-  const printed = exposed.mul(select(uStretch.greaterThan(0), log(over.add(sqrt(over.mul(over).add(1)))).mul(uStretch).div(level), float(1)));
+  const print = (exposed: Node<"vec3">): Node<"vec3"> => {
+    const level = max(dot(exposed, vec3(0.2126, 0.7152, 0.0722)), float(1e-9));
+    const harder = level.mul(pow(level.div(GREY), PRINT - 1));
+    const over = harder.div(max(uStretch, float(1e-6)));
+    return exposed.mul(select(uStretch.greaterThan(0), log(over.add(sqrt(over.mul(over).add(1)))).mul(uStretch).div(level), float(1)));
+  };
+  const roundMat = new MeshBasicNodeMaterial();
+  roundMat.colorNode = surroundNode(screenUV, (p) => print(spread.sample(p).level(uRoundLevel).rgb.mul(uExposure)), uAspect);
+  roundMat.blending = NoBlending;
+  const roundQuad = new QuadMesh(roundMat);
+  const plainPrint = print(light.mul(uExposure).toVar()).toVar();
+  const printed = select(uGraded.greaterThan(0), gradeNode(plainPrint, texture(roundRT.texture).sample(screenUV).rgb, uGrade), plainPrint);
   const shown = select(uMapped.greaterThan(0.5), renderOutput(vec4(clamp(light, 0, 1), 1), NoToneMapping, SRGBColorSpace), renderOutput(vec4(printed, 1), toneChoice() === "neutral" ? NeutralToneMapping : AgXToneMapping, SRGBColorSpace));
   // Interleaved gradient noise (Jimenez 2014), under half a step of 8-bit output either way.
   const n = fract(sin(dot(screenCoordinate.xy, vec2(12.9898, 78.233))).mul(43758.5453));
   const uClear = uniform(0);
-  const lit = shown.rgb.add(vec3(n.sub(0.5).div(255)));
+  // Where nothing is drawn on a clear canvas the filter's black is the page's to print (ui-contract `liftCss`): here it
+  // would end at the canvas's own edge.
+  const empty = clamp(sharp.a, 0, 1).oneMinus().mul(uClear);
+  const finished = select(uGraded.greaterThan(0), max(printNode(shown.rgb, uGrade.black, uGrade.white, uGrade.grain.mul(empty.oneMinus()), n.mul(2).sub(1)).sub(uGrade.black.mul(empty)), vec3(0)), shown.rgb);
+  const lit = finished.add(vec3(n.sub(0.5).div(255)));
   const cover = clamp(max(sharp.a, max(lit.r, max(lit.g, lit.b))), 0, 1);
   // A plain colour behind (US3): laid under the finished picture, so no tone map or glare moves it off the colour asked for.
   const uBehind = uniform(new Vector3());
@@ -186,6 +207,8 @@ export function startFinish(renderer: WebGPURenderer): Finish {
     accQuad.render(renderer);
     renderer.setRenderTarget(spreadRT);
     spreadQuad.render(renderer);
+    renderer.setRenderTarget(roundRT);
+    roundQuad.render(renderer);
     renderer.setRenderTarget(trial);
     pipe.render();
     ready = builds.end().size === 0;
@@ -283,13 +306,28 @@ export function startFinish(renderer: WebGPURenderer): Finish {
       uSoftReach.value = drawn.step;
       softened.resolutionScale = drawn.scale;
       uMapped.value = f.mapped ? 1 : 0;
-      if (f.glare !== false) {
+      uExposure.value = f.exposure;
+      uStretch.value = Math.max(0, f.stretch ?? 0);
+      const grade = f.mapped ? undefined : f.grade;
+      uGraded.value = grade ? 1 : 0;
+      if (f.glare !== false || grade) {
         renderer.setRenderTarget(spreadRT);
         spreadQuad.render(renderer);
       }
+      if (grade) {
+        uGrade.power.value = grade.power;
+        uGrade.colour.value = grade.colour;
+        uGrade.local.value = grade.local;
+        grade.mix.forEach((row, i) => uGrade.mix[i]!.value.set(...row));
+        uGrade.black.value.set(...grade.black);
+        uGrade.white.value.set(...grade.white);
+        uGrade.grain.value = grade.grain;
+        uAspect.value = w / h;
+        uRoundLevel.value = Math.max(0, Math.log2(Math.max(spreadRT.width, spreadRT.height) / GRADE.grid));
+        renderer.setRenderTarget(roundRT);
+        roundQuad.render(renderer);
+      }
       renderer.setRenderTarget(was);
-      uExposure.value = f.exposure;
-      uStretch.value = Math.max(0, f.stretch ?? 0);
       uClear.value = f.clear ? 1 : 0;
       uPlain.value = f.clear && f.behind ? 1 : 0;
       if (f.behind) uBehind.value.set(...f.behind);
@@ -307,6 +345,8 @@ export function startFinish(renderer: WebGPURenderer): Finish {
       accMat.dispose();
       spreadRT.dispose();
       spreadMat.dispose();
+      roundRT.dispose();
+      roundMat.dispose();
     },
   };
 }
