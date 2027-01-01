@@ -62,6 +62,8 @@ export interface SceneSubject {
    * `r_m`, where it has a spin model (RW17 part 3). `spread`: its phase is only spread for display, not known.
    */
   orbit?: { a_au: number; phase_deg: number; r_m?: [number, number, number]; v_m_s?: [number, number, number]; period_s?: number; at_s?: number; axes?: [[number, number, number], [number, number, number]]; spread?: true };
+  /** The far cloud: every reservoir of it, where several are drawn as one shell. */
+  clouds?: string[];
   /** A comet near its star that nobody has named yet (small-bodies.ts): the record it would have. Naming it makes it real. */
   not_kept?: Record<string, number | string | bigint>;
   /** Known to be here, but not how far out: named, never placed (a player's scene). */

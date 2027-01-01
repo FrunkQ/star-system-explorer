@@ -689,3 +689,8 @@ crates/sse-weather/src/sound_air.rs plumbing 2
 crates/sse-weather/src/stirred.rs plumbing 2 grew 2026-12-27: RB6w, the path solver's step control; the singular value and determinant of a 2 by 2 map
 crates/sse-weather/src/synoptic.rs plumbing 6 grew 2026-12-27: RB6w, noise summed and blended over slices, distance from a drawn curve, the normal curve and its inverse, and the older mark
 crates/sse-weather/src/zonal.rs plumbing 1 grew 2026-12-27: RB6w, a storm's track stepped along the climate's wind
+crates/sse-cosmos/src/events.rs plumbing 1 grew 2027-01-01: R4, adds up the envelope's own densities where a system stands
+crates/sse-kernel/src/ops/small.rs plumbing 1 grew 2027-01-01: R4, gathers the galaxy's density and passing stars in SI for the comet blocks
+crates/sse-kernel/src/small.rs plumbing 3 grew 2027-01-01: R4, gathers the masses in a system, writes a picked body's record, and adds up what has left a cloud
+crates/sse-small/src/arrivals.rs plumbing 12 grew 2027-01-01: R4, which comets a date has: picks the planets, clouds and passing stars, runs the sse.comet blocks on them, and makes keyed draws from their rates
+crates/sse-small/src/dust.rs plumbing 1 grew 2027-01-01: R4, one comparison that was already here, now shared with the comets

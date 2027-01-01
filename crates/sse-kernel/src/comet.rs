@@ -73,11 +73,27 @@ fn places(
     times: &[i64],
     seed: &Seed,
 ) -> BTreeMap<String, Vec<[f64; 3]>> {
-    orbits::orbits_at(facts, system, times, Some(seed))
-        .into_iter()
-        .filter(|p| p.placed)
-        .map(|p| (p.address, p.at.iter().map(|x| x.sys_m).collect()))
-        .collect()
+    let mut out = BTreeMap::new();
+    let mut tops: BTreeMap<String, Vec<[f64; 3]>> = BTreeMap::new();
+    for p in orbits::orbits_at(facts, system, times, Some(seed)) {
+        if !p.placed {
+            continue;
+        }
+        // The star everything goes round has no orbit of its own, but it swings about the system's middle, and a wide
+        // companion swings it hundreds of times further than a comet comes near it.
+        if let Some(host) = &p.parent {
+            tops.entry(host.clone()).or_insert_with(|| {
+                (p.at.iter())
+                    .map(|x| std::array::from_fn(|i| x.sys_m[i] - x.r_m[i]))
+                    .collect()
+            });
+        }
+        out.insert(p.address, p.at.iter().map(|x| x.sys_m).collect());
+    }
+    for (a, at) in tops {
+        out.entry(a).or_insert(at);
+    }
+    out
 }
 
 /// How far from its star the body spends its time, metres: the size of the

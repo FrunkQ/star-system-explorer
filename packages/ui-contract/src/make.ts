@@ -228,6 +228,7 @@ export function cloudSubjects(clouds: readonly LeftoverCloud[], star: string | u
     // A system has one Oort cloud: F5 can fill it from several stirred belts, and those reservoirs are drawn as one shell.
     const same = c.kind === "oort" ? oort : undefined;
     if (same) {
+      same.clouds!.push(c.address);
       same.band_au = [Math.min(same.band_au![0], c.a_min_au), Math.max(same.band_au![1], c.a_max_au)];
       same.subtitle = `Leftovers of formation · a sphere round the system, ${roughAu(same.band_au[0])} to ${roughAu(same.band_au[1])} AU`;
       continue;
@@ -246,7 +247,7 @@ export function cloudSubjects(clouds: readonly LeftoverCloud[], star: string | u
       stamps: ["generated"],
       tags: [],
     });
-    if (c.kind === "oort") oort = out[out.length - 1];
+    if (c.kind === "oort") (oort = out[out.length - 1]!).clouds = [c.address];
   }
   return out;
 }

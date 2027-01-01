@@ -34,6 +34,13 @@ use sse_flow::Atom;
 use sse_formation::leftovers::{Cloud, Spread, Tilt};
 use std::sync::Arc;
 
+impl Host {
+    /// How long the star has shone, seconds.
+    pub fn age_s(&self) -> f64 {
+        self.age_myr * 1.0e6 * sse_core::sheet::YR_JULIAN
+    }
+}
+
 /// The pack's dust numbers (`small_bodies.dust`).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct DustSettings {
@@ -419,7 +426,7 @@ pub fn dust(
     let m_kg = host.mass_msun * sheet("M_sun");
     let l_w = host.luminosity_lsun * sheet("L_sun");
     let gm = g * m_kg;
-    let age_s = host.age_myr * 1.0e6 * sse_core::sheet::YR_JULIAN;
+    let age_s = host.age_s();
     if gm <= 0.0 || l_w <= 0.0 || age_s <= 0.0 {
         return None;
     }

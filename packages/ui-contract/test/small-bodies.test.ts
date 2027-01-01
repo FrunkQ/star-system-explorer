@@ -18,7 +18,7 @@ test("comets come by themselves, and one named is a body of its system until und
   const k = nodeKernel();
   try {
     const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, ["base-physics", "base-time"].map(pack));
-    assert.ok((await s.adopt({ formation: { seed: "cold harbour", system } })).ok);
+    assert.ok((await s.adopt({ formation: { seed: "first light", system } })).ok);
     const scene = async () => {
       const r = await s.resolvedSystem(system);
       assert.ok(r.ok, JSON.stringify(r));

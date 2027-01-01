@@ -676,6 +676,8 @@
             <Ink circle={{ cx, cy, r: r0 }} tone="muted" dash="dotted" />
           {:else}
             <Ink circle={{ cx, cy, r: (r0 + r1) / 2 }} tone="muted" dash="belt" />
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the list of places is the keyboard's way in) -->
+            <circle class="belt-hit" {cx} {cy} r={(r0 + r1) / 2} data-belt-hit={b.address} onclick={() => !measuring && ctx.workspace.select(b.address)} />
           {/if}
         {/each}
         {#each distLabels as d (d.g.au)}
@@ -702,6 +704,10 @@
             {@const p = places.get(s.address)}
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the body's own mark is the keyboard's way in) -->
             {#if p}<rect x={p.box.x} y={p.box.y} width={p.box.w} height={p.box.h} data-name-hit={s.address} onclick={() => (measuring ? measurePick(s) : ctx.workspace.select(s.address))} />{/if}
+          {/each}
+          {#each bandLabels.filter((l) => l.b.kind === "belt") as l (l.b.address)}
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the list of places is the keyboard's way in) -->
+            <rect x={l.box.x} y={l.box.y - 3} width={l.box.w} height={l.box.h + 6} data-name-hit={l.b.address} onclick={() => !measuring && ctx.workspace.select(l.b.address)} />
           {/each}
         </g>
         {#each all as s, i (s.address)}
@@ -1052,6 +1058,13 @@
   }
   .name-hits rect {
     fill: transparent;
+    cursor: pointer;
+  }
+  .belt-hit {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 14;
+    pointer-events: stroke;
     cursor: pointer;
   }
   .name {

@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { constant, sayNumber, drawnInside, heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, ownRowsOf, ownValues, setValues, say, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, knownAt, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
+  import { isCloudBody, cloudOf, constant, sayNumber, drawnInside, heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, ownRowsOf, ownValues, setValues, say, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, knownAt, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
   import PlayerCard from "../../player-stack/src/PlayerCard.svelte";
   import { Card, CardField, KnownTo, NameField, Stamp, ageWords, opensFrom, starsOf } from "../../../chart-grammar/src/index.ts";
   import { parseFact } from "./parse.ts";
@@ -35,6 +35,12 @@
   // A star's disc on the card is drawn in the light the one Lens picks (Visible or X-ray), as on the Body screen.
   const starLight = $derived(starLightOf(viewOptions(STAR_CONTROLS, ws.view ?? DEFAULT_VIEW).shown.band));
   const subject = $derived(scene.subjects.find((s) => s.address === ws.selection));
+  /** The belt or cloud this body came out of, where it came from one. */
+  const homeCloud = $derived(subject && isCloudBody(subject.address) ? cloudOf(subject.address, scene.subjects) : undefined);
+  /** The far cloud's card tells of comets and passing stars, whichever cloud a comet is from. */
+  const farCloud = $derived(subject && !homeCloud && isCloudBody(subject.address) ? scene.subjects.find((s) => s.kind === "belt" && s.clouds) : undefined);
+  const memberAt = $derived(!subject && ws.selection && ctx.session.seat.authority === "gm" && isCloudBody(ws.selection) ? ws.selection : null);
+  const memberOf = $derived(memberAt ? cloudOf(memberAt, scene.subjects) : undefined);
   // A ship chosen on the chart (TV5): what the kernel's `ships_at` says of it at the date shown, in words. Nothing
   // here works out where it is; the figures are the kernel's, said by the units engine.
   const shipNow = $derived(subject ? null : (ctx.ships?.()?.now.ships.find((x) => x.construct === ws.selection) ?? null));
@@ -364,6 +370,7 @@
           {#key subject.address}<NameIt session={ctx.session} workspace={ws} address={subject.address} open />{/key}
         </div>
       {:else if nameLine && subject}<div class="its-name"><NameField session={ctx.session} workspace={ws} address={subject.address} fact={nameLine} /></div>{/if}
+      {#if homeCloud}<button type="button" class="names-open" data-home-cloud={homeCloud.address} onclick={() => ws.select(homeCloud.address)}>Out of the {homeCloud.label} ›</button>{:else if farCloud}<button type="button" class="names-open" data-home-cloud={farCloud.address} onclick={() => ws.select(farCloud.address)}>Comets and passing stars ›</button>{/if}
       {#if namesInPlay}
         <button type="button" class="names-open" aria-expanded={namesOpen} data-names-open onclick={() => (namesOpen = !namesOpen)}>{namesOpen ? "Hide names" : "Names ›"}</button>
         {#if namesOpen}<NameCard session={ctx.session} workspace={ws} address={subject.address} label={subject.label} {depth} onclose={() => (namesOpen = false)} />{/if}
@@ -379,7 +386,7 @@
       {#key subject.address}<Tags {ctx} address={subject.address} label={subject.label} {cls} />{/key}
       <!-- The handles (track ED): what you can set, one row; Build moves them, Explore shows them; Run has none. -->
       {#if ws.desk !== "run" && ctx.session.seat.authority === "gm"}<Handles {ctx} {scene} {subject} below={facts} />{:else}{@render facts()}{/if}
-      {#if subject.kind === "belt" && subject.address.includes("/cloud:") && ctx.session.seat.authority === "gm" && ws.desk !== "run"}{#key subject.address}<SmallBodies {ctx} system={scene.system} cloud={subject.address} shell={subject.shape === "sphere"} labels={scene.subjects} />{/key}{/if}
+      {#if subject.kind === "belt" && subject.address.includes("/cloud:") && ctx.session.seat.authority === "gm" && ws.desk !== "run"}{#key subject.address}<SmallBodies {ctx} system={scene.system} clouds={subject.clouds ?? [subject.address]} shell={subject.shape === "sphere"} labels={scene.subjects} />{/key}{/if}
       {#if own.length}
         <section class="own" aria-label="From your physics">
           <h3>From your physics</h3>
@@ -396,6 +403,14 @@
       {#if params.prose && depth !== "curious" && rule.density === "full" && subject.prose && !through}<p class="prose">{subject.prose}</p>{/if}
       {#if note}<p class="note" aria-live="polite">{note}</p>{/if}
       {#if unheld}<p class="note" role="alert" data-unheld>{unheld}</p>{/if}
+    </Card>
+  {:else if memberAt && memberOf}
+    <!-- A body of a belt pressed in the picture: one of the cloud's, nobody having named it. -->
+    <Card title="A body of the {memberOf.label.toLowerCase()}" subtitle="Nobody has named it">
+      <div class="not-kept" data-not-kept={memberAt}>
+        <p>Name it and it is real: it stays, and you can go to it, land on it and mine it. Until then it is one of the {memberOf.label.toLowerCase()}'s many.</p>
+        {#key memberAt}<NameIt session={ctx.session} workspace={ws} address={memberAt} open />{/key}
+      </div>
     </Card>
   {:else if formNow}
     <Card title={formNow.label} subtitle="{formNow.name} {formHost?.kind === "star" ? "round" : "at"} {formHost?.label ?? "its world"}">

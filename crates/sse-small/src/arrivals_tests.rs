@@ -273,3 +273,29 @@ fn as_many_come_as_the_supply_says() {
         "{found} {due}"
     );
 }
+
+/// A hot giant inside where the ice wakes catches only comets that come in as far as itself: each has a real orbit,
+/// and one that crosses the giant's.
+#[test]
+fn a_close_in_giant_catches_what_crosses_its_path() {
+    let (c, s) = (clouds(), Settings::default());
+    let p = vec![planet("Hot", 0.3, 4.0e28, 7.0e7)];
+    let sky = sky(&c, &p, &[]);
+    let a = Arrivals::new(Seed::from_text("hot"), &sky, &s);
+    let mut seen = 0;
+    for century in 0..40 {
+        let at = NOW + century * 100 * JULIAN_YEAR as i64;
+        for x in a.near(at, 50 * JULIAN_YEAR as i64, 20) {
+            assert!(x.e > 0.0 && x.e < 1.0, "{x:?}");
+            if x.came == Came::Caught {
+                seen += 1;
+                let giant = 0.3 * s.comet.au_m;
+                assert!(
+                    x.nearest_m <= giant && x.a_m * (1.0 + x.e) >= giant * 0.999,
+                    "{x:?}"
+                );
+            }
+        }
+    }
+    assert!(seen > 0);
+}

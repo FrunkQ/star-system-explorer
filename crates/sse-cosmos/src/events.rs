@@ -272,6 +272,13 @@ pub struct Hit {
     pub why: String,
 }
 
+impl Hit {
+    /// How long after `now` it happened, in the galaxy's million years.
+    pub fn after(&self, now: f64) -> f64 {
+        self.occurred_myr - now
+    }
+}
+
 /// Where a site is over time: fixed in the co-rotating grid, or on a star's orbit.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -569,17 +576,18 @@ impl Events<'_> {
                         if !gseen.insert(ev.id.clone()) {
                             continue;
                         }
-                        let at_site = self.site_at(&site.path, ev.t_myr);
+                        let when = ev.t_myr;
+                        let at_site = self.site_at(&site.path, when);
                         let d = dist(at_site, ev.grid_pc);
                         // Only a burst whose jets point at the site reaches it.
                         if d > grb || !ev.aimed_at(p, at_site) {
                             continue;
                         }
-                        let at = ev.t_myr + d / C_PC_MYR;
+                        let at = when + d / C_PC_MYR;
                         let h = Hit {
                             kind: ev.kind,
                             id: ev.id,
-                            occurred_myr: ev.t_myr,
+                            occurred_myr: when,
                             activated_myr: at,
                             until_myr: at,
                             distance_pc: d,
@@ -684,8 +692,8 @@ impl Events<'_> {
     /// galaxy's stars and gas there (dark matter is a tenth of that in a disc
     /// like ours, and left out).
     // plumbing: adds the envelope's own densities
-    pub fn nearby_msun_pc3(&self, site: &EventSite, t_myr: f64) -> f64 {
-        let p = self.place(self.site_at(&site.path, t_myr), t_myr);
+    pub fn nearby_msun_pc3(&self, site: &EventSite, t: f64) -> f64 {
+        let p = self.place(self.site_at(&site.path, t), t);
         let stars = self.env.systems_pc3(p) * self.env.params.mean_star_msun;
         stars + self.env.gas_pc3(p).0
     }

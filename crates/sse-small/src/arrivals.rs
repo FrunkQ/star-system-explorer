@@ -32,6 +32,8 @@ const YEAR_S: f64 = sse_core::quantity::consts::JULIAN_YEAR;
 /// back are drawn in for the smallest class (each class up doubles it, as
 /// its comets last twice as long).
 const NEW_STRETCH_S: i64 = 10 * YEAR_S as i64;
+/// A supply's rate is worked out once for this long.
+const SEASON_S: i64 = 32_000 * YEAR_S as i64;
 const BACK_STRETCH_S: i64 = 500 * YEAR_S as i64;
 /// Size classes, each twice the one before, from 1 km across.
 const CLASSES: u64 = 7;
@@ -268,6 +270,8 @@ pub struct Arrivals<'a> {
     outer: Option<Thrower>,
     latent: f64,
     slope: f64,
+    /// The last rate worked out, and which supply and season it was for.
+    last_rate: std::cell::Cell<Option<((Came, *const Cloud, i64), f64)>>,
 }
 
 impl<'a> Arrivals<'a> {
@@ -334,6 +338,7 @@ impl<'a> Arrivals<'a> {
             latent,
             slope: sse_physics::setting("sse.leftovers.rank_weight", "size_slope").unwrap_or(2.5),
             laws,
+            last_rate: std::cell::Cell::new(None),
         }
     }
 
@@ -361,7 +366,8 @@ impl<'a> Arrivals<'a> {
     // plumbing: chooses the block for the supply
     fn rate(&self, came: Came, cloud: &Cloud, at_s: i64) -> f64 {
         let au = self.s.comet.au_m;
-        let new = || {
+        // A planet can only keep a comet that comes in as far as its own path.
+        let new = |nearest_m: f64| {
             told(
                 &self.laws.new,
                 &[
@@ -369,18 +375,18 @@ impl<'a> Arrivals<'a> {
                     cloud.a_min_au * au,
                     cloud.a_max_au * au,
                     self.fill_from(at_s).0,
-                    self.within_m,
+                    nearest_m,
                     self.all_kg,
                 ],
             )
         };
         match came {
-            Came::New => new(),
+            Came::New => new(self.within_m),
             Came::Caught => self.keeper.map_or(0.0, |p| {
-                new() * told(&self.laws.caught, &[p.kg, self.star_kg])
+                new(self.within_m.min(p.a_m)) * told(&self.laws.caught, &[p.kg, self.star_kg])
             }),
             Came::Handed => self.outer.map_or(0.0, |p| {
-                let age_s = self.sky.host.age_myr * 1e6 * YEAR_S;
+                let age_s = self.sky.host.age_s();
                 told(
                     &self.laws.handed,
                     &[cloud.over_1km, p.kg, self.star_kg, p.a_m, age_s],
@@ -430,12 +436,31 @@ impl<'a> Arrivals<'a> {
         )
     }
 
+    /// New arrivals a second over the stretch of time a key names. Taken once for a whole season, far shorter than a
+    /// comet takes to fall from the far cloud, and remembered for the next stretch of the same season.
+    // plumbing: picks the date the blocks are run at
+    fn rate_in(&self, cloud: &Cloud, k: Key) -> f64 {
+        let mid = (k.stretch).saturating_mul(k.came.stretch_s(k.class));
+        let season = mid.div_euclid(SEASON_S);
+        let is = (k.came, std::ptr::from_ref(cloud), season);
+        if let Some((_, rate)) = self.last_rate.get().filter(|(was, _)| *was == is) {
+            return rate;
+        }
+        let at = (season.saturating_mul(SEASON_S)).saturating_add(SEASON_S / 2);
+        let rate = self.rate(k.came, cloud, at);
+        self.last_rate.set(Some((is, rate)));
+        rate
+    }
+
+    /// What says how many comets come from a cloud by one road.
+    fn counts(&self, cloud: &Cloud, came: Came) -> Draws {
+        self.draws(cloud, &format!("small.arrivals.{}.v1", came.name()))
+    }
+
     /// How many comets of a class a stretch of time brings.
-    fn count(&self, cloud: &Cloud, k: Key) -> u64 {
-        let d = self.draws(cloud, &format!("small.arrivals.{}.v1", k.came.name()));
+    fn count(&self, d: &Draws, cloud: &Cloud, k: Key) -> u64 {
         let long = k.came.stretch_s(k.class);
-        let mid = k.stretch.saturating_mul(long).saturating_add(long / 2);
-        let mean = self.rate(k.came, cloud, mid) * long as f64 * self.class_share(k.class);
+        let mean = self.rate_in(cloud, k) * long as f64 * self.class_share(k.class);
         d.poisson(((k.stretch as u64) << 3) | k.class, mean)
     }
 
@@ -452,7 +477,7 @@ impl<'a> Arrivals<'a> {
                 class: 0,
                 n: 0,
             };
-            found += self.count(c, k);
+            found += self.count(&self.counts(c, came), c, k);
             due += self.rate(came, c, stretch * long) * long as f64 * self.class_share(0);
         }
         (found, due)
@@ -461,9 +486,11 @@ impl<'a> Arrivals<'a> {
     /// The comet a key names, whether or not it is near the star now.
     /// None where its stretch of time brings no such comet.
     pub fn find(&self, cloud: &Cloud, k: Key) -> Option<Comet> {
-        (k.came.is_from(cloud) && k.stretch >= 0 && k.n < self.count(cloud, k))
-            .then(|| self.draw(cloud, k))
-            .flatten()
+        (k.came.is_from(cloud)
+            && k.stretch >= 0
+            && k.n < self.count(&self.counts(cloud, k.came), cloud, k))
+        .then(|| self.draw(cloud, k))
+        .flatten()
     }
 
     // plumbing: the draws of one comet's orbit and size; its laws are blocks
@@ -483,7 +510,11 @@ impl<'a> Arrivals<'a> {
         );
         let diameter_km = m::pow(big - (big - small) * d.unit(1), -1.0 / self.slope);
         // A star's nearest reach is its own face; a comet that meets it is not seen again.
-        let nearest = (self.within_m * d.unit(2)).max(0.002 * self.within_m);
+        let in_to = match k.came {
+            Came::Caught => self.keeper.map_or(0.0, |p| p.a_m).min(self.within_m),
+            _ => self.within_m,
+        };
+        let nearest = (in_to * d.unit(2)).max(0.002 * in_to);
         let (fill, star) = self.fill_from(first);
         let au = self.s.comet.au_m;
         let any_way = |u: f64| m::acos(1.0 - 2.0 * u) * 180.0 / m::PI;
@@ -575,6 +606,7 @@ impl<'a> Arrivals<'a> {
         let mut out: Vec<Comet> = vec![];
         for c in self.sky.clouds {
             for came in Came::ALL.into_iter().filter(|k| k.is_from(c)) {
+                let counts = self.counts(c, came);
                 // The biggest first: once there are plenty, smaller ones add nothing.
                 for class in (0..CLASSES).rev() {
                     let long = came.stretch_s(class);
@@ -594,7 +626,7 @@ impl<'a> Arrivals<'a> {
                             class,
                             n: 0,
                         };
-                        for n in 0..self.count(c, k) {
+                        for n in 0..self.count(&counts, c, k) {
                             let Some(x) = self.draw(c, Key { n, ..k }) else {
                                 continue;
                             };

@@ -97,7 +97,7 @@ export function curiousSentence(s: Pick<SceneSubject, "kind" | "subtitle" | "pro
     .pop();
   const noun = what || s.kind;
   const a = /^[aeiou]/i.test(noun) ? "An" : "A";
-  const first = `${a} ${noun}.`;
+  const first = /^an? /i.test(noun) ? `${noun[0]!.toUpperCase()}${noun.slice(1)}.` : `${a} ${noun}.`;
   if (!s.parent || !s.orbit) return first;
   const round = parentLabel ? `It goes round ${parentLabel}` : "It goes round its star";
   // A long, stretched orbit has no one distance to give.

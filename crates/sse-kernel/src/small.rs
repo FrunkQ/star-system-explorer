@@ -248,7 +248,7 @@ pub(crate) fn host_or_sunlike(run: Option<&SystemRun>) -> Host {
 
 /// What a system's comets answer to besides its own matter: everything in
 /// the galaxy round about, and the stars that go by.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Sky {
     pub nearby_kg_m3: f64,
     pub passes: Vec<Pass>,
@@ -423,7 +423,7 @@ pub(crate) fn thing(
     ] {
         row.insert(k.into(), Value::Float(v));
     }
-    let word = if b.type_label == "comet" {
+    let word = if f.comet.is_some() || b.type_label == "comet" {
         "comet"
     } else {
         "asteroid"

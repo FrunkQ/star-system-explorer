@@ -5,25 +5,27 @@
   and `comets_near`; nothing is worked out here.
 -->
 <script lang="ts">
-  import { constant, passTyped, passWords, say, sayNumber, writePass, yearsWords, cometWords, type Belt, type CometsNear, type StarPass, type SceneSubject, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { constant, oneBelt, passTyped, passWords, say, sayNumber, writePass, yearsWords, cometShort, cometWords, type Belt, type CometsNear, type NearComet, type StarPass, type SceneSubject, type ViewContext } from "../../../ui-contract/src/index.ts";
   import NameIt from "./NameIt.svelte";
 
-  let { ctx, system, cloud, shell, labels }: { labels: readonly SceneSubject[]; ctx: ViewContext; system: string; cloud: string; /** A sphere all round the system: where comets come from. */ shell: boolean } = $props();
+  let { ctx, system, clouds, shell, labels }: { labels: readonly SceneSubject[]; ctx: ViewContext; system: string; /** Its address, or each reservoir of a far cloud drawn as one. */ clouds: readonly string[]; /** A sphere all round the system: where comets come from. */ shell: boolean } = $props();
   const ws = $derived(ctx.workspace);
   const PAGE = 6;
   const YEAR_S = constant("yr_julian");
 
+  const key = $derived(clouds.join(" "));
   let count = $state(PAGE);
   let belt = $state.raw<Belt | null>(null);
   let near = $state.raw<CometsNear | null>(null);
   let failed = $state<string | null>(null);
   $effect(() => {
     void ws.revision;
-    const ask = { system, cloud, count };
-    void ctx.session.beltMembers(ask).then((r) => {
-      if (ask.cloud !== cloud || ask.count !== count) return;
-      if (r.ok) ((belt = r.belt), (failed = null));
-      else failed = r.message;
+    const ask = { key, count };
+    void Promise.all(clouds.map((cloud) => ctx.session.beltMembers({ system, cloud, count }))).then((all) => {
+      if (ask.key !== key || ask.count !== count) return;
+      const bad = all.find((r) => !r.ok);
+      if (bad && !bad.ok) failed = bad.message;
+      else ((belt = oneBelt(all.flatMap((r) => (r.ok ? [r.belt] : [])), count)), (failed = null));
     });
   });
   // The comets are asked for again as the date moves a month on, not at every tick of it.
@@ -32,18 +34,22 @@
     void ws.revision;
     const at = month;
     if (at === null) return void (near = null);
-    void ctx.session.cometsNear({ system, at_s: ws.time!.view_s, ahead_s: 10 * YEAR_S, most: 4 }).then((r) => {
+    void ctx.session.cometsNear({ system, at_s: ws.time!.view_s, ahead_s: 10 * YEAR_S, most: 3 }).then((r) => {
       if (month === at) near = r.ok ? r.near : null;
     });
   });
-  const comets = $derived(near?.comets ?? []);
+  // Those named, then the next to come or the last to have been; the rest a press away.
+  const soon = (c: NearComet, at: number) => Math.min(Math.abs(at - c.last_s), Math.abs(c.next_s - at));
+  const inOrder = $derived(near ? [...near.comets].sort((a, b) => Number(b.kept) - Number(a.kept) || Number(b.came === "new") - Number(a.came === "new") || soon(a, near!.at_s) - soon(b, near!.at_s)) : []);
+  let allComets = $state(false);
+  const comets = $derived(allComets ? inOrder : inOrder.slice(0, PAGE));
   const often = $derived(near?.supplies.filter((s) => s.came === "new").reduce((a, s) => a + s.a_century, 0) ?? 0);
   const sent = $derived(near?.supplies.some((s) => s.sent_by) ?? false);
 
   const called = (a: string) => labels.find((x) => x.address === a)?.label ?? "Named";
   const mass = (kg: number) => say(kg, "mass").text;
   const km = (d: number) => `${sayNumber(d, 2)} km`;
-  const TYPES: Record<string, string> = { C: "carbon-rich", S: "stony", M: "metal", comet: "icy" };
+  const TYPES: Record<string, string> = { C: "carbon-rich", S: "stony", Q: "stony, fresh", V: "crust rock", M: "metal", D: "icy, reddened", P: "icy, dark crust", comet: "icy" };
 
   // A passing star, written by hand.
   let writing = $state.raw<{ old: StarPass | null } | null>(null);
@@ -61,7 +67,7 @@
   }
 </script>
 
-<section class="small" aria-label="Bodies in it" data-belt-bodies={cloud}>
+<section class="small" aria-label="Bodies in it" data-belt-bodies={key}>
   <h3>Bodies in it</h3>
   {#if failed}<p class="note" role="alert">{failed}</p>{/if}
   {#if belt}
@@ -84,11 +90,12 @@
     <ol>
       {#each comets as c (c.address)}
         <li data-comet={c.address} data-kept={c.kept || undefined}>
-          <span class="what"><b>{km(c.diameter_km)}</b> <span class="far">{cometWords(c, near.at_s)}</span></span>
+          <span class="what"><b>{km(c.diameter_km)}</b> <span class="far" title={cometWords(c, near.at_s)}>{cometShort(c, near.at_s)}</span></span>
           {#if c.kept}<button type="button" class="go" onclick={() => ws.select(c.address)}>{called(c.address)} ›</button>{:else}<NameIt session={ctx.session} workspace={ws} address={c.address} />{/if}
         </li>
       {:else}<li class="none">None near the star, and none due within ten years.</li>{/each}
     </ol>
+    {#if inOrder.length > PAGE && !allComets}<button type="button" class="more" onclick={() => (allComets = true)}>All {inOrder.length} ›</button>{/if}
     <h3>Stars that passed</h3>
     <ol>
       {#each near.passes as p (p.id)}

@@ -1050,6 +1050,36 @@ SB5: what an icy body looks like at a date: whether its ice is awake and what it
 | `at_s` | date (universe seconds) | optional | The date (the campaign's now when left out). |
 | `facts` | map | optional | Facts of a body that is not in the record, by name. With no date for its orbit it is at its closest to the star. |
 
+## `belt_members`
+
+R4: some of the bodies of a belt, disc or far cloud, the largest first, each worked out from its address alone (as `small_body`), and how much of the cloud's matter is still nobody's in particular. Name one (`rename`) or keep it (`keep_thing`) and it is a body of its system from then on, its mass out of the cloud. Nothing is stored here.
+
+- light, reads; needs seat; settling
+- Answers: `belt_members`
+- Edge: up to a hundred members, a few dozen draws each (the system's formation run is made once if missing)
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | required | The system it is in. |
+| `cloud` | text | required | The belt's or cloud's address. |
+| `from` | integer | optional | The first member wanted, counted from the largest (1 when left out). |
+| `count` | integer | optional | How many (12 when left out, 100 at most). |
+
+## `comets_near`
+
+R4: the comets near their star at a date, and those due soon, without anyone having picked them; how many come, and from where; and the passing stars that send them. From the system's own far cloud, disc and planets, the galaxy's pull where it is, and the stars that go by (flow `sse.base.comet-supply`). Each is an address in its cloud, the same on every device: name it and it is real. Nothing is stored here.
+
+- light, reads; needs seat; settling
+- Answers: `comets_near`
+- Edge: draws every comet alive at the date, a few thousand at most (the system's formation run and the home galaxy are made once if missing)
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | required | The system. |
+| `at_s` | date (universe seconds) | optional | The date (the campaign's now when left out). |
+| `ahead_s` | integer (seconds) | optional | How far ahead one still to come counts, seconds (a year when left out, a century at most). |
+| `most` | integer | optional | Most listed of each kind, near the star and still to come (3 when left out, 20 at most). |
+
 ## `ring_structure`
 
 VP-R3: one ring, whole (sse-small ring.rs): its zones, the marks its moons leave (edges, gaps, density-wave trains), optical depth across it and its grains' colour from what they are made of. Give `ask` (sse-small `RingAsk` {key, variant, host {mass_kg, radius_m, j2?, flattening?, rotation_period_s?}, sculptors [{id, name, a_m, mass_kg}], ring {inner_m, outer_m, mass_kg?, makeup?, grain_radius_m?, contaminant?, zones [{name?, inner_m, outer_m, tau?, tau_range?, albedo?, share?, makeup?, contaminant?, contaminant_grain_m?, source?}]}, samples?, window?}); or `system` and `cloud` for a ring formation made (the kernel builds the ask from the run). `variant` 0 is the generator's pick; others are other plausible rings from the same inputs. Nothing is stored.
@@ -2275,6 +2305,7 @@ Bodies at or under `system` placed on their orbits at each time (universe second
 | `system` | address | required |  |
 | `at_s` | list of date (universe seconds) | required |  |
 | `bodies` | list of any JSON | optional |  |
+| `also` | list of any JSON | optional | Bodies to place among those on record, for this reading only (a comet of `comets_near`): as `bodies`. One on record stands as recorded. |
 | `audience` | text | optional |  |
 
 ## `ship_power`
@@ -3535,7 +3566,7 @@ Make a fill star permanent: its whole drawn description (address, cell, frame an
 
 ## `keep_thing`
 
-Keep a stub through the one collapse engine (R0): it is written to the record once, as one record shape at every level, and read back from then on, never redrawn. The address says the level: a system's star, or a world's feature by the kind in its key (`feature:crater@12`, a landform, a cave, a vent, a rock). `reason` is why: `look` (only where the level keeps on a look, as stars do), `name`, `visit`, `scan`, `edit`. Keeping again for a reason already held writes nothing.
+Keep a stub through the one collapse engine (R0): it is written to the record once, as one record shape at every level, and read back from then on, never redrawn. The address says the level: a system's star, or a world's feature by the kind in its key (`feature:crater@12`, a landform, a cave, a vent, a rock), or a body of a belt or cloud (`<cloud>/obj:<k>`, or a comet of `comets_near`). `reason` is why: `look` (only where the level keeps on a look, as stars do), `name`, `visit`, `scan`, `edit`. Keeping again for a reason already held writes nothing.
 
 - medium, writes (shared); touches sky, system, record; needs gm; settling
 - Answers: `thing_kept`

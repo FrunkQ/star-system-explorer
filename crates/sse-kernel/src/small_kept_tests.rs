@@ -282,3 +282,33 @@ fn a_star_written_by_hand_brings_a_shower() {
     assert_ne!(r["type"], "error", "{r}");
     assert_eq!(rate(&near(&mut k, None)), rate(&quiet));
 }
+
+/// Two stars far apart swing each other about the middle hundreds of times further than a comet comes near either: each
+/// comet is lit from where its own star is.
+#[test]
+fn a_comet_of_a_wide_double_star_is_lit_by_its_own() {
+    let mut k = crate::Kernel::new();
+    ask(
+        &mut k,
+        json!({"op": "open_universe", "id": "small", "seed": "small"}),
+    );
+    let r = ask(
+        &mut k,
+        json!({"op": "adopt", "formation": {"seed": "harvest", "system": SYS}}),
+    );
+    assert_eq!(r["type"], "adopted", "{r}");
+    let n = near(&mut k, None);
+    let comets = n["comets"].as_array().unwrap();
+    assert!(!comets.is_empty());
+    for c in comets {
+        let r = ask(
+            &mut k,
+            json!({"op": "comet_light", "system": SYS, "body": c["address"], "at_s": n["at_s"]}),
+        );
+        assert_eq!(r["type"], "comet_lit", "{r}");
+        let au = r["comet"]["activity"]["r_au"].as_f64().unwrap();
+        let far = c["distance_m"].as_f64().unwrap() / sse_core::sheet::AU;
+        assert!((au / far - 1.0).abs() < 0.03, "{au} {far} {c}");
+        assert_eq!(r["comet"]["star"], c["facts"]["orbit.host"]);
+    }
+}

@@ -288,7 +288,39 @@ at_s?: number,
 /**
  * Facts of a body that is not in the record, by name. With no date for its orbit it is at its closest to the star.
  */
-facts?: Record<string, number | string>, } | { "op": "ring_structure", system?: string, cloud?: string, ask?: unknown, variant?: bigint, samples?: number, window?: [number, number], 
+facts?: Record<string, number | string>, } | { "op": "belt_members", 
+/**
+ * The system it is in.
+ */
+system: string, 
+/**
+ * The belt's or cloud's address.
+ */
+cloud: string, 
+/**
+ * The first member wanted, counted from the largest (1 when left out).
+ */
+from?: number, 
+/**
+ * How many (12 when left out, 100 at most).
+ */
+count?: number, } | { "op": "comets_near", 
+/**
+ * The system.
+ */
+system: string, 
+/**
+ * The date (the campaign's now when left out).
+ */
+at_s?: number, 
+/**
+ * How far ahead one still to come counts, seconds (a year when left out, a century at most).
+ */
+ahead_s?: number, 
+/**
+ * Most listed of each kind, near the star and still to come (3 when left out, 20 at most).
+ */
+most?: number, } | { "op": "ring_structure", system?: string, cloud?: string, ask?: unknown, variant?: bigint, samples?: number, window?: [number, number], 
 /**
  * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
  */
@@ -654,7 +686,12 @@ source?: string, at_s: bigint, } | { "op": "designs", at_s?: bigint, history?: b
 /**
  * The year to read it at (else the part's own).
  */
-year?: bigint, } | { "op": "check_set", pack: unknown, } | { "op": "disclosures", audience: string, at_s: bigint, } | { "op": "rules_step", at_s: bigint, } | { "op": "rules_pending" } | { "op": "rules_decide", proposal: string, approve: boolean, at_s?: bigint, } | { "op": "rules_policy", rule: string, approval: unknown, at_s: bigint, } | { "op": "rules" } | { "op": "orbits_at", system: string, at_s: Array<bigint>, bodies?: unknown[], audience?: string, } | { "op": "ship_power", ship: unknown, flux_w_m2?: number, at_s?: bigint, 
+year?: bigint, } | { "op": "check_set", pack: unknown, } | { "op": "disclosures", audience: string, at_s: bigint, } | { "op": "rules_step", at_s: bigint, } | { "op": "rules_pending" } | { "op": "rules_decide", proposal: string, approve: boolean, at_s?: bigint, } | { "op": "rules_policy", rule: string, approval: unknown, at_s: bigint, } | { "op": "rules" } | { "op": "orbits_at", system: string, at_s: Array<bigint>, bodies?: unknown[], 
+/**
+ * Bodies to place among those on record, for this reading only (a comet
+ * of `comets_near`): as `bodies`. One on record stands as recorded.
+ */
+also?: unknown[], audience?: string, } | { "op": "ship_power", ship: unknown, flux_w_m2?: number, at_s?: bigint, 
 /**
  * The radiator panels (base-ships `ship_design.radiator`:
  * `{emissivity, two_sided}`). Given, the answer's `radiators` sizes

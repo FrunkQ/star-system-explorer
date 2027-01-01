@@ -1,10 +1,10 @@
 // The comets near their star at the date shown (R4), fed: the shell asks the kernel's `comets_near` for the system in
 // view, and those nobody has named yet go onto the scene beside its bodies, so the chart, the 3D view and the cards have
 // them without knowing. Asked again as the date moves on, when one is named, and when the system's record changes.
-import { cometSubjects, type CometsNear, type SystemScene, type ViewSession } from "../../../ui-contract/src/index.ts";
+import { constant, cometSubjects, type CometsNear, type SystemScene, type ViewSession } from "../../../ui-contract/src/index.ts";
 
 /** How far ahead of the date shown a comet still to come counts, seconds, and how many of each kind are shown. */
-const AHEAD_S = 31_557_600;
+const AHEAD_S = constant("yr_julian");
 const MOST = 2;
 /** The date moves this far before they are asked for again. */
 const AGAIN_S = AHEAD_S / 12;

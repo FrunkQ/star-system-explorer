@@ -84,3 +84,5 @@ crates/sse-nav/src/hop.rs::pull sse.galaxy.pull one name for two things: a world
 crates/sse-kernel/src/flights.rs::pull_of sse.galaxy.pull reads the pull (GM) of the world or moon a craft goes round; the block is a galaxy's pull on a star
 crates/sse-cosmos/src/feed.rs::stands_up sse.float.stands_up one name for two things: turns a galaxy's disc upright in its frame; the block is a floating hull's stiffness
 crates/sse-nav/src/base.rs::held_up sse.float.held_up picks the gas that fills a base floating in air; the block is a liquid's lift on what is under it
+crates/sse-formation/src/early.rs::caught sse.comet.caught one name for two things: the gas a young world catches from its disc (sse.atmosphere.captured_gas); the block is the share of comets a giant keeps
+crates/sse-nav/src/forms.rs::caught sse.comet.caught one name for two things: writes down the starlight a swarm or shell catches; the block is the share of comets a giant keeps

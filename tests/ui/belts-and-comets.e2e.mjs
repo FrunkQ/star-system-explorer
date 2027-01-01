@@ -21,24 +21,28 @@ try {
     await more(gm, "Make a system");
     const dlg = gm.getByRole("dialog", { name: "Make a system" });
     await dlg.getByRole("tab", { name: "Grow a new system" }).click();
-    await dlg.getByLabel("Seed").fill("cold harbour");
+    await dlg.getByLabel("Seed").fill("harvest");
     await dlg.getByRole("button", { name: "Grow it" }).click();
     await dlg.getByLabel("Formation result").waitFor({ timeout: 20000 });
     await dlg.getByRole("button", { name: "Add this system to the campaign" }).click();
-    await gm.waitForFunction(() => document.querySelector("[aria-label='System on the chart']")?.getAttribute("data-viewing")?.includes("sys:@cold-harbour"), null, { timeout: 15000 });
+    await gm.waitForFunction(() => document.querySelector("[aria-label='System on the chart']")?.getAttribute("data-viewing")?.includes("sys:@harvest"), null, { timeout: 15000 });
     await settled(gm);
     await shot(gm, "r4-chart");
 
     // The far cloud's card.
-    const band = gm.locator('.area-chart [aria-label*="Oort" i]').first();
-    await band.waitFor({ timeout: 15000 });
-    await band.dispatchEvent("pointerdown");
+    const comet = gm.locator('.area-chart .body[aria-label^="Comet"]').first();
+    await comet.waitFor({ timeout: 20000 });
+    await comet.dispatchEvent("pointerdown");
+    await gm.locator("[data-not-kept]").waitFor({ timeout: 8000 });
+    await shot(gm, "r4-comet-card");
+    await gm.locator("[data-home-cloud]").click();
     const card = gm.locator("[data-belt-bodies]");
     await card.locator("[data-member]").first().waitFor({ timeout: 20000 });
     await card.locator("[data-comets-a-century]").waitFor({ timeout: 20000 });
     await shot(gm, "r4-cloud-card");
 
     // Name the largest: it is real, and its mass has left the cloud.
+    // (A new comet's cloud is the far one: only it has comets coming in and stars going by.)
     const first = card.locator("[data-member]").first();
     await first.getByRole("button", { name: "Name it" }).click();
     await first.getByLabel("Its name").fill("Old Snowball");
@@ -46,7 +50,7 @@ try {
     await gm.waitForFunction(() => /Old Snowball/.test(document.querySelector(".area-card h1, .area-card h2")?.textContent ?? ""), null, { timeout: 15000 });
     await settled(gm);
     await shot(gm, "r4-named");
-    await band.dispatchEvent("pointerdown");
+    await gm.locator("[data-home-cloud]").click();
     await card.locator("[data-member][data-kept]").waitFor({ timeout: 15000 });
     assert.ok(Number(await card.locator("[data-belt-taken]").getAttribute("data-belt-taken")) > 0, "its mass is its own now");
 

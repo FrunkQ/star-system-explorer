@@ -3,6 +3,15 @@
 use crate::protocol::args;
 use crate::*;
 
+/// How long the galaxy's share of a system's sky holds good, seconds.
+const SKY_S: i64 = 1000 * sse_core::quantity::consts::JULIAN_YEAR as i64;
+
+thread_local! {
+    /// The last few skies worked out, by all that says what they are.
+    static SKIES: std::cell::RefCell<Vec<(sse_core::ContentHash, small::Sky)>> =
+        const { std::cell::RefCell::new(vec![]) };
+}
+
 impl Kernel {
     pub(crate) fn small_body(
         &mut self,
@@ -251,46 +260,74 @@ impl Kernel {
         let (seed, root, home) = (u.seed, u.root.clone(), u.home());
         let pc = sse_core::sheet::PC;
         let msun_pc3 = sse_core::sheet::M_SUN / (pc * pc * pc);
-        let mut sky = cosmos::with_world(&seed, &root, &home, None, |st, w, now_myr| {
-            // Where nobody has placed the system among the stars it has the disc's usual company, and no star is known to pass.
-            let Some((address, pin)) = star else {
-                return Ok(small::Sky {
-                    nearby_kg_m3: st.params.midplane_density * msun_pc3,
-                    passes: vec![],
+        // The galaxy's share of it is the same for a thousand years, and is kept: a page asks again every month it shows.
+        let at_s = at_s.div_euclid(SKY_S) * SKY_S;
+        let key = sse_core::ContentHash::of(&(
+            cosmos::physics_key(),
+            (&seed, root.to_string(), sys.to_string()),
+            &home,
+            (&star, at_s),
+        ))
+        .map_err(|e| err("internal", format!("{e:?}")))?;
+        let kept = SKIES.with(|k| {
+            (k.borrow().iter())
+                .find(|(was, _)| *was == key)
+                .map(|(_, s)| s.clone())
+        });
+        let drawn = || {
+            cosmos::with_world(&seed, &root, &home, None, |st, w, now| {
+                // Where nobody has placed the system among the stars it has the disc's usual company, and no star is known to pass.
+                let Some((address, pin)) = star else {
+                    return Ok(small::Sky {
+                        nearby_kg_m3: st.params.midplane_density * msun_pc3,
+                        passes: vec![],
+                    });
+                };
+                let at = clock::in_galaxy(now, at_s);
+                let ev = sse_cosmos::events::Events {
+                    env: st.env,
+                    halo: w.host,
+                    edits: home.inks(&w.host.address),
+                    green: w.cp.green.clone(),
+                    stars: st.params.clone(),
+                    params: w.cp.events.clone(),
+                    seed,
+                };
+                let site = sse_cosmos::events::EventSite {
+                    address,
+                    path: sse_cosmos::events::SitePath::Orbit(pin.orbit.clone()),
+                };
+                let hits = ev
+                    .encounters(&site, (at - BACK_MYR).max(0.0), at + ON_MYR)
+                    .map_err(|e| err("bad_request", e))?;
+                let passes = hits.iter().filter_map(|h| {
+                    let [b, v, msun] = h.passage?;
+                    Some(sse_small::arrivals::Pass {
+                        id: h.id.clone(),
+                        at_s: clock::present_s() + (h.after(now) * clock::MYR_S) as i64,
+                        distance_m: b * pc,
+                        speed_m_s: v * 1e3,
+                        mass_kg: msun * sse_core::sheet::M_SUN,
+                    })
                 });
-            };
-            let at = clock::galaxy_myr(now_myr, at_s);
-            let ev = sse_cosmos::events::Events {
-                env: st.env,
-                halo: w.host,
-                edits: home.inks(&w.host.address),
-                green: w.cp.green.clone(),
-                stars: st.params.clone(),
-                params: w.cp.events.clone(),
-                seed,
-            };
-            let site = sse_cosmos::events::EventSite {
-                address,
-                path: sse_cosmos::events::SitePath::Orbit(pin.orbit.clone()),
-            };
-            let hits = ev
-                .encounters(&site, (at - BACK_MYR).max(0.0), at + ON_MYR)
-                .map_err(|e| err("bad_request", e))?;
-            let passes = hits.iter().filter_map(|h| {
-                let [b, v, msun] = h.passage?;
-                Some(sse_small::arrivals::Pass {
-                    id: h.id.clone(),
-                    at_s: clock::present_s() + ((h.occurred_myr - now_myr) * clock::MYR_S) as i64,
-                    distance_m: b * pc,
-                    speed_m_s: v * 1e3,
-                    mass_kg: msun * sse_core::sheet::M_SUN,
+                Ok(small::Sky {
+                    nearby_kg_m3: ev.nearby_msun_pc3(&site, at) * msun_pc3,
+                    passes: passes.collect(),
                 })
-            });
-            Ok(small::Sky {
-                nearby_kg_m3: ev.nearby_msun_pc3(&site, at) * msun_pc3,
-                passes: passes.collect(),
             })
-        })?;
+        };
+        let mut sky = match kept {
+            Some(s) => s,
+            None => {
+                let s = drawn()?;
+                SKIES.with(|k| {
+                    let mut k = k.borrow_mut();
+                    k.insert(0, (key, s.clone()));
+                    k.truncate(4);
+                });
+                s
+            }
+        };
         // The table's own, each beside the galaxy's or in place of one.
         for t in sse_resolve::kept_of(&state, levels::PASSING_STAR) {
             if t.address.parent().as_ref() != Some(sys)

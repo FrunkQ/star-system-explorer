@@ -213,21 +213,21 @@ atom("tide_fills", [SM, QB, ("nearby_density", "n", "galaxy.nearby_density", "kg
      "a^(7/2) = M √(2q) / (10π² ρ)", "How far out the galaxy's pull sends comets in", "a = q * (sqrt(2) * M / (10 * pi ^ 2 * n * q ^ 3)) ^ (2 / 7)",
      "The whole galaxy pulls a little harder on one side of a comet's orbit than the other. Far enough out that is enough to drop it towards its star.",
      "Where the disc's vertical tide changes a comet's angular momentum in one orbit by as much as it would need to lose to come within the barrier. For the Sun it is about 30,000 AU.",
-     lambda M, q, n: ((M * math.sqrt(2 * q) / (10 * math.pi ** 2 * n)) ** (2 / 7),), [(1.98841e30, 2.244e12, 6.77e-21), (4e29, 4e11, 6.77e-21)])
+     lambda M, q, n: ((M * math.sqrt(2 * q) / (10 * math.pi ** 2 * n)) ** (2 / 7),), [(2e30, 2.244e12, 6.77e-21), (4e29, 4e11, 6.77e-21)])
 
 atom("star_fills", [SM, QB, ("passes_at", "b", "comet.star_passes_at", "m", "how near the other star comes"), ("passes_speed", "v", "comet.star_passes_speed", "m s-1", "how fast it goes by"), ("passes_mass", "m", "star.mass", "kg", "mass of the other star")],
      [("fill_from", "a", "comet.fill_from", "m", "size of orbit beyond which it throws comets in")], [HI81, DQT87],
      "x = √(2GMq) v / (2 G m),  a = b · max(x, √x)", "How deep a passing star stirs the comet cloud", "x = sqrt(2 * G * M * q) * v / (2 * G * m)\na = b * max(x, sqrt(x))",
      "A star drifting by shakes loose comets that have slept since the planets formed. The slower, heavier and nearer it is, the deeper it reaches.",
      "The sudden push a passing mass gives an orbit of size a (2Gm/bv, less by a/b when it passes outside), set equal to the sideways speed the comet must lose.",
-     lambda M, q, b, v, m: ((lambda x: (b * max(x, math.sqrt(x)),))(math.sqrt(2 * G * M * q) * v / (2 * G * m))), [(1.98841e30, 2.244e12, 7.5e14, 2e4, 1.98841e30), (1.98841e30, 2.244e12, 2e15, 5e4, 6e29)], ("G",))
+     lambda M, q, b, v, m: ((lambda x: (b * max(x, math.sqrt(x)),))(math.sqrt(2 * G * M * q) * v / (2 * G * m))), [(2e30, 2.244e12, 7.5e14, 2e4, 2e30), (2e30, 2.244e12, 2e15, 5e4, 6e29)], ("G",))
 
 atom("fill_after", [("tide_from", "t", "comet.fill_from", "m", "size of orbit beyond which the galaxy keeps comets coming"), ("star_from", "s", "comet.fill_from", "m", "size of orbit beyond which the passing star threw them in"), ("since", "d", "comet.since_star", "s", "how long ago it passed"), SM],
      [("fill_from", "a", "comet.fill_from", "m", "size of orbit beyond which comets are coming now")], [HI81],
      "a = min(a_tide, max(a_star, (G M t² / 4π²)^(1/3)))", "How a comet shower dies away", "a = min(t, max(s, (G * M * d * d / (4 * pi * pi)) ^ (1 / 3)))",
      "A shower of comets is over in a few million years: each that was thrown in comes once, the near ones first.",
      "An orbit whose period is shorter than the time since has already sent in what the star loosened, and the planets have taken it. What is left comes from wider orbits, until only the galaxy's steady supply remains.",
-     lambda t, s, d, M: (min(t, max(s, (G * M * d * d / (4 * math.pi ** 2)) ** (1 / 3))),), [(4.5e15, 1.2e15, 3e13, 1.98841e30), (4.5e15, 1.2e15, 3e15, 1.98841e30)], ("G",))
+     lambda t, s, d, M: (min(t, max(s, (G * M * d * d / (4 * math.pi ** 2)) ** (1 / 3))),), [(4.5e15, 1.2e15, 3e13, 2e30), (4.5e15, 1.2e15, 3e15, 2e30)], ("G",))
 
 atom("new_comets", [("in_cloud", "N", "comet.in_cloud", "1", "comets in the cloud"), ("cloud_inner", "b", "orbit.semi_major_axis", "m", "smallest orbit in the cloud"), ("cloud_outer", "c", "orbit.semi_major_axis", "m", "largest orbit in the cloud"), ("fill_from", "a", "comet.fill_from", "m", "size of orbit beyond which comets are coming"),
       ("within", "q", "comet.comes_within", "m", "how near the star they are counted"), SM],
@@ -235,7 +235,7 @@ atom("new_comets", [("in_cloud", "N", "comet.in_cloud", "1", "comets in the clou
      "r = N q √(GM) / (π ln(c/b)) · (a^(−5/2) − c^(−5/2)) / (5/2)", "How often a new comet comes", "w = clamp(a, b, c)\nr = N * (q / w) * sqrt(G * M / w ^ 3) * (1 - (w / c) ^ (5 / 2)) * 2 / (5 * pi * ln(c / b))",
      "For every comet that lights up our sky, tens of billions never leave the dark. A new one comes near the Sun every few years.",
      "Comets spread evenly in log a with every eccentricity alike in e²: 2q/a of those on orbits of size a come within q, once each period. Summed over the orbits kept supplied.",
-     lambda N, b, c, a, q, M: ((lambda w: (N * q * math.sqrt(G * M) / (math.pi * math.log(c / b)) * (w ** -2.5 - c ** -2.5) / 2.5,))(min(max(a, b), c))), [(1e11, 4.488e14, 1.496e16, 4.5e15, 3e11, 1.98841e30), (1e11, 4.488e14, 1.496e16, 1.2e15, 3e11, 1.98841e30)], ("G",))
+     lambda N, b, c, a, q, M: ((lambda w: (N * q * math.sqrt(G * M) / (math.pi * math.log(c / b)) * (w ** -2.5 - c ** -2.5) / 2.5,))(min(max(a, b), c))), [(1e11, 4.488e14, 1.496e16, 4.5e15, 3e11, 2e30), (1e11, 4.488e14, 1.496e16, 1.2e15, 3e11, 2e30)], ("G",))
 
 PM = ("planet_mass", "m", "body.mass", "kg", "mass of the planet")
 PA = ("planet_orbit", "a", "orbit.semi_major_axis", "m", "size of the planet's orbit")
@@ -244,20 +244,20 @@ atom("planet_kick", [PM, SM, PA], [("kick", "k", "comet.kick", "m-1", "how much 
      "Δ(1/a) = c m / (M a_p),  q = s a_p", "How hard a planet kicks a passing comet", "k = c * m / (M * a)\nq = s * a",
      "A comet loosely held is thrown out for good by one brush with a giant planet, or pulled in to stay.",
      "The usual change in orbital energy each time a comet comes among the planets. One that outweighs the comet's own hold on its star takes it from the cloud.",
-     lambda m, M, a: (2.6 * m / (M * a), 1.5 * a), [(1.898e27, 1.98841e30, 7.78e11), (1.024e26, 1.98841e30, 4.5e12)], (), (KICK, ("span", "s", 1.5, [1, 3], "how far past its orbit the planet is felt, over the orbit's size")))
+     lambda m, M, a: (2.6 * m / (M * a), 1.5 * a), [(2e27, 2e30, 7.78e11), (1e26, 2e30, 4.5e12)], (), (KICK, ("span", "s", 1.5, [1, 3], "how far past its orbit the planet is felt, over the orbit's size")))
 
 atom("caught", [PM, SM], [("share", "x", "comet.caught", "1", "share of new comets that end on short orbits")], [EB98],
      "x = min(1, c k m / M)", "New comets a planet keeps", "x = min(1, c * w * m / M)",
      "Halley's Comet began as one of these: thrown in from the dark, then caught, and back every lifetime since.",
      "A comet's hold on its star wanders a kick at a time, and it is lost if it ever falls to nothing. The chance of getting as far as a bound orbit of size k a_p before that is one kick over what such an orbit takes. Jupiter keeps about one in sixty.",
-     lambda m, M: (min(1, 2.6 * 6.5 * m / M),), [(1.898e27, 1.98841e30), (1e29, 1.98841e30)], (), (KICK, ("widest", "w", 6.5, [1, 50], "widest orbit counted as caught, over the planet's: 6.5 is 200 years at Jupiter")))
+     lambda m, M: (min(1, 2.6 * 6.5 * m / M),), [(2e27, 2e30), (1e29, 2e30)], (), (KICK, ("widest", "w", 6.5, [1, 50], "widest orbit counted as caught, over the planet's: 6.5 is 200 years at Jupiter")))
 
 atom("handed_in", [("in_disc", "N", "comet.in_cloud", "1", "comets the disc beyond the planets began with"), PM, SM, PA, ("age", "t", "star.age", "s", "how long the planet has been at it")],
      [("rate", "r", "comet.arrivals", "s-1", "comets passed in near the star, each second")], [BW15, MT99],
      "r = k N x / (1 + x t)^(7/3),  x = (m/M)² / P", "Comets the giants pass in", "x = (m / M) ^ 2 * sqrt(G * M / a ^ 3) / (2 * pi)\nr = k * N * x / (1 + x * t) ^ (7 / 3)",
      "Short-period comets were passed down a chain of giant planets, like a bucket in a line, from beyond the last of them to the first. A heavy planet close in used its supply up long ago.",
      "Kicks of m/M that add up at random empty the disc at the square of each, once an orbit of its nearest planet. Once that time is past, those left are the ones stuck beside resonances, and their number falls as about time to the power 4/3. The one number, k, is set by the comets seen: about 300 within 2.5 AU of the Sun from 6 billion now in its disc, each lasting 12,000 years.",
-     lambda N, m, M, a, t: ((lambda x: (.28 * N * x / (1 + x * t) ** (7 / 3),))((m / M) ** 2 * math.sqrt(G * M / a ** 3) / (2 * math.pi))), [(6.6e9, 1.024e26, 1.98841e30, 4.5e12, 1.44e17), (1e10, 1.898e28, 1.98841e30, 7.78e11, 1.44e17)], ("G",), (("handed", "k", .28, [.01, 10], "how much of what is shaken loose is passed right in"),))
+     lambda N, m, M, a, t: ((lambda x: (.28 * N * x / (1 + x * t) ** (7 / 3),))((m / M) ** 2 * math.sqrt(G * M / a ** 3) / (2 * math.pi))), [(6.6e9, 1e26, 2e30, 4.5e12, 1.44e17), (1e10, 2e28, 2e30, 7.78e11, 1.44e17)], ("G",), (("handed", "k", .28, [.01, 10], "how much of what is shaken loose is passed right in"),))
 
 atom("handed_orbit", [PA, ("nearest", "q", "comet.nearest", "m", "how near the star it comes")],
      [("size", "s", "orbit.semi_major_axis", "m", "size of its orbit"), ("stretch", "e", "orbit.eccentricity", "1", "how stretched the orbit is")], [BW15],
@@ -272,7 +272,7 @@ atom("wears_away", [L, SM, ("nearest", "q", "comet.nearest", "m", "how near the 
      "d = f L / (8 l i ρ √(G M q (1+e))),  n = r / d", "How many times round a comet lasts", "d = f * L / (8 * l * i * p * sqrt(G * M * q * (1 + e)))\nn = r / d",
      "Every visit costs a comet a skin of ice and dust. After a few hundred to a few thousand there is nothing left to shine.",
      "All the starlight falling on it over one orbit, a quarter of it square on, spent on turning ice to gas; the dust goes with it. What a comet spends staying warm, and crusts or break-ups that end it sooner, are left out.",
-     lambda L, M, q, e, f, l, i, p, r: ((lambda d: (d, r / d))(f * L / (8 * l * i * p * math.sqrt(G * M * q * (1 + e))))), [(3.828e26, 1.98841e30, 8.78e10, .967, .33, 2.8e6, .25, 550.0, 5500.0), (3.828e26, 1.98841e30, 2.24e11, .55, .05, 2.8e6, .35, 550.0, 1150.0)], ("G",))
+     lambda L, M, q, e, f, l, i, p, r: ((lambda d: (d, r / d))(f * L / (8 * l * i * p * math.sqrt(G * M * q * (1 + e))))), [(4e26, 2e30, 8.78e10, .967, .33, 2.8e6, .25, 550.0, 5500.0), (4e26, 2e30, 2.24e11, .55, .05, 2.8e6, .35, 550.0, 1150.0)], ("G",))
 
 text = json.dumps({"format": "sse.formulas/1", "family": "comet",
                    "about": "Physics blocks whose maths is a formula: what an icy body does near its star (track SB): its ice wakes, gas carries dust off, starlight and the star's wind sweep both into tails, and they shine; and where such bodies come from: the far cloud, the galaxy's pull, passing stars and the planets. Run by crates/sse-small comet.rs, comet_light.rs and arrivals.rs.",

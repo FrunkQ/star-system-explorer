@@ -85,7 +85,8 @@ const YEAR_S = constant("yr_julian");
 export function yearsWords(s: number): string {
   const y = Math.abs(s) / YEAR_S;
   if (y >= 1e6) return `${Number((y / 1e6).toPrecision(2))} million years`;
-  if (y < 1.5) return `${Math.max(1, Math.round(y * 12))} months`;
+  const months = Math.max(1, Math.round(y * 12));
+  if (y < 1.5) return months === 1 ? "a month" : `${months} months`;
   return `${Number(y.toPrecision(2)).toLocaleString("en-GB")} years`;
 }
 
@@ -104,6 +105,13 @@ export function cometWords(c: Pick<NearComet, "came" | "sent_by" | "period_s" | 
   return `${from} · ${when}`;
 }
 
+/** The same in a few words, for a list. */
+export function cometShort(c: Pick<NearComet, "came" | "period_s" | "last_s" | "next_s">, at_s: number): string {
+  const [ago, due] = [at_s - c.last_s, c.next_s - at_s];
+  const when = ago >= 0 && (c.came === "new" || ago <= due) ? `nearest ${yearsWords(ago)} ago` : `nearest in ${yearsWords(due)}`;
+  return `${c.came === "new" ? "comes once" : `every ${yearsWords(c.period_s)}`}, ${when}`;
+}
+
 /** The comets near their star that nobody has named, as the scene's own subjects: drawn, chosen and named like any. */
 export function cometSubjects(near: CometsNear, scene: Pick<SystemScene, "system" | "subjects">): SceneSubject[] {
   const held = new Set(scene.subjects.map((s) => s.address));
@@ -116,8 +124,28 @@ export function cometSubjects(near: CometsNear, scene: Pick<SystemScene, "system
       const label = smallLabel("comet", c.diameter_km);
       const host = typeof c.facts["orbit.host"] === "string" ? (c.facts["orbit.host"] as string) : undefined;
       const orbit = s.orbit ?? { a_au: Number(c.facts["orbit.semi_major_axis"]) / constant("au"), phase_deg: 0 };
-      return [{ ...s, label, orbit, ...(host ? { parent: host } : {}), subtitle: cometWords(c, near.at_s), facts: s.facts.map((f) => ({ ...f, editable: f.field === "name" || f.field === "name.common" })), not_kept: c.facts as SceneSubject["not_kept"] }];
+      return [{ ...s, label, orbit, ...(host ? { parent: host } : {}), subtitle: c.came === "new" ? "Comes once" : `Back every ${yearsWords(c.period_s)}`, prose: `${cometWords(c, near.at_s)}.`, facts: s.facts.map((f) => ({ ...f, editable: f.field === "name" || f.field === "name.common" })), not_kept: c.facts as SceneSubject["not_kept"] }];
     });
+}
+
+/** The belt or cloud a body came out of, as the scene draws it. */
+export const cloudOf = (address: string, subjects: readonly SceneSubject[]): SceneSubject | undefined => {
+  const cloud = address.replace(/\/obj:[^/]+$/, "");
+  return subjects.find((s) => s.kind === "belt" && (s.address === cloud || s.clouds?.includes(cloud)));
+};
+
+/** The scene without the comets whose place nobody has worked out yet: none is drawn where it is not. */
+export function placedOnly(scene: SystemScene): SystemScene {
+  const there = scene.subjects.filter((s) => !s.not_kept || s.orbit?.r_m);
+  return there.length === scene.subjects.length ? scene : { ...scene, subjects: there };
+}
+
+/** Several reservoirs of one cloud read as one: their matter added up, their largest bodies together. */
+export function oneBelt(belts: readonly Belt[], count: number): Belt | null {
+  if (!belts.length) return null;
+  const sum = (f: (b: Belt) => number) => belts.reduce((a, b) => a + f(b), 0);
+  const members = belts.flatMap((b) => b.members).sort((a, b) => b.diameter_km - a.diameter_km);
+  return { ...belts[0]!, mass_kg: sum((b) => b.mass_kg), taken_kg: sum((b) => b.taken_kg), left_kg: sum((b) => b.left_kg), over_1km: sum((b) => b.over_1km), largest_km: Math.max(...belts.map((b) => b.largest_km)), kept: belts.flatMap((b) => b.kept), members: [...members.filter((m) => m.kept), ...members.filter((m) => !m.kept)].slice(0, count) };
 }
 
 /** The scene's bodies that are on no record, as `orbits_at` takes them. */
@@ -157,7 +185,7 @@ export const passTyped = (p: StarPass, now_s: number): PassTyped => ({ years: Nu
 export function passWords(p: StarPass, now_s: number): string {
   const t = passTyped(p, now_s);
   const when = p.at_s <= now_s ? `${yearsWords(now_s - p.at_s)} ago` : `in ${yearsWords(p.at_s - now_s)}`;
-  return `${when}, ${t.ly} light years away, ${t.suns} Suns at ${t.km_s} km/s`;
+  return `${when}, ${t.ly} light years away, ${t.suns} ${t.suns === 1 ? "Sun" : "Suns"} at ${t.km_s} km/s`;
 }
 
 /** Writes a passing star down, by hand: a new one, one in place of the galaxy's own, or one written before changed. */
