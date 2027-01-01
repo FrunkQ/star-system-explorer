@@ -1,5 +1,5 @@
 // The standard view controls (interface style rule 12, Alex 22 Nov 2026): every diagram display offers the same two
-// choices, in the same place, with the same words. **View style**: Chart, 3D, True, Wireframe. **Seen from**: Above,
+// choices, in the same place, with the same words. **View style**: Chart (2D, and pressed again 3D), True, Wireframe. **Seen from**: Above,
 // Tilted, Edge-on, Free. A view declares what it can draw (`ViewModule.controls`); what it cannot is still listed,
 // quiet, with the reason, so the control never rearranges itself from one screen to the next. The choice belongs to
 // the viewer (any seat), is kept on their device, and later per panel. Presentation only: never in the campaign.
@@ -111,8 +111,8 @@ export interface ViewControlsSpec {
   /**
    * Chart is laid in space here (one render engine design 18.10, Alex 19 Dec 2026: "a 3D chart and a 2D chart are the
    * same thing... maybe a lock switch to lock a single perspective, like overview"): Seen from Above is the flat page
-   * (the locked overview), and Tilted, Edge-on and Free are the old 3D, drawn by the same view. The Style chip has no 3D
-   * entry here; a choice kept as 3D (`style: "3d"`) is Chart seen from where it was seen, and turning Chart keeps it so.
+   * (the locked overview), and Tilted, Edge-on and Free are the old 3D, drawn by the same view. Pressing Chart
+   * again goes between the two (`chartFaces`); a choice kept as 3D (`style: "3d"`) is Chart seen from where it was seen, and turning Chart keeps it so.
    */
   chartTurns?: boolean;
   /** Which ways it can be seen from, in its turnable styles. Left out: all four. */
@@ -299,7 +299,7 @@ function lensDrawn(l: ViewLens, style: ViewStyle, drawable: readonly ViewBand[],
   return drawable.includes(v[0]!);
 }
 
-export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: BandLimits = {}): { styles: (ViewOption<ViewStyle> & { hint?: string })[]; seen: ViewOption<SeenFrom>[]; scales: ViewOption<ViewScale>[]; huds: ViewOption<"off" | "on">[]; skies: ViewOption<"off" | "on">[]; bands: ViewOption<BandPick>[]; shown: ShownView; layers: CompositeLayer[]; composite: boolean; drawable: ViewBand[]; maxLayers: number | undefined; turnable: boolean; lens: ViewLens; chosen: ViewLens; lensOk: (l: ViewLens) => boolean; step: LensStep | undefined; line: string; lensOn: boolean; fields: ViewOption<"off" | "on">[]; fieldOn: boolean; reliefs: ViewOption<string>[]; reliefOn: boolean } {
+export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: BandLimits = {}): { styles: (ViewOption<ViewStyle> & { hint?: string })[]; /** The entry of `styles` that is lit: Chart, flat or turned, is one. */ styleEntry: ViewStyle; /** Whether pressing Chart again turns it, or lays it flat. */ chartCycles: boolean; /** Which face of Chart is shown; null in the other styles. */ chartFace: "flat" | "turned" | null; seen: ViewOption<SeenFrom>[]; scales: ViewOption<ViewScale>[]; huds: ViewOption<"off" | "on">[]; skies: ViewOption<"off" | "on">[]; bands: ViewOption<BandPick>[]; shown: ShownView; layers: CompositeLayer[]; composite: boolean; drawable: ViewBand[]; maxLayers: number | undefined; turnable: boolean; lens: ViewLens; chosen: ViewLens; lensOk: (l: ViewLens) => boolean; step: LensStep | undefined; line: string; lensOn: boolean; fields: ViewOption<"off" | "on">[]; fieldOn: boolean; reliefs: ViewOption<string>[]; reliefOn: boolean } {
   const style = shownStyle(spec, choice);
   // Chart laid in space (18.10): kept as "3d" and seen from anywhere but above, it is the turned chart, not the page.
   const chartTurned = chartIsTurned(spec, choice);
@@ -307,8 +307,15 @@ export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: 
   const turnTo = flat && (can(spec.styles["3d"]) || !!spec.chartTurns);
   const looksDrawn = spec.wireLooks === undefined || spec.wireLooks === true;
   const wire = looksDrawn ? readWireLook(choice.wire) : DEFAULT_WIRE_LOOK;
-  const styles = VIEW_STYLES.filter((s) => !(spec.chartTurns && s === "3d")).map((s) => {
-    const c = spec.styles[s];
+  // Chart is one entry, flat or turned (Alex, 1 Jan 2027): it says which once shown, and each press on it goes to the other.
+  const faces = chartFaces(spec);
+  const chartFace = style === "3d" || chartTurned ? "turned" : style === "chart" ? (faces.flat ? "flat" : "turned") : null;
+  const styles = VIEW_STYLES.filter((s) => s !== "3d").map((s) => {
+    const c = s === "chart" && faces.turned ? true : spec.styles[s];
+    if (s === "chart" && can(c)) {
+      const on = chartFace;
+      return { value: s, label: on ? CHART_FACE_WORDS[on] : VIEW_STYLE_WORDS.chart, ...(faces.flat && faces.turned ? { hint: on ? CHART_FACE_SAYS[on] : CHART_OPENS_FLAT } : { hint: faces.turned ? "No flat chart here yet: drag to turn this one." : `No Chart 3D here: ${typeof spec.styles["3d"] === "string" ? spec.styles["3d"] : "it is drawn flat"}` }) };
+    }
     // Wireframe says which look it is in once shown, and each press on it moves to the next (WF1).
     const label = s === "wireframe" && looksDrawn ? wireframeLabel(style === "wireframe", wire) : VIEW_STYLE_WORDS[s];
     return { value: s, label, ...(can(c) ? (s === "wireframe" ? { hint: looksDrawn ? WIRE_LOOK_SAYS[wire] : String(spec.wireLooks) } : {}) : { unavailable: c ?? NOT_YET(s) }) };
@@ -392,7 +399,7 @@ export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: 
   const reliefs: ViewOption<string>[] = RELIEF_TIMES.map((x) => ({ value: String(x), label: x === 1 ? "True" : `\u00d7${x}` }));
   const extras = [camera.mode === "manual" ? `Manual ${shutterWords(camera.shutter_s)}` : camera.mode === "eye" || camera.mode === "multi" ? CAMERA_MODE_WORDS[camera.mode] : ev !== 0 ? evWords(ev) : null, relief > 1 ? `${reliefWords(relief)}, shading only` : null].filter(Boolean);
   const lineAll = [line, ...(line ? extras : [])].filter(Boolean).join(" \u00b7 ");
-  return { styles, seen, scales, huds, skies, bands, shown: { style, seen: shownSeen, scale: shownScale, hud: shownHud, sky: shownSky, behind: shownSky ? null : behindColour(choice.behind), band: shownBand, framed: choice.framed ?? 0, exposure: shownExposure, skyLight: skyLightOf(camera.mode), ev, relief, wire, ...(spec.wireDetail ? { wireDetail: readWireDetail(choice.wireDetail) } : {}), camera }, layers, composite, drawable, maxLayers: limits.maxLayers ?? deviceMaxLayers(), turnable: !flat || turnTo, lens, chosen, lensOk, step, line: lineAll, lensOn, fields, fieldOn, reliefs, reliefOn };
+  return { styles, styleEntry: style === "3d" ? "chart" : style, chartCycles: faces.flat && faces.turned, chartFace, seen, scales, huds, skies, bands, shown: { style, seen: shownSeen, scale: shownScale, hud: shownHud, sky: shownSky, behind: shownSky ? null : behindColour(choice.behind), band: shownBand, framed: choice.framed ?? 0, exposure: shownExposure, skyLight: skyLightOf(camera.mode), ev, relief, wire, ...(spec.wireDetail ? { wireDetail: readWireDetail(choice.wireDetail) } : {}), camera }, layers, composite, drawable, maxLayers: limits.maxLayers ?? deviceMaxLayers(), turnable: !flat || turnTo, lens, chosen, lensOk, step, line: lineAll, lensOn, fields, fieldOn, reliefs, reliefOn };
 }
 
 const NOT_TO_SCALE = "Not drawn to scale here yet";
@@ -480,14 +487,38 @@ export function readBlend(v: unknown): ViewLens | undefined {
   if (checkViewLens(v).length || (v as ViewLens).mode !== "composite") return undefined;
   return { ...keptBlend(v as ViewLens), origin: "card" };
 }
-/** Choosing a style keeps the way it is seen from. Wireframe pressed while it is shown (`shown`, the style the view
+/**
+ * Chart's two faces (Alex, 1 Jan 2027: "Press the chart 2D, click it to chart 3D, and effectively you'll be able to
+ * start swiveling it"). Which of them a view draws, from what it declares: the flat page (`flat`, or a Chart beside a
+ * 3D), and the same chart turned in space (`chartTurns`, or a 3D). One rule for every level, so no view has a switch
+ * of its own; a level with only one of them keeps it, and the button says which (Alex: "we just cope with that like we
+ * usually do").
+ */
+export function chartFaces(spec: ViewControlsSpec): { flat: boolean; turned: boolean } {
+  const chart = can(spec.styles.chart);
+  return { flat: chart && (!!spec.flat || !spec.chartTurns), turned: can(spec.styles["3d"]) || (chart && !!spec.chartTurns) };
+}
+export const CHART_FACE_WORDS = { flat: "Chart 2D", turned: "Chart 3D" } as const;
+const CHART_FACE_SAYS = { flat: "Flat, seen from straight above. Press Chart again to turn it in 3D.", turned: "Drag to turn and tilt it. Press Chart again to lay it flat." } as const;
+const CHART_OPENS_FLAT = "The chart, flat. Press it again to turn it in 3D.";
+
+/** Choosing a style keeps the way it is seen from. Chart pressed while it is shown turns it, or lays it flat. Wireframe pressed while it is shown (`shown`, the style the view
  * draws now) moves to its next look, round to the first (WF1). */
 export function pickStyle(choice: ViewChoice, style: ViewStyle, shown?: ViewStyle, spec?: ViewControlsSpec): ViewChoice {
   const looks = !spec || spec.wireLooks === undefined || spec.wireLooks === true;
   if (style === "wireframe" && shown === "wireframe" && looks) return { ...choice, style, wire: nextWireLook(choice.wire) };
-  // Chart again where it is laid in space and turned (18.10): it stays turned; Seen from Above lays it flat.
-  if (style === "chart" && shown === "chart" && spec?.chartTurns && choice.style === "3d") return choice;
+  if (style === "chart" && spec && (shown === "chart" || shown === "3d")) {
+    const faces = chartFaces(spec);
+    if (!faces.flat || !faces.turned) return choice;
+    const framed = (choice.framed ?? 0) + 1;
+    // Turned, it opens tilted unless it was last seen edge-on; a drag from there is Free.
+    return shown === "3d" || chartIsTurned(spec, choice) ? { ...choice, style: "chart", framed } : { ...choice, style: "3d", seen: choice.seen === "edge" ? "edge" : "tilted", framed };
+  }
   return { ...choice, style };
+}
+/** A screen's own press that shows its flat chart ("Show the map"), or turns it when that is what shows. */
+export function pickChart(choice: ViewChoice, spec: ViewControlsSpec): ViewChoice {
+  return viewOptions(spec, choice).chartFace === "flat" ? pickStyle(choice, "chart", "chart", spec) : { ...choice, style: "chart" };
 }
 /** A recalled view choice with the device's Wireframe look and detail laid over it (one look everywhere, like the lens). */
 export function withDeviceWire(c: ViewChoice, kept: string | null | undefined, detail?: string | null): ViewChoice {

@@ -2,10 +2,11 @@
 // Usage: node tests/ui/base-maker.e2e.mjs [--screens <dir>]. On the ground on Mars the game master lays out a base for a number of
 // people, changes a block by hand, puts it down and sees it and its roads standing; opens its blocks again from its card;
 // then a colony goes into orbit.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { desk, go, kernelAsk, more } from "./nav.mjs";
+import { desk, go, kernelAsk, more, view } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const server = await serve();
@@ -113,13 +114,13 @@ try {
   await maker.waitFor({ state: "hidden", timeout: 60000 }).catch(async () => assert.fail(await maker.innerText()));
   await gm.waitForFunction(([n, m]) => ((b) => b > n && b <= n + m)(Number(document.querySelector("[data-surface]")?.getAttribute("data-built"))), [pieces, drives], { timeout: 60000 }).catch(async () => (await shot(gm, "failed"), assert.fail(`${pieces} and up to ${drives} vehicles should stand here, not ${await gm.locator(surface).getAttribute("data-built")}; ${errors.join("; ")}`)));
   await shot(gm, "3-standing");
-  // In the Chart what stands there is an outline with its name.
+  // In the Chart turned (Chart 3D) what stands there is an outline with its name.
   const style = async (name) => {
     await gm.locator('[data-frame-chip="View style"]').click();
     await gm.locator("[data-chip-tray]").getByRole("group", { name: "View style" }).getByRole("button", { name }).first().click();
   };
   const styled = await gm.locator(surface).getAttribute("data-look");
-  await style("Chart");
+  await view(gm, "View style", "3D");
   // The base stands on the nearest ground that fits it, so on any side of the party: turn round until it is in view.
   await gm.locator("[data-built-names]").waitFor({ state: "attached", timeout: 30000 });
   const named = async () => Number(await gm.locator("[data-built-names]").getAttribute("data-built-names"));

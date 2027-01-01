@@ -10,12 +10,13 @@
 //  - on an emulated low-end phone (Playwright's Moto G4 with Chromium's CPU
 //    slowed 4x, as Lighthouse does for mobile; not a real phone) the governor
 //    steps quality down until frames fit the budget, and the badge says so.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import { writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { go, more, openCard, view } from "./nav.mjs";
 import { chromium, firefox, webkit, devices, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 import { TRUE } from "./true.mjs";
+keepGlobe();
 
 const { screens, engines } = cli();
 const server = await serve();

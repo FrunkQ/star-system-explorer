@@ -3,7 +3,7 @@
 // a craft's card with its model, and the bases standing on the ground on the day you look, as big as they were then;
 // with the space centres pack it suggests, Launch Complex 39 the day before Apollo 11.
 // Usage: node tests/ui/for-all-mankind.e2e.mjs [--screens <dir>]
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const shot = shooter(screens, { settle: 2500 });

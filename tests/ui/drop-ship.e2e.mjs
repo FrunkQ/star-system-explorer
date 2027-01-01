@@ -4,10 +4,11 @@
 // The lifter is offered what fits under her, and says why for the rest. It hangs under her on the way down on both
 // screens; let go, it is a vehicle of the campaign's own that everyone who watched knows of; it drives out between her
 // legs; she flies off, and what she left is still there. One Undo takes the vehicle back.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { desk, go, more, pinClock } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const server = await serve();
