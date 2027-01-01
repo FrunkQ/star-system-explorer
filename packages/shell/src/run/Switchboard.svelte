@@ -13,7 +13,7 @@
   import OnThisComputer from "./OnThisComputer.svelte";
   import { kept, openKept } from "./displays.svelte.ts";
   import GroundPick from "./GroundPick.svelte";
-  import { SHIPPED_LAYOUTS, SYSTEM_INSTRUMENT, cardLabel, outputLink, addCard, addPreset, makeCard, back, drive, setFreedom, freedomOf, FREEDOMS, FREEDOM_WORDS, FREEDOM_GIVES, type Freedom, emptyPlaybook, findPage, findPreset, hold, holdAll, lift, moveScreen, presetsInView, rejoin, release, releaseAll, resolve, send, swapScreens, type Board, type Dest, type HoldCard, type HoldKind, holdKind, holdText, withWords, type Playbook as PlaybookDoc, type Preset, type Shown, type TablePort, type ViewSession, type Workspace, knownAt, readyWords, emptyConsoles, putOn, takeOff, keepFrom, audiencesOf, itemTitle, keepTable, updatePreset, showOf, wholeTable, EVERY_ROLE, type ConsoleItem, type Waiting } from "../../../ui-contract/src/index.ts";
+  import { SHIPPED_LAYOUTS, SYSTEM_INSTRUMENT, cardLabel, outputLink, addCard, addPreset, makeCard, back, drive, setFreedom, freedomOf, FREEDOMS, FREEDOM_WORDS, FREEDOM_GIVES, type Freedom, emptyPlaybook, findPage, findPreset, hold, holdAll, lift, moveScreen, presetsInView, rejoin, release, releaseAll, resolve, send, swapScreens, type Board, type Dest, type HoldCard, type HoldKind, holdKind, holdText, withWords, type Playbook as PlaybookDoc, type Preset, type Shown, type TablePort, AXIS, type SendFix, type ViewSession, type Workspace, knownAt, readyWords, emptyConsoles, putOn, takeOff, keepFrom, audiencesOf, itemTitle, keepTable, updatePreset, showOf, wholeTable, EVERY_ROLE, type ConsoleItem, type Waiting } from "../../../ui-contract/src/index.ts";
   import Playbook from "./Playbook.svelte";
   import PresetMonitor from "./PresetMonitor.svelte";
   import ConsoleRow from "./ConsoleRow.svelte";
@@ -73,6 +73,8 @@
     if (select) ((selected = select), (editing = true));
     if (selected && !findPreset(next, selected)) ((selected = null), (editing = false));
   }
+  const FIX_WORDS = { share: "Share what everyone knows", tell: "Tell them", orbits: "Tell them the orbits" } as const;
+  const FIX_SAYS = { share: "This role will also know whatever everyone has been shown, now and later. Its card turns it off again.", tell: "They now know of the place and the thing in this send", orbits: "They now know where the worlds they have heard of are" } as const;
   let revealNote = $state<string | null>(null);
   function firePreset(p: Preset, at?: Dest) {
     void fireAt(table, ws, session, p, destName, at).then((said) => said && (revealNote = said));
@@ -106,6 +108,24 @@
       }
     const what = list.length === 1 ? list[0]!.name : `${list.length} things`;
     revealNote = bad ? `${what}: not told (${bad}).` : `Told ${item.to === "everyone" ? "the table" : destName(`role:${item.to}`)} of ${what}.`;
+    ws.notePhysics();
+  }
+  /** The press beside "they do not know…": what they lack, put right for that line's role (players-see.ts `sendFix`). */
+  const roleOf = (d: Dest) => (d === "everyone" ? "table" : d.startsWith("role:") ? d.slice(5) : (board.screens[d.slice(7)]?.role ?? "table"));
+  const canFix = (d: Dest) => {
+    const f = st.fixes?.[d];
+    // A screen of a role whose own line already has the press needs no second one.
+    if (d.startsWith("screen:") && st.fixes?.[`role:${roleOf(d)}`]) return null;
+    return f && session && ws && (f.do !== "share" || table.seats) ? f : null;
+  };
+  async function putRight(dest: Dest, f: SendFix) {
+    if (!session || !ws) return;
+    const role = roleOf(dest);
+    if (f.do === "share") return void table.seats?.update(role, { withTable: true });
+    const audience = dest === "everyone" ? "everyone" : (st.roles.find((r) => r.id === role)?.audience ?? "everyone");
+    const res = await session.send({ kind: "set_known", address: f.things[0]!, audience, landmark: "known", ...(f.do === "orbits" ? { field: AXIS } : {}), scope: { list: [...f.things] }, ...knownAt(ws) });
+    const bad = res.status === "applied" ? null : res.status === "refused" ? res.reason : res.status === "error" ? res.message : res.status;
+    revealNote = bad ? `Not told (${bad}).` : `Told ${audience === "everyone" ? "the table" : destName(`role:${role}`)}${f.do === "orbits" ? " the orbits" : ""}.`;
     ws.notePhysics();
   }
   function showItem(item: ConsoleItem) {
@@ -397,7 +417,7 @@
 {/snippet}
 
 <!-- A send that shows its screens little or nothing says so beside its name. -->
-{#snippet less(dest: Dest)}{#if st.gets?.[dest]}<span class="less" data-dest-gets={dest}>: {st.gets[dest]}</span>{/if}{/snippet}
+{#snippet less(dest: Dest)}{#if st.gets?.[dest]}{@const fix = canFix(dest)}<span class="less" data-dest-gets={dest}>: {st.gets[dest]}</span>{#if fix}&nbsp;<button type="button" class="quiet" data-dest-fix={fix.do} title={FIX_SAYS[fix.do]} onclick={(e) => (e.stopPropagation(), void putRight(dest, fix))} onkeydown={(e) => e.stopPropagation()}>{FIX_WORDS[fix.do]}</button>{/if}{/if}{/snippet}
 
 {#snippet dialCtl(dest: Dest, stop: Freedom, label: string)}
   <select class="quiet dial" class:watch={stop === "watch"} aria-label="How much of {label} is theirs" data-freedom={dest} value={stop} title={FREEDOM_GIVES[stop]} onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()} onchange={(e) => act((b) => setFreedom(b, dest, (e.currentTarget as HTMLSelectElement).value as Freedom))}>

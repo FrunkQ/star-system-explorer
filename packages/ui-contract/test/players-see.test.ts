@@ -6,7 +6,7 @@ import type { Groundwork } from "../src/groundworks.ts";
 import { landingMoved, ORBIT_SCREEN, type LandingShow } from "../src/landing.ts";
 import type { PartyShip } from "../src/party.ts";
 import type { PlayerFact, PlayerScene } from "../src/player-scene.ts";
-import { forAudience, partyFor, knowsAllPlaced, maySee, playersGet, type Look } from "../src/players-see.ts";
+import { forAudience, partyFor, knowsAllPlaced, maySee, playersGet, sendFix, type Look } from "../src/players-see.ts";
 import type { Shown, ShownPlace } from "../src/seat.ts";
 
 const SYS = "u:k/sys:0";
@@ -151,4 +151,15 @@ test("the party's ship is told to each role with no word of a place it does not 
   assert.equal(partyFor(ferry, "gm", look), ferry);
   assert.equal(partyFor(ferry, "everyone", () => null), undefined, "still being asked");
   assert.equal(partyFor(null, "everyone", look), null);
+});
+
+test("a send that arrives short names the one press that puts it right", () => {
+  const blind: Look = (who, scope) => (who === "fog" ? scene(who, scope, {}) : look(who, scope));
+  const fix = (over: Partial<ShownPlace>, who: string) => sendFix(send(over), who, blind);
+  assert.deepEqual(fix({ selected: TARN }, "fog"), { do: "share" }, "everyone has it: share that");
+  assert.deepEqual(fix({ selected: WRECK }, "fog"), { do: "tell", things: [SYS, WRECK] }, "a secret is told by name, never shared by the way");
+  assert.deepEqual(fix({ selected: WRECK }, "everyone"), { do: "tell", things: [WRECK] });
+  assert.deepEqual(fix({ selected: TARN }, "everyone"), { do: "orbits", things: [TARN] }, "only what they have heard of");
+  assert.equal(fix({ selected: TARN }, "crew"), null);
+  assert.equal(sendFix({ off: true }, "fog", blind), null);
 });

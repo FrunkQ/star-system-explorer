@@ -1,7 +1,7 @@
 //! Scene building: plain, serialisable data made from state after the data
 //! view's filter (H8.1). Views see only this; they never read kernel state.
 
-use crate::known::{covers, except_field, gm_only_view, Cover, Landmark, GM_ONLY_VIEW};
+use crate::known::{covers, except_field, exceptions, gm_only_view, Cover, Landmark, GM_ONLY_VIEW};
 use crate::view::{
     effective_view_tagged, Campaign, DataView, Disclosure, Precision, TagMode, Target, UnknownStyle,
 };
@@ -453,6 +453,24 @@ pub fn build_scene_through(
                     Some(had) => also_knows(inp, had, s),
                     None => {
                         all.insert(s.address.clone(), s);
+                    }
+                }
+            }
+        }
+        // A fact told to one of them by name, on a thing it sees only through
+        // another, is told: read for it in the view the thing is seen in.
+        if lens.is_none() {
+            for (a, had) in &mut all {
+                let Some(v) = inp.views.get(&had.view) else {
+                    continue;
+                };
+                for who in sse_core::access::members(audience) {
+                    let id = effective_view_tagged(inp.state, inp.tags, a, who, inp.campaign);
+                    if id == had.view || exceptions(inp.state, a, who).is_empty() {
+                        continue;
+                    }
+                    if let Some(s) = subject(inp, a, v, who) {
+                        also_knows(inp, had, s);
                     }
                 }
             }

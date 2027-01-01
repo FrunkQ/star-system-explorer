@@ -894,7 +894,7 @@
     {:else if shown.card}
       <main class="problem off held" data-screens-off data-held={shown.card} data-held-kind={shown.kind ?? "plain"}><div class="words"><p class="card">{shown.card}</p>{#if shown.by}<p class="by" data-held-by>{shown.by}</p>{/if}</div></main>
     {:else}
-      <main class="problem off" data-screens-off><p>The game master has the screens off for now.</p></main>
+      <main class="problem off" data-screens-off><p>Nothing to show here for now. The game master chooses what comes up.</p></main>
     {/if}
   {:else if (checked && !checked.ok) || sceneErrors.length}
     <main class="problem" role="alert"><h2>This screen cannot be shown</h2><ul>{#each [...(checked && !checked.ok ? checked.errors : []), ...sceneErrors] as e}<li>{e}</li>{/each}</ul></main>

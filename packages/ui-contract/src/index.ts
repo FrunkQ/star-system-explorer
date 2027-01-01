@@ -396,7 +396,7 @@ export { missionOf, type Mission, type MissionFact, type HeldRead } from "./miss
 export { PARTS_PACK, readPartsFile, readShipsFile, type DesignGroup, type PartsFile } from "./built-in-designs.ts";
 export type { BuiltFrom, LandingBuilt, LandingDeck, LaunchShow } from "./landing.ts";
 export { addressSlug, isAuthored, isWithin, keyOf, kindOf, lastOf, parentAddress, readAddress, rootOf, systemOf } from "./address.ts";
-export { canPlaceWorlds, forAudience, partyFor, knowsAllPlaced, maySee, playersGet, type Look, type WorksOf } from "./players-see.ts";
+export { canPlaceWorlds, forAudience, partyFor, knowsAllPlaced, maySee, playersGet, sendFix, AXIS, type SendFix, type Look, type WorksOf } from "./players-see.ts";
 export { newestOnly } from "./newest.ts";
 export { someNames, speaksOf, tableHides, type Hides } from "./card-secrets.ts";
 export { layShips, missingWords, shipsForCard, type ShipOnCard, type ShipsOnCard } from "./card-ships.ts";

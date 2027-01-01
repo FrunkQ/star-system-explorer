@@ -126,6 +126,8 @@ export interface SeatChange {
   fullControl?: boolean;
   /** The other roles its screen plays too (CN2); empty or null: its own alone. */
   plays?: Seat["plays"] | null;
+  /** It also knows what everyone has been shown (CN2). */
+  withTable?: boolean;
 }
 
 /** May this seat's role be played on another role's screen: a player's own, neither the open table nor sealed. */
@@ -170,6 +172,10 @@ export function updateSeat(p: SeatPlan, id: string, c: SeatChange): SeatPlan {
     n.authority = "player";
     n.audience = p.audiences.some((a) => a.id === id) ? id : EVERYONE;
     n.may_send = [];
+  }
+  if (c.withTable !== undefined) {
+    if (c.withTable) n.with_table = true;
+    else delete n.with_table;
   }
   if (c.names !== undefined) n.may_send = c.names ? [...new Set([...n.may_send, "set_value" as const])] : n.may_send.filter((k) => k !== "set_value");
   if (c.autoNames !== undefined || c.names === false) {

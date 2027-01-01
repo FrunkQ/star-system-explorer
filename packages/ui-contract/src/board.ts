@@ -533,6 +533,8 @@ export interface TablePort {
     waiting: number;
     /** By destination, why its screens get less than was sent, in words (players-see.ts `playersGet`); absent when all of it arrives. */
     gets?: Readonly<Record<string, string>>;
+    /** By destination, the press that puts it right (players-see.ts `sendFix`), where there is one. */
+    fixes?: Readonly<Record<string, import("./players-see.ts").SendFix>>;
     /** The holding cards on the stack (PB5, holding.ts), for the line card's choices. */
     cards?: readonly HoldingCard[];
     /** What the players' room would not pass, in words (p2p.ts HostState.problem); absent when all got through. */

@@ -41,7 +41,8 @@
 
   // A new role's fields.
   let label = $state("");
-  let knows = $state<"fog" | "own" | "crew" | string>("fog");
+  // A new role starts with what the table has: one that knew nothing read as a broken screen (Mr. Wagyu, 1 Jan 2027).
+  let knows = $state<"fog" | "own" | "crew" | string>("crew");
   let layout = $state("");
   let sealed = $state(false);
   let problem = $state("");
@@ -170,10 +171,10 @@
       <label
         >Knows
         <select bind:value={knows} data-role-knows>
-          {#if fog}<option value="fog">Its own: nothing until you mark discoveries (fog of war)</option>{/if}
-          <option value="own">Its own knowledge</option>
-          <option value="crew">Its own, and what everyone has been shown</option>
+          <option value="crew">What everyone has been shown, and its own</option>
           <option value={EVERYONE}>What everyone has been shown</option>
+          <option value="own">Its own knowledge</option>
+          {#if fog}<option value="fog">Nothing, until you mark what it discovers (fog of war)</option>{/if}
           {#each plan.audiences.filter((a) => a.id !== EVERYONE) as a (a.id)}<option value={a.id}>What {a.label} knows</option>{/each}
         </select>
       </label>
@@ -195,6 +196,7 @@
     <div class="rows">
       <label>Name <input value={seat.label} disabled={seat.id === "table"} data-role-name onchange={(e) => seats.update(seat.id, { label: e.currentTarget.value })} /></label>
       <p class="row"><span class="k">Knows</span> <span data-role-knows>{knowsWords}</span>{#if seat.sealed}<span class="sub"> · sealed</span>{/if}</p>
+      {#if seat.authority === "player" && seat.audience !== EVERYONE}<label class="check"><input type="checkbox" data-role-with-table checked={!!seat.with_table} onchange={(e) => seats.update(seat.id, { withTable: e.currentTarget.checked })} /> Also knows what everyone has been shown</label>{/if}
       <label
         >Layout
         <select value={seat.screens?.[0] ?? ""} data-role-layout onchange={(e) => seats.update(seat.id, { screen: e.currentTarget.value || null })}>

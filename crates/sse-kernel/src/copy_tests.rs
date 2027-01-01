@@ -1201,3 +1201,54 @@ fn a_known_system_has_its_place_among_the_stars() {
     assert_ne!(c["luminosity_lsun"], here(&b)["luminosity_lsun"]);
     assert_eq!(c["system"], here(&b)["system"]);
 }
+
+/// One fact told to a role by name reaches its screen, when what the table knows is what lets it see the thing at all
+/// (Mr. Wagyu's Scout: fog of war, then what everyone has been shown, then the orbits; 1 January 2027).
+#[test]
+fn a_fact_told_to_one_role_reaches_a_screen_that_sees_the_thing_through_another() {
+    let mut k = kernel();
+    done(
+        &mut k,
+        json!({"op":"set_authored_batch","occurred_at_s":crate::clock::present_s(),"edits":[
+            {"address":TARN,"field":"orbit.semi_major_axis","value":9.4e10}]}),
+        "authored",
+    );
+    let alone = scene(&mut k, "everyone", "u:kestrel");
+    set(
+        &mut k,
+        json!({"address": TARN, "audience": "scout", "landmark": "gm_only"}),
+    );
+    set(
+        &mut k,
+        json!({"address": TARN, "audience": "scout", "landmark": "known", "field": "orbit.semi_major_axis"}),
+    );
+    let both = "everyone+scout";
+    let mine = scene(&mut k, both, "u:kestrel");
+    let copy = made(&mut k, json!({"audience": both}))["copy"].clone();
+    let mut p = tarn_screen();
+    take(&mut p, &copy);
+    let theirs = scene(&mut p, both, "u:kestrel");
+    let orbit = |s: &J| {
+        let tarn = s["subjects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["address"] == TARN)
+            .cloned();
+        tarn.and_then(|t| {
+            t["facts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|f| f["field"] == "orbit.semi_major_axis")
+                .cloned()
+        })
+    };
+    assert!(
+        orbit(&mine).is_some_and(|f| f["value"].is_number()),
+        "{:?}",
+        orbit(&mine)
+    );
+    assert_eq!(orbit(&mine), orbit(&theirs));
+    assert!(orbit(&alone).is_none_or(|f| f["value"].is_null()));
+}

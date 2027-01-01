@@ -104,6 +104,27 @@ try {
   await helm.locator("[data-role-tabs]").waitFor({ timeout: 15000 });
   assert.deepEqual(await helm.locator("[data-role-tab]").allInnerTexts(), ["Helm", "Sensors"]);
   await shot(gm, "6-also-plays");
+
+  // A role that starts with nothing (fog of war) says so, and a press puts it right (Mr. Wagyu, 1 January 2027).
+  await board.locator("[data-role-card-close]").click();
+  await board.locator("[data-add-role]").click();
+  await board.locator("[data-role-card='new'] [data-role-name]").fill("Scout");
+  await board.locator("[data-role-card='new'] [data-role-knows]").selectOption("fog");
+  await board.locator("[data-role-add]").click();
+  const scout = await screen(await role("Scout").locator("[data-role-link]").getAttribute("href"), "Scout");
+  await drop(`role:${await role("Scout").getAttribute("data-role-id")}`);
+  const fix = (kind) => role("Scout").locator(`[data-dest-fix='${kind}']`).first();
+  await fix("share").waitFor({ timeout: 20000 });
+  await scout.locator("[data-screens-off]").waitFor();
+  await shot(gm, "7-scout-knows-nothing");
+  await fix("share").click();
+  await scout.locator("[data-screens-off]").waitFor({ state: "detached", timeout: 15000 });
+  await fix("orbits").waitFor({ timeout: 15000 });
+  await fix("orbits").click();
+  await role("Scout").locator("[data-dest-gets]").first().waitFor({ state: "detached", timeout: 20000 });
+  await shot(gm, "8-scout-told");
+  await scout.waitForFunction(() => /\d AU/.test(document.querySelector("main")?.innerText ?? ""), null, { timeout: 20000 });
+  await shot(scout, "9-scout-screen");
   assert.deepEqual(errors, []);
   await browser.close();
   console.log("roles: ok");
