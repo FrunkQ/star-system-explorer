@@ -132,6 +132,15 @@ fn from_system(
         .map_or_else(|| m::pow(spec.star_mass, 0.8), |r| r / R_SUN);
     // The physics in force's Earth mass: NAV's bodies are in Earth masses.
     let earth_kg = sse_physics::constant_or_base("M_earth");
+    // RF2: what a ship could make fuel of at each world, off its makeup.
+    let sheet = sse_physics::sheet_with("elements");
+    let mut sources = crate::inventory::sources_of(
+        &w.bodies,
+        run,
+        spec.z,
+        &sse_nav::settings().voyage.refuel,
+        &sheet,
+    )?;
     let bodies = spec
         .planets
         .iter()
@@ -166,6 +175,7 @@ fn from_system(
                 mean_longitude_deg: p.mean_longitude_deg,
                 port: ports.contains(&p.address),
                 stock: vec![],
+                sources: sources.remove(&p.address),
                 magnetic_moment_a_m2: me
                     .and_then(|v| v.num("body.magnetic_moment"))
                     .filter(|x| x.is_finite() && *x > 0.0),

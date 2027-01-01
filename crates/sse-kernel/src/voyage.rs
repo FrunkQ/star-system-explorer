@@ -284,6 +284,7 @@ pub(crate) fn plan_voyage(
             odds_from: from.to_string(),
             name: short(&id),
             fuel: a.known_fuel.get(&id).cloned().unwrap_or_default(),
+            sources: None,
             surveyed: a.surveyed.contains(&id) || a.known_fuel.contains_key(&id),
             xyz_pc: at.xyz_pc,
             star: (at.state.luminosity_lsun > 0.0 && at.state.teff_k > 0.0).then(|| {
@@ -312,6 +313,7 @@ pub(crate) fn plan_voyage(
                     name: String::new(),
                     xyz_pc: s.xyz_pc,
                     fuel: vec![],
+                    sources: None,
                     surveyed: false,
                     fuel_odds: None,
                     odds_from: String::new(),

@@ -215,6 +215,7 @@ impl Kernel {
             body,
             kinds,
             at_s,
+            ship,
         }: args::ReadInventory,
     ) -> Result<Response, Response> {
         let a: Address = system
@@ -231,6 +232,9 @@ impl Kernel {
             ));
         }
         u.ensure_run(&system, &a)?;
+        let ship = ship
+            .map(|s| nav::ship(&nav::nav_settings(), &s))
+            .transpose()?;
         inventory::read(
             &u.chronicle,
             &u.seed,
@@ -243,6 +247,7 @@ impl Kernel {
             &self.observe.resources,
             &u.record
                 .state_at(UniverseTime::seconds(at_s.unwrap_or(i64::MAX))),
+            ship.as_ref(),
         )
     }
 

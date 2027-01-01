@@ -1319,6 +1319,7 @@ fn natural_kg(
         sheet,
         kinds,
         kept,
+        None,
     );
     match r {
         Ok(Response::InventoryRead { bodies }) => Ok(bodies

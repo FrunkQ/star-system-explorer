@@ -1260,6 +1260,101 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.composition.made_from",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "have",
+     "letter": "m"
+    },
+    {
+     "port": "moles",
+     "letter": "n"
+    },
+    {
+     "port": "molar_from",
+     "letter": "Mf"
+    },
+    {
+     "port": "molar_made",
+     "letter": "Mp"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "made",
+     "letter": "x"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "moles",
+     "says": "moles"
+    },
+    {
+     "port": "molar_from",
+     "says": "molar mass"
+    }
+   ],
+   "references": [
+    "Prohaska, T. et al. 2022, Standard atomic weights of the elements 2021, Pure and Applied Chemistry 94, 573: the molar masses a balanced reaction turns moles to kilograms with. doi:10.1515/pac-2019-0603"
+   ],
+   "shown": "x = m M_p / (n M_f)",
+   "equation": {
+    "name": "How much can be made from what is there",
+    "formula": "x = max(m, 0) * Mp / (n * Mf)",
+    "inputs": {
+     "m": {
+      "kind": "material.have",
+      "unit": "kg",
+      "name": "what there is to make it from"
+     },
+     "n": {
+      "kind": "material.moles_each",
+      "unit": "1",
+      "name": "moles of it used for each mole made"
+     },
+     "Mf": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "its mass for each mole"
+     },
+     "Mp": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "the made thing's mass for each mole"
+     }
+    },
+    "outputs": {
+     "x": {
+      "kind": "material.made",
+      "unit": "kg",
+      "name": "how much can be made"
+     }
+    },
+    "source": {
+     "text": "Prohaska, T. et al. 2022, Pure and Applied Chemistry 94, 573",
+     "doi": "10.1515/pac-2019-0603",
+     "where": "standard atomic weights; the rest is the balanced reaction"
+    },
+    "explain": {
+     "curious": "Crack a tonne of ice and you get 888 kilograms of oxygen and 112 of hydrogen, always. Nothing is lost: the same atoms are shared out again. That is how a ship turns a comet into a full tank.",
+     "science": "The balanced reaction gives moles used for each mole made, and the molar masses turn moles to kilograms. All of it is taken to react; a real plant leaves some behind."
+    },
+    "examples": [
+     {
+      "m": 1000.0,
+      "n": 2.0,
+      "Mf": 0.018,
+      "Mp": 0.032,
+      "x": 888.8888888888889
+     }
+    ]
+   }
   }
  ]
 }

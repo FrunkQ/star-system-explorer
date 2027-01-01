@@ -743,6 +743,88 @@ fn inventories_say_what_is_there_and_what_is_not_known() {
     assert!(at("Mars", "co2")["kg"].as_f64().unwrap() > 1.0e16);
 }
 
+/// RF2: where a ship can fill its tanks comes from what it burns, what it has
+/// aboard to make it with, and what each world really holds.
+#[test]
+fn a_ship_refuels_where_a_world_holds_what_it_burns() {
+    let mut k = open_sol(&[]);
+    let mut ask =
+        |ship: serde_json::Value| -> std::collections::BTreeMap<String, serde_json::Value> {
+            let r = send(
+                &mut k,
+                serde_json::json!({"op":"read_inventory","system":SOL,"kinds":["h2o"],"ship":ship}),
+            );
+            assert_eq!(r["type"], "inventory_read", "{r:.300}");
+            r["bodies"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|b| {
+                    (
+                        b["label"].as_str().unwrap().to_string(),
+                        b["refuel"].clone(),
+                    )
+                })
+                .collect()
+        };
+    let ship = |fuels: &[&str], can: &[&str]| {
+        serde_json::json!({"name":"Test","accel_g":0.5,"exhaust_km_s":4.4,"wet_t":100.0,"dry_t":40.0,
+            "propellant_t":10.0,"fuels":fuels,"refuel":can})
+    };
+    let says = |at: &std::collections::BTreeMap<String, serde_json::Value>, n: &str| {
+        let f = &at[n];
+        format!(
+            "{}: {}",
+            f["answer"].as_str().unwrap(),
+            f["words"].as_str().unwrap()
+        )
+    };
+    let ice = ask(ship(&["hydrogen-oxygen"], &["ice processor"]));
+    for n in ["Europa", "Ceres", "Callisto", "Earth", "Enceladus"] {
+        assert_eq!(says(&ice, n), "yes: ice or water to crack", "{n}");
+    }
+    assert_eq!(ice["Europa"]["most_kg"].as_f64(), Some(60_000.0));
+    assert_eq!(
+        says(&ice, "Moon"),
+        "unknown: nothing says how much hydrogen or oxygen it has"
+    );
+    assert!(
+        says(&ice, "Jupiter").starts_with("no"),
+        "{}",
+        says(&ice, "Jupiter")
+    );
+    // Helium-3 and deuterium: the giants alone, and only with a scoop.
+    let torch = ask(ship(&["deuterium", "helium-3"], &["scoop"]));
+    for n in ["Jupiter", "Saturn", "Uranus", "Neptune"] {
+        assert_eq!(says(&torch, n), "yes: a gas giant to skim", "{n}");
+    }
+    assert!(
+        says(&torch, "Europa").starts_with("no"),
+        "{}",
+        says(&torch, "Europa")
+    );
+    let bare = ask(ship(&["deuterium", "helium-3"], &["docking"]));
+    assert_eq!(says(&bare, "Jupiter"), "no: needs a scoop");
+    // Methane from Titan's air and oxygen from its ice, taken together.
+    let methane = ask(ship(&["methane-oxygen"], &["scoop", "ice processor"]));
+    let titan = says(&methane, "Titan");
+    assert!(
+        titan.starts_with("yes")
+            && titan.contains("air to scoop")
+            && titan.contains("ice or water"),
+        "{titan}"
+    );
+    assert!(says(&methane, "Earth").starts_with("yes"));
+    // Mars: carbon dioxide, and the trace of water its air holds (its ice is not known).
+    assert_eq!(
+        says(&methane, "Mars"),
+        "yes: air and water to make fuel from"
+    );
+    // Nothing natural is kerosene.
+    let kerosene = ask(ship(&["kerosene-oxygen"], &["scoop", "ice processor"]));
+    assert!(kerosene.values().all(|f| f["answer"] == "no"));
+}
+
 /// RF1: iron the core did not take is in the rock: much in Mars's (its
 /// mantle holds 13.7 wt% FeO, Khan et al. 2022), none in Mercury's, little
 /// in the Moon's, whose rock is too light to hold more.

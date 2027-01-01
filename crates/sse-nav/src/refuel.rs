@@ -13,6 +13,8 @@
 
 use crate::Ship;
 use serde::{Deserialize, Serialize};
+use sse_reference::mixes::twin;
+use sse_reference::Reference;
 use std::collections::BTreeMap;
 
 /// One kind of refuelling source.
@@ -28,6 +30,106 @@ pub struct RefuelKind {
     /// Why it gives them (physics, for "Why?").
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub why: String,
+    /// What it makes of what a world really holds (RF2), where the world's
+    /// makeup is read; `gives` stands where it is not (another star's giant).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub makes: Vec<Make>,
+    /// It takes in a world's air as it is, where there is at least this much
+    /// of it, bar.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub air_from_bar: Option<f64>,
+}
+
+/// One thing a way of refuelling makes, and from what: the balanced reaction.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Make {
+    /// The substance made, by its row on the sheet ("o2").
+    pub gives: String,
+    /// Moles of each thing used for a mole made: a substance, an element, or
+    /// `isotope:<id>`.
+    pub from: BTreeMap<String, f64>,
+    /// Where those are taken from: surface (crust, sea, air and ice), or a
+    /// giant's envelope.
+    #[serde(default = "surface")]
+    pub reach: String,
+}
+fn surface() -> String {
+    "surface".into()
+}
+
+/// What one way of refuelling can give at a world, by substance, kilograms;
+/// none: it may, but nothing says how much is there.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct SourceAt {
+    pub way: String,
+    pub gives: BTreeMap<String, Option<f64>>,
+}
+
+/// Whether a ship can fill its tanks at a place, and with how much.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Fill {
+    /// yes, some (not enough for full tanks), unknown (nothing says) or no.
+    pub answer: Answer,
+    /// The ways it would use, in words, or why it cannot.
+    pub words: String,
+    /// The most propellant it could have aboard here, kg, and by fuel.
+    pub most_kg: f64,
+    pub full_kg: f64,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub most_by_fuel_kg: BTreeMap<String, f64>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Answer {
+    Yes,
+    Some,
+    Unknown,
+    No,
+}
+
+/// What a fuel is made of: each substance in its tanks with its share by
+/// mass. A reactant mix by its id, or a substance by its id or plain name.
+pub fn parts(sheet: &Reference, fuel: &str) -> Option<Vec<(String, f64)>> {
+    if let Some(mix) = sheet.mix(fuel) {
+        let nuclear = mix.kind.nuclear();
+        let mut out = vec![];
+        for t in &mix.reactants {
+            let share = match mix.usual.as_ref().and_then(|u| u.by_mass.get(&t.of)) {
+                Some(s) => *s,
+                None => t.n * sheet.term_molar_mass(&t.of, nuclear)?,
+            };
+            let (_, anti) = twin(&t.of);
+            let id = match &t.kept_as {
+                Some(k) if !anti => k.clone(),
+                _ if nuclear => format!("isotope:{}", t.of),
+                _ => t.of.clone(),
+            };
+            out.push((id, share));
+        }
+        let total: f64 = out.iter().map(|p| p.1).sum();
+        return (total > 0.0).then(|| out.into_iter().map(|(id, s)| (id, s / total)).collect());
+    }
+    let id = sheet.tables.get("substances")?.iter().find(|(id, row)| {
+        *id == fuel
+            || row
+                .get("names")
+                .and_then(|n| n.get("plain")?.as_str())
+                .is_some_and(|n| n == fuel)
+    })?;
+    Some(vec![(id.0.clone(), 1.0)])
+}
+
+/// A substance in plain words ("oxygen").
+fn plain(sheet: &Reference, id: &str) -> String {
+    if twin(id).1 {
+        return "antimatter".into();
+    }
+    sheet
+        .row("substances", id)
+        .and_then(|r| r.get("names")?.get("plain")?.as_str())
+        .unwrap_or(id)
+        .to_string()
 }
 
 /// The pack's refuelling rules.
@@ -43,6 +145,8 @@ impl Default for RefuelRules {
             needs: needs.map(String::from),
             gives: gives.iter().map(|g| g.to_string()).collect(),
             why: String::new(),
+            makes: vec![],
+            air_from_bar: None,
         };
         let mut kinds = BTreeMap::new();
         kinds.insert(
@@ -137,6 +241,217 @@ impl RefuelRules {
             Ok(())
         } else {
             Err(format!("has no {}", missing.join(" or ")))
+        }
+    }
+
+    /// Whether the ship can fill up at a world whose makeup is known, all the
+    /// ways it has taken together (methane from the air, oxygen from ice), and
+    /// the most it could have aboard. A port among `entries` sells all it
+    /// needs of what it stocks.
+    pub fn fill(
+        &self,
+        sheet: &Reference,
+        ship: &Ship,
+        sources: &[SourceAt],
+        entries: &[String],
+    ) -> Fill {
+        let full_kg = 1000.0 * (ship.wet_t - ship.dry_t).max(0.0);
+        let now_kg = (1000.0 * ship.propellant_t.unwrap_or(full_kg / 1000.0)).min(full_kg);
+        // Full already: whether it could fill up again from empty.
+        let room_kg = if now_kg < full_kg {
+            full_kg - now_kg
+        } else {
+            full_kg
+        };
+        let sold: Vec<String> = entries
+            .iter()
+            .filter(|e| {
+                self.kinds
+                    .get(split(e).0)
+                    .is_some_and(|k| k.makes.is_empty() && k.air_from_bar.is_none())
+                    && self.able(ship, split(e).0)
+            })
+            .flat_map(|e| self.gives(e))
+            .collect();
+        let port = entries
+            .iter()
+            .find(|e| split(e).0 == "port")
+            .map(|e| self.words(e));
+        let mut used: Vec<String> = vec![];
+        let (mut lacks, mut dark, mut tools) = (vec![], vec![], vec![]);
+        let mut share = 1.0_f64;
+        let mut by_fuel = BTreeMap::new();
+        let fuels = needs(ship);
+        let burnt = ship.fuels.len().max(1) as f64;
+        let say = |out: &mut Vec<String>, w: String| {
+            if !out.contains(&w) {
+                out.push(w)
+            }
+        };
+        for f in &fuels {
+            // What its own tank takes of the room, and a jump drive's own tank.
+            let want_kg = if ship.fuels.contains(f) {
+                room_kg
+                    * ship
+                        .fuel_shares
+                        .as_ref()
+                        .and_then(|s| s.get(f).copied())
+                        .unwrap_or(1.0 / burnt)
+            } else {
+                1000.0 * ship.ftl.as_ref().map_or(0.0, |j| j.tank_t)
+            };
+            if sold.contains(f) {
+                say(&mut used, port.clone().unwrap_or_else(|| "a port".into()));
+                by_fuel.insert(f.clone(), 1.0);
+                continue;
+            }
+            let Some(parts) = parts(sheet, f) else {
+                say(&mut lacks, f.clone());
+                continue;
+            };
+            let mut of_this = 1.0_f64;
+            for (id, by_mass) in &parts {
+                let (mut kg, mut unsure, mut needs_tool) = (0.0, false, None);
+                // The way that gives most of it, for the words, unless one
+                // already named gives it too.
+                let mut best: Option<(f64, String)> = None;
+                let mut named = false;
+                for s in sources {
+                    let Some(held) = s.gives.get(id) else {
+                        continue;
+                    };
+                    if !self.able(ship, &s.way) {
+                        needs_tool = self.kinds.get(&s.way).and_then(|k| k.needs.clone());
+                        continue;
+                    }
+                    match held {
+                        Some(x) if *x > 0.0 => {
+                            kg += x;
+                            let w = self.words(&s.way);
+                            named |= used.contains(&w);
+                            if best.as_ref().is_none_or(|(m, _)| x > m) {
+                                best = Some((*x, w));
+                            }
+                        }
+                        Some(_) => {}
+                        None => unsure = true,
+                    }
+                }
+                if let Some((_, w)) = best.filter(|_| !named) {
+                    used.push(w);
+                }
+                let want = want_kg * by_mass;
+                if kg > 0.0 {
+                    if want > 0.0 {
+                        of_this = of_this.min(kg / want);
+                    }
+                } else if unsure {
+                    say(&mut dark, plain(sheet, id));
+                } else if let Some(t) = needs_tool {
+                    say(&mut tools, t);
+                } else {
+                    say(&mut lacks, plain(sheet, id));
+                }
+            }
+            if ship.fuels.contains(f) {
+                by_fuel.insert(f.clone(), of_this);
+            }
+            share = share.min(of_this);
+        }
+        let stuck = |words: String, answer| Fill {
+            answer,
+            words,
+            most_kg: now_kg,
+            full_kg,
+            most_by_fuel_kg: BTreeMap::new(),
+        };
+        if !lacks.is_empty() {
+            return stuck(format!("has no {}", lacks.join(" or ")), Answer::No);
+        }
+        if !tools.is_empty() {
+            return stuck(format!("needs a {}", tools.join(" and a ")), Answer::No);
+        }
+        if !dark.is_empty() {
+            return stuck(
+                format!("nothing says how much {} it has", dark.join(" or ")),
+                Answer::Unknown,
+            );
+        }
+        if fuels.is_empty() {
+            return match self.any(ship, sources, entries) {
+                Some(w) => Fill {
+                    answer: Answer::Yes,
+                    words: w,
+                    most_kg: full_kg,
+                    full_kg,
+                    most_by_fuel_kg: BTreeMap::new(),
+                },
+                None => stuck("has no fuel".into(), Answer::No),
+            };
+        }
+        let most_kg = if now_kg < full_kg {
+            now_kg + room_kg * share
+        } else {
+            full_kg
+        };
+        Fill {
+            answer: if share >= 1.0 {
+                Answer::Yes
+            } else {
+                Answer::Some
+            },
+            words: used.join(" and "),
+            most_kg,
+            full_kg,
+            most_by_fuel_kg: by_fuel
+                .keys()
+                .filter(|f| ship.fuels.contains(f))
+                .map(|f| {
+                    let of = ship
+                        .fuel_shares
+                        .as_ref()
+                        .and_then(|s| s.get(f).copied())
+                        .unwrap_or(1.0 / burnt);
+                    (f.clone(), most_kg * of)
+                })
+                .collect(),
+        }
+    }
+
+    /// A ship that says nothing of its fuel uses whatever its ways find.
+    fn any(&self, ship: &Ship, sources: &[SourceAt], entries: &[String]) -> Option<String> {
+        sources
+            .iter()
+            .filter(|s| s.gives.values().any(|g| g.is_some_and(|x| x > 0.0)))
+            .map(|s| s.way.as_str())
+            .chain(entries.iter().map(|e| split(e).0))
+            .find(|w| self.able(ship, w))
+            .map(|w| self.words(w))
+    }
+
+    /// Whether the ship has what a way needs.
+    fn able(&self, ship: &Ship, way: &str) -> bool {
+        self.kinds
+            .get(way)
+            .is_some_and(|k| k.needs.as_deref().is_none_or(|n| ship.can(n)))
+    }
+
+    /// As [`RefuelRules::offers`], at a place whose sources may be known.
+    pub fn offers_at(&self, ship: &Ship, at: &crate::voyage::VoyageSystem) -> Option<String> {
+        match &at.sources {
+            Some(s) => {
+                let f = self.fill(&crate::mix::sheet(), ship, s, &at.fuel);
+                (f.answer == Answer::Yes).then_some(f.words)
+            }
+            None => self.offers(ship, &at.fuel),
+        }
+    }
+
+    /// Why a place's fuel does not suit the ship, in words.
+    pub fn refusal_at(&self, ship: &Ship, at: &crate::voyage::VoyageSystem, entry: &str) -> String {
+        match &at.sources {
+            Some(s) => self.fill(&crate::mix::sheet(), ship, s, &at.fuel).words,
+            None => self.usable(ship, entry).err().unwrap_or_default(),
         }
     }
 

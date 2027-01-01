@@ -521,6 +521,10 @@ pub struct NavBody {
     /// Fuels its port stocks beyond the pack's common list ("antimatter").
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stock: Vec<String>,
+    /// What each way of refuelling would really give here (RF2), where its
+    /// makeup has been read; none: judged by its mass and the snow line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sources: Option<Vec<refuel::SourceAt>>,
     /// Magnetic dipole moment, A m², where it is known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub magnetic_moment_a_m2: Option<f64>,

@@ -44,6 +44,7 @@ fn sys(id: &str, x: f64, fuel: bool) -> VoyageSystem {
         name: id.into(),
         xyz_pc: [x, 0.0, 0.0],
         fuel: if fuel { vec!["skim".into()] } else { vec![] },
+        sources: None,
         surveyed: true,
         fuel_odds: None,
         odds_from: String::new(),
@@ -348,6 +349,7 @@ fn plans_are_repeatable() {
             } else {
                 vec![]
             },
+            sources: None,
             surveyed: true,
             fuel_odds: None,
             odds_from: String::new(),

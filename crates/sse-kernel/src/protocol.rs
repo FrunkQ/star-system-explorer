@@ -2396,7 +2396,9 @@ pub enum Request {
     /// kinds from `provides.other.resources`, or any element id or `h2o`
     /// straight from the sheet; left out, every pack kind) within the
     /// kind's reach (crust, sea, air, surface or whole), read off
-    /// `read_composition` at Survey. No dice; no surface stage runs.
+    /// `read_composition` at Survey. No dice; no surface stage runs. With a
+    /// `ship` (RF2), each world also says whether it could fill its tanks
+    /// there (`refuel`: answer, how or why not, the most aboard in kg).
     #[op(
         trivial,
         reads,
@@ -2414,6 +2416,9 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         at_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        ship: Option<crate::nav::ShipArg>,
     },
     /// Magnitudes in photometric bands (night sky Y2, light side): for each
     /// of `stars` (a photosphere: `temperature_k` with `radius_m` or

@@ -70,7 +70,12 @@ pub fn places(sys: &NavSystem, set: &InSystemSettings) -> Vec<VoyageSystem> {
                     format!("port:{}", b.stock.join(","))
                 });
             }
-            if b.mass_earth >= set.skim_min_mass_earth {
+            if let Some(s) = &b.sources {
+                let some = |s: &&crate::refuel::SourceAt| {
+                    s.gives.values().any(|g| g.is_some_and(|kg| kg > 0.0))
+                };
+                fuel.extend(s.iter().filter(some).map(|s| s.way.clone()));
+            } else if b.mass_earth >= set.skim_min_mass_earth {
                 fuel.push("skim".to_string());
             } else if b.a_au >= snow {
                 fuel.push("ice".to_string());
@@ -80,6 +85,7 @@ pub fn places(sys: &NavSystem, set: &InSystemSettings) -> Vec<VoyageSystem> {
                 name: b.name.clone(),
                 xyz_pc: at(b.a_au),
                 fuel,
+                sources: b.sources.clone(),
                 surveyed: true,
                 fuel_odds: None,
                 odds_from: String::new(),
@@ -100,6 +106,7 @@ pub fn places(sys: &NavSystem, set: &InSystemSettings) -> Vec<VoyageSystem> {
             } else {
                 vec![]
             },
+            sources: None,
             surveyed: true,
             fuel_odds: None,
             odds_from: String::new(),

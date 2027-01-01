@@ -58299,6 +58299,101 @@
             ],
             "shown": "m = A · h · ρ_ice",
             "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "Mf": 0.018,
+                  "Mp": 0.032,
+                  "m": 1000.0,
+                  "n": 2.0,
+                  "x": 888.8888888888889
+                }
+              ],
+              "explain": {
+                "curious": "Crack a tonne of ice and you get 888 kilograms of oxygen and 112 of hydrogen, always. Nothing is lost: the same atoms are shared out again. That is how a ship turns a comet into a full tank.",
+                "science": "The balanced reaction gives moles used for each mole made, and the molar masses turn moles to kilograms. All of it is taken to react; a real plant leaves some behind."
+              },
+              "formula": "x = max(m, 0) * Mp / (n * Mf)",
+              "inputs": {
+                "Mf": {
+                  "kind": "material.molar_mass",
+                  "name": "its mass for each mole",
+                  "unit": "kg mol-1"
+                },
+                "Mp": {
+                  "kind": "material.molar_mass",
+                  "name": "the made thing's mass for each mole",
+                  "unit": "kg mol-1"
+                },
+                "m": {
+                  "kind": "material.have",
+                  "name": "what there is to make it from",
+                  "unit": "kg"
+                },
+                "n": {
+                  "kind": "material.moles_each",
+                  "name": "moles of it used for each mole made",
+                  "unit": "1"
+                }
+              },
+              "name": "How much can be made from what is there",
+              "outputs": {
+                "x": {
+                  "kind": "material.made",
+                  "name": "how much can be made",
+                  "unit": "kg"
+                }
+              },
+              "source": {
+                "doi": "10.1515/pac-2019-0603",
+                "text": "Prohaska, T. et al. 2022, Pure and Applied Chemistry 94, 573",
+                "where": "standard atomic weights; the rest is the balanced reaction"
+              }
+            },
+            "id": "sse.composition.made_from",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "have"
+              },
+              {
+                "letter": "n",
+                "port": "moles"
+              },
+              {
+                "letter": "Mf",
+                "port": "molar_from"
+              },
+              {
+                "letter": "Mp",
+                "port": "molar_made"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "x",
+                "port": "made"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "moles",
+                "says": "moles"
+              },
+              {
+                "port": "molar_from",
+                "says": "molar mass"
+              }
+            ],
+            "references": [
+              "Prohaska, T. et al. 2022, Standard atomic weights of the elements 2021, Pure and Applied Chemistry 94, 573: the molar masses a balanced reaction turns moles to kilograms with. doi:10.1515/pac-2019-0603"
+            ],
+            "shown": "x = m M_p / (n M_f)",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.composition",
@@ -135575,6 +135670,20 @@
         "range": null
       },
       {
+        "description": "how much there is of something to make another thing from",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "material.have",
+        "range": null
+      },
+      {
         "description": "density of ice at low pressure",
         "dim": [
           -3,
@@ -135631,6 +135740,20 @@
         "range": null
       },
       {
+        "description": "how much can be made of something from what there is",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "material.made",
+        "range": null
+      },
+      {
         "description": "temperature at which a pure substance's solid melts",
         "dim": [
           0,
@@ -135684,6 +135807,20 @@
           0
         ],
         "id": "material.molar_mass",
+        "range": null
+      },
+      {
+        "description": "moles used of one thing for each mole made of another",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "material.moles_each",
         "range": null
       },
       {

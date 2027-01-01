@@ -305,6 +305,8 @@ fn amount(
     let mut o = base.as_object().cloned().unwrap_or_default();
     let unknown = |m: Material| c.bulk.unknown.contains(&m);
     let solids = matches!(k.reach, Reach::Crust | Reach::Surface | Reach::Whole);
+    // How much a giant's solids hold does not matter to anyone who cannot dig them.
+    let asked = solids && !(c.bulk.buried && k.reach != Reach::Whole);
     let got = match k.matter.as_deref() {
         None => Counted::none("a made good: nothing natural, only stock".into()),
         Some("h2o") => {
@@ -319,7 +321,7 @@ fn amount(
                 Reach::Whole => b.water_kg + vapour,
                 Reach::Crust | Reach::Envelope => 0.0,
             };
-            let dark = solids && unknown(Material::Water);
+            let dark = asked && unknown(Material::Water);
             Counted {
                 kg,
                 by: serde_json::json!({"sea_kg": sea, "ice_kg": ice, "air_kg": vapour,
@@ -365,7 +367,7 @@ fn amount(
                     .find(|e| e.id == id)
                     .and_then(|e| e.reservoirs.clone())
                     .unwrap_or_default();
-                let dark = solids && unknown(row.rides_in);
+                let dark = asked && unknown(row.rides_in);
                 Counted {
                     kg: k.reach.of(&r),
                     by: serde_json::to_value(&r).unwrap_or_default(),
@@ -424,6 +426,127 @@ fn amount(
     serde_json::Value::Object(o)
 }
 
+/// The isotope a kind is matter of, if it is: its id, or `isotope:<id>` where
+/// a substance has the same one (`h2` is deuterium and the hydrogen molecule).
+fn isotope_of(rows: &Sheet, sheet: &sse_reference::Reference, k: &Kind) -> Isotope {
+    let id = k.matter.as_deref()?;
+    let id = id.strip_prefix("isotope:").unwrap_or(id);
+    sheet.row("isotopes", id)?;
+    Some(rows.isotope_mass_share(sheet, id).ok_or_else(|| {
+        format!("the sheet does not carry {id}'s protosolar share yet: not counted")
+    }))
+}
+
+/// RF2: what each way of refuelling could give at a world of this makeup: the
+/// pack's balanced reactions (`nav.voyage.refuel` `makes`) on what is held,
+/// and its air as it is. What nothing says the amount of is none, not zero.
+pub(crate) fn sources(
+    c: &Composition,
+    pressure_bar: f64,
+    rules: &sse_nav::refuel::RefuelRules,
+    rows: &Sheet,
+    sheet: &sse_reference::Reference,
+) -> Result<Vec<sse_nav::refuel::SourceAt>, Response> {
+    let held = |matter: &str, reach: Reach| -> Option<f64> {
+        let k = Kind {
+            id: matter.into(),
+            name: None,
+            matter: Some(matter.into()),
+            reach,
+            family: None,
+            about: None,
+            label: None,
+        };
+        // An isotope's id wins over a substance's only when it says so.
+        let iso = matter
+            .starts_with("isotope:")
+            .then(|| isotope_of(rows, sheet, &k))
+            .flatten();
+        let v = amount(c, &k, &iso, rows, sheet);
+        v["kg"].as_f64()
+    };
+    let molar = |of: &str| match of.strip_prefix("isotope:") {
+        Some(i) => sheet.term_molar_mass(i, true),
+        None => sheet.term_molar_mass(of, false),
+    };
+    let mut out = vec![];
+    for (way, kind) in &rules.kinds {
+        if kind.makes.is_empty() && kind.air_from_bar.is_none() {
+            continue;
+        }
+        let mut gives: BTreeMap<String, Option<f64>> = BTreeMap::new();
+        for make in &kind.makes {
+            let reach: Reach = serde_json::from_value(make.reach.clone().into()).map_err(|_| {
+                err(
+                    "bad_pack",
+                    format!("refuel {way}: {} is not a reach", make.reach),
+                )
+            })?;
+            let mut least: Option<f64> = Some(f64::INFINITY);
+            let mut dry = make.from.is_empty();
+            for (of, moles) in &make.from {
+                let (Some(mf), Some(mp)) = (molar(of), molar(&make.gives)) else {
+                    return Err(err(
+                        "bad_pack",
+                        format!("refuel {way}: the sheet has no {of} or {}", make.gives),
+                    ));
+                };
+                match held(of, reach) {
+                    Some(kg) if kg > 0.0 => {
+                        let made =
+                            sse_physics::run("sse.composition.made_from", &[kg, *moles, mf, mp])
+                                .map_err(|e| err("bad_physics", e))?[0];
+                        least = least.map(|l| l.min(made));
+                    }
+                    Some(_) => dry = true,
+                    None => least = None,
+                }
+            }
+            if !dry {
+                let had = gives.entry(make.gives.clone()).or_insert(least);
+                *had = match (*had, least) {
+                    (Some(a), Some(b)) => Some(a.max(b)),
+                    (a, b) => a.or(b),
+                };
+            }
+        }
+        if kind.air_from_bar.is_some_and(|p| pressure_bar >= p) {
+            for (gas, kg) in &c.bulk.gases {
+                gives.insert(gas.clone(), Some(*kg));
+            }
+        }
+        if !gives.is_empty() {
+            out.push(sse_nav::refuel::SourceAt {
+                way: way.clone(),
+                gives,
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// As [`sources`], for every world read from a system.
+pub(crate) fn sources_of(
+    bodies: &[sse_surface::Body],
+    run: Option<&SystemRun>,
+    z: f64,
+    rules: &sse_nav::refuel::RefuelRules,
+    sheet: &sse_reference::Reference,
+) -> Result<BTreeMap<String, Vec<sse_nav::refuel::SourceAt>>, Response> {
+    let rows = Sheet::read(sheet);
+    let ratio = crate::composition::star_ratio(run, sheet)?;
+    bodies
+        .iter()
+        .map(|b| {
+            let bulk = crate::composition::bulk_of(b, run, z)?;
+            let c =
+                compose(&rows, &bulk, &ratio, Level::Survey).map_err(|e| err("bad_physics", e))?;
+            let s = sources(&c, b.pressure_bar, rules, &rows, sheet)?;
+            Ok((b.address.to_string(), s))
+        })
+        .collect()
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn read(
     ch: &Chronicle,
@@ -436,6 +559,7 @@ pub(crate) fn read(
     sheet: &sse_reference::Reference,
     declared: &Kinds,
     kept: &sse_chronicle::State,
+    ship: Option<&sse_nav::Ship>,
 ) -> Result<Response, Response> {
     let rows = Sheet::read(sheet);
     let is_isotope = |id: &str| sheet.row("isotopes", id).is_some();
@@ -444,15 +568,7 @@ pub(crate) fn read(
             || rows.elements.iter().any(|e| e.id == id)
             || is_isotope(id)
     };
-    let isotope_of = |k: &Kind| -> Isotope {
-        let id = k.matter.as_deref()?;
-        if !is_isotope(id) {
-            return None;
-        }
-        Some(rows.isotope_mass_share(sheet, id).ok_or_else(|| {
-            format!("the sheet does not carry {id}'s protosolar share yet: not counted")
-        }))
-    };
+    let isotope_of = |k: &Kind| isotope_of(&rows, sheet, k);
     let wanted: Vec<Kind> = match kinds {
         Some(ids) => {
             let mut out = vec![];
@@ -542,7 +658,15 @@ pub(crate) fn read(
             })
             .collect();
         labels.order();
-        out.push(serde_json::json!({
+        let refuel = match ship {
+            Some(s) => {
+                let rules = &sse_nav::settings().voyage.refuel;
+                let at = sources(&c, b.pressure_bar, rules, &rows, sheet)?;
+                Some(rules.fill(sheet, s, &at, &[]))
+            }
+            None => None,
+        };
+        let mut row = serde_json::json!({
             "body": b.address.to_string(),
             "label": b.label,
             "mass_kg": c.bulk.mass_kg,
@@ -550,7 +674,11 @@ pub(crate) fn read(
             "kinds": kinds,
             "labels": labels,
             "stand_ins": stand_ins,
-        }));
+        });
+        if let Some(f) = refuel {
+            row["refuel"] = serde_json::to_value(f).expect("plain data");
+        }
+        out.push(row);
     }
     if let (Some(a), true) = (&want, out.is_empty()) {
         return Err(err(
