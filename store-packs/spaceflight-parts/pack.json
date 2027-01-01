@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "sse.spaceflight-parts",
- "version": "0.1.9",
+ "version": "0.1.10",
  "kind": [
   "universe"
  ],
@@ -3534,7 +3534,11 @@
        "parts": [
         {
          "key": "ship",
-         "part": "starship-v3-hull"
+         "part": "starship-v3-hull",
+         "caught": {
+          "held_m": 35.0,
+          "rocket": "starship-v3-stack"
+         }
         },
         {
          "key": "ship-sea-1",
@@ -4030,7 +4034,7 @@
      "id": "starship-v3-stack",
      "name": "Starship V3 on Super Heavy",
      "class": "ship",
-     "about": "The whole rocket, 124 m tall, as it stood on Pad 2 at Starbase. Flight 16, on 21 and 22 December 2026, was the first to bring both its stages home.",
+     "about": "The whole rocket, 124 m tall, as it stood on Pad 2 at Starbase. Flight 16, on 21 and 22 December 2026, was the first to bring both its stages home. Stood on a catch tower's pad and launched, its booster flies back to the arms.",
      "made": {
       "build": {
        "format": "sse.build/1",
@@ -4038,10 +4042,35 @@
        "fuels": [
         "methane-oxygen"
        ],
+       "cargo_t": 48.0,
        "parts": [
         {
          "key": "booster",
-         "part": "super-heavy-v3-hull"
+         "part": "super-heavy-v3-hull",
+         "comes_home": {
+          "keep_t": 420.0,
+          "push": 0.9,
+          "wait_s": 5.0,
+          "takes_s": 249.0,
+          "burn": 13,
+          "land": [
+           {
+            "count": 13,
+            "to_m_s": 50.0
+           },
+           {
+            "count": 3
+           }
+          ],
+          "least_thrust": 0.4,
+          "area_m2": 63.6,
+          "cd": 1.7,
+          "nose_radius_m": 4.5,
+          "heat_limit_w_cm2": 100.0,
+          "g_limit": 5.0,
+          "touchdown_m_s": 3.0,
+          "held_m": 65.5
+         }
         },
         {
          "key": "booster-inner-1",
