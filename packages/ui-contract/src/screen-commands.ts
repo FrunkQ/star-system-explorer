@@ -119,6 +119,7 @@ export interface ScreenSeat {
   fill(on: boolean): void;
   perf(): void;
   pictureNotes(): void;
+  viewByLevel(on?: boolean): void;
   credit(on?: boolean): void;
   openViewMore(): void;
   sound(): void;
@@ -170,6 +171,8 @@ export interface ScreenSeat {
   postcardLacks(answer: (typeof LACKS_ANSWERS)[number]): void | Promise<void>;
   /** What is on the front of a card of a route: the view in front, picked on its ride, or the whole route again. */
   postcardPicture(front: (typeof FRONTS)[number], id?: string): Ran;
+  /** What to do about the postcard the one just played goes on to: why not, in words. */
+  postcardNext(answer: (typeof NEXT_ANSWERS)[number]): Ran;
   /** Make a bookmark a postcard; why it cannot be one yet, or null. */
   postcard(id: string): string | null;
   // The object's own: a link to it, and showing it to the players.
@@ -253,6 +256,8 @@ const text = (name: string, words: string, more: Partial<ArgSpec> = {}): ArgSpec
 export const TAKE_THEN = ["wall", "stay"] as const;
 /** What a card of a route may have on its front (postcard_picture). */
 export const FRONTS = ["here", "route"] as const;
+/** What may be done when a postcard has played and names the one after it (postcard_next). */
+export const NEXT_ANSWERS = ["go", "stay"] as const;
 /** What may be done about what a postcard shows and the campaign lacks (postcard_lacks). */
 export const LACKS_ANSWERS = ["put", "without", "stay"] as const;
 const pick = (name: string, kind: readonly string[], words: string, more: Partial<ArgSpec> = {}): ArgSpec => ({ name, kind, words, ...more });
@@ -446,6 +451,12 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     run: (s, a) => s.credit(a.on as boolean | undefined),
   },
   { id: "perf", words: "Turn the performance readout on or off.", args: [], run: (s) => s.perf() },
+  {
+    id: "view_by_level",
+    words: "One view through every level, or each level remembering its own (the cosmic web in True, the Solar System in Chart 3D).",
+    args: [{ name: "on", kind: "boolean", words: "True: each level its own; false: one view everywhere; left out: the other way.", optional: true }],
+    run: (s, a) => s.viewByLevel(a.on as boolean | undefined),
+  },
   { id: "view_more", words: "Open the view controls' More (the lens and light).", args: [], run: (s) => s.openViewMore() },
   { id: "sound", words: "Turn the sound on or off.", args: [], run: (s) => s.sound() },
   // Doors and dialogs that stay in the page.
@@ -612,6 +623,12 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     words: "What a postcard of a route has on its front: the view in front, while its route is being ridden (it is also where the postcard then opens), or the whole route again.",
     args: [pick("front", FRONTS, "The view in front now, or the whole route."), text("id", "Which postcard shows its whole route again; left out, the one being ridden.", { optional: true })],
     run: (s, a) => s.postcardPicture(a.front as (typeof FRONTS)[number], typeof a.id === "string" ? a.id : undefined),
+  },
+  {
+    id: "postcard_next",
+    words: "When a postcard has played and goes on to another: go on to it now, or stay here.",
+    args: [pick("answer", NEXT_ANSWERS, "Go on now, or stay.")],
+    run: (s, a) => s.postcardNext(a.answer as (typeof NEXT_ANSWERS)[number]),
   },
   { id: "postcard", words: "Open a postcard on the wall (a postcard that follows now gets its date fixed).", args: [text("id", "The postcard's id.")], run: (s, a) => s.postcard(str(a, "id")) },
 ];

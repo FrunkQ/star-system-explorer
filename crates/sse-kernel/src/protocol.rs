@@ -5580,7 +5580,9 @@ pub enum Request {
     /// with `hold_flights`, placed by one closed-form read of its log. A read
     /// only: nothing about a ship depends on whether it was asked for. With
     /// `audience` (absent: the GM), players get the constructs their scene
-    /// of the system shows, and held logs marked public.
+    /// of the system shows, and held logs marked public. `follow` names a
+    /// craft of the held logs to be listed by itself where it is, with its
+    /// place beside its world, and not counted among those gathered there.
     #[op(
         light,
         reads,
@@ -5602,6 +5604,9 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        follow: Option<String>,
     },
     /// TV3: hold flight logs for drawing, beside the record (a pack's
     /// recorded flights, such as Sol today's): kept in the open universe's

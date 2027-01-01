@@ -4,10 +4,11 @@
 // Usage: node tests/ui/flying.e2e.mjs [--screens <dir>] [--long] [--true]
 // A helicopter on Earth climbs, flies out past where the ground used to end, finds ground there, and lands when one gets
 // out; the log keeps the flight, and the Undo takes it back. On the Moon it says why it can't, and a rocket pack can.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { desk, go, more, pinClock, view } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const look = process.argv.includes("--true") ? "True" : "Wireframe";

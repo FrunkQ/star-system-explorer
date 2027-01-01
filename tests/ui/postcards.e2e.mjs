@@ -7,12 +7,13 @@
 // as a visit, read-only, marked as one; a damaged link is refused in plain words. A sent postcard that carries its world,
 // pasted on a fresh page, is drawn live from a visiting universe. On a phone the card fits. A saved picture (PC9) carries
 // its postcard inside the PNG: dropped back on the app it returns to the view, and on someone else's it opens as a visit.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import { copyFileSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 import { trueOnly } from "./true.mjs";
+keepGlobe();
 
 trueOnly();
 
