@@ -30,8 +30,9 @@
   import { untrack } from "svelte";
   import { designRefOf, facesHere, landingReadings, landingSpells, spellOn, whyFace, type FaceSpell, type LandingFace, type MoodReader } from "../../../ui-contract/src/index.ts";
   import { CALM, facePlaces, FacePlay, faceWorn, poseOf, type FaceWear, type LanderFace, type PoseData } from "../../../renderer/src/index.ts";
+  import { pickChart } from "../../../ui-contract/src/index.ts";
   import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, landerOverhead, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow, DEFAULT_LANDERS } from "../../../ui-contract/src/index.ts";
-  import { liquidDensity, liquidOfPatch, liquidOfRivers, type LiquidAt, type AfloatOver, columnsHit, columnsOf, farthestFrom, madeRound, mustSlow, airDensity, nextMiddle, stainTilesSteps, withGroundSteps, onPatch, together, lightsSetting, padCleared, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckMeter, groundWeather, hullSeen, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, groundMarch, isPhone, levelCount, seedOf, siteFrame, localToDir, nearSea, swellSea, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, handAt, RESTS_S, windsDown, WINDS_DOWN_S, bellNow, heatSeen, lateBlast, flownAt, gatesAhead, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, seenAt, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow, blastOf, dustNow, stoneRoom, feetAt, nozzlesAft, scarShapes, flipUp, flipTurn, tailFeet, tailSole, caveLooks, siteCloud, COVER_ICE, inTheWay, vehicleEdge, cellsHit, groundBack } from "../../../renderer/src/index.ts";
+  import { liquidDensity, liquidOfPatch, liquidOfRivers, type LiquidAt, type AfloatOver, columnsHit, columnsOf, farthestFrom, madeRound, mustSlow, airDensity, nextMiddle, stainTilesSteps, withGroundSteps, onPatch, together, lightsSetting, litRooms, ROOM_NITS, padCleared, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckMeter, groundWeather, hullSeen, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, groundMarch, isPhone, levelCount, seedOf, siteFrame, localToDir, nearSea, swellSea, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, handAt, RESTS_S, windsDown, WINDS_DOWN_S, bellNow, heatSeen, lateBlast, flownAt, gatesAhead, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, seenAt, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow, blastOf, dustNow, stoneRoom, feetAt, nozzlesAft, scarShapes, flipUp, flipTurn, tailFeet, tailSole, caveLooks, siteCloud, COVER_ICE, inTheWay, vehicleEdge, cellsHit, groundBack } from "../../../renderer/src/index.ts";
   import { carriedStar, discRadiance, holdDisc, sunThrough, findShore, hotGlow, keepStar, keptStar, liveFace, readLiveStar, readPlaceAndStar, STAR_SETTLE_MS, starGiven, starKey, type LiveStar, type StarReader } from "../../../renderer/src/index.ts";
   import { cavesWithin, spotClear } from "../../../renderer/src/index.ts";
   // This world at another date of its star's life (GD2).
@@ -96,8 +97,9 @@
   });
   const subject = $derived(watching ? (followKey ? { address: followKey.split("\n")[1]!, label: followKey.split("\n")[2]!, kind: "planet" } : undefined) : picked);
   const reads: LandingGround | undefined = untrack(() => (watching ? follow!.ground : ctx!.session));
-  const shown = $derived(viewOptions(SURFACE_CONTROLS, (watching ? null : ctx!.workspace.view) ?? DEFAULT_VIEW).shown);
-  // On the ground Chart draws as 3D: the chart is the map you choose on. A seat draws as the GM's screen does.
+  const viewed = $derived(viewOptions(SURFACE_CONTROLS, (watching ? null : ctx!.workspace.view) ?? DEFAULT_VIEW));
+  const shown = $derived(viewed.shown);
+  // Laid flat the ground's Chart is the map over the picture (`mapPage`), turned it draws as 3D. A seat draws as the GM's screen does.
   const look = $derived<"true" | "3d" | "wireframe">(watching ? (show?.look ?? "true") : shown.style === "true" ? "true" : shown.style === "wireframe" ? "wireframe" : "3d");
   const hud = $derived(watching ? true : shown.hud);
   /**
@@ -1634,7 +1636,8 @@
       const { placed: laid } = placeBuild(recipe, palette);
       const feet = belly ? null : tailFeet(laid, mesh.bounds[0][0]);
       const own = belly ? [] : [...partLamps(laid), ...runningLights(laid, lightsSetting(recipe, laid))];
-      return { ...(own.length ? { lamps: own } : {}), ...(feet ? { feet, sole_m: tailSole(laid) } : {}), ...(belly ? {} : { nozzles: nozzlesAft(laid) }), mesh: { ...mesh, surfaces }, albedo, library: pk.library, ...(belly ? { belly } : {}), ...(livery ? { livery } : {}), ...(flip ? { falls_on_belly: true } : {}), ...(highEngines ? { high_engines: highEngines } : {}), name: build.name };
+      const rooms = belly ? null : litRooms(recipe, laid);
+      return { ...(rooms ? { rooms } : {}), ...(own.length ? { lamps: own } : {}), ...(feet ? { feet, sole_m: tailSole(laid) } : {}), ...(belly ? {} : { nozzles: nozzlesAft(laid) }), mesh: { ...mesh, surfaces }, albedo, library: pk.library, ...(belly ? { belly } : {}), ...(livery ? { livery } : {}), ...(flip ? { falls_on_belly: true } : {}), ...(highEngines ? { high_engines: highEngines } : {}), name: build.name };
     } catch {
       return null;
     }
@@ -1786,7 +1789,12 @@
     const glass = 0.25;
     const L = lit && fl && unit > 0 ? fl / (Math.PI * Math.PI * glass * glass) / unit : 0;
     const c = linear(thermalColour(LAMP_K));
-    return { lit: L > 0, rgb: [c[0] * L, c[1] * L, c[2] * L], r_m: (lm) => glass * Math.sqrt(lm / Math.max(1, fl)) };
+    return { lit: L > 0, rgb: [c[0] * L, c[1] * L, c[2] * L], r_m: (lm) => glass * Math.sqrt(lm / Math.max(1, fl)), room: roomLight() };
+  }
+  /** The light of a lit room's brightest wall, in the drawing's units: as bright by day, when the sky outshines it. */
+  function roomLight(): readonly number[] {
+    const unit = luxPerUnit();
+    return unit > 0 ? linear(thermalColour(LAMP_K)).map((c) => (c * ROOM_NITS) / unit) : [0, 0, 0];
   }
   // What floats (WC1): the sea, the lake or the river over a point as it is drawn, and what that liquid weighs, read once.
   let weighs = $state.raw<{ name: string; kg_m3: number | null } | null>(null);
@@ -2922,7 +2930,7 @@
   function groundUp(e: PointerEvent) {
     const p = pressed;
     pressed = null;
-    if (!p || phase !== "down" || mapOpen || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5 || e.timeStamp - p.at > 600) return;
+    if (!p || phase !== "down" || mapOpen || mapPage || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5 || e.timeStamp - p.at > 600) return;
     const box = groundEl!.getBoundingClientRect();
     const g = groundUnderPress(e.clientX - box.left, e.clientY - box.top);
     worksRefused = "";
@@ -4186,6 +4194,7 @@
       lamp_m: LAMP_DISC * lampH,
       lights: lights && (tel?.altitude_m ?? 0) < 3000,
       lamp: landerLamp,
+      room: roomLight(),
       face: faceOn,
       flight: { up: c.up, ...(flip && flipTurn(flyT, litAt, flip.s) < 1 ? { on_belly: true } : {}), ...(highEngines && (tel?.altitude_m ?? Infinity) < highEngines.from_m ? { on_high: true } : {}), legs_out: (tel?.speed_m_s ?? 0) < 150, engines_down: enginesDown(), chute_m: tel?.phase === "parachute" ? chuteRadius(chuteArea) : 0, face: g.face, face_k: g.face_k, sheath: g.sheath, flame: g.flame, flame_long: Math.min(1.8, Math.max(0.75 * windsDown(rested_s), burnNow())), t_s: skyAt_s },
     });
@@ -4358,7 +4367,7 @@
       restSet = rk;
       const lampH = plan ? landerHeightOf(plan.lander.mass_kg) : landerH;
       if (r) landerAt = r.at_m;
-      gpu.setLander(r ? { at_m: r.at_m, ground_m: r.base_m, slope: r.slope, ...(footing.stroke > 0 ? { legs_m: r.legs_m } : {}), heading_deg: landerTurn, height_m: landerH, ship: landerShip, dress: stockDress, face: faceOn, lamp_m: LAMP_DISC * lampH, lights: landerLit, lamp: landerLamp } : null);
+      gpu.setLander(r ? { at_m: r.at_m, ground_m: r.base_m, slope: r.slope, ...(footing.stroke > 0 ? { legs_m: r.legs_m } : {}), heading_deg: landerTurn, height_m: landerH, ship: landerShip, dress: stockDress, face: faceOn, lamp_m: LAMP_DISC * lampH, lights: landerLit, lamp: landerLamp, room: roomLight() } : null);
       const now = r && td ? restedAt(td, footing, r, landerH, TOUCHDOWN) : null;
       const mark = now ? `${Math.round(now.rest.tilt_deg * 10) / 10}|${Math.round(now.moved_m)}|${now.level}` : "";
       if (mark !== restMark) (restMark = mark), (restNow = now);
@@ -4424,6 +4433,7 @@
       ...(screen ? { tube: { glass: screenGlass, rim: SHIP_SCREEN.rim, vector: oldScreens.vector } } : {}),
       ground: screen ? oldScreens.inks.ground : tok("--sse-ground"),
       ink: screen ? (display?.alert ? oldScreens.inks.alertPicture : oldScreens.inks.ink) : tok("--sse-ink"),
+      index_ink: tok("--sse-field-out"), // the one brown every theme has
       contour_m: contourFor(eyeL[2] - siteZ),
       ...(screen && siteRelief ? { relief: siteRelief } : {}),
       ...(skyHere ? { weather: { here: skyHere, time_s: flashTime, gravity_m_s2: world.gravity_m_s2 ?? plan?.gravity_m_s2 ?? 9.8, ...(inAir && shotOn.camera !== "ground" ? { eye_m_s: over ? over.turn(inAir.velocity) : inAir.velocity } : {}), ...(phase === "down" ? { ground_z: groundZ } : {}), ...(lightningHere ? { lightning: { ask: lightningHere, site_z: siteZ, lux_per_unit: luxUnit, colour: linear(thermalColour(CHANNEL_K)), calm, time_s: flashTime } } : {}) } } : {}),
@@ -4604,6 +4614,10 @@
 
   // ── The map on the ground (NAV1): where you stand, the world's points, a press goes there ──────────────────────
   let mapOpen = $state(false);
+  /** The ground's Chart 2D (CF1): the map fills the picture. In any other style the same map opens in a box (`mapOpen`). */
+  const mapPage = $derived(!watching && phase === "down" && viewed.chartFace === "flat");
+  /** Metres to a pixel of that map. */
+  let mapScale = $state<number | null>(null);
   const latLonOf = (d: readonly [number, number, number]) => ({ lat: (Math.asin(Math.max(-1, Math.min(1, d[2]))) * 180) / Math.PI, lon: (Math.atan2(d[1], d[0]) * 180) / Math.PI });
   /** Where the eye stands now, as a place on the world. */
   const eyePlace = $derived(site && world ? latLonOf(localToDir(siteFrame(site.lat, site.lon), eyeNow[0], eyeNow[1], world.radius_m)) : { lat: 0, lon: 0 });
@@ -4722,6 +4736,7 @@
     return null;
   });
   const mPerPx = $derived.by(() => {
+    if (mapPage) return mapScale;
     const m = grounded ? groundMPerPx : (choosing || arriving) && tiles && world && mapPx > 0 ? (2 * Math.PI * world.radius_m) / mapPx : null;
     // Two figures: the bar moves by its own steps, so the frame is not written afresh every frame of a walk.
     if (!m || !(m > 0)) return null;
@@ -4971,10 +4986,10 @@
         <!-- GD1: a look ahead took the world itself. -->
         <p class="gone" role="status" data-then-gone={then.gone}>{then.gone === "swallowed" ? `${starName} has swallowed ${subject.label}. There is no ground left to stand on.` : `${subject.label} has left ${starName} for the dark between the stars.`}</p>
       {/if}
-      {#if look === "3d" && phase === "down" && builtTops.length && el("names")}
+      {#if look === "3d" && !mapPage && phase === "down" && builtTops.length && el("names")}
         <BuiltNames tops={builtTops} lens={{ eye: eyeNow, fwd: [Math.cos(headNow[1]) * Math.cos(headNow[0]), Math.cos(headNow[1]) * Math.sin(headNow[0]), Math.sin(headNow[1])], up: [0, 0, 1], fov_deg: 60 }} {w} {h} />
       {/if}
-      {#if hud && !display && !climbOn && !seatDown}
+      {#if hud && !mapPage && !display && !climbOn && !seatDown}
         <!-- The one HUD's elements on the ground (19.3, 21.5), each by its own tick: the compass and ranges are the grid
              and scale; height and caves the depth; the air, wind and sea the outside; landmarks the names. -->
         <div class="hud" data-surface-hud>
@@ -4989,7 +5004,7 @@
           {#if lowered && using === "gpu"}<span class="lowered" role="status" data-quality-lowered>{lowered} To keep them, set Quality in Performance to Full.</span>{/if}
         </div>
       {/if}
-      {#if phase === "down" && !mapOpen}
+      {#if phase === "down" && !mapOpen && !mapPage}
         {#if toolsOut && isHollowTool(tool)}<HollowLines caves={caveLines} drawn={hollowsDrawn} at={inPicture} {w} {h} eye={eyeNow} heading={walk.yaw} pitch={walk.pitch} />{/if}
         {#each toolsOut ? toolPoints : [] as p, i (i)}{@const at = inPicture(p.x, p.y)}{#if at && (toolLine || i === toolPoints.length - 1)}<span class="peg" style:transform="translate({at[0]}px, {at[1]}px)" data-ground-peg></span>{/if}{/each}
         {#if spotNow && spotAt && !toolsOut}
@@ -4999,11 +5014,11 @@
           </div>
         {/if}
       {/if}
-      {#if mapOpen && phase === "down" && !watching && subject && site && world && tiles}
+      {#if (mapOpen || mapPage) && phase === "down" && !watching && subject && site && world && tiles}
         <!-- The map on the ground opens in the picture's place, beside the card (as the World level's planet map does). -->
         <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div class="map-layer" onpointerdown={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
-          <SurfaceMap system={system} body={subject.address} label={subject.label} radius_m={world.radius_m} {tiles} {far} site={site} eye={eyePlace} heading_deg={headingNow} seed={mapSeed} places={[...places, ...heldPins(heldPlacesHere), ...madeHere]} {mayMark} onMark={markPlace} rockHere={() => rockBeside()?.d ?? null} onNameRock={nameRock} onKeep={mayMark ? keepScan : undefined} reads={ctx!.session} {measured} mayGo={mayHop} cannotGo="Only a seat that may scout jumps about on the ground; players land with their ship." onGo={hopTo} onClose={() => (mapOpen = false)} />
+        <div class="map-layer" onpointerdown={(e) => e.stopPropagation()} onkeydown={(e) => mapPage || e.stopPropagation()}>
+          <SurfaceMap system={system} body={subject.address} label={subject.label} radius_m={world.radius_m} {tiles} {far} site={site} eye={eyePlace} heading_deg={headingNow} seed={mapSeed} places={[...places, ...heldPins(heldPlacesHere), ...madeHere]} {mayMark} onMark={markPlace} rockHere={() => rockBeside()?.d ?? null} onNameRock={nameRock} onKeep={mayMark ? keepScan : undefined} reads={ctx!.session} {measured} mayGo={mayHop} cannotGo="Only a seat that may scout jumps about on the ground; players land with their ship." onGo={hopTo} onClose={() => (mapOpen = false)} page={mapPage} onScale={(m) => (mapScale = m)} />
         </div>
       {/if}
       {#if faceShown && facePack && !watching && (phase === "flying" || phase === "down") && el("landing")}
@@ -5079,7 +5094,7 @@
             {#if mayMark && ctx?.putOnGround}<button onclick={putHere} title="Put a base, a pad, a ship or wrecks on the ground a little way ahead" data-put-here>Put something here</button>{/if}
             {#if mayMark}<button onclick={() => (rocketsOut = true)} title="Stand a rocket on a launch pad here and watch it leave" data-rockets-open>Launch a rocket</button>{/if}
             {#if mayShape}<button onclick={openTools} aria-pressed={toolsOut} title="Dig, raise, level, cut or bank the ground here" data-shape-ground>Shape the ground</button>{/if}
-            <button onclick={() => (mapOpen = !mapOpen)} aria-pressed={mapOpen} data-map-open>Map</button>
+            <button onclick={() => (mapPage ? ctx?.workspace.pickView?.(pickChart(ctx.workspace.view ?? DEFAULT_VIEW, SURFACE_CONTROLS)) : (mapOpen = !mapOpen))} aria-pressed={mapOpen || mapPage} data-map-open>Map</button>
             {#if !watching && cargo.has && cargo.letAt === null}<button onclick={letItGo} disabled={cargo.busy} title="Set it down on its wheels: from then on it is a vehicle of the campaign, to drive or leave" data-let-go>Let the {cargo.has.name.replace(/ .*$/, "")} go</button>{/if}
             {#if !watching && sling && !cargo.has && cargo.leftAt === null}<button onclick={sendUp} disabled={leaves?.can === false} title={leaves?.can === false ? leaves.words : "She flies off and you stay here"} data-send-up>Send her up</button>{/if}
             <button onclick={takeOff} data-take-off>Take off</button>

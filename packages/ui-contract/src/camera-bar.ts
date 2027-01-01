@@ -67,11 +67,11 @@ export function barOpens(mode: CameraSetting["mode"]): BarSize {
 /** What the mode button says: the camera's mode in True, the style's name on a drawing or a chart. */
 export function barWord(kind: BarKind, style: ViewStyle, mode: CameraSetting["mode"]): string {
   if (kind === "camera") return CAMERA_MODE_WORDS[mode];
-  return style === "wireframe" ? "Wireframe" : style === "3d" ? "3D" : "Chart";
+  return style === "wireframe" ? "Wireframe" : style === "3d" ? "Chart 3D" : "Chart";
 }
 
 /** Why a drawing has no exposure dials, in words. */
-export const drawingSays = (style: ViewStyle): string => `${style === "3d" ? "3D" : "Wireframe"} is a drawing, so there is no exposure to set`;
+export const drawingSays = (style: ViewStyle): string => `${style === "3d" ? "Chart 3D" : "Wireframe"} is a drawing, so there is no exposure to set`;
 
 /**
  * How many stops brighter than a human eye the picture is drawn (Auto and Manual), or null where that does not apply

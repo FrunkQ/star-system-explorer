@@ -3,7 +3,7 @@
 // The GM shares, opens the Solar System, picks Earth and a site on Land, and presses "Send this view": the players'
 // screen changes to the Landing screen and judges the same site the same way, on its own kernel. The GM lands: the
 // player flies too; the GM skips to the ground and walks: the player follows the GM's pose. Screens off ends it.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { desk, go, more, pinClock } from "./nav.mjs";
 import { execFileSync } from "node:child_process";
@@ -11,6 +11,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const server = await serve();
