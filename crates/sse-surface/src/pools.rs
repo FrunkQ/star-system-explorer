@@ -194,6 +194,14 @@ pub(crate) fn over<'p>(
         .then_some((p.cover, p.level_m))
 }
 
+/// Whether a place lies in a pool, its bank left out.
+// plumbing: a place against discs
+pub(crate) fn holds(pools: &[Pool], d: [f64; 3], rk: f64) -> bool {
+    pools
+        .iter()
+        .any(|p| sphere::angle(p.dir, d) * rk < p.half_km)
+}
+
 /// How far a child level's ground may stand from its parent's by the pools, m.
 // plumbing: how closely a drawn level must follow a bank, a drawing limit
 pub(crate) fn tolerance_m(pools: &[Pool], parent_spacing_m: f64) -> f64 {
