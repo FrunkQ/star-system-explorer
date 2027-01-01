@@ -21,6 +21,7 @@
 #![forbid(unsafe_code)]
 
 pub mod comet;
+pub mod comet_light;
 pub mod dust;
 pub mod figure;
 mod member;
@@ -28,7 +29,7 @@ pub mod ring;
 pub mod settings;
 pub mod takes;
 
-pub use comet::{activity, ice_shares, keeps_surface_ice, onset_au, Activity, Volatile};
+pub use comet::{activity, ice_shares, keeps_surface_ice, onset_au, Activity, Nucleus, Volatile, Waking};
 pub use figure::{jacobi_axes, maclaurin_c_over_a, Q_BIFURCATION, Q_JACOBI_END, Q_MACLAURIN_MAX};
 pub use member::{
     designed_field, made_field, makeup_for_density, makeup_for_density_and_size, mass_for_diameter,

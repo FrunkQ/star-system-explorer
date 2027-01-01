@@ -45,6 +45,8 @@ pub const GALAXY_DRAWN: &str = "galaxy.drawn";
 pub const PAGE_BUILT: &str = "page.built";
 pub const PICTURE_DRAWN: &str = "picture.drawn";
 pub const CRAFT_DRAWN: &str = "craft.drawn";
+/// An icy body's ice worked out in its star's light (SB5).
+pub const ICE_SUNLIT: &str = "ice.sunlit";
 /// A flow that declares no start point: it runs only when somebody asks.
 pub const ASKED: &str = "asked";
 
@@ -70,7 +72,7 @@ impl StartPoint {
 }
 
 /// Every start point, in the order things happen to a world, then the galaxy's, then the screen's.
-pub const TABLE: [StartPoint; 12] = [
+pub const TABLE: [StartPoint; 13] = [
     row(
         SYSTEM_FORMED,
         "When a system is formed",
@@ -115,6 +117,13 @@ pub const TABLE: [StartPoint; 12] = [
         BUILT_WORKED,
         "When a built thing is worked out",
         "each megastructure",
+        false,
+    )
+    .not_own(),
+    row(
+        ICE_SUNLIT,
+        "When starlight falls on a body's ice",
+        "each comet and icy body",
         false,
     )
     .not_own(),

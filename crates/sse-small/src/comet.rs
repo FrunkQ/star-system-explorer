@@ -1,13 +1,16 @@
-//! Comets whole (track SB4, part 1): when a resolved member's ices wake.
+//! Comets whole (track SB4, SB5): what starlight does to an icy body.
 //!
-//! Each ice of the nucleus sublimates freely from its share of the active
-//! surface: sunlight absorbed = thermal emission + sublimation flux x latent
-//! heat (Cowan and A'Hearn 1979), solved for the surface temperature. The
-//! vapour curve and the latent heat (Clausius-Clapeyron on that curve) and
-//! the molar mass are the sheet's, so water wakes near 3 AU, CO2 near 10
-//! and CO far out without any of those distances being typed anywhere.
-//! Coma size, dust tail and ion tail are drawn from the numbers (fudge
-//! SB-comet-coma). Nothing here is stored.
+//! The body's ices take in starlight and give it back as a glow of heat and
+//! as gas (Cowan and A'Hearn 1979). Where the gas is enough and the body's
+//! pull is weak enough, the chain `sse.base.comet` starts: gas streams off,
+//! carries dust with it, and holds off the star's wind. Every law is a block
+//! of the `comet` family, so any of them, and when the chain starts, can be
+//! changed. What is Rust here is a search by halves for the ice's
+//! temperature, and the adding up of several ices.
+//!
+//! No distance is typed anywhere: water wakes near 3 AU of a Sun, carbon
+//! dioxide near 10 and carbon monoxide far out because of their vapour
+//! curves, which are the sheet's. Nothing here is stored.
 //!
 //! Only ice still at the surface can wake. A member that has sat where its
 //! surface is warmer than the pack's `ice.survives_below_k` for the system's
@@ -18,15 +21,16 @@
 use crate::settings::{CometSettings, Settings, VolatileSettings};
 use crate::{Host, Member};
 use serde::{Deserialize, Serialize};
-use sse_core::math as m;
 use sse_formation::leftovers::Cloud;
+use sse_physics::{starts, Law};
+use std::collections::BTreeMap;
 
 /// One ice's part in the activity.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Volatile {
     /// The sheet's substance id.
     pub id: String,
-    /// Its share of the nucleus's ice (by mass, from the cloud it formed in).
+    /// Its share of the nucleus's ice, by mass.
     pub share_of_ice: f64,
     /// Temperature of a surface of this ice in balance with the sunlight, K.
     pub temperature_k: f64,
@@ -41,23 +45,67 @@ pub struct Volatile {
 }
 
 /// What a nucleus is doing at one distance from its star.
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct Activity {
     pub r_au: f64,
-    /// Any ice past its onset.
+    /// Whether the chain started: an ice awake, and its gas fast enough to leave.
     pub active: bool,
-    /// The ice making the most gas, when active.
+    /// Why it did not start, in words, where there is ice to ask about.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waiting: Option<String>,
+    /// The awake ice making the most gas.
     pub dominant: Option<String>,
     pub volatiles: Vec<Volatile>,
     pub gas_kg_s: f64,
     pub dust_kg_s: f64,
+    /// How fast the gas leaves, m/s.
+    pub gas_speed_m_s: f64,
     /// The dominant gas's scale length (outflow speed x lifetime), km.
     pub coma_km: f64,
-    /// How far radiation pressure has carried the tail's dust, km.
-    pub dust_tail_km: f64,
-    /// How far the solar wind has carried the tail's ions over the same
-    /// tail age as the dust, km.
-    pub ion_tail_km: f64,
+    /// Radius of the largest grain the gas carries off, m.
+    pub largest_grain_m: f64,
+    /// How far out the star's wind is held off, km.
+    pub standoff_km: f64,
+    /// Half the width of the tail of ions, km, and how fast it is swept along.
+    pub ion_half_width_km: f64,
+    pub ion_speed_km_s: f64,
+    /// Speed of the star's wind there, km/s.
+    pub wind_km_s: f64,
+}
+
+/// An icy body as its comet chain sees it, whoever knows its numbers.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Nucleus {
+    /// Its address, for the note of what ran.
+    pub thing: String,
+    pub radius_m: f64,
+    pub mass_kg: f64,
+    /// Geometric albedo.
+    pub albedo: f64,
+    /// Ice over the whole body, by mass; 0 where none is left at the surface.
+    pub ice: f64,
+    /// Each of the settings' volatiles' share of that ice, by mass.
+    pub shares: Vec<f64>,
+    /// Share of the surface that gives off gas.
+    pub active_fraction: f64,
+}
+
+impl Nucleus {
+    pub fn of(member: &Member, shares: &[f64], s: &Settings) -> Nucleus {
+        Nucleus {
+            thing: member.address.clone(),
+            radius_m: member.diameter_km * 500.0,
+            mass_kg: member.mass_kg,
+            albedo: member.albedo,
+            ice: if keeps_surface_ice(member, s) {
+                member.makeup.ice
+            } else {
+                0.0
+            },
+            shares: shares.to_vec(),
+            active_fraction: s.comet.active_fraction,
+        }
+    }
 }
 
 /// The shares of water, CO2 and CO in a cloud's ice (formation's solid
@@ -68,81 +116,110 @@ pub fn ice_shares(cloud: &Cloud, s: &CometSettings) -> Vec<f64> {
         .iter()
         .map(|v| cloud.solid.get(v.group).copied().unwrap_or(0) as f64)
         .collect();
+    shares_of(&kg)
+}
+
+/// Amounts as shares of their sum.
+pub fn shares_of(kg: &[f64]) -> Vec<f64> {
     let t: f64 = kg.iter().sum();
     kg.iter()
         .map(|x| if t > 0.0 { x / t } else { 0.0 })
         .collect()
 }
 
-fn absorbed_w_m2(albedo: f64, r_au: f64, host: &Host, s: &CometSettings, share: f64) -> f64 {
-    let bond = (albedo * s.phase_integral).clamp(0.0, 1.0);
-    (1.0 - bond) * s.s_sun_w_m2 * host.luminosity_lsun / (r_au * r_au) * share
+/// The chain's blocks, held for a run.
+pub(crate) struct Laws {
+    sunlight: Law,
+    to_gas: Law,
+    heat: Law,
+    wakes: Law,
+    trapped: Law,
+    pub(crate) reach: Law,
+    gas_speed: Law,
+    escape: Law,
 }
 
-/// Free-sublimation flux of an ice at `t` K, kg m^-2 s^-1 (Hertz-Knudsen,
-/// sticking 1): P sqrt(M / (2 pi R T)).
-fn flux(v: &VolatileSettings, t: f64, s: &CometSettings) -> f64 {
-    let p = sse_reference::sublimation_pa(&v.phases, t).unwrap_or(0.0);
-    p * m::sqrt(v.molar_kg_mol / (2.0 * std::f64::consts::PI * s.r_gas * t))
+pub(crate) fn held(id: &str) -> Law {
+    sse_physics::law(id).unwrap_or_else(|e| panic!("{e}"))
 }
 
-fn latent_j_kg(v: &VolatileSettings, t: f64) -> f64 {
-    sse_reference::sublimation_latent_j_mol(&v.phases, t).unwrap_or(0.0) / v.molar_kg_mol
-}
-
-/// The balance for one ice: (temperature, flux, share of sunlight).
-fn balance(v: &VolatileSettings, absorbed: f64, s: &CometSettings) -> (f64, f64, f64) {
-    let out =
-        |t: f64| s.emissivity * s.sigma_sb * t * t * t * t + flux(v, t, s) * latent_j_kg(v, t);
-    let (mut lo, mut hi) = (2.0_f64, 600.0_f64);
-    if out(lo) >= absorbed {
-        return (lo, 0.0, 0.0);
+impl Laws {
+    fn take() -> Laws {
+        Laws {
+            sunlight: held("sse.comet.sunlight_taken"),
+            to_gas: held("sse.comet.ice_to_gas"),
+            heat: held("sse.comet.heat_balance"),
+            wakes: held("sse.comet.wake_distance"),
+            trapped: held("sse.comet.trapped_gas"),
+            reach: held("sse.comet.gas_reach"),
+            gas_speed: held("sse.surface.vent_gas_speed"),
+            escape: held("sse.planet.escape_velocity"),
+        }
     }
-    for _ in 0..80 {
+}
+
+/// A block's first answer, 0 where it refuses what it is given.
+pub(crate) fn told(l: &Law, x: &[f64]) -> f64 {
+    l.run1(x).ok().filter(|v| v.is_finite()).unwrap_or(0.0)
+}
+
+/// What a surface of one ice at `t` K gives: gas leaving (kg m^-2 s^-1), heat
+/// leaving (W m^-2), and the share of that heat the ice takes.
+fn surface(l: &Laws, v: &VolatileSettings, t: f64, s: &CometSettings) -> (f64, f64, f64) {
+    let p = sse_reference::sublimation_pa(&v.phases, t).unwrap_or(0.0);
+    let z = told(&l.to_gas, &[p, v.molar_kg_mol, t]);
+    let latent = sse_reference::sublimation_latent_j_mol(&v.phases, t).unwrap_or(0.0);
+    let mut out = [0.0; 2];
+    let asked = l
+        .heat
+        .run_into(&[t, z, latent / v.molar_kg_mol, s.emissivity], &mut out);
+    match asked {
+        Ok(()) => (z, out[0], out[1]),
+        Err(_) => (z, 0.0, 0.0),
+    }
+}
+
+/// The temperature at which `high` first says yes, between 2 and 600 K.
+// plumbing: a search by halves.
+fn warmest(high: impl Fn(f64) -> bool) -> f64 {
+    let (mut lo, mut hi) = (2.0_f64, 600.0_f64);
+    for _ in 0..60 {
         let mid = 0.5 * (lo + hi);
-        if out(mid) > absorbed {
+        if high(mid) {
             hi = mid;
         } else {
             lo = mid;
         }
     }
-    let t = 0.5 * (lo + hi);
-    let z = flux(v, t, s);
-    let share = if absorbed > 0.0 {
-        (z * latent_j_kg(v, t) / absorbed).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    (t, z, share)
+    0.5 * (lo + hi)
 }
 
 /// Where an ice's sublimation takes `onset_share` of the sunlight at the
-/// subsolar point (`insolation` 1: activity starts where the Sun is
-/// overhead), AU, searched in log distance between 0.05 and 2,000 AU.
+/// subsolar point (`facing` 1: activity starts where the star is overhead),
+/// AU. The share rises with temperature, so the temperature comes first and
+/// the distance that gives it follows.
 pub fn onset_au(
     v: &VolatileSettings,
     albedo: f64,
     host: &Host,
     s: &CometSettings,
-    insolation: f64,
+    facing: f64,
 ) -> f64 {
-    let share_at = |r: f64| balance(v, absorbed_w_m2(albedo, r, host, s, insolation), s).2;
-    let (mut lo, mut hi) = (m::ln(0.05), m::ln(2000.0));
-    if share_at(m::exp(hi)) >= s.onset_share {
-        return m::exp(hi);
-    }
-    if share_at(m::exp(lo)) < s.onset_share {
-        return 0.0;
-    }
-    for _ in 0..60 {
-        let mid = 0.5 * (lo + hi);
-        if share_at(m::exp(mid)) >= s.onset_share {
-            lo = mid;
-        } else {
-            hi = mid;
-        }
-    }
-    m::exp(0.5 * (lo + hi))
+    onset(&Laws::take(), v, albedo, host, s, facing)
+}
+
+fn onset(
+    l: &Laws,
+    v: &VolatileSettings,
+    albedo: f64,
+    host: &Host,
+    s: &CometSettings,
+    facing: f64,
+) -> f64 {
+    let t = warmest(|t| surface(l, v, t, s).2 >= s.onset_share);
+    let (_, heat, _) = surface(l, v, t, s);
+    let lum = host.luminosity_lsun * s.l_sun_w;
+    told(&l.wakes, &[heat, lum, albedo, s.phase_integral, facing]) / s.au_m
 }
 
 /// Whether a member still has ice at its surface: it formed (or has sat
@@ -162,104 +239,173 @@ pub fn activity(
     host: &Host,
     settings: &Settings,
 ) -> Activity {
-    let s = &settings.comet;
-    let r_au = r_au.max(1e-3);
-    let radius_m = member.diameter_km * 500.0;
-    let surface = 4.0 * std::f64::consts::PI * radius_m * radius_m;
-    let icy = if keeps_surface_ice(member, settings) {
-        member.makeup.ice
-    } else {
-        0.0
-    };
-    let absorbed = absorbed_w_m2(member.albedo, r_au, host, s, s.insolation_share);
-    let onset_sun = s.onset_insolation_share;
-    let mut vols: Vec<Volatile> = vec![];
-    let mut kg = vec![];
-    for (v, share) in s.volatiles.iter().zip(shares) {
-        if icy <= 0.0 || *share <= 0.0 {
-            continue;
+    let n = Nucleus::of(member, shares, settings);
+    Waking::new(&n, host, &settings.comet).at(r_au)
+}
+
+/// A nucleus and its star, with what does not change as it goes round: the
+/// distance each ice wakes at.
+pub struct Waking<'a> {
+    pub n: &'a Nucleus,
+    pub host: &'a Host,
+    pub s: &'a CometSettings,
+    pub(crate) laws: Laws,
+    onsets: Vec<f64>,
+}
+
+impl<'a> Waking<'a> {
+    pub fn new(n: &'a Nucleus, host: &'a Host, s: &'a CometSettings) -> Waking<'a> {
+        let laws = Laws::take();
+        let icy = |i: usize| n.ice > 0.0 && n.shares.get(i).is_some_and(|x| *x > 0.0);
+        let onsets = (s.volatiles.iter().enumerate())
+            .map(|(i, v)| {
+                if icy(i) {
+                    onset(&laws, v, n.albedo, host, s, s.onset_insolation_share)
+                } else {
+                    0.0
+                }
+            })
+            .collect();
+        Waking {
+            n,
+            host,
+            s,
+            laws,
+            onsets,
         }
-        let (t, z, sun) = balance(v, absorbed, s);
-        kg.push(z * surface * s.active_fraction * share);
-        vols.push(Volatile {
-            id: v.id.clone(),
-            share_of_ice: *share,
-            temperature_k: t,
-            flux_kg_m2_s: z,
-            production_per_s: 0.0,
-            sunlight_share: sun,
-            onset_au: onset_au(v, member.albedo, host, s, onset_sun),
-        });
     }
-    // The first ice (water) is the matrix: the others are trapped in it and
-    // leave with it once it sublimates, in proportion to their shares; on
-    // their own they sublimate from under a dust mantle at `mantle_factor`
-    // of the free rate (fudge SB-comet-mantle).
-    let matrix = vols
-        .first()
-        .map(|v| (v.share_of_ice, kg[0], v.onset_au >= r_au));
-    for (i, v) in vols.iter_mut().enumerate() {
-        if i > 0 {
-            let free = kg[i] * s.mantle_factor;
-            let trapped = match matrix {
-                Some((sh, w, true)) if sh > 0.0 => w * v.share_of_ice / sh,
-                _ => 0.0,
+
+    /// The star's light, W.
+    pub(crate) fn light_w(&self) -> f64 {
+        self.host.luminosity_lsun * self.s.l_sun_w
+    }
+
+    /// What it is doing at `r_au` from the star.
+    // plumbing: adds up the ices, each by its block, and hands the sums to the chain.
+    pub fn at(&self, r_au: f64) -> Activity {
+        let (n, s, l) = (self.n, self.s, &self.laws);
+        let r_au = r_au.max(1e-3);
+        let mut out = Activity {
+            r_au,
+            ..Activity::default()
+        };
+        if n.ice <= 0.0 {
+            return out;
+        }
+        let (r_m, lum) = (r_au * s.au_m, self.light_w());
+        let absorbed = told(
+            &l.sunlight,
+            &[lum, r_m, n.albedo, s.phase_integral, s.insolation_share],
+        );
+        let area = 4.0 * std::f64::consts::PI * n.radius_m * n.radius_m * n.active_fraction;
+        // The first ice (water) is the matrix: the others are trapped in it
+        // and leave with it once it sublimates; on their own they sublimate
+        // from under a dust mantle (fudge SB-comet-mantle).
+        let mut carrier: Option<(f64, f64)> = None;
+        let mut rows: Vec<(&VolatileSettings, Volatile, f64)> = vec![];
+        for ((v, share), onset_au) in s.volatiles.iter().zip(&n.shares).zip(&self.onsets) {
+            if *share <= 0.0 {
+                continue;
+            }
+            let t = warmest(|t| surface(l, v, t, s).1 > absorbed);
+            let (z, _, took) = surface(l, v, t, s);
+            let free = z * area * share;
+            let kg = match carrier {
+                None => free,
+                Some((w, y)) => told(&l.trapped, &[free, s.mantle_factor, w, *share, y]),
             };
-            kg[i] = free.max(trapped);
+            if carrier.is_none() {
+                carrier = Some((if *onset_au >= r_au { kg } else { 0.0 }, *share));
+            }
+            let row = Volatile {
+                id: v.id.clone(),
+                share_of_ice: *share,
+                temperature_k: t,
+                flux_kg_m2_s: z,
+                production_per_s: kg / v.molar_kg_mol * s.n_a,
+                sunlight_share: took,
+                onset_au: *onset_au,
+            };
+            rows.push((v, row, kg));
         }
-        let mol = s
-            .volatiles
-            .iter()
-            .find(|x| x.id == v.id)
-            .map(|x| x.molar_kg_mol)
-            .unwrap_or(1.0);
-        v.production_per_s = kg[i] / mol * s.n_a;
+        out.gas_kg_s = rows.iter().map(|r| r.2).sum();
+        let awake = || rows.iter().filter(|r| r.1.onset_au >= r_au);
+        let lead = awake()
+            .max_by(|a, b| a.1.production_per_s.total_cmp(&b.1.production_per_s))
+            .or(rows.first());
+        if let Some((v, row, _)) = lead {
+            self.chain(&mut out, v, row, &rows, awake().count() as f64);
+        }
+        out.volatiles = rows.into_iter().map(|r| r.1).collect();
+        out
     }
-    let gas: f64 = kg.iter().sum();
-    let active = vols.iter().any(|v| v.onset_au >= r_au);
-    let lead = vols
-        .iter()
-        .filter(|v| v.onset_au >= r_au)
-        .max_by(|a, b| a.production_per_s.total_cmp(&b.production_per_s));
-    let (dominant, coma_km) = match lead.and_then(|l| {
-        s.volatiles
-            .iter()
-            .find(|v| v.id == l.id)
-            .map(|v| (l.id.clone(), v.lifetime_s_at_1au * r_au * r_au))
-    }) {
-        Some((id, life_s)) => {
-            let speed = s.outflow_km_s_at_1au / m::sqrt(r_au);
-            (Some(id), speed * life_s)
+
+    /// The chain from the gas on: run where its own start says so.
+    fn chain(
+        &self,
+        out: &mut Activity,
+        v: &VolatileSettings,
+        lead: &Volatile,
+        rows: &[(&VolatileSettings, Volatile, f64)],
+        awake: f64,
+    ) {
+        let (n, s, l) = (self.n, self.s, &self.laws);
+        let (r_m, lum) = (out.r_au * s.au_m, self.light_w());
+        let speed = told(&l.gas_speed, &[lead.temperature_k, v.molar_kg_mol]);
+        let escape = told(&l.escape, &[n.mass_kg, n.radius_m]);
+        // Each ice's molecules last as its own lifetime says; the share of
+        // them that lose an electron does not change with distance.
+        let mut ions = (0.0, 0.0);
+        for (w, _, kg) in rows {
+            ions.0 += kg * w.ion.per_s_at_1au * w.lifetime_s_at_1au;
+            let here = told(&l.reach, &[speed, w.lifetime_s_at_1au, r_m, lum]);
+            if here > 0.0 {
+                ions.1 += kg * w.ion.per_s_at_1au * w.lifetime_s_at_1au / here;
+            }
         }
-        None => (None, 0.0),
-    };
-    // Both tails are what the star has carried off in the last tail age:
-    // the dust by radiation pressure, the ions by the solar wind. The gas's
-    // lifetime only says where in the coma its molecules become ions; it is
-    // not how long an ion travels down the tail (see engine note in
-    // handover/packages/SB4b.md).
-    let tail_s = s.tail_age_days * s.day_s;
-    let dust_kg_s = if active { gas * s.dust_to_gas } else { 0.0 };
-    let dust_tail_km = if active {
-        let g = s.gm_sun * host.mass_msun / (r_au * s.au_m * r_au * s.au_m);
-        0.5 * s.dust_beta * g * tail_s * tail_s / 1000.0
-    } else {
-        0.0
-    };
-    let ion_tail_km = if dominant.is_some() {
-        s.solar_wind_km_s * tail_s
-    } else {
-        0.0
-    };
-    Activity {
-        r_au,
-        active,
-        dominant,
-        volatiles: vols,
-        gas_kg_s: gas,
-        dust_kg_s,
-        coma_km,
-        dust_tail_km,
-        ion_tail_km,
+        let gas = out.gas_kg_s.max(f64::MIN_POSITIVE);
+        let ins = BTreeMap::from(
+            [
+                ("luminosity", lum),
+                ("distance", r_m),
+                ("mass", n.mass_kg),
+                ("gas_rate", out.gas_kg_s),
+                ("ice_temperature", lead.temperature_k),
+                ("molar_mass", v.molar_kg_mol),
+                ("gas_lifetime", v.lifetime_s_at_1au),
+                ("ionised", ions.1 / gas),
+                ("ion_rate", ions.0),
+                ("ice", n.ice),
+                ("grain_density", s.grain_density_kg_m3),
+            ]
+            .map(|(k, x)| (k.to_string(), x)),
+        );
+        let facts = [
+            ("comet.ices_awake", awake),
+            ("comet.gas_over_escape", speed / escape.max(1e-9)),
+        ];
+        let flow = starts::base("sse-small.comet", starts::ICE_SUNLIT, "comet.dust_rate");
+        let run = match flow.run(&ins, &facts, &n.thing) {
+            Ok(r) => r,
+            Err(e) => {
+                out.waiting = Some(e);
+                return;
+            }
+        };
+        if run.verdict.gives.is_empty() {
+            out.waiting = run.verdict.held.values().next().cloned();
+            return;
+        }
+        let of = |k: &str| run.published(k).unwrap_or(0.0);
+        out.active = true;
+        out.dominant = Some(lead.id.clone());
+        out.gas_speed_m_s = of("plume.gas_speed");
+        out.coma_km = of("comet.coma_radius") / 1000.0;
+        out.dust_kg_s = of("comet.dust_rate");
+        out.largest_grain_m = of("comet.largest_grain");
+        out.standoff_km = of("comet.standoff") / 1000.0;
+        out.ion_half_width_km = of("comet.tail_half_width") / 1000.0;
+        out.ion_speed_km_s = of("comet.tail_speed") / 1000.0;
+        out.wind_km_s = of("wind.speed") / 1000.0;
     }
 }

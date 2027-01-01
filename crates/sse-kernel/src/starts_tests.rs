@@ -167,7 +167,7 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
 fn every_kernel_start_point_runs_the_flows_that_declare_it() {
     let packs = packs();
     let want = declared(&packs);
-    // Absolute: the twenty-four flows the kernel runs itself, by name.
+    // Absolute: the twenty-five flows the kernel runs itself, by name.
     let pair = |a: &str, b: &str| (a.to_string(), format!("sse.{b}"));
     assert_eq!(
         want,
@@ -186,6 +186,7 @@ fn every_kernel_start_point_runs_the_flows_that_declare_it() {
             pair("built.worked", "base.mirror-engine"),
             pair("built.worked", "base.star-push"),
             pair("galaxy.drawn", "base.galaxy-turning"),
+            pair("ice.sunlit", "base.comet"),
             pair("light.asked", "base-light.body-emission"),
             pair("light.asked", "base-light.surface-colour"),
             pair("makeup.asked", "base.planetesimal-water"),

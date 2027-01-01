@@ -1895,6 +1895,295 @@
       },
       {
         "format": "sse.flow/1",
+        "hook": "body.comet",
+        "id": "sse.base.comet",
+        "inputs": [
+          {
+            "kind": "star.luminosity",
+            "name": "luminosity"
+          },
+          {
+            "kind": "orbit.semi_major_axis",
+            "name": "distance"
+          },
+          {
+            "kind": "body.mass",
+            "name": "mass"
+          },
+          {
+            "kind": "comet.gas_rate",
+            "name": "gas_rate"
+          },
+          {
+            "kind": "comet.ice_temperature",
+            "name": "ice_temperature"
+          },
+          {
+            "kind": "material.molar_mass",
+            "name": "molar_mass"
+          },
+          {
+            "kind": "comet.gas_lifetime",
+            "name": "gas_lifetime"
+          },
+          {
+            "kind": "comet.ionised_rate",
+            "name": "ionised"
+          },
+          {
+            "kind": "comet.ion_rate",
+            "name": "ion_rate"
+          },
+          {
+            "kind": "comet.ice_in_body",
+            "name": "ice"
+          },
+          {
+            "kind": "dust.grain_density",
+            "name": "grain_density"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.surface.vent_gas_speed",
+            "id": "leaves"
+          },
+          {
+            "atom": "sse.comet.gas_reach",
+            "id": "reaches"
+          },
+          {
+            "atom": "sse.comet.dust_carried",
+            "id": "carries"
+          },
+          {
+            "atom": "sse.comet.grain_lift",
+            "id": "lifts"
+          },
+          {
+            "atom": "sse.light.stellar_wind",
+            "id": "wind"
+          },
+          {
+            "atom": "sse.comet.wind_standoff",
+            "id": "holds_off"
+          },
+          {
+            "atom": "sse.comet.ion_tail",
+            "id": "sweeps"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "leaves.gas_speed",
+            "kind": "plume.gas_speed"
+          },
+          {
+            "from": "reaches.reach",
+            "kind": "comet.coma_radius"
+          },
+          {
+            "from": "carries.dust_rate",
+            "kind": "comet.dust_rate"
+          },
+          {
+            "from": "lifts.largest",
+            "kind": "comet.largest_grain"
+          },
+          {
+            "from": "holds_off.standoff",
+            "kind": "comet.standoff"
+          },
+          {
+            "from": "sweeps.half_width",
+            "kind": "comet.tail_half_width"
+          },
+          {
+            "from": "sweeps.speed",
+            "kind": "comet.tail_speed"
+          },
+          {
+            "from": "wind.speed",
+            "kind": "wind.speed"
+          }
+        ],
+        "starts": [
+          {
+            "at": "ice.sunlit",
+            "when": {
+              "if": "all",
+              "of": [
+                {
+                  "above": 0,
+                  "field": "comet.ices_awake",
+                  "if": "range"
+                },
+                {
+                  "above": 1,
+                  "field": "comet.gas_over_escape",
+                  "if": "range"
+                }
+              ]
+            }
+          }
+        ],
+        "tests": [
+          {
+            "expect": {
+              "comet.dust_rate": {
+                "tol": 1.0,
+                "unit": "kg_s",
+                "value": 63000.0
+              },
+              "plume.gas_speed": {
+                "tol": 5.0,
+                "unit": "m_s",
+                "value": 849.0
+              }
+            },
+            "inputs": {
+              "distance": {
+                "unit": "au",
+                "value": 0.89
+              },
+              "gas_lifetime": {
+                "unit": "s",
+                "value": 83000.0
+              },
+              "gas_rate": {
+                "unit": "kg_s",
+                "value": 21000.0
+              },
+              "grain_density": {
+                "unit": "kg_m3",
+                "value": 800.0
+              },
+              "ice": {
+                "unit": "one",
+                "value": 0.25
+              },
+              "ice_temperature": {
+                "unit": "k",
+                "value": 195.0
+              },
+              "ion_rate": {
+                "unit": "kg_s",
+                "value": 600.0
+              },
+              "ionised": {
+                "unit": "hz",
+                "value": 4.2e-7
+              },
+              "luminosity": {
+                "unit": "l_sun",
+                "value": 1.0
+              },
+              "mass": {
+                "unit": "kg",
+                "value": 220000000000000.0
+              },
+              "molar_mass": {
+                "unit": "kg_mol",
+                "value": 0.018015
+              }
+            },
+            "name": "Halley as Giotto met it, 0.89 au from the Sun: about 20 tonnes of water vapour a second, three times that in dust, gas leaving at about 0.8 km/s"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.ice_temperature",
+            "to": "leaves.temperature"
+          },
+          {
+            "from": "in.molar_mass",
+            "to": "leaves.molar_mass"
+          },
+          {
+            "from": "leaves.gas_speed",
+            "to": "reaches.gas_speed"
+          },
+          {
+            "from": "in.gas_lifetime",
+            "to": "reaches.lifetime"
+          },
+          {
+            "from": "in.distance",
+            "to": "reaches.distance"
+          },
+          {
+            "from": "in.luminosity",
+            "to": "reaches.luminosity"
+          },
+          {
+            "from": "in.gas_rate",
+            "to": "carries.gas_rate"
+          },
+          {
+            "from": "in.ice",
+            "to": "carries.ice"
+          },
+          {
+            "from": "in.gas_rate",
+            "to": "lifts.gas_rate"
+          },
+          {
+            "from": "leaves.gas_speed",
+            "to": "lifts.gas_speed"
+          },
+          {
+            "from": "in.mass",
+            "to": "lifts.mass"
+          },
+          {
+            "from": "in.grain_density",
+            "to": "lifts.grain_density"
+          },
+          {
+            "from": "in.distance",
+            "to": "wind.distance"
+          },
+          {
+            "from": "in.gas_rate",
+            "to": "holds_off.gas_rate"
+          },
+          {
+            "from": "in.ionised",
+            "to": "holds_off.ionised"
+          },
+          {
+            "from": "leaves.gas_speed",
+            "to": "holds_off.gas_speed"
+          },
+          {
+            "from": "wind.density",
+            "to": "holds_off.wind_density"
+          },
+          {
+            "from": "wind.speed",
+            "to": "holds_off.wind_speed"
+          },
+          {
+            "from": "in.ion_rate",
+            "to": "sweeps.ion_rate"
+          },
+          {
+            "from": "holds_off.standoff",
+            "to": "sweeps.standoff"
+          },
+          {
+            "from": "wind.density",
+            "to": "sweeps.wind_density"
+          },
+          {
+            "from": "wind.speed",
+            "to": "sweeps.wind_speed"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
         "hook": "galaxy.turning",
         "id": "sse.base.galaxy-turning",
         "inputs": [
@@ -116032,6 +116321,1604 @@
         ],
         "family": "float",
         "format": "sse.formulas/1"
+      },
+      {
+        "about": "Physics blocks whose maths is a formula: what an icy body does near its star (track SB): its ice wakes, gas carries dust off, starlight and the star's wind sweep both into tails, and they shine. Run by crates/sse-small comet.rs and comet_light.rs.",
+        "atoms": [
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 0.04,
+                  "L": 3.828e+26,
+                  "a": 1344.8324678236727,
+                  "d": 149597870700.0,
+                  "q": 0.3,
+                  "s": 1.0,
+                  "tolerance": 0.0001
+                },
+                {
+                  "A": 0.04,
+                  "L": 3.828e+26,
+                  "a": 13.448324678236727,
+                  "d": 747989353500.0,
+                  "q": 0.3,
+                  "s": 0.25,
+                  "tolerance": 0.0001
+                }
+              ],
+              "explain": {
+                "curious": "A comet is as dark as coal, so it keeps nearly all the sunlight that falls on it. That heat is what wakes it.",
+                "science": "The inverse-square law, less what the surface reflects (Bond albedo = geometric albedo times the phase integral)."
+              },
+              "formula": "a = (1 - clamp(A * q, 0, 1)) * s * L / (4 * pi * d * d)",
+              "inputs": {
+                "A": {
+                  "kind": "comet.albedo",
+                  "name": "share of light the surface sends straight back",
+                  "unit": "1"
+                },
+                "L": {
+                  "kind": "star.luminosity",
+                  "name": "light the star gives off",
+                  "unit": "W"
+                },
+                "d": {
+                  "kind": "orbit.semi_major_axis",
+                  "name": "distance from the star",
+                  "unit": "m"
+                },
+                "q": {
+                  "kind": "comet.phase_integral",
+                  "name": "how that light spreads over all directions",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "comet.facing",
+                  "name": "how squarely the ice faces the star: 1 right under it, a quarter averaged over a turning ball",
+                  "unit": "1"
+                }
+              },
+              "name": "Starlight the ice takes up",
+              "outputs": {
+                "a": {
+                  "kind": "comet.sunlight",
+                  "name": "starlight each square metre of ice takes up",
+                  "unit": "W m-2"
+                }
+              },
+              "source": {
+                "text": "Cowan, J. J. and A'Hearn, M. F. 1979, The Moon and the Planets 21, 155: vaporization of comet nuclei, light curves and life times.",
+                "url": "https://doi.org/10.1007/BF00897085",
+                "where": "the energy balance of an icy surface: sunlight taken up"
+              }
+            },
+            "id": "sse.comet.sunlight_taken",
+            "inputs": [
+              {
+                "letter": "L",
+                "port": "luminosity"
+              },
+              {
+                "letter": "d",
+                "port": "distance"
+              },
+              {
+                "letter": "A",
+                "port": "albedo"
+              },
+              {
+                "letter": "q",
+                "port": "phase_integral"
+              },
+              {
+                "letter": "s",
+                "port": "facing"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "a",
+                "port": "absorbed"
+              }
+            ],
+            "references": [
+              "Cowan, J. J. and A'Hearn, M. F. 1979, The Moon and the Planets 21, 155: vaporization of comet nuclei, light curves and life times. https://doi.org/10.1007/BF00897085"
+            ],
+            "shown": "a = (1 − A q) s L / 4πd²",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "Rg": "sheet/R_gas"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 0.018015,
+                  "P": 0.1,
+                  "T": 200.0,
+                  "tolerance": 0.0001,
+                  "z": 0.00013130918587435052
+                },
+                {
+                  "M": 0.04401,
+                  "P": 0.001,
+                  "T": 90.0,
+                  "tolerance": 0.0001,
+                  "z": 3.0594784805797805e-6
+                }
+              ],
+              "explain": {
+                "curious": "In space ice never melts. It goes straight to gas, and a few degrees warmer makes it go many times faster.",
+                "science": "The Hertz-Knudsen rate into a vacuum, every molecule that leaves staying gone. Gas that falls back from the coma (up to a quarter near the star) is left out."
+              },
+              "formula": "z = P * sqrt(M / (2 * pi * Rg * T))",
+              "inputs": {
+                "M": {
+                  "kind": "material.molar_mass",
+                  "name": "mass of a mole of it",
+                  "unit": "kg mol-1"
+                },
+                "P": {
+                  "kind": "material.vapour_pressure",
+                  "name": "pressure of its vapour at that temperature",
+                  "unit": "Pa"
+                },
+                "Rg": {
+                  "kind": "constant.R_gas",
+                  "name": "gas constant",
+                  "unit": "J mol-1 K-1"
+                },
+                "T": {
+                  "kind": "comet.ice_temperature",
+                  "name": "how warm the ice is",
+                  "unit": "K"
+                }
+              },
+              "name": "How fast ice turns to gas in empty space",
+              "outputs": {
+                "z": {
+                  "kind": "comet.gas_flux",
+                  "name": "ice turning to gas each second from each square metre",
+                  "unit": "kg m-2 s-1"
+                }
+              },
+              "source": {
+                "text": "Cowan, J. J. and A'Hearn, M. F. 1979, The Moon and the Planets 21, 155: vaporization of comet nuclei, light curves and life times.",
+                "url": "https://doi.org/10.1007/BF00897085",
+                "where": "the energy balance of an icy surface: gas leaving freely"
+              }
+            },
+            "id": "sse.comet.ice_to_gas",
+            "inputs": [
+              {
+                "letter": "P",
+                "port": "vapour_pressure"
+              },
+              {
+                "letter": "M",
+                "port": "molar_mass"
+              },
+              {
+                "letter": "T",
+                "port": "temperature"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "z",
+                "port": "flux"
+              }
+            ],
+            "references": [
+              "Cowan, J. J. and A'Hearn, M. F. 1979, The Moon and the Planets 21, 155: vaporization of comet nuclei, light curves and life times. https://doi.org/10.1007/BF00897085"
+            ],
+            "shown": "z = P √(M / 2πRT)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "sb": "sheet/sigma_SB"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "H": 445.65339163359994,
+                  "T": 200.0,
+                  "e": 0.9,
+                  "l": 2800000.0,
+                  "tolerance": 0.0001,
+                  "x": 0.8167782560022959,
+                  "z": 0.00013
+                },
+                {
+                  "H": 25.863643446568748,
+                  "T": 150.0,
+                  "e": 0.9,
+                  "l": 2800000.0,
+                  "tolerance": 0.0001,
+                  "x": 0.00108260075800398,
+                  "z": 1e-8
+                }
+              ],
+              "explain": {
+                "curious": "Far from the star a comet sheds its warmth as a faint glow. Close in, nearly all of it goes into boiling ice away, and the comet wakes.",
+                "science": "Radiation and sublimation from a surface in balance with the starlight it takes; heat led down into the nucleus is left out. The ice's temperature is where this equals the light taken up, found by halving."
+              },
+              "formula": "H = e * sb * T ^ 4 + z * l\nx = z * l / H",
+              "inputs": {
+                "T": {
+                  "kind": "comet.ice_temperature",
+                  "name": "how warm the ice is",
+                  "unit": "K"
+                },
+                "e": {
+                  "kind": "comet.emissivity",
+                  "name": "how well the surface glows with heat",
+                  "unit": "1"
+                },
+                "l": {
+                  "kind": "comet.latent_heat",
+                  "name": "heat it takes to turn a kilogram of the ice to gas",
+                  "unit": "J kg-1"
+                },
+                "sb": {
+                  "kind": "constant.sigma_SB",
+                  "name": "Stefan-Boltzmann constant",
+                  "unit": "W m-2 K-4"
+                },
+                "z": {
+                  "kind": "comet.gas_flux",
+                  "name": "ice turning to gas each second from each square metre",
+                  "unit": "kg m-2 s-1"
+                }
+              },
+              "name": "Where the heat goes",
+              "outputs": {
+                "H": {
+                  "kind": "comet.sunlight",
+                  "name": "heat leaving each square metre",
+                  "unit": "W m-2"
+                },
+                "x": {
+                  "kind": "comet.ice_share",
+                  "name": "share of that heat the ice takes as it turns to gas",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Cowan, J. J. and A'Hearn, M. F. 1979, The Moon and the Planets 21, 155: vaporization of comet nuclei, light curves and life times.",
+                "url": "https://doi.org/10.1007/BF00897085",
+                "where": "the energy balance of an icy surface: heat given out"
+              }
+            },
+            "id": "sse.comet.heat_balance",
+            "inputs": [
+              {
+                "letter": "T",
+                "port": "temperature"
+              },
+              {
+                "letter": "z",
+                "port": "flux"
+              },
+              {
+                "letter": "l",
+                "port": "latent_heat"
+              },
+              {
+                "letter": "e",
+                "port": "emissivity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "H",
+                "port": "given_out"
+              },
+              {
+                "letter": "x",
+                "port": "ice_share"
+              }
+            ],
+            "references": [
+              "Cowan, J. J. and A'Hearn, M. F. 1979, The Moon and the Planets 21, 155: vaporization of comet nuclei, light curves and life times. https://doi.org/10.1007/BF00897085"
+            ],
+            "shown": "H = εσT⁴ + z l",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 0.04,
+                  "L": 3.828e+26,
+                  "a": 200.0,
+                  "q": 0.3,
+                  "s": 1.0,
+                  "tolerance": 0.0001,
+                  "w": 387922086471.5961
+                }
+              ],
+              "explain": {
+                "curious": "Water ice wakes inside about three times the Earth's distance from the Sun. Frozen carbon monoxide wakes far beyond Neptune. Near a brighter star both wake further out.",
+                "science": "The light-taken law turned round."
+              },
+              "formula": "w = sqrt((1 - clamp(A * q, 0, 1)) * s * L / (4 * pi * a))",
+              "inputs": {
+                "A": {
+                  "kind": "comet.albedo",
+                  "name": "share of light the surface sends straight back",
+                  "unit": "1"
+                },
+                "L": {
+                  "kind": "star.luminosity",
+                  "name": "light the star gives off",
+                  "unit": "W"
+                },
+                "a": {
+                  "kind": "comet.sunlight",
+                  "name": "starlight each square metre takes up where it wakes",
+                  "unit": "W m-2"
+                },
+                "q": {
+                  "kind": "comet.phase_integral",
+                  "name": "how that light spreads over all directions",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "comet.facing",
+                  "name": "how squarely the ice faces the star: 1 right under it, a quarter averaged over a turning ball",
+                  "unit": "1"
+                }
+              },
+              "name": "How near the star an ice wakes",
+              "outputs": {
+                "w": {
+                  "kind": "orbit.semi_major_axis",
+                  "name": "distance inside which the ice is awake",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "text": "Cowan, J. J. and A'Hearn, M. F. 1979, The Moon and the Planets 21, 155: vaporization of comet nuclei, light curves and life times.",
+                "url": "https://doi.org/10.1007/BF00897085",
+                "where": "the energy balance of an icy surface, solved for distance"
+              }
+            },
+            "id": "sse.comet.wake_distance",
+            "inputs": [
+              {
+                "letter": "a",
+                "port": "absorbed"
+              },
+              {
+                "letter": "L",
+                "port": "luminosity"
+              },
+              {
+                "letter": "A",
+                "port": "albedo"
+              },
+              {
+                "letter": "q",
+                "port": "phase_integral"
+              },
+              {
+                "letter": "s",
+                "port": "facing"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "w",
+                "port": "wakes_at"
+              }
+            ],
+            "references": [
+              "Cowan, J. J. and A'Hearn, M. F. 1979, The Moon and the Planets 21, 155: vaporization of comet nuclei, light curves and life times. https://doi.org/10.1007/BF00897085"
+            ],
+            "shown": "d = √((1 − A q) s L / 4πa)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "Q": 125.0,
+                  "f": 100.0,
+                  "k": 0.1,
+                  "tolerance": 0.0001,
+                  "w": 1000.0,
+                  "x": 0.1,
+                  "y": 0.8
+                },
+                {
+                  "Q": 10.0,
+                  "f": 100.0,
+                  "k": 0.1,
+                  "tolerance": 0.0001,
+                  "w": 0.0,
+                  "x": 0.1,
+                  "y": 0.8
+                }
+              ],
+              "explain": {
+                "curious": "Frozen gases hide inside water ice like bubbles. When the water goes, they go with it.",
+                "science": "A minor ice leaves at the rate its carrier frees it, or at its own rate through the dust above, whichever is more."
+              },
+              "formula": "Q = max(k * f, w * x / y)",
+              "inputs": {
+                "f": {
+                  "kind": "comet.gas_rate",
+                  "name": "gas it would give off lying bare",
+                  "unit": "kg s-1"
+                },
+                "k": {
+                  "kind": "comet.under_dust",
+                  "name": "share of that which gets out through the dust above it",
+                  "unit": "1"
+                },
+                "w": {
+                  "kind": "comet.gas_rate",
+                  "name": "gas the ice it is trapped in gives off (none while that ice sleeps)",
+                  "unit": "kg s-1"
+                },
+                "x": {
+                  "kind": "comet.ice_mix",
+                  "name": "its share of the ice",
+                  "unit": "1"
+                },
+                "y": {
+                  "kind": "comet.ice_mix",
+                  "name": "the carrier's share of the ice",
+                  "unit": "1"
+                }
+              },
+              "name": "Gas that leaves with the ice it is trapped in",
+              "outputs": {
+                "Q": {
+                  "kind": "comet.gas_rate",
+                  "name": "gas it gives off",
+                  "unit": "kg s-1"
+                }
+              },
+              "source": {
+                "text": "Cowan, J. J. and A'Hearn, M. F. 1979, The Moon and the Planets 21, 155: vaporization of comet nuclei, light curves and life times.",
+                "url": "https://doi.org/10.1007/BF00897085",
+                "where": "the energy balance per ice; the carrier rule is this pack's"
+              }
+            },
+            "id": "sse.comet.trapped_gas",
+            "inputs": [
+              {
+                "letter": "f",
+                "port": "free_rate"
+              },
+              {
+                "letter": "k",
+                "port": "under_dust"
+              },
+              {
+                "letter": "w",
+                "port": "carrier_rate"
+              },
+              {
+                "letter": "x",
+                "port": "share"
+              },
+              {
+                "letter": "y",
+                "port": "carrier_share"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "Q",
+                "port": "gas_rate"
+              }
+            ],
+            "references": [
+              "Cowan, J. J. and A'Hearn, M. F. 1979, The Moon and the Planets 21, 155: vaporization of comet nuclei, light curves and life times. https://doi.org/10.1007/BF00897085"
+            ],
+            "shown": "Q = max(k f, w x / y)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "Ls": "sheet/L_sun",
+              "au": "sheet/au"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 3.828e+26,
+                  "d": 149597870700.0,
+                  "r": 66400000.0,
+                  "t": 83000.0,
+                  "tolerance": 0.0001,
+                  "u": 83000.0,
+                  "v": 800.0
+                },
+                {
+                  "L": 3.828e+26,
+                  "d": 89758722420.0,
+                  "r": 29880000.000000004,
+                  "t": 83000.0,
+                  "tolerance": 0.0001,
+                  "u": 29880.0,
+                  "v": 1000.0
+                }
+              ],
+              "explain": {
+                "curious": "The cloud round a comet can be larger than the Sun, all from a lump of ice the size of a city.",
+                "science": "Haser's scale length: outflow speed times lifetime against starlight, which goes as the light falling on it. The star's ultraviolet is taken to follow its whole light."
+              },
+              "formula": "u = t * (d / au) ^ 2 * Ls / L\nr = v * u",
+              "inputs": {
+                "L": {
+                  "kind": "star.luminosity",
+                  "name": "light the star gives off",
+                  "unit": "W"
+                },
+                "Ls": {
+                  "kind": "constant.L_sun",
+                  "name": "the Sun's light",
+                  "unit": "W"
+                },
+                "au": {
+                  "kind": "constant.au",
+                  "name": "astronomical unit",
+                  "unit": "m"
+                },
+                "d": {
+                  "kind": "orbit.semi_major_axis",
+                  "name": "distance from the star",
+                  "unit": "m"
+                },
+                "t": {
+                  "kind": "comet.gas_lifetime",
+                  "name": "how long its molecules last in sunlight at the Earth's distance from the Sun",
+                  "unit": "s"
+                },
+                "v": {
+                  "kind": "plume.gas_speed",
+                  "name": "how fast the gas leaves",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How big the cloud of gas grows",
+              "outputs": {
+                "r": {
+                  "kind": "comet.coma_radius",
+                  "name": "how far the gas gets before sunlight breaks it",
+                  "unit": "m"
+                },
+                "u": {
+                  "kind": "comet.gas_lifetime",
+                  "name": "how long they last here",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "text": "Haser, L. 1957, Bulletin de la Société Royale des Sciences de Liège 43, 740: the spread of light in the head of a comet.",
+                "url": "https://ui.adsabs.harvard.edu/abs/1957BSRSL..43..740H",
+                "where": "the scale lengths of the coma"
+              }
+            },
+            "id": "sse.comet.gas_reach",
+            "inputs": [
+              {
+                "letter": "v",
+                "port": "gas_speed"
+              },
+              {
+                "letter": "t",
+                "port": "lifetime"
+              },
+              {
+                "letter": "d",
+                "port": "distance"
+              },
+              {
+                "letter": "L",
+                "port": "luminosity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "u",
+                "port": "lifetime_here"
+              },
+              {
+                "letter": "r",
+                "port": "reach"
+              }
+            ],
+            "references": [
+              "Haser, L. 1957, Bulletin de la Société Royale des Sciences de Liège 43, 740: the spread of light in the head of a comet. https://ui.adsabs.harvard.edu/abs/1957BSRSL..43..740H"
+            ],
+            "shown": "r = v t (d/au)² / (L/L☉)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "N": 60000.0,
+                  "Q": 20000.0,
+                  "i": 0.25,
+                  "tolerance": 0.0001
+                },
+                {
+                  "N": 200.0,
+                  "Q": 200.0,
+                  "i": 0.5,
+                  "tolerance": 0.0001
+                }
+              ],
+              "explain": {
+                "curious": "A comet is a dusty snowball. As the snow leaves, the dust mixed through it is left with nothing to hold it.",
+                "science": "The body wears away evenly, so what leaves has its own make-up. Grains too big for the gas to lift are left out by the next step; falling back is not counted."
+              },
+              "formula": "N = Q * (1 - i) / i",
+              "inputs": {
+                "Q": {
+                  "kind": "comet.gas_rate",
+                  "name": "gas the body gives off each second",
+                  "unit": "kg s-1"
+                },
+                "i": {
+                  "kind": "comet.ice_in_body",
+                  "name": "share of the body that is ice, by mass",
+                  "unit": "1"
+                }
+              },
+              "name": "Dust let go with the gas",
+              "outputs": {
+                "N": {
+                  "kind": "comet.dust_rate",
+                  "name": "dust let go each second",
+                  "unit": "kg s-1"
+                }
+              },
+              "source": {
+                "text": "Whipple, F. L. 1951, The Astrophysical Journal 113, 464: a comet model, II. Physical relations for comets and meteors.",
+                "url": "https://doi.org/10.1086/145416",
+                "where": "dust freed as the ice it is bound in goes"
+              }
+            },
+            "id": "sse.comet.dust_carried",
+            "inputs": [
+              {
+                "letter": "Q",
+                "port": "gas_rate"
+              },
+              {
+                "letter": "i",
+                "port": "ice"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "N",
+                "port": "dust_rate"
+              }
+            ],
+            "references": [
+              "Whipple, F. L. 1951, The Astrophysical Journal 113, 464: a comet model, II. Physical relations for comets and meteors. https://doi.org/10.1086/145416"
+            ],
+            "shown": "N = Q (1 − i) / i",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "G": "sheet/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 220000000000000.0,
+                  "Q": 20000.0,
+                  "b": 0.17071523698755958,
+                  "p": 800.0,
+                  "tolerance": 0.0001,
+                  "v": 840.0
+                }
+              ],
+              "explain": {
+                "curious": "On a comet you could throw a boulder into space by hand. The gas lifts stones as big as footballs.",
+                "science": "The speed the gas gives a grain from the lit side set equal to the body's escape speed."
+              },
+              "formula": "b = 3 * c * Q * v / (16 * pi * G * M * p)",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "M": {
+                  "kind": "body.mass",
+                  "name": "mass of the body",
+                  "unit": "kg"
+                },
+                "Q": {
+                  "kind": "comet.gas_rate",
+                  "name": "gas the body gives off each second",
+                  "unit": "kg s-1"
+                },
+                "c": {
+                  "kind": "model.drag",
+                  "name": "drag of thin gas on a grain",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "dust.grain_density",
+                  "name": "density of a dust grain",
+                  "unit": "kg m-3"
+                },
+                "v": {
+                  "kind": "plume.gas_speed",
+                  "name": "how fast the gas leaves",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "The largest grain the gas can carry off",
+              "outputs": {
+                "b": {
+                  "kind": "comet.largest_grain",
+                  "name": "radius of the largest grain the gas carries off",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "text": "Whipple, F. L. 1951, The Astrophysical Journal 113, 464: a comet model, II. Physical relations for comets and meteors.",
+                "url": "https://doi.org/10.1086/145416",
+                "where": "the largest particle the gas can lift"
+              }
+            },
+            "id": "sse.comet.grain_lift",
+            "inputs": [
+              {
+                "letter": "Q",
+                "port": "gas_rate"
+              },
+              {
+                "letter": "v",
+                "port": "gas_speed"
+              },
+              {
+                "letter": "M",
+                "port": "mass"
+              },
+              {
+                "letter": "p",
+                "port": "grain_density"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "b",
+                "port": "largest"
+              }
+            ],
+            "params": [
+              {
+                "default": 2.0,
+                "description": "drag of thin gas on a grain",
+                "letter": "c",
+                "param": "drag",
+                "range": [
+                  0.5,
+                  4
+                ]
+              }
+            ],
+            "references": [
+              "Whipple, F. L. 1951, The Astrophysical Journal 113, 464: a comet model, II. Physical relations for comets and meteors. https://doi.org/10.1086/145416"
+            ],
+            "shown": "b = 3 c Q v / (16π G M ρ)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "G": "sheet/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 220000000000000.0,
+                  "Q": 20000.0,
+                  "a": 0.001,
+                  "p": 800.0,
+                  "r": 5500.0,
+                  "tolerance": 0.0001,
+                  "u": 30.083355854561407,
+                  "v": 840.0
+                },
+                {
+                  "M": 220000000000000.0,
+                  "Q": 20000.0,
+                  "a": 1e-6,
+                  "p": 800.0,
+                  "r": 5500.0,
+                  "tolerance": 0.0001,
+                  "u": 630.6504922911712,
+                  "v": 840.0
+                }
+              ],
+              "explain": {
+                "curious": "Fine dust nearly keeps up with the gas. Sand drifts off at walking pace to a car's.",
+                "science": "Whipple's drag of an outflow that thins as the square of the distance, held below the gas's own speed, less the body's pull. The gas leaves one half of the body, the lit one."
+              },
+              "formula": "w = 3 * c * Q * v / (8 * pi * r * a * p)\nu = sqrt(max(w * v * v / (w + v * v) - 2 * G * M / r, 0))",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "M": {
+                  "kind": "body.mass",
+                  "name": "mass of the body",
+                  "unit": "kg"
+                },
+                "Q": {
+                  "kind": "comet.gas_rate",
+                  "name": "gas the body gives off each second",
+                  "unit": "kg s-1"
+                },
+                "a": {
+                  "kind": "dust.grain_radius",
+                  "name": "radius of the grain",
+                  "unit": "m"
+                },
+                "c": {
+                  "kind": "model.drag",
+                  "name": "drag of thin gas on a grain",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "dust.grain_density",
+                  "name": "density of a dust grain",
+                  "unit": "kg m-3"
+                },
+                "r": {
+                  "kind": "body.radius",
+                  "name": "radius of the body",
+                  "unit": "m"
+                },
+                "v": {
+                  "kind": "plume.gas_speed",
+                  "name": "how fast the gas leaves",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How fast the gas throws a grain",
+              "outputs": {
+                "u": {
+                  "kind": "comet.grain_speed",
+                  "name": "how fast the grain leaves the body behind",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "text": "Whipple, F. L. 1951, The Astrophysical Journal 113, 464: a comet model, II. Physical relations for comets and meteors.",
+                "url": "https://doi.org/10.1086/145416",
+                "where": "the speed of particles leaving the nucleus"
+              }
+            },
+            "id": "sse.comet.grain_speed",
+            "inputs": [
+              {
+                "letter": "Q",
+                "port": "gas_rate"
+              },
+              {
+                "letter": "v",
+                "port": "gas_speed"
+              },
+              {
+                "letter": "M",
+                "port": "mass"
+              },
+              {
+                "letter": "r",
+                "port": "radius"
+              },
+              {
+                "letter": "p",
+                "port": "grain_density"
+              },
+              {
+                "letter": "a",
+                "port": "grain_radius"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "u",
+                "port": "speed"
+              }
+            ],
+            "params": [
+              {
+                "default": 2.0,
+                "description": "drag of thin gas on a grain",
+                "letter": "c",
+                "param": "drag",
+                "range": [
+                  0.5,
+                  4
+                ]
+              }
+            ],
+            "references": [
+              "Whipple, F. L. 1951, The Astrophysical Journal 113, 464: a comet model, II. Physical relations for comets and meteors. https://doi.org/10.1086/145416"
+            ],
+            "shown": "w² = 3cQv / 8πraρ,  u² = w²v²/(w² + v²) − 2GM/r",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "a": 3e-7,
+                  "b": 1e-6,
+                  "f": 2.4522709250810504,
+                  "g": 0.1,
+                  "p": 800.0,
+                  "s": 3e-7,
+                  "tolerance": 0.0001
+                },
+                {
+                  "a": 0.0001,
+                  "b": 0.01,
+                  "f": 0.26728012032496296,
+                  "g": 0.1,
+                  "p": 800.0,
+                  "s": 3e-7,
+                  "tolerance": 0.0001
+                }
+              ],
+              "explain": {
+                "curious": "Nearly all a comet's dust by weight is pebbles, and nearly all its light comes from grains finer than smoke.",
+                "science": "Spheres numbered as their radius to the power −3.5, the law Giotto found at Halley (−3.5 ± 0.2; Fulle et al. 1995) and the one a shattering cascade settles to."
+              },
+              "formula": "f = 3 * (sqrt(s / a) - sqrt(s / b)) / (4 * p * s * (sqrt(g / s) - 1))",
+              "inputs": {
+                "a": {
+                  "kind": "dust.grain_radius",
+                  "name": "smallest radius counted",
+                  "unit": "m"
+                },
+                "b": {
+                  "kind": "dust.grain_radius",
+                  "name": "largest radius counted",
+                  "unit": "m"
+                },
+                "g": {
+                  "kind": "dust.grain_radius",
+                  "name": "largest grain let go",
+                  "unit": "m"
+                },
+                "p": {
+                  "kind": "dust.grain_density",
+                  "name": "density of a dust grain",
+                  "unit": "kg m-3"
+                },
+                "s": {
+                  "kind": "dust.grain_radius",
+                  "name": "smallest grain let go",
+                  "unit": "m"
+                }
+              },
+              "name": "How much area dust shows the light",
+              "outputs": {
+                "f": {
+                  "kind": "comet.dust_face",
+                  "name": "area those grains show the light, for each kilogram of all the dust",
+                  "unit": "m2 kg-1"
+                }
+              },
+              "source": {
+                "text": "Finson, M. L. and Probstein, R. F. 1968, The Astrophysical Journal 154, 327: a theory of dust comets, I. Model and equations.",
+                "url": "https://doi.org/10.1086/149761",
+                "where": "the grain size distribution and its moments"
+              }
+            },
+            "id": "sse.comet.dust_face",
+            "inputs": [
+              {
+                "letter": "a",
+                "port": "from_radius"
+              },
+              {
+                "letter": "b",
+                "port": "to_radius"
+              },
+              {
+                "letter": "s",
+                "port": "smallest"
+              },
+              {
+                "letter": "g",
+                "port": "largest"
+              },
+              {
+                "letter": "p",
+                "port": "grain_density"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "f",
+                "port": "face"
+              }
+            ],
+            "references": [
+              "Finson, M. L. and Probstein, R. F. 1968, The Astrophysical Journal 154, 327: a theory of dust comets, I. Model and equations. https://doi.org/10.1086/149761"
+            ],
+            "shown": "f = 3(√(s/a) − √(s/b)) / 4ρs(√(g/s) − 1)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 0.04,
+                  "j": 12732395447.351627,
+                  "s": 1000000000000.0,
+                  "tolerance": 0.0001
+                }
+              ],
+              "explain": {
+                "curious": "A comet's tail is sunlight on soot, so thinly spread that stars shine through it.",
+                "science": "The definition of geometric albedo. The same each way: real dust sends several times more light on past it than back (the phase function is not in yet)."
+              },
+              "formula": "j = A * s / pi",
+              "inputs": {
+                "A": {
+                  "kind": "comet.albedo",
+                  "name": "geometric albedo of a grain",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "comet.dust_area",
+                  "name": "area the grains show the light",
+                  "unit": "m2"
+                }
+              },
+              "name": "Light the dust sends back",
+              "outputs": {
+                "j": {
+                  "kind": "comet.dust_shine",
+                  "name": "light it sends each way, for each unit of starlight on it: candela for a lux",
+                  "unit": "m2"
+                }
+              },
+              "source": {
+                "text": "A'Hearn, M. F. et al. 1984, The Astronomical Journal 89, 579: comet Bowell 1980b (light scattered by a comet's dust).",
+                "url": "https://doi.org/10.1086/113552",
+                "where": "the definition of albedo times filling factor"
+              }
+            },
+            "id": "sse.comet.dust_shine",
+            "inputs": [
+              {
+                "letter": "s",
+                "port": "area"
+              },
+              {
+                "letter": "A",
+                "port": "albedo"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "j",
+                "port": "shine"
+              }
+            ],
+            "references": [
+              "A'Hearn, M. F. et al. 1984, The Astronomical Journal 89, 579: comet Bowell 1980b (light scattered by a comet's dust). https://doi.org/10.1086/113552"
+            ],
+            "shown": "j = A s / π",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "G": "sheet/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 1.98841e+30,
+                  "b": 0.5,
+                  "k": 6.6356224315e+19,
+                  "tolerance": 0.0001
+                },
+                {
+                  "M": 1.98841e+30,
+                  "b": 2.0,
+                  "k": -1.3271244863e+20,
+                  "tolerance": 0.0001
+                }
+              ],
+              "explain": {
+                "curious": "The finest dust feels sunlight push harder than gravity pulls, so it is blown away for good. That is why a dust tail fans out and curves.",
+                "science": "Both go as one over the distance squared, so a grain falls as if the star weighed less. Where β passes one it is driven off."
+              },
+              "formula": "k = G * M * (1 - b)",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "M": {
+                  "kind": "star.mass",
+                  "name": "mass of the star",
+                  "unit": "kg"
+                },
+                "b": {
+                  "kind": "dust.radiation_beta",
+                  "name": "starlight's push over the star's pull",
+                  "unit": "1"
+                }
+              },
+              "name": "The star's pull on a grain its light pushes",
+              "outputs": {
+                "k": {
+                  "kind": "comet.pull",
+                  "name": "the star's pull left on the grain, times the distance squared",
+                  "unit": "m3 s-2"
+                }
+              },
+              "source": {
+                "text": "Finson, M. L. and Probstein, R. F. 1968, The Astrophysical Journal 154, 327: a theory of dust comets, I. Model and equations.",
+                "url": "https://doi.org/10.1086/149761",
+                "where": "the equation of motion, gravity less radiation pressure"
+              }
+            },
+            "id": "sse.comet.grain_pull",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "mass"
+              },
+              {
+                "letter": "b",
+                "port": "light_push"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "k",
+                "port": "pull"
+              }
+            ],
+            "references": [
+              "Finson, M. L. and Probstein, R. F. 1968, The Astrophysical Journal 154, 327: a theory of dust comets, I. Model and equations. https://doi.org/10.1086/149761"
+            ],
+            "shown": "k = G M (1 − β)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "a": 22000.0,
+                  "b": 66000.0,
+                  "n": 5.486561035177067e+26,
+                  "q": 1e+27,
+                  "t": 50000.0,
+                  "tolerance": 0.0001
+                },
+                {
+                  "a": 0.0,
+                  "b": 66000.0,
+                  "n": 4.688015391402353e+26,
+                  "q": 1e+27,
+                  "t": 50000.0,
+                  "tolerance": 0.0001
+                }
+              ],
+              "explain": {
+                "curious": "Much of what glows was never in the ice: sunlight breaks the gas and the pieces shine, green ones near the middle and blue ones blown down the tail.",
+                "science": "Haser's parent and daughter decay written by age. The two lifetimes must differ."
+              },
+              "formula": "n = q * b / (b - a) * (exp(0 - t / b) - (if a > 0 then exp(0 - t / a) else 0))",
+              "inputs": {
+                "a": {
+                  "kind": "comet.gas_lifetime",
+                  "name": "how long until they become the kind that shines (0: they start so)",
+                  "unit": "s"
+                },
+                "b": {
+                  "kind": "comet.gas_lifetime",
+                  "name": "how long that kind lasts",
+                  "unit": "s"
+                },
+                "q": {
+                  "kind": "comet.molecule_rate",
+                  "name": "molecules given off each second",
+                  "unit": "s-1"
+                },
+                "t": {
+                  "kind": "comet.age",
+                  "name": "how long ago they left",
+                  "unit": "s"
+                }
+              },
+              "name": "Molecules still shining after a time",
+              "outputs": {
+                "n": {
+                  "kind": "comet.molecule_rate",
+                  "name": "shining molecules left from each second of that time",
+                  "unit": "s-1"
+                }
+              },
+              "source": {
+                "text": "Haser, L. 1957, Bulletin de la Société Royale des Sciences de Liège 43, 740: the spread of light in the head of a comet.",
+                "url": "https://ui.adsabs.harvard.edu/abs/1957BSRSL..43..740H",
+                "where": "the density of a daughter species"
+              }
+            },
+            "id": "sse.comet.still_shining",
+            "inputs": [
+              {
+                "letter": "q",
+                "port": "made"
+              },
+              {
+                "letter": "t",
+                "port": "age"
+              },
+              {
+                "letter": "a",
+                "port": "made_after"
+              },
+              {
+                "letter": "b",
+                "port": "lasts"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "n",
+                "port": "shining"
+              }
+            ],
+            "references": [
+              "Haser, L. 1957, Bulletin de la Société Royale des Sciences de Liège 43, 740: the spread of light in the head of a comet. https://ui.adsabs.harvard.edu/abs/1957BSRSL..43..740H"
+            ],
+            "shown": "n = q b/(b − a) (e^(−t/b) − e^(−t/a))",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "Ls": "sheet/L_sun",
+              "au": "sheet/au"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 3.828e+26,
+                  "P": 4500000000000.0,
+                  "d": 149597870700.0,
+                  "g": 4.5e-20,
+                  "n": 1e+32,
+                  "tolerance": 0.0001
+                }
+              ],
+              "explain": {
+                "curious": "The gas takes in sunlight and gives it back as its own colours: green from pairs of carbon atoms, blue from broken carbon monoxide.",
+                "science": "Resonance fluorescence, which goes as the starlight falling on each molecule."
+              },
+              "formula": "P = n * g * (au / d) ^ 2 * L / Ls",
+              "inputs": {
+                "L": {
+                  "kind": "star.luminosity",
+                  "name": "light the star gives off",
+                  "unit": "W"
+                },
+                "Ls": {
+                  "kind": "constant.L_sun",
+                  "name": "the Sun's light",
+                  "unit": "W"
+                },
+                "au": {
+                  "kind": "constant.au",
+                  "name": "astronomical unit",
+                  "unit": "m"
+                },
+                "d": {
+                  "kind": "orbit.semi_major_axis",
+                  "name": "distance from the star",
+                  "unit": "m"
+                },
+                "g": {
+                  "kind": "comet.glow_each",
+                  "name": "light each gives at the Earth's distance from the Sun",
+                  "unit": "W"
+                },
+                "n": {
+                  "kind": "comet.molecules",
+                  "name": "how many molecules",
+                  "unit": "1"
+                }
+              },
+              "name": "How brightly the gas glows",
+              "outputs": {
+                "P": {
+                  "kind": "comet.glow_power",
+                  "name": "light they give",
+                  "unit": "W"
+                }
+              },
+              "source": {
+                "text": "A'Hearn, M. F. et al. 1995, Icarus 118, 223: the ensemble properties of comets, results from narrowband photometry of 85 comets, 1976 to 1992.",
+                "url": "https://doi.org/10.1006/icar.1995.1190",
+                "where": "fluorescence efficiencies, scaled by distance"
+              }
+            },
+            "id": "sse.comet.gas_shine",
+            "inputs": [
+              {
+                "letter": "n",
+                "port": "molecules"
+              },
+              {
+                "letter": "g",
+                "port": "each"
+              },
+              {
+                "letter": "d",
+                "port": "distance"
+              },
+              {
+                "letter": "L",
+                "port": "luminosity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "P",
+                "port": "power"
+              }
+            ],
+            "references": [
+              "A'Hearn, M. F. et al. 1995, Icarus 118, 223: the ensemble properties of comets, results from narrowband photometry of 85 comets, 1976 to 1992. https://doi.org/10.1006/icar.1995.1190"
+            ],
+            "shown": "P = n g (au/d)² L/L☉",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "Q": 20000.0,
+                  "k": 4e-7,
+                  "r": 430614023.5170329,
+                  "tolerance": 0.0001,
+                  "u": 440000.0,
+                  "v": 840.0,
+                  "w": 1.2e-20
+                }
+              ],
+              "explain": {
+                "curious": "The wind from the star runs into the comet's gas as a river runs into a bridge, and piles up in a wave bigger than the Sun.",
+                "science": "The wind slows sharply once it has picked up about a third of its own mass in new ions. At Halley this gives about half a million kilometres; Giotto crossed the wave at 1.1 million on its flank."
+              },
+              "formula": "r = 3 * Q * k / (4 * pi * v * w * u)",
+              "inputs": {
+                "Q": {
+                  "kind": "comet.gas_rate",
+                  "name": "gas the body gives off each second",
+                  "unit": "kg s-1"
+                },
+                "k": {
+                  "kind": "comet.ionised_rate",
+                  "name": "share of its molecules losing an electron each second",
+                  "unit": "s-1"
+                },
+                "u": {
+                  "kind": "wind.speed",
+                  "name": "speed of the star's wind",
+                  "unit": "m s-1"
+                },
+                "v": {
+                  "kind": "plume.gas_speed",
+                  "name": "how fast the gas leaves",
+                  "unit": "m s-1"
+                },
+                "w": {
+                  "kind": "wind.density",
+                  "name": "density of the star's wind there",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "How far off the gas holds the star's wind",
+              "outputs": {
+                "r": {
+                  "kind": "comet.standoff",
+                  "name": "how far out the wind is held off",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "text": "Biermann, L., Brosowski, B. and Schmidt, H. U. 1967, Solar Physics 1, 254: the interaction of the solar wind with a comet.",
+                "url": "https://doi.org/10.1007/BF00150860",
+                "where": "mass loading ahead of the comet and the bow shock"
+              }
+            },
+            "id": "sse.comet.wind_standoff",
+            "inputs": [
+              {
+                "letter": "Q",
+                "port": "gas_rate"
+              },
+              {
+                "letter": "k",
+                "port": "ionised"
+              },
+              {
+                "letter": "v",
+                "port": "gas_speed"
+              },
+              {
+                "letter": "w",
+                "port": "wind_density"
+              },
+              {
+                "letter": "u",
+                "port": "wind_speed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "r",
+                "port": "standoff"
+              }
+            ],
+            "references": [
+              "Biermann, L., Brosowski, B. and Schmidt, H. U. 1967, Solar Physics 1, 254: the interaction of the solar wind with a comet. https://doi.org/10.1007/BF00150860"
+            ],
+            "shown": "r = 3 Q k / (4π v ρ u)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "h": 250000000.0,
+                  "i": 600.0,
+                  "r": 500000000.0,
+                  "s": 278702.3433115411,
+                  "tolerance": 0.0001,
+                  "u": 440000.0,
+                  "w": 1.2e-20
+                }
+              ],
+              "explain": {
+                "curious": "Once a molecule has lost an electron the star's wind catches it and drags it straight back, hundreds of kilometres each second. That makes the thin blue tail.",
+                "science": "The wind through the tail's width shares its momentum with the ions it picks up. The tail's width is a set share of where the wind is held off."
+              },
+              "formula": "h = k * r\nA = pi * h * h\ns = w * u * u * A / (w * u * A + i)",
+              "inputs": {
+                "i": {
+                  "kind": "comet.ion_rate",
+                  "name": "ions made each second",
+                  "unit": "kg s-1"
+                },
+                "k": {
+                  "kind": "model.tail_share",
+                  "name": "half the tail's width, over how far the wind is held off",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "comet.standoff",
+                  "name": "how far out the wind is held off",
+                  "unit": "m"
+                },
+                "u": {
+                  "kind": "wind.speed",
+                  "name": "speed of the star's wind",
+                  "unit": "m s-1"
+                },
+                "w": {
+                  "kind": "wind.density",
+                  "name": "density of the star's wind there",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "How fast the star's wind sweeps the ions away",
+              "outputs": {
+                "h": {
+                  "kind": "comet.tail_half_width",
+                  "name": "half the width of the tail of gas",
+                  "unit": "m"
+                },
+                "s": {
+                  "kind": "comet.tail_speed",
+                  "name": "how fast it is swept along",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "text": "Biermann, L., Brosowski, B. and Schmidt, H. U. 1967, Solar Physics 1, 254: the interaction of the solar wind with a comet.",
+                "url": "https://doi.org/10.1007/BF00150860",
+                "where": "momentum of the loaded wind"
+              }
+            },
+            "id": "sse.comet.ion_tail",
+            "inputs": [
+              {
+                "letter": "i",
+                "port": "ion_rate"
+              },
+              {
+                "letter": "r",
+                "port": "standoff"
+              },
+              {
+                "letter": "w",
+                "port": "wind_density"
+              },
+              {
+                "letter": "u",
+                "port": "wind_speed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "h",
+                "port": "half_width"
+              },
+              {
+                "letter": "s",
+                "port": "speed"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.5,
+                "description": "half the tail's width, over how far the wind is held off",
+                "letter": "k",
+                "param": "tail_share",
+                "range": [
+                  0.01,
+                  1
+                ]
+              }
+            ],
+            "references": [
+              "Biermann, L., Brosowski, B. and Schmidt, H. U. 1967, Solar Physics 1, 254: the interaction of the solar wind with a comet. https://doi.org/10.1007/BF00150860"
+            ],
+            "shown": "s = ρu²A / (ρuA + i),  A = π(k r)²",
+            "version": "1.0.0"
+          }
+        ],
+        "family": "comet",
+        "format": "sse.formulas/1"
       }
     ],
     "quantity_kinds": [
@@ -121283,6 +123170,454 @@
           0
         ],
         "id": "climate.world_land_share",
+        "range": null
+      },
+      {
+        "description": "how long ago they left",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.age",
+        "range": null
+      },
+      {
+        "description": "share of light the surface sends straight back",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.albedo",
+        "range": null
+      },
+      {
+        "description": "how far the gas gets before sunlight breaks it",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.coma_radius",
+        "range": null
+      },
+      {
+        "description": "area the grains show the light",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.dust_area",
+        "range": null
+      },
+      {
+        "description": "area those grains show the light, for each kilogram of all the dust",
+        "dim": [
+          2,
+          -1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.dust_face",
+        "range": null
+      },
+      {
+        "description": "dust let go each second",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.dust_rate",
+        "range": null
+      },
+      {
+        "description": "light it sends each way, for each unit of starlight on it: candela for a lux",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.dust_shine",
+        "range": null
+      },
+      {
+        "description": "how well the surface glows with heat",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.emissivity",
+        "range": null
+      },
+      {
+        "description": "how squarely the ice faces the star: 1 right under it, a quarter averaged over a turning ball",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.facing",
+        "range": null
+      },
+      {
+        "description": "ice turning to gas each second from each square metre",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.gas_flux",
+        "range": null
+      },
+      {
+        "description": "how long its molecules last in sunlight at the Earth's distance from the Sun",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.gas_lifetime",
+        "range": null
+      },
+      {
+        "description": "gas it would give off lying bare",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.gas_rate",
+        "range": null
+      },
+      {
+        "description": "light each gives at the Earth's distance from the Sun",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.glow_each",
+        "range": null
+      },
+      {
+        "description": "light they give",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.glow_power",
+        "range": null
+      },
+      {
+        "description": "how fast the grain leaves the body behind",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.grain_speed",
+        "range": null
+      },
+      {
+        "description": "share of the body that is ice, by mass",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.ice_in_body",
+        "range": null
+      },
+      {
+        "description": "its share of the ice",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.ice_mix",
+        "range": null
+      },
+      {
+        "description": "share of that heat the ice takes as it turns to gas",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.ice_share",
+        "range": null
+      },
+      {
+        "description": "how warm the ice is",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "comet.ice_temperature",
+        "range": null
+      },
+      {
+        "description": "ions made each second",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.ion_rate",
+        "range": null
+      },
+      {
+        "description": "share of its molecules losing an electron each second",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.ionised_rate",
+        "range": null
+      },
+      {
+        "description": "radius of the largest grain the gas carries off",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.largest_grain",
+        "range": null
+      },
+      {
+        "description": "heat it takes to turn a kilogram of the ice to gas",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.latent_heat",
+        "range": null
+      },
+      {
+        "description": "molecules given off each second",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.molecule_rate",
+        "range": null
+      },
+      {
+        "description": "how many molecules",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.molecules",
+        "range": null
+      },
+      {
+        "description": "how that light spreads over all directions",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.phase_integral",
+        "range": null
+      },
+      {
+        "description": "the star's pull left on the grain, times the distance squared",
+        "dim": [
+          3,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.pull",
+        "range": null
+      },
+      {
+        "description": "how far out the wind is held off",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.standoff",
+        "range": null
+      },
+      {
+        "description": "starlight each square metre of ice takes up",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.sunlight",
+        "range": null
+      },
+      {
+        "description": "half the width of the tail of gas",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.tail_half_width",
+        "range": null
+      },
+      {
+        "description": "how fast it is swept along",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.tail_speed",
+        "range": null
+      },
+      {
+        "description": "share of that which gets out through the dust above it",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "comet.under_dust",
         "range": null
       },
       {
@@ -146694,6 +149029,21 @@
         "offset": 0.0,
         "scale": 1.0,
         "symbol": "kg/m²/s"
+      },
+      {
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          -1,
+          0
+        ],
+        "id": "kg_mol",
+        "offset": 0.0,
+        "scale": 1.0,
+        "symbol": "kg/mol"
       }
     ]
   },
