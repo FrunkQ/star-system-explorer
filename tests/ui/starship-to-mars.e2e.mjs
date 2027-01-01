@@ -59,6 +59,7 @@ try {
   await shot(page, "2-mars-ship-2031");
 
   // On the ground beside a base, on a day: how many parts of the picture stand there.
+  let steady = false;
   const beside = async (world, base, day, name) => {
     await dated(day);
     await go(page, "system");
@@ -80,7 +81,17 @@ try {
     await page.waitForSelector(`${surface}:not([data-verdict=''])`, { timeout: 60000 });
     await page.locator("[data-land]").click();
     await page.waitForSelector(`${surface}[data-phase='flying'], ${surface}[data-phase='down']`, { timeout: 60000 });
-    if ((await page.locator(surface).getAttribute("data-phase")) === "flying") await page.locator("[data-skip]").click();
+    if ((await page.locator(surface).getAttribute("data-phase")) === "flying") {
+      // The ship's screen is known a while into the way down; what it brings to the film bar moves no button there.
+      if (!steady) {
+        const skip = () => page.evaluate(() => { const r = document.querySelector("[data-skip]")?.getBoundingClientRect(); return r && [Math.round(r.x), Math.round(r.y)]; });
+        const before = (await page.locator("[data-call-alert]").count()) ? null : await skip();
+        await page.locator("[data-call-alert]").waitFor({ timeout: 60000 });
+        if (before) assert.deepEqual(await skip(), before, "Skip to the ground stays where it was");
+        steady = true;
+      }
+      await page.locator("[data-skip]").click();
+    }
     await page.waitForSelector(`${surface}[data-phase='down']`, { timeout: 60000 });
     await page.waitForSelector(`${surface}[data-built]:not([data-built='0'])`, { timeout: 90000 });
     await shot(page, name);

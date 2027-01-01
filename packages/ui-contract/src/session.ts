@@ -477,7 +477,7 @@ export interface ViewSession {
   /** TV6: the Flight HUD's figures for a construct at a second and the light delay to its home or `light_to` (kernel `flight_figures`). Writes nothing. */
   flightFigures?(ask: { construct: string; at_s: number; ship?: unknown; light_to?: string; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; figures: import("./flight-hud.ts").FlightFiguresRead } | { ok: false; code: string; message: string }>;
   /** TV3: every ship in a system at a date, each placed from its flight log (record ships, and logs held with `holdFlights`). Writes nothing. */
-  shipsAt?(ask: { at_s: number; audience?: string; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; ships: import("./ships.ts").ShipsAt } | { ok: false; code: string; message: string }>;
+  shipsAt?(ask: { at_s: number; audience?: string; fixture?: string; nav?: unknown; system?: string; follow?: string }): Promise<{ ok: true; ships: import("./ships.ts").ShipsAt } | { ok: false; code: string; message: string }>;
   /** TV3: a ship's track for drawing (ink behind the date, pencil ahead). Writes nothing. */
   flightTrack?(ask: { construct: string; at_s: number; from_s?: number; to_s?: number; all?: boolean; points?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; track: import("./ships.ts").Track } | { ok: false; code: string; message: string }>;
   /** TV3: hold a pack's flight logs beside the record for drawing (never in the record); an empty list lets the source go. */
@@ -2328,7 +2328,7 @@ export class Session implements ViewSession {
     return r.type === "flight_figures_are" ? { ok: true, figures: r.figures as unknown as import("./flight-hud.ts").FlightFiguresRead } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async shipsAt(ask: { at_s: number; audience?: string; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; ships: import("./ships.ts").ShipsAt } | { ok: false; code: string; message: string }> {
+  async shipsAt(ask: { at_s: number; audience?: string; fixture?: string; nav?: unknown; system?: string; follow?: string }): Promise<{ ok: true; ships: import("./ships.ts").ShipsAt } | { ok: false; code: string; message: string }> {
     // A player seat reads as its own audience; only the game master sees every ship.
     const audience = this.seat.authority === "gm" ? ask.audience : this.seat.audience;
     const r = await this.#call({ op: "ships_at", ...ask, at_s: Math.round(ask.at_s), ...(audience ? { audience } : {}) } as Json);

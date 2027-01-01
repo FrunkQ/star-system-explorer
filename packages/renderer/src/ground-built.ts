@@ -384,6 +384,13 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
   };
 }
 
+/** The parts of a placed build that have a form, drawn to it and gathered by material, and which parts those are: what a
+ * craft that moves is drawn from (surface-lander.ts), as what stands here is by `builtModel`. */
+export function formedParts(placed: readonly PlacedPart[], library: Library, plain: readonly number[] = HULL): { formed: NonNullable<BuiltModel["formed"]>; keys: ReadonlySet<string> } {
+  const forms = placed.filter((q) => formOf(q.part));
+  return { formed: formedOf(forms, new Map(placed.map((q) => [q.key, paintOf(q.built.paint)])), library, plain, 48), keys: new Set(forms.map((q) => q.key)) };
+}
+
 /** The parts with a form, gathered by material: each corner in the build's frame, its colour the piece's own, the part's paint or the material's. */
 function formedOf(parts: readonly PlacedPart[], paint: ReadonlyMap<string, V3 | null>, library: Library, plain: readonly number[], segments: number): NonNullable<BuiltModel["formed"]> {
   const by = new Map<string, Record<"positions" | "normals" | "colours" | "uvs", number[]> & { material: string; moves?: Moving }>();
