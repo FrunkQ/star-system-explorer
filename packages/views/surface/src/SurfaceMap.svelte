@@ -30,7 +30,7 @@
   import { untrack } from "svelte";
   import { PLACE_KINDS, POI_SCAN, poisFromGroundRead, poiWords, say, sayNumber, surfaceDistance, worldPois, type LabelledGroundRead, type PointOfInterest } from "../../../ui-contract/src/index.ts";
   import type { LandingGround } from "../../../ui-contract/src/index.ts";
-  import type { Patch } from "../../../renderer/src/index.ts";
+  import { contourSheet, patchReader, WET_M, type Patch } from "../../../renderer/src/index.ts";
 
   let {
     system,
@@ -55,6 +55,8 @@
     onNameRock,
     onKeep,
     onClose,
+    page = false,
+    onScale,
   }: {
     system: string;
     body: string;
@@ -88,6 +90,10 @@
     /** Put what the scan round the place found on the campaign's record (R3): how many were new, or why not. */
     onKeep?: (scan: { lat_deg: number; lon_deg: number; radius_m: number; min_size_m: number }) => Promise<{ kept: number } | { why: string }>;
     onClose: () => void;
+    /** The Ground level's Chart 2D: the map fills the picture. Else it is a box beside the ground. */
+    page?: boolean;
+    /** Metres to one CSS pixel of the map round here (null on the world's), for the frame's scale bar. */
+    onScale?: (m_per_px: number | null) => void;
   } = $props();
 
   const AROUND_M = POI_SCAN.radius_m;
@@ -177,6 +183,9 @@
 
   const all = $derived((void version, book.all));
 
+  /** The sheet on screen, CSS pixels: the page is as wide as its picture, the box beside the ground is square. */
+  let sheetW = $state(0);
+  let sheetH = $state(0);
   // ── World view ──
   let worldCanvas = $state<HTMLCanvasElement | undefined>();
   $effect(() => {
@@ -197,61 +206,104 @@
     const lon = site.lon + x / (radius_m * Math.cos(site.lat * D)) / D;
     return { lat, lon: ((((lon + 180) % 360) + 360) % 360) - 180 };
   }
+  /** The sheet's half width on the ground: a page is as wide as its picture, as far as the ground was read. */
+  const halfX = $derived(page && sheetH > 0 ? Math.min(far?.half_m ?? AROUND_M, (AROUND_M * sheetW) / sheetH) : AROUND_M);
   const toAround = (lat: number, lon: number) => {
     const [x, y] = local(lat, lon);
-    return { x: 50 + (50 * x) / AROUND_M, y: 50 - (50 * y) / AROUND_M };
+    return { x: 50 + (50 * x) / halfX, y: 50 - (50 * y) / AROUND_M };
   };
   let aroundCanvas = $state<HTMLCanvasElement | undefined>();
+  const sheet = $derived(far && view === "around" ? contourSheet(far, { x: 0, y: 0, half_x: halfX, half_y: AROUND_M }) : null);
+  $effect(() => onScale?.(view === "around" && sheetH > 0 ? (2 * AROUND_M) / sheetH : null));
+  // A drawn map: paper, soft shading from the north-west, liquid blue, then the ground's height lines in ink with every
+  // fifth in the brown, its height on it, and a cross on each top (contour-map.ts).
   $effect(() => {
     const c = aroundCanvas;
     const p = far;
-    if (!c || !p || view !== "around") return;
-    const N = 320;
-    c.width = N;
-    c.height = N;
+    const s = sheet;
+    if (!c || !p || !s || !(sheetW > 0 && sheetH > 0)) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.width = Math.round(sheetW * dpr);
+    c.height = Math.round(sheetH * dpr);
     const g = c.getContext("2d");
     if (!g) return;
-    const img = g.createImageData(N, N);
-    // The patch's grid: n points over ±half_m, row j from south (y = -half) to north; read between points bilinearly.
-    const read = (f: Float32Array, x: number, y: number) => {
-      const fi = Math.min(p.n - 1.001, Math.max(0, ((x + p.half_m) / (2 * p.half_m)) * (p.n - 1)));
-      const fj = Math.min(p.n - 1.001, Math.max(0, ((y + p.half_m) / (2 * p.half_m)) * (p.n - 1)));
-      const i = Math.floor(fi);
-      const j = Math.floor(fj);
-      const u = fi - i;
-      const v = fj - j;
-      const k = j * p.n + i;
-      return (f[k]! * (1 - u) + f[k + 1]! * u) * (1 - v) + (f[k + p.n]! * (1 - u) + f[k + p.n + 1]! * u) * v;
-    };
-    const step = (2 * AROUND_M) / N;
-    for (let r = 0; r < N; r++) {
-      const y = AROUND_M - (r + 0.5) * step;
-      for (let q = 0; q < N; q++) {
-        const x = -AROUND_M + (q + 0.5) * step;
-        // Hill shading from the north-west, from the kernel's own heights, drawn five times steeper than it is (as a
-        // shaded relief map does, or a 1.5 km grid looks flat); tone from its reflectance.
-        const dzx = read(p.height_m, x + step, y) - read(p.height_m, x - step, y);
-        const dzy = read(p.height_m, x, y + step) - read(p.height_m, x, y - step);
-        const shade = Math.max(0.3, Math.min(1.5, 1 + (5 * (-dzx + dzy)) / (4 * step)));
-        const wet = read(p.height_m, x, y) > read(p.floor_m, x, y) + 0.5;
-        const a = Math.sqrt(Math.max(0.02, read(p.albedo, x, y)));
-        const o = (r * N + q) * 4;
-        if (wet) {
-          img.data[o] = 40;
-          img.data[o + 1] = 80;
-          img.data[o + 2] = 140;
-        } else {
-          const v = Math.min(255, Math.round(255 * a * shade));
-          img.data[o] = v;
-          img.data[o + 1] = v;
-          img.data[o + 2] = v;
-        }
-        img.data[o + 3] = 255;
+    const cs = getComputedStyle(c);
+    const ink = cs.getPropertyValue("--sse-ink").trim() || cs.color;
+    const brown = cs.getPropertyValue("--sse-field-out").trim() || ink;
+    const paper = cs.getPropertyValue("--sse-ground-raised").trim() || cs.backgroundColor;
+    const blue = cs.getPropertyValue("--sse-map-2").trim() || ink;
+    g.fillStyle = paper;
+    g.fillRect(0, 0, c.width, c.height);
+    // Shade and liquid, on a coarse layer stretched smooth under the lines.
+    const [nx, ny] = [Math.round((240 * halfX) / AROUND_M), 240];
+    const layer = new OffscreenCanvas(nx, ny);
+    const lg = layer.getContext("2d")!;
+    const img = lg.createImageData(nx, ny);
+    const [ground, floor] = [patchReader(p, p.height_m), patchReader(p, p.floor_m)];
+    const d = (2 * AROUND_M) / ny;
+    lg.fillStyle = ink;
+    lg.fillRect(0, 0, 1, 1);
+    const [ir, ig, ib] = lg.getImageData(0, 0, 1, 1).data;
+    lg.fillStyle = blue;
+    lg.fillRect(0, 0, 1, 1);
+    const [br, bg, bb] = lg.getImageData(0, 0, 1, 1).data;
+    for (let r = 0; r < ny; r++)
+      for (let q = 0; q < nx; q++) {
+        const [x, y] = [-halfX + (q + 0.5) * d, AROUND_M - (r + 0.5) * d];
+        const o = (r * nx + q) * 4;
+        const wet = ground(x, y) > floor(x, y) + WET_M;
+        // The slope away from the north-west light, drawn five times steeper than it is, as a shaded relief map does.
+        const away = wet ? 0 : (5 * (ground(x + d, y) - ground(x - d, y) - ground(x, y + d) + ground(x, y - d))) / (4 * d);
+        img.data.set(wet ? [br!, bg!, bb!, 90] : [ir!, ig!, ib!, Math.round(70 * Math.max(0, Math.min(1, -away)))], o);
       }
+    lg.putImageData(img, 0, 0);
+    g.drawImage(layer, 0, 0, c.width, c.height);
+    const stroke = (seg: Float32Array, colour: string, wide: number) => {
+      g.beginPath();
+      for (let q = 0; q < seg.length; q += 4) {
+        g.moveTo(seg[q]! * c.width, seg[q + 1]! * c.height);
+        g.lineTo(seg[q + 2]! * c.width, seg[q + 3]! * c.height);
+      }
+      g.strokeStyle = colour;
+      g.lineWidth = wide * dpr;
+      g.stroke();
+    };
+    g.lineCap = "round";
+    stroke(s.lines, ink, 0.6);
+    stroke(s.shore, blue, 1.4);
+    stroke(s.index, brown, 1.4);
+    const write = (words: string, x: number, y: number, turn: number, colour: string, align: CanvasTextAlign) => {
+      g.save();
+      g.translate(x * c.width, y * c.height);
+      g.rotate((turn * Math.PI) / 180);
+      g.textAlign = align;
+      g.textBaseline = "middle";
+      g.lineWidth = 4 * dpr;
+      g.lineJoin = "round";
+      g.strokeStyle = paper;
+      g.strokeText(words, align === "left" ? 7 * dpr : 0, 0);
+      g.fillStyle = colour;
+      g.fillText(words, align === "left" ? 7 * dpr : 0, 0);
+      g.restore();
+    };
+    g.font = `${10 * dpr}px ${cs.getPropertyValue("--sse-font-mono").trim() || "monospace"}`;
+    // The turn is along the line as the sheet is drawn, which is wider than it is high.
+    const along = (t: number) => (Math.atan2(Math.sin((t * Math.PI) / 180) * c.height, Math.cos((t * Math.PI) / 180) * c.width) * 180) / Math.PI;
+    for (const l of s.labels) write(sayNumber(l.height_m, 5), l.x, l.y, along(l.turn_deg), brown, "center");
+    for (const t of s.tops) {
+      const [x, y, r] = [t.x * c.width, t.y * c.height, 4 * dpr];
+      g.beginPath();
+      g.moveTo(x - r, y - r);
+      g.lineTo(x + r, y + r);
+      g.moveTo(x + r, y - r);
+      g.lineTo(x - r, y + r);
+      g.strokeStyle = ink;
+      g.lineWidth = 1.6 * dpr;
+      g.stroke();
+      write(sayNumber(Math.round(t.height_m), 5), t.x, t.y, 0, ink, "left");
     }
-    g.putImageData(img, 0, 0);
   });
-  const aroundPoints = $derived((void version, book.near(site.lat, site.lon, AROUND_M * 1.414).filter((p) => Math.abs(local(p.lat_deg, p.lon_deg)[0]) <= AROUND_M && Math.abs(local(p.lat_deg, p.lon_deg)[1]) <= AROUND_M)));
+  const aroundPoints = $derived((void version, book.near(site.lat, site.lon, Math.hypot(halfX, AROUND_M)).filter((p) => Math.abs(local(p.lat_deg, p.lon_deg)[0]) <= halfX && Math.abs(local(p.lat_deg, p.lon_deg)[1]) <= AROUND_M)));
   /** Places, not regions: a feature wider than this (an ocean, a continent) is a press anywhere on it, not a pin. */
   const PLACE_MAX_M = 1_000_000;
   const worldPoints = $derived(all.filter((p) => p.notable && p.size_m <= PLACE_MAX_M).slice(0, 80));
@@ -269,7 +321,7 @@
     const fx = (e.clientX - r.left) / r.width;
     const fy = (e.clientY - r.top) / r.height;
     if (view === "world") return go(90 - 180 * fy, -180 + 360 * fx, "");
-    const p = unlocal((2 * fx - 1) * AROUND_M, (1 - 2 * fy) * AROUND_M);
+    const p = unlocal((2 * fx - 1) * halfX, (1 - 2 * fy) * AROUND_M);
     go(p.lat, p.lon, "");
   }
   const goPoint = (p: PointOfInterest) => go(p.lat_deg, p.lon_deg, p.name ?? "");
@@ -277,20 +329,21 @@
   const eyeAt = $derived(view === "world" ? toWorld(eye.lat, eye.lon) : toAround(eye.lat, eye.lon));
 </script>
 
-<div class="map-sheet" role="dialog" aria-label="Map of {label}" data-surface-map data-map-view={view} data-map-points={all.length} data-map-scanning={scanning ? "" : undefined}>
+<div class="map-sheet" class:page role={page ? "region" : "dialog"} aria-label="Map of {label}" data-surface-map={page ? "page" : "box"} data-contours={sheet?.step_m} data-map-view={view} data-map-points={all.length} data-map-scanning={scanning ? "" : undefined}>
   <header>
     <span class="tabs" role="group" aria-label="Map scale">
       <button type="button" aria-pressed={view === "around"} onclick={() => (view = "around")} data-map-around>Around here</button>
       <button type="button" aria-pressed={view === "world"} onclick={() => (view = "world")} data-map-world>{label}</button>
     </span>
-    <button type="button" class="close" onclick={onClose} aria-label="Close the map" data-map-close>×</button>
+    {#if !page}<button type="button" class="close" onclick={onClose} aria-label="Close the map" data-map-close>×</button>{/if}
   </header>
   <div class="body">
-    <div class="sheet" class:square={view === "around"} role="button" tabindex="0" aria-label={mayGo ? `Press anywhere to go there on the ground` : cannotGo} onclick={pressMap} onkeydown={() => {}} data-map-press>
+    <div class="sheet" class:square={view === "around"} bind:clientWidth={sheetW} bind:clientHeight={sheetH} role="button" tabindex="0" aria-label={mayGo ? `Press anywhere to go there on the ground` : cannotGo} onclick={pressMap} onkeydown={() => {}} data-map-press>
       {#if view === "world"}<canvas bind:this={worldCanvas}></canvas>{:else if far}<canvas bind:this={aroundCanvas}></canvas>{:else}<p class="quiet">The ground round here is still being read.</p>{/if}
       {#each view === "world" ? worldPoints : aroundPoints as p (p.id)}
         {@const q = view === "world" ? toWorld(p.lat_deg, p.lon_deg) : toAround(p.lat_deg, p.lon_deg)}
-        <button type="button" class="pin {p.from}" class:notable={p.notable} style:left="{q.x}%" style:top="{q.y}%" title={`${poiWords(p)}: ${p.kind}`} onclick={(e) => (e.stopPropagation(), goPoint(p))} data-poi={p.id} data-poi-kept={p.kept ? "" : undefined}></button>
+        <button type="button" class="pin {p.from}" class:notable={p.notable} class:peak={/peak|mount|volcano/i.test(p.kind)} style:left="{q.x}%" style:top="{q.y}%" title={`${poiWords(p)}: ${p.kind}`} onclick={(e) => (e.stopPropagation(), goPoint(p))} data-poi={p.id} data-poi-kept={p.kept ? "" : undefined}></button>
+        {#if page && p.name && p.notable && p.size_m <= PLACE_MAX_M}<span class="pin-name" style:left="{q.x}%" style:top="{q.y}%">{p.name}</span>{/if}
       {/each}
       {#if view === "world"}
         {#each book.scans as s, i (i)}
@@ -333,6 +386,7 @@
         {#if !listed.length && !scanning}<li class="quiet">No labelled features {view === "around" ? "round here" : "known yet"}.</li>{/if}
       </ul>
       <p class="quiet small">{mayGo ? "Press a point, or anywhere, to stand there." : cannotGo}</p>
+      {#if view === "around" && sheet}<p class="quiet small" data-map-contours>A line every {fmtD(sheet.step_m)}, every fifth brown with its height in metres; a cross marks a top.</p>{/if}
       {#if asked}<p class="quiet small" data-map-refused>{asked}</p>{/if}
       {#if measured}<p class="quiet small">Features the kernel makes up below {label}'s measured ground are shown by what they are; type a name to give one.</p>{/if}
     </aside>
@@ -354,9 +408,76 @@
     gap: 6px;
     z-index: 2;
   }
+  /* The page (Chart 2D): the map fills the picture; its switch and list stand over it, as the World's do. */
+  .map-sheet.page {
+    inset: 0;
+    z-index: 0;
+    width: auto;
+    max-height: none;
+    padding: 0;
+    border: 0;
+    display: block;
+    overflow: hidden;
+    background: var(--sse-ground-raised);
+  }
+  .page header {
+    position: absolute;
+    left: 72px;
+    top: 12px;
+    z-index: 2;
+  }
+  .page .body {
+    position: absolute;
+    inset: 0;
+    display: block;
+    container-type: size;
+  }
+  .page .sheet {
+    border: 0;
+  }
+  /* No wider than the ground was read (twice its height), so a very wide picture never stretches it. */
+  .page .sheet.square {
+    width: min(100cqw, 200cqh);
+    aspect-ratio: auto;
+    height: 100%;
+    margin: 0 auto;
+  }
+  /* The whole world keeps its two to one. */
+  .page .sheet:not(.square) {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(100%, 200cqh);
+    transform: translate(-50%, -50%);
+  }
+  .page aside {
+    position: absolute;
+    left: 72px;
+    top: 52px;
+    width: 230px;
+    max-height: calc(100% - 130px);
+    overflow: auto;
+    box-sizing: border-box;
+    padding: 8px;
+    background: color-mix(in srgb, var(--sse-ground) 88%, transparent);
+    border: 1px solid var(--sse-ink-faint, var(--sse-ink));
+  }
+  @media (max-width: 760px) {
+    .page header {
+      left: 12px;
+    }
+    .page aside {
+      left: 12px;
+      top: auto;
+      bottom: 70px;
+      width: calc(100% - 24px);
+      max-height: 30%;
+    }
+  }
+  /* The close beside the switch: the card on the right can stand over the far corner. */
   header {
     display: flex;
-    justify-content: space-between;
+    gap: 8px;
     align-items: center;
   }
   .tabs {
@@ -396,18 +517,26 @@
     width: 100%;
     height: auto;
   }
+  /* Drawn at its box's size, so it never sets it. */
+  .sheet.square canvas {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+  }
   .sheet.square {
     width: min(100%, calc(64vh - 140px));
+    aspect-ratio: 1;
     justify-self: center;
   }
+  /* Plain polygons by what it is (Alex, 1 Jan 2027: "for everything else, use polygons"). */
   .pin {
     position: absolute;
-    width: 9px;
-    height: 9px;
-    margin: -5px 0 0 -5px;
-    border-radius: 50%;
-    border: 1px solid var(--sse-ground);
+    width: 11px;
+    height: 11px;
+    margin: -6px 0 0 -6px;
+    border: 0;
     background: var(--sse-ink);
+    clip-path: polygon(25% 7%, 75% 7%, 100% 50%, 75% 93%, 25% 93%, 0 50%);
     padding: 0;
     cursor: pointer;
   }
@@ -415,13 +544,30 @@
     background: var(--sse-accent);
   }
   .pin.river {
-    border-radius: 2px;
+    clip-path: polygon(0 20%, 100% 20%, 100% 80%, 0 80%);
+  }
+  .pin.peak {
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
   }
   .pin.place {
-    border-radius: 0;
-    transform: rotate(45deg);
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
     background: var(--sse-accent);
-    border-color: var(--sse-ink);
+  }
+  .pin-name {
+    position: absolute;
+    margin: -8px 0 0 9px;
+    line-height: 16px;
+    font-size: 12px;
+    white-space: nowrap;
+    pointer-events: none;
+    color: var(--sse-accent-ink);
+    text-shadow:
+      0 0 3px var(--sse-ground-raised),
+      0 0 3px var(--sse-ground-raised),
+      0 0 3px var(--sse-ground-raised);
   }
   .mark {
     display: flex;
@@ -432,9 +578,10 @@
     flex: 1 1 8em;
     min-width: 0;
   }
+  /* A way down: a triangle on its point. */
   .pin.cave {
-    background: var(--sse-ground);
-    border-color: var(--sse-ink);
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+    background: var(--sse-ink);
   }
   .scanned {
     position: absolute;

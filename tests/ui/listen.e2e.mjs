@@ -2,10 +2,11 @@
 // [--screens <dir>]. Listen on the card: a place pressed on Earth, Mars, Jupiter and Mercury; a built-in clip, then the user's own
 // file and microphone, taken through that place's air. No audio is made before a press, the user's sound goes nowhere,
 // and where there is no air the panel says so and plays nothing.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const server = await serve();

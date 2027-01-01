@@ -6,7 +6,7 @@
 // a press on the river draws the shortest wall across it and says what lake it holds; kept, a press on it says a dam.
 // LB1: before any of it, a landing on the Moon on Edit marks the ground, and one Undo takes the mark away; GV2b: so do the
 // ruts of a vehicle driven there.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { go, more } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, settled, shooter } from "./harness.mjs";
+keepGlobe();
 
 const { screens, engines } = cli();
 const server = await serve();

@@ -5,7 +5,7 @@
 // "Download it" wrote a file with none of its events. Here a campaign gets an id; a role, a photograph, a made lens and a
 // free pack all go into its downloaded file (packs whole); another browser opens it with all of them; another campaign's
 // lens stays out; and the rescue file of a set-aside campaign carries its events and packs.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,6 +13,7 @@ import { gunzipSync } from "node:zlib";
 import assert from "node:assert/strict";
 import { desk, go, more } from "./nav.mjs";
 import { chromium, collectErrors, serve } from "./harness.mjs";
+keepGlobe();
 
 const server = await serve();
 const base = server.base;
