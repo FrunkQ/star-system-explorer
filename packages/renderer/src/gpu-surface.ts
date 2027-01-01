@@ -51,7 +51,7 @@ import { frothToDraw, MAX_TRAINS, SHOAL, trainsToDraw, type SeaOptics, type Trai
 import { Discard, Fn, If, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fract, fwidth, length, log, max, min, mix, normalize, normalWorld, modelWorldMatrix, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, uniformArray, vec2, vec3, vec4, acos, atan, clamp, sign, texture, uv, varying, cubeTexture, cameraProjectionMatrix, positionView } from "three/tsl";
 import { createLampNodes } from "./gpu-lights.ts";
 import { airHere, NO_AIR, type StageLight } from "./lights.ts";
-import { billowBlock, VOLUME_TIERS } from "./gpu-cloud-volume.ts";
+import { VOLUME_TIERS } from "./gpu-cloud-volume.ts";
 import { createWeather, type WeatherFrame } from "./gpu-weather.ts";
 import { createFire, type Flame } from "./gpu-fire.ts";
 import { createLandingDust } from "./gpu-landing-dust.ts";
@@ -476,7 +476,6 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uN = uniform(0);
   // The cloud overhead, falling drops and wet ground (WX1, gpu-weather.ts).
   const tables = createAirTables();
-  let billows = false;
   const weather = createWeather(uEyeZ, uSun, tables, (d, dist) => airTo(d, dist));
   scene.add(weather.group);
   let fire: ReturnType<typeof createFire> | null = null;
@@ -1947,15 +1946,11 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       // the CIE curve), PBR Neutral and dither; the exposure is already in the materials (`uExp`).
       const depth = isTrue && f.weather?.here?.deck ? (f.quality?.clouds ?? 0) : 0;
       weather.volume.show(depth >= 3 ? { ...VOLUME_TIERS.full, most: Infinity } : depth >= 2 ? VOLUME_TIERS.full : depth >= 1 ? VOLUME_TIERS.some : null);
-      if (depth > 0) {
-        if (!billows) {
-          billows = true;
-          void inSlices(billowBlock()).then((b) => weather.volume.put(b));
-        }
-        const rs = Math.max(0.25, Math.min(1, f.quality?.render_scale ?? 1));
-        weather.volume.draw(renderer, camera, f.width * rs, f.height * rs, pxAngle / rs, f.quality?.accumulate);
-      }
       let missing = false;
+      if (depth > 0) {
+        const rs = Math.max(0.25, Math.min(1, f.quality?.render_scale ?? 1));
+        missing = !weather.volume.draw(renderer, camera, f.width * rs, f.height * rs, pxAngle / rs, f.quality?.accumulate);
+      }
       const late = (missed: ReadonlySet<Object3D>) => {
         missing = true;
         let hole = !trueWhole;

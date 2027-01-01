@@ -22,6 +22,8 @@ export interface Builds {
   readonly pending: number;
   /** Whether this device builds in the background at all; false: `begin` changes nothing. */
   readonly later: boolean;
+  /** Something else a picture waits for (a block of numbers being worked out): told of and waited for as a pipeline is. */
+  awaits(p: Promise<unknown>): void;
   /** Called each time a pipeline is ready. Returns how to stop. */
   onready(cb: () => void): () => void;
   /** Resolves once nothing is being built. */
@@ -76,6 +78,15 @@ export function buildsOf(renderer: WebGPURenderer): Builds {
   const inside = renderer as unknown as Insides;
   const inLine = !buildsLater(renderer);
   const building = new Set<object>();
+  const built = (p: object) => {
+    building.delete(p);
+    if (letGo.delete(p)) destroy(p);
+    for (const cb of listeners) cb();
+    if (building.size) return;
+    const w = waiting;
+    waiting = [];
+    for (const res of w) res();
+  };
   const listeners = new Set<() => void>();
   let waiting: (() => void)[] = [];
   let missed: Set<Object3D> | null = null;
@@ -88,15 +99,7 @@ export function buildsOf(renderer: WebGPURenderer): Builds {
     if (!made.length) return;
     const p = o.pipeline;
     building.add(p);
-    void Promise.allSettled(made).then(() => {
-      building.delete(p);
-      if (letGo.delete(p)) destroy(p);
-      for (const cb of listeners) cb();
-      if (building.size) return;
-      const w = waiting;
-      waiting = [];
-      for (const res of w) res();
-    });
+    void Promise.allSettled(made).then(() => built(p));
   };
   // Let go while still being built (a view closed, or its material changed): three.js asks after a program each frame
   // until it is linked, and one deleted meanwhile never says so. It was asked after for ever, `idle` never came, and
@@ -161,6 +164,10 @@ export function buildsOf(renderer: WebGPURenderer): Builds {
       return building.size;
     },
     later: !inLine,
+    awaits(p) {
+      building.add(p);
+      void Promise.allSettled([p]).then(() => built(p));
+    },
     onready(cb) {
       listeners.add(cb);
       return () => listeners.delete(cb);

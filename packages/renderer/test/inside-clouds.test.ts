@@ -18,7 +18,7 @@ test("decks that share a height are marched as one, with the depth they have bet
 
 test("the column's table takes as much light as the kernel's gas and hazes do, and stays within a half float", () => {
   const n = 1024;
-  const t = columnTable(jupiter, 0.6, 1, n);
+  const t = columnTable(jupiter, 0.6, n);
   assert.ok(t.data.every((v) => v >= 0 && v <= 6e4));
   let depth = 0;
   for (let i = 0; i < n; i++) depth += (t.data[i * 4 + 1]! * (t.high - t.low)) / n / 1000;

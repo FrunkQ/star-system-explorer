@@ -4,13 +4,14 @@
 // deck stands, how much of the sky it takes, how thick it is and what light reaches it are the kernel's.
 //
 // The column goes to the card as one small table over height: what the air takes and gives back a kilometre, and the
-// light about at each height, already under the picture's exposure.
+// light about at each height, put under the picture's exposure as it goes.
 import { ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, NoBlending, NoColorSpace, RenderTarget, RGBAFormat, Vector2, Vector3, Vector4 } from "three";
 import { MeshBasicNodeMaterial, QuadMesh, type Node, type WebGPURenderer } from "three/webgpu";
 import { Fn, If, abs, clamp, dot, exp, float, int, max, min, mix, normalize, pow, screenUV, select, smoothstep, step, texture, uniform, uniformArray, vec2, vec3, vec4 } from "three/tsl";
 import { beamAt, facing, levelAt, longExposure, pressureAt, type FromHere, type FromHereDeck, type InsideView, type Rgb } from "./from-here.ts";
-import { billowTexture, deckPatternNodes, HEADS, hops, marchDeck, smoothed, volumeScale, type VolumeTier } from "./gpu-cloud-volume.ts";
+import { billows, billowTexture, deckPatternNodes, HEADS, hops, marchDeck, smoothed, volumeScale, type VolumeTier } from "./gpu-cloud-volume.ts";
 import { deckRepeats } from "./ground-weather.ts";
+import { buildsOf } from "./stage/builds.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -38,8 +39,14 @@ const BRIGHTEST = 6e4;
 const ROW = { takes: 0, beam: 1, above: 2, below: 3, black: 4, about: 5, gas: 6, haze: 7, even: 8 } as const;
 const ROWS = 9;
 
-/** The column over height as the card reads it, bottom first: see ROW. Light is under `exposure`; the air's numbers are a kilometre. */
-export function columnTable(fh: FromHere, mu0: number, exposure: number, heights = HEIGHTS): { data: Float32Array; low: number; high: number } {
+/** Whether a number of the table is light, and so goes under the exposure: the rest are the air's own. */
+const isLight = (i: number, heights = HEIGHTS): boolean => {
+  const row = Math.floor(i / (heights * 4));
+  return row !== ROW.takes && (row !== ROW.haze || i % 4 !== 3);
+};
+
+/** The column over height as the card reads it, bottom first: see ROW. The air's numbers are a kilometre. */
+export function columnTable(fh: FromHere, mu0: number, heights = HEIGHTS): { data: Float32Array; low: number; high: number } {
   const [high, low] = [fh.levels[0]!.z_m, fh.levels[fh.levels.length - 1]!.z_m];
   const day = Math.max(0, mu0);
   const data = new Float32Array(heights * ROWS * 4);
@@ -50,10 +57,10 @@ export function columnTable(fh: FromHere, mu0: number, exposure: number, heights
     const hazes = fh.decks.filter((d) => d.haze && z > d.base_z_m && z < d.top_z_m);
     let [g, gs] = [0, 0];
     for (const d of hazes) ((g += d.per_m[1] * d.albedo[1] * d.cover * d.asymmetry), (gs += d.per_m[1] * d.albedo[1] * d.cover));
-    const put = (row: number, k: number, v: number): void => void (data[(row * heights + i) * 4 + k] = Math.min(BRIGHTEST, Math.max(0, v)));
+    const put = (row: number, k: number, v: number): void => void (data[(row * heights + i) * 4 + k] = Math.max(0, v));
     for (let k = 0; k < 3; k++) {
-      const about = (c: Rgb, glow: Rgb): number => ((c[k]! - glow[k]!) * day + glow[k]!) * exposure;
-      const [above, below, black, star] = [about(l.sky_rgb, l.glow_down_rgb), about(l.below_rgb, l.glow_up_rgb), (l.black_rgb[k]! / Math.PI) * exposure, beam[k]! * day * exposure];
+      const about = (c: Rgb, glow: Rgb): number => (c[k]! - glow[k]!) * day + glow[k]!;
+      const [above, below, black, star] = [about(l.sky_rgb, l.glow_down_rgb), about(l.below_rgb, l.glow_up_rgb), l.black_rgb[k]! / Math.PI, beam[k]! * day];
       const gas = Math.max(0, l.gas_per_m[k]!) * 1000;
       const [hazeTakes, hazeGives] = hazes.reduce(([t, s], d) => [t + d.per_m[k]! * d.cover * 1000, s + d.per_m[k]! * d.cover * d.albedo[k]! * 1000], [0, 0]);
       const gives = gas * l.gas_albedo[k]! + hazeGives;
@@ -110,15 +117,15 @@ export function cloudDecks(fh: FromHere): FromHereDeck[] {
 export interface InsideClouds {
   /** The station, the star's height and the exposure: once each time one of them changes. */
   column(fh: FromHere, p_bar: number, mu0: number, exposure: InsideView["exposure"]): void;
-  /** Draws the view into whatever the renderer draws to, `width` by `height`. `look` counts a resting picture's looks. */
-  draw(renderer: WebGPURenderer, view: InsideView, width: number, height: number, tier: VolumeTier, look?: number): void;
-  put(block: Uint8Array): void;
+  /** Draws the view into whatever the renderer draws to, `width` by `height`. `look` counts a resting picture's looks. False while its shaders are on their way. */
+  draw(renderer: WebGPURenderer, view: InsideView, width: number, height: number, tier: VolumeTier, look?: number): boolean;
   dispose(): void;
 }
 
 export function createInsideClouds(): InsideClouds {
   const pattern = deckPatternNodes();
-  const billows = billowTexture();
+  const block = billowTexture();
+  let blocks: "none" | "asked" | "here" = "none";
   const half = new Uint16Array(HEIGHTS * ROWS * 4);
   const columnTex = new DataTexture(half, HEIGHTS, ROWS, RGBAFormat, HalfFloatType);
   columnTex.minFilter = columnTex.magFilter = LinearFilter;
@@ -206,7 +213,7 @@ export function createInsideClouds(): InsideClouds {
           If(marchs.greaterThan(0), () => {
             const per: N = float(deckRepeats({ base_m: 0, top_m: 1000 }) * 1000).div(thick);
             const slid: N = vec2(0.37, 0.71).mul(float(which)).add(vec2(0.13, 0.29));
-            const got = marchDeck(billows.tex, pattern, {
+            const got = marchDeck(block.tex, pattern, {
               d,
               sun: uSun,
               thick,
@@ -279,13 +286,21 @@ export function createInsideClouds(): InsideClouds {
   large.fragmentNode = shownLarge() as unknown as Node<"vec4">;
   const whole = new QuadMesh(large);
   let star: Rgb = [0, 0, 0];
+  let kept: { fh: FromHere; mu0: number; table: ReturnType<typeof columnTable> } | null = null;
+  let under = 0;
 
   return {
     column(fh, p_bar, mu0, exposure) {
       const lifts = exposure === "as-lit" ? 1 : longExposure(fh, p_bar, mu0);
-      const t = columnTable(fh, mu0, lifts);
-      for (let i = 0; i < t.data.length; i++) half[i] = DataUtils.toHalfFloat(t.data[i]!);
-      columnTex.needsUpdate = true;
+      // On a flight down only the exposure changes from picture to picture.
+      const same = kept?.fh === fh && kept.mu0 === mu0;
+      if (!same) kept = { fh, mu0, table: columnTable(fh, mu0) };
+      const t = kept!.table;
+      if (!same || under !== lifts) {
+        under = lifts;
+        for (let i = 0; i < t.data.length; i++) half[i] = DataUtils.toHalfFloat(Math.min(BRIGHTEST, t.data[i]! * (isLight(i) ? lifts : 1)));
+        columnTex.needsUpdate = true;
+      }
       uLow.value = t.low;
       uTall.value = t.high - t.low;
       uZ.value = levelAt(fh, p_bar).z_m;
@@ -318,17 +333,23 @@ export function createInsideClouds(): InsideClouds {
       uSteps.value = tier.steps;
       uSunward.value = tier.sunward;
       uTurn.value = (look * 0.6180339887) % 1;
+      const builds = buildsOf(renderer);
+      if (blocks === "none") {
+        blocks = "asked";
+        builds.awaits(billows().then((b) => (block.put(b), (blocks = "here"))));
+      } else if (blocks === "asked") return false; // Drawn once, which set its shaders building; not again until the block is here.
       const was = renderer.getRenderTarget();
+      builds.begin();
       renderer.setRenderTarget(target);
       quad.render(renderer as never);
       renderer.setRenderTarget(was);
       whole.render(renderer as never);
+      return !builds.end().size && blocks === "here";
     },
-    put: billows.put,
     dispose() {
       columnTex.dispose();
       pattern.tex.dispose();
-      billows.tex.dispose();
+      block.tex.dispose();
       material.dispose();
       large.dispose();
       target.dispose();

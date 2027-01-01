@@ -3,7 +3,7 @@ import { MeshBasicNodeMaterial, WebGPURenderer, QuadMesh } from "three/webgpu";
 import { Fn, float, vec3, vec4, vec2, screenUV, uniform, exp, normalize, select, max, min, mix, smoothstep, dot, pow, clamp, sin, fract } from "three/tsl";
 import { createAirTables } from "@r/air-tables.ts";
 import { createWeather } from "@r/gpu-weather.ts";
-import { billowBlock, VOLUME_TIERS } from "@r/gpu-cloud-volume.ts";
+import { VOLUME_TIERS } from "@r/gpu-cloud-volume.ts";
 import { createInsideClouds } from "@r/gpu-inside-clouds.ts";
 import { drawInside, readFromHere, skyTable } from "@r/from-here.ts";
 let R: any = null;
@@ -28,7 +28,6 @@ async function within(o: any): Promise<any> {
     const r = new WebGPURenderer({ canvas, forceWebGL: !!o.webgl } as any);
     await r.init();
     const clouds = createInsideClouds();
-    const block = billowBlock(); let n = block.next(); while (!n.done) n = block.next(); clouds.put(n.value as Uint8Array);
     I = { canvas, r, clouds };
   }
   const { canvas, r, clouds } = I;
@@ -37,7 +36,8 @@ async function within(o: any): Promise<any> {
   const one = () => clouds.draw(r, view, o.w, o.h, { ...VOLUME_TIERS.full, ...(o.tier ?? {}) });
   const gl = (r.backend as any).gl;
   const done = async () => { if (gl) { const b = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); } else await (r.backend as any).device.queue.onSubmittedWorkDone(); };
-  one(); await done();
+  while (!one()) await new Promise((f) => setTimeout(f, 20));
+  await done();
   let frame_ms: number | undefined;
   if (o.frames) { one(); await done(); const a = performance.now(); for (let i = 0; i < o.frames; i++) one(); await done(); frame_ms = (performance.now() - a) / o.frames; one(); }
   return { frame_ms, backend: gl ? "webgl2" : "webgpu", data: canvas.toDataURL("image/png") };
@@ -78,7 +78,6 @@ export async function shot(o: any): Promise<any> {
       const x: any = seen.mul(uExp);
       return vec4(pow(clamp(x.mul(x.mul(2.51).add(0.03)).div(x.mul(x.mul(2.43).add(0.59)).add(0.14)), 0, 1), vec3(1 / 2.2)), 1);
     })();
-    const block = billowBlock(); let n = block.next(); while (!n.done) n = block.next(); weather.volume.put(n.value as Uint8Array);
     R = { canvas, r, weather, uEyeZ, uSun, uInv, uExp, uR, quad: new QuadMesh(mat) };
   }
   const { r, weather, uEyeZ, uSun, uInv, uExp, quad, uR } = R;
@@ -96,7 +95,8 @@ export async function shot(o: any): Promise<any> {
   const under = { ground: [soaks, soaks, soaks], base: [soaks * 1.2, soaks * 1.2, soaks * 1.2], here: [0, 0, 0], through: new Float32Array(64 * 3).fill(1), glow: new Float32Array(64 * 3) };
   weather.set({ look: "true", weather: { deck: o.deck, falls: null, wind: [0, 0], from: o.from ?? [3.3, 7.7] }, eye: [o.x ?? 0, o.y ?? 0, o.z], gravity_m_s2: 9.8, radius_m: o.R ?? 6e6, time_s: 0, pixel: (o.fov ?? 50) * Math.PI / 180 / o.h, exposure: 1, daylight: [day, day * 0.98, day * 0.94], under, ground_albedo: 0.1 } as any, new Vector3());
   weather.volume.show(o.volume ? { ...(VOLUME_TIERS as any)[o.volume], ...(o.tier ?? {}) } : null);
-  const one = () => { weather.volume.draw(r, cam, o.w, o.h, (o.fov ?? 50) * Math.PI / 180 / o.h); r.setRenderTarget(null); quad.render(r); };
+  const one = () => { const ready = weather.volume.draw(r, cam, o.w, o.h, (o.fov ?? 50) * Math.PI / 180 / o.h); r.setRenderTarget(null); quad.render(r); return ready; };
+  while (!one()) await new Promise((f) => setTimeout(f, 20));
   const done = async () => { const g = (r.backend as any).gl; if (g) { const b = new Uint8Array(4); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); } else await (r.backend as any).device.queue.onSubmittedWorkDone(); };
   let frame_ms: number | undefined;
   if (o.frames) { one(); await done(); one(); await done(); const a = performance.now(); for (let i = 0; i < o.frames; i++) one(); await done(); frame_ms = (performance.now() - a) / o.frames; }

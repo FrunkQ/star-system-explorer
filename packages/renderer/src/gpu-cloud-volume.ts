@@ -13,6 +13,8 @@ import { ClampToEdgeWrapping, Data3DTexture, DataTexture, LinearMipmapLinearFilt
 import { MeshBasicNodeMaterial, QuadMesh, type Node } from "three/webgpu";
 import { Break, Fn, If, Loop, clamp, cos, dot, exp, float, floor, fract, int, ivec2, max, min, mix, normalize, outputStruct, pow, property, screenCoordinate, screenUV, select, smoothstep, sin, sqrt, step, texture, textureLoad, texture3D, uniform, vec2, vec3, vec4 } from "three/tsl";
 import type { WebGPURenderer } from "three/webgpu";
+import { inSlices } from "../../ui-contract/src/index.ts";
+import { buildsOf } from "./stage/builds.ts";
 import { BELL_TOP, DECK_CELLS, DECK_MIX, DECK_N, deckTable, laidAt } from "./ground-weather.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -114,11 +116,9 @@ export interface CloudVolume {
   through(c: N, dist: N): N;
   /** 1 while the volume is drawn this frame. */
   readonly on: N;
-  /** Draws it for this camera (at the origin), `width` by `height` being the picture it is for; `look` counts the looks a resting picture is averaged from. */
-  draw(renderer: WebGPURenderer, camera: PerspectiveCamera, width: number, height: number, pixel: number, look?: number): void;
+  /** Draws it for this camera (at the origin), `width` by `height` being the picture it is for; `look` counts the looks a resting picture is averaged from. False while its shaders are on their way: the flat deck stands in. */
+  draw(renderer: WebGPURenderer, camera: PerspectiveCamera, width: number, height: number, pixel: number, look?: number): boolean;
   show(tier: VolumeTier | null): void;
-  /** The block of billows, once it is made. */
-  put(block: Uint8Array): void;
   dispose(): void;
 }
 
@@ -169,6 +169,10 @@ export function deckPatternNodes(): { tex: DataTexture; scattered(at: N, lod: N)
   };
   return { tex: deckTex, scattered, plain: (at, lod) => (texture(deckTex, at) as N).level(lod).x };
 }
+
+/** The block, worked out once a page whatever draws with it. */
+let made: Promise<Uint8Array> | null = null;
+export const billows = (): Promise<Uint8Array> => (made ??= inSlices(billowBlock()));
 
 /** The block of billows as a texture; grey until it is `put`. */
 export function billowTexture(): { tex: Data3DTexture; put(bytes: Uint8Array): void } {
@@ -377,7 +381,8 @@ const silverOf = (toward: N): N => {
 };
 
 export function createCloudVolume(p: DeckParts): CloudVolume {
-  const billows = billowTexture();
+  const block = billowTexture();
+  let blocks: "none" | "asked" | "here" = "none";
   const target = new RenderTarget(4, 4, { count: 2, type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping, depthBuffer: false });
   target.textures[0]!.name = "cloud";
   target.textures[1]!.name = "stands";
@@ -419,7 +424,7 @@ export function createCloudVolume(p: DeckParts): CloudVolume {
       const R: N = float(1).sub(float(1).div(p.roundAt(p.uEyeXY.add(vec2(d.x, d.y).mul(start))).y.mul(p.soak).add(1))).toVar();
       const S: N = p.uDay.div(Math.PI).toVar();
       const silver: N = silverOf(toward).toVar();
-      const got = marchDeck(billows.tex, p, {
+      const got = marchDeck(block.tex, p, {
         d,
         sun: p.uSun,
         thick,
@@ -493,9 +498,13 @@ export function createCloudVolume(p: DeckParts): CloudVolume {
       uOn.value = t ? 1 : 0;
       if (t) ((uSteps.value = t.steps), (uSunward.value = t.sunward));
     },
-    put: billows.put,
     draw(renderer, camera, width, height, pixel, look = 0) {
-      if (!tier) return;
+      if (!tier) return true;
+      const builds = buildsOf(renderer);
+      if (blocks === "none") {
+        blocks = "asked";
+        builds.awaits(billows().then((b) => (block.put(b), (blocks = "here"))));
+      } else if (blocks === "asked") return false; // Drawn once, which set its shaders building; not again until the block is here.
       const scale = volumeScale(tier, width, height, look);
       const [w, h] = [Math.max(4, Math.round(width * scale)), Math.max(4, Math.round(height * scale))];
       if (held.x !== w || held.y !== h) (target.setSize(w, h), held.set(w, h), uDot.value.set(1 / w, 1 / h));
@@ -506,12 +515,16 @@ export function createCloudVolume(p: DeckParts): CloudVolume {
       uTurn.value = (look * 0.6180339887) % 1;
       const was = renderer.getRenderTarget();
       renderer.setRenderTarget(target);
+      builds.begin();
       quad.render(renderer as never);
+      const ready = !builds.end().size && blocks === "here";
       renderer.setRenderTarget(was);
+      uOn.value = ready ? 1 : 0;
+      return ready;
     },
     dispose() {
       target.dispose();
-      billows.tex.dispose();
+      block.tex.dispose();
       material.dispose();
     },
   };
