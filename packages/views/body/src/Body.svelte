@@ -333,7 +333,8 @@
       if (!r.ok) return r.message;
       climates.set(key, r.climate);
       for (const old of [...climates.keys()].slice(0, Math.max(0, climates.size - CLIMATES_KEPT))) climates.delete(old);
-      climate = r.climate;
+      // An older line's or date's answer never takes the place of the one in front.
+      if ((at === thenKey && on === lineKey) || !climates.has(`${system}|${sub.address}|${lineKey}|${thenKey}`)) climate = r.climate;
       if (needPlaces) {
         const facts = (rs?.ok ? rs.result.facts : {}) as Record<string, Record<string, Json>>;
         const f = facts[sub.address] ?? {};
@@ -357,9 +358,12 @@
       const mine = mapPlaces.get(`${scene.system}|${subject.address}|${on}`);
       if (moved && (mine || !overlaid)) places = mine ?? null;
       if (!(climateOpen || overlaid)) return void (climate = climates.get(`${scene.system}|${subject.address}|${on}|${thenKey}`) ?? null);
-      if (following) return;
+      // With its "Why?" open someone is reading the figures: they come first and alone. With the globe's marks they waited for
+      // all its places, behind the page's own reads: a what-if just kept showed the climate from before it for over 3 s.
+      if (climateOpen) void readClimate(false, true);
+      if (following || !overlaid) return;
       following = true;
-      void readClimate(overlaid, false, moved && overlaid && !mine).finally(() => (following = false));
+      void readClimate(true, false, moved && !mine).finally(() => (following = false));
     });
   });
   const globeZones = $derived(marked && !ws.weatherOn && mapOn.includes("zones") ? (climate?.zones ?? null) : null);

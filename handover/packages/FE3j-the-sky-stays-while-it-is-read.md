@@ -17,3 +17,11 @@ view turned to thick mist and cleared again every 30 s, for 8 to 9 s each time, 
 - **Seen here**, software drawing, the same place and date, real time. Before (main 1c1db4e7c): the cloud map went 17 s after Play.
   After: no read in 45 s of running; moved on an hour, the card says "open sky" from before the read to after it. Not yet seen
   on the PC.
+
+## The climate table after a what-if is kept (1 Jan 2027)
+
+`whatif-world.e2e` went red on GitHub: kept, Mars's open climate table still showed the climate from before after 3 s.
+Since CF1 the globe's marks are on by default, so a changed line read the climate together with its 60 places, behind
+the page's own reads, and the open table waited for all of it. Body.svelte now reads the figures first and alone while
+the table is open, and an older line's answer no longer takes the place of the one in front. On two cores of a cloud
+machine the kept figures came after 1.2 s, against 2.7 s before. The test waits for them as its other readings do.
