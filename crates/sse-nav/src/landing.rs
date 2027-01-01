@@ -124,6 +124,8 @@ pub fn lander(
         vacuum_thrust_n: Some(on.thrust_n),
         vacuum_isp_s: Some(on.exhaust_m_s / G0),
         on_air: false,
+        over_push: on.over_push,
+        over_s: on.over_s,
     });
     // Blades hold it up where no rocket of its own does.
     let held = blades_lift(f, air, gravity_m_s2);
@@ -135,6 +137,8 @@ pub fn lander(
             vacuum_thrust_n: None,
             vacuum_isp_s: None,
             on_air: true,
+            over_push: None,
+            over_s: None,
         })
     });
     // It falls on its belly and stands on its tail: it has to turn.
@@ -190,6 +194,7 @@ pub fn lander(
         jettison_kg: f.drops_kg,
         let_go_m: f.let_go_m,
         lights_m: f.lights_m,
+        last_blast: false,
         brakes: f.home.as_ref().map_or(f.brakes, |c| c.brakes),
         belly_down: belly && !turns || wings.is_some(),
         flip: turns.then_some(Flip {

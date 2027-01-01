@@ -22,6 +22,12 @@ const LEVEL_TAU_S: f64 = 8.0;
 /// Share of the spare thrust (thrust less weight) the braking profile plans
 /// to use, keeping the rest for steering and errors.
 const BRAKE_SHARE: f64 = 0.8;
+/// The same for a last blast, which is short, so there is less to go wrong in.
+const BLAST_SHARE: f64 = 0.95;
+/// How many steps one is cut into while a last blast is flown.
+const BLAST_STEPS: f64 = 10.0;
+/// Guidance time constant in a last blast, s: a quarter of its usual length.
+const BLAST_TAU_S: f64 = 0.5;
 /// How near the height it is let go at counts as there, m.
 const LET_GO_NEAR_M: f64 = 0.5;
 /// How fast it is still falling there, m/s.
@@ -63,6 +69,22 @@ pub struct Engine {
     /// Blades that push on the air it lands in (LA7): they burn nothing, and do nothing high up. Off: a rocket.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     pub on_air: bool,
+    /// The most it may push for a moment, as a share of its full thrust, and for how long, s (LA8).
+    /// Absent: the pack's `last_blast`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub over_push: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub over_s: Option<f64>,
+}
+
+/// A late, hard last burn (LA8): what an engine that does not say may do for a moment.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+pub struct LastBlast {
+    /// The most it pushes, as a share of its full thrust, and the longest it may push past full, s.
+    pub push: f64,
+    pub s: f64,
+    /// How long it takes over the last of the way after it, s.
+    pub settle_s: f64,
 }
 
 /// Solid rockets fired once, just over the ground, as a Soyuz's are (LA7).
@@ -123,6 +145,10 @@ pub struct Lander {
     /// What slows it at the last takes over at least this high over the ground, m. Absent: as late as is safe.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lights_m: Option<f64>,
+    /// It falls for longer and stops in one late, hard burn, its engines pushed past full for a moment (LA8).
+    /// Off: it slows evenly all the way down.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    pub last_blast: bool,
     /// Rockets that fire in the last metre. Absent: none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brakes: Option<Brakes>,
@@ -222,6 +248,8 @@ pub struct DescentSettings {
     pub max_steps: u32,
     /// Ignite when the stopping distance at full thrust, times this margin, reaches the ground.
     pub burn_margin: f64,
+    /// A last hard burn, for a craft that chooses one.
+    pub last_blast: LastBlast,
     /// Telemetry lines every this many seconds (and at every event).
     pub telemetry_s: f64,
     /// Entry interface height for air thinner than this many kg/m³ is the top of the air.
@@ -686,6 +714,61 @@ pub(crate) fn from_orbit(
     (steep, down)
 }
 
+/// The same way down with a late, hard last burn, where the craft ends no worse for it; else the steady one, and why.
+pub fn with_last_blast(
+    s: &DescentSettings,
+    w: &World,
+    v: &mut Lander,
+    entry: &EntryState,
+    steady: Descent,
+) -> Descent {
+    v.last_blast = false;
+    let Some(e) = v.engine.as_ref().filter(|e| !e.on_air) else {
+        return steady;
+    };
+    let keeps = |why: String| {
+        let mut d = steady.clone();
+        d.outcome.why.push(why);
+        d
+    };
+    if v.let_go_m.is_some() {
+        return keeps("no last blast: its engines let it go before the ground".into());
+    }
+    if e.over_push.unwrap_or(s.last_blast.push) < 1.0 {
+        return keeps("no last blast: its engines may not push that hard".into());
+    }
+    v.last_blast = true;
+    let d = if steady.outcome.method == "engines-from-orbit" {
+        plan_down(s, w, v, entry)
+    } else {
+        fly(s, w, v, entry, false)
+    };
+    let fired = d.events.iter().any(|e| e.kind == "last-blast");
+    let worse = (rank(&d.outcome), dangers(v, &d.outcome))
+        > (rank(&steady.outcome), dangers(v, &steady.outcome));
+    if fired && !worse {
+        return d;
+    }
+    v.last_blast = false;
+    keeps(if fired {
+        format!(
+            "no last blast: it would end in a {}, so it slows evenly",
+            d.outcome.result.replace('-', " ")
+        )
+    } else {
+        "no last blast: its engines cannot hold it up here with any push to spare".into()
+    })
+}
+
+/// A last blast as one step plans it: how hard it may push, how hard that slows it, and where it begins and ends.
+struct Blast {
+    most: f64,
+    slows: f64,
+    from_m: f64,
+    from_m_s: f64,
+    settle_m: f64,
+}
+
 /// How far a craft goes while it brakes from `speed`, m: a steady push `a`
 /// (m/s²) and air drag that starts at `drag` and falls with the square of the
 /// speed (`sse.flight.braking_in_air`). Endless without a push.
@@ -695,6 +778,17 @@ fn stopping_distance(speed: f64, a: f64, drag: f64) -> f64 {
     }
     let [d] = crate::sums::run("sse.flight.braking_in_air", &[speed, a, drag]);
     d
+}
+
+/// [`stopping_distance`] for a craft whose last blast does the end of it.
+// plumbing: one stretch's length less the part of it another burn does
+fn before_blast(k: &Blast, speed: f64, a: f64, drag: f64) -> f64 {
+    if speed > k.from_m_s {
+        let then = k.from_m_s / speed;
+        return k.from_m + stopping_distance(speed, a, drag)
+            - stopping_distance(k.from_m_s, a, drag * then * then);
+    }
+    k.settle_m + stopping_distance(speed, k.slows, 0.0)
 }
 
 /// Whether the air below will by itself slow a craft to its steady fall before
@@ -783,6 +877,19 @@ fn fly(
     // On its engines a craft that has turned onto its tail meets the air with that.
     let cd_a_tail = v.flip.as_ref().map_or(cd_a_belly, |f| f.cd * f.area_m2);
     let mut glided = None;
+    // The last blast, where it chooses one: how hard, and how much of its time is left.
+    let past_full = v
+        .engine
+        .as_ref()
+        .filter(|e| v.last_blast && !e.on_air && v.let_go_m.is_none())
+        .map(|e| {
+            (
+                e.over_push.unwrap_or(s.last_blast.push).max(1.0),
+                e.over_s.unwrap_or(s.last_blast.s).max(0.0),
+            )
+        });
+    let mut over_s = 0.0;
+    let mut blast_lit = None;
     for _ in 0..s.max_steps {
         let (rho, a_snd) = (w.air)(h.max(ground));
         if let Some(k) = v
@@ -920,6 +1027,24 @@ fn fly(
             let g = g_at(h);
             let drag_now = 0.5 * rho * speed * speed * cd_a / mass;
             let z = h - ground - rest_m;
+            let settles = 0.5 * v.touchdown_m_s;
+            // No harder than what is aboard can bear, and only where full thrust already holds it up.
+            let plan = past_full.filter(|_| a_max > g).map(|(push, most_s)| {
+                let most = (a_max * push).min((v.g_limit * G0).max(a_max));
+                let slows = BLAST_SHARE * (most - g);
+                let settle_m = settles * s.last_blast.settle_s;
+                let [from_m_s, from_m] = crate::sums::run(
+                    "sse.flight.last_blast",
+                    &[settles, slows, BRAKE_SHARE * most_s, settle_m],
+                );
+                Blast {
+                    most,
+                    slows,
+                    from_m,
+                    from_m_s,
+                    settle_m,
+                }
+            });
             if drag_now > peak_drag {
                 peak_drag = drag_now;
             } else if peak_drag > 0.05 * g && drag_now < 0.9 * peak_drag {
@@ -931,13 +1056,19 @@ fn fly(
                 let spare = BRAKE_SHARE * (a_lit - g);
                 let drag_lit = 0.5 * rho * speed * speed * cd_a_tail / mass;
                 let braked = if v.flip.is_some() { drag_lit } else { drag_now };
-                let stop = stopping_distance(speed, spare, braked) * s.burn_margin;
+                let stop = match &plan {
+                    None => stopping_distance(speed, spare, braked),
+                    Some(k) => before_blast(k, speed, spare, braked),
+                } * s.burn_margin;
                 // In air, wait for the aerodynamic braking to peak, and for
                 // the parachute when there is one (unless the ground is close).
                 // The backstop for a parachute that has not opened yet uses
                 // the vertical speed only, so it fires near the ground.
                 let down = (-speed * m::sin(gamma)).max(0.0);
-                let stop_v = stopping_distance(down, spare, 0.0) * s.burn_margin;
+                let stop_v = match &plan {
+                    None => stopping_distance(down, spare, 0.0),
+                    Some(k) => before_blast(k, down, spare, 0.0),
+                } * s.burn_margin;
                 // Under a parachute the canopy kills the sideways speed, so
                 // the engines wait for the vertical stopping distance.
                 let chuted = v.chute.is_some() && air_at_ground;
@@ -1005,19 +1136,62 @@ fn fly(
                 };
                 let t_side = u.abs() / (0.8 * a_max);
                 let w_side = z.max(0.0) / t_side.max(1e-6) + slow;
-                let w_brake = m::sqrt(slow * slow + 2.0 * BRAKE_SHARE * spare * z.max(0.0));
+                // With a last blast it is still that fast where the blast begins, and the blast does the rest.
+                let blast = plan.as_ref().filter(|k| z <= k.from_m);
+                let (w_brake, slows, tau, most) = match (&plan, blast) {
+                    (None, _) => (
+                        m::sqrt(slow * slow + 2.0 * BRAKE_SHARE * spare * z.max(0.0)),
+                        BRAKE_SHARE * spare,
+                        GUIDE_TAU_S,
+                        a_max,
+                    ),
+                    (Some(k), None) => (
+                        m::sqrt(
+                            k.from_m_s * k.from_m_s + 2.0 * BRAKE_SHARE * spare * (z - k.from_m),
+                        ),
+                        BRAKE_SHARE * spare,
+                        GUIDE_TAU_S,
+                        a_max,
+                    ),
+                    (_, Some(k)) => {
+                        let left = (z - k.settle_m).max(0.0);
+                        (
+                            m::sqrt(slow * slow + 2.0 * k.slows * left),
+                            if left > 0.0 { k.slows } else { 0.0 },
+                            BLAST_TAU_S,
+                            if past_full.is_some_and(|(_, most_s)| over_s < most_s) {
+                                k.most
+                            } else {
+                                a_max
+                            },
+                        )
+                    }
+                };
+                if let (Some(k), None) = (blast, blast_lit) {
+                    blast_lit = Some(t);
+                    events.push(DescentEvent {
+                        t_s: t,
+                        kind: "last-blast".into(),
+                        text: format!(
+                            "last blast at {:.0} m, {:.0} m/s: up to {:.0}% of full push",
+                            h - ground,
+                            speed,
+                            100.0 * k.most / a_max
+                        ),
+                    });
+                }
                 // Along the braking profile w² = w₀² + 2·share·spare·z the speed asked for falls at
                 // share·spare times how fast it comes down against the profile; feed that forward so
                 // the loop does not lag. (All of it at any speed held a strong engine in a hover.)
                 let (w_des, ff) = if w_brake <= w_side {
                     let on_it = (-w / w_brake).clamp(0.0, 1.0);
-                    (-w_brake, BRAKE_SHARE * spare * on_it)
+                    (-w_brake, slows * on_it)
                 } else {
                     (-w_side, 0.0)
                 };
                 let drag_z = -drag_now * m::sin(gamma);
-                let az = (g_eff - drag_z + ff + (w_des - w) / GUIDE_TAU_S).clamp(0.0, a_max);
-                let room = m::sqrt((a_max * a_max - az * az).max(0.0));
+                let az = (g_eff - drag_z + ff + (w_des - w) / tau).clamp(0.0, most);
+                let room = m::sqrt((most * most - az * az).max(0.0));
                 let drag_x = drag_now * m::cos(gamma);
                 let ax = -(u / GUIDE_TAU_S - drag_x).max(0.0).min(room);
                 a_along = ax * m::cos(gamma) + az * m::sin(gamma);
@@ -1073,6 +1247,13 @@ fn fly(
             }
             if over <= k.fires_m + 2.0 * speed * dt {
                 dt /= FINE_STEPS;
+            }
+        }
+        // So is a last blast.
+        if blast_lit.is_some() {
+            dt /= BLAST_STEPS;
+            if v.engine.as_ref().is_some_and(|e| engines_n > e.thrust_n) {
+                over_s += dt;
             }
         }
         // RK4 on (h, speed, gamma, x).
@@ -1151,7 +1332,7 @@ fn fly(
         peak_q = peak_q.max(q);
         load += q * dt;
         // Rockets that burn for a fifth of a second would fall between two looks.
-        if t >= next_tel || firing != was_firing {
+        if t >= next_tel || firing != was_firing || blast_lit == Some(t) {
             tel.push(Telemetry {
                 t_s: t,
                 altitude_m: h - ground,
@@ -1180,8 +1361,11 @@ fn fly(
                     .filter(|_| !burning)
                     .map(|k| k.entry_nose_up_deg),
             });
-            if t >= next_tel {
+            // A blast is over between two of the usual looks: it is told step by step.
+            if t >= next_tel && blast_lit.is_none() {
                 next_tel += s.telemetry_s;
+            } else if blast_lit.is_some() {
+                next_tel = t + s.step_s;
             }
         }
         if h - ground < CLOSING_M {

@@ -1590,6 +1590,13 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("flight.most_slowing", "the hardest a craft may be slowed"),
     ("flight.cushion_evenness", "a cushion's mean push as it squashes, over its hardest"),
     ("flight.cushion_speed", "the fastest a craft may meet the ground on a cushion"),
+    // A craft that stops in one short, hard burn (LA8).
+    ("flight.settle_speed", "speed a craft settles onto the ground at"),
+    ("flight.blast_slowing", "how hard a last burn slows a craft, its weight taken off"),
+    ("flight.blast_time", "how long a last hard burn lasts"),
+    ("flight.settle_height", "height a craft settles onto the ground from"),
+    ("flight.blast_from_speed", "speed a craft may still have as its last hard burn begins"),
+    ("flight.blast_from_height", "height a last hard burn begins at"),
     ("flight.turned_share", "share of a turn that is done"),
     ("flight.drag_area", "drag coefficient times the area it is counted on"),
     // A craft that glides in on wings (LA3).
