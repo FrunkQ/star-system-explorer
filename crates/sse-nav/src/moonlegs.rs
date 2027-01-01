@@ -184,6 +184,7 @@ pub(crate) fn round_planet(
     let (s, sys, req) = (c.s, c.sys, c.req);
     let (mut out, mut refused) = (vec![], vec![]);
     let (mu, low) = (planet.mu(), planet.radius_m * s.parking_radii);
+    let g = sse_physics::in_force().constants().g;
     let stop = |e: &Endpoint| -> Option<Stop> {
         let Endpoint::Body(a) = e else { return None };
         let b = sys.body(a)?;
@@ -219,8 +220,9 @@ pub(crate) fn round_planet(
         let over = match b {
             NearEnd::Moon(_, vm) => norm(sub(p.v_end, vm)),
             NearEnd::Park => {
+                let [out] = crate::sums::run("sse.planet.escape_velocity", &[mu / g, low]);
                 let v = norm(p.v_end);
-                m::sqrt((v * v - 2.0 * mu / low).max(0.0))
+                m::sqrt((v * v - out * out).max(0.0))
             }
         };
         Some(Arc {
@@ -278,7 +280,7 @@ pub(crate) fn round_planet(
     let a = req.ship.accel_m_s2();
     if req.ship.sustained && a > 0.0 {
         let near = f.a_m.min(t.a_m);
-        let pull = mu / (near * near);
+        let [pull] = crate::sums::run("sse.planet.surface_gravity", &[mu / g, near]);
         if a <= pull {
             refused.push(Refused {
                 kind: "torch".into(),

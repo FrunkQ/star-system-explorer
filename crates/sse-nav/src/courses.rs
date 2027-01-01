@@ -1246,6 +1246,7 @@ pub(crate) fn parking_speed(s: &NavSettings, b: Option<&NavBody>) -> f64 {
 /// off its mass: t = (vₑ/a₀)(1 − e^(−Δv/vₑ)). It leaves when the far world will
 /// be alongside where the spiral ends, searched over the window as the Hohmann
 /// phase is. Offered only when the short-burn courses would not be short.
+// plumbing: geometry: a place at an angle round the star; the climb itself is `spiral_in`.
 fn spiral(c: &Ctx, t0: f64, window: f64, max_share: f64) -> Option<Course> {
     let (s, sys, req) = (c.s, c.sys, c.req);
     let (Endpoint::Body(fa), Endpoint::Body(ta)) = (&req.from, c.to) else {
@@ -1260,9 +1261,9 @@ fn spiral(c: &Ctx, t0: f64, window: f64, max_share: f64) -> Option<Course> {
     let (d1, d2) = hohmann_dv(mu, ra, rb);
     // From a moon it climbs away from the moon, then from the moon's planet.
     let away = |b: &NavBody| {
-        let round = sys
-            .as_moon(b)
-            .map_or(0.0, |x| m::sqrt(sys.planet_of(b).mu() / x.a_m));
+        let round = sys.as_moon(b).map_or(0.0, |x| {
+            crate::moons::round_speed(sys.planet_of(b).mu(), x.a_m)
+        });
         parking_speed(s, Some(b)) + round
     };
     let well = Well {

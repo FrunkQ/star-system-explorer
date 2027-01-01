@@ -59,6 +59,7 @@ fn unit(v: V3) -> V3 {
     }
 }
 
+// plumbing: geometry: a turn about an axis.
 /// `v` turned by `angle` about the unit vector `axis`, which it is square to.
 fn turned(v: V3, axis: V3, angle: f64) -> V3 {
     add(
@@ -260,7 +261,14 @@ fn arc(mu: f64, r1: V3, normal: V3, r2: V3, tof: f64) -> Option<(V3, V3, V3, V3)
 
 /// Time once round at distance `a`, s.
 pub(crate) fn lap(mu: f64, a: f64) -> f64 {
-    m::TAU * m::sqrt(a.abs() * a.abs() * a.abs() / mu)
+    let g = sse_physics::in_force().constants().g;
+    let [p] = crate::sums::run("sse.orbit.period", &[a.abs(), mu / g]);
+    p
+}
+
+/// Speed on a round orbit at distance `r`, m/s: once round in a lap.
+pub(crate) fn round_speed(mu: f64, r: f64) -> f64 {
+    m::TAU * r / lap(mu, r)
 }
 
 /// What one end of a near path costs, m/s: for a moon the burn into or out
@@ -274,7 +282,7 @@ pub(crate) fn near_burn(
     v: V3,
 ) -> f64 {
     match end {
-        NearEnd::Park => norm(v) - m::sqrt(mu / low),
+        NearEnd::Park => norm(v) - round_speed(mu, low),
         NearEnd::Moon(_, vm) => end_burn(s, moon, norm(sub(v, vm))),
     }
 }
@@ -538,8 +546,9 @@ fn near(
     let p = near_path(mu, low, a, b, tof).ok_or_else(none)?;
     let el = elements_from_state(p.r, p.v, mu, depart).ok_or_else(none)?;
     // The parking orbit an end of the planet's own leaves or joins: round, through the low point, the way it goes.
-    let round =
-        |r: V3, v: V3, t: i64| elements_from_state(r, scale(unit(v), m::sqrt(mu / norm(r))), mu, t);
+    let round = |r: V3, v: V3, t: i64| {
+        elements_from_state(r, scale(unit(v), round_speed(mu, norm(r))), mu, t)
+    };
     let mut leaves = None;
     let mut reaches = None;
     let (mut ta, mut tb) = (depart, end);
