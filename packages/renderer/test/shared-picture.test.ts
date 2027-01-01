@@ -1,7 +1,7 @@
 // UR4: several levels in one picture, and the galaxies nearby in 3D by quick type.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sharedFinish, togetherAs } from "../src/stage/shared.ts";
+import { drawnWhole, sharedFinish, togetherAs } from "../src/stage/shared.ts";
 import { veiled } from "../src/gpu-light-cloud.ts";
 import { farAxes, farGalaxies, farLight, farLonger, farParts, movedGalaxies } from "../src/galaxies-far.ts";
 import type { NearGalaxy } from "../../ui-contract/src/index.ts";
@@ -121,4 +121,13 @@ test("the web's galaxies seen through our disc are at the disc's exposure, and b
   assert.ok(Math.abs(veilIn({ ...disc, light: 0.5 }, web).to - Math.sqrt(1e-3)) < 1e-9);
   // A web metered no longer than the disc needs no veil.
   assert.equal(togetherAs([{ ...web, scene: scene("web", { origin: [0, 0, 0], scale: 1, points: new Float32Array(3), points_rgb: new Float32Array(3) }) } as typeof disc, disc])!.scene.lightClouds!.find((c) => c.key === "web")!.veil, null);
+});
+
+test("whoever asks for a level's whole picture while it is being looked at is answered by it, unless the level has changed", () => {
+  const told: string[] = [];
+  const level = { stamp: 3, ready: false, waiting: [() => void told.push("late")] };
+  drawnWhole(level, 2, [() => void told.push("early")]);
+  assert.deepEqual([told, level.ready, level.waiting.length], [["early"], false, 1], "changed since: the late one waits for the next picture");
+  drawnWhole(level, 3, []);
+  assert.deepEqual([told, level.ready, level.waiting.length], [["early", "late"], true, 0]);
 });

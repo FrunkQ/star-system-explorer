@@ -33,6 +33,11 @@ the leaning hand, the far exposure. Pictures: project files `sse4/handover-scree
 - Above the disc in the galaxy is below it on the sky's map: pitch changes sign at the join, and nothing else may be turned.
 - `LocalMap` has two cameras: `own` in parsecs (True's) and `page` in map units (the drawings').
 - With no sky read yet the near stars alone must not set the exposure, or each one burns out.
+- The map of systems centres a lone system on the one looked at only when the wheel brings it (`LevelPicture.crossing`).
+  Any other way there the shell still holds the last one for a moment, and a slow machine put the wrong system under the
+  hand (CI, 1 Jan 2027; check in `tags.e2e.mjs`).
+- The shared picture answers whoever asks for a whole picture while one is being looked at (`drawnWhole`). Before, that
+  one waited for ever on a slow machine, and the level left lay over the galaxy. Seen at CPU x5 and x8; cleared after.
 
 **Not done.** Local stars to System is UR6. A map whose unit is no length has no place in the galaxy, so the wheel ends there.
 Players' screens have no live upper levels. **Not looked at:** a real graphics card, a phone.

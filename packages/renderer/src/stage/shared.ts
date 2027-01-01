@@ -139,6 +139,13 @@ interface Part {
   moved: boolean;
 }
 
+/** A level's picture has been drawn whole as it was at `stamp`: those who asked before it are told. Where nothing has
+ * changed since, so is whoever asked while it was being looked at: no further picture comes of a level that is ready. */
+export function drawnWhole(p: Pick<Part, "stamp" | "ready" | "waiting">, stamp: number, asked: readonly (() => void)[]): void {
+  if (p.stamp === stamp) p.ready = true;
+  for (const res of [...asked, ...(p.ready ? p.waiting.splice(0) : [])]) res();
+}
+
 export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: RecipeDoc; source: string }; /** The page's own canvases (classes kept); absent, the stage makes them. */ canvases?: { gpu: HTMLCanvasElement; plain: HTMLCanvasElement }; /** Frames run on (a level coming up). */ animate?(): boolean; /** Where the line of sight meets the picture (`StageCamera.centre`), whichever level is in front. */ centre?(): readonly [number, number] | undefined; onstatus?(s: StageStatus): void }): SharedPicture {
   const parts: Part[] = [];
   let front: Part | null = null;
@@ -226,9 +233,8 @@ export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: R
         const asked = p.waiting.splice(0);
         void stage.port.settled("proper").then(() => {
           p.checking = false;
-          for (const res of asked) res();
-          if (disposed) return;
-          if (p.stamp === stamp) p.ready = true;
+          if (disposed) return asked.forEach((res) => res());
+          drawnWhole(p, stamp, asked);
           if (!p.ready || p.waiting.length) stage.invalidate();
         });
       }

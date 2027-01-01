@@ -136,6 +136,8 @@ export interface LevelPicture {
   hold(): void;
   reached(): void;
   readonly held: boolean;
+  /** The wheel is bringing the next level here: the one left is still on the screen. */
+  readonly crossing: boolean;
   /** Another way out of the level than the wheel: the picture does not stay on. */
   drop(): void;
   dispose(): void;
@@ -593,6 +595,9 @@ export function createLevelPicture(o: {
     reached,
     get held() {
       return !!left?.held;
+    },
+    get crossing() {
+      return !!left && !left.held;
     },
     drop,
     dispose() {

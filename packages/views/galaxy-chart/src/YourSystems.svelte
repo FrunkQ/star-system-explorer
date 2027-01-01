@@ -239,7 +239,10 @@
   // The centre system: the GM's "Centre the map here", else the campaign's own, else the first placed.
   // With nothing placed yet (a Solar System campaign, say), the galaxy's stars still show, round the campaign's own
   // system (or its first), which then stands at the map's middle.
-  const loneCentre = $derived(placed.length ? null : (all.find((x) => x.system === scene.system) ?? all.find((x) => x.system === ownSystem) ?? all[0] ?? null));
+  // The wheel brings its own system with it. Any other way here the one looked at is the shell's last for a moment, and a
+  // map that followed it showed that system and then another, under the hand.
+  const wheeled = untrack(() => ((ctx.picture as LevelPicture | undefined)?.crossing ? scene.system : null));
+  const loneCentre = $derived(placed.length ? null : (all.find((x) => x.system === wheeled) ?? all.find((x) => x.system === ownSystem) ?? all[0] ?? null));
   const centre = $derived(
     placed.find((x) => x.system === prefs.centre) ?? placed.find((x) => x.system === ownSystem) ?? placed[0] ?? (loneCentre ? { ...loneCentre, position: { x: 0, y: 0, z: 0 } } : null),
   );
