@@ -38,6 +38,8 @@ pub const WORLD_PLACED: &str = "world.placed";
 pub const WORLD_RESOLVED: &str = "world.resolved";
 pub const LIGHT_ASKED: &str = "light.asked";
 pub const MAKEUP_ASKED: &str = "makeup.asked";
+/// A world's climate is worked out, and its ground has lake hollows (TS2).
+pub const CLIMATE_ASKED: &str = "climate.asked";
 pub const SHIP_SUMMED: &str = "ship.summed";
 /// A megastructure worked out where it stands (MG1).
 pub const BUILT_WORKED: &str = "built.worked";
@@ -72,7 +74,7 @@ impl StartPoint {
 }
 
 /// Every start point, in the order things happen to a world, then the galaxy's, then the screen's.
-pub const TABLE: [StartPoint; 13] = [
+pub const TABLE: [StartPoint; 14] = [
     row(
         SYSTEM_FORMED,
         "When a system is formed",
@@ -103,6 +105,13 @@ pub const TABLE: [StartPoint; 13] = [
         MAKEUP_ASKED,
         "When a world's makeup is asked for",
         "each world formed here",
+        false,
+    )
+    .not_own(),
+    row(
+        CLIMATE_ASKED,
+        "When a world's climate is worked out",
+        "each world with lakes but no ocean",
         false,
     )
     .not_own(),
