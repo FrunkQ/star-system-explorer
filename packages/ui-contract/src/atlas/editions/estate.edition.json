@@ -1,0 +1,143 @@
+{
+  "schema": "sse.edition/1",
+  "id": "sse.edition.estate",
+  "name": "Real estate",
+  "description": "A property brochure: location first, every feature a selling point, and not a word about what nobody has checked.",
+  "look": "brochure",
+  "plates": "chart",
+  "gaps": "omit",
+  "sources": "off",
+  "letterhead": {"use": "brand", "lines": ["{brand.name}", "Property particulars {doc.number}", "Viewing strictly by appointment"], "stamp": "NEW TO MARKET"},
+  "voice": {
+    "labels": {
+      "brand.fallback": "Far Horizon Estates",
+      "section.summary": "The property",
+      "section.star": "Natural light",
+      "section.stars": "More than one sun",
+      "section.worlds": "Plots in this development",
+      "section.world": "The plot",
+      "section.orbit": "Location and aspect",
+      "section.air": "Air, water and heating",
+      "section.hazards": "Worth knowing before you view",
+      "section.life": "Established gardens",
+      "section.people": "The neighbours",
+      "section.moons": "Outbuildings",
+      "section.rings": "Period features",
+      "section.belts": "Landscaping",
+      "section.stations": "Parking and access",
+      "section.extent": "Boundaries",
+      "section.systems": "Developments nearby",
+      "section.story": "What the neighbours say",
+      "section.about": "Agent's notes",
+      "section.plate": "Site plan",
+      "column.name": "Plot",
+      "column.size": "Style",
+      "column.radius": "Radius",
+      "column.orbit": "Distance out",
+      "column.period": "Time round",
+      "column.star": "Sun",
+      "column.light": "Brightness",
+      "column.mass": "Weight",
+      "line.body.surface_gravity": "Firmness underfoot",
+      "line.body.escape_velocity": "Speed needed to move out",
+      "line.body.bulk_density": "Build quality",
+      "line.interior.core_mass_fraction": "Solid foundations",
+      "line.orbit.semi_major_axis": "Distance from the sun",
+      "line.orbit.semi_major_axis@moon": "Distance from the main house",
+      "line.orbit.period": "Once round the sun",
+      "line.orbit.period@moon": "Once round the main house",
+      "line.body.rotation_period": "One full turn",
+      "line.body.obliquity": "Lean",
+      "line.atmosphere.composition_label": "Air supplied",
+      "line.atmosphere.makeup": "Air, in full",
+      "line.planet.surface_temperature": "Heating",
+      "line.surface.liquid_fraction": "Water frontage",
+      "line.hydrosphere.water_mass": "Water on site",
+      "line.surface.ice_fraction": "Ice, included",
+      "line.story.hazards": "Points to note",
+      "line.story.resources": "Mineral rights",
+      "line.settlements.count": "Existing communities",
+      "prose.lead": "A rare opportunity, offered with no onward chain.",
+      "prose.empty": "Rarely available and seldom visited. Early viewing is advised.",
+      "page.system": "A development",
+      "page.sector": "The area",
+      "page.star": "The sun",
+      "page.world": "A detached world",
+      "page.moon": "An annexe",
+      "page.station": "A serviced apartment",
+      "page.other": "Grounds",
+      "note.small_print": "These particulars are a guide only. Anything not mentioned has not been checked, and buyers should satisfy themselves that there is air."
+    }
+  },
+  "verdict": {
+    "label": "Agent's view",
+    "rules": [
+      {
+        "about": ["world", "moon"],
+        "when": {
+          "all": [
+            {"fact": "atmosphere.composition_label", "equals": "N2-O2"},
+            {"fact": "atmosphere.surface_pressure", "between": [50000, 200000]},
+            {"fact": "planet.surface_temperature", "between": [260, 310]}
+          ]
+        },
+        "text": "Ready to move into"
+      },
+      {"about": ["world", "moon"], "when": {"fact": "atmosphere.surface_pressure", "at_least": 10000000.0}, "text": "Full of atmosphere"},
+      {"about": ["world", "moon"], "when": {"fact": "planet.surface_temperature", "at_least": 400}, "text": "Warm and welcoming"},
+      {"about": ["world", "moon"], "when": {"fact": "atmosphere.surface_pressure", "at_most": 1000}, "text": "Uninterrupted star views"},
+      {"about": ["world", "moon"], "when": {"fact": "planet.surface_temperature", "at_most": 200}, "text": "Naturally cool"},
+      {"about": ["world", "moon"], "when": {"fact": "planet.surface_temperature", "between": [200, 400]}, "text": "Ripe for improvement"}
+    ]
+  },
+  "subtitles": {
+    "rules": [
+      {"about": ["world", "moon"], "when": {"fact": "body.mass", "at_least": 1.9e+26}, "text": "palatial"},
+      {"about": ["world", "moon"], "when": {"fact": "surface.liquid_fraction", "at_least": 0.5}, "text": "waterside"},
+      {"about": ["world", "moon"], "when": {"fact": "body.radius", "at_most": 1000000.0}, "text": "compact and bijou"},
+      {"about": ["world", "moon"], "when": {"fact": "body.radius", "between": [1000000.0, 5000000.0]}, "text": "deceptively spacious"},
+      {"about": ["world", "moon"], "when": {"fact": "body.radius", "at_least": 5000000.0}, "text": "generously proportioned"},
+      {"about": ["star"], "when": {"fact": "star.luminosity", "at_most": 3.8e+25}, "text": "mood lighting"},
+      {"about": ["star"], "when": {"fact": "star.luminosity", "at_least": 3.8e+27}, "text": "very bright throughout"}
+    ]
+  },
+  "order": {
+    "system": [
+      "section.summary",
+      "section.plate",
+      "section.star",
+      "section.stars",
+      "section.worlds",
+      "section.stations",
+      "section.belts",
+      "section.about",
+      "section.story"
+    ],
+    "world": [
+      "section.summary",
+      "section.orbit",
+      "section.world",
+      "section.air",
+      "section.life",
+      "section.people",
+      "section.moons",
+      "section.rings",
+      "section.stations",
+      "section.hazards",
+      "section.about",
+      "section.story"
+    ],
+    "moon": [
+      "section.summary",
+      "section.orbit",
+      "section.world",
+      "section.air",
+      "section.life",
+      "section.people",
+      "section.stations",
+      "section.hazards",
+      "section.about",
+      "section.story"
+    ]
+  }
+}

@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { setPictureBudget, pictureBudgetFor, knownAt, stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, DEFAULT_VIEW, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, levelOfPlace, type Level, LEVEL_SCALE, WHOLE_WEB_ID, FILAMENT_WEB_ID, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingMoved, landingTitle, orbitTitle, ORBIT_SCREEN, safeHref, besideable } from "../../ui-contract/src/index.ts";
+  import { setPictureBudget, pictureBudgetFor, knownAt, stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, DEFAULT_VIEW, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, levelOfPlace, type Level, LEVEL_SCALE, WHOLE_WEB_ID, FILAMENT_WEB_ID, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, viewByLevel, VIEW_BY_LEVEL, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingMoved, landingTitle, orbitTitle, ORBIT_SCREEN, safeHref, besideable } from "../../ui-contract/src/index.ts";
   import { PLACE_SCREENS } from "./documents/scales.ts";
   import FlightFollower from "./run/FlightFollower.svelte";
   import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewContext, type ViewSession } from "../../ui-contract/src/index.ts";
@@ -15,7 +15,7 @@
   import { APP_VERSION, createShare, type Share } from "./share.svelte.ts";
   import SiteUpdate from "./SiteUpdate.svelte";
   import { partMissing } from "./site-update.ts";
-  import { cameFromExplorers, campaignUniverse, chooseNextUniverse, clearStored, download, downloadRescue, fileSave, fullSave, isLeaving, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, readStored, setAside } from "./campaign-store.ts";
+  import { cameFromExplorers, campaignUniverse, chooseNextUniverse, clearStored, download, downloadRescue, fileSave, fullSave, isLeaving, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, recordOf, readStored, setAside } from "./campaign-store.ts";
   import Publish from "./publish/Publish.svelte";
   import { PublishSheet } from "./publish/publish.svelte.ts";
   import OldScreens from "./OldScreens.svelte";
@@ -196,6 +196,14 @@
   syncBlends();
   // Wireframe's look (WF1) is one per device too: every Wireframe everywhere draws the look last chosen.
   ws.view = withDeviceWire(readViewChoice(loadPref("view"), firstView()), loadPref("wire"), loadPref("wire-detail"));
+  // One view through every level, or each level's own (view-by-level, in More): off until the viewer asks for it.
+  let eachLevelView = $state(viewByLevel(loadPref));
+  function setViewByLevel(on: boolean) {
+    eachLevelView = on;
+    savePref(VIEW_BY_LEVEL, on ? "1" : "");
+    // The view in front stays: it becomes this level's own, or the one view for every level.
+    setView($state.snapshot(ws.view!) as ViewChoice);
+  }
   function setView(c: ViewChoice) {
     const level = deskLevelOf(railScale);
     const lens = JSON.stringify(deviceLens(c));
@@ -204,8 +212,8 @@
     // The HUD is each level's own too, kept once something about it is chosen there.
     if (level && hudChosen(c)) savePref(levelHudKey(level), JSON.stringify(deviceHud(c)));
     ws.view = c;
-    // Kept for this desk at this level (TM6), and as the latest choice anywhere, which a desk's first visit starts from.
-    for (const k of keepForDesk(desk, "view", level)) savePref(k, JSON.stringify(c));
+    // Kept for this desk (and this level, when each has its own view), and as the latest choice anywhere, which a desk's first visit starts from.
+    for (const k of keepForDesk(desk, "view", level, eachLevelView)) savePref(k, JSON.stringify(c));
     if (c.wire) savePref("wire", c.wire);
     if (c.wireDetail !== undefined) savePref("wire-detail", String(c.wireDetail));
   }
@@ -370,13 +378,13 @@
   /**
    * The world rail's In space: the system's 3D view framed on the world, where it truly is with its neighbours and the
    * stars behind (ERISE3; 9 Dec 2026 the Moon's world view was its globe alone, so Earth could not be framed from it). A
-   * flat chart turns to True, a picture like the Globe beside it; the view's own rest of the system does the rest.
+   * flat chart is turned (Chart 3D); any other style is kept, as the view follows through every level.
    */
   async function inSpace() {
     const w = ws.selection;
     if (!w) return;
     const v = ws.view ?? DEFAULT_VIEW;
-    if (v.style !== "3d" && v.style !== "true") setView({ ...v, style: "true", seen: v.seen === "above" ? "tilted" : v.seen });
+    if (v.style === "chart") setView({ ...v, style: "3d", seen: v.seen === "above" ? "tilted" : v.seen });
     for (let i = 0; i < 4; i++) await tick();
     ws.frameAsk = { id: w, n: ++frameAsks };
   }
@@ -1326,8 +1334,8 @@
   async function currentSave(): Promise<CampaignSave | null> {
     const s = session;
     if (!s) return null;
-    const ex = await s.exportChronicle();
-    if (!ex.ok) return null;
+    const ex = await recordOf(s);
+    if (!ex) return null;
     const st = s.stack();
     const id = await s.kernelIdentity();
     const seats = seatsNow();
@@ -1337,8 +1345,8 @@
       title: ownTitle,
       root: ROOT,
       made_by: { app: APP_VERSION, build: id.build, ...(id.epoch !== null ? { epoch: id.epoch } : {}) },
-      state_hash: await s.stateHash(),
-      export: ex.export,
+      state_hash: ex.state_hash,
+      export: ex.record.export,
       workspace: workspaceNow(),
       saved_at: new Date().toISOString(),
       ...(st.added.length || st.campaign || ws.changes?.adopted.length
@@ -3551,6 +3559,7 @@
     theme: () => (theme = theme === "chart-room" ? "night-chart" : "chart-room"),
     fill: setFilled,
     perf: () => (perfOn = !perfOn),
+    viewByLevel: (on) => setViewByLevel(on ?? !eachLevelView),
     pictureNotes: () => setNotesAlways(!pictureNotes.always),
     credit: (on) => setCredit(on ?? !credit.on),
     openViewMore: () => document.querySelector<HTMLButtonElement>("[data-view-controls] [data-view-more]")?.click(),
@@ -3890,6 +3899,7 @@
           <button type="button" data-more-fresh onclick={() => ((moreOpen = false), void drive("fresh"))} title="Alpha: forget this browser's remembered choices, or everything, and open as a new visitor">Start fresh… <small>alpha</small></button>
           <button type="button" class="ask-more" onclick={() => ((moreOpen = false), void drive("agents"))}>Ask Tars, Orac or Minerva</button>
           <div class="depth-more"><span class="depth-k">Depth</span><Segmented label="Depth in More" value={depth} options={DEPTHS} onchange={(d) => void drive("depth", { depth: d })} /></div>
+          <div class="depth-more view-more"><span class="depth-k">View</span><Segmented label="View through the levels" value={eachLevelView ? "each" : "one"} options={[{ value: "one", label: "Same everywhere", hint: "The view you pick follows you through every level" }, { value: "each", label: "By level", hint: "Each level remembers its own view: the cosmic web in True, say, and the Solar System in Chart 3D" }]} onchange={(v) => void drive("view_by_level", { on: v === "each" })} /></div>
           {#if hasTool(ws.lens, "undo") && (partShows("tools", desk, "undo") || ws.branch)}
             <!-- On a phone the tools column is hidden, so More carries Undo and Redo (3 Dec 2026: a phone had no Undo). -->
             <button type="button" class="undo-more" data-more-undo disabled={ws.undo.length === 0 || ws.mode !== "edit" || !!ws.branch} onclick={() => ((moreOpen = false), void drive("undo"))}>Undo <kbd>Ctrl+Z</kbd></button>
@@ -4579,6 +4589,9 @@
     gap: 12px;
     padding: 8px 16px;
     border-bottom: var(--sse-line) solid var(--sse-rule);
+  }
+  .view-more {
+    white-space: nowrap;
   }
   .depth-more .depth-k {
     font-size: 12px;

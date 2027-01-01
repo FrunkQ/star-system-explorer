@@ -12,6 +12,9 @@ import { lights, positionWorld, uniform } from "three/tsl";
 import { CALM, type FacePose } from "./faces/face-look.ts";
 import { hullFace, type HullFace } from "./faces/gpu-face.ts";
 import { partShapes, type ShapePiece } from "./builder-shapes.ts";
+import { bayLight, inBay, litBays, type Bay, type BayLight } from "./bay-light.ts";
+import type { PlacedPart } from "./ship-build.ts";
+import { hullWindows, lookedInto, windowPieces } from "./hull-windows.ts";
 import { lampGlares, type LampGlares } from "./lamp-glare.ts";
 import { dressFor, wornBy, type Coat, type Dress } from "./dress.ts";
 import { Library } from "./materials/library.ts";
@@ -108,6 +111,8 @@ interface Held {
   /** Its own engines' light, and the lamps that put burning engines' light, its own and its neighbours', on its hull. */
   drive: DriveLight;
   heat: ReturnType<typeof heatSkin> | null;
+  /** The light behind its own open doors, then that of the room it is held in. */
+  bays: BayLight | null;
   burns: BurnLamps;
   geoms: BufferGeometry[];
   /** What turns by itself on it, by its section. */
@@ -133,12 +138,13 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
   const group = new Group();
   const held = new Map<string, Held>();
 
-  function make(model: SpaceModel, key: string, by_heat: BuiltHeat | null): Held {
+  function make(model: SpaceModel, key: string, by_heat: BuiltHeat | null, rooms: readonly Bay[]): Held {
     const star_k = by_heat?.star_k ?? null;
     const g = new Group();
     const per_m = uniform(1);
     const round = surround();
-    const maker = materialMaker(new Library(...model.looks), { backend, white: STAR_LIGHT / Math.PI, per_m, surround: round });
+    const bays = rooms.length && !by_heat ? bayLight(rooms.map((b) => b.room)) : null;
+    const maker = materialMaker(new Library(...model.looks), { backend, white: STAR_LIGHT / Math.PI, per_m, surround: round, ...(bays ? { extraLight: bays.falls } : {}) });
     const star = new DirectionalLight(0xffffff, STAR_LIGHT);
     star.castShadow = true;
     star.shadow.mapSize.set(SHADOW_PX, SHADOW_PX);
@@ -172,8 +178,10 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
     // One mesh to a material: a big works is hundreds of parts in a dozen paints.
     const by = new Map<string, { of: Pick<ShapePiece, "finish" | "material" | "colour">; paint: string | undefined; section?: number | undefined; coat: Coat | null; geoms: BufferGeometry[] }>();
     const { moved, cables } = model.pose ?? { moved: new Map<string, Matrix4>(), cables: [] };
+    const inside = (q: PlacedPart, ps: ShapePiece[]) => ((model.indoor ?? 0) > 0 && !q.built.unlit ? lookedInto(ps) : ps);
+    const windows = model.windows ? windowPieces(hullWindows(model.placed)) : null;
     for (const q of model.placed)
-      for (const p of partShapes(q, formOf(q.part) ? FORM_SEGMENTS : sidesFor(SEGMENTS, q.part.shape.radius_m))) {
+      for (const p of [...inside(q, partShapes(q, formOf(q.part) ? FORM_SEGMENTS : sidesFor(SEGMENTS, q.part.shape.radius_m))), ...(windows?.get(q.key) ?? [])]) {
         const paint = p.finish === "hull" || p.finish === "tanks" || p.finish === "rock" ? model.paints[q.key] : undefined;
         const section = model.pose?.turnsWith.get(q.key);
         const plain = p.geometry.index ? p.geometry.toNonIndexed() : p.geometry;
@@ -252,7 +260,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       g.add(mesh);
       return mesh;
     };
-    return { key, group: g, maker, star, world, round, per_m, lamps, glow, drive, heat, burns, geoms, worn, face, filled: filledBy(model.boxes, model.radius_m), sections, line: null, lineOf, cloud: null };
+    return { key, group: g, maker, star, world, round, per_m, lamps, glow, drive, heat, bays, burns, geoms, worn, face, filled: filledBy(model.boxes, model.radius_m), sections, line: null, lineOf, cloud: null };
   }
   const drop = (h: Held) => {
     h.maker.dispose();
@@ -265,6 +273,22 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
     for (const x of h.geoms) x.dispose();
     h.face?.dispose();
   };
+  /** The lit rooms of each model with an open door. */
+  const roomsOf = new WeakMap<SpaceModel, Bay[]>();
+  const baysOf = (m: SpaceModel): Bay[] => {
+    if (!((m.indoor ?? 0) > 0)) return [];
+    let had = roomsOf.get(m);
+    if (!had) roomsOf.set(m, (had = litBays(m.placed, m.pose)));
+    return had;
+  };
+  /** Where a lit room is, from its own metres to the picture's, on a craft drawn `k` times as near and as small. */
+  const bayAt = (t: GpuBuilt, b: Bay, k: number): Matrix4 => {
+    const [per, [x, y, z]] = [t.per_m * k, t.axes];
+    const stand = new Matrix4().makeBasis(new Vector3(...x), new Vector3(...y), new Vector3(...z)).setPosition(t.rel[0] * k, t.rel[1] * k, t.rel[2] * k).scale(new Vector3(per, per, per)).multiply(new Matrix4().makeTranslation(...(t.model.centre_m.map((v) => -v) as V3)));
+    const turns = b.section === undefined || !t.model.pose ? undefined : sectionTurns(t.model.pose, (x) => steadyTurns(x, t.turned_s))[b.section];
+    if (turns) stand.multiply(turns);
+    return stand.multiply(b.to);
+  };
   const [at, turn, size, s, from] = [new Vector3(), new Quaternion(), new Vector3(), new Vector3(), new Vector3()];
   const [basis, stand, lamp] = [new Matrix4(), new Matrix4(), new Matrix4()];
   return {
@@ -276,6 +300,9 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       let drawn = 0;
       const lit = burning(things, things.some((t) => t.heat) ? "heat" : "eye");
       const shares = drawnShares(things.map((t) => ({ rel: t.rel, radius: t.model.radius_m * t.per_m, tie: t.tie })), near, world);
+      // Whose room each craft is held in, if any that is lit.
+      const open = things.flatMap((t) => baysOf(t.model).map((b) => ({ t, b, into: bayAt(t, b, 1).invert() })));
+      const hostOf = (t: GpuBuilt) => open.find((x) => x.t !== t && inBay(x.b.room, at.set(...t.rel).applyMatrix4(x.into)));
       for (const [i, t] of things.entries()) {
         const r = t.model.radius_m * t.per_m;
         const d = Math.hypot(...t.rel);
@@ -285,9 +312,11 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         const k = shares[i] ?? null;
         if (k === null) continue;
         let h = held.get(t.id);
-        const key = `${t.model.key}|${t.heat?.star_k ?? ""}|${t.heat?.grey ? "grey" : ""}`;
+        const host = t.heat ? undefined : hostOf(t);
+        const own_bays = baysOf(t.model);
+        const key = `${t.model.key}|${t.heat?.star_k ?? ""}|${t.heat?.grey ? "grey" : ""}|${t.model.windows ? "windows" : ""}${(t.model.indoor ?? 0) > 0 ? "lit" : ""}|${host ? `${host.t.model.key}/${host.b.key}` : ""}`;
         if (h && h.key !== key) (drop(h), (h = undefined));
-        if (!h) held.set(t.id, (h = make(t.model, key, t.heat ?? null)));
+        if (!h) held.set(t.id, (h = make(t.model, key, t.heat ?? null, host ? [...own_bays, host.b] : own_bays)));
         if (t.heat) h.heat?.set(t.heat, t.burn ?? 0);
         // One lux, or one watt a square metre, in the picture's light.
         const unit = t.heat ? (t.heat.full_w_m2 > 0 ? STAR_LIGHT / t.heat.full_w_m2 : 0) : t.lux > 0 ? STAR_LIGHT / t.lux : 0;
@@ -303,6 +332,9 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         h.group.matrix.copy(stand);
         h.group.matrixWorldNeedsUpdate = true;
         h.per_m.value = per;
+        h.maker.setLights(t.model.indoor ?? 0);
+        own_bays.forEach((b, n) => h.bays?.set(n, bayAt(t, b, k), t.model.indoor ?? 0, STAR_LIGHT / Math.PI));
+        if (host) h.bays?.set(own_bays.length, bayAt(host.t, host.b, k), host.t.model.indoor ?? 0, STAR_LIGHT / Math.PI);
         const pose = t.model.pose;
         const round = t.broken ? t.broken.pieces : pose?.sections.length ? sectionTurns(pose, (x) => steadyTurns(x, t.turned_s)) : [];
         for (const [n, x] of h.sections) if (round[n]) x.matrix.copy(round[n]!), (x.matrixWorldNeedsUpdate = true);

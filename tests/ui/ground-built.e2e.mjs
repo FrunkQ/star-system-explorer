@@ -3,10 +3,11 @@
 // something here": the landing pad goes down as a construct built to its design, at a new place on the map; three
 // wrecks are scattered near it in one press; all stand in the picture and one Undo takes the wrecks away together.
 // Then a landing at the pad's place comes down on its deck, and with the sound on the place itself is heard.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const server = await serve();

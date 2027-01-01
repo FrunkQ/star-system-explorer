@@ -23,6 +23,7 @@ import {
   templateFields,
   FIGURE_FIELDS,
   COUNT_FIELDS,
+  RATIO_FIELDS,
   DEFAULT_EDITION,
   SHIPPED_EDITIONS,
   checkEdition,
@@ -114,7 +115,7 @@ test("a world page in the Survey atlas: figures through the figures door, gaps i
   assert.ok(prose.type === "prose" && prose.text.includes("It orbits 0.63 AU from its star."), prose.type === "prose" ? prose.text : "");
   const moons = p.blocks.find((b) => b.type === "table")!;
   assert.ok(moons.type === "table");
-  assert.deepEqual(moons.rows, [{ link: `${TARN}/body:0`, cells: [{ text: "Tarn a", state: "known" }, { text: "small", state: "known" }, { text: "0.994 M☾", state: "known" }] }]);
+  assert.deepEqual(moons.rows, [{ link: `${TARN}/body:0`, cells: [{ text: "Tarn a", state: "known" }, { text: "small", state: "known" }, { text: "—", state: "gap" }, { text: "—", state: "gap" }, { text: "0.994 M☾", state: "known" }] }]);
 });
 
 test("a seat's block list holds nothing its scene lacks", () => {
@@ -173,9 +174,9 @@ test("the system page: summary, plate, star and the worlds in orbit", () => {
   assert.deepEqual(plate.addresses, [TARN, `${SYS}/body:5`]);
   const worlds = p.blocks.find((b) => b.type === "table")!;
   assert.ok(worlds.type === "table");
-  assert.deepEqual(worlds.columns, ["Name", "Size", "Orbit"]);
-  assert.deepEqual(worlds.rows[0]!.cells.map((c) => c.text), ["Tarn", "terrestrial", "0.63 AU"]);
-  assert.deepEqual(worlds.rows[1]!.cells.map((c) => c.text), ["Vault", "—", "—"]);
+  assert.deepEqual(worlds.columns, ["Name", "Size", "Radius", "Orbit", "Time round"]);
+  assert.deepEqual(worlds.rows[0]!.cells.map((c) => c.text), ["Tarn", "terrestrial", "—", "0.63 AU", "214 d"]);
+  assert.deepEqual(worlds.rows[1]!.cells.map((c) => c.text), ["Vault", "—", "—", "—", "—"]);
 });
 
 test("editions: extends, overrides and refusals", () => {
@@ -207,10 +208,10 @@ test("editions: extends, overrides and refusals", () => {
 });
 
 test("every field a shipped template names is catalogued, and every number in one has a figure kind", () => {
-  for (const f of templateFields(survey)) {
+  for (const f of SHIPPED_EDITIONS.flatMap((d) => templateFields(resolveEdition(d.id)))) {
     assert.ok(isCatalogued(f), `${f} is not in the Atlas's fact catalogue`);
     const w = vocab.fields[f];
-    if (w?.scale !== undefined || w?.unit !== undefined || w?.percent) assert.ok(f in FIGURE_FIELDS || COUNT_FIELDS.includes(f), `${f} is a number with no figure kind`);
+    if (w?.scale !== undefined || w?.unit !== undefined || w?.percent) assert.ok(f in FIGURE_FIELDS || COUNT_FIELDS.includes(f) || RATIO_FIELDS.includes(f), `${f} is a number with no figure kind`);
   }
 });
 
@@ -219,7 +220,7 @@ test("every field a shipped template names is catalogued, and every number in on
 const guideVocab: Vocab = json("packages/shell/src/documents/vocab.guide.json");
 const VOCABS = { plain: vocab, guide: guideVocab };
 const gmAfter: PlayerScene = { ...after, audience: "gm" };
-const STACK = { looks: ["chart", "paper", "deck", "phosphor", "glass", "guide", "guide-gadget"], vocabs: ["plain", "guide"], noteSets: ["sse.notes.guide"] };
+const STACK = { looks: ["chart", "paper", "deck", "phosphor", "glass", "guide", "guide-gadget", "journal", "brochure"], vocabs: ["plain", "guide"], noteSets: ["sse.notes.guide"] };
 
 test("the shipped editions load, and their test render matches the Survey atlas", () => {
   for (const d of SHIPPED_EDITIONS) {
@@ -648,6 +649,6 @@ test("the GM's copy: a place the table does not know is pencilled whole; GM note
   const sys = withGmCopy(buildPage(gm, SYS, survey, opts)!, "gm", survey, { vocab, table });
   const tab = sys.blocks.find((b) => b.type === "table");
   assert.ok(tab && tab.type === "table");
-  assert.ok(tab.rows.find((r) => r.link === TARN)!.cells.every((x) => x.pencil), "Tarn's row is in pencil");
+  assert.ok(tab.rows.find((r) => r.link === TARN)!.cells.every((x) => x.pencil || x.state === "gap"), "Tarn's row is in pencil");
   assert.ok(tab.rows.filter((r) => r.link !== TARN).every((r) => r.cells.every((x) => !x.pencil)), "the others are in ink");
 });
