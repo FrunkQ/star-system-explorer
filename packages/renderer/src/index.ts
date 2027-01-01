@@ -162,7 +162,7 @@ export type { DiscScars, Frame as ScarFrame, Ring as ScarRing, Ripple } from "./
 // V3 gap item 14, stage 4: abilities (aerobraking, landing, skimming) size a shield, lift, legs, chute and scoop.
 export { stagedRocket, type RocketBody, type RocketJet, type StagedRocket } from "./rocket-stages.ts";
 export { CATCH_STANDS, launchPad, PAD_LOOKS, PAD_WORDS, type CatchArms, type CatchStand, type LaunchPad, type PadAsk, type PadLook } from "./launch-pad.ts";
-export { hangsAt, homeAsk, homeBurn, homeFrom, homeView, inner } from "./stage-home.ts";
+export { hangsAt, homeAsk, homeBurn, homeFrom, homePose, homeView, inner } from "./stage-home.ts";
 export { TAKEOFF_CAMERAS, TAKEOFF_CAMERA_WORDS, TAKEOFF_FILM, HOME_FILM, ascentAt, placeOver, cutTakeoff, padCleared, padMoves, padWatch, rocketAt, takeoffClock, takeoffSpan, takeoffView, type TakeoffCamera, type TakeoffCut, type TakeoffShot } from "./takeoff-film.ts";
 export { BIG_FLAME_K, exhaustOf, flameAt, flameBright, type RocketFlame, type Puff } from "./launch-fire.ts";
 export { catchStands, padFor, launchCloud, launchScene, launchStands, type LaunchScene } from "./launch-scene.ts";
