@@ -227,9 +227,9 @@ impl IceHops {
     }
 
     /// The ground's reflectance at 650, 550 and 450 nm in direction `dc`,
-    /// open for `t_s` seconds.
+    /// open for `open_s` seconds.
     // plumbing: reads the settled map between its cells.
-    pub fn rgb(&self, dc: [f64; 3], t_s: f64) -> [f64; 3] {
+    pub fn rgb(&self, dc: [f64; 3], open_s: f64) -> [f64; 3] {
         let pi = core::f64::consts::PI;
         let (rows, cols) = (self.rows, 2 * self.rows);
         let dc = self.ragged(dc);
@@ -245,7 +245,7 @@ impl IceHops {
             let row = |j: usize| f[j * cols + i] * (1.0 - u) + f[j * cols + (i + 1) % cols] * u;
             row(j) * (1.0 - v) + row(j + 1) * v
         };
-        let share = at(&self.share) * (1.0 - m::exp(-t_s.max(0.0) * at(&self.pace)));
+        let share = at(&self.share) * (1.0 - m::exp(-open_s.max(0.0) * at(&self.pace)));
         let k = m::round(share.clamp(0.0, 1.0) * SHADES as f64) as usize;
         self.rgb[k.min(SHADES)]
     }
