@@ -11,6 +11,9 @@ export interface StageCamera {
   fovY: number;
   near?: number;
   far?: number;
+  /** In a picture shared with other levels: the turn from this one's axes to those they are all told in, as three rows
+   * (left out: the same). */
+  axes?: readonly (readonly number[])[];
   /**
    * Where the line of sight meets the picture, as shares of its width and height from the top left (absent: the
    * middle, 0.5 and 0.5). A view moves it to the middle of the part of the picture nothing covers (the side card), so
