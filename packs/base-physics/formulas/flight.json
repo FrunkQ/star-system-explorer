@@ -1712,6 +1712,114 @@
    }
   },
   {
+   "id": "sse.flight.cushion_speed",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "cushion_depth",
+     "letter": "d"
+    },
+    {
+     "port": "most_slowing",
+     "letter": "a"
+    },
+    {
+     "port": "cushion_evenness",
+     "letter": "e"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "cushion_speed",
+     "letter": "v"
+    }
+   ],
+   "checks": [
+    {
+     "port": "cushion_depth",
+     "min": 0,
+     "finite": true,
+     "says": "how far the cushion squashes must be zero or more, got {}"
+    },
+    {
+     "port": "most_slowing",
+     "min": 0,
+     "finite": true,
+     "says": "the hardest it may slow must be zero or more, got {}"
+    },
+    {
+     "port": "cushion_evenness",
+     "min": 0,
+     "finite": true,
+     "says": "the share of its hardest push it keeps up must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J. 2018, Fundamentals of Physics, 11th edn, Wiley, chapter 7 (work and kinetic energy). https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856"
+   ],
+   "shown": "v = √(2 e a d)",
+   "equation": {
+    "name": "How fast a craft may meet the ground on a cushion",
+    "formula": "v = sqrt(2 * e * a * d)",
+    "inputs": {
+     "d": {
+      "kind": "flight.cushion_depth",
+      "unit": "m",
+      "name": "how far the cushion squashes"
+     },
+     "a": {
+      "kind": "flight.most_slowing",
+      "unit": "m s-2",
+      "name": "hardest what is on it may be slowed"
+     },
+     "e": {
+      "kind": "flight.cushion_evenness",
+      "unit": "1",
+      "name": "its mean push as it squashes, over its hardest"
+     }
+    },
+    "outputs": {
+     "v": {
+      "kind": "flight.cushion_speed",
+      "unit": "m s-1",
+      "name": "fastest it may meet the ground"
+     }
+    },
+    "source": {
+     "text": "Halliday, Resnick and Walker 2018, Fundamentals of Physics",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856",
+     "where": "chapter 7, put together here"
+    },
+    "explain": {
+     "curious": "An air bag gives a craft room to slow down in. The deeper it squashes, and the harder a jolt the craft can take, the faster it may hit the ground.",
+     "science": "The work the cushion does as it squashes by d is its mean push times d, and takes away the craft's energy of motion: m v²/2 = e m a d, where a is the hardest slowing allowed and e the mean push over the hardest. A core that crushes evenly has e near 1; a bag of gas or a spring that pushes harder the further it is squashed has e near 1/2. The craft's weight as it squashes, small against the push, and the bounce after are left out."
+    },
+    "examples": [
+     {
+      "d": 0.5,
+      "a": 400.0,
+      "e": 1.0,
+      "v": 20.0,
+      "tolerance": 1e-12
+     },
+     {
+      "d": 1.0,
+      "a": 200.0,
+      "e": 0.5,
+      "v": 14.142135623730951,
+      "tolerance": 1e-12
+     },
+     {
+      "d": 0.0,
+      "a": 200.0,
+      "e": 0.5,
+      "v": 0.0
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.flight.turn_over",
    "version": "1.0.0",
    "cost": "trivial",
@@ -2159,6 +2267,578 @@
       "T": 8.0,
       "L": 0.0,
       "tolerance": 1e-12
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.flight.belly_first",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "nose_up",
+     "letter": "a"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "drag_coefficient",
+     "letter": "C"
+    },
+    {
+     "port": "lift_to_drag",
+     "letter": "L"
+    }
+   ],
+   "checks": [
+    {
+     "port": "nose_up",
+     "min": 1e-06,
+     "finite": true,
+     "says": "the angle must be above zero, got {}"
+    }
+   ],
+   "references": [
+    "Anderson, J. D. 2019, Hypersonic and High-Temperature Gas Dynamics, 3rd edn, AIAA, chapter 3 (Newtonian flow: a flat plate's normal force coefficient is 2 sin²α). https://arc.aiaa.org/doi/book/10.2514/4.105142"
+   ],
+   "shown": "C = 2 sin³α; L = 1 / tan α",
+   "equation": {
+    "name": "Lift and drag of a flat belly held up to a very fast wind",
+    "formula": "s = sin(a)\nC = 2 * s * s * s\nL = cos(a) / s",
+    "inputs": {
+     "a": {
+      "kind": "flight.angle_of_attack",
+      "unit": "1",
+      "name": "how far its belly is turned up to the wind, radians"
+     }
+    },
+    "outputs": {
+     "C": {
+      "kind": "flight.drag_coefficient",
+      "unit": "1",
+      "name": "drag coefficient on the belly's area"
+     },
+     "L": {
+      "kind": "flight.lift_to_drag",
+      "unit": "1",
+      "name": "lift for each unit of drag"
+     }
+    },
+    "source": {
+     "text": "Anderson 2019, Hypersonic and High-Temperature Gas Dynamics",
+     "url": "https://arc.aiaa.org/doi/book/10.2514/4.105142",
+     "where": "chapter 3 (Newtonian flow over a flat plate)"
+    },
+    "explain": {
+     "curious": "Coming in from orbit, a winged ship does not slice through the air: it leans back and pushes its flat belly at it. That slows it down and holds it up at once.",
+     "science": "At many times the speed of sound the air strikes the belly like a stream of pellets and gives up all its motion square to it, a push of 2 sin²α on each unit of area. Its share along the wind is the drag, its share across the wind the lift. Good well above the speed of sound, rougher near it."
+    },
+    "examples": [
+     {
+      "a": 0.6981317007977318,
+      "C": 0.5311687126375895,
+      "L": 1.19175359259421,
+      "tolerance": 1e-09
+     },
+     {
+      "a": 1.5707963267948966,
+      "C": 2.0,
+      "L": 6.123233995736766e-17,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.flight.wing_drag",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "body_drag_area",
+     "letter": "f"
+    },
+    {
+     "port": "lift_coefficient",
+     "letter": "c"
+    },
+    {
+     "port": "wing_area",
+     "letter": "S"
+    },
+    {
+     "port": "span",
+     "letter": "b"
+    },
+    {
+     "port": "span_efficiency",
+     "letter": "e"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "drag_area_now",
+     "letter": "D"
+    }
+   ],
+   "checks": [
+    {
+     "port": "body_drag_area",
+     "min": 0,
+     "finite": true,
+     "says": "the drag area must be zero or more, got {}"
+    },
+    {
+     "port": "lift_coefficient",
+     "min": 0,
+     "finite": true,
+     "says": "the lift coefficient must be zero or more, got {}"
+    },
+    {
+     "port": "wing_area",
+     "min": 1e-06,
+     "finite": true,
+     "says": "the wing area must be above zero, got {}"
+    },
+    {
+     "port": "span",
+     "min": 1e-06,
+     "finite": true,
+     "says": "the span must be above zero, got {}"
+    },
+    {
+     "port": "span_efficiency",
+     "min": 1e-06,
+     "finite": true,
+     "says": "the span efficiency must be above zero, got {}"
+    }
+   ],
+   "references": [
+    "Anderson, J. D. 2017, Fundamentals of Aerodynamics, 6th edn, McGraw-Hill, section 5.3 (the drag that comes with lift on a wing of finite span). https://www.mheducation.com/highered/product/fundamentals-aerodynamics-anderson.html"
+   ],
+   "shown": "D = f + (c S)² / (π e b²)",
+   "equation": {
+    "name": "Drag of a craft on its wings",
+    "formula": "l = c * S\nD = f + l * l / (pi * e * b * b)",
+    "inputs": {
+     "f": {
+      "kind": "flight.drag_area",
+      "unit": "m2",
+      "name": "drag coefficient times area with no lift"
+     },
+     "c": {
+      "kind": "flight.lift_coefficient",
+      "unit": "1",
+      "name": "lift coefficient"
+     },
+     "S": {
+      "kind": "flight.wing_area",
+      "unit": "m2",
+      "name": "area of the wings, with the part of the body between them"
+     },
+     "b": {
+      "kind": "flight.wing_span",
+      "unit": "m",
+      "name": "tip to tip"
+     },
+     "e": {
+      "kind": "flight.span_efficiency",
+      "unit": "1",
+      "name": "how near its lift is to the best spread along the span"
+     }
+    },
+    "outputs": {
+     "D": {
+      "kind": "flight.drag_area",
+      "unit": "m2",
+      "name": "drag coefficient times area at this lift"
+     }
+    },
+    "source": {
+     "text": "Anderson 2017, Fundamentals of Aerodynamics",
+     "url": "https://www.mheducation.com/highered/product/fundamentals-aerodynamics-anderson.html",
+     "where": "section 5.3"
+    },
+    "explain": {
+     "curious": "Wings hold a ship up, but not for nothing: the harder they lift, the more they drag. Long thin wings pay least.",
+     "science": "Air slips round the tips from below to above and trails off as two whirls. Making them costs a drag that grows as the square of the lift and falls as the square of the span. It is added to the drag the craft has with no lift. Below the speed of sound."
+    },
+    "examples": [
+     {
+      "f": 18.5,
+      "c": 0.6,
+      "S": 250.0,
+      "b": 23.8,
+      "e": 0.8,
+      "D": 34.30479053195239,
+      "tolerance": 1e-09
+     },
+     {
+      "f": 18.5,
+      "c": 0.0,
+      "S": 250.0,
+      "b": 23.8,
+      "e": 0.8,
+      "D": 18.5,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.flight.wing_speed",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "craft_mass",
+     "letter": "m"
+    },
+    {
+     "port": "gravity_here",
+     "letter": "g"
+    },
+    {
+     "port": "air_density",
+     "letter": "r"
+    },
+    {
+     "port": "lift_coefficient",
+     "letter": "c"
+    },
+    {
+     "port": "wing_area",
+     "letter": "S"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "flying_speed",
+     "letter": "v"
+    }
+   ],
+   "checks": [
+    {
+     "port": "craft_mass",
+     "min": 0,
+     "finite": true,
+     "says": "the mass must be zero or more, got {}"
+    },
+    {
+     "port": "gravity_here",
+     "min": 0,
+     "finite": true,
+     "says": "the gravity must be zero or more, got {}"
+    },
+    {
+     "port": "air_density",
+     "min": 1e-12,
+     "finite": true,
+     "says": "the air's density must be above zero, got {}"
+    },
+    {
+     "port": "lift_coefficient",
+     "min": 1e-06,
+     "finite": true,
+     "says": "the lift coefficient must be above zero, got {}"
+    },
+    {
+     "port": "wing_area",
+     "min": 1e-06,
+     "finite": true,
+     "says": "the wing area must be above zero, got {}"
+    }
+   ],
+   "references": [
+    "Anderson, J. D. 2017, Fundamentals of Aerodynamics, 6th edn, McGraw-Hill, section 1.5 (the lift coefficient), with the lift set equal to the weight. https://www.mheducation.com/highered/product/fundamentals-aerodynamics-anderson.html"
+   ],
+   "shown": "v = √(2 m g / (ρ c S))",
+   "equation": {
+    "name": "The speed at which wings hold a craft up",
+    "formula": "v = sqrt(2 * m * g / (r * c * S))",
+    "inputs": {
+     "m": {
+      "kind": "flight.craft_mass",
+      "unit": "kg",
+      "name": "its mass"
+     },
+     "g": {
+      "kind": "flight.gravity_here",
+      "unit": "m s-2",
+      "name": "pull of gravity where it is"
+     },
+     "r": {
+      "kind": "flight.air_density",
+      "unit": "kg m-3",
+      "name": "density of the air"
+     },
+     "c": {
+      "kind": "flight.lift_coefficient",
+      "unit": "1",
+      "name": "lift coefficient"
+     },
+     "S": {
+      "kind": "flight.wing_area",
+      "unit": "m2",
+      "name": "area of the wings, with the part of the body between them"
+     }
+    },
+    "outputs": {
+     "v": {
+      "kind": "flight.flying_speed",
+      "unit": "m s-1",
+      "name": "speed at which its lift is its weight"
+     }
+    },
+    "source": {
+     "text": "Anderson 2017, Fundamentals of Aerodynamics",
+     "url": "https://www.mheducation.com/highered/product/fundamentals-aerodynamics-anderson.html",
+     "where": "section 1.5 (the lift coefficient)"
+    },
+    "explain": {
+     "curious": "Wings only work if air rushes past them. In thin air, like that of Mars, they must rush much faster to hold up the same ship.",
+     "science": "Lift is ½ρv²cS. Set it equal to the weight mg and solve for v. At the most lift the wings can give this is the slowest it can fly."
+    },
+    "examples": [
+     {
+      "m": 95000.0,
+      "g": 9.80665,
+      "r": 1.225,
+      "c": 0.64,
+      "S": 250.0,
+      "v": 97.50100732080377,
+      "tolerance": 1e-09
+     },
+     {
+      "m": 95000.0,
+      "g": 3.71,
+      "r": 0.015,
+      "c": 0.64,
+      "S": 250.0,
+      "v": 541.9486445534608,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.flight.wing_angle",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "lift_coefficient",
+     "letter": "c"
+    },
+    {
+     "port": "wing_area",
+     "letter": "S"
+    },
+    {
+     "port": "span",
+     "letter": "b"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "nose_up",
+     "letter": "a"
+    }
+   ],
+   "checks": [
+    {
+     "port": "lift_coefficient",
+     "min": 0,
+     "finite": true,
+     "says": "the lift coefficient must be zero or more, got {}"
+    },
+    {
+     "port": "wing_area",
+     "min": 1e-06,
+     "finite": true,
+     "says": "the wing area must be above zero, got {}"
+    },
+    {
+     "port": "span",
+     "min": 1e-06,
+     "finite": true,
+     "says": "the span must be above zero, got {}"
+    }
+   ],
+   "references": [
+    "Anderson, J. D. 2017, Fundamentals of Aerodynamics, 6th edn, McGraw-Hill, section 5.4 (the lift slope of a wing of low aspect ratio, after Helmbold 1942). https://www.mheducation.com/highered/product/fundamentals-aerodynamics-anderson.html"
+   ],
+   "shown": "a = c (2 + √(4 + k²)) / (2π k), k = b²/S",
+   "equation": {
+    "name": "How far a craft must lift its nose for this lift",
+    "formula": "k = b * b / S\na = c * (2 + sqrt(4 + k * k)) / (2 * pi * k)",
+    "inputs": {
+     "c": {
+      "kind": "flight.lift_coefficient",
+      "unit": "1",
+      "name": "lift coefficient"
+     },
+     "S": {
+      "kind": "flight.wing_area",
+      "unit": "m2",
+      "name": "area of the wings, with the part of the body between them"
+     },
+     "b": {
+      "kind": "flight.wing_span",
+      "unit": "m",
+      "name": "tip to tip"
+     }
+    },
+    "outputs": {
+     "a": {
+      "kind": "flight.angle_of_attack",
+      "unit": "1",
+      "name": "angle between its wings and the wind, radians"
+     }
+    },
+    "source": {
+     "text": "Anderson 2017, Fundamentals of Aerodynamics",
+     "url": "https://www.mheducation.com/highered/product/fundamentals-aerodynamics-anderson.html",
+     "where": "section 5.4 (Helmbold's equation for a wing of low aspect ratio)"
+    },
+    "explain": {
+     "curious": "To lift more, a wing tips its front edge up. Short stubby wings have to tip up a lot, which is why the Shuttle landed with its nose so high.",
+     "science": "An endless thin wing gains 2π of lift coefficient for each radian. The whirls off the tips of a short one take much of that away. Low speeds, and before the wing stalls."
+    },
+    "examples": [
+     {
+      "c": 0.64,
+      "S": 250.0,
+      "b": 23.8,
+      "a": 0.22577708101881266,
+      "tolerance": 1e-09
+     },
+     {
+      "c": 0.0,
+      "S": 250.0,
+      "b": 23.8,
+      "a": 0.0,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.flight.flare",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "height",
+     "letter": "h"
+    },
+    {
+     "port": "touchdown_sink",
+     "letter": "s"
+    },
+    {
+     "port": "extra_lift",
+     "letter": "n"
+    },
+    {
+     "port": "gravity_here",
+     "letter": "g"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "sink_rate",
+     "letter": "w"
+    }
+   ],
+   "checks": [
+    {
+     "port": "height",
+     "min": 0,
+     "finite": true,
+     "says": "the height must be zero or more, got {}"
+    },
+    {
+     "port": "touchdown_sink",
+     "min": 0,
+     "finite": true,
+     "says": "the touchdown sink rate must be zero or more, got {}"
+    },
+    {
+     "port": "extra_lift",
+     "min": 1e-06,
+     "finite": true,
+     "says": "the extra lift must be above zero, got {}"
+    },
+    {
+     "port": "gravity_here",
+     "min": 1e-09,
+     "finite": true,
+     "says": "the gravity must be above zero, got {}"
+    }
+   ],
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J. 2018, Fundamentals of Physics, 11th edn, Wiley, section 2.4 (motion at constant acceleration), for a craft whose lift is its weight and a share more. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856"
+   ],
+   "shown": "w = √(s² + 2 n g h)",
+   "equation": {
+    "name": "The fastest a craft can be sinking at this height and still pull level",
+    "formula": "w = sqrt(s * s + 2 * n * g * h)",
+    "inputs": {
+     "h": {
+      "kind": "flight.flare_height",
+      "unit": "m",
+      "name": "height left"
+     },
+     "s": {
+      "kind": "flight.sink_rate",
+      "unit": "m s-1",
+      "name": "how fast it means to be coming down as it touches"
+     },
+     "n": {
+      "kind": "flight.extra_lift",
+      "unit": "1",
+      "name": "lift it adds, as a share of its weight"
+     },
+     "g": {
+      "kind": "flight.gravity_here",
+      "unit": "m s-2",
+      "name": "pull of gravity where it is"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "flight.sink_rate",
+      "unit": "m s-1",
+      "name": "how fast it may be coming down"
+     }
+    },
+    "source": {
+     "text": "Halliday, Resnick and Walker 2018, Fundamentals of Physics",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856",
+     "where": "section 2.4"
+    },
+    "explain": {
+     "curious": "A gliding ship drops steeply. Just before the ground it lifts its nose and swoops level, so that its wheels kiss the runway. Start too low and it hits; start too high and it runs out of speed in the air.",
+     "science": "Lift of (1 + n) times the weight slows the fall by n g. Falling at w, it needs (w² − s²) / 2ng of height to slow to s. Turned round, this is the fastest it may be falling at each height; it starts to pull when it reaches that."
+    },
+    "examples": [
+     {
+      "h": 250.0,
+      "s": 1.0,
+      "n": 0.35,
+      "g": 9.80665,
+      "w": 41.438674568571805,
+      "tolerance": 1e-09
+     },
+     {
+      "h": 0.0,
+      "s": 1.0,
+      "n": 0.35,
+      "g": 9.80665,
+      "w": 1.0,
+      "tolerance": 1e-09
      }
     ]
    }

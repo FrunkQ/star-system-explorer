@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-LA3-wheels | `packages/renderer/src/roll-gear.ts` `ALONG` | A craft that lands on a runway and draws no wheels of its own is given two pairs at 0.35 of its length from the stern and one under its nose at 0.85, tyres 0.015 of its length, folding forward over six seconds and down ten before the touch | No part says where its wheels are, only what they bear. The legs are as long as keeps its tail off the ground at the angle it touches, which is worked out | A wheel part with its own place, size and doors, which the balance on the ground and the drawing both read | stand-in |

@@ -3654,6 +3654,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         afloat: Option<bool>,
+        /// LA5: it leaves from the air in place of a pad, let go by what held it up: `{height_m}` over the ground, or a
+        /// craft as `plan_descent`'s `lander` gives one (`{design}`, `{build}`), from where its own gas bag holds it. The
+        /// answer then has `aloft`.
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        aloft: Option<serde_json::Value>,
         /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
         #[serde(default)]
         #[ts(optional)]

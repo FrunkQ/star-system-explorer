@@ -22,7 +22,48 @@ pub(crate) struct Ask<'a> {
     pub pad_height_m: f64,
     /// It leaves from the liquid there, floating on its own hull (FL2).
     pub afloat: bool,
+    /// It leaves from under a balloon, this high over the ground or where the craft's own gas bag holds it (LA5).
+    pub aloft: Option<&'a Aloft>,
     pub works: &'a dyn Fn(f64) -> sse_record::groundlay::Groundworks,
+}
+
+/// Where a launch from the air begins.
+pub(crate) enum Aloft {
+    At(f64),
+    Craft(Box<crate::descent::Flies>),
+}
+
+/// Highest a balloon is looked for, m: where the air is thinner than this none has ever hung, kg/m³.
+const NO_BALLOON_KG_M3: f64 = 1.0e-5;
+
+/// Where a craft's gas bag holds it up over this ground, in this world's air.
+// plumbing: looks up for the height where the air is too thin for any bag; the lift is a block's
+pub(crate) fn held_over(
+    f: &sse_nav::figures::Figures,
+    air: &sse_surface::cover::Air,
+    cover: &sse_surface::cover::CoverSettings,
+    g: f64,
+    ground_m: f64,
+) -> Option<sse_nav::balloon::Held> {
+    let bag = f.bag.as_ref()?;
+    let over = air_over(air, cover, g);
+    let here = |z: f64| sse_nav::balloon::AirHere {
+        pressure_pa: over(z).pressure_pa,
+        temperature_k: air.profile(cover, g, z).0.max(1.0),
+        density_kg_m3: over(z).density_kg_m3,
+    };
+    let mut top = ground_m;
+    while top < 1.0e6 && here(top).density_kg_m3 > NO_BALLOON_KG_M3 {
+        top += 1000.0;
+    }
+    Some(sse_nav::balloon::held(
+        bag,
+        f.dry_kg + f.propellant_kg,
+        g,
+        ground_m,
+        top,
+        &here,
+    ))
 }
 
 fn bad(e: impl std::fmt::Display) -> Response {
@@ -138,7 +179,32 @@ pub(crate) fn plan_ascent(a: Ask) -> Result<serde_json::Value, Response> {
             Some((q, s))
         }
     };
-    let pad_height_m = if a.afloat { 0.0 } else { a.pad_height_m };
+    if a.afloat && a.aloft.is_some() {
+        return Err(bad("it leaves from a liquid or from the air, not both"));
+    }
+    let held = match a.aloft {
+        None => None,
+        Some(Aloft::At(h)) if (0.0..=1.0e6).contains(h) => Some((*h, None)),
+        Some(Aloft::At(_)) => return Err(bad("aloft: height_m is 0 to 1000000")),
+        Some(Aloft::Craft(c)) => {
+            let f = c.parts.as_ref().map(|(c, _)| &c.figures);
+            let h = f.and_then(|f| held_over(f, &layers.air, &sv.settings.cover, g, stands_m));
+            let h = h.ok_or_else(|| err("no_gas_bag", "it has no gas bag to hang from"))?;
+            match h {
+                sse_nav::balloon::Held::Floats { height_m, .. } => {
+                    Some((height_m - stands_m, Some(h)))
+                }
+                _ => return Err(err("cannot_float", h.words(&body.label, stands_m))),
+            }
+        }
+    };
+    let pad_height_m = if let Some((h, _)) = &held {
+        *h
+    } else if a.afloat {
+        0.0
+    } else {
+        a.pad_height_m
+    };
     let site = Site {
         name: body.label.clone(),
         radius_m: radius,
@@ -155,7 +221,7 @@ pub(crate) fn plan_ascent(a: Ask) -> Result<serde_json::Value, Response> {
     });
     let out = ascend_from(&nav.ascent, &site, wet.as_ref(), &rocket, a.orbit_m).map_err(bad)?;
     let mut hz = hazards(&nav.ascent, &rocket, &out.outcome);
-    if let (Some(l), None) = (&ground.under_liquid, &stood) {
+    if let (Some(l), None, None) = (&ground.under_liquid, &stood, &held) {
         hz.push(sse_nav::descent::Hazard {
             kind: "liquid".into(),
             level: "caution".into(),
@@ -187,6 +253,11 @@ pub(crate) fn plan_ascent(a: Ask) -> Result<serde_json::Value, Response> {
         o["afloat"] = serde_json::json!({
             "liquid": q, "hull": hull, "rest": s.rest, "mouth_m": s.mouth_m, "ballast_kg": s.ballast_kg,
             "ballasted": s.hull,
+        });
+    }
+    if let Some((h, by)) = &held {
+        o["aloft"] = serde_json::json!({
+            "over_ground_m": h, "held": by, "words": by.as_ref().map(|b| b.words(&body.label, stands_m)),
         });
     }
     if let Some(t) = at_s {

@@ -1694,6 +1694,7 @@ LP1's climb, the landing's mirror: survey a world as `plan_descent` does, stand 
 | `orbit_m` | number (metres) | optional | The orbit's height above the world's mean radius, m (default the lowest clear of the air). |
 | `pad_height_m` | number (metres) | optional | Height of the pad's table above the ground, m. |
 | `afloat` | true or false | optional | FL2: it stands in the liquid at the place in place of a pad, on ballast if it needs it to stay upright, lets the ballast go and lights its engines under the surface. The answer then has `afloat`. |
+| `aloft` | any JSON | optional | LA5: it leaves from the air in place of a pad, let go by what held it up: `{height_m}` over the ground, or a craft as `plan_descent`'s `lander` gives one (`{design}`, `{build}`), from where its own gas bag holds it. The answer then has `aloft`. |
 | `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `plan_hop`

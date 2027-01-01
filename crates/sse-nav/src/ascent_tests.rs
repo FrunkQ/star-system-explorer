@@ -386,3 +386,30 @@ fn a_stage_keeps_propellant_back_and_the_load_pays_for_it() {
     v.stages[0].keep_kg = 1.0e9;
     assert!(v.check().is_err());
 }
+
+/// A rocket far too strong for the world it leaves, and so long that its nose
+/// swings slowly, still gets to orbit: it stops its engines, turns level while
+/// it drifts, and only then lights them again.
+#[test]
+fn a_saturn_v_leaves_the_moon_and_mercury() {
+    let s = settings();
+    let none = |_: f64| AirAt::default();
+    for (name, radius_m, gravity_m_s2) in
+        [("Moon", 1_737_400.0, 1.625), ("Mercury", 2_439_700.0, 3.7)]
+    {
+        let site = Site {
+            name: name.into(),
+            radius_m,
+            gravity_m_s2,
+            ground_m: 0.0,
+            spin_m_s: 3.0,
+            air: &none,
+        };
+        for target in [None, Some(100_000.0)] {
+            let a = ascend(&s.ascent, &site, &apollo_11(), target).unwrap();
+            assert_eq!(a.outcome.result, "orbit", "{name} {:#?}", a.outcome);
+            let lit = a.telemetry.iter().find(|t| t.t > when(&a, "lit")).unwrap();
+            assert!(lit.pitch_deg < 20.0, "{name} {lit:#?}");
+        }
+    }
+}

@@ -340,6 +340,7 @@
      "sutton_graves_default": 0.000175,
      "slope_limit_deg": 15.0,
      "roughness_limit_m": 5.0,
+     "roll_slope_limit_deg": 3.0,
      "site_radius_m": 2000.0,
      "entry_fpa_deg": -2.0,
      "ride": {

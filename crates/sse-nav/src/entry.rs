@@ -805,12 +805,14 @@ fn lander(s: &EntrySettings, ship: &Ship, h: &Hull, tol: f64) -> Lander {
         cd: h.cd,
         nose_radius_m: h.nose_m,
         chute: ship.landing.as_ref().and_then(|l| l.chute.clone()),
+        drogue: None,
         engine: (thrust > 0.0 && ship.exhaust_km_s > 0.0).then(|| Engine {
             thrust_n: thrust,
             isp_s: ship.exhaust_km_s * 1000.0 / G0,
             propellant_kg: ship.propellant() * 1000.0,
             vacuum_thrust_n: None,
             vacuum_isp_s: None,
+            on_air: false,
         }),
         heat_limit_w_cm2: h.flux_limit / 1.0e4,
         g_limit: tol,
@@ -820,8 +822,12 @@ fn lander(s: &EntrySettings, ship: &Ship, h: &Hull, tol: f64) -> Lander {
         steered: false,
         flip: None,
         sets_down_on: None,
+        wings: None,
         belly_down: false,
         jettison_kg: 0.0,
+        let_go_m: None,
+        lights_m: None,
+        brakes: None,
     }
 }
 

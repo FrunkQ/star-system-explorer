@@ -9,9 +9,14 @@ examples". Say "liquid", not "water".
 | Package | State | Log |
 |---|---|---|
 | LA1 whether and how any craft can land, from its own parts; every craft offered on Land | built | `packages/LA1-can-it-land.md` |
-| LA2 the turn from belly to tail, worked out from its weight, its engines and how far they swivel; they light first | built, goes up after LA1 | [log](../packages/LA2-turning.md) |
-| LA3 a runway landing that is flown, not only checked | not started | |
-| LA4 other ways down: shields and chutes on the real capsules, chutes in stages, airbags, sky crane, rotors | not started | |
+| LA2 the turn from belly to tail, worked out from its weight, its engines and how far they swivel; they light first | built, in PR 1570 with LA1 | [log](../packages/LA2-turning.md) |
+| LA3 a runway landing flown: glide, flare, touchdown and roll, for any craft with wings and wheels | built, goes up after 1570 | [log](../packages/LA3-runway.md) |
+| LA4 capsules on their own shields and parachutes, small ones first, the rest of the craft left behind | built, goes up with LA3 | [log](../packages/LA4-capsules.md) |
+| LA5 balloons: how high any gas bag holds its craft in any air, and a launch from there | built but for the Take off screen, which waits for PR 1582 | [log](../packages/LA5-balloons.md) |
+| LA6 parachutes on any craft, a shield and shell dropped on the way, airbags and a sky crane; Pathfinder and Curiosity as they came in | built | [log](../packages/LA6-onto-mars.md) |
+| LA7 blades that hold a craft up, and rockets in the last metre; Dragonfly, Soyuz, Shenzhou | built | [log](../packages/LA7-blades-and-last-rockets.md) |
+
+The Saturn V leaves the Moon and Mercury too: the LA7 log, at its end.
 
 Floating, splashdowns and launches from a liquid belong to the thread "Float and launch craft on water". It reads
 `crates/sse-nav/src/figures.rs` (outline, closed volume, middle of mass full and empty) and owns the liquid branch of the

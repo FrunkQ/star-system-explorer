@@ -53,10 +53,16 @@ try {
   await says(`${mars}moon-lander`, "no", "it would burn");
   await shot(gm, "any-ship-2-burns");
   // A real capsule's pack gives its shape and weight only: never told it cannot, and told what is missing.
-  await says("apollo-cm", "unknown", "heat shield, parachutes");
+  await says("starliner", "unknown", "heat shield, parachutes");
+  await says("soyuz-ms", "yes", "Its Soyuz descent module can land on Earth. The rest is left behind to burn");
   await shot(gm, "any-ship-4-not-known");
   await says(`${mars}tanker`, "no", "no legs");
   await shot(gm, "any-ship-3-no-legs");
+  // A winged one glides in and rolls to a stop (LA3), where the air is thick enough.
+  await says("space-shuttle-orbiter", "yes", "It can land on Earth");
+  assert.match(await gm.locator("[data-verdict-card]").innerText(), /glide.*along the ground on its wheels/s);
+  await shot(gm, "any-ship-5-rolls");
+  await says(`${mars}tanker`, "no", "no legs");
   // Never refused: it can still be flown, danger and all.
   assert.match(await gm.locator("[data-land]").innerText(), /Land anyway/);
   assert.deepEqual(errors, []);

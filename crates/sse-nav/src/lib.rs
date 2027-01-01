@@ -14,6 +14,7 @@
 //! not small. Moons and planets' pulls along the way come later.
 
 pub mod ascent;
+pub mod balloon;
 pub mod base;
 pub mod blast;
 pub mod breakup;
@@ -36,6 +37,7 @@ pub mod flightplan;
 pub mod float;
 pub mod forms;
 pub mod ftl;
+pub mod glide;
 pub mod ground;
 pub mod hang;
 pub mod hazards;
@@ -1032,6 +1034,8 @@ fn order(mut c: Vec<Course>, p: Prefer) -> Vec<Course> {
 
 #[cfg(test)]
 mod ascent_tests;
+#[cfg(test)]
+mod balloon_tests;
 #[cfg(test)]
 mod blast_tests;
 #[cfg(test)]

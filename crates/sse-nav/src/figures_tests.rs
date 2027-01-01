@@ -231,12 +231,22 @@ fn any_craft_on_any_world_gets_a_plain_answer() {
             let at = format!("{id} on {}: {}", w.0, v.words);
             assert!(!v.words.contains("NaN") && !v.words.contains("inf"), "{at}");
             match v.can {
-                Can::Yes => assert!(v.fails.is_empty() && f.unknown.is_empty(), "{at}"),
+                // On its wings it lands with its engines off: what they burn need not be known.
+                Can::Yes => assert!(
+                    v.fails.is_empty()
+                        && (f.unknown.is_empty()
+                            || f.wings.is_some() && f.wheels.is_some()
+                            || f.home.is_some()),
+                    "{at}"
+                ),
                 Can::No => assert!(!v.fails.is_empty(), "{at}"),
                 Can::Unknown => assert!(v.fails.is_empty() && v.words.contains("not"), "{at}"),
             }
             // Nothing lands with nothing to stand on.
-            assert!(v.can != Can::Yes || f.stands != Stands::Nothing, "{at}");
+            assert!(
+                v.can != Can::Yes || f.stands != Stands::Nothing || f.home.is_some(),
+                "{at}"
+            );
         }
     }
     let can = |id: &str| all[id].1.each_ref().map(|v| v.can);
@@ -249,13 +259,20 @@ fn any_craft_on_any_world_gets_a_plain_answer() {
         can(&craft("moon-lander")),
         [Can::Yes, Can::Yes, Can::No, Can::Yes]
     );
-    // Stations and whole rockets do not land.
-    for id in ["saturn-v-apollo", "fan.for-all-mankind-parts.moonlab"] {
-        assert_eq!(can(id), [Can::No; 4], "{id}");
+    // Stations do not land, and of a whole rocket only the capsule on its top does.
+    assert_eq!(can("fan.for-all-mankind-parts.moonlab"), [Can::No; 4]);
+    assert_eq!(
+        can("saturn-v-apollo"),
+        [Can::No, Can::No, Can::Yes, Can::Yes]
+    );
+    assert_eq!(
+        all["saturn-v-apollo"].1[2].words,
+        "Its Apollo command module can land on Earth. The rest is left behind to burn."
+    );
+    // Wings and wheels bring the orbiters home through any air thick enough.
+    for id in ["space-shuttle-orbiter", "buran-orbiter"] {
+        assert_eq!(can(id), [Can::No, Can::No, Can::Yes, Can::Yes], "{id}");
     }
-    // A capsule is not told it cannot come down through air because no part is a parachute yet.
-    assert_eq!(can("apollo-cm")[2], Can::Unknown);
-    assert_eq!(can("space-shuttle-orbiter")[2], Can::Unknown);
 }
 
 /// A craft with no legs comes down where a tower takes hold of it, and the parts agree with the maker's own figures.
@@ -356,8 +373,9 @@ fn nothing_that_really_landed_is_told_it_cannot() {
         for (id, on) in &all {
             let b = built(&parts, id).unwrap_or_else(|| panic!("{id} has no parts"));
             let v = down(&parts, &b, world(on)).0;
-            // A rover is carried down, and the answer says so.
-            let carried = b.figures.drives && v.words.contains("something has to carry it there");
+            // A rover or a helicopter is carried down, and the answer says so.
+            let carried = (b.figures.drives || b.figures.blades.is_some())
+                && v.words.contains("something has to carry it there");
             // Starship and its booster came down into a tower's arms or upright into the sea, the booster from where
             // it let go of the ship and not from orbit.
             let family = ["starship", "super-heavy", "booster", "tanker", "stack"];
@@ -383,4 +401,109 @@ fn nothing_that_really_landed_is_told_it_cannot() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The Space Shuttle comes home to a runway from what its parts say (LA3). Its crews' manual (OI-25) has it touch at 195
+/// to 205 knots (100 to 105 m/s) and at 3 ft/s, on tyres good to 225 knots, and Buran touched at 280 to 360 km/h (78 to
+/// 100 m/s). None of that but the tyres is told to the sums.
+#[test]
+fn the_shuttle_glides_home_to_a_runway() {
+    let parts = every_pack();
+    for (id, kg, touches) in [
+        ("space-shuttle-orbiter", 95_000.0, 88.0..108.0),
+        ("buran-orbiter", 82_000.0, 78.0..100.0),
+    ] {
+        let mut b = built(&parts, id).unwrap();
+        // As heavy as it came home.
+        b.figures.dry_kg = kg;
+        let [moon, mars, earth, titan] = WORLDS.map(|w| down(&parts, &b, w));
+        println!(
+            "{id} {:?}\n{:?}\n{:?}\n{:?}",
+            b.figures.wings, earth.2.outcome, mars.0, titan.0
+        );
+        for e in &earth.2.events {
+            println!("  {:.0} {}", e.t_s, e.text);
+        }
+        assert_eq!(earth.0.can, Can::Yes, "{id}: {}", earth.0.words);
+        let o = &earth.2.outcome;
+        let r = o.roll.as_ref().expect("it rolls");
+        assert!(touches.contains(&r.speed_m_s), "{id}: {r:?}");
+        assert!((0.3..2.0).contains(&o.touchdown_m_s), "{id}: {o:?}");
+        assert!((1_200.0..3_500.0).contains(&r.distance_m), "{id}: {r:?}");
+        assert!((10.0..22.0).contains(&r.approach_deg), "{id}: {r:?}");
+        assert!(o.peak_g < 3.0, "{id}: {o:?}");
+        let last = earth.2.telemetry.last().unwrap();
+        assert!(last.phase == "roll" && last.speed_m_s < 0.01, "{last:?}");
+        // Mars's air is too thin for these wings, and with none there is nothing to glide on. Titan's is thick.
+        assert_eq!(mars.0.can, Can::No, "{id}: {}", mars.0.words);
+        assert!(
+            mars.0.words.contains("wings hold it up"),
+            "{}",
+            mars.0.words
+        );
+        assert_eq!(moon.0.can, Can::No, "{id}: {}", moon.0.words);
+        assert_eq!(titan.0.can, Can::Yes, "{id}: {}", titan.0.words);
+        assert!(titan.2.outcome.roll.as_ref().unwrap().speed_m_s < 30.0);
+        // With its wheels not told, it is not known: with its wings gone, it falls.
+        let mut c = b.clone();
+        (c.figures.wheels, c.figures.stands) = (None, Stands::Nothing);
+        assert_eq!(down(&parts, &c, WORLDS[2]).0.can, Can::Unknown);
+    }
+}
+
+/// Each capsule comes home on its own shield and parachutes, about as fast as its agency says: the sums are not told.
+#[test]
+fn the_real_capsules_come_home_on_their_parachutes() {
+    let parts = every_pack();
+    for (id, real_m_s) in [
+        ("mercury", 9.1),
+        ("gemini", 9.1),
+        ("apollo-cm", 9.8),
+        ("soyuz-ms", 7.2),
+        ("shenzhou", 7.0),
+        ("dragon-2", 7.6),
+        ("orion", 7.6),
+    ] {
+        let b = built(&parts, id).unwrap();
+        let [moon, mars, earth, titan] = WORLDS.map(|w| down(&parts, &b, w));
+        let o = &earth.2.outcome;
+        println!(
+            "{id}: {:.1} m/s (real {real_m_s}), {:.1} g, {:.0} W/cm2 of {:.0}, {:.0} s\n  {}\n  {}\n  {}\n  {}",
+            o.touchdown_m_s, o.peak_g, o.peak_heat_w_cm2, earth.1.heat_limit_w_cm2, o.duration_s,
+            earth.0.words, mars.0.words, moon.0.words, titan.0.words
+        );
+        for e in &earth.2.events {
+            println!("    {:.0} {}", e.t_s, e.text);
+        }
+        assert_eq!(earth.0.can, Can::Yes, "{id}: {}", earth.0.words);
+        // Where rockets take off the last of it (LA7), its speed is the one before they fire.
+        let falls_m_s = match earth.1.brakes {
+            Some(_) => o.chute_terminal_m_s.unwrap(),
+            None => o.touchdown_m_s,
+        };
+        assert!((falls_m_s / real_m_s - 1.0).abs() < 0.16, "{id}: {o:?}");
+        assert!(o.peak_g < 9.0, "{id}: {o:?}");
+        let at = |kind: &str| {
+            earth
+                .2
+                .events
+                .iter()
+                .find(|e| e.kind == kind)
+                .map(|e| e.t_s)
+        };
+        assert!(at("drogue").unwrap() < at("chute").unwrap(), "{id}");
+        // Mars's air is too thin for what was packed for Earth; Titan's is thick. The Moon has none: its engines decide.
+        assert_eq!(mars.0.can, Can::No, "{id}: {}", mars.0.words);
+        assert!(
+            mars.0.words.contains("too thin for its parachutes"),
+            "{}",
+            mars.0.words
+        );
+        assert_eq!(titan.0.can, Can::Yes, "{id}: {}", titan.0.words);
+        assert_ne!(moon.0.can, Can::Yes, "{id}: {}", moon.0.words);
+        // Without its mains it is lost.
+        let mut c = b.clone();
+        c.figures.home.as_mut().unwrap().mains = None;
+        assert_ne!(down(&parts, &c, WORLDS[2]).0.can, Can::Yes, "{id}");
+    }
 }
