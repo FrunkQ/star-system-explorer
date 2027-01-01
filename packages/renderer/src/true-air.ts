@@ -604,7 +604,8 @@ export function withAir(ground: TrueTexture, tiles: readonly WeatherTile[], colo
   const layers = Array.from({ length: n }, () => new Uint8Array(ground.width * ground.height * 4));
   const tex = paint(st, g, ground.width, ground.height, tint, null, c, DEEP_AIR, f, n ? layers : null);
   const decks: CloudDecks | undefined = n ? { width: ground.width, height: ground.height, layers, freq: coverFrequency(spacing(st.n)), offsets: coverOffsets(seed, at_s), ...(at_s !== undefined ? { banks: { seed, at_s } } : {}), zonal: new Float32Array(ground.height * 4), ...deckHeights(cells, n) } : undefined;
-  return { tex, said: words(st, false), ground, clouds: { width: ground.width, height: ground.height, data: c, mean: [0, 0, 0], filter: f, ...(decks ? { decks } : {}) } };
+  const clear = (!st.cover || st.cover.every((v) => v === 0)) && c.every((v) => v === 0) && f.every((v) => v === 255);
+  return { tex, said: words(st, false), ground, clouds: { width: ground.width, height: ground.height, data: c, mean: [0, 0, 0], filter: f, ...(decks ? { decks } : {}), ...(clear ? { clear } : {}) } };
 }
 
 // ------------------------------------------------------------------ the picture carried by its winds (VP-A1)
