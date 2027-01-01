@@ -213,12 +213,14 @@ try {
   assert.equal(await map.locator("[data-grid]").getAttribute("data-grid-fade"), "soft");
   await shot("5b-vector");
   // UR5b: one turn of the wheel goes out from here to the galaxy's own level and back in, in Wireframe and on the chart.
+  // The hand rests while a level is on its way: turned on through that wait, the wheel goes past the level, as it should.
+  const arrived = () => page.waitForFunction(() => document.querySelector("[data-between-levels]")?.hidden, null, { timeout: 60000 });
   const wheelTo = async (way, there) => {
     const b = await page.locator("[data-level-page], [data-level-picture]").first().boundingBox();
     await page.mouse.move(b.x + b.width * 0.4, b.y + b.height * 0.6);
-    for (let i = 0; i < 90 && !(await page.locator(there).count()); i++) (await page.mouse.wheel(0, way === "in" ? -120 : 120), await page.waitForTimeout(120));
+    for (let i = 0; i < 90 && !(await page.locator(there).count()); i++) (await page.mouse.wheel(0, way === "in" ? -120 : 120), await page.waitForTimeout(120), await arrived());
     await page.locator(there).first().waitFor({ timeout: 60000 });
-    await page.waitForFunction(() => document.querySelector("[data-between-levels]")?.hidden, null, { timeout: 60000 });
+    await arrived();
   };
   const here = ".ys [data-level-page='local'] [data-system]";
   await wheelTo("out", "[data-galaxy-3d] [data-place-mark]");
@@ -231,9 +233,10 @@ try {
     if (m) await page.mouse.move(m.x + m.width / 2, m.y + m.height / 2);
     await page.mouse.wheel(0, -120);
     await page.waitForTimeout(120);
+    await arrived();
   }
   await page.locator(".s3d").waitFor({ timeout: 60000 });
-  await page.waitForFunction(() => document.querySelector("[data-between-levels]")?.hidden, null, { timeout: 60000 });
+  await arrived();
   assert.ok(decodeURIComponent(page.url()).includes(named), `the wheel goes in to the system under the hand: ${page.url()}`);
   assert.equal(await page.locator("[data-level-picture]").count(), 1, "one picture");
   await shot("5d-wheel-in-to-a-system");

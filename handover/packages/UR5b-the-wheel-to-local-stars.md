@@ -38,6 +38,8 @@ the leaning hand, the far exposure. Pictures: project files `sse4/handover-scree
   hand (CI, 1 Jan 2027; check in `tags.e2e.mjs`).
 - The shared picture answers whoever asks for a whole picture while one is being looked at (`drawnWhole`). Before, that
   one waited for ever on a slow machine, and the level left lay over the galaxy. Seen at CPU x5 and x8; cleared after.
+- A test that turns the wheel until a level is drawn must rest while `[data-between-levels]` shows. A slow machine draws the
+  level late, the hand is on the picture between, and the wheel goes past it to the next (CI, 1 Jan 2027).
 
 **Not done.** Local stars to System is UR6. A map whose unit is no length has no place in the galaxy, so the wheel ends there.
 Players' screens have no live upper levels. **Not looked at:** a real graphics card, a phone.
