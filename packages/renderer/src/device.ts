@@ -24,15 +24,17 @@ export async function deviceCaps(): Promise<Capabilities> {
   return capsRead;
 }
 
+type Measure = (caps: Capabilities) => Promise<ProbeResult | null>;
+const measured: Measure = (caps) => import("./probe-gpu.ts").then((m) => m.measureProbe(caps));
+
 /** The measured speed: the cached probe for this adapter and browser, else null while one is measured in the background. */
-export async function deviceSpeed(caps: Capabilities): Promise<ProbeResult | null> {
+export async function deviceSpeed(caps: Capabilities, measure: Measure = measured): Promise<ProbeResult | null> {
   const key = probeKey(caps, typeof navigator !== "undefined" ? navigator.userAgent : "");
   const kept = loadProbe(storage(), key);
   if (kept) return (lastSpeed = kept);
   if (lastSpeed?.key === key) return lastSpeed;
   if (!speedProbe) {
-    speedProbe = import("./probe-gpu.ts")
-      .then((m) => m.measureProbe(caps))
+    speedProbe = measure(caps)
       .then((r) => {
         // A measure its own times disagree about does for this page; the next one measures again.
         if (r) ((lastSpeed = { ...r, key }), r.steady && saveProbe(storage(), lastSpeed));
@@ -42,6 +44,20 @@ export async function deviceSpeed(caps: Capabilities): Promise<ProbeResult | nul
       .catch(() => null);
   }
   return null;
+}
+
+/**
+ * The speed once this page has it, and the kind of drawing it was measured with: the measuring is waited for if it is
+ * under way, and never when it is over. A listener (`onPlacementChange`) hears only a measuring that ends after it began
+ * to listen. The kind is the one the views draw with, which is not always the one `caps` names.
+ */
+export async function speedSettled(caps: Capabilities, measure: Measure = measured): Promise<{ speed: ProbeResult | null; backend: Capabilities["backend"] }> {
+  // Kept on this device the views' way: asked the other way it would be measured again, and the kept one written over.
+  const agent = typeof navigator !== "undefined" ? navigator.userAgent : "";
+  const had = lastSpeed ?? (["webgpu", "webgl2"] as const).map((backend) => loadProbe(storage(), probeKey({ ...caps, backend }, agent))).find((r) => r) ?? null;
+  const speed = had ?? (await deviceSpeed(caps, measure)) ?? (await speedProbe, lastSpeed);
+  const kind = speed?.key.split("|")[0];
+  return { speed, backend: kind === "webgpu" || kind === "webgl2" ? kind : caps.backend };
 }
 
 let doubted = false;
