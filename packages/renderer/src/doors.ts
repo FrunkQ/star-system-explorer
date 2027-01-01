@@ -8,8 +8,9 @@ import type { Part, PartShape, PartSolid, ShipState } from "../../ui-contract/sr
 import type { BuiltPart, PlacedPart } from "./ship-build.ts";
 
 export type DoorSide = "nose" | "stern" | "top" | "underside" | "starboard" | "port-side";
-/** Two leaves that swing out from the middle, two that slide apart, or one hinged at an edge that lies out as a ramp. */
-export type DoorOpens = "leaves" | "slide" | "ramp";
+/** Two leaves that swing out from the middle, two that slide apart, or one hinged at an edge: let down as a ramp, or swung up
+ * to stand out over the way in. */
+export type DoorOpens = "leaves" | "slide" | "ramp" | "up";
 export interface BuiltDoor {
   side: DoorSide;
   /** In a side: how far it runs along the ship. In an end: how wide it is. */
@@ -133,11 +134,11 @@ export const leafOf = (key: string): string | null => {
 const prism = (from: number, to: number, corners: readonly P2[], L: number, R: number, more: Partial<PartSolid> = {}): PartSolid => ({ ...more, stations: [from, to].map((x) => ({ at: x / L, corners: corners.map(([y, z]): P2 => [y / R, z / R]) })) });
 
 /** A leaf as its wall piece stands shut, and how it opens: about a line, or along one. Part metres, x from the stern. */
-interface Leaf {
+export interface Leaf {
   /** Prisms along x. */
-  bits: { from: number; to: number; corners: P2[]; round?: { at: P2; r: number } }[];
+  bits: { from: number; to: number; corners: P2[]; round?: { at: P2; r: number }; tone?: "trim" }[];
   hinge?: { axis: [number, number, number]; at: [number, number, number]; deg: number };
-  /** Let down from a side wall about a line across it: the way out through that wall. */
+  /** Let down, or swung up, from a side wall about a line across it: the way out through that wall. */
   down?: P2;
   slide?: { axis: [number, number, number]; m: number };
 }
@@ -160,10 +161,13 @@ function opened(l: Leaf): Leaf["bits"] {
     const t = l.down;
     const s: P2 = [-t[1], t[0]];
     const T = t[0] * at[1] + t[1] * at[2];
+    const k = Math.sign(deg);
     return l.bits.map((b) => {
       const [ts, ss] = [b.corners.map((c) => dot2(c, t)), b.corners.map((c) => dot2(c, s))];
-      const [t0, t1, s0, s1] = [T + b.from - at[0], T + b.to - at[0], Math.min(...ss), Math.max(...ss)];
-      return { from: at[0] + T - Math.max(...ts), to: at[0] + T - Math.min(...ts), corners: ([[t0, s0], [t1, s0], [t1, s1], [t0, s1]] as P2[]).map(([a, c]): P2 => [t[0] * a + s[0] * c, t[1] * a + s[1] * c]) };
+      const [t0, t1] = [T + k * (b.from - at[0]), T + k * (b.to - at[0])].sort((p, q) => p - q) as P2;
+      const [x0, x1] = [at[0] + k * (T - Math.max(...ts)), at[0] + k * (T - Math.min(...ts))].sort((p, q) => p - q) as P2;
+      const [s0, s1] = [Math.min(...ss), Math.max(...ss)];
+      return { ...(b.tone ? { tone: b.tone } : {}), from: x0, to: x1, corners: ([[t0, s0], [t1, s0], [t1, s1], [t0, s1]] as P2[]).map(([a, c]): P2 => [t[0] * a + s[0] * c, t[1] * a + s[1] * c]) };
     });
   }
   // A plate in an end wall, swung a quarter round: what ran across it now runs along the ship.
@@ -232,11 +236,12 @@ export function doored(p: Part, given: BuiltDoor): { shape: PartShape; leaves: L
     const hole = clip(clip(mid, [0, 1], ha - GAP), [0, -1], ha - GAP);
     const face = end === "nose" ? L : 0;
     const o = end === "nose" ? 1 : -1;
-    if (d.opens === "ramp") {
+    if (d.opens === "ramp" || d.opens === "up") {
       const q = clip(clip(hole, [1, 0], hl - GAP), [-1, 0], hl - GAP);
-      const foot = Math.min(...q.map((c) => c[1]));
+      const up = d.opens === "up" ? 1 : -1;
+      const edge = Math.max(...q.map((c) => up * c[1])) * up;
       // About +y, z goes to +x by a positive turn.
-      leaves.push({ bits: [{ from: x0, to: x1, corners: q }], hinge: { axis: [0, 1, 0], at: [face, 0, foot - w], deg: 90 * o } });
+      leaves.push({ bits: [{ from: x0, to: x1, corners: q }], hinge: { axis: [0, 1, 0], at: [face, 0, edge + up * w], deg: -90 * up * o } });
     } else
       for (const s of [-1, 1]) {
         const q = clip(clip(hole, [-s, 0], -GAP / 2), [s, 0], hl - GAP);
@@ -278,13 +283,14 @@ export function doored(p: Part, given: BuiltDoor): { shape: PartShape; leaves: L
     };
     const bits = (qs: readonly P2[][], from = xa + GAP, to = xb - GAP, lift = 1) => qs.map((corners) => ({ from, to, corners, ...(b.round ? { round: { at: [0, 0] as P2, r: (b.half_m - w / 2) * k * lift } } : {}) }));
     if (standing && d.opens !== "leaves") {
-      // Flat plates just outside the wall: one let down on the ground in front of it, or two that go straight aside.
+      // Flat plates just outside the wall: one let down on the ground in front of it or swung up over the way in, or two that go straight aside.
       const T = Math.max(...[...of(-1), ...of(1)].flat().map((c) => dot2(c, f.t))) + GAP;
       const plate = (s0: number, s1: number) => {
         const q = [at2(f, T, s0), at2(f, T, s1), at2(f, T + w, s1), at2(f, T + w, s0)];
         return [{ from: xa + GAP, to: xb - GAP, corners: area(q) < 0 ? q.reverse() : q }];
       };
       if (d.opens === "ramp") leaves.push({ bits: plate(-ha, ha), hinge: { axis: [0, -f.t[1], f.t[0]], at: [xa - w, ...at2(f, T + w, 0)], deg: 90 }, down: f.t });
+      else if (d.opens === "up") leaves.push({ bits: plate(-ha, ha), hinge: { axis: [0, -f.t[1], f.t[0]], at: [xb + w, ...at2(f, T + w, 0)], deg: -90 }, down: f.t });
       else for (const s of [-1, 1]) leaves.push({ bits: plate(...([s * GAP / 2, s * ha].sort((x, y) => x - y) as P2)), slide: { axis: [0, s * f.s[0], s * f.s[1]], m: ha } });
     } else if (d.opens === "slide") {
       // Along the hull, just outside it.
@@ -299,10 +305,10 @@ export function doored(p: Part, given: BuiltDoor): { shape: PartShape; leaves: L
         const way = Math.sign(f.s[0] * f.t[1] - f.s[1] * f.t[0]) * -s;
         leaves.push({ bits: bits(qs), hinge: { axis: [1, 0, 0], at: [0, at[0], at[1]], deg: deg * way } });
       };
-      if (d.opens === "ramp") {
-        // At its lower edge in a side wall, so that it comes down as a way in; in the top or the underside, at one side.
+      if (d.opens === "ramp" || d.opens === "up") {
+        // At its lower edge in a side wall, so that it comes down as a way in, or at its upper one; in the top or the underside, at one side.
         const s = side === "starboard" || side === "port-side" ? (f.s[1] < 0 ? 1 : -1) : 1;
-        hung([...of(-1), ...of(1)], s, SWING);
+        hung([...of(-1), ...of(1)], d.opens === "up" ? -s : s, SWING);
       } else for (const s of [-1, 1]) hung(of(s), s, SWING);
     }
   }
@@ -356,12 +362,15 @@ export interface DoorRoom {
 }
 
 /** A part with a door laid out: the part itself hollow, and its leaves as parts clipped to it, as they are built (open unless `shut`). */
-export function layDoor(q: PlacedPart, door: BuiltDoor, shut: boolean): { part: Part; leaves: PlacedPart[] } {
-  const { shape, leaves } = doored(q.part, door);
-  const { length_m: L, radius_m: R } = shape;
-  return {
-    part: { ...q.part, shape },
-    leaves: leaves.map((l, i): PlacedPart => {
+export function layDoor(q: PlacedPart, door: BuiltDoor, shut: boolean): { part: Part; leaves: PlacedPart[]; room: DoorRoom } {
+  const { shape, leaves, room } = doored(q.part, door);
+  return { part: { ...q.part, shape }, leaves: hangLeaves(q, leaves, shut), room };
+}
+
+/** Leaves as parts of their own on the part they close, standing open or shut, and moved by the ship's states. */
+export function hangLeaves(q: PlacedPart, leaves: readonly Leaf[], shut: boolean): PlacedPart[] {
+  const { length_m: L, radius_m: R } = q.part.shape;
+  return leaves.map((l, i): PlacedPart => {
       const bits = shut ? l.bits : opened(l);
       const [lo, hi] = [Math.min(...bits.map((b) => b.from)), Math.max(...bits.map((b) => b.to))];
       const long = hi - lo;
@@ -374,7 +383,7 @@ export function layDoor(q: PlacedPart, door: BuiltDoor, shut: boolean): { part: 
         alone: false,
         figures: {},
         points: [],
-        shape: { hint: "box", length_m: long, radius_m: R, solids: bits.map((b) => prism(b.from - lo, b.to - lo, b.corners, long, R, b.round ? { round: { at: [b.round.at[0] / R, b.round.at[1] / R], r: b.round.r / R } } : {})) },
+        shape: { hint: "box", length_m: long, radius_m: R, solids: bits.map((b) => prism(b.from - lo, b.to - lo, b.corners, long, R, b.round ? { round: { at: [b.round.at[0] / R, b.round.at[1] / R], r: b.round.r / R } } : b.tone ? { tone: b.tone } : {})) },
         scale: { law: "fixed", stretch: false, widen: false, src: "geometry" },
         motion: { kind: l.hinge ? "hinge" : "slide", axis: how.axis, ...(l.hinge ? { at: [how.at[0] - lo, how.at[1], how.at[2]] as [number, number, number] } : {}), poses: shut ? { shut: 0, open: how.deg } : { open: 0, shut: -how.deg } },
       };
@@ -382,9 +391,11 @@ export function layDoor(q: PlacedPart, door: BuiltDoor, shut: boolean): { part: 
       const dx = lo + long / 2 - L / 2;
       const c = q.c;
       return { key: built.key, part, x0: q.x0 + lo, y: q.y, z: q.z, roll_deg: 0, built, ...(c && m ? { c: [c[0] + m[0] * dx, c[1] + m[1] * dx, c[2] + m[2] * dx] as [number, number, number], m, x0: q.x0 } : {}) };
-    }),
-  };
+  });
 }
+
+/** Whether a door, or a garage's gate, stands shut as its part is built: a door is open and a gate shut until somebody says otherwise. */
+export const builtShut = (b: Pick<BuiltPart, "door" | "shut">): boolean => b.shut ?? !b.door;
 
 /** How long a door is given to open or shut, seconds, until a design says otherwise on its States tab. */
 export const DOOR_S = 60;

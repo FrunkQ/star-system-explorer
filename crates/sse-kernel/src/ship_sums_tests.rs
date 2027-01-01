@@ -794,6 +794,16 @@ fn a_ship_s_states_are_summed_one_by_one_and_spin_gives_felt_gravity() {
         r["message"].as_str().unwrap().contains("does not move"),
         "{r}"
     );
+    // A garage's own gate is a door: a state opens or shuts it, and nothing else.
+    for (pose, kept) in [("open", true), ("shut", true), ("ajar", false)] {
+        let r = ask(
+            &mut k,
+            json!({"op": "keep_design", "design": {"format": "sse.design/1", "id": format!("gate-{pose}"),
+            "made": {"build": {"name": "x", "parts": [{"key": "g", "part": "room-garage"}]}},
+            "states": [{"id": "a", "poses": {"g": pose}}]}, "at_s": 0}),
+        );
+        assert_eq!(r["type"] != "error", kept, "{pose}: {r}");
+    }
     let r = ask(
         &mut k,
         json!({"op": "keep_design", "design": {"format": "sse.design/1", "id": "lab-4",

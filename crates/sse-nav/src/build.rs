@@ -447,6 +447,10 @@ pub struct BuiltPart {
     /// the picture's; here it is what a state may open or shut.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub door: Option<serde_json::Value>,
+    /// What a room's first wall carries, over what its part says: a `gate` is
+    /// such a door too.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opening: Option<String>,
 }
 
 /// How a door stands in a state.

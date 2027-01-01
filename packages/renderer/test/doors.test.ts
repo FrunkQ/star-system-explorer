@@ -59,7 +59,7 @@ test("open, the way in is clear on every side and with every kind of leaf; shut,
     const p = palette.parts.find((x) => x.id === part)!;
     assert.ok(takesDoor(p), part);
     for (const side of floor ? SIDES.slice(2) : SIDES)
-      for (const opens of ["leaves", "slide", "ramp"] as const) {
+      for (const opens of ["leaves", "slide", "ramp", "up"] as const) {
         const door = doorAsBuilt(p, { ...usualDoor(p, side), opens, ...(floor ? { floor: "stern" as const } : {}) });
         const say = `${part} ${side} ${opens}${floor ? " standing" : ""}`;
         const [open, shut] = [false, true].map((s) => model([{ key: "a", part, door, ...(s ? { shut: true } : {}) }]));
@@ -199,7 +199,7 @@ test("a first door gives a ship its two states, a second joins them, and they go
 test("no door strikes the ship as it opens or shuts", () => {
   for (const part of Object.keys(HOSTS))
     for (const side of SIDES)
-      for (const opens of ["leaves", "slide", "ramp"] as const) {
+      for (const opens of ["leaves", "slide", "ramp", "up"] as const) {
         const p = palette.parts.find((x) => x.id === part)!;
         const m = placeBuild(build([{ key: "a", part, door: { ...usualDoor(p, side), opens } }]), palette).placed;
         assert.deepEqual(movingHits(m, doorStates([], ["a"], null).states), [], `${part} ${side} ${opens}`);
@@ -218,4 +218,33 @@ test("the ready examples: nothing strikes anything as their doors move, and the 
   const on = m("gannet");
   assert.equal(insideOf(on, doorPlaces(on)[0]!, m("dunnock")).fits, "in");
   assert.equal(insideOf(on, doorPlaces(on)[0]!, m("kittiwake")).fits, "no");
+});
+
+test("a garage's own gate is a door: shut until somebody opens it, clear when it is up, and room for a rover behind it", () => {
+  const styles = [undefined, ...base.provides.other.palette.room_styles.filter((s: { masses?: unknown }) => !s.masses).map((s: { id: string }) => s.id)] as (string | undefined)[];
+  for (const style of styles)
+    for (const turn_deg of [0, 90, 180, 270]) {
+      const room: BuiltPart = { key: "g", part: "room-garage", turn_deg, ...(style ? { style } : {}) } as BuiltPart;
+      const say = `${style ?? "plain"} turned ${turn_deg}`;
+      const [shut, open] = [model([room]), model([{ ...room, shut: false }])];
+      const [opened, closed] = [model([room], { g: "open" }), model([{ ...room, shut: false }], { g: "shut" })];
+      const [d] = doorPlaces(open);
+      assert.ok(d && !d.shut && doorPlaces(shut)[0]!.shut && !doorPlaces(opened)[0]!.shut && doorPlaces(closed)[0]!.shut, say);
+      // Out through the gate from the middle of the room, at a few places across it and up it.
+      const o = d.facing;
+      const across: V3 = [0, o[2], -o[1]];
+      for (const [a, b] of [[0.013, 0.01], [0.42, 0.3], [-0.42, 0.3], [0.4, -0.35]] as const) {
+        const at = (out: number): V3 => d.at.map((x, i) => x + o[i]! * out + across[i]! * a * d.clear_m[0] + (i ? 0 : b * d.clear_m[1])) as V3;
+        assert.equal(hits(open, at(-4), at(8)), 0, `${say}: open`);
+        assert.equal(hits(opened, at(-4), at(8)), 0, `${say}: opened by its state`);
+        assert.ok(hits(shut, at(-4), at(8)) > 0 && hits(closed, at(-4), at(8)) > 0, `${say}: shut`);
+      }
+      assert.ok(d.clear_m[0] > 5 && d.clear_m[1] > 2.2, `${say}: ${d.clear_m}`);
+      const buggy = base.provides.other.examples.find((e: { id: string }) => e.id === "garage").build.parts.filter((b: BuiltPart) => b.key.startsWith("buggy"));
+      const root = buggy[0];
+      const { on: _o, place: _p, point: _q, across: _a, sink_m: _s, flip: _f, ...own } = root;
+      assert.equal(insideOf(open, d, model([own, ...buggy.slice(1)])).fits, "in", say);
+    }
+  // None under soil, or grown and not built.
+  assert.equal(doorPlaces(model([{ key: "g", part: "room-garage", cover_m: 2 } as BuiltPart])).length, 0);
 });
