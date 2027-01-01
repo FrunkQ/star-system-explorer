@@ -4273,7 +4273,8 @@ fn a_round_stops_at_moons_and_fills_up_at_one() {
         ]}}}
     }));
     let mut k = open_sol_with(&more, &[]);
-    let t0 = 788_918_400_i64;
+    // 2025, near the date the moons' own tables count from: billions of years off it, a second is lost in a double.
+    let t0 = crate::clock::present_s() + 788_918_400;
     let [europa, ganymede, titan] =
         ["Europa", "Ganymede", "Titan"].map(|n| world(&mut k, n)["address"].clone());
     let r = send(

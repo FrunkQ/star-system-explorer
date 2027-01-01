@@ -31,6 +31,7 @@ Alex, 1 Jan 2027, 19:16 UTC: "Will ships just plot their supply runs now and do 
 - No swinging past one moon to reach another, no landing on a moon, and nothing chooses its own stops (4.1).
 - A moon's moon counts as its planet's.
 - A coasting trip from a planet to its moon that is given longer than the slowest direct path has no answer.
+- A measured moon's place is read from a date held in a double, counted from 2000. Billions of years off, a step of one second is lost, so its speed reads zero and no trip to it is found.
 - A seat that reads only the chart's numbers gets planets only.
 - Climbing down to a giant's air and back is not priced here. The floating stations thread does that from the parking orbit down.
 
