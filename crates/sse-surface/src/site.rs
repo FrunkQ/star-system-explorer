@@ -138,8 +138,10 @@ pub fn site_over(
     // below the sea's level on dry land stays dry.
     let here = from_lat_lon(lat_deg, lon_deg);
     let own = heights.borrow_mut().at(here);
+    // Only a world with a sea has one over its low ground: elsewhere the datum
+    // is a mark to measure from (Titan's lakes stand at levels of their own).
     let sea = a.sea_stands_m(here, a.octaves_at(level));
-    let liquid_level = if own < sea {
+    let liquid_level = if a.has_sea() && own < sea {
         Some(sea)
     } else {
         a.lake_over(here, own)
@@ -150,8 +152,6 @@ pub fn site_over(
     // A sea frozen over has no liquid to name, and is still what a craft comes down on.
     let surface_m = if let Some((_, level)) = basin {
         level
-    } else if own < sea && !a.has_sea() {
-        h0
     } else {
         liquid_level.unwrap_or(h0)
     };
