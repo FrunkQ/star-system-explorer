@@ -7,6 +7,7 @@
   "plates": "wireframe",
   "gaps": "bar",
   "sources": "section",
+  "numbered": true,
   "letterhead": {
     "use": "brand",
     "lines": [
@@ -21,17 +22,17 @@
     "gap": "",
     "gap_short": "",
     "labels": {
-      "section.summary": "1. Summary",
-      "section.overview": "1. Overview",
-      "section.star": "2. Primary",
-      "section.worlds": "3. Bodies in orbit",
-      "section.world": "2. General",
-      "section.air": "3. Atmosphere and hydrosphere",
-      "section.hazards": "4. Surface and hazards",
-      "section.people": "5. Settlement",
-      "section.moons": "6. Satellites",
-      "section.systems": "2. Systems",
-      "section.story": "7. Unconfirmed reports",
+      "section.summary": "Summary",
+      "section.overview": "Overview",
+      "section.star": "Primary",
+      "section.worlds": "Bodies in orbit",
+      "section.world": "General",
+      "section.air": "Atmosphere and hydrosphere",
+      "section.hazards": "Surface and hazards",
+      "section.people": "Settlement",
+      "section.moons": "Satellites",
+      "section.systems": "Systems",
+      "section.story": "Unconfirmed reports",
       "section.plate": "Figure 1",
       "line.body.mass": "Mass",
       "line.orbit.semi_major_axis": "Semi-major axis",
@@ -45,7 +46,15 @@
       "page.star": "Primary report",
       "page.station": "Installation report",
       "page.sector": "Sector report",
-      "brand.fallback": "Independent Survey Office"
+      "brand.fallback": "Independent Survey Office",
+      "section.stars": "Stellar components",
+      "section.orbit": "Orbit and rotation",
+      "section.life": "Biological assessment",
+      "section.stations": "Installations",
+      "section.belts": "Minor body populations",
+      "section.rings": "Rings and minor objects",
+      "section.extent": "Extent",
+      "section.about": "Remarks"
     }
   }
 }

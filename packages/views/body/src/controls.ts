@@ -2,24 +2,24 @@ import { type SeenFrom, type ViewControlsSpec } from "../../../ui-contract/src/i
 
 /**
  * The World level's globe in the one frame (UF3). Chart is the survey relief recipe, True the true-colour recipe (a
- * recipe chosen by hand on the card still wins), Wireframe the globe's facets, coasts and height contours in the viewer's
- * Wireframe look (WF2, globe-wire.ts). The globe is always round, so Chart is laid in space (one render engine design
- * 18.10): no 3D entry; a choice kept as 3D is Chart. Seen from: the pole, a tilted view, the equator, or turned by hand.
+ * recipe chosen by hand on the card still wins): Chart 2D is the planet map, the whole surface laid flat, and Chart 3D the
+ * globe with the map's own overlays on it (Alex, 1 Jan 2027: "the globe at world level showing the same currents and
+ * points of interest"). Wireframe the globe's facets, coasts and height contours in the viewer's
+ * Wireframe look (WF2, globe-wire.ts). Seen from, on the globe: the pole, a tilted view, the equator, or turned by hand.
  */
 /** Scale: the globe is one world, the same either way. Band: Visible is the globe; Mag replaces it with the field's cut
  * (magnetic fields design 8 and 9: Mag replaces the picture, never overlays it). Composite (XO17) with Visible and Mag
  * shows the globe with the field's cut beside it. HUD (design 19.3, World): Grid and scale rings is the graticule, laid
- * over every style by the same tick; the world's place names and your places are on its planet map until the globe
- * carries labels (UR6); its moons' paths are In space; craft come with UR8; choosing a site and landing are the Ground level's (UF4). */
+ * over every style by the same tick; the world's place names and your places are on its Chart, flat or turned; its moons' paths are In space; craft come with UR8; choosing a site and landing are the Ground level's (UF4). */
 export const BODY_CONTROLS: ViewControlsSpec = {
-  styles: { chart: true, true: true, wireframe: true },
-  chartTurns: true,
+  styles: { chart: true, "3d": true, true: true, wireframe: true },
+  flat: true,
   scale: { readable: true, real: true },
   hud: true,
   hudDraws: ["scale"],
   hudWhy: {
-    names: "The names of the world's places are on its planet map (Show the map on the card) until the globe carries labels",
-    places: "Your places on this world are marked on its planet map (Show the map on the card)",
+    names: "The world's named places are on its Chart, flat or turned, by the switch Points of interest there",
+    places: "Your places on this world are on its Chart, flat or turned, by the switch Points of interest there",
     orbits: "Its moons' paths are drawn In space, the system's view framed on this world",
     unsurveyed: "Unsurveyed ground is not marked on the globe yet",
     tracks: "Craft round this world are drawn In space until craft join the one stage (UR8)",
@@ -36,7 +36,7 @@ export const BODY_CONTROLS: ViewControlsSpec = {
   },
   bands: { visible: true, infrared: "The globe is drawn in visible light for now", ultraviolet: "The globe is drawn in visible light for now", xray: "The globe is drawn in visible light for now", radio: "The globe is drawn in visible light for now", mag: true },
   steps: { visible: "full", mag: "mapped" },
-  composite: { chart: true, true: true },
+  composite: { "3d": true, true: true, chart: "The flat map shows the ground alone: turn it to Chart 3D or True for Composite" },
   long: true,
   sky: true,
 };
@@ -45,9 +45,12 @@ export const BODY_CONTROLS: ViewControlsSpec = {
 const STAR_NOT_YET = "A star's disc is drawn in visible light and X-rays for now";
 export const STAR_CONTROLS: ViewControlsSpec = {
   ...BODY_CONTROLS,
-  styles: { ...BODY_CONTROLS.styles, wireframe: "A star's disc is drawn by its own light: Chart and True draw it" },
+  // A disc has no map to lay flat: its Chart is the turned one.
+  styles: { chart: true, true: true, wireframe: "A star's disc is drawn by its own light: Chart and True draw it" },
   bands: { visible: true, infrared: STAR_NOT_YET, ultraviolet: STAR_NOT_YET, xray: true, radio: STAR_NOT_YET, mag: "A star's magnetic field is not drawn yet" },
   steps: { visible: "full", xray: "mapped" },
+  flat: undefined,
+  chartTurns: true,
   composite: undefined,
   hudDraws: [],
   hudWhy: { ...BODY_CONTROLS.hudWhy, names: "A star's disc carries no names", scale: "A star's disc has no grid laid on it yet", places: "Your places are marked on worlds, not on a star's disc" },

@@ -20,7 +20,7 @@ export interface BuiltinLogo {
 export const BUILTIN_LOGOS: readonly BuiltinLogo[] = (builtin as { logos: BuiltinLogo[] }).logos;
 
 /** A brand as the letterhead reads it: the seat's brand with the two optional fields of design 7.1. */
-export type LetterheadBrand = SeatBrand & { accent?: string; motto?: string; /** The logo is a light mark drawn in ink (the built-in ones). */ mono?: boolean };
+export type LetterheadBrand = SeatBrand;
 
 const ACCENT = /^#[0-9a-fA-F]{6}$/;
 
@@ -76,7 +76,8 @@ export function letterheadBlock(ed: Edition, page: AtlasPage, ctx: LetterheadCon
     ...(ctx.brand?.motto ? { motto: ctx.brand.motto } : {}),
     ...(logo ? { logo, ...(ctx.brand?.mono ? { logoMono: true } : {}) } : {}),
     ...(art ? { art: art.lines, artLabel: art.label } : {}),
-    lines: ed.letterhead.lines.map((l) => fillSlots(l, slots)).filter((l) => l.trim()),
+    // A line whose slot has nothing to say goes: a player's copy has no date to be "issued".
+    lines: ed.letterhead.lines.filter((l) => ![...l.matchAll(/\{([^}]+)\}/g)].some((m) => slots[m[1]!] === "")).map((l) => fillSlots(l, slots)).filter((l) => l.trim()),
     ...(ed.letterhead.stamp ? { stamp: fillSlots(ed.letterhead.stamp, slots) } : {}),
     ...(ctx.brand?.accent && ACCENT.test(ctx.brand.accent) ? { accent: ctx.brand.accent } : {}),
   };
