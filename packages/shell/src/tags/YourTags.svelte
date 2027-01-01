@@ -152,7 +152,7 @@
           </ul>
         </section>
       {/each}
-    {:else}<p class="quiet">None yet. Open a world's card on Edit and press Add a tag.</p>{/if}
+    {:else}<p class="quiet">None{read.whole ? " to show" : " yet"}. Open a world's card on Edit and press Add a tag.</p>{/if}
     <datalist id="{uid}-groups">{#each read.groups as g (g.id)}<option value={g.label}></option>{/each}</datalist>
 
     <h3>Automatic, by your own rule</h3>

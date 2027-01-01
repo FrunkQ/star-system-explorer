@@ -238,9 +238,11 @@ pub struct Record {
     /// id to label.
     pub tags_declared: BTreeMap<String, String>,
     /// The colour V3 gave a tag of its own, by the tag's id: "#rrggbb".
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub tag_colours: BTreeMap<String, String>,
     /// V3's tag categories that a tag here belongs to: id to what V3 called
     /// it and its colour, the default of every tag in it.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub tag_groups: BTreeMap<String, TagGroup>,
     pub credits: Vec<Credit>,
 }
