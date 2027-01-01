@@ -30,7 +30,7 @@ export { deviceReadout, measureAgain, quality, setQuality } from "./device.ts";
  * system view. The relief knob runs from 1x (0) to 20x (1); raised relief is a named lens choice, never the default.
  */
 export const TRUE_RELIEF = 0;
-import { exposeAurora, type AuroraDraw, type AuroraExposure, type AuroraPlan } from "./aurora.ts";
+import { auroraSeen, exposeAurora, type AuroraDraw, type AuroraExposure, type AuroraPlan } from "./aurora.ts";
 import { STAR_LIGHT } from "./star-light.ts";
 import { luxOfStar } from "./lights.ts";
 
@@ -328,7 +328,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
     const atm = pl.passes.find((x) => x.pass === "atmosphere")?.params;
     const airNow = atm && airPhys ? airRender(airPhys, Number(atm.thickness ?? 1)) : null;
     const auPass = pl.passes.find((x) => x.pass === "aurora")?.params;
-    const auNow = auPass && o.aurora ? exposeAurora(o.aurora.plan, o.aurora.radius_m, ((o.aurora.exposure ?? auPass.exposure) === "eye" ? "eye" : "long") as AuroraExposure, Number(atm?.sun ?? STAR_LIGHT), luxOfStar(o.aurora.star), Number(auPass.lift_target ?? 0.6)) : null;
+    const auNow = auPass && o.aurora ? exposeAurora(o.aurora.plan, o.aurora.radius_m, auroraSeen(o.aurora.exposure ?? auPass.exposure), Number(atm?.sun ?? STAR_LIGHT), luxOfStar(o.aurora.star), Number(auPass.lift_target ?? 0.6)) : null;
     return { pl, surface, airNow, auNow, auPass };
   }
 
