@@ -3,6 +3,7 @@
 // takes. Nothing here works a figure out.
 import { say } from "./figures.ts";
 import type { Json } from "./json.ts";
+import type { RocketEngines } from "./launching.ts";
 import { KG_PER_T, tonnesWords } from "./manifest.ts";
 import type { DescentHazard, LandingSite } from "./landing.ts";
 import { spanWords } from "./span.ts";
@@ -74,6 +75,15 @@ export interface HopAsk {
   propellant_kg?: number;
   /** It comes back too, with this much aboard (zero: empty). */
   back_cargo_kg?: number;
+  /** It starts in the air (a stage let go on the way up): how it moves there toward the place it goes to, where its nose
+   * points over level that way, how long it drifts before it lights and how long it is to take in all. */
+  start?: { altitude_m: number; level_m_s: number; vertical_m_s: number; pitch_deg?: number; wait_s?: number; takes_s?: number };
+  /** The engines it leaves on and those it lands on, in turn, where its craft's own do not say. */
+  burn?: RocketEngines[];
+  land?: (RocketEngines & { to_m_s?: number })[];
+  least_thrust?: number;
+  /** Arms that take it out of the air: their rails' and its fittings' heights, and how far along them it may hang. */
+  arms?: { rail_m: number; fitting_m: number; within_m: number };
 }
 
 /** How a hop's verdict reads. */

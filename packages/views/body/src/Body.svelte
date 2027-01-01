@@ -23,7 +23,7 @@
 </script>
 
 <script lang="ts">
-  import { exposureScale, heldDaySays, hudOn, meteredAt, SKY_LIFT_SAYS, weatherDay } from "../../../ui-contract/src/index.ts";
+  import { exposureScale, heldDaySays, hudOn, meteredAt, SKY_LIFT_SAYS, constant, seenFromPresent, weatherDay } from "../../../ui-contract/src/index.ts";
   import { groundThen, starFluxAt, luxOfStar } from "../../../renderer/src/index.ts";
   import { addCard, isStamp, fixDate, globeOfPose, statePort, keepStamp, poseOfGlobe, readShape, R_EARTH_M, R_SUN_M, STAMP_SIDE, stampOf } from "../../../ui-contract/src/index.ts";
   import { globeStats, regimeWords, tableLandmarks, viewOptions, DEFAULT_VIEW, type Globe, type ShownWeather, type Json, type SystemScene, type ViewContext, onMade, readMade, writeMade } from "../../../ui-contract/src/index.ts";
@@ -132,8 +132,17 @@
   // Aurorae (VP-AU5): where they glow from the kernel's field read (read_field's aurora), what colours and how high
   // from the air. The Solar System's own worlds read the measured fixture by name; any other adopted system is read
   // world by world from its facts. Asked once per world, only when True is shown.
-  const auroraCache = new Map<string, { plan: AuroraPlan; radius_m: number } | null>();
-  let aurora = $state.raw<{ plan: AuroraPlan; radius_m: number } | null>(null);
+  const auroraCache = new Map<string, { plan: AuroraPlan; radius_m: number; holds: [number, number] } | null>();
+  let aurora = $state.raw<{ plan: AuroraPlan; radius_m: number; holds: [number, number] } | null>(null);
+  // The date in view, days past the present: a storm from the star comes and goes (AU3), so the world is asked about
+  // again when the date leaves the days its answer holds for.
+  const auroraDay = (): number => seenFromPresent(ws) / constant("day");
+  let askAurora: (() => Promise<void>) | null = null;
+  $effect(() => {
+    const day = auroraDay();
+    const h = aurora?.holds;
+    if (h && (day < h[0] || day >= h[1])) untrack(() => void askAurora?.());
+  });
   $effect(() => {
     const sub = subject;
     const sys = scene.system;
@@ -142,16 +151,26 @@
     aurora = null;
     if (!sub || sub.kind === "star" || !got || !isTrue) return;
     let live = true;
-    void (async () => {
-      // KR2c: kept by the kernel's key of what the world is drawn from (its air and field are in it).
-      const key = `${sys}|${sub.address}|${(await ctx.session.pictureKey?.(sys, sub.address)) ?? ""}`;
-      if (!live) return;
-      if (auroraCache.has(key)) return void (aurora = auroraCache.get(key) ?? null);
-      const v = await loadAurora(ctx.session, sys, sub, { radius_m: air?.radius_m ?? 0, scale_height_m: air?.optics?.scale_height_m, composition: air?.composition });
-      if (!live) return;
-      auroraCache.set(key, v);
-      aurora = v;
-    })();
+    let asking = false;
+    askAurora = async () => {
+      if (asking) return;
+      asking = true;
+      try {
+        // KR2c: kept by the kernel's key of what the world is drawn from (its air and field are in it).
+        const key = `${sys}|${sub.address}|${(await ctx.session.pictureKey?.(sys, sub.address)) ?? ""}`;
+        if (!live) return;
+        const day = auroraDay();
+        const had = auroraCache.get(key);
+        if (had === null || (had && day >= had.holds[0] && day < had.holds[1])) return void (aurora = had);
+        const v = await loadAurora(ctx.session, sys, sub, { radius_m: air?.radius_m ?? 0, scale_height_m: air?.optics?.scale_height_m, composition: air?.composition }, day);
+        if (!live) return;
+        auroraCache.set(key, v);
+        aurora = v;
+      } finally {
+        asking = false;
+      }
+    };
+    untrack(() => void askAurora!());
     return () => {
       live = false;
     };
@@ -595,7 +614,7 @@
     size_px: size,
     label: subject?.label ?? "",
     air: got?.air ?? null,
-    aurora: aurora ? { ...aurora, exposure: shownView.exposure } : null,
+    aurora: aurora ? { ...aurora, exposure: shownView.exposure === "long" ? "long" : shownView.camera.mode === "eye" ? "eye" : "camera" } as const : null,
     exposure_scale: exposureNow,
     shape: lump,
     wire: wireOf(shownView.style === "wireframe" ? shownView.wire : null, host),

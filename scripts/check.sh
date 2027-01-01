@@ -75,6 +75,8 @@ node scripts/build-missions-set.mjs --check
 # So do the Journeys of For All Mankind and Starship to Mars, for each flight chosen (TL8).
 node scripts/build-missions-set.mjs --check --pack=for-all-mankind
 node scripts/build-missions-set.mjs --check --pack=starship-to-mars
+# Its Flight 16 set: launch, orbit and catch, each going on to the next (LP6).
+node scripts/spaceflight/flight-16-cards.mjs --check
 # MP22 closed: no typed constant or material number anywhere outside the sheet.
 python3 scripts/test-audit-matter.py >/dev/null
 python3 scripts/audit-matter.py --closed
