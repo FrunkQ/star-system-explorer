@@ -23,6 +23,16 @@ test("the finish goes from one level's to the next's with no jump", () => {
   for (let b = 0.05; b <= 1; b += 0.05) assert.ok(at(b) < at(b - 0.05) && at(b) > at(b - 0.05) * 0.7, `at ${b}`);
 });
 
+test("a level's first trace of light does not change how the others are printed", () => {
+  const plain = { exposure: 1 };
+  const at = (b: number) => sharedFinish([{ light: 1, finish: plain }, { light: b, finish: { exposure: 1, stretch: 0.2 } }])!;
+  // What the finish makes of light `l` (finish.ts): the contrast about middle grey, then the stretch.
+  const shown = (l: number, f: { stretch?: number; print?: number }) => (f.stretch ? Math.asinh((l * (l / 0.18) ** (0.35 * f.print!)) / f.stretch) * f.stretch : l);
+  for (const l of [0.005, 0.03, 0.2, 1]) assert.ok(Math.abs(shown(l, at(0.002)) / shown(l, at(0)) - 1) < 0.01, `light of ${l}`);
+  assert.ok(Math.abs(at(1).print! - 0.5) < 1e-9, "half of it a print where half the light is");
+  assert.equal(sharedFinish([{ light: 1, finish: { exposure: 1, stretch: 5 } }])!.print, 1);
+});
+
 test("a galaxy by quick type keeps its light, whatever its type and however it is turned", () => {
   for (const morphology of ["disc", "barred", "elliptical", "lenticular", "irregular", "dwarf", "one not known"]) {
     const g = galaxy({ morphology });
