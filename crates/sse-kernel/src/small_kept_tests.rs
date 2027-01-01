@@ -179,6 +179,16 @@ fn comets_come_by_themselves_and_a_named_one_stays() {
         .first()
         .expect("a system like this one has a comet within a lifetime");
     let at = c["address"].as_str().unwrap();
+    // Placed among the bodies on record without being one.
+    let r = ask(
+        &mut k,
+        json!({"op": "orbits_at", "system": SYS, "at_s": [a["at_s"]], "also": [{"address": at, "facts": c["facts"]}]}),
+    );
+    let it = (r["bodies"].as_array().unwrap().iter())
+        .find(|b| b["address"] == at)
+        .unwrap_or_else(|| panic!("{r}"))
+        .clone();
+    assert_eq!(it["placed"], true, "{it}");
     // What it looks like, before and after it is made real.
     let date = a["at_s"].as_i64().unwrap();
     let light = |k: &mut crate::Kernel| {

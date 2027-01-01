@@ -385,6 +385,7 @@ impl Kernel {
             system,
             at_s,
             bodies,
+            also,
             audience,
         }: args::OrbitsAt,
     ) -> Result<Response, Response> {
@@ -422,6 +423,10 @@ impl Kernel {
                 (f, Some(u.seed))
             }
         };
+        // Bodies nobody has kept yet go round with those on record, for this reading only.
+        for (x, row) in orbits::inline_facts(also.as_deref().unwrap_or_default())? {
+            facts.entry(x).or_insert(row);
+        }
         // An audience is told of the orbits it knows, worked out from the things it knows of and nothing else: what is
         // left out is not named, counted or missed. A world whose orbit is not yet scanned pulls on nothing here, or
         // its star's sway would say where it is.

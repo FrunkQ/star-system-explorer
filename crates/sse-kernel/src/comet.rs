@@ -24,9 +24,8 @@ fn num(row: &Row, k: &str) -> Option<f64> {
 
 /// A belt member or a designed body as a row of facts. `shares` are its
 /// ices, in the settings' order.
-// plumbing: writes values down under their names.
+// plumbing: writes values down under their names, angles in the record's radians.
 pub(crate) fn row_of(m: &sse_small::Member, shares: &[f64], s: &Settings) -> Row {
-    let rad = |deg: f64| deg * sse_core::math::PI / 180.0;
     let mut r: Row = [
         ("body.radius", m.diameter_km * 500.0),
         ("body.mass", m.mass_kg),
@@ -34,10 +33,13 @@ pub(crate) fn row_of(m: &sse_small::Member, shares: &[f64], s: &Settings) -> Row
         ("makeup.ice", m.makeup.ice),
         ("orbit.semi_major_axis", m.orbit.a_au * s.comet.au_m),
         ("orbit.eccentricity", m.orbit.e),
-        ("orbit.inclination", rad(m.orbit.i_deg)),
-        ("orbit.ascending_node", rad(m.orbit.node_deg)),
-        ("orbit.argument_of_periapsis", rad(m.orbit.peri_deg)),
-        ("orbit.mean_anomaly_at_epoch", rad(m.orbit.mean_anomaly_deg)),
+        ("orbit.inclination", m.orbit.i_deg.to_radians()),
+        ("orbit.ascending_node", m.orbit.node_deg.to_radians()),
+        ("orbit.argument_of_periapsis", m.orbit.peri_deg.to_radians()),
+        (
+            "orbit.mean_anomaly_at_epoch",
+            m.orbit.mean_anomaly_deg.to_radians(),
+        ),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_string(), Value::Float(v)))
@@ -155,7 +157,16 @@ pub(crate) fn read(
             sse_physics::warmth::bare_at_k(lum, d, bond) < s.ice.survives_below_k
         })
     };
-    let ice = num(row, "makeup.ice").unwrap_or(0.0);
+    // With no makeup on record, how icy it is reads from its density, as it
+    // does for the ground.
+    let typed = ["ice", "rock", "metal", "carbon", "gas"]
+        .iter()
+        .any(|p| row.contains_key(&format!("makeup.{p}")));
+    let ice = if typed {
+        num(row, "makeup.ice").unwrap_or(0.0)
+    } else {
+        sse_surface::ice_ground::share_from_density(mass_kg, radius_m)
+    };
     let ices: Vec<f64> = (s.comet.volatiles.iter())
         .map(|v| num(row, &format!("makeup.ices.{}", v.id)).unwrap_or(0.0))
         .collect();

@@ -543,8 +543,20 @@ pub(crate) fn comets_near(
                 j["here"] = (r <= x.within_m).into();
                 let a: Option<Address> = c.address.parse().ok();
                 j["kept"] = a
-                    .is_some_and(|a| sse_resolve::kept(state, &a).is_some())
+                    .as_ref()
+                    .is_some_and(|a| sse_resolve::kept(state, a).is_some())
                     .into();
+                // What it would be kept with, so a picture can place it among the bodies on record.
+                if let Some(a) = a {
+                    let f = Found {
+                        body: b.clone(),
+                        shares: sse_small::ice_shares(cloud, &s.comet),
+                        host: run.history.stars.get(p.star).map(|x| x.address.clone()),
+                        comet: Some(c.clone()),
+                    };
+                    let t = thing(&a, &f, at_s, crate::levels::small_body());
+                    j["facts"] = serde_json::to_value(&t.facts).expect("plain");
+                }
                 j["body"] = member_json(&b, cloud, &p.host, None, Some(r / s.comet.au_m), &s);
                 comets.push(j);
             }

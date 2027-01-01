@@ -4700,6 +4700,11 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
         bodies: Option<Vec<serde_json::Value>>,
+        /// Bodies to place among those on record, for this reading only (a comet
+        /// of `comets_near`): as `bodies`. One on record stands as recorded.
+        #[serde(default)]
+        #[ts(optional, type = "unknown[]")]
+        also: Option<Vec<serde_json::Value>>,
         #[serde(default)]
         #[ts(optional)]
         audience: Option<String>,
@@ -8406,7 +8411,8 @@ pub enum Response {
     /// [sse-small `Comet` {address, cloud, came (new, caught, handed),
     /// sent_by, diameter_km, nearest_m, a_m, e, i_deg, node_deg, peri_deg,
     /// period_s, first_s, ends_s} with last_s and next_s (nearest the star),
-    /// distance_m, here, kept, body (its `Member`)}], supplies [{cloud, came,
+    /// distance_m, here, kept, facts (the record it would be kept with),
+    /// body (its `Member`)}], supplies [{cloud, came,
     /// in_cloud, a_century, fill_from_m, sent_by}], passes [{id, at_s,
     /// distance_m, speed_m_s, mass_kg, by_hand, reaches_m (none: no deeper
     /// than the galaxy does)}]}.

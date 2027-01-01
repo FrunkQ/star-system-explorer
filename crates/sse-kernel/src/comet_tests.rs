@@ -172,3 +172,37 @@ fn a_heavy_icy_world_grows_no_tail() {
     assert_eq!(r["comet"]["activity"]["active"], false, "{r}");
     assert_eq!(r["comet"]["puffs"].as_array().unwrap().len(), 0, "{r}");
 }
+
+/// A body added by hand carries a mass, a size and an orbit, and nothing says
+/// what it is made of. Light enough to be ice, and sent on a long loop, it is a
+/// comet near its star and a dark lump far from it. The same lump in a small
+/// round orbit there has lost its surface ice; one as dense as rock has none.
+#[test]
+fn any_small_icy_body_sent_near_the_star_becomes_a_comet() {
+    let (mut k, sys, _, at) = sol();
+    let mut see = |density: f64, a_au: f64, e: f64, mean_deg: f64| {
+        let r_m = 4.0e3_f64;
+        let row = json!({"body.radius": r_m, "body.mass": density * 4.18879 * r_m * r_m * r_m,
+            "orbit.semi_major_axis": a_au * AU, "orbit.eccentricity": e, "orbit.inclination": 0.35,
+            "orbit.ascending_node": 0.7, "orbit.argument_of_periapsis": 1.2, "orbit.mean_anomaly_at_epoch": mean_deg.to_radians()});
+        let r = ask(
+            &mut k,
+            json!({"op": "comet_light", "system": sys, "body": format!("{sys}/body:lump"), "at_s": at(2451545.0), "facts": row}),
+        );
+        assert_eq!(r["type"], "comet_lit", "{r}");
+        let c = &r["comet"];
+        (
+            size(v3(&c["r_m"])) / AU,
+            c["activity"]["active"] == true,
+            c["puffs"].as_array().unwrap().len(),
+        )
+    };
+    let near = see(900.0, 20.0, 0.96, 0.0);
+    assert!(near.0 < 1.0 && near.1 && near.2 > 0, "{near:?}");
+    let far = see(900.0, 20.0, 0.96, 180.0);
+    assert!(far.0 > 39.0 && far.2 < near.2, "{far:?}");
+    let warm = see(900.0, 0.8, 0.0, 0.0);
+    assert!(!warm.1 && warm.2 == 0, "{warm:?}");
+    let rock = see(3300.0, 20.0, 0.96, 0.0);
+    assert!(!rock.1 && rock.2 == 0, "{rock:?}");
+}
