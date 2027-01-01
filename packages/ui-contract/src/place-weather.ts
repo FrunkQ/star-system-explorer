@@ -537,6 +537,7 @@ function calmWords(p: PlaceWeather): string {
   const none = `No storm in the next ${waitWords(p.ahead_days ?? 0, p.solar_day_days)}.`;
   const s = p.storm_away;
   if (!s) return none;
+  if (s.in_days <= 0 && p.now.falls) return "It seldom rains on this world, and then hard. The storm here is today's.";
   const at = `${Math.abs(s.lat_deg)}° ${s.lat_deg < 0 ? "south" : "north"}, ${Math.abs(s.lon_deg)}° ${s.lon_deg < 0 ? "west" : "east"}`;
   const when = s.in_days <= 0 ? "is today" : `comes in ${waitWords(s.in_days, p.solar_day_days)}`;
   return `It seldom rains on this world, and then hard. The nearest storm ${when}, ${length(s.away_km * 1000)} away at ${at}.`;

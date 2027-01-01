@@ -900,6 +900,7 @@ sse.weather.smog_dome | formula | yes | reference_depth particle.optical_depth [
 sse.weather.source_cloud_depth | formula | yes | reference_depth particle.optical_depth [1], strength weather.source_ratio [1], most particle.optical_depth [1], time_since weather.time_days [1], linger weather.time_days [1] | depth particle.optical_depth [1]
 sse.weather.stir_horizon | formula | yes | strain weather.strain_rate [s^-1], renewal weather.renewal_time [s], doublings weather.doublings [1] | horizon weather.stir_horizon [s]
 sse.weather.storm_flash_rate | formula | yes | strength weather.steepness [1], height weather.cloud_top_km [1], power weather.steepness [1] | flashes weather.flash_rate [1]
+sse.weather.storm_rain | formula | yes | air_specific_heat air.specific_heat [m^2 s^-2 K^-1], pressure atmosphere.surface_pressure [m^-1 kg s^-2], gravity body.surface_gravity [m s^-2], latent_heat material.latent_heat [m^2 s^-2], liquid_density material.density [m^-3 kg], storm_warms weather.storm_warms [K] | depth weather.rain_depth [m]
 sse.weather.thunder_heard | formula | yes | flashes weather.flashes_per_area [1] | per_hour weather.per_hour [1]
 sse.weather.torn_by_shear | formula | yes | band_vorticity weather.band_vorticity [s^-1], core_vorticity weather.core_vorticity [s^-1] | aspect weather.vortex_aspect [1], torn weather.torn [1], life weather.tear_time [s]
 sse.weather.tropical_storm_rate | formula | yes | earth_count weather.count [1], warm_share weather.share [1], earth_share weather.share [1] | rate weather.per_day [1]

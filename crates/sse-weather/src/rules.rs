@@ -314,7 +314,7 @@ impl RuleBlock {
                 lo = mid + 1;
             }
         }
-        (lo < STEPS).then(|| l.base_m + step * lo as f64)
+        (lo < STEPS).then_some(l.base_m + step * lo as f64)
     }
 
     /// A cell as a picture of the world reads it: its clouds from their own bases, as a place's card gives them, and
