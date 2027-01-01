@@ -70,6 +70,9 @@ Ozone over Earth is thickest near 7 hPa at 7.6 parts in a million (measured: 8 t
 
 - `surface-wear.json`, the test Mars alone: its ground was lit as if it stood where Earth does. Under its own sunlight
   (`star_au`, now given for the test Mars and Titan) wind and water wear off 4% less.
+- The same test Mars and Titan, for the same reason: `ground` (3 lines), `landforms` (4), `living` (2), and the core line
+  that draws Mars's frames. In its own light less of Mars's sand moves and its ground swings by 44 K at the point read, not 100.
+- Flights through the thicker air: `floating` (2 lines), `flying` (1), and the core line for the probe at Titan.
 
 ## What is left out
 
