@@ -250,5 +250,6 @@ export function keyedSpin(seed: number): V3 {
   return [Math.sqrt(1 - z * z) * Math.cos(a), Math.sqrt(1 - z * z) * Math.sin(a), z];
 }
 
-/** The axes a dwarf is flattened along (its shortest last): its own way, or every one would lie level with its host. */
-export const dwarfAxes = (seed: number): [V3, V3, V3] => discAxes(keyedSpin(seed));
+/** The axes a dwarf is flattened along (its shortest last): about the axis the kernel turns it about, or its own way where
+ * none is told, or every one would lie level with its host. */
+export const dwarfAxes = (seed: number, spin?: readonly [number, number, number]): [V3, V3, V3] => discAxes(spin ?? keyedSpin(seed));

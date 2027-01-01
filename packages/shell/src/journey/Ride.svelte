@@ -9,7 +9,8 @@
 -->
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import { journeyHold, pictureFrame, rideAt, ridePlan, routeSpan, sayNumber, stopBefore, stopCaption, undrawnAt, type Approach, type RidePlan, type RouteRef, type Track, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { SpeedMark } from "../../../chart-grammar/src/index.ts";
+  import { journeyHold, pictureFrame, rideAt, ridePlan, rideSpeed, routeSpan, sayNumber, stopBefore, stopCaption, undrawnAt, type Approach, type RidePlan, type RouteRef, type Track, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -178,6 +179,7 @@
         {/if}
       </span>
     </div>
+    {#if plan && playing}<SpeedMark rate={rideSpeed(plan, t)} inline />{/if}
     <span class="date" data-ride-date>{frame ? dateWords(frame.at_s) : failed ? "" : "Reading the route…"}</span>
     <button type="button" class="quiet" onclick={backUp} disabled={!plan} data-ride-back>Back up</button>
     <button type="button" class="go" onclick={goOn} disabled={!plan} data-ride-go>{!plan ? "Reading…" : done ? "Again" : atStop ? (t === 0 ? "Ride" : "Go on") : playing ? "Riding…" : "Go on"}</button>
