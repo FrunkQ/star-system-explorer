@@ -8,9 +8,6 @@ type N = any;
 
 /** How much of a room's light a pane too small to look into sends out, against its brightest wall. */
 const MEAN = 0.5;
-/** The share of rooms with nobody in them. */
-const DARK = 0.16;
-
 const hash = (cell: N, k: number): N => fract(sin(dot(cell, vec2(12.9898, 78.233)).add(k)).mul(43758.5453));
 
 /** 1 on a joint, 0 off it: joints one apart, each `wide` across, with an edge as soft as the `pixel` (both in shares of the gap). */
@@ -20,8 +17,8 @@ const joint = (along: N, wide: number, pixel: N): N => {
   return mix(smoothstep(w, w.negate(), off.sub(wide / 2)), float(wide), smoothstep(0.25, 0.5, w));
 };
 
-/** What a window sends out at this pixel, 0 to about 1 and its tint, for rooms `[wide, high, deep]` metres. */
-export function roomBehind([wide, high, deep]: readonly [number, number, number]): N {
+/** What a window sends out at this pixel, 0 to about 1 and its tint, for rooms `[wide, high, deep]` metres, `share` of them with a light on. */
+export function roomBehind([wide, high, deep]: readonly [number, number, number], share: N): N {
   const at: N = uv();
   // The surface's own directions in the view, from how its place and its metres change across the screen.
   const [px, py]: [N, N] = [positionView.dFdx(), positionView.dFdy()];
@@ -66,7 +63,9 @@ export function roomBehind([wide, high, deep]: readonly [number, number, number]
   const foot = length(abs(ux).add(abs(uy)));
   const inside = mix(seen, float(MEAN), clamp(foot.div(min(wide, high)).mul(3).sub(0.5), 0, 1));
   const [who, tone] = [hash(cell, 1), hash(cell, 2)];
-  const on_ = mix(step(DARK, who).mul(who.mul(0.5).add(0.6)).add(0.03), float(0.75), clamp(foot.div(min(wide, high)).sub(0.7), 0, 1));
+  // A room once lit stays lit as more are; a dark one has a little light from the next, and none where the whole craft is dark.
+  const any = step(1e-4, share);
+  const on_ = mix(step(float(1).sub(share), who).mul(any).mul(who.mul(0.5).add(0.6)).add(any.mul(0.03)), share.mul(0.89), clamp(foot.div(min(wide, high)).sub(0.7), 0, 1));
   // Glass turns light away the more the flatter it is looked along.
   const through = float(1).sub(pow(float(1).sub(clamp(inward, 0, 1)), 5));
   return mix(vec3(1, 1, 1), vec3(0.8, 1.05, 1.5), step(0.72, tone)).mul(inside.mul(on_).mul(through));

@@ -2181,6 +2181,7 @@ pub(crate) fn ships_at(
     system: Option<&str>,
     at_s: i64,
     shown: Option<&[String]>,
+    follow: Option<&str>,
 ) -> (
     Vec<serde_json::Value>,
     Vec<serde_json::Value>,
@@ -2456,6 +2457,13 @@ pub(crate) fn ships_at(
             {
                 continue;
             }
+            // The one followed is told by itself, with where it is about its world, called as this system calls it.
+            let followed = follow == Some(l.construct.as_str());
+            let near = world
+                .as_deref()
+                .filter(|_| followed && cur.kind == "orbit")
+                .and_then(|w| Some((w.to_string(), near_json(&cur, Some(w), at_s, &eph)?)));
+            let world = world.filter(|_| near.is_none());
             match world {
                 Some(w) => {
                     let g = gathered.entry(w).or_default();
@@ -2478,6 +2486,20 @@ pub(crate) fn ships_at(
                         v["ended"] = true.into();
                         if e.mark != sse_nav::flightlog::Mark::Recorded {
                             v["ended_guess"] = e.why.clone().unwrap_or_default().into();
+                        }
+                    }
+                    if followed {
+                        if let Some((w, mut n)) = near {
+                            n["with"] = w.into();
+                            v["near"] = n;
+                        }
+                        flying_json(&mut v, l, &at, at_s, &eph);
+                        let beside = v["near"]["with"].as_str().map(str::to_string);
+                        if let Some(w) = beside.and_then(|w| {
+                            eph.moon(&w)
+                                .or_else(|| Some(nav.body(&eph.resolve(&w)?.0)?.address.clone()))
+                        }) {
+                            v["near"]["with"] = w.into();
                         }
                     }
                     ships.push(v);

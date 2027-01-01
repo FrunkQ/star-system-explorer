@@ -6,7 +6,7 @@
 // Sky from here from the moon itself, looking at its planet.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { way } from "./nav.mjs";
+import { view as pickView, way } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, settled, startAt, serve, shooter } from "./harness.mjs";
 import { trueOnly } from "./true.mjs";
 
@@ -36,7 +36,8 @@ try {
     const view = gm.locator(S3D);
     await gm.waitForFunction(([s, m]) => document.querySelector(s)?.getAttribute("data-frame") === m, [S3D, MOON], { timeout: 30000 });
     assert.match(decodeURIComponent(await gm.evaluate(() => location.hash)), new RegExp(`^#chart/world/.*/${MOON}~system$`), "the place is the moon's In space");
-    assert.equal(await gm.locator("[data-frame-chips]").getAttribute("data-style"), "true", "In space is a picture: True");
+    assert.equal(await gm.locator("[data-frame-chips]").getAttribute("data-style"), "3d", "In space turns a flat chart, and leaves any other style alone");
+    await pickView(gm, "View style", "True");
     await gm.waitForFunction((s) => /(^| )Tarn:\d/.test(document.querySelector(s)?.getAttribute("data-rest") ?? ""), S3D, { timeout: 30000 });
     const rest = await view.getAttribute("data-rest");
     const px = Number(/(?:^| )Tarn:([\d.]+)/.exec(rest)[1]);

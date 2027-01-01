@@ -4,7 +4,7 @@
 // Cards that open in True (the ground, a world, beside a ship: `inTrue`) are gone to on Alex's PC only (pc-true.json).
 // Online one of each pack's is pressed, from the wall and from the pack's page, seen to ask, and left; the rest are gone to.
 // Usage: node tests/ui/postcard-press.e2e.mjs [--screens DIR] [--pack another-bug-hunt|hail-mary|sol-today|for-all-mankind|starship-to-mars] [--all]
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
 import { execFileSync } from "node:child_process";
@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
 import { TRUE } from "./true.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const args = process.argv.slice(2);
@@ -27,6 +28,7 @@ const PACKS = {
   "hail-mary": { needs: ["starship-parts"], set: "fan.hail-mary.postcards", cards: ["tau-ceti", "blip-a", "docked"], inTrue: ["blip-a", "docked"], asks: "docked", rest: ["adrian", "leaving", "beetle", "under-way", "coming-over", "spinning", "turning-apart", "turning-together", "parting", "beetles-away", "turned", "forty-eridani", "erid"] },
   // The History of spaceflight: a set kept for the pack's own Solar System, placed here once that is open.
   "sol-today": { needs: ["spaceflight-parts"], set: "sse.sol-today.missions", bundled: true, cards: ["voyager-2", "apollo-11"], rest: null },
+  "blakes-7": { needs: [], set: "fan.blakes-7.postcards", cards: ["new-year-2027"], inTrue: ["new-year-2027"], asks: "new-year-2027", rest: ["side-by-side"] },
   // Two packs with a chosen few of their flights to ride (TL8), one of them a craft that flew twice.
   "for-all-mankind": { needs: ["spaceflight-parts", "starship-parts", "for-all-mankind-parts"], set: "fan.for-all-mankind.journeys", bundled: true, cards: ["fam-sojourner-1", "fam-sojourner-1-titan"], rest: null },
   "starship-to-mars": { needs: ["spaceflight-parts", "starship-to-mars-craft"], set: "fan.starship-to-mars.journeys", bundled: true, cards: ["stm-2028-ship-1"], rest: null },
@@ -167,6 +169,8 @@ try {
       await strip.waitFor();
       if (screens) await shot(page, `${pack}-about`);
       await strip.click();
+      // A set whose every card has ships asks for them here too: they were taken away just now.
+      if (first.world.ships && asked) await page.locator("[data-postcard-lacks] [data-lacks-put]").click();
       await page.waitForFunction((i) => window.sse.where().record.instrument === i, first.bookmark.instrument, { timeout: 60000 });
       log("the pack's own page goes to", first.id);
     }
