@@ -33,6 +33,9 @@ we know where to put mining bases"; "fuel is resources too". 16:54 UTC: yes to a
   (`resource.metal-rich`, `water`, `hydrogen`, `helium-3`) stay as they were and move into flows when it lands. They do nothing new here but are on by default now.
 - Mars's polar ice has no mass fact, so its water is "not known".
 - `sse.surface.rust_iron_share` keeps its own fixed 0.32 whole-world iron and so puts far more iron in the Moon's rock than this does: two answers to one question, to be joined.
+- The Moon's famous polar ice is missing. A cold trap is found from how high the Sun climbs at the pole, read from the body's tilt; a moon's tilt is kept to
+  its own orbit (the Moon's 6.68°), not to the Sun's path (1.54°). The same reading drives every moon's seasons (Titan's should follow Saturn's 26.7°), so it
+  wants one mend in the climate, with its own golden changes, not a patch here.
 - The Moon's deposits are sites of the same kinds as anywhere; KREEP and ilmenite seas are not kinds yet.
 
 ## Traps
