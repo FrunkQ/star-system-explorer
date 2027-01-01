@@ -13,7 +13,7 @@
 // pictures are the tier knob (Light 3 rungs at quarter size, High 6 at half); a render scale below 1 draws the scene
 // smaller and enlarges it by Catmull-Rom (enlarge.ts) rather than the screen's bilinear; and at rest the finish keeps
 // the running mean of the jittered half-float scene (`accumulate`), so glare and exposure act on the averaged picture.
-import { AgXToneMapping, DataTexture, HalfFloatType, LinearMipmapLinearFilter, NeutralToneMapping, NoBlending, NoToneMapping, RenderTarget, RGBAFormat, LinearSRGBColorSpace, SRGBColorSpace, UnsignedByteType, Vector2, Vector3, type Camera, type Object3D, type Scene } from "three";
+import { AgXToneMapping, DataTexture, FloatType, HalfFloatType, LinearMipmapLinearFilter, NeutralToneMapping, NoBlending, NoToneMapping, RenderTarget, RGBAFormat, LinearSRGBColorSpace, SRGBColorSpace, UnsignedByteType, Vector2, Vector3, type Camera, type Object3D, type Scene } from "three";
 import { MeshBasicNodeMaterial, QuadMesh, RenderPipeline, type Node, type WebGPURenderer } from "three/webgpu";
 import { clamp, float, fract, log, max, min, mix, pow, renderOutput, screenCoordinate, screenUV, select, sin, smoothstep, sqrt, texture, uniform, vec3, vec4, dot, vec2 } from "three/tsl";
 import { GlareBlurNode } from "./glare-blur.ts";
@@ -86,6 +86,18 @@ const SPREAD = 0.5;
  * parts are within two stops of each other looks like fog. */
 const GREY = 0.18;
 const PRINT = 1.35;
+/**
+ * A half float's smallest step is 2^-24 and a picture's is 1/255, so a picture lifted further than this shows the
+ * steps of its faintest light as flat patches: an aurora's curtains broke into three greens at eight minutes.
+ */
+export const HALF_LIFTS = 2 ** 24 / 255 / 16;
+/** Whether this device blends into whole floats and reads between them, as the long exposure's picture needs. */
+function wholeFloats(renderer: WebGPURenderer): boolean {
+  const b = renderer.backend as unknown as { isWebGPUBackend?: boolean; gl?: WebGL2RenderingContext };
+  if (b.isWebGPUBackend) return renderer.hasFeature("float32-blendable") && renderer.hasFeature("float32-filterable");
+  return !!b.gl && ["EXT_color_buffer_float", "EXT_float_blend", "OES_texture_float_linear"].every((e) => b.gl!.getExtension(e) !== null);
+}
+
 export function startFinish(renderer: WebGPURenderer): Finish {
   const pipe = new RenderPipeline(renderer);
   pipe.outputColorTransform = false;
@@ -173,6 +185,7 @@ export function startFinish(renderer: WebGPURenderer): Finish {
   // samples, depth), so the same pipelines serve the canvas. Drawing on the canvas with one missing would clear it.
   const builds = buildsOf(renderer);
   let ready = false;
+  let whole: boolean | undefined;
   let trial: RenderTarget | null = null;
   const tryOut = (): boolean => {
     if (ready) return true;
@@ -235,6 +248,13 @@ export function startFinish(renderer: WebGPURenderer): Finish {
       if (sceneRT.samples !== samples) {
         sceneRT.dispose();
         sceneRT.samples = samples;
+      }
+      // A long exposure lifts light too faint for half floats, so its picture is kept in whole ones. Not with several
+      // looks a pixel (WebGPU allows none there), nor where the device cannot blend them.
+      const type = f.exposure > HALF_LIFTS && !samples && !f.mapped && (whole ??= wholeFloats(renderer)) ? FloatType : HalfFloatType;
+      if (sceneRT.texture.type !== type) {
+        for (const a of [sceneRT, ...acc]) (a.dispose(), (a.texture.type = type));
+        ready = accBuilt = false;
       }
       if (sceneRT.width !== w || sceneRT.height !== h) {
         sceneRT.setSize(w, h);

@@ -207,6 +207,7 @@ impl Kernel {
             args::ReadField {
                 system: Some(system),
                 at_s,
+                storms,
                 ..
             } => {
                 let a: Address = system
@@ -230,6 +231,7 @@ impl Kernel {
                     at_s,
                     u.runs.get(&system),
                     &self.observe.reference,
+                    &storms,
                 )?
             }
         })
