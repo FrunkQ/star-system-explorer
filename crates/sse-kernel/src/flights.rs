@@ -1562,6 +1562,7 @@ fn aloft_json(p: &Piece, at_s: i64) -> Option<serde_json::Value> {
         drift_deg_day,
         implausible,
         held,
+        envelope,
         ..
     } = &p.state
     else {
@@ -1572,6 +1573,9 @@ fn aloft_json(p: &Piece, at_s: i64) -> Option<serde_json::Value> {
         serde_json::json!({ "lat_deg": lat_deg, "lon_deg": lon, "p_bar": p_bar, "z_m": z_m });
     if let Some(x) = implausible {
         a["implausible"] = x.as_str().into();
+    }
+    if let Some(e) = envelope {
+        a["envelope"] = serde_json::to_value(e).expect("plain");
     }
     if let Some(h) = held {
         a["held"] = serde_json::to_value(h).expect("plain");

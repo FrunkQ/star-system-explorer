@@ -5203,6 +5203,16 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         fill: Option<String>,
+        /// Something already made that hangs under the envelope (DV2), t: a
+        /// station or a ship given one; with no people asked for, that alone.
+        #[serde(default)]
+        #[ts(optional)]
+        hangs_t: Option<f64>,
+        /// What craft may weigh, docked to it at once, t: its envelope holds
+        /// them up as well.
+        #[serde(default)]
+        #[ts(optional)]
+        docks_t: Option<f64>,
         /// What its dishes are for (BM7), ids of the rules' `radio.links`: who
         /// it talks to and what it listens for. The answer's `links` say how
         /// many dishes each takes and how wide; one whose distance is a share

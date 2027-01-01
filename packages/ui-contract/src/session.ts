@@ -580,6 +580,8 @@ export interface ViewSession {
   stationSums(ask: import("./station-sums.ts").StationSumsAsk): Promise<{ ok: true; sums: import("./station-sums.ts").StationSums } | { ok: false; code: string; message: string }>;
   /** HL1: a craft held over a world on her engines with a line let down into its air (`hang_line`). */
   hangLine(ask: import("./hang-line.ts").HangLineAsk): Promise<{ ok: true; hang: import("./hang-line.ts").LineHangs } | { ok: false; code: string; message: string }>;
+  /** DV1: a craft's dive from orbit into a world's air, to a level or a station afloat there, and back (`plan_dive`). */
+  planDive(ask: import("./dive.ts").DiveAsk): Promise<{ ok: true; dive: import("./dive.ts").DivePlan } | { ok: false; code: string; message: string }>;
   /** HL1: one craft towing another, or a lump, on a line in empty space (`tow_line`). */
   towLine(ask: import("./tow-line.ts").TowLineAsk): Promise<{ ok: true; tow: import("./tow-line.ts").LineTows } | { ok: false; code: string; message: string }>;
   /** SD5: settings blocks by key as the packs in force have them, the topmost pack's first (`settings_in_force`); a key no
@@ -2775,6 +2777,12 @@ export class Session implements ViewSession {
   async hangLine(ask: import("./hang-line.ts").HangLineAsk): Promise<{ ok: true; hang: import("./hang-line.ts").LineHangs } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "hang_line", ...ask } as unknown as Json);
     return r.type === "line_hangs" ? { ok: true, hang: (r as unknown as { hang: import("./hang-line.ts").LineHangs }).hang } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  /** A dive into a world's air and back (DV1 `plan_dive`). */
+  async planDive(ask: import("./dive.ts").DiveAsk): Promise<{ ok: true; dive: import("./dive.ts").DivePlan } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "plan_dive", ...ask } as unknown as Json);
+    return r.type === "dive_planned" ? { ok: true, dive: (r as unknown as { dive: import("./dive.ts").DivePlan }).dive } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   /** One craft towing another on a line in empty space (HL1 `tow_line`). */

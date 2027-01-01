@@ -178,7 +178,7 @@ fn a_dive_to_a_station_is_flown_on_the_record() {
         &mut k,
         &station,
         json!({"kind": "aloft", "body": venus, "lat_deg": 10.0, "lon_deg": 170.0,
-        "epoch_s": 0, "p_bar": 0.55, "z_m": 53000.0, "drift_deg_day": 100.0}),
+        "epoch_s": 0, "p_bar": 0.55, "z_m": 53000.0, "drift_deg_day": 100.0, "envelope": {"docks_kg": 50000.0}}),
     );
     let t = 86_400;
     let dive = |k: &mut Kernel, more: J| {
@@ -191,6 +191,13 @@ fn a_dive_to_a_station_is_flown_on_the_record() {
     let r = dive(&mut k, json!({"station": station}));
     let d = &r["dive"];
     assert_eq!(d["can"], true, "{r}");
+    // Heavier than the station can hold up: said, and still its to do.
+    let h = d["hazards"].as_array().unwrap();
+    assert!(
+        h.iter()
+            .any(|x| x["kind"] == "station" && x["level"] == "danger"),
+        "{d}"
+    );
     let down = d["leg_down"].clone();
     let (begins, docks) = (
         down["from_s"].as_i64().unwrap(),

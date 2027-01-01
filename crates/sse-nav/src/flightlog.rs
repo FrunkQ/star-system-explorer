@@ -221,6 +221,19 @@ pub fn lon_before(lon_deg: f64, lat_deg: f64, km: f64, radius_m: f64, east: bool
     )
 }
 
+/// What holds something up in a world's air, and what more it can hold (DV2).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Envelope {
+    /// What craft docked to it may weigh, kg, before it sinks.
+    pub docks_kg: f64,
+    /// Its fill, and how big it is, where it is not part of the build.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub radius_m: Option<f64>,
+}
+
 /// Where a craft stood off another at one second and how it moved from it, on the star map's axes, in the frame that
 /// moved with the other.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -351,6 +364,10 @@ pub enum State {
         /// let down into the air (HL1).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         held: Option<Box<crate::hang::Held>>,
+        /// The envelope that holds it up, and what craft may weigh docked to
+        /// it (DV2). Absent: nobody has said.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        envelope: Option<Envelope>,
     },
     /// Hopping from one place on a world to another (HP1): up, over and down
     /// on its own engines, landed again when the piece ends.

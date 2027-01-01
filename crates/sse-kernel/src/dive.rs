@@ -75,6 +75,46 @@ impl<'a> Column<'a> {
 /// How a craft's joints stand: its worst one's share of its rating at the level, and what its hull bears.
 type Joints = (Option<f64>, Option<breakup::Squeeze>);
 
+/// Whether the station it docks at can hold it up as well: told, never refused.
+// plumbing: sets a craft's weight against what the station says it holds
+fn told_station(d: &mut dive::Dive, station: Option<&State>, comes_kg: f64) {
+    let Some(State::Aloft { envelope, .. }) = station else {
+        return;
+    };
+    let t = |kg: f64| format!("{:.0} t", kg / 1000.0);
+    let (level, why) = match envelope {
+        None => (
+            "caution",
+            format!(
+                "nobody has said whether the station can hold up the {} it weighs",
+                t(comes_kg)
+            ),
+        ),
+        Some(e) if e.docks_kg < comes_kg => (
+            "danger",
+            format!(
+                "it comes weighing {}, and the station holds up {}: both would sink",
+                t(comes_kg),
+                t(e.docks_kg)
+            ),
+        ),
+        Some(e) => (
+            "ok",
+            format!(
+                "it weighs {} there, and the station holds up {}",
+                t(comes_kg),
+                t(e.docks_kg)
+            ),
+        ),
+    };
+    d.hazards.push(sse_nav::descent::Hazard {
+        kind: "station".into(),
+        level: level.into(),
+        source: "station".into(),
+        why,
+    });
+}
+
 /// Held up on its engines, upright, with no line let down.
 // plumbing: the craft's own size and load, and a line of nothing.
 fn held(bar: f64, aboard_kg: f64, [length_m, width_m]: [f64; 2]) -> sse_nav::hang::Held {
@@ -323,7 +363,8 @@ impl Kernel {
             None => dive::climbs_as(&lander(kg)),
         };
         let aboard_kg = match aboard_t {
-            Some(t) => within("aboard_t", t, 0.0, full_kg / 1000.0)? * 1000.0,
+            // Asked for more than it holds, or that by a rounding: full.
+            Some(t) => (within("aboard_t", t, 0.0, 1e12)? * 1000.0).min(full_kg),
             None => full_kg,
         };
         let (strain, squeeze) = self.pressed(&craft, at_s, here.pressure_pa, g)?;
@@ -369,6 +410,9 @@ impl Kernel {
                 there: there.is_some(),
             },
         );
+        // What the station can hold up, against what comes to hang on it: what it gives was its own weight already.
+        let comes_kg = lander(d.at_level_kg).mass_kg;
+        told_station(&mut d, to.as_ref(), comes_kg);
         if true_limit != Some(true) {
             d.pressed.breaks_pa = None;
         }
@@ -409,6 +453,7 @@ impl Kernel {
                         drift_deg_day: level.drift_deg_day,
                         implausible: None,
                         held: Some(Box::new(held(bar, d.at_level_kg, size_m))),
+                        envelope: None,
                     },
                 };
                 told["leg_down"] = json!({
