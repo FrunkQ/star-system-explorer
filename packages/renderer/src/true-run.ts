@@ -187,6 +187,9 @@ export class TrueRun {
   #held = false;
   /** Frames well under budget since the last step. */
   #easy = 0;
+  /** The card's own time over the frames since the last step, ms, and how many told it. */
+  #cardSum = 0;
+  #cardTold = 0;
   /** How long frames have kept the budget in this view, ms. */
   #kept = 0;
   /** The clock at the last frame, when the tail of the last stall ends, and how much has been left out for tails in a row. */
@@ -513,6 +516,7 @@ export class TrueRun {
     this.#card = card === null || late ? null : card / this.#moving ** 2;
     if (this.#card !== null) this.#cardKept = this.#card;
     if (card !== null) this.#doubt(card);
+    if (card !== null && !late) (this.#cardSum += card), this.#cardTold++;
     perf.record(this.#o.source, ms, { detail: this.#plan.tier });
     this.moved(now);
     const gap = this.#last === null ? 0 : now - this.#last;
@@ -536,6 +540,10 @@ export class TrueRun {
     if (move === "down" && this.smooths && !this.#plainEdges) return this.#gov.restart(this.#gov.level - 1), this.#plainer();
     if (this.#easy >= EASY_FRAMES) this.#dev.heatCool?.();
     this.#easy = 0;
+    // A card that kept the budget by its own clock is neither hot nor slow: the page held the frames up. Counted as heat,
+    // one busy spell at the Cape cost a quick card its trees for the whole visit (RTX 4070, 31 Dec 2026).
+    const page = this.#cardTold > 0 && this.#cardSum / this.#cardTold <= this.#judged(this.#tier);
+    this.#cardSum = this.#cardTold = 0;
     const was = this.#plan.tier;
     this.#replan();
     if (this.#plan.tier !== was) {
@@ -544,7 +552,7 @@ export class TrueRun {
       this.#tailTo = now + TAIL_MS;
     }
     // A smaller ratio is the size giving way, not the device slowing: it says nothing of heat.
-    if (move === "down" && !this.#o.tier && this.#gov.level > this.#first && this.#kept >= WARM_MS && this.#dev.heatDown(now, this.#tier)) {
+    if (move === "down" && !page && !this.#o.tier && this.#gov.level > this.#first && this.#kept >= WARM_MS && this.#dev.heatDown(now, this.#tier)) {
       this.#lowered = true;
       void this.place();
     }

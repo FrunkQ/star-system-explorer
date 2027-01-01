@@ -333,3 +333,29 @@ test("lowered for the visit by three steps down, a galaxy is drawn no larger tha
   assert.equal(r.settings().render_scale, 0.6);
   assert.equal(r.budget_ms, 20, "Light gives up size to stay smooth here, not frames");
 });
+
+test("a busy page is not a hot device where the card keeps the budget by its own clock; a hot or slow card still is", async () => {
+  const spell = async (card: number | null) => {
+    const d = { ...stub(0.05), caps: async () => ({ backend: "webgpu", compute: true }) as Capabilities };
+    const r = new TrueRun({ recipe: LAND, library: LIBRARY, pixels: PIXELS, backend: "webgpu", source: "render.land", device: d });
+    await r.place();
+    let t = warm(r);
+    const until = t + 30_000;
+    while (t < until) r.frame(96, (t += 96), card);
+    await new Promise((ok) => setTimeout(ok, 0));
+    assert.equal(r.settings().tier, "gpu-basic", "it steps down whatever the cause");
+    const ceiling = d.heatCeiling();
+    // The page is free again, and the card as it was.
+    for (let i = 0; i < 6000; i++) r.frame(card !== null && card > 20 ? card : 6, (t += 16.7), card);
+    await new Promise((ok) => setTimeout(ok, 0));
+    return { ceiling, tier: r.settings().tier };
+  };
+  const page = await spell(8);
+  assert.equal(page.ceiling, null);
+  assert.equal(page.tier, "gpu-ultra", "the trees come back, and the finest ground");
+  for (const card of [60, null]) {
+    const hot = await spell(card);
+    assert.notEqual(hot.ceiling, null, `card ${card}: counted as today`);
+    assert.notEqual(hot.tier, "gpu-ultra", `card ${card}: and the finest is not tried again`);
+  }
+});
