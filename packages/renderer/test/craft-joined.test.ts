@@ -11,7 +11,7 @@ import type { Part, PartsPalette } from "../../ui-contract/src/index.ts";
 
 const json = (p: string) => JSON.parse(readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8"));
 const SPACE_OPERA = json("packs/space-opera/pack.json");
-const PACKS = ["packs/base-parts", "store-packs/spaceflight-parts", "store-packs/starship-parts", "store-packs/for-all-mankind-parts"].map((p) => json(`${p}/pack.json`));
+const PACKS = ["packs/base-parts", "store-packs/spaceflight-parts", "store-packs/starship-parts", "store-packs/for-all-mankind-parts", "store-packs/paper-spacecraft"].map((p) => json(`${p}/pack.json`));
 const HELD = ["craft-parts", "parts", "rockets"].flatMap((f) => json(`store-packs/spaceflight-parts/builds/${f}.json`).parts as Part[]);
 const PALETTE = { ...PACKS[0].provides.other.palette, parts: [...[...PACKS, SPACE_OPERA].flatMap((p) => p.provides?.other?.palette?.parts ?? []), ...HELD] } as PartsPalette;
 

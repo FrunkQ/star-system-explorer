@@ -123,3 +123,7 @@ Check: the ideal delta-v sum 7.325 km/s at 8.826 km/s needs a mass ratio of 2.29
 ## Wanted, not yet read
 - Project Daedalus (Bond, Martin et al. 1978, JBIS supplement): no open primary text found; the pack waits for it rather than using secondary figures.
 - EMPIRE (1962 to 1963 Aeronutronic, General Dynamics and Lockheed studies), launch loops (Lofstrom 1985), skyhooks (Moravec 1977).
+
+## Used for the 3D parts (part 4), all secondary
+- NERVA XE, nuclear salt-water rocket, Project Daedalus and VASIMR: their Wikipedia pages, read 31 Dec 2026. To be replaced by primary text when it can be opened.
+- Orion pulse unit (79 kg, 0.36 by 0.6 m) and magazine (60 units, 181 kg empty): Atomic Rockets, Realistic Designs, after Aerospace Projects Review v1n5. The one place the pack takes figures from that site.
