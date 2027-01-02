@@ -15,7 +15,7 @@ const text = (p: string) => readFileSync(new URL(p, root), "utf8");
 const packs = [JSON.parse(text("packs/base-physics/pack.json")), JSON.parse(text("packs/base-time/pack.json"))];
 
 /** The Solar System open, with a picture kernel or without: what each kernel is asked, and Earth. */
-async function sol(two: boolean) {
+async function sol(two: boolean, pool?: number) {
   const k = nodeKernel();
   const asked: [string[], string[]] = [[], []];
   /** Set, a picture read waits for it before it reaches the kernel. */
@@ -31,15 +31,16 @@ async function sol(two: boolean) {
     return client;
   };
   let second: KernelClient | undefined;
-  const s = await Session.open(listen(k.client, 0), gmSeat(), { id: "kestrel", seed: "k" }, packs, undefined, two ? () => (second = listen(k.scratch(), 1)) : undefined);
+  const s = await Session.open(listen(k.client, 0), gmSeat(), { id: "kestrel", seed: "k" }, packs, undefined, two ? () => (second = listen(k.scratch(pool), 1)) : undefined);
   const a = await s.adopt({ import_v3: text("tests/fixtures/v3/synthetic-sol.json") });
   assert.ok(a.ok);
   const system = a.result.systems[0]!;
   const r = await s.resolvedSystem(system);
   assert.ok(r.ok);
-  const earth = sceneFromResolved(r.result).subjects.find((b) => b.label === "Earth")!.address;
+  const world = (label: string) => sceneFromResolved(r.result).subjects.find((b) => b.label === label)!.address;
+  const earth = world("Earth");
   const edit = (value: number) => s.send({ kind: "set_value", address: earth, field: "body.mass", value, at_yr: 0 });
-  return { k, s, asked, gate, system, earth, edit, pictures: () => second! };
+  return { k, s, asked, gate, system, earth, world, edit, pictures: () => second! };
 }
 
 /** A world's ground as one hash of every byte (a failed comparison of the tiles themselves would print them all). */
@@ -73,6 +74,23 @@ test("an edit is carried out while a world is being drawn, and the world drawn a
   }
 });
 
+test("with kernels to work for it, the picture kernel draws two worlds at once, an edit among them: each as one kernel draws it", async () => {
+  const [one, two] = await Promise.all([sol(false), sol(true, 2)]);
+  try {
+    const draw = (x: typeof one) => ["Earth", "Moon"].map((w) => x.s.surfaceTiles(x.system, x.world(w)).then(hashOf));
+    const before = Promise.all(draw(two));
+    while (two.asked[1].filter((op) => op === "ground").length < 2) await new Promise((r) => setTimeout(r, 5));
+    assert.equal((await two.edit(5.5e24)).status, "applied");
+    const after = await Promise.all(draw(two));
+    await before;
+    assert.equal((await one.edit(5.5e24)).status, "applied");
+    assert.deepEqual(after, await Promise.all(draw(one)));
+    assert.equal(await one.s.stateHash(), await two.s.stateHash());
+  } finally {
+    await Promise.all([one.k.close(), two.k.close()]);
+  }
+});
+
 test("a picture kernel that answers a write differently is asked nothing more", async (t) => {
   const { k, s, asked, gate, system, earth, edit } = await sol(true);
   try {
@@ -88,17 +106,17 @@ test("a picture kernel that answers a write differently is asked nothing more", 
   }
 });
 
-for (const [when, op] of [["while it draws a world", '"tiles"'], ["in the middle of a write", '"send_intent"']] as const)
+for (const [when, op, pool] of [["while it draws a world", '"tiles"', 0], ["while it draws two, with kernels to work for it", '"tiles"', 2], ["in the middle of a write", '"send_intent"', 0]] as const)
   test(`a picture kernel that stops ${when} leaves nothing unanswered: the first kernel draws the world`, async (t) => {
-    const { k, s, asked, gate, system, earth, edit, pictures } = await sol(true);
+    const { k, s, asked, gate, system, earth, world, edit, pictures } = await sol(true, pool || undefined);
     try {
       const said = t.mock.method(console, "error", () => {});
       let stopped = 0;
       pictures().stop = () => void stopped++;
       // As the worker leaves it: the call is never answered, and the page is told the kernel stopped.
       gate.answer = (req) => (req.includes(op) ? (pictures().onCrash!("out of memory"), new Promise<string>(() => {})) : undefined);
-      const [ground, done] = await Promise.all([s.surfaceTiles(system, earth), edit(5.5e24)]);
-      assert.ok(ground.ok);
+      const [ground, other, done] = await Promise.all([s.surfaceTiles(system, earth), s.surfaceTiles(system, world("Moon")), edit(5.5e24)]);
+      assert.ok(ground.ok && other.ok);
       assert.equal(done.status, "applied");
       assert.ok((await s.surfaceTiles(system, earth)).ok);
       assert.ok(asked[0].includes("ground"), "the first kernel draws the world");

@@ -58,6 +58,10 @@ pub const PLUGINS: &[(&str, &str)] = &[
         "sse_surface::landforms, stamps, regimes: at most one landform a cell of each size class, by the landform table, and the world's own from its interior",
     ),
     (
+        "cosmos.stars.stream",
+        "sse_kernel::local_stars::stream: the stars whose orbits bring them through a reach in a window, frame by frame of the fill",
+    ),
+    (
         "surface.caves",
         "sse_surface::caves: lava tubes from the lava that made them, and the landform table's passages cell by cell",
     ),
@@ -74,6 +78,9 @@ pub const PLUGINS: &[(&str, &str)] = &[
         "sse_small::arrivals: when a comet first comes near its star and how many times round it lasts",
     ),
 ];
+
+/// LG2: the stream level's id.
+pub const STAR_STREAM: &str = "star-stream";
 
 /// The built-in levels files, in load order.
 pub const FILES: &[&str] = &[

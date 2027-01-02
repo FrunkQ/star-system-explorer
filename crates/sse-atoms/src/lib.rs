@@ -2379,6 +2379,12 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("impact.speed_ratio", "impact speed over escape speed"),
     ("impact.speed_si", "how fast they meet"),
     ("impact.yes_no", "one for yes, zero for no"),
+    // What a passing star pulls loose (LG2).
+    ("passing.star_mass", "mass of a star going by"),
+    ("passing.distance", "how close a passing star comes"),
+    ("passing.speed", "how fast a star goes by"),
+    ("passing.loose_beyond", "how far out a passing star pulls worlds and comets loose"),
+    ("passing.keeps_below", "how slowly a star must pass to take a world for its own"),
     ("orbit.angle_radians", "an angle, in radians"),
     ("orbit.eccentricity_plain", "how stretched an orbit is, 0 for a circle"),
     ("orbit.hill_share", "its Hill radius over its distance"),

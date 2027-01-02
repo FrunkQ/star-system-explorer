@@ -52,7 +52,8 @@ export { packSummary, previewStack, stackPacks, checkPackDoc, heldVersion, sourc
 export type { PackSummary, ValueChange, StackPreview, PackReport } from "./packs-edit.ts";
 export { layeringOf, keyRule, refusedClash, unreadKeys } from "./pack-layering.ts";
 export type { Layering, Clash, OneAtATime } from "./pack-layering.ts";
-export { EXPLORERS_ORIGIN, NEEDS_CHOICE_KEY, askNeeds, askPlan, choicePlan, fetchPlanned, needRowWords, readNeedsChoice, sheetWords, stackWith, unmetNeeds, type NeedRow, type NeedsChoice, type NeedsSheet } from "./pack-needs.ts";
+export { EXPLORERS_ORIGIN, FLOOR_PACKS, NEEDS_CHOICE_KEY, askNeeds, askPlan, choicePlan, fetchPlanned, needRowWords, readNeedsChoice, sheetWords, stackWith, unmetNeeds, type NeedRow, type NeedsChoice, type NeedsSheet } from "./pack-needs.ts";
+export { newer, satisfies } from "./semver.ts";
 export type { Need, NeedsPlan, PlannedPack, Fetched } from "./pack-needs.ts";
 export * from "./push.ts";
 export * from "./push-goes.ts";
@@ -89,6 +90,7 @@ export * from "./present.ts";
 export * from "./settle.ts";
 export * from "./sky-store.ts";
 export * from "./picture-memory.ts";
+export * from "./at-once.ts";
 export * from "./kept-store.ts";
 export * from "./node-store.ts";
 export * from "./want-list.ts";
@@ -343,7 +345,7 @@ export type { SheetBody, SheetRead, SheetRow, TableRead } from "./sheet-entry.ts
 export { COULD_BE, couldBeNow, recipeFor } from "./could-be.ts";
 export type { CouldBe, RecipeStep } from "./could-be.ts";
 export { skyToGalaxy, turnBy, turnThen } from "./sky-axes.ts";
-export { FREE_START, NEARBY_REACHES, STREAM_ARC_GYR, turnOf, boundPairs, firstInfall, meetWords, pathAt, satelliteStateWords, streamArc, colourOutside, galaxyColour, galaxyDistanceWords, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, catalogueEdge, projectNearby, readNearby, readableAt, readableFactor, withinReach, type GroupEdge } from "./galaxies-nearby.ts";
+export { FREE_START, NEARBY_REACHES, STREAM_ARC_GYR, turnOf, boundPairs, firstInfall, meetWords, pathAt, satelliteStateWords, streamArc, colourOutside, galaxyColour, galaxyDistanceWords, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, driftEnd, DRIFT_SPANS_GYR, DRIFT_SPAN_WORDS, nearbyRadius, nearbyScaleBar, catalogueEdge, projectNearby, readNearby, readableAt, readableFactor, withinReach, type GroupEdge } from "./galaxies-nearby.ts";
 export type { BoundPair, NearGalaxy, NearbyRead, NearbyReach, NearbySeen, NearbyTurn, SatellitePath } from "./galaxies-nearby.ts";
 export { atlasPacks, classNamesIn, sweepAsk, sweepMarks } from "./sweep.ts";
 export { MAKEUP_FIELD, MAKEUP_PARTS, makeupEdits, makeupKinds, makeupOf, PART_WORDS, retradeMakeup } from "./makeup.ts";

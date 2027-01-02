@@ -63,8 +63,13 @@ test("a build is read as the stages it burns in, whatever it is called", () => {
 });
 
 test("the film is every shot end to end, life's own speed at the pad, and only forward", () => {
+  // Flown to orbit on three stages, every shot is in it; on this one, those of a second parting are not.
+  const whole = climb();
+  whole.ascent.events.push({ kind: "staging", t_s: 300, text: "" }, { kind: "orbit", t_s: 390, text: "" });
+  assert.deepEqual(cutTakeoff(TAKEOFF_FILM, whole).map((c) => c.shot.id), TAKEOFF_FILM.map((s) => s.id));
+  assert.equal(cutTakeoff(TAKEOFF_FILM, whole).at(-1)!.to_s, 397);
   const cuts = cutTakeoff(TAKEOFF_FILM, plan);
-  assert.deepEqual(cuts.map((c) => c.shot.id), TAKEOFF_FILM.map((s) => s.id));
+  assert.deepEqual(TAKEOFF_FILM.map((s) => s.id).filter((id) => !cuts.some((c) => c.shot.id === id)), ["away", "thin", "parting-2", "staging-2", "last-burn"]);
   for (let i = 1; i < cuts.length; i++) assert.equal(cuts[i]!.from_s, cuts[i - 1]!.to_s);
   const clock = takeoffClock(cuts);
   assert.ok(clock.length_s > 45 && clock.length_s < 110, `${clock.length_s} s`);
@@ -257,5 +262,26 @@ test("a rocket can leave from a pad of any look, a catch tower's arms standing o
     assert.ok(s.things.length > 5, look);
     assert.equal(launchStands(s, plan, 3).length, s.things.length);
     if (s.pad.moves.catch) for (const a of s.pad.moves.catch.arms) assert.equal(a.now_deg, s.pad.moves.catch.open_deg);
+  }
+});
+
+test("once its engines are out in orbit it goes on as it went", () => {
+  const tel = plan.ascent.telemetry;
+  const [end, on] = [tel.at(-1)!, ascentAt(tel, tel.at(-1)!.t_s + 5)];
+  assert.equal(on.engines, 0);
+  assert.ok(Math.abs((on.downrange_km - end.downrange_km) * 1000 - 5 * Math.hypot(end.speed_m_s, 0) * 0.6) < 0.01 * 5 * end.speed_m_s);
+});
+
+test("from the stage above, the one let go is in the picture as it draws back, and the camera stays where it is bolted", () => {
+  const p = { plan, rocket, foot_z: 40, ground_z: 10, clear_m: 125, pad_m: 122, ground: () => 10 };
+  const second = rocket.bodies.find((b) => b.kind === "stage" && b.stage === 1)!;
+  for (const t of [156, 159.9, 160.1, 163]) {
+    const v = takeoffView("parting", p, t, 0);
+    const r = rocketAt(plan, 40, t);
+    const along = v.eye.reduce((a, x, k) => a + (x - r.at[k]!) * r.nose[k]!, 0);
+    assert.ok(along > second.from_m && along < second.to_m, `${along} m up it at ${t}`);
+    const first = bodiesAt(plan, rocket, 40, t).find((b) => b.key === rocket.bodies.find((x) => x.stage === 0 && x.kind === "stage")!.key)!;
+    const top = first.at.map((x, k) => x + first.nose[k]! * second.from_m * 0.5 - v.eye[k]!);
+    assert.ok(top.reduce((a, x, k) => a + x * v.forward[k]!, 0) / Math.hypot(...top) > Math.cos((v.fov_deg * Math.PI) / 360), `in the picture at ${t}`);
   }
 });

@@ -131,6 +131,9 @@ fn bare_sheet() -> &'static PackManifest {
 /// The settings stack for loaded packs: the floor's blocks, then the loaded
 /// packs, bottom first. A floor block is left out where a loaded copy of the
 /// same built-in pack (the same id) carries that key: the copy replaces it.
+/// Without the loaded packs' flows and formulas, which are no settings: they
+/// are in the flows and blocks in force, and were a third of a kernel's memory
+/// held a second time.
 pub fn with_floor(loaded: &[PackManifest]) -> Vec<PackManifest> {
     let mut out: Vec<PackManifest> = Vec::new();
     for f in floor() {
@@ -144,7 +147,10 @@ pub fn with_floor(loaded: &[PackManifest]) -> Vec<PackManifest> {
             out.push(f);
         }
     }
-    out.extend(loaded.iter().cloned());
+    out.extend(loaded.iter().cloned().map(|mut p| {
+        (p.provides.flows, p.provides.formulas) = (vec![], vec![]);
+        p
+    }));
     out
 }
 

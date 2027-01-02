@@ -6959,7 +6959,9 @@ pub enum Request {
     /// The centre is a campaign system (at its star slot), a star's address,
     /// a galactic position, or (none) the Sun's radius. The campaign systems
     /// in `systems` are placed at their star slots. Nearest first, at most
-    /// `limit` (default 5,000). Read only.
+    /// `limit` (default 5,000). With `stream_s`, also who
+    /// enters the reach, who leaves and how close each comes in the time from
+    /// then on, and the close passes among them. Read only.
     #[op(
         medium,
         reads,
@@ -6985,6 +6987,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         limit: Option<u32>,
+        /// How long to follow the stars through the reach, seconds from the date (at most a million years).
+        #[serde(default)]
+        #[ts(optional)]
+        stream_s: Option<f64>,
     },
     /// What the engines on a system's star do: each engine's push and dates,
     /// where the star goes with them and without, over `span_s` (default

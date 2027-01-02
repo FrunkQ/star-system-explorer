@@ -9,11 +9,12 @@
   import { describeDevice, jsHeapMb, settleLineWords, perf, perfReport, sayNumber, settleBoard, watchPage, type ChunkSummary, type DeviceDescription, type LayerLine } from "../../ui-contract/src/index.ts";
   import { opensFrom } from "../../chart-grammar/src/index.ts";
   import { loadPref, savePref } from "./prefs.ts";
-  import { deviceReadout, measureAgain, quality, setQuality } from "../../renderer/src/runtime.ts";
+  import { cardNow, cardTold, deviceReadout, measureAgain, quality, setQuality, tellCard, threadsMeasured } from "../../renderer/src/runtime.ts";
   import { QUALITY_WORDS, type ProbeResult, type QualityChoice } from "../../renderer/src/probe.ts";
   import { groundDepthNow } from "../../views/body/src/finer-tiles.ts";
 
-  let { kernel = "", edge, from, onclose }: { kernel?: string; edge?: { tier: string; unitsPerSecond: number }; from?: () => Element | null; onclose: () => void } = $props();
+  // `kernels`: how many this page runs, and how many the device would be given (a players' page has one, and no choice).
+  let { kernel = "", kernels, edge, from, onclose }: { kernel?: string; kernels?: { now: number; auto: number }; edge?: { tier: string; unitsPerSecond: number }; from?: () => Element | null; onclose: () => void } = $props();
 
   let chunks = $state<ChunkSummary[]>([]);
   let frame = $state<number | null>(null);
@@ -34,6 +35,25 @@
   const speedWords = (r: ProbeResult | null) =>
     r ? `Graphics measured on ${r.backend === "webgpu" ? "WebGPU" : "WebGL2"}: fill ${sayNumber(r.factors.fill, 3, { decimals: 1 })}×, march ${sayNumber(r.factors.march, 3, { decimals: 1 })}×, geometry ${sayNumber(r.factors.geometry, 3, { decimals: 1 })}× the reference's time${r.steady ? "" : " (unsteady: the device paused)"}.` : "Graphics speed not measured yet: it is measured with the first view drawn on the GPU.";
   $effect(() => void deviceReadout().then((d) => (speed = d.probe)).catch(() => undefined));
+
+  // How much runs at once (at-once.ts): by this device's cores, memory and graphics threads, or as the person says.
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  const mostKernels = $derived(Math.max(6, nav.hardwareConcurrency || 1));
+  let ownKernels = $state(Number(loadPref("perf.kernels")) || 0);
+  let card = $state(cardTold());
+  const threads = $derived((void speed, threadsMeasured()));
+  const jobs = $derived((void speed, void card, cardNow().jobs));
+  const deviceSays = $derived(
+    [nav.hardwareConcurrency && `${nav.hardwareConcurrency} cores`, nav.deviceMemory && `${nav.deviceMemory} GB of memory`, threads && `about ${sayNumber(threads, 2)} graphics threads, by its measured speed`].filter(Boolean).join(", "),
+  );
+  function pickKernels(n: number) {
+    ownKernels = n;
+    savePref("perf.kernels", n ? String(n) : "");
+  }
+  function pickCard(c: { threads?: number; memory_gb?: number }) {
+    card = { ...card, ...c };
+    tellCard(card);
+  }
   // PQ0: how fine the worlds' ground is read on this device, and why (Quality, or this device's measured reads).
   let groundWhy = $state(groundDepthNow().why);
   $effect(() => {
@@ -182,6 +202,16 @@
     </p>
     {#if q === "canvas"}<p class="m" data-perf-canvas>Every view opened from now on is drawn on a 2D canvas, with no GPU: the lightest pictures there are.</p>{/if}
     <p class="m" data-perf-ground>{groundWhy}</p>
+    <p class="m line" data-perf-at-once>
+      <span>At once:</span>
+      {#if kernels}
+        <label title="Kernels work out worlds and sky side by side: more are sooner done, and take about 0.3 GB each">Kernels <select value={ownKernels} onchange={(e) => pickKernels(Number(e.currentTarget.value))} data-perf-kernels><option value={0}>Auto ({kernels.auto})</option>{#each { length: mostKernels } as _, i (i)}<option value={i + 1}>{i + 1}</option>{/each}</select></label>
+      {/if}
+      <label title="How much of the background pictures the graphics card is given at once">Graphics threads <select value={card.threads ?? 0} onchange={(e) => pickCard({ threads: Number(e.currentTarget.value) || undefined })} data-perf-threads><option value={0}>Auto</option>{#each [128, 256, 512, 1024, 2048, 4096, 8192] as n (n)}<option value={n}>{n}</option>{/each}</select></label>
+      <label title="Fewer pictures at once, and smaller ones, on a card with little memory">Graphics memory <select value={card.memory_gb ?? 0} onchange={(e) => pickCard({ memory_gb: Number(e.currentTarget.value) || undefined })} data-perf-vram><option value={0}>Auto</option>{#each [0.5, 1, 2, 4, 8, 16, 24] as n (n)}<option value={n}>{n} GB</option>{/each}</select></label>
+      {#if kernels && (ownKernels || kernels.auto) !== kernels.now}<span data-perf-kernels-now>{kernels.now} {kernels.now === 1 ? "kernel" : "kernels"} until the page is opened again.</span>{/if}
+      <span>{deviceSays ? `This device: ${deviceSays}. ` : ""}Up to {jobs} background {jobs === 1 ? "picture" : "pictures"} on the graphics card. Browsers do not say how much memory is free, nor how much the graphics card has.</span>
+    </p>
     <div class="acts">
       <label class="lab"><span>This device</span><input type="text" bind:value={label} placeholder="e.g. my phone" maxlength="60" /></label>
       <button type="button" onclick={copy} data-perf-copy>Copy report</button>

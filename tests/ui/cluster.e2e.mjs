@@ -148,6 +148,16 @@ try {
     assert.match(await gm.locator("[data-frame-words]").innerText(), /galaxies within 1\.5 Mpc of ours/);
     await view(gm, "HUD", "Names and lines");
     await shot(gm, "gz5-nearby-group");
+    // LG2: each non-satellite galaxy carries its drift against ours as an arrow, seen over the neighbourhood; none when
+    // the arrows are off. In the group the one big neighbour drifts too little to draw.
+    await near.locator("[data-reach='neighbourhood']").click();
+    await near.locator("[data-drift-arrows]").waitFor({ state: "attached", timeout: 30000 });
+    assert.ok(Number(await near.locator("[data-drift-arrows]").getAttribute("data-drift-arrows")) > 20, "the neighbourhood's galaxies carry drift arrows");
+    await shot(gm, "lg2-drift");
+    await near.locator("[data-drift-span]").selectOption("0");
+    assert.equal(await near.locator("[data-drift-arrows]").count(), 0, "arrows off");
+    await near.locator("[data-drift-span]").selectOption("5");
+    await near.locator("[data-reach='group']").click();
     // GZ6: the group's edge under HUD (the zero-velocity sphere), then our own satellites on their orbits in the frame's time.
     await near.locator("[data-group-edge]").waitFor({ timeout: 30000 });
     const edgeMpc = Number(await near.locator("[data-group-edge]").getAttribute("data-group-edge"));
