@@ -57,9 +57,17 @@ pub fn water_share(b: &Body) -> f64 {
     if b.water_fraction > 0.0 || !b.water_from_density {
         return b.water_fraction;
     }
-    let mass = b.mass_earth * M_EARTH;
-    let r = b.radius_earth * R_EARTH_MEAN;
-    if b.deep_envelope || mass <= 0.0 || r <= 0.0 || b.mass_earth >= DENSITY_ICE_BELOW_MEARTH {
+    if b.deep_envelope {
+        return 0.0;
+    }
+    share_from_density(b.mass_earth * M_EARTH, b.radius_earth * R_EARTH_MEAN)
+}
+
+/// The same reading from a mass, kg, and a radius, m, alone: what a body
+/// added by hand carries before anyone says what it is made of.
+// plumbing: runs one block where it holds.
+pub fn share_from_density(mass: f64, r: f64) -> f64 {
+    if mass <= 0.0 || r <= 0.0 || mass >= DENSITY_ICE_BELOW_MEARTH * M_EARTH {
         return 0.0;
     }
     let rho = mass / (4.0 / 3.0 * m::PI * r * r * r);
@@ -82,6 +90,16 @@ pub fn water_share(b: &Body) -> f64 {
     } else {
         w
     }
+}
+
+/// How deep a world's ground is ice, km: its whole layer of water where the
+/// surface is frozen (a sea under the ice bears no more than the ice does),
+/// none where it is not.
+pub fn ice_depth_km(b: &Body, e: &SurfaceEnvelope) -> f64 {
+    if e.t_surface_now_k >= crate::core::Ice::in_force().melts {
+        return 0.0;
+    }
+    crate::water_layer_m(b) / 1000.0
 }
 
 /// The thickness, m, of a spherical shell of `volume_m3` laid on the outside

@@ -1,0 +1,4 @@
+{
+  "about": "The switch on our side for copies of the app kept on people's devices (OF1). Set keep to false and deploy: every kept copy lets go at its next look for a newer version (each opening with a connection), the app comes from the site again, and nobody can keep a new one until it is true again. Campaigns and packs are not touched.",
+  "keep": true
+}

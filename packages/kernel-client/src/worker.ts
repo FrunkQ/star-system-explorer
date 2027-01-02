@@ -5,6 +5,7 @@ import type { Request, Response } from "../../contracts/src/index.ts";
 import type { FromWorker, Port, ToWorker } from "./messages.ts";
 import { provideBuiltin, provideWanted, readBuiltin, readIndex, type BuiltinGlue, type OnDemandGlue } from "./builtin.ts";
 import { keptBudget } from "./budget.ts";
+import { Pool, type PoolKernel, type PoolWorker } from "./pool.ts";
 
 interface KernelLike {
   handle(request: string): string;
@@ -16,6 +17,8 @@ interface KernelLike {
   set_budget?(bytes: number): void;
   /** The build id (launch review 3.1): the SHA-256 of the wasm bytes, set before the first call. */
   set_stamp?(stamp: string): void;
+  /** On one of a pool's workers: a job in, its result out. */
+  run_job(job: Uint8Array): Uint8Array;
 }
 
 /** Hex SHA-256 of the kernel's wasm bytes: the build id every save, room and kept result is stamped with. */
@@ -37,32 +40,34 @@ const yieldToEvents = () => new Promise<void>((r) => setTimeout(r, 0));
 // Display only (PF1): how long the kernel took, read here, never inside it.
 const now = () => (typeof performance !== "undefined" ? performance.now() : 0);
 
-async function serve(port: Port) {
+async function serve(port: Port, another: () => PoolWorker) {
   let kernel: KernelLike | undefined;
   let glueRef: OnDemandGlue | undefined;
   let onDemand = new Map<string, URL>();
+  let pool: Pool | undefined;
   let memory: { buffer: ArrayBuffer } | undefined;
   const mem = () => memory?.buffer.byteLength;
   const cancelled = new Set<number>();
   const send = (m: FromWorker, transfer?: Transferable[]) => port.postMessage(m, transfer);
   const call = (req: Request): Response => JSON.parse(kernel!.handle(JSON.stringify(req))) as Response;
 
+  /** L7: fetch the measured heights the last ask needed and does not hold. True: ask again. */
+  const fetched = async (): Promise<boolean> => {
+    if (!glueRef) return false;
+    try {
+      return (await provideWanted(glueRef, onDemand)) > 0;
+    } catch (e) {
+      console.warn(`measured heights not loaded: ${String(e)}`);
+      return false;
+    }
+  };
   const answer = async (m: Extract<ToWorker, { kind: "call" }>, k: KernelLike) => {
     const t0 = now();
     const ask = () => (m.lane ? k.handle_lane(m.request) : k.handle(m.request));
     let response = ask();
     // L7: a request that touched a real world whose measured heights are not held yet was refused (or answered
     // without those tiles); fetch the files it asked for and ask again. Each file is fetched once per kernel.
-    for (let tries = 0; glueRef && tries < 3; tries++) {
-      let got = 0;
-      try {
-        got = await provideWanted(glueRef, onDemand);
-      } catch (e) {
-        console.warn(`measured heights not loaded: ${String(e)}`);
-      }
-      if (!got) break;
-      response = ask();
-    }
+    for (let tries = 0; tries < 3 && (await fetched()); tries++) response = ask();
     if (m.lane) {
       // OT2: the byte segments leave the kernel's memory once, as fresh buffers handed over, not copied again.
       const lanes: ArrayBuffer[] = [];
@@ -71,6 +76,19 @@ async function serve(port: Port) {
       return;
     }
     send({ kind: "response", id: m.id, response, ms: now() - t0, mem: mem() });
+  };
+  /** A call whose slow parts other kernels work out. The answer and its segments are taken together, as other calls come between. */
+  const pooled = async (k: KernelLike & PoolKernel, p: Pool, m: Extract<ToWorker, { kind: "call" }>) => {
+    const t0 = now();
+    const ask = () =>
+      p.ask(m.request, !!m.lane, (text) => {
+        const lanes = m.lane ? Array.from({ length: k.lane_count() }, (_, i) => k.lane_take(i).buffer as ArrayBuffer) : undefined;
+        return { text, lanes, more: fetched() };
+      });
+    let a = await ask();
+    for (let tries = 0; tries < 3 && (await a.more); tries++) a = await ask();
+    if (a.text.startsWith('{"type":"stack_loaded"')) p.stack = m.request;
+    send({ kind: "response", id: m.id, response: a.text, ms: now() - t0, mem: mem(), went: k.went(), ...(a.lanes ? { lanes: a.lanes } : {}) }, a.lanes);
   };
 
   port.onMessage(async (raw) => {
@@ -118,8 +136,18 @@ async function serve(port: Port) {
         kernel = new glue.Kernel() as KernelLike;
         kernel.set_stamp?.(await build);
         // KR2: the kept-results store's budget from this device's memory (a worker sees navigator.deviceMemory too).
-        kernel.set_budget?.(keptBudget((globalThis as { navigator?: { deviceMemory?: number } }).navigator?.deviceMemory));
-        send({ kind: "ready", compiled: { module, build: await build } });
+        kernel.set_budget?.(m.budget ?? keptBudget((globalThis as { navigator?: { deviceMemory?: number } }).navigator?.deviceMemory));
+        const compiled = { module, build: await build };
+        if (m.pool) {
+          const start = () => {
+            const w = another();
+            // A worker keeps little: what it makes is kept by the kernel that asked, so here are only the last few worlds' atlases.
+            w.postMessage({ kind: "init", jsUrl: m.jsUrl, compiled, budget: keptBudget(2) / 2 } satisfies ToWorker);
+            return w;
+          };
+          pool = new Pool(kernel as KernelLike & PoolKernel, m.pool, start);
+        }
+        send({ kind: "ready", compiled });
       } catch (e) {
         send({ kind: "init_failed", message: String(e) });
       }
@@ -130,9 +158,21 @@ async function serve(port: Port) {
       cancelled.add(m.id);
       return;
     }
+    if (m.kind === "work") {
+      try {
+        let made = kernel.run_job(m.job);
+        for (let tries = 0; tries < 3 && (await fetched()); tries++) made = kernel.run_job(m.job);
+        send({ kind: "made", made }, [made.buffer as ArrayBuffer]);
+      } catch (e) {
+        // A kernel that trapped is not to be asked again: the pool closes this worker, and its master does the job.
+        send({ kind: "crashed", message: String(e) });
+      }
+      return;
+    }
     if (m.kind === "call") {
       try {
-        await answer(m, kernel);
+        if (pool) await pooled(kernel as KernelLike & PoolKernel, pool, m);
+        else await answer(m, kernel);
       } catch (e) {
         send({ kind: "crashed", message: String(e) });
         throw e;
@@ -172,12 +212,34 @@ async function serve(port: Port) {
 
 const isNode = typeof process !== "undefined" && !!process.versions?.node;
 if (isNode) {
-  const { parentPort } = await import("node:worker_threads");
+  const { parentPort, Worker } = await import("node:worker_threads");
   if (parentPort) {
     const p = parentPort;
-    serve({ postMessage: (m, transfer) => p.postMessage(m, transfer as never), onMessage: (cb) => p.on("message", cb) });
+    const another = (): PoolWorker => {
+      const w = new Worker(new URL(import.meta.url));
+      return {
+        postMessage: (m, transfer) => w.postMessage(m, transfer as never),
+        onMessage: (cb) => w.on("message", cb),
+        onLost: (cb) => void w.on("error", cb).on("exit", cb),
+        close: () => void w.terminate(),
+      };
+    };
+    serve({ postMessage: (m, transfer) => p.postMessage(m, transfer as never), onMessage: (cb) => p.on("message", cb) }, another);
   }
 } else {
   const g = globalThis as unknown as { postMessage(m: unknown, transfer?: Transferable[]): void; addEventListener(t: string, cb: (e: MessageEvent) => void): void };
-  serve({ postMessage: (m, transfer) => g.postMessage(m, transfer ?? []), onMessage: (cb) => g.addEventListener("message", (e) => cb(e.data)) });
+  const another = (): PoolWorker => {
+    const w = new Worker(import.meta.url, { type: "module" });
+    return {
+      postMessage: (m, transfer) => w.postMessage(m, transfer ?? []),
+      onMessage: (cb) => w.addEventListener("message", (e) => cb(e.data)),
+      onLost: (cb) => {
+        // Seen to here: left alone it would go on up to the page as an error of its own.
+        w.addEventListener("error", (e) => (e.preventDefault(), cb()));
+        w.addEventListener("messageerror", cb);
+      },
+      close: () => w.terminate(),
+    };
+  };
+  serve({ postMessage: (m, transfer) => g.postMessage(m, transfer ?? []), onMessage: (cb) => g.addEventListener("message", (e) => cb(e.data)) }, another);
 }

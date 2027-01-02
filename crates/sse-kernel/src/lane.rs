@@ -53,6 +53,32 @@ pub(crate) fn floats(x: &[f32]) -> serde_json::Value {
     bytes("f32", x.iter().flat_map(|v| v.to_le_bytes()).collect())
 }
 
+/// Whether the call being answered came on the lane.
+pub(crate) fn is_open() -> bool {
+    LANE.with(|l| l.borrow().is_some())
+}
+
+/// Take up the segments another kernel set aside for a piece of this answer: its references hold as they are, so the
+/// piece must be the first on the lane. False (and nothing taken) if it is not.
+pub(crate) fn take_up(segs: &[(String, Vec<u8>)]) -> bool {
+    let dtype = |t: &str| {
+        ["u8", "u16", "i32", "u32", "f32"]
+            .into_iter()
+            .find(|d| *d == t)
+    };
+    LANE.with(|l| match l.borrow_mut().as_mut() {
+        None => segs.is_empty(),
+        Some(on) if !on.is_empty() || segs.iter().any(|(t, _)| dtype(t).is_none()) => false,
+        Some(on) => {
+            on.extend(segs.iter().map(|(t, b)| Segment {
+                dtype: dtype(t).expect("looked at above"),
+                bytes: b.clone(),
+            }));
+            true
+        }
+    })
+}
+
 /// Run `f` with the lane open; returns its result and the segments it set
 /// aside, in order. Nesting is refused (one call is one answer).
 pub(crate) fn open<R>(f: impl FnOnce() -> R) -> (R, Vec<Segment>) {

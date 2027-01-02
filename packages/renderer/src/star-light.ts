@@ -25,3 +25,11 @@ export function toneChoice(): ToneChoice {
   }
   return v === "neutral" || v === "classic" ? v : TONE_DEFAULT;
 }
+
+/**
+ * What PBR Neutral's dark toe takes off a colour, so that a light can be handed to it with that put back. Below 0.08 the
+ * curve takes away the 4% of white a surface's own gloss adds, off every channel alike. Light that came off no surface
+ * has no such gloss in it: dim starlight went in a faint warm grey and came out a saturated brown (the Milky Way's glow
+ * behind Saturn, 1 Jan 2027). `least` is the smallest channel as it should be shown; add the answer to all three.
+ */
+export const toeTakes = (least: number): number => (least < 0.04 ? Math.sqrt(Math.max(0, least) / 6.25) - Math.max(0, least) : 0.04);

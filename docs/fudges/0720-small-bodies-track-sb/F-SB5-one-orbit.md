@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| SB-one-orbit | `scripts/sol_extra.py` `halley` | Halley goes round one fixed ellipse, set to be at its closest on 9 February 1986 and again on 28 July 2061 | The planets pull it about, and its own gas pushes it: real returns differ by years (74 to 79), so dates before 1910 and after 2061 drift | The planets' pulls and the push of its own gas on the orbit (the gas is worked out already) | Stand-in. Within 2.6% of its true distance from the Earth and 1% from the Sun in March and April 1986 |

@@ -2,10 +2,9 @@
 // member is looked at (sse-small), so True asks the kernel to resolve a few members of each belt round the star and
 // draws them in their own shapes, where their orbits put them. Which members: the 1st, 10th, 100th and 1000th largest
 // (`SAMPLE_RANKS`), so the picture spans the big round ones and the small lumpy ones the kernel makes. Nothing is
-// invented here: the figure, albedo, weathering, place on its orbit and, for an icy body, its activity at that
-// distance are all the kernel's (`small_body`). The ranks shown are a drawing's choice (fudge register, "Belt members in True").
+// invented here: the figure, albedo, weathering and place on its orbit are all the kernel's (`small_body`). The ranks shown are a drawing's choice (fudge register, "Belt members in True").
 import { KM_PER_AU } from "../../../ui-contract/src/index.ts";
-import type { CometActivity, SmallFigure } from "../../../renderer/src/index.ts";
+import type { SmallFigure } from "../../../renderer/src/index.ts";
 
 /** Which members of each belt are resolved and drawn, by size rank (1 the largest). */
 export const SAMPLE_RANKS = [1, 10, 100, 1000] as const;
@@ -25,8 +24,6 @@ export interface SmallSample {
   /** Distance from the star now and its longitude in the belt's plane, from the kernel's orbit. */
   r_m: number;
   longitude_deg: number;
-  /** An icy body's activity at `r_m` (kernel SB4), when it holds ice. */
-  activity?: CometActivity;
   /** The kernel's type label and why, for the note. */
   type_label: string;
 }
@@ -45,7 +42,6 @@ interface MemberJson {
    * (the system view lays orbits flat; the inclination is left out of the drawing). */
   place: { r_au: number; longitude_deg: number };
   figure: { kind: string; axes_m: [number, number, number]; lobes: { axes_m: [number, number, number]; offset_m: number }[]; relief: number };
-  activity?: CometActivity;
 }
 
 export interface SmallReader {
@@ -60,7 +56,7 @@ function asMember(j: unknown): MemberJson | null {
   return m as MemberJson;
 }
 
-/** One member resolved: the kernel places it on its orbit and works an icy one's activity out at that distance. */
+/** One member resolved, where the kernel places it on its orbit. What an icy one gives off is comet-read.ts's. */
 async function readOne(k: SmallReader, system: string, cloud: string, rank: number, beltName: string): Promise<SmallSample | null> {
   const first = await k.smallBody({ system, cloud, rank });
   if (!first.ok) return null;
@@ -77,7 +73,6 @@ async function readOne(k: SmallReader, system: string, cloud: string, rank: numb
     radius_m: (m.diameter_km * 1000) / 2,
     r_m: at.r_au * KM_PER_AU * 1000,
     longitude_deg: at.longitude_deg,
-    ...(m.activity ? { activity: m.activity } : {}),
     type_label: m.type_label ?? "",
   };
 }

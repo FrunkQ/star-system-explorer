@@ -53,7 +53,7 @@ const SHARE: &str = "planet.bond_albedo";
 
 /// The base pack with a test pack of laws on top (the base carries its
 /// formulas inline, so the stack keeps them).
-fn physics() -> Arc<Physics> {
+fn packs() -> [sse_pack::PackManifest; 2] {
     let laws = serde_json::json!({
         "format": "sse.formulas/1", "family": "test.repeat", "about": "repeat box tests",
         "atoms": [
@@ -81,7 +81,11 @@ fn physics() -> Arc<Physics> {
     tp.replaces.clear();
     tp.requires.clear();
     tp.provides.formulas = vec![serde_json::from_value(laws).unwrap()];
-    let packs = [base(), tp];
+    [base(), tp]
+}
+
+fn physics() -> Arc<Physics> {
+    let packs = packs();
     let resolved = sse_pack::resolve(&packs, "0.1.0").expect("resolves");
     Arc::new(Physics::build(
         &packs,
@@ -312,7 +316,7 @@ fn a_repeat_follows_an_edit_to_its_law() {
     // The relax law replaced by a GM's working: the same contract, another
     // law (here, the plain mean of the neighbours, ignoring the air).
     let shipped = physics();
-    let mut packs = shipped.stack().to_vec();
+    let mut packs = packs();
     let top = packs.last_mut().unwrap();
     let mut laws: serde_json::Value = serde_json::to_value(&top.provides.formulas[0]).unwrap();
     laws["atoms"][0]["equation"]["formula"] = serde_json::json!("T = (0 * L * A + N)");

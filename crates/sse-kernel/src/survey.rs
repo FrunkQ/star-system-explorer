@@ -120,6 +120,8 @@ pub(crate) struct Kept {
     /// PQ15: the mean anomaly of the orbit that makes the world's year on
     /// the date read (none without a date: the year's mean).
     season: Option<f64>,
+    /// VE3: its map's north is the far end of the axis it spins about.
+    pub turned: bool,
     names: Vec<sse_surface::named::AuthoredName>,
     renames: Vec<sse_surface::named::Rename>,
 }
@@ -134,6 +136,12 @@ impl std::ops::Deref for Kept {
 }
 
 impl Kept {
+    /// The mean anomaly of the world's year on the date read (none without
+    /// a date).
+    pub fn season(&self) -> Option<f64> {
+        self.season
+    }
+
     /// One tile of the world's atlas at the asked date's season, kept in
     /// the store (stage `surface.tile`), named by the atlas it is cut from.
     pub fn tile(
@@ -194,6 +202,7 @@ pub(crate) fn surveyed(
         survey,
         // PQ15: the season is the date's, never the kept atlas's.
         season: w.year_mean_anomaly,
+        turned: w.turned,
         names: w.opts.names,
         renames: w.opts.renames,
     };
@@ -218,6 +227,8 @@ pub(crate) struct Resolved {
     /// PQ15: the mean anomaly of the orbit that makes the world's year on
     /// the date read, radians (none without a date).
     pub year_mean_anomaly: Option<f64>,
+    /// VE3: its spin model names as north the pole it turns backwards about.
+    pub turned: bool,
     pub record: Record,
     /// L7: the world's measured heights, if its record names them.
     pub measured: Option<std::sync::Arc<sse_surface::measured::Measured>>,
@@ -239,6 +250,7 @@ pub(crate) fn resolve(
     };
     let mut track_before = None;
     let mut year_mean_anomaly = None;
+    let mut turned = false;
     let mut record = Record::default();
     let mut measured = None;
     let (source, body, seed, epoch_gyr, at_s): (String, Body, Seed, f64, Option<i64>) = match from {
@@ -311,6 +323,13 @@ pub(crate) fn resolve(
                 -s.climate.forcing.window_yr,
             )
             .0;
+            turned = w
+                .facts
+                .get(&b.address)
+                .and_then(|r| r.get(crate::motion::SPIN_FIELD))
+                .is_some_and(|v| {
+                    crate::adopt::as_text(v).is_some_and(crate::motion::spins_backwards)
+                });
             if let Some(t) = crate::adopt::season_date(w.at_s, w.spec.as_ref()) {
                 year_mean_anomaly =
                     crate::orbits::year_mean_anomalies(&w.facts, system, t, Some(seed))
@@ -338,6 +357,7 @@ pub(crate) fn resolve(
         level,
         track_before,
         year_mean_anomaly,
+        turned,
         record,
     })
 }

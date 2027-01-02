@@ -11,19 +11,22 @@ use sse_sky::healpix::Grid;
 
 type Out = Result<serde_json::Value, Response>;
 
-pub(crate) struct Ask<'a> {
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Ask {
     pub position_pc: Option<[f64; 3]>,
-    pub t_myr: f64,
+    /// The date, Myr after the origin; none: the campaign's now.
+    pub t_myr: Option<f64>,
     pub limit_mag: f64,
-    pub band: &'a str,
+    pub band: String,
     pub bands: Vec<String>,
     pub nside: u64,
     pub part: Option<u8>,
     pub strands_apart: bool,
 }
 
-pub(crate) fn sky_glow(st: &Stars, sky: &SkyParams, ask: Ask) -> Out {
-    if !ask.t_myr.is_finite() || ask.t_myr < 0.0 {
+pub(crate) fn sky_glow(st: &Stars, sky: &SkyParams, ask: Ask, now: f64) -> Out {
+    let t = ask.t_myr.unwrap_or(now);
+    if !t.is_finite() || t < 0.0 {
         return Err(err("bad_request", "t_myr must be 0 or more"));
     }
     if !ask.limit_mag.is_finite() || ask.limit_mag > 30.0 {
@@ -37,8 +40,8 @@ pub(crate) fn sky_glow(st: &Stars, sky: &SkyParams, ask: Ask) -> Out {
     if want.is_empty() {
         want = vec!["B".into(), "V".into(), "Ks".into()];
     }
-    if !want.iter().any(|b| b == ask.band) {
-        want.push(ask.band.to_string());
+    if !want.contains(&ask.band) {
+        want.push(ask.band.clone());
     }
     let bands =
         sse_light::photometry::bands_of(&table, &want).map_err(|e| err("bad_request", e))?;
@@ -53,7 +56,7 @@ pub(crate) fn sky_glow(st: &Stars, sky: &SkyParams, ask: Ask) -> Out {
         .scale;
     let obs = ask
         .position_pc
-        .unwrap_or_else(|| st.from_grid([st.env.sun_radius_kpc() * 1000.0, 0.0, 0.0], ask.t_myr));
+        .unwrap_or_else(|| st.from_grid([st.env.sun_radius_kpc() * 1000.0, 0.0, 0.0], t));
     let set = GlowSettings {
         nside: ask.nside,
         part: ask.part,
@@ -65,7 +68,7 @@ pub(crate) fn sky_glow(st: &Stars, sky: &SkyParams, ask: Ask) -> Out {
         sky,
         &set,
         obs,
-        ask.t_myr * sse_sky::glow::MILLION_YEARS,
+        t * sse_sky::glow::MILLION_YEARS,
         ask.limit_mag,
         limit,
         &bands,
@@ -102,7 +105,7 @@ pub(crate) fn sky_glow(st: &Stars, sky: &SkyParams, ask: Ask) -> Out {
         "limit_mag": ask.limit_mag,
         "limit_band": ask.band,
         "observer_pc": obs,
-        "t_myr": ask.t_myr,
+        "t_myr": t,
         "radii_pc": g.radii_pc,
         "bands": out_bands,
         "a_v": g.a_v_total,

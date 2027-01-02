@@ -74,9 +74,28 @@
   kept the colour of the trees taken off it, and ended at an exact circle. Ground people keep is now a meadow, lighter than a
   wood, and the wood thins toward it by the plants' own cover, so its trees, its far carpet and its colour go together
   (`keptAt` in `ground-clipmap.ts`, `keptOpen` in `living-look.ts`). A craft's own small landing place is as it was. Seen in
-  software drawing at the Cape; Starbase on the card is still to look at.
+  software drawing at the Cape. On the card at Starbase that fringe took far too many trees off the skyline (it reached
+  540 m past a 450 m clearing), so it now ends within 200 m (`KEPT_EDGE` 0.8 to 0.3); the new fringe is still to look at there.
 
 ## Not done
 
 Sound (`handover/design/SSE4-engine-sound.md`), launching on the campaign's own clock, and the film in True on a real card.
 Fudge rows LP3-fire, LP3-cloud, LP3-film. Tests: `takeoff-film.test.ts`, `tests/ui/one-ask.test.ts`, `tests/ui/takeoff.e2e.mjs`.
+
+## On to orbit (31 Dec 2026)
+
+Alex, on the seventh film: "will it also eject 2nd stage or is that a follow on film?" The one film now goes on until its
+engines are out in orbit: 130 s for a Saturn V, of which the first 54 are as they were.
+
+- A mark may name the second (or third) of its kind (`nth`), so a rocket with two partings has both and one with a single
+  parting has neither shot of the other.
+- **`parting`, a new camera** ("Next stage"): on the stage above, over its own engines, looking back as the one below falls
+  away. It is on board, so the bang and the rumble are heard there and nowhere outside (Alex, 31 Dec 2026). It stands far
+  enough out to see past a ring that flares to a wider stage.
+- Once in orbit it glides on for 7 s (`ascentAt` past its last sample goes on as it went).
+- Beside, the camera keeps its distance by what is left of the rocket, so a third stage is not a speck.
+- Hydrogen's flame is nearly unseen in sunlight, as in life. It is not brightened.
+- The day for the film to orbit is 1 July 2027 (`--from-day 217`): dry, low cloud over 35% of the area at the Cape and over
+  the sea down range. After the winds and sea temperatures changed, 5 March came out fully overcast with rain. Each day of
+  a year was read through the kernel (`weather`, `place`) at 17:01 UTC. The day it takes counts from the universe's
+  beginning (`weatherDay(fromPresent(...))`), not from J2000: a count from J2000 answers too, with another day's weather.
