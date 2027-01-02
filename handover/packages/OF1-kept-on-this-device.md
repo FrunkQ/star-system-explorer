@@ -55,6 +55,7 @@ sheet) does three things.
   two windows, a damaged build refused, a player's reload,
   `?live`, our own switch, Clear all data.
 - `tests/ui/outside.test.ts`, `tests/ui/device-shelf.test.ts`.
+- With the extra kernels of PR 1627 merged in for a trial (2 Jan): kept, server stopped, one kernel and three give the same answers.
 
 ## Not seen
 
