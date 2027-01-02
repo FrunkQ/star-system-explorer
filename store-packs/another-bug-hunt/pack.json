@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.another-bug-hunt",
- "version": "0.2.7",
+ "version": "0.2.8",
  "kind": [
   "universe"
  ],
@@ -22,7 +22,7 @@
    "about": {
     "label": "Another Bug Hunt: Samsa and its sixth world (unofficial fan pack)",
     "title": "Another Bug Hunt: Samsa and its sixth world (unofficial fan pack)",
-    "text": "We are not compatible with Mothership. We make Mothership compatible with physics. The Samsa system, eight worlds round a yellow-white star, with Samsa VI under jungle and storm; and the places on it to put down in one press: a landing pad and Greta Base down the valley, Heron Station at the end of a 60 m dam with a lake behind it, a radio tower at the other end, three turbine halls below, and The Metamorphosis and a drop ship overhead. You need the adventure to run it: the story is not here.",
+    "text": "We are not compatible with Mothership. We make Mothership compatible with physics. The Samsa system, eight worlds round a yellow-white star, with Samsa VI under jungle and storm; and the places on it to put down in one press: a landing pad with Greta Base in sight along a lit track down the valley, Heron Station at the end of a 60 m dam with a lake behind it, a radio tower at the other end, three turbine halls below, and The Metamorphosis and a drop ship overhead. You need the adventure to run it: the story is not here.",
     "fictional": true,
     "note": "Free fan content. Not built into SSE4, not featured, never sold. Built by scripts/build-another-bug-hunt-pack.py."
    },
@@ -39,7 +39,7 @@
     "how": [
      "The quick way: on Postcards, press The landing drop. It offers to put Samsa VI colony down, waits for the storm, and flies the drop ship in. To keep a landing of your own, press Take a postcard on the way down: pressing it flies that landing again.",
      "By hand: go to Samsa, right-click Samsa VI, the sixth world out, and press Land, then Find a place for Samsa VI colony: jungle beside a river whose valley holds a 60 m dam, hills and a storm on its way. Then Go to just before the storm.",
-     "Press Put something here, then Samsa VI colony: the dam and its lake, the station at one end and the radio tower at the other, the pad and the base down the valley where the storm's water goes, and two ships in orbit, all in one press.",
+     "Press Put something here, then Samsa VI colony: the dam and its lake, the station at one end and the radio tower at the other, the pad and the base a short walk apart down the valley, where the storm's water goes, and two ships in orbit, all in one press.",
      "Pick a drop ship and a time of day, and press Land. For jungle and rivers there is the Capybara river truck: once down, press Put something here, pick it under Ground vehicles, then press Drive. The arrow keys drive.",
      "Everything you put down starts known to you alone, the ship in the hills included. When the players should know of a place, open Ships and stations on the Edit or Play desk and press the eye beside its name; press it again to hide it. Tick Players know of it before you put the colony down and they know of all of it but the ship in the hills.",
      "To give the station or the hills caves of your own, land there, press Shape the ground and pick a tool under Under the ground: a tunnel, a room, a shaft, or a cave made wider or joined to another."
@@ -32944,10 +32944,10 @@
       {
        "design": "modular-base",
        "name": "Greta Base",
-       "east_m": -150,
-       "north_m": 700,
+       "east_m": 150,
+       "north_m": 0,
        "near": "flood plain",
-       "level_m": 38,
+       "level_m": 48,
        "flood_deep_m": 2.5
       },
       {
@@ -32959,20 +32959,20 @@
       {
        "design": "light-tower",
        "name": "track light",
-       "east_m": -19,
-       "north_m": 6
+       "east_m": 75,
+       "north_m": 10
       },
       {
        "design": "light-tower",
        "name": "door light",
-       "east_m": -136,
-       "north_m": 674
+       "east_m": 164,
+       "north_m": -26
       },
       {
        "design": "light-tower",
        "name": "garage light",
-       "east_m": -180,
-       "north_m": 702
+       "east_m": 120,
+       "north_m": 2
       },
       {
        "design": "fan.another-bug-hunt.heron-station",

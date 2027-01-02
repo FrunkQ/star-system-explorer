@@ -4,7 +4,7 @@
 // such ground near leaves the thing where the set puts it, and says so.
 import { POI_SCAN, sayNumber, spotBeside, type DesignGroup, type GroundSpot, type ViewSession } from "../../ui-contract/src/index.ts";
 import { RIVER_BANK_SLOPE, type River } from "./ground-rivers.ts";
-import { settleDam, type DamWork } from "./settle-dam.ts";
+import { laidFrom, settleDam, type DamWork } from "./settle-dam.ts";
 import { PEAKS_REACH, peaksRound } from "./settle-peaks.ts";
 import { floorFromRefusal, heightAt, isLiquid, patchKeys, readPatch, type Patch } from "./surface-patch.ts";
 
@@ -275,10 +275,7 @@ export async function settleSet(k: SetReader, system: string, body: string, radi
       const off = (t: Thing, q: Thing) => Math.hypot(t.east_m - q.east_m, t.north_m - q.north_m);
       turned = (t) => {
         const q = t.near === "hills" ? w : ([...plain].sort((a, b) => off(t, a) - off(t, b))[0] ?? w);
-        const home = d.spots.get(q)!;
-        const f = ((home.faces_deg ?? 0) * Math.PI) / 180;
-        const [x, y] = [t.east_m - q.east_m, t.north_m - q.north_m];
-        return { ...spotBeside(home, radius_m, x * Math.cos(f) + y * Math.sin(f), -x * Math.sin(f) + y * Math.cos(f)), faces_deg: home.faces_deg ?? 0 };
+        return laidFrom(d.spots.get(q)!, radius_m, t.east_m - q.east_m, t.north_m - q.north_m);
       };
     }
   }

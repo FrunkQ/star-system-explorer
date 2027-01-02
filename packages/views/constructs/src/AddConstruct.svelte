@@ -158,7 +158,7 @@
         : chosen.stands && on ? [{ from: chosen.from, name: label, at: on }, ...chosen.stands.set.map((t) => ({ from: { design: { id: `${label}-${t.id}`, kind: "site", label: t.name, made: plainJson({ build: t.build }) } }, name: `${label} ${t.name}`, at: { ...on, ground: spotBeside({ lat_deg: on.ground.lat_deg, lon_deg: on.ground.lon_deg }, on.radius_m, t.east_m, t.north_m) } }))] : null;
     // Whoever lives there has something to drive, and a dock where there is a shore (WC1).
     const down = !on || high ? [] : set ? set.flatMap((s) => (s.at.around === "world" && s.at.ground && !("gm_only" in s) ? [{ name: s.name, design: "design" in s.from ? s.from.design.id : "", at: s.at.ground, ...("design" in s.from && s.from.design.made ? { made: (s.from.design.made as unknown as { build: BuildRecipe }).build } : {}) }] : [])) : spots.length === 1 && "design" in chosen.from && !chosen.vehicle ? [{ name: label, design: chosen.from.design.id, at: on.ground }] : [];
-    const came = down.length ? await comesToBases(session, on!, down).catch(() => []) : [];
+    const came = down.length ? await comesToBases(session, on!, down, settled?.works.map((w) => w.shape)).catch(() => []) : [];
     const all = came.length ? [...(set ?? [{ from: chosen.from, name: label, at: on! }]), ...came] : set;
     const r = await putConstructs(session, workspace, {
       name: label,

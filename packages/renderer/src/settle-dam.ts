@@ -29,6 +29,27 @@ export interface DamWork {
   natural?: string;
 }
 
+/** Two things on the flood plain nearer each other than this in the set keep to each other, the second laid out from the first, m. */
+const BESIDE_M = 400;
+/** The made-up track between two such: half as wide as this, and its bank out to this, m. */
+const TRACK_HALF_M = 4;
+const TRACK_SIDE_M = 20;
+/** A place so many metres east and north of another as the set is drawn, turned as that one is. */
+export function laidFrom(home: GroundSpot, radius_m: number, x: number, y: number): GroundSpot {
+  const f = ((home.faces_deg ?? 0) * Math.PI) / 180;
+  return { ...spotBeside(home, radius_m, x * Math.cos(f) + y * Math.sin(f), -x * Math.sin(f) + y * Math.cos(f)), faces_deg: home.faces_deg ?? 0 };
+}
+
+/** The same place, moved straight back from the nearest river until its made-up ground, `wide` m out from its middle, leaves the channel and its banks as they were. */
+function offTheRiver(at: GroundSpot, wide: number, rivers: readonly River[], radius_m: number): GroundSpot {
+  const near = reachesOf(rivers, at, radius_m)
+    .map((r) => ({ r, n: nearestOn(r, 0, 0) }))
+    .sort((p, q) => p.n.d - p.r.half_m - (q.n.d - q.r.half_m))[0];
+  const short_m = near ? near.r.half_m + wide - near.n.d : 0;
+  if (!near || !(short_m > 0) || near.n.d < 1) return at;
+  return { ...spotBeside(at, radius_m, (-near.n.x / near.n.d) * short_m, (-near.n.y / near.n.d) * short_m), faces_deg: at.faces_deg ?? 0 };
+}
+
 /** Where the things round a dam go, what is built and dug there, and which way the valley runs. */
 export interface RoundDam {
   /** The things at the wall, below it and on the flood plain. */
@@ -62,6 +83,7 @@ export function roundDam(dam: Dam, want: NonNullable<DesignGroup["dam"]>, things
   const faces_deg = bearing(up);
   const at = (x: number, y: number): GroundSpot => ({ ...spotBeside(foot, radius_m, x, y), faces_deg });
   const spots = new Map<Thing, GroundSpot>();
+  const flood_m = new Map<Thing, number>();
   const works: DamWork[] = [{ name: want.name, kind: "dam", shape: damShape(dam, want.freeboard_m) }];
   const basin = want.basin && basinShape(dam, radius_m, want.basin);
   if (basin) works.push({ name: `${want.name} basin`, kind: "reservoir basin", shape: basin });
@@ -69,6 +91,7 @@ export function roundDam(dam: Dam, want: NonNullable<DesignGroup["dam"]>, things
     const wide = t.level_m ?? LEVEL_M;
     let spot: GroundSpot;
     let to_m = dam.crest_m;
+    let by: Thing | undefined;
     if (t.near === "dam") spot = at(near[0] + out[0] * wide * INTO_THE_HILL, near[1] + out[1] * wide * INTO_THE_HILL);
     else if (t.near === "dam's far end") spot = at(far[0] - out[0] * wide * INTO_THE_HILL, far[1] - out[1] * wide * INTO_THE_HILL);
     else if (t.near === "below the dam") {
@@ -82,17 +105,34 @@ export function roundDam(dam: Dam, want: NonNullable<DesignGroup["dam"]>, things
       to_m = (n?.r.bank_m ?? dam.foot_m) + OVER_THE_BANK_M;
     } else if (t.near === "flood plain") {
       const down_m = downRiver(t, things);
+      // Beside one already there it goes by that one and not by the flood's own steps down the river, which are hundreds of metres
+      // apart: the base and its pad were laid 650 m from each other and neither could be seen from the other (2 Jan 2027).
+      by = [...flood_m.keys()].find((q) => Math.hypot(t.east_m - q.east_m, t.north_m - q.north_m) <= BESIDE_M);
       const c = [...(dam.flood?.spill?.cuts ?? [])].sort((a, b) => Math.abs(a.along_m - down_m) - Math.abs(b.along_m - down_m))[0];
       if (!c) continue;
+      flood_m.set(t, by ? flood_m.get(by)! : c.level_m);
       // At the flood's edge on the set's own side, which is on the left looking down the valley: half dug into the hill.
       const [m, e] = [xy(c.at), xy(c.left)];
       const d = Math.hypot(e[0] - m[0], e[1] - m[1]) || 1;
       const [ex, ey] = [(e[0] - m[0]) / d, (e[1] - m[1]) / d];
-      spot = { ...spotBeside(foot, radius_m, e[0] + ex * wide * INTO_THE_HILL, e[1] + ey * wide * INTO_THE_HILL), faces_deg: bearing([m[0] - e[0], m[1] - e[1]]) };
-      to_m = c.level_m - (t.flood_deep_m ?? FLOOD_DEEP_M);
+      if (by) spot = offTheRiver(laidFrom(spots.get(by)!, radius_m, t.east_m - by.east_m, t.north_m - by.north_m), wide, rivers, radius_m);
+      else spot = { ...spotBeside(foot, radius_m, e[0] + ex * wide * INTO_THE_HILL, e[1] + ey * wide * INTO_THE_HILL), faces_deg: bearing([m[0] - e[0], m[1] - e[1]]) };
+      to_m = flood_m.get(t)! - (t.flood_deep_m ?? FLOOD_DEEP_M);
     } else continue;
     spots.set(t, spot);
     works.push({ name: `${t.name} ground`, kind: "levelled ground", shape: { line: [[spot.lat_deg, spot.lon_deg]], half_width_m: wide, side_m: Math.max(4, wide * LEVEL_SIDE), change: { to_m: [to_m] } } });
+    if (by) {
+      // A walk from one to the other: they stand over the flood on ground of their own, with a hollow between them 15 m deep.
+      const [q, m] = [spots.get(by)!, metresFrom(spots.get(by)!, spot, radius_m)];
+      const [gone, far_m] = [by.level_m ?? LEVEL_M, Math.hypot(m[0], m[1])];
+      const ends = [gone - TRACK_HALF_M, far_m - wide + TRACK_HALF_M].map((d) => spotBeside(q, radius_m, (m[0] / far_m) * d, (m[1] / far_m) * d));
+      if (far_m > gone + wide)
+        works.push({
+          name: `${by.name} to ${t.name}`,
+          kind: "track",
+          shape: { line: ends.map((e): [number, number] => [e.lat_deg, e.lon_deg]), half_width_m: TRACK_HALF_M, side_m: TRACK_SIDE_M, change: { to_m: [flood_m.get(by)! - (by.flood_deep_m ?? FLOOD_DEEP_M), to_m] } },
+        });
+    }
   }
   return { spots, works, up };
 }
