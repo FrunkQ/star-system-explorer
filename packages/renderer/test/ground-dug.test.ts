@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dugSolid, hollowsAmong, hollowVolume, withHollows, type CaveGround, type DugHollow } from "../src/ground-dug.ts";
-import { caveSolids, inHole, standAt, type GroundSolid } from "../src/ground-solids.ts";
+import { caveSolids, DARKEST, inHole, standAt, type GroundSolid } from "../src/ground-solids.ts";
 import { caveLooks } from "../src/cave-looks.ts";
 import { viewLooks } from "../src/ground-air.ts";
 import { curveDrop } from "../src/surface-patch.ts";
@@ -123,8 +123,8 @@ test("daylight comes down the shaft into the cave and fades along it", () => {
     return s;
   };
   const all = withHollows(natural, [{ ...shaft, half_m: 15 }], g);
-  assert.ok(Math.abs(share(natural, 60) - 0.02) < 1e-6);
-  assert.ok(share(all, 60) > share(all, 40) && share(all, 40) > 0.0199, `${share(all, 60)} ${share(all, 40)}`);
+  assert.ok(Math.abs(share(natural, 60) - DARKEST) < 1e-9);
+  assert.ok(share(all, 60) > share(all, 40) && share(all, 40) > DARKEST, `${share(all, 60)} ${share(all, 40)}`);
   // 15 m wide each side and 40 m deep, its foot sees an eighth of the sky; past the opening, less.
   assert.ok(share(all, 60) < 0.125, `${share(all, 60)}`);
 });

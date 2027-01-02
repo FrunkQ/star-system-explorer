@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DataUtils } from "three";
 import { airShapeOf } from "../src/air-luts.ts";
-import { adaptedExposureIn, adaptedExposureView, airFromTables, horizonCosine, skyRow, VT_EL, sunLux, viewLooks, type ViewSample, airyG, cellNear, discRadiance, grainPhase, groundAir, hazeAt, heightAlong, holdDisc, faceDim, meanG, rayLength, scatterAlong, skyFromTables, skyOnGround, skyRadiance, sunThrough, viewTables } from "../src/ground-air.ts";
+import { adaptedExposureIn, adaptedExposureView, airlessCaveExposure, airFromTables, horizonCosine, skyRow, VT_EL, sunLux, viewLooks, type ViewSample, airyG, cellNear, discRadiance, grainPhase, groundAir, hazeAt, heightAlong, holdDisc, faceDim, meanG, rayLength, scatterAlong, skyFromTables, skyOnGround, skyRadiance, sunThrough, viewTables } from "../src/ground-air.ts";
 import { glareLadder } from "../src/finish-glare.ts";
 import { adaptedExposure } from "../src/night-sky.ts";
 import { STRUCTURES } from "../src/ground-materials.ts";
@@ -484,4 +484,18 @@ test("seen from high up the air over the ground has no rings in it: the tables f
       assert.ok(Math.abs(tl[1]! - tm[1]!) < 0.04, `through, from ${z0} m, ${mu.toFixed(3)}: ${tl[1]} vs ${tm[1]}`);
     }
   }
+});
+
+test("inside a cave the meter reads the rock and the lamp, not the sky over the roof", () => {
+  const rock = (share: number): ViewSample[] => [{ d: [1, 0, 0], hit: { dist_m: 5, z_m: 0, n: [-1, 0, 0], albedo: 0.2, share } }];
+  const sun = [0.5, 0, 0.866];
+  // No air: a dark passage opens the camera, a lamp closes it again, and the lamp-lit rock lands near middle grey.
+  const dark = airlessCaveExposure(6, sun, rock(1e-6), 1.3e5);
+  const lamp = airlessCaveExposure(6, sun, rock(1e-6), 1.3e5, () => 1e-3);
+  assert.ok(dark > 30 * lamp && lamp > 100 * airlessCaveExposure(6, sun, [{ d: [0, 0, -1], hit: { dist_m: 2, z_m: 0, n: [0, 0, 1], albedo: 0.2 } }], 1.3e5), `${dark} ${lamp}`);
+  // With air, bright cloud along the look is behind the roof.
+  const clouds = () => ({ L: 0.2, hides: 1 });
+  const ga = groundAir({ beta: [6e-6, 1.3e-5, 3.3e-5], scale_height: 8e3 }, 6.371e6);
+  const read = (looks: ViewSample[]) => adaptedExposureView(ga, 6, sun, 1.7, looks, 1.3e5, () => 1e-3, 0, [], undefined, undefined, clouds as never);
+  assert.ok(read(rock(1e-6)) > 100 * read([{ ...rock(1)[0]!, hit: { ...rock(1)[0]!.hit!, share: undefined } } as ViewSample]), "the cloud is not read through the roof");
 });

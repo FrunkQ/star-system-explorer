@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { faceOf, type LivingLook, type LivingTile, type PlantKind, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { CROWN_SHADE, plantsOver, plantsRgba, standRgb, withLiving } from "../src/living-look.ts";
-import { groundColours, siteFrame } from "../src/surface-patch.ts";
+import { groundColours, patchPoint, rockColour, siteFrame, type Patch } from "../src/surface-patch.ts";
 import { cellChance, crownHoldsEye, crownRadius, keepAt, PlantField, PlantLife, plantOfCell, type GrowthAt } from "../src/ground-plants.ts";
 import { GroundClipmap } from "../src/ground-clipmap.ts";
 import { PICTURE_H, PICTURE_LAYERS, PICTURE_W, PICTURE_WAYS, plantPictures } from "../src/plant-cards.ts";
@@ -152,6 +152,18 @@ test("plants colour the ground by the share they hide, and a wood is darker than
   const grownOver = groundColours({ ...g, plants: [40, 90, 40, 255] } as never).albedo;
   const half = groundColours({ ...g, plants: [40, 90, 40, 128] } as never).albedo;
   for (let j = 0; j < 3; j++) assert.ok(Math.abs(half[j]! - (bare[j]! + grownOver[j]!) / 2) < 0.003);
+});
+
+test("a cave's rock wears neither the plants nor the snow on the ground above it", () => {
+  const one = (v: number[]) => new Float32Array(v);
+  const four = (v: number[]) => [...v, ...v, ...v, ...v];
+  const p = { n: 2, half_m: 1, step_m: 2, height_m: new Float32Array(4), floor_m: new Float32Array(4), cover: new Uint8Array(4), material: new Uint8Array(4), albedo: new Float32Array(4).fill(0.8), bare: one(four([0.8, 0.8, 0.8])), rock: one(four([0.3, 0.25, 0.2])), plants: new Uint8Array(four([40, 90, 40, 200])) } as unknown as Patch;
+  const g = patchPoint(p, 0, 0);
+  assert.ok(groundColours(g).albedo[1] > groundColours(g).albedo[0], "the ground is green");
+  rockColour(g).forEach((v, j) => assert.ok(Math.abs(v - [0.3, 0.25, 0.2][j]!) < 1e-6));
+  // With no colour of its own the rock takes its material's, still without the plants.
+  const plain = { ...g, bare: undefined, rock: undefined };
+  assert.deepEqual(rockColour(plain), groundColours({ ...plain, plants: undefined }).albedo);
 });
 
 test("a tile with nothing growing on it is handed back as it was", () => {

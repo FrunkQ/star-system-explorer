@@ -32,7 +32,7 @@
   import { CALM, facePlaces, FacePlay, faceWorn, poseOf, type FaceWear, type LanderFace, type PoseData } from "../../../renderer/src/index.ts";
   import { pickChart } from "../../../ui-contract/src/index.ts";
   import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, landerOverhead, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow, DEFAULT_LANDERS } from "../../../ui-contract/src/index.ts";
-  import { liquidDensity, liquidOfPatch, liquidOfRivers, type LiquidAt, type AfloatOver, columnsHit, columnsOf, farthestFrom, madeRound, mustSlow, airDensity, nextMiddle, stainTilesSteps, withGroundSteps, onPatch, together, lightsSetting, litRooms, ROOM_NITS, padCleared, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckMeter, groundWeather, hullSeen, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, groundMarch, isPhone, levelCount, seedOf, siteFrame, localToDir, nearSea, swellSea, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, FILM_S, FORWARD_PAST, filmClock, filmShake, filmStart, filmTime, filmView, handAt, RESTS_S, windsDown, WINDS_DOWN_S, bellNow, heatSeen, lateBlast, flownAt, gatesAhead, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, seenAt, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow, blastOf, dustNow, stoneRoom, feetAt, nozzlesAft, scarShapes, flipUp, flipTurn, tailFeet, tailSole, caveLooks, siteCloud, COVER_ICE, inTheWay, vehicleEdge, cellsHit, groundBack, CAUGHT_FILM } from "../../../renderer/src/index.ts";
+  import { liquidDensity, liquidOfPatch, liquidOfRivers, type LiquidAt, type AfloatOver, columnsHit, columnsOf, farthestFrom, madeRound, mustSlow, airDensity, nextMiddle, stainTilesSteps, withGroundSteps, onPatch, together, lightsSetting, litRooms, ROOM_NITS, padCleared, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckMeter, groundWeather, hullSeen, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, rockColour, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, groundMarch, isPhone, levelCount, seedOf, siteFrame, localToDir, nearSea, swellSea, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, FILM_S, FORWARD_PAST, filmClock, filmShake, filmStart, filmTime, filmView, handAt, RESTS_S, windsDown, WINDS_DOWN_S, bellNow, heatSeen, lateBlast, flownAt, gatesAhead, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, seenAt, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, airlessCaveExposure, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow, blastOf, dustNow, stoneRoom, feetAt, nozzlesAft, scarShapes, flipUp, flipTurn, tailFeet, tailSole, caveLooks, siteCloud, COVER_ICE, inTheWay, vehicleEdge, cellsHit, groundBack, CAUGHT_FILM } from "../../../renderer/src/index.ts";
   import { siteLaunchOf, type SiteLaunch } from "../../../ui-contract/src/index.ts";
   import { auroraAlong, auroraOnGround, ovalsOf, readSeaGlint, type AuroraSky, type GlintReader } from "../../../renderer/src/index.ts";
   import { carriedStar, discRadiance, holdDisc, sunThrough, findShore, hotGlow, keepStar, keptStar, liveFace, readLiveStar, readPlaceAndStar, STAR_SETTLE_MS, starGiven, starKey, type LiveStar, type StarReader } from "../../../renderer/src/index.ts";
@@ -2572,6 +2572,10 @@
   // floodlights (base-parts `floodlight` and `beacon`) and the lights the GM has set down here (the record's
   // `lights_in`), drawn by one path on the ground, the hull and in the air.
   let carry = $state(false);
+  /** It came on by itself on the way into a cave. */
+  let lampForCave = false;
+  /** The eye is under a cave's roof, as last drawn. */
+  let roofed = false;
   let lightParts = $state.raw<Record<string, LightNumbers>>({});
   let placed = $state.raw<PlacedLight[]>([]);
   /** How many lamps the last frame drew (for the page's marks and the tests). */
@@ -3565,7 +3569,9 @@
       const b = clip ? clip.heightAt(x, y) : Number.NaN;
       return Number.isFinite(b) ? b : patchPoint(patchAt(x, y), x, y).z;
     };
-    const rockAt = (x: number, y: number) => groundColours(patchPoint(patchAt(x, y), x, y)).albedo as [number, number, number];
+    // A cave is under the plants and the snow, so it shows the rock itself; rock that stands out of the ground wears them.
+    const rockAt = (x: number, y: number) => rockColour(patchPoint(patchAt(x, y), x, y));
+    const faceAt = (x: number, y: number) => groundColours(patchPoint(patchAt(x, y), x, y)).albedo as [number, number, number];
     // An opening's rim cuts through the kernel's loose top layer, which slumps back at its angle of repose.
     const airy = (worldNow!.pressure_bar ?? 0) > 0;
     const looseAt = (x: number, y: number) => ({ depth_m: clip ? clip.looseAt(x, y) : 0, tan: looseReposeTan(patchPoint(patchAt(x, y), x, y).material, airy) });
@@ -3589,7 +3595,7 @@
     const rocksStanding = () => clip && groundChar ? landformSolids(groundChar.landforms, (la, lo) => {
       const [a, o] = [(la * Math.PI) / 180, (lo * Math.PI) / 180];
       return local([Math.cos(a) * Math.cos(o), Math.cos(a) * Math.sin(o), Math.sin(a)]);
-    }, surfaceZ, rockAt, R, (worldNow!.pressure_bar ?? 0) > 0) : null;
+    }, surfaceZ, faceAt, R, (worldNow!.pressure_bar ?? 0) > 0) : null;
     let standing = rocksStanding();
     clipTier = clip ? tier : null;
     gpu.setGround(clip, groundMarch(tier, isPhone()));
@@ -4038,6 +4044,19 @@
   /** How far the last reading was held down for a hidden star's corona. Auto draws the stars as if it were not: the planets beside an eclipsed Sun are seen with its corona. */
   let coronaHeld = 1;
   const forCorona = (open: number, held: number) => ((coronaHeld = open / held), held);
+  /** With no air, in a cave: read from its walls and the lamps (`airlessCaveExposure`); null where the eye is in none. */
+  const airlessCave = (eye: readonly number[], fwd: readonly number[], aspect: number, sun: readonly number[], lamps: readonly LampLight[], luxUnit: number) => {
+    if (!(below > 1)) return null;
+    const z = (x: number, y: number) => groundAt(x, y).z;
+    const cave = caveLooks(solids, eye, z);
+    if (!cave) return null;
+    const view = { eye: eye as [number, number, number], forward: fwd as [number, number, number], up: [0, 0, 1] as [number, number, number], fovY: (60 * Math.PI) / 180, aspect };
+    const lampAt = (l: ViewSample) => {
+      const at = [0, 1, 2].map((i) => eye[i]! + l.d[i]! * l.hit!.dist_m) as [number, number, number];
+      return lamps.reduce((e, lp) => e + lampLux(lp, at, l.hit!.n as [number, number, number])[1], 0) / luxUnit;
+    };
+    return airlessCaveExposure(6, sun, viewLooks(view, z, () => ({ albedo: 0.1 }), cave), sunLux(world?.host_lsun ?? 0, world?.orbit_m ?? 0, world?.star_k ?? 0), lamps.length && luxUnit > 0 ? lampAt : undefined, lampPoolLooks(lamps, view, feet, luxUnit));
+  };
   /** With no air to read, the exposure held for what hangs in view: a world wide enough to show its face, or a hidden star's corona. */
   const airlessHold = (fwd: readonly number[], aspect: number, sun_z: number, open: number) => {
     const dark = others.eclipse?.total;
@@ -4462,6 +4481,11 @@
       const gz = groundAt(walk.x, walk.y).z;
       feet = drone || hover !== null || !solids.length ? gz : standAt(solids, walk.x, walk.y, feet, gz);
       const b = Math.max(0, Math.round(gz - feet));
+      // Going under, a hand lamp comes on: past the daylight a cave is as dark as it really is. Coming out it goes off again.
+      if (b > 1 !== below > 1) {
+        if (b > 1 && !carry && !drone) [carry, lampForCave] = [true, true];
+        else if (b <= 1 && lampForCave) [carry, lampForCave] = [false, false];
+      }
       if (b !== below) below = b;
       eye = [walk.x, walk.y, hover !== null ? gz + hover : feet + (drone ? 40 : eyeM)];
       fwd = [Math.cos(walk.pitch) * Math.cos(walk.yaw), Math.cos(walk.pitch) * Math.sin(walk.yaw), Math.sin(walk.pitch)];
@@ -4499,6 +4523,8 @@
   const screenWire = $derived<"flat" | "flat-lit">(shown.wire === "flat" ? "flat" : "flat-lit");
   /** How much longer the picture is exposed under the deck, coming in as the eye goes down through it. */
   function deckExposed(eye_z: number, top_over_clear: number, glow_over_clear = 0): number {
+    // Under a cave's roof the sky's cover darkens nothing the eye sees.
+    if (roofed) return 1;
     const d = skyHere?.deck;
     const under = d ? Math.min(1, Math.max(0, (d.top_m - eye_z) / Math.max(1, d.top_m - d.base_m))) : 1;
     return Math.pow(deckExposure(skyHere, top_over_clear, glow_over_clear), under);
@@ -4730,6 +4756,9 @@
     const airEye = airNow ? airHere(airNow.shape, airNow.radius_m, eyeL[2]) : undefined;
     // The eye settles on the lamp-lit ground when it outshines the sky: what the lamp lights shows its own colours.
     const lampSeen = lampList.length ? lampSceneLight(lampList, eye, groundAt(eye[0], eye[1]).z, luxUnit, airEye) : 0;
+    let inCave: number | null = null;
+    const above = below > 1 && look === "true" ? caveLooks(solids, eyeL, (x, y) => groundAt(x, y).z)?.([0, 0, 1]) : null;
+    roofed = !!above && "n" in above;
     if (lampList.length !== lampsDrawn) lampsDrawn = lampList.length;
     // The sea's waves on the picture's clock (CLK1): real time when the clock runs at real time, faster as it runs
     // faster, still when it is stopped. A players' screen with no clock of its own keeps the page's time. Wrapped to a
@@ -4771,8 +4800,9 @@
       ...(lookNow === "true" ? { sun_seen: sunSeenFrom(eye, sun, Math.asin(sunSine), world.radius_m, FAR_HALF, heightFar) } : {}),
       // The eye adapts: a dark sky opens it up until the stars show (night-sky.ts).
       // The amount on the view controls (design 3.7, stops) scales what the eye adapts to.
-      exposure: (seenExposure = lookNow === "true" ? cameraOn(openedUp(deckExposed(eyeL[2], airNow ? topOverClear(airNow, skyHere, sunL[2], eyeL[2], starLight[1]) : 1, airNow ? glowOver(airNow, glowNow?.[1] ?? 0, sunL[2], eyeL[2], starLight[1]) : 0) * Math.min(airNow ? eyeIn(airNow, eyeL, over ? over.turn(fwd) : fwd, w / Math.max(1, h), sunL, lampList, luxUnit, flashTime, over) : airlessHold(fwd, w / Math.max(1, h), sunL[2], adaptedExposure(6, { sun_z: sunL[2], sun_radius: Math.asin(sunSine), tau_green: air ? air.zenith_depth[1] : 0, radius_m: world.radius_m, scale_height_m: air?.scale_height_m ?? 8000 })), hullLight > 0 ? HULL_GREY / hullLight : Infinity, !airNow && lampSeen > 0 ? 0.18 / lampSeen : Infinity))) : 6),
+      exposure: (seenExposure = lookNow === "true" ? cameraOn(openedUp(deckExposed(eyeL[2], airNow ? topOverClear(airNow, skyHere, sunL[2], eyeL[2], starLight[1]) : 1, airNow ? glowOver(airNow, glowNow?.[1] ?? 0, sunL[2], eyeL[2], starLight[1]) : 0) * Math.min(airNow ? eyeIn(airNow, eyeL, over ? over.turn(fwd) : fwd, w / Math.max(1, h), sunL, lampList, luxUnit, flashTime, over) : (inCave = airlessCave(eyeL, fwd, w / Math.max(1, h), sunL, lampList, luxUnit)) ?? airlessHold(fwd, w / Math.max(1, h), sunL[2], adaptedExposure(6, { sun_z: sunL[2], sun_radius: Math.asin(sunSine), tau_green: air ? air.zenith_depth[1] : 0, radius_m: world.radius_m, scale_height_m: air?.scale_height_m ?? 8000 })), hullLight > 0 ? HULL_GREY / hullLight : Infinity, !airNow && inCave === null && lampSeen > 0 ? 0.18 / lampSeen : Infinity))) : 6),
       ...(lampList.length ? { lights: lampList, lux_per_unit: luxUnit } : {}),
+      ...(roofed ? { roofed } : {}),
       ...(lookNow === "true" && (siteStars ?? worldPoints) ? { stars: (siteStars ?? worldPoints)!, ...(skyLightOf(shown.camera.mode) === "lifted" ? { star_lift: coronaHeld } : {}) } : {}),
       ...(lookNow === "true" ? { worlds: others.drawn(f.height / (2 * Math.tan(((lens?.fov_deg ?? 60) * Math.PI) / 360)), linear(thermalColour(world.star_k, world.star_left))), eclipse: others.eclipse, ...(others.eclipse && starLive ? { corona_round: cycleActivity(starLive) } : {}), sky_lights: others.lights, ...(waveSlopes !== null ? { wave_slopes: waveSlopes } : {}) } : {}),
       ...(lookNow === "true" && siteDome ? { skyDome: siteDome } : {}),
