@@ -13,8 +13,9 @@ const server = await serve();
 const shot = shooter(screens, { settle: 300 });
 const step = (s) => console.log(`air postcard e2e: ${s}`);
 
-/** A 24 by 14 grey thumbnail of a canvas, 0 to 1. */
-const thumb = (c) => {
+/** A 24 by 14 grey thumbnail of a canvas, 0 to 1; or of a picture taken of it, given as the PNG's base64. */
+const thumb = async (c, png) => {
+  if (png) c = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (x) => x.charCodeAt(0))], { type: "image/png" }));
   const t = Object.assign(document.createElement("canvas"), { width: 24, height: 14 });
   const g = t.getContext("2d");
   // The card's front is square: what both show is the middle of the wide view.
@@ -26,7 +27,9 @@ const thumb = (c) => {
 const apart = (a, b) => Math.sqrt(a.reduce((s, v, i) => s + (v - b[i]) ** 2, 0) / a.length);
 
 async function card(gm, drive, errors, name) {
-  const view = await gm.locator("[data-godown-canvas]").evaluate(thumb);
+  // As it is on the screen: the card draws the air on one canvas, and what floats and falls goes on another over it.
+  const seen = await gm.locator("[data-godown-canvas]").screenshot({ style: ".hud { visibility: hidden !important; }" });
+  const view = await gm.locator("[data-godown-canvas]").evaluate(thumb, seen.toString("base64"));
   assert.ok(Math.max(...view) - Math.min(...view) > 0.1, "there is something to see in it");
   const took = await drive("take_postcard", {});
   assert.equal(took.status, "done", JSON.stringify(took));
