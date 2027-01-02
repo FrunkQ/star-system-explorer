@@ -536,6 +536,8 @@ export interface InsideView {
   exposure: "as-lit" | "long";
   /** How far east and north the eye has gone from where the billows are laid out from, m (HL1's ride down a line). */
   at?: readonly [number, number];
+  /** The head leaned over to its right, radians (on a hull that rocks). */
+  roll?: number;
 }
 
 /** How far a deck thins between its billows as seen from inside it (drawn detail, fudge register FH9). */
@@ -569,17 +571,64 @@ export function shown(v: number, exposure: number): number {
 }
 
 /** The view's own directions, x east, y north, z up: forward, right and up. */
-export function facing(view: Pick<InsideView, "yaw" | "pitch">): [Rgb, Rgb, Rgb] {
+export function facing(view: Pick<InsideView, "yaw" | "pitch" | "roll">): [Rgb, Rgb, Rgb] {
   const [cy, sy, cp, sp] = [Math.cos(view.yaw), Math.sin(view.yaw), Math.cos(view.pitch), Math.sin(view.pitch)];
-  return [[sy * cp, cy * cp, sp], [cy, -sy, 0], [-sy * sp, -cy * sp, cp]];
+  const [right, up]: [Rgb, Rgb] = [[cy, -sy, 0], [-sy * sp, -cy * sp, cp]];
+  const fwd: Rgb = [sy * cp, cy * cp, sp];
+  if (!view.roll) return [fwd, right, up];
+  const [c, s] = [Math.cos(view.roll), Math.sin(view.roll)];
+  return [fwd, right.map((x, k) => x * c - up[k]! * s) as Rgb, right.map((x, k) => x * s + up[k]! * c) as Rgb];
 }
+
+const insideExposure = (fh: FromHere, table: SkyTable, view: InsideView): number => (view.exposure === "as-lit" ? 1 : longExposure(fh, table.p_bar, table.mu0));
+
+/** A deck a line of sight meets, in numbers for the card (gpu-inside-air.ts). */
+export interface FaceSeen {
+  inside: boolean;
+  /** How far over the eye (under it, negative) its face is, m. */
+  up_m: number;
+  cover: number;
+  /** Where its billows are laid from, and how big they are, m; inside, how thick the deck is and its place in the list. */
+  laid: readonly [number, number];
+  size_m: number;
+  thick_m: number;
+  i: number;
+}
+
+/** What `drawInside` works out once a picture, for the card to do the same sums a pixel at a time. */
+export function insideNumbers(fh: FromHere, table: SkyTable, view: InsideView) {
+  const l = levelAt(fh, table.p_bar);
+  const sunR = Math.max(view.sun_radius, 0.002);
+  const face = (s: 1 | -1): FaceSeen | null => {
+    const n = nearestDeck(fh, l.z_m, s);
+    const d = n && fh.decks[n.i]!;
+    return n && d ? { inside: n.inside, up_m: n.z - l.z_m, cover: d.cover, laid: laid(d, n.i), size_m: billowSize(d), thick_m: d.top_z_m - d.base_z_m + 1, i: n.i } : null;
+  };
+  const up = face(1);
+  const wet = up && !up.inside && fh.decks[up.i]!.falls ? fh.decks[up.i]! : null;
+  const way = wet?.falls!.way;
+  const foot = way ? (way.dries_m ?? way.rows.at(-1)!.height_m) : 0;
+  return {
+    exposure: insideExposure(fh, table, view),
+    disc: beamAt(fh, l, table.mu0).map((b) => (table.mu0 > 0 ? b / (Math.PI * sunR * sunR) : 0)) as Rgb,
+    sun_cos: Math.cos(sunR),
+    up,
+    down: face(-1),
+    white: lightAbout(l, table.mu0, wet ? shade(wet) : 1),
+    gas_per_m: l.gas_per_m,
+    /** What falls from the deck above: its foot and the deck's base over the eye, m, the share it falls from, and how much it takes out a metre, from the foot up to the base in even steps. */
+    falls: wet && way && l.z_m < wet.base_z_m ? { foot_m: foot - l.z_m, base_m: wet.base_z_m - l.z_m, share: wet.cover * wet.falls!.share, per_m: Array.from({ length: FALL_STEPS }, (_, k) => rowAt(way, foot + ((wet.base_z_m - foot) * k) / (FALL_STEPS - 1)).extinction_m) } : null,
+  };
+}
+export const FALL_STEPS = TABLE_A * 4;
+export const INSIDE_DRAWN = { THINS, BILLOW_EDGE, LEAST_SINE, RINGS, RING_WIDER, RINGS_TO } as const;
 
 /**
  * Draw the view into RGBA bytes (w × h). Linear light × π is a white card's brightness under that light, so As lit
  * shows Earth's noon on a card as white; a gentle shoulder keeps the brightest light from clipping hard.
  */
 export function drawInside(fh: FromHere, table: SkyTable, view: InsideView, w: number, h: number, out: Uint8ClampedArray): void {
-  const exposure = view.exposure === "as-lit" ? 1 : longExposure(fh, table.p_bar, table.mu0);
+  const exposure = insideExposure(fh, table, view);
   const l = levelAt(fh, table.p_bar);
   const beam = beamAt(fh, l, table.mu0);
   const sunR = Math.max(view.sun_radius, 0.002);

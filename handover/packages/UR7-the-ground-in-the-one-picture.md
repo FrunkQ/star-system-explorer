@@ -39,3 +39,12 @@ is the second device, canvas and meter running at once, not a second copy of the
 the line-up and the star gallery still open a picture of their own. `runtime.ts` was looked at for removal
 and stays: it already draws through the one stage (`createStage`), and the body cards, the Globe page and a player's orbit page
 use it for a world by itself, with the 2D fallback where a browser has no 3D. Its governor can go when those three join a shared picture.
+
+## UR7b: two textures freed in the ground's shaders
+
+A stage may read 16 textures, WebGPU's own default, and the ground reached it with the stirred clouds and the sea's reflections in. Two
+of the ground's textures were small tables. What each structure reflects is now the last row of the holes' picture (`REFLECT_ROW`,
+`gpu-ground.ts`), which goes up only when the holes change. The levels' places, a few hundred numbers new every frame, are uniforms
+(`uParams`). The ground goes from 14 textures a pixel to 12, and with the clouds and the sea from 16 to 14
+(`tests/ui/texture-room/check.mjs`). Mars's ground in True, before against after, in software: no channel of any pixel differs by more than 1 in 255.
+Next to share, if room is needed: nothing else is small; the heights, the look, the recipe and the two kits are of different kinds and sizes.

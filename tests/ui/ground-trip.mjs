@@ -69,3 +69,62 @@ export async function groundTrip(gm, look, name, shot) {
   assert.equal(await gm.locator(S3D).getAttribute("data-selection"), null, "with no card, as it went");
   await shot(gm, `${name}-5-up`);
 }
+
+/**
+ * UR7c: the same turn of the wheel over a giant, which has no ground: from orbit into its air, down through the clouds, and
+ * back up to where it came from, on the one canvas and with never a blank page between.
+ */
+export async function airTrip(gm, look, name, shot) {
+  await view(gm, "View style", look);
+  const giant = gm.locator(`${S3D} [data-body$='/body:jupiter']`);
+  await giant.waitFor({ timeout: 60000 });
+  const WHO = await giant.getAttribute("data-body");
+  const at = await giant.boundingBox();
+  await gm.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  const wheel = async (way, n, until, ms) => {
+    for (let i = 0; i < n && !(await gm.evaluate(until)); i++) (await gm.mouse.wheel(0, 120 * way), await gm.waitForTimeout(ms(i)));
+  };
+  await wheel(-1, 60, `document.querySelector("${S3D}")?.dataset.frame === "${WHO}"`, () => 80);
+  await gm.evaluate(() => {
+    window.__canvas = document.querySelector("[data-level-picture] canvas.gpu");
+    const seen = (window.__air = { blank: 0, held: 0 });
+    const look = () => {
+      const s = document.querySelector("[data-surface]");
+      if (s && !document.querySelector("[data-godown] .view")) seen[document.querySelector("[data-level-held]")?.offsetParent ? "held" : "blank"]++;
+      if (!window.__airDone) requestAnimationFrame(look);
+    };
+    look();
+  });
+  const air = "document.querySelector('[data-godown]')";
+  await wheel(-1, 160, "!!document.querySelector('[data-surface]')", (i) => (i < 20 ? 80 : 1500));
+  await gm.waitForSelector("[data-godown]", { timeout: 60000 });
+  await gm.waitForFunction(() => !document.querySelector("[data-level-held]"), null, { timeout: 60000 });
+  const seen = await gm.evaluate(() => ((window.__airDone = true), window.__air));
+  assert.ok(seen.held > 0 && seen.blank <= 1, `the picture stays until the air is drawn: ${JSON.stringify(seen)}`);
+  const same = () => gm.evaluate(() => window.__canvas.isConnected && document.querySelectorAll("canvas.gpu").length === 1);
+  assert.ok(await same(), "the air is drawn on the canvas the worlds are");
+  const station = () => gm.evaluate(`Number(${air}.dataset.station)`);
+  const top = await station();
+  await shot(gm, `${name}-1-over-the-clouds`);
+  await wheel(-1, 80, `Number(${air}.dataset.station) > 0.7`, () => 250);
+  assert.ok((await station()) > 0.7 && top < 0.1, `down through the clouds: ${top} to ${await station()} bar`);
+  await shot(gm, `${name}-2-in-the-clouds`);
+
+  await gm.evaluate(() => {
+    const seen = (window.__up = { blank: 0, held: 0, done: false });
+    const look = () => {
+      const held = document.querySelector("[data-level-held='system']");
+      if (!document.querySelector("[data-surface]")) held ? seen.held++ : seen.held ? (seen.done = true) : seen.blank++;
+      if (!seen.done) requestAnimationFrame(look);
+    };
+    look();
+  });
+  await wheel(1, 120, `!${air}`, () => 250);
+  await gm.waitForSelector(S3D, { timeout: 20000 });
+  await gm.waitForFunction(() => window.__up.done, null, { timeout: 60000 });
+  const up = await gm.evaluate(() => window.__up);
+  assert.ok(up.held > 0 && up.blank <= 1, `the air stays until the world from above is drawn: ${JSON.stringify(up)}`);
+  assert.ok(await same(), "still the one canvas");
+  assert.equal(await gm.locator(S3D).getAttribute("data-frame"), WHO, "back over the world it went into");
+  await shot(gm, `${name}-3-up`);
+}
