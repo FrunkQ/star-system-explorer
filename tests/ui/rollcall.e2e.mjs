@@ -85,7 +85,11 @@ try {
         throw new Error(`typed "${text}", the title says "${await panel.locator("[data-rollcall-date], [data-rollcall-type]").first().evaluate((el) => el.textContent || el.value)}"; alert: ${await panel.getByRole("alert").textContent().catch(() => "none")}`, { cause: e });
       });
     };
+    // Past the pack's last flight event its count is only what it knew then, and it says so; within its span it doesn't.
+    await typeDate("1 January 2040");
+    assert.match(await panel.locator("[data-rollcall-ends]").textContent(), /records end on .+: flights after that are not in it\./);
     await typeDate("20 July 1969");
+    assert.equal(await panel.locator("[data-rollcall-ends]").count(), 0, "a day the pack covers carries no such note");
     await page.waitForFunction(() => document.querySelectorAll("[data-rollcall-person]").length > 0 && !!document.querySelector("[data-rollcall-place]"));
     const places = await panel.locator("[data-rollcall-place]").allTextContents();
     assert.ok(places.length > 0, "grouped by place");
