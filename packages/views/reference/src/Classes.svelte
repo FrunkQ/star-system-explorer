@@ -11,7 +11,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { classBandWords, className, classTree, classesOnStack, findClass, findClasses, needsWords, stackPacks, type AtlasClass, type ClassAtlas, type Depth, type PackDoc, type SymbologyHost, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+  import { classBandWords, className, classTree, classesOnStack, findClass, findClasses, markerFor, needsWords, stackPacks, type AtlasClass, type ClassAtlas, type Depth, type PackDoc, type SymbologyHost, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
   import { HatchDefs, Mark, Stamp } from "../../../chart-grammar/src/index.ts";
   import { drawClassPictures, pictureOf } from "./class-picture.svelte.ts";
   import StarGallery from "./StarGallery.svelte";
@@ -96,8 +96,15 @@
     });
   });
 
-  // The tile's mark: what the charts draw for a world of this class under this screen's symbology.
-  const marker = $derived(symbology?.marker() ?? null);
+  // The tile's mark: what the charts draw for a world of this class under this screen's symbology. Where that is one plain
+  // ball for a whole kind, the same colours with each class's own shape: a gallery of alike balls would show nothing.
+  const marker = $derived.by(() => {
+    if (!symbology) return null;
+    const all = symbology.registry();
+    const doc = all.find((d) => d.id === symbology.chosen());
+    const own = doc?.kinds && all.find((d) => d.mix?.colour === doc.id);
+    return own ? markerFor(own.id, all, symbology.theme()) : symbology.marker();
+  });
   // Class looks are bound to planets (a small body on a chart is drawn by the same tables), so every tile asks as one.
   const markOf = (c: AtlasClass) => marker?.mark({ kind: "planet", classes: [c.id], tags: [] }) ?? null;
 
