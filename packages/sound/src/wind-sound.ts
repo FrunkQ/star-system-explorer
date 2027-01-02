@@ -26,7 +26,7 @@ export function windDb(speed_m_s: number, air: Pick<SoundAir, "density_kg_m3" | 
 }
 
 export interface WindVoice {
-  /** How loud to play it, 0 to 1: half the true range in decibels, so a breeze and a gale both fit a speaker. */
+  /** How loud to play it, 0 to 1: a quarter of the true range in decibels, so a breeze is heard and a gale drowns nothing. */
   gain: number;
   bands: { hz: number; gain: number }[];
 }
@@ -34,6 +34,6 @@ export interface WindVoice {
 /** What to play for a wind over these edges. Pitches below hearing are left out: they are felt. */
 export function windVoice(speed_m_s: number, air: Pick<SoundAir, "density_kg_m3" | "bands">, edges: readonly Edge[]): WindVoice {
   const db = windDb(speed_m_s, air);
-  const gain = Number.isFinite(db) ? Math.min(1, 0.2 * 10 ** (Math.max(-60, Math.min(28, db * 0.5)) / 20)) : 0;
+  const gain = Number.isFinite(db) ? Math.min(1, 0.2 * 10 ** (Math.max(-60, Math.min(14, db * 0.25)) / 20)) : 0;
   return { gain, bands: edges.map((e) => ({ hz: Math.min(16000, (STROUHAL * speed_m_s) / e.d), gain: (STROUHAL * speed_m_s) / e.d < 30 ? 0 : e.weight })) };
 }

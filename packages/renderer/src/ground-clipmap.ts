@@ -285,6 +285,8 @@ export interface Level {
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 
+/** How far off a listener hears the woods, a ring to each doubling, m. */
+const WOODS_RINGS_M = [10, 20, 40, 80, 160, 320] as const;
 export class GroundClipmap {
   readonly s: ClipmapSetup;
   readonly face: number;
@@ -499,6 +501,23 @@ export class GroundClipmap {
     if (this.look[q * 4 + 3]! > 0.5) return null;
     const p = this.plants;
     return { closure: p[q * 4]! / 255, low: p[q * 4 + 1]! / 255, moist: p[q * 4 + 2]! / 255, canopy_m: p[q * 4 + 3]! / 2 };
+  }
+
+  /**
+   * What grows round a listener at a local point (m east, north of the site): how closed the woods are and how tall, as
+   * the ear weighs them. Each doubling of distance holds as much sound as the last, so each ring counts the same, and a
+   * clearing only quiets the rings that lie in it.
+   */
+  woodsRound(x: number, y: number): { closure: number; canopy_m: number } | null {
+    if (!this.plants || !this.levels[0]!.filled) return null;
+    let [shut, tall, n] = [0, 0, 0];
+    for (const r of WOODS_RINGS_M)
+      for (let k = 0; k < 8; k++, n++) {
+        const a = (k * Math.PI) / 4;
+        const g = this.growthAt(...this.nodeOfLocal(x + r * Math.cos(a), y + r * Math.sin(a)));
+        if (g) (shut += g.closure), (tall += g.closure * g.canopy_m);
+      }
+    return shut > 0 ? { closure: shut / n, canopy_m: tall / shut } : null;
   }
 
   /** The direction of a point given in level-0 node units on the site's face (beyond the face edge too). */
