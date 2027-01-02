@@ -174,6 +174,21 @@ test("the ground's hole grid lists, in every cell, each hole that reaches it, an
   assert.deepEqual(holeGridOf([]).box, [0, 0, -1, -1]);
 });
 
+test("a wide pit's ground is open right across: its holes fit the list the ground's shader reads", async () => {
+  const { holeGridOf } = await import("../src/gpu-ground.ts");
+  // The Moon's pit chain at 2.745 N, 52.810 W, as it was drawn on 2 Jan 2027: its northern half stayed roofed.
+  const at = [-146, -292, -439, -577, -716, -852, -860, -868, -877, -885, -894, -902, -911, -919];
+  const holes = at.slice(1).map((x, k) => ({ ax: at[k]! + 0.01, ay: 0, bx: x, by: 0, half: 90 }));
+  const { cells, list } = holeGridOf([...holes, ...holes]);
+  let asked = 0;
+  for (let k = 0; k < 512 * 512; k++) {
+    asked += cells[k * 2 + 1]!;
+    assert.ok(cells[k * 2]! + cells[k * 2 + 1]! <= 512 * 512, "no cell's holes lie past the list's room");
+  }
+  assert.ok(asked > 512 * 512, "listed cell by cell they would not fit");
+  assert.ok(list.length < 1000, `each set is listed once (${list.length})`);
+});
+
 test("where an open cut widens, rock closes the step between its walls (no slit to the ground beyond)", () => {
   const [w] = caveSolids(
     {
@@ -517,4 +532,22 @@ test("only the caves the baked ground reaches are shaped: one that comes within 
   assert.equal(cavesWithin(all, 5000).passages[2], all.passages[2], "the same passage, so what was shaped from it is kept");
   assert.equal(cavesWithin(all, 5180).passages.length, 6, "a rim at the edge of what is seen counts");
   for (const none of [null, undefined, {}, { passages: [] }]) assert.deepEqual(cavesWithin(none, 5000).passages, []);
+});
+
+test("a fallen roof's pit is walled all round: no face by its tips looks away from the pit", () => {
+  // Every upright face of the open cut, seen from the middle of the pit at its own height, shows its front.
+  const { positions: p } = cave.mesh;
+  const open = cave.open!;
+  let upright = 0;
+  for (let t = 0; t < open.indices.length; t += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => [0, 1, 2].map((i) => open.positions[open.indices[t + k]! * 3 + i]!)) as [number[], number[], number[]];
+    const [u, v] = [b.map((x, i) => x - a[i]!), c.map((x, i) => x - a[i]!)];
+    const n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
+    const l = Math.hypot(...n);
+    const mid = [0, 1].map((i) => (a[i]! + b[i]! + c[i]!) / 3);
+    if (!(l > 0.01) || Math.abs(n[2]!) > 0.2 * l || Math.abs(mid[1]!) < 0.5) continue;
+    upright++;
+    assert.ok(n[1]! * mid[1]! <= 0.05 * l * Math.abs(mid[1]!), `faces the pit at ${mid.map((x) => x.toFixed(1))}`);
+  }
+  assert.ok(p.length > 0 && upright > 8, `${upright}`);
 });

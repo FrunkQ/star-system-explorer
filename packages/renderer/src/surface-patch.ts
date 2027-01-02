@@ -87,6 +87,8 @@ export interface Patch {
   albedo: Float32Array;
   /** The ground's own colour as the globe draws it, linear reflectance, three per point (`bareAt`; NaN: none laid on). */
   bare?: Float32Array;
+  /** What shows where the snow or dust on it does not lie, and under the ground, as `bare` is kept (`bareAt`'s `rock`). */
+  rock?: Float32Array;
   /** True where a tile was missing (the grid there is the nearest known height). */
   missing: number;
   /** The tiles read, by their kernel hash. */
@@ -149,7 +151,7 @@ export function readPatch(tiles: readonly SurfaceTile[], lat_deg: number, lon_de
   const liquid = tiles.find((t) => t.liquid)?.liquid;
   if (liquid) p.liquid = liquid;
   if (tiles.some((t) => t.plants_rgba)) p.plants = new Uint8Array(N * 4);
-  if (tiles.some((t) => t.ground_rgb)) p.bare = new Float32Array(N * 3).fill(NaN);
+  if (tiles.some((t) => t.ground_rgb)) (p.bare = new Float32Array(N * 3).fill(NaN)), (p.rock = new Float32Array(N * 3).fill(NaN));
   let last = 0;
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
@@ -187,7 +189,7 @@ export function readPatch(tiles: readonly SurfaceTile[], lat_deg: number, lon_de
       const grows = p.plants && cover === 0 ? plantsAt(t, near) : undefined;
       if (grows) p.plants!.set(grows, k * 4);
       const own = p.bare ? bareAt(t, near) : undefined;
-      if (own) p.bare!.set(own.bare, k * 3);
+      if (own) p.bare!.set(own.bare, k * 3), p.rock!.set(own.rock, k * 3);
       last = p.height_m[k]!;
     }
   return p;
@@ -399,6 +401,8 @@ export interface GroundPoint {
   kernel_z?: number;
   /** The ground's own colour as the globe draws it (`bareAt`), linear reflectance; left out: the palette at `albedo`. */
   bare?: readonly [number, number, number] | undefined;
+  /** What shows where the snow or dust on it does not lie (`bareAt`'s `rock`); left out: as `bare`. */
+  rock?: readonly [number, number, number] | undefined;
   /** The liquid lying here and its own optics (liquid-optics.ts), which colour it; a liquid without them is drawn clear. */
   liquid?: LiquidOptics;
   /** What grows here: its colour (sRGB 0..255) and the share of the ground it hides (0..255). */
@@ -428,6 +432,11 @@ export function groundColours(g: GroundPoint): { albedo: [number, number, number
   const s = p[3] / 255;
   const over = (a: readonly number[], c: (j: number) => number) => [0, 1, 2].map((j) => a[j]! * (1 - s) + c(j) * s) as [number, number, number];
   return { albedo: over(bare, (j) => srgbToLinear(p[j]!)), chart: over(chart, (j) => p[j]! / 255) };
+}
+
+/** The rock under a point, as a cave's walls show it: none of the plants, snow or dust that lie on the ground above. */
+export function rockColour(g: GroundPoint): [number, number, number] {
+  return groundColours({ ...g, bare: g.rock ?? g.bare, plants: undefined }).albedo;
 }
 
 /**
@@ -556,7 +565,7 @@ export function patchPoint(p: Patch, x: number, y: number): GroundPoint {
   const j = Math.min(p.n - 1, Math.max(0, Math.round((y - (p.about?.[1] ?? 0) + p.half_m) / p.step_m)));
   const k = j * p.n + i;
   const z = heightAt(p, x, y);
-  return { z, cover: p.cover[k]!, material: p.material[k]!, albedo: p.albedo[k]!, depth: Math.max(0, p.height_m[k]! - p.floor_m[k]!), ...(p.liquid ? { liquid: p.liquid } : {}), ...(p.bare && p.bare[k * 3]! >= 0 ? { bare: [p.bare[k * 3]!, p.bare[k * 3 + 1]!, p.bare[k * 3 + 2]!] as const } : {}), ...(p.plants && p.plants[k * 4 + 3]! > 0 ? { plants: [p.plants[k * 4]!, p.plants[k * 4 + 1]!, p.plants[k * 4 + 2]!, p.plants[k * 4 + 3]!] as const } : {}) };
+  return { z, cover: p.cover[k]!, material: p.material[k]!, albedo: p.albedo[k]!, depth: Math.max(0, p.height_m[k]! - p.floor_m[k]!), ...(p.liquid ? { liquid: p.liquid } : {}), ...(p.bare && p.bare[k * 3]! >= 0 ? { bare: [p.bare[k * 3]!, p.bare[k * 3 + 1]!, p.bare[k * 3 + 2]!] as const } : {}), ...(p.rock && p.rock[k * 3]! >= 0 ? { rock: [p.rock[k * 3]!, p.rock[k * 3 + 1]!, p.rock[k * 3 + 2]!] as const } : {}), ...(p.plants && p.plants[k * 4 + 3]! > 0 ? { plants: [p.plants[k * 4]!, p.plants[k * 4 + 1]!, p.plants[k * 4 + 2]!, p.plants[k * 4 + 3]!] as const } : {}) };
 }
 
 /**

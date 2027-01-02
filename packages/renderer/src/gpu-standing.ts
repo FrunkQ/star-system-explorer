@@ -139,7 +139,7 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
     // Under a roof that light comes off the walls all round, so a floor has it as the roof does (the ground's own bounce
     // reaches only what faces down, which left every cave floor on an airless world black).
     const thrown: N = mix(vec3(0, 0, -1), nrm, under.x);
-    return vec4(light.seen(sunPart.add(skyPart).add(bounceOf(light, alb, p, thrown).mul(openTex).mul(under.y)), p), 1);
+    return vec4(light.seen(sunPart.add(skyPart).add(bounceOf(light, alb, p, thrown).mul(openTex).mul(under.y)), p, under.y), 1);
   })();
   let mesh: Mesh | null = null;
   let tris = 0;

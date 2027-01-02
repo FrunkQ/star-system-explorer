@@ -699,12 +699,18 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
     // air at night it can be the brightest thing in view (Mars at night, 11 Dec).
     if (glowAt) L += glowAt(l);
     // The cloud deck, in front of what it hides (ground-weather.ts `deckSeen`).
-    if (cloudAt) {
+    // None of it is in front of rock under a roof: read through it, a cave was exposed for the bright sky outside.
+    if (cloudAt && l.hit?.share === undefined) {
       const c = cloudAt(l.d);
       L = L * (1 - c.hides) + c.L * c.hides;
     }
     read.push({ L, w: l.w ?? 1 });
   }
+  return openedTo(read, pools, ref, day, lux);
+}
+
+/** The exposure for what the meter read: `read` the looks, `pools` the lamps' pools, `ref` grey ground's light by day. */
+function openedTo(read: MeterLook[], pools: readonly { L: number; share: number }[], ref: number, day: number, lux: number): number {
   // Lamps' pools (lights.ts `lampPoolLooks`), each by its share of the frame: the grid is too coarse to find them.
   // A light only adds: one fainter than what is there already (a flame's pool on sunlit ground) never reads as a dark
   // patch, or the picture jumps brighter as the pool comes into the frame (a lander coming down by day, 29 Dec 2026).
@@ -722,6 +728,22 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
   const open = La > ref ? Math.max(ref / La, Math.min(1, METER_WHITE / Math.max(brightest * day, 1e-12))) : Math.min(AUTO_RANGE, ref / Math.max(La, ref / AUTO_RANGE));
   const key = lux > 0 ? Math.max(AUTO_DIM_FLOOR, adaptedKey(La * lux) / adaptedKey(ref * lux)) : 1;
   return day * open * key;
+}
+
+/**
+ * The same meter inside a cave on a world with no air, where there is no sky light to read: the rock by the share of the
+ * sunlit ground's light that reaches it, an open cut's rock by the sun itself, the lamps, and black where a look comes
+ * out to space. Without it a cave under the Moon was exposed for the sunlit ground over its roof, lamp or no lamp.
+ */
+export function airlessCaveExposure(day: number, sun: readonly number[], looks: readonly ViewSample[], lux = 0, lampAt?: (l: ViewSample) => number, pools: readonly { L: number; share: number }[] = []): number {
+  const up = Math.max(0, sun[2]!);
+  const read = looks.map((l): MeterLook => {
+    const h = l.hit;
+    if (!h) return { L: 0, w: l.w ?? 1 };
+    const light = h.share !== undefined ? h.share * h.albedo * up : Math.max(0, h.n[0]! * sun[0]! + h.n[1]! * sun[1]! + h.n[2]! * sun[2]!);
+    return { L: (h.albedo * (light + (lampAt?.(l) ?? 0))) / Math.PI, w: l.w ?? 1 };
+  });
+  return openedTo(read, pools, (0.18 * Math.SQRT1_2) / Math.PI, day, lux);
 }
 
 /** Points of each look's box of the picture at which its ground is asked for. */

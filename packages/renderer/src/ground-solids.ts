@@ -250,8 +250,11 @@ export function followApply(positions: Float32Array, built: Float32Array, pin: F
   }
   return moved;
 }
-/** Darkest share of daylight drawn deep inside (fudge register, "ground-solids.ts daylight share"). */
-export const DARKEST = 0.02;
+/**
+ * The least daylight drawn inside, a share: none to speak of (a tenth of a lux at noon, as by moonlight). It was 0.02, a
+ * good deal of light by day, so no cave was ever dark and a hand lamp showed nothing in one (fudge register GU10-cave-daylight).
+ */
+export const DARKEST = 1e-6;
 
 /**
  * The share of an upward-facing floor's view (cosine-weighted: its view factor) that a passage's opening fills, `d`
@@ -941,7 +944,9 @@ export function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => n
       );
     }
     for (let j = 0; j < J; j++) {
-      const S = secs[j]!;
+      // Which way a face looks is read at the slice's wider end: at a mouth's tip the cut has no width, so left and right
+      // are the same there and the left wall came out facing away (ground seen through it in every pit, 2 Jan 2027).
+      const S = ks[j]! >= ks[j + 1]! ? secs[j]! : secs[j + 1]!;
       for (let i = 0; i + 1 < S.length; i++) {
         const [U, V] = [S[i]!, S[i + 1]!];
         // The face's normal in the cross-section, (−dz, d across): up off the rubble and the rim, in off the walls,

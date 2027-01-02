@@ -69,8 +69,8 @@ const PARAMS = 9;
 export interface GroundLight {
   /** Light reflected by a surface of reflectance `alb` and normal `n` at camera-relative `p`, its sun share `shadow` and sky share `sky` (radiance, before the air). */
   lit(alb: N, n: N, p: N, shadow: N, sky: N): N;
-  /** The colour seen: `c` at camera-relative `p` through the air, exposed (vec3). */
-  seen(c: N, p: N): N;
+  /** The colour seen: `c` at camera-relative `p` through the air, exposed (vec3); `share`, the daylight that air has (all). */
+  seen(c: N, p: N, share?: N): N;
   /** The ink of the diagram looks (vec3). */
   ink: N;
   /** How strongly its lines show (0 to 1): a place from the eye, its normal, and how far apart they lie there, m. */
@@ -1150,7 +1150,7 @@ export function holeTexels(h: { ax: number; ay: number; bx: number; by: number; 
  * Over the box round `holes`, a grid of HOLE_GRID cells a side, each listing every hole that comes within it
  * (conservatively: within three quarters of a cell's diagonal), so a pixel tests exactly the holes that may take it
  * away and no others, however many holes the site has. `cells` holds (first list entry, count) per cell, row by row;
- * `list` the holes' indices. The box is (min x, min y, max x, max y), empty if no holes.
+ * `list` the holes' indices, each set of them once. The box is (min x, min y, max x, max y), empty if no holes.
  */
 export function holeGridOf(holes: readonly { ax: number; ay: number; bx: number; by: number; half: number; arch?: number }[]): { box: [number, number, number, number]; cells: Uint32Array; list: number[] } {
   const cells = new Uint32Array(HOLE_GRID * HOLE_GRID * 2);
@@ -1185,12 +1185,20 @@ export function holeGridOf(holes: readonly { ax: number; ay: number; bx: number;
         if (Math.hypot(px - t * ex, py - t * ey) <= r) (per[j * HOLE_GRID + i] ??= []).push(n);
       }
   });
+  // Cells with the same holes share one entry. Listed cell by cell, a pit 180 m wide filled the list on its own, and the
+  // cells left over kept their ground: half the pit stayed roofed, in sunlit strips seen from inside (2 Jan 2027).
   const list: number[] = [];
+  const at = new Map<string, number>();
   per.forEach((l, c) => {
     if (!l) return;
-    cells[c * 2] = list.length;
+    const key = l.join();
+    let first = at.get(key);
+    if (first === undefined) {
+      at.set(key, (first = list.length));
+      for (const n of l) list.push(n);
+    }
+    cells[c * 2] = first;
     cells[c * 2 + 1] = l.length;
-    list.push(...l);
   });
   return { box: [x0, y0, x1, y1], cells, list };
 }

@@ -234,6 +234,8 @@ export interface SurfaceFrame {
   dust?: { now: LandingDust; albedo: readonly [number, number, number]; time_s: number } | null;
   /** The lamps' clock, seconds: marker lamps flash by it. Absent (reduced motion): they burn steadily. */
   lamp_time_s?: number;
+  /** The eye is under a cave's roof: no lit air or weather hangs between it and the rock round it. */
+  roofed?: boolean;
   /** Seen from aboard (WX7, gpu-window.ts): the window round the view, what runs on it and what glows past it. Absent: none. */
   window?: Omit<WindowFrame, "daylight"> | null;
   /** Shown on the ship's own screen (gpu-tube.ts): not in True. Absent: as it is drawn. */
@@ -645,12 +647,16 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
    * slowly over a face, and eight table reads per pixel cost a software-drawn page a third of its frames), so p must
    * be the mesh's own position (positionWorld, camera-relative).
    */
-  const throughAir = (lit: Node<"vec3">, p: Node<"vec3">) => {
+  /** 1 while the eye is under a cave's roof (GpuDraw `roofed`): the air on the way to rock in there is as dark as the rock. */
+  const uRoofed = uniform(0);
+  /** `share`: how much of the daylight reaches the surface seen, under a cave's roof. */
+  const throughAir = (lit: Node<"vec3">, p: Node<"vec3">, share?: Node<"float">) => {
     const dist = length(p);
     const d = p.div(max(dist, 1e-3));
     const air = airTo(d, dist);
     const trans = varying(air.trans);
-    return weather.through(lit.mul(trans).add(weather.airGlow(varying(air.light), trans)), d, dist);
+    const open = weather.through(lit.mul(trans).add(weather.airGlow(varying(air.light), trans)), d, dist);
+    return share ? mix(lit.mul(trans).add(varying(air.light).mul(share)), open, max(share, float(1).sub(uRoofed))) : open;
   };
 
   // The lamps (lights.ts, gpu-lights.ts): their light on every surface here, and their beams in the air.
@@ -1318,7 +1324,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   let groundLast: ReturnType<GroundGpu["place"]> | null = null;
   const groundLight = {
     lit: (alb: Node<"vec3">, n: Node<"vec3">, p: Node<"vec3">, shadow: Node<"float">, sky: Node<"float">) => weather.wetted(alb).mul(sunLightOn(n, p).mul(shadow).add(skyLightOn(n, p).mul(sky)).add(lamps.lightOn(n, p))).div(Math.PI).add(weather.sheen(n, p).mul(sky)),
-    seen: (c: Node<"vec3">, p: Node<"vec3">) => throughAir(c.add(uGlow), p).add(lampGlow(p)).mul(uExp),
+    seen: (c: Node<"vec3">, p: Node<"vec3">, share?: Node<"float">) => throughAir(c.add(uGlow), p, share).add(lampGlow(p)).mul(uExp),
     sunVis: (p: Node<"vec3">, n: Node<"vec3">) => shadow.sunVis(p, n),
     landVis,
     bounce,
@@ -1634,6 +1640,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       uGroundAlb.value.setScalar(f.groundAlbedo ?? 0.18);
       uR.value = ga.radius_m;
       uRound.value = Math.max(1, asked.radius_m);
+      uRoofed.value = f.roofed ? 1 : 0;
       lamps.set(isTrue ? (f.lights ?? []) : [], f.eye, f.lux_per_unit ?? 0, f.air ? airHere(ga.shape, ga.radius_m, f.eye[2]) : NO_AIR, f.exposure, (at) =>
         pastDrops(f.weather?.here ?? null, f.eye[2], at[2], Math.hypot(at[0] - f.eye[0], at[1] - f.eye[1], at[2] - f.eye[2])),
       );
