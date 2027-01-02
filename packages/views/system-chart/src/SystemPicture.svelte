@@ -222,7 +222,7 @@
     return asked.drop;
   });
   const SKY_WAIT_MS = 12_000;
-  const levels = $derived(onePicture && { picture: onePicture, system: scene.system, place, waits: () => !!shownView.sky && !keptSky && performance.now() - opened_ms < SKY_WAIT_MS });
+  const levels = $derived(onePicture && { picture: onePicture, system: scene.system, place, waits: () => ((!!shownView.sky && !keptSky) || !!ctx.workspace.aim) && performance.now() - opened_ms < SKY_WAIT_MS });
   const opened_ms = performance.now();
   const skyFrame = $derived(betweenStars ? null : (keptSky?.frame ?? null));
   const skyBase = $derived(keptSky ? { key: `${keptSky.key}|${keptSky.points.n}${betweenStars ? "|between" : ""}`, ...starsBehind(keptSky, skyFrame), ...(keptSky.galaxies ? { galaxies: galaxiesBehind(keptSky, skyFrame) } : {}) } : null);
@@ -710,13 +710,24 @@
   // point under the camera, at the same height, looking the same way, through the one way in (`groundPlace`). A scouting
   // tool for the GM ("player view should not allow it by default - they need to land"): who may is `mayScout`. Only a
   // world the stack reads (its ground worn from tiles), so a giant or a world with no surface stops at the floor as before.
-  const groundDown = $derived(looksTrue && mayScout(ctx.session.seat) && !!ctx.goPlace && !!groundView && groundView.body === chosen && stackBody === groundView.body);
+  // In Wireframe the globe wears no ground: whether there is any is asked as the camera comes near.
+  const inWire = $derived(shownView.style === "wireframe");
+  let standsOn = $state.raw<{ key: string; ground: boolean } | null>(null);
+  $effect(() => {
+    const [sys, body] = [scene.system, groundView?.body];
+    const key = `${sys}|${body}`;
+    if (!inWire || !body || !reads(body) || !mayScout(ctx.session.seat) || untrack(() => standsOn?.key) === key) return;
+    const asked = ctx.session.want(`ground:is:${key}`, 1, () => ctx.session.surfaceTiles(sys, body));
+    void asked.answer.then((t) => t && (standsOn = { key, ground: t.ok && t.tiles.length > 0 && t.kind !== "cloud-deck" }));
+    return asked.drop;
+  });
+  const groundDown = $derived((looksTrue || inWire) && mayScout(ctx.session.seat) && !!ctx.goPlace && !!groundView && groundView.body === chosen && (looksTrue ? stackBody === groundView.body : standsOn?.key === `${scene.system}|${groundView.body}` && standsOn.ground));
   function goDown(at: { body: string; lat_deg: number; lon_deg: number; height_m: number; heading_deg: number; pitch_deg: number }) {
     // Wheeling up past the top of the hover in Land comes back here, the camera as it was (a bookmark's way back).
     const camera = ctx.workspace.camera ? (JSON.parse(JSON.stringify(ctx.workspace.camera)) as NonNullable<typeof ctx.workspace.camera>) : undefined;
-    const back = { place: { scale: "system" as const, system: scene.system, ...(ctx.workspace.screen ? { screen: ctx.workspace.screen } : {}) }, ...(camera ? { camera } : {}) };
+    const back = { place: { scale: "system" as const, system: scene.system, ...(ctx.workspace.screen ? { screen: ctx.workspace.screen } : {}) }, ...(camera ? { camera } : {}), ...(ctx.workspace.selection ? { chosen: true } : {}) };
     // What is on the screen stays until the ground is drawn: no blank page between the two.
-    if (ctx.goPlace) onePicture?.hold();
+    if (ctx.goPlace) onePicture?.hold("ground");
     ctx.goPlace?.(groundPlace(scene.system, at.body, at.lat_deg, at.lon_deg, { height_m: at.height_m, heading_deg: at.heading_deg, pitch_deg: at.pitch_deg, back }));
   }
   // The living star (V10c): read once a star from the kernel (its facts and activity), on the GM's seat. In a look
