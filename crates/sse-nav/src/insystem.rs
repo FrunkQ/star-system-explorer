@@ -389,17 +389,77 @@ pub fn plan_in_system(
     t0_s: f64,
     o: &Options,
 ) -> Result<(Voyage, Vec<VoyageSystem>), Vec<String>> {
+    let by = |stops: Option<&[String]>| -> Result<(Voyage, Vec<VoyageSystem>), Vec<String>> {
+        let set = &o.settings.in_system;
+        let mut named = vec![from];
+        if let Goal::To(t) = goal {
+            named.push(t);
+        }
+        named.extend(stops.into_iter().flatten().map(String::as_str));
+        let mut ps = places_with(sys, set, &named);
+        // Accept a body's name for convenience, as plan_route does.
+        let resolve = |x: &str| -> String {
+            sys.body(x)
+                .map(|b| b.address.clone())
+                .or_else(|| {
+                    sys.belts
+                        .iter()
+                        .find(|b| b.name == x || belt_id(&b.name) == x)
+                        .map(|b| belt_id(&b.name))
+                })
+                .unwrap_or_else(|| x.to_string())
+        };
+        let goal = match goal {
+            Goal::To(t) => Goal::To(resolve(t)),
+            Goal::NearestUnvisited { visited, home } => Goal::NearestUnvisited {
+                visited: visited.iter().map(|v| resolve(v)).collect(),
+                home: *home,
+            },
+        };
+        if let (Goal::To(t), true) = (&goal, set.direct || stops.is_some()) {
+            // Only the two ends, and the places worth a stop on the way: with none,
+            // the search can find nothing but the one leg.
+            let start = resolve(from);
+            let worth = |id: &String| stops.is_some_and(|s| s.contains(id));
+            ps.retain(|p| p.id == start || p.id == *t || worth(&p.id));
+        }
+        let prefer = match o.minimise {
+            crate::voyage::Minimise::Fuel => Prefer::SaveFuel,
+            crate::voyage::Minimise::HomeTime | crate::voyage::Minimise::ShipTime => {
+                Prefer::Fastest
+            }
+            crate::voyage::Minimise::Legs => Prefer::Balanced,
+        };
+        let maker = InSystem {
+            nav,
+            sys,
+            ship,
+            places: &ps,
+            t0_s,
+            prefer,
+            set,
+        };
+        let mut o = o.clone();
+        o.settings.labels_per_system = set.labels_per_place;
+        let mut v = crate::voyage::search(ship, None, &ps, &resolve(from), &goal, &o, &maker)?;
+        // Nothing in a system burns jump fuel: every leg leaves the jump tank as it was.
+        let jf = ship.ftl.as_ref().map(|j| j.fuel()).unwrap_or(0.0);
+        for l in &mut v.legs {
+            l.jump_fuel_left_t = jf;
+        }
+        Ok((v, ps))
+    };
     let (Goal::To(to), false) = (goal, o.settings.in_system.direct) else {
-        return in_system_by(nav, sys, ship, from, goal, t0_s, o, None);
+        return by(None);
     };
     // The planets worth a stop; then, where that cannot be flown, moons too.
     let stops = shortlist(sys, ship, o, [from, to], false);
-    let first = in_system_by(nav, sys, ship, from, goal, t0_s, o, Some(&stops));
+    let first = by(Some(&stops));
     if first.is_ok() || sys.near.is_empty() {
         return first;
     }
     let stops = shortlist(sys, ship, o, [from, to], true);
-    in_system_by(nav, sys, ship, from, goal, t0_s, o, Some(&stops)).or(first)
+    by(Some(&stops)).or(first)
 }
 
 /// Most places tried for filling up on the way (Alex, 1 Jan 2027: "a shortlist
@@ -478,75 +538,6 @@ pub(crate) fn shortlist(
         }
     }
     picked.into_iter().map(|x| x.1).collect()
-}
-
-#[allow(clippy::too_many_arguments)]
-fn in_system_by(
-    nav: &NavSettings,
-    sys: &NavSystem,
-    ship: &Ship,
-    from: &str,
-    goal: &Goal,
-    t0_s: f64,
-    o: &Options,
-    stops: Option<&[String]>,
-) -> Result<(Voyage, Vec<VoyageSystem>), Vec<String>> {
-    let set = &o.settings.in_system;
-    let mut named = vec![from];
-    if let Goal::To(t) = goal {
-        named.push(t);
-    }
-    named.extend(stops.into_iter().flatten().map(String::as_str));
-    let mut ps = places_with(sys, set, &named);
-    // Accept a body's name for convenience, as plan_route does.
-    let resolve = |x: &str| -> String {
-        sys.body(x)
-            .map(|b| b.address.clone())
-            .or_else(|| {
-                sys.belts
-                    .iter()
-                    .find(|b| b.name == x || belt_id(&b.name) == x)
-                    .map(|b| belt_id(&b.name))
-            })
-            .unwrap_or_else(|| x.to_string())
-    };
-    let goal = match goal {
-        Goal::To(t) => Goal::To(resolve(t)),
-        Goal::NearestUnvisited { visited, home } => Goal::NearestUnvisited {
-            visited: visited.iter().map(|v| resolve(v)).collect(),
-            home: *home,
-        },
-    };
-    if let (Goal::To(t), true) = (&goal, set.direct || stops.is_some()) {
-        // Only the two ends, and the places worth a stop on the way: with none,
-        // the search can find nothing but the one leg.
-        let start = resolve(from);
-        let worth = |id: &String| stops.is_some_and(|s| s.contains(id));
-        ps.retain(|p| p.id == start || p.id == *t || worth(&p.id));
-    }
-    let prefer = match o.minimise {
-        crate::voyage::Minimise::Fuel => Prefer::SaveFuel,
-        crate::voyage::Minimise::HomeTime | crate::voyage::Minimise::ShipTime => Prefer::Fastest,
-        crate::voyage::Minimise::Legs => Prefer::Balanced,
-    };
-    let maker = InSystem {
-        nav,
-        sys,
-        ship,
-        places: &ps,
-        t0_s,
-        prefer,
-        set,
-    };
-    let mut o = o.clone();
-    o.settings.labels_per_system = set.labels_per_place;
-    let mut v = crate::voyage::search(ship, None, &ps, &resolve(from), &goal, &o, &maker)?;
-    // Nothing in a system burns jump fuel: every leg leaves the jump tank as it was.
-    let jf = ship.ftl.as_ref().map(|j| j.fuel()).unwrap_or(0.0);
-    for l in &mut v.legs {
-        l.jump_fuel_left_t = jf;
-    }
-    Ok((v, ps))
 }
 
 #[cfg(test)]
