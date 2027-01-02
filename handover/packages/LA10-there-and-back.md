@@ -44,8 +44,9 @@ The visits showed a fault in the way down. Where the air has slowed a ship to a 
 last moment that can stop it. What it falls while the guidance takes hold was counted only for a ship that steers. A
 light ship with strong engines stops in a second or two, so it was still falling fast at the ground: a Kittiwake with 8 t
 aboard met Earth at 11 to 23 m/s and Titan at up to 5. Now that fall is counted wherever the air or a parachute brings a
-ship straight down: about 2 m/s. `tests/golden/nav.json` changed for that one reason: the stock Mars lander lights a
-little sooner, burns 132 kg in place of 121 and touches at 2.5 m/s in place of 2.7.
+ship straight down, less the room its stop below full push leaves it already: about 2 m/s. Counting it whole made a
+heavy booster light so early that it ran dry over its barge (floating's own test found it). `tests/golden/nav.json` is
+unchanged: the stock Mars lander has room enough.
 
 ## Checks
 

@@ -189,9 +189,9 @@
       "method": "chute-and-engines",
       "peak_g": "4.5113",
       "peak_heat_w_cm2": "3.8919",
-      "propellant_kg": "131.592",
+      "propellant_kg": "120.700",
       "result": "landed",
-      "touchdown_m_s": "2.4696",
+      "touchdown_m_s": "2.6663",
       "world": "Mars"
     },
     {

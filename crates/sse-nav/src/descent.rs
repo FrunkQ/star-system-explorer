@@ -1143,7 +1143,8 @@ fn fly(
                 // own slope, and what it falls while the guidance takes hold;
                 // the others take the whole length of the stop as height,
                 // which leaves them that much room but where the air has
-                // turned them straight down: there it is counted too.
+                // turned them straight down: there it is counted too, less
+                // the room a stop below full push leaves them already.
                 let taken_s = match &plan {
                     Some(k) if !v.steered && down <= k.from_m_s => BLAST_TAU_S,
                     _ => GUIDE_TAU_S,
@@ -1153,10 +1154,12 @@ fn fly(
                 } else {
                     1.0
                 };
-                let lead = if v.steered || waits {
-                    down * taken_s
-                } else {
-                    0.0
+                let braking_m = stop_v - plan.as_ref().map_or(0.0, |k| k.from_m);
+                let room = braking_m.max(0.0) * (1.0 - BRAKE_SHARE / s.burn_margin).max(0.0);
+                let lead = match (v.steered, waits) {
+                    (true, _) => down * taken_s,
+                    (_, true) => (down * taken_s - room).max(0.0),
+                    _ => 0.0,
                 };
                 // It goes on falling while it turns.
                 let lead = lead + down * turn_s;
