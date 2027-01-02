@@ -70,6 +70,9 @@ export interface BellyShip {
   feet: V3[];
   /** Its legs in the order of its feet, where they all slide straight down and can go further both ways (each in and out from where it stands, metres). */
   legs?: { keys: string[]; in_m: number; out_m: number };
+  /** What it does next once it stands (a ramp let down, its knees bent), its engines as they are: what its maker calls it,
+   * how long it takes, its parts part of the way there, and how much further each leg reaches then (legs' own order, metres). */
+  next?: { name: string; s: number; onTheWay(k: number): ReadonlyMap<string, Matrix4>; lean_m: number[] };
   /** How wide each foot's sole is, and how tall its legs stand, metres. */
   sole_m: { width: number; leg: number };
   /** Its nozzles when they are down: each mouth's middle and radius. */
@@ -206,8 +209,9 @@ export function bellyShip(recipe: BuildRecipe, states: readonly ShipState[], pal
   const lamps = [...partLamps(placed), ...runningLights(placed, lightsSetting(recipe, placed))].map((l) => ({ ...l, at: carried(l.key, l.at) }));
   const mid = feet.reduce((a, f) => a + f[0] / feet.length, 0);
   const bow: [number, number] = [hi[0] - mid + 0.5, (lo[2] + hi[2]) / 2 - down.ship.bounds[0][2]];
-  const onTheWay = (k: number) => {
-    const { moved } = shipPose(placed, flies, stands, k);
+  /** Each moving part between two states, carried from where it is with the craft standing. */
+  const between = (a: ShipState | null, b: ShipState | null) => (k: number) => {
+    const { moved } = shipPose(placed, a, b, k);
     const out = new Map<string, Matrix4>();
     for (const key of new Set([...moved.keys(), ...down.moved.keys()])) {
       const back = down.moved.get(key)?.clone().invert() ?? new Matrix4();
@@ -215,6 +219,11 @@ export function bellyShip(recipe: BuildRecipe, states: readonly ShipState[], pal
     }
     return out;
   };
+  const onTheWay = between(flies, stands);
+  const asNow = (to: ShipState) => placed.every((q) => q.part.kind !== "engine" || to.poses?.[q.key] === stands?.poses?.[q.key]);
+  const then = (reach && stands?.to?.map((t) => ({ s: t.s, to: named(t.state) })).find(({ to }) => to && to !== flies && asNow(to))) || null;
+  const pose = (q: PlacedPart, at: ShipState | null) => q.part.motion?.poses[at?.poses?.[q.key] ?? ""] ?? 0;
+  const next = then && { name: then.to!.name ?? then.to!.id, s: then.s ?? 10, onTheWay: between(stands, then.to!), lean_m: legs.map((q) => pose(q, then.to!) - pose(q, stands)) };
   const rooms = litRooms(recipe, placed.filter((q) => !down.moved.has(q.key) && !up.moved.has(q.key)), [], { whole: placed });
-  return { ...(rooms ? { rooms } : {}), onTheWay, entry: up.ship, landed: down.ship, hull: [lo, hi], feet, ...(reach ? { legs: reach } : {}), sole_m, jets, lamps, bow };
+  return { ...(rooms ? { rooms } : {}), onTheWay, entry: up.ship, landed: down.ship, hull: [lo, hi], feet, ...(reach ? { legs: reach } : {}), ...(next ? { next } : {}), sole_m, jets, lamps, bow };
 }

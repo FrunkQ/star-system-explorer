@@ -223,8 +223,11 @@ function levelled(pts: readonly [number, number, number][], p: { c: number; bx: 
   return { c: Math.max(Math.max(...at) - inM, Math.min(Math.min(...at) + outM, at.reduce((a, z) => a + z / at.length, 0))), bx: hi * p.bx, by: hi * p.by };
 }
 
-/** Settle a craft `h_m` high at a spot on the drawn ground. */
-export function settle(f: LanderFooting, h_m: number, heading_deg: number, at: readonly [number, number], ground: Ground): LanderRest {
+/**
+ * Settle a craft `h_m` high at a spot on the drawn ground. `lean_m`: how much further than usual each driven leg is told to
+ * reach (a craft that kneels, or tips its ramp to the ground); it then leans with the ground instead of keeping level.
+ */
+export function settle(f: LanderFooting, h_m: number, heading_deg: number, at: readonly [number, number], ground: Ground, lean_m?: readonly number[] | null): LanderRest {
   let slope: [number, number] = [0, 0];
   let pts: [number, number, number][] = [];
   let p = { c: 0, bx: 0, by: 0 };
@@ -232,14 +235,15 @@ export function settle(f: LanderFooting, h_m: number, heading_deg: number, at: r
   for (let pass = 0; pass < 2; pass++) {
     pts = feetAt(f, h_m, heading_deg, at, slope).map(([x, y]) => [x, y, ground(x, y)]);
     if (pts.some((q) => !Number.isFinite(q[2]))) pts = pts.map(([x, y, z]) => [x, y, Number.isFinite(z) ? z : ground(at[0], at[1])]);
-    p = plane(pts, at[0], at[1]);
+    p = plane(lean_m && f.levels ? pts.map(([x, y, z], i) => [x, y, z + (lean_m[i] ?? 0)]) : pts, at[0], at[1]);
     slope = [p.bx, p.by];
   }
-  const level = f.levels && levelled(pts, p, at[0], at[1], f.levels.in * h_m, f.levels.out * h_m);
+  const leans = !!(lean_m && f.levels);
+  const level = f.levels && !leans && levelled(pts, p, at[0], at[1], f.levels.in * h_m, f.levels.out * h_m);
   if (level) p = level;
-  const S = level ? Math.max(f.levels!.in, f.levels!.out) * h_m : f.stroke * h_m;
+  const S = level || leans ? Math.max(f.levels!.in, f.levels!.out) * h_m : f.stroke * h_m;
   // A leg whose pad cannot reach the ground carries no load: the craft settles on the others (while three remain).
-  if (S > 0 && !level) {
+  if (S > 0 && !level && !leans) {
     let on = pts.slice();
     while (on.length > 3) {
       const q = plane(on, at[0], at[1]);

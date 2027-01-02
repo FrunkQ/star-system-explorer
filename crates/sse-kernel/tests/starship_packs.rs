@@ -99,12 +99,26 @@ fn every_ship_is_summed() {
     }
 }
 
-/// The light drop ship lands from orbit on a world like Earth and, with its kit left on the ground, has the hydrogen
+/// Each light drop ship (the Dunlin and the Avocet) lands from orbit on a world like Earth and, with its kit left on the ground, has the hydrogen
 /// to take its people (a tonne of them) back to orbit; the figures its landing reads are the ones its own parts add up to.
 #[test]
-fn the_light_drop_ship_lands_and_leaves_again() {
+fn the_dunlin_lands_and_leaves_again() {
+    lands_and_leaves_again("sse.starship-parts.dunlin");
+}
+
+#[test]
+fn the_avocet_lands_and_leaves_again() {
+    lands_and_leaves_again("sse.starship-parts.avocet");
+}
+
+fn lands_and_leaves_again(id: &str) {
     let parts = read("store-packs/starship-parts/pack.json");
-    let design = &parts["provides"]["other"]["designs"][0];
+    let design = parts["provides"]["other"]["designs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["id"] == id)
+        .unwrap();
     let ship: sse_nav::descent::Lander = serde_json::from_value(design["lander"].clone()).unwrap();
     let engine = ship.engine.as_ref().unwrap();
     let mut k = Kernel::new();
@@ -160,7 +174,7 @@ fn the_light_drop_ship_lands_and_leaves_again() {
     let kit = 1000.0;
     let wet_t = (ship.mass_kg - kit - d.outcome.propellant_used_kg) / 1000.0;
     let climber: sse_nav::Ship = serde_json::from_value(json!({
-        "name": "Dunlin", "wet_t": wet_t, "dry_t": (ship.mass_kg - kit - engine.propellant_kg) / 1000.0, "crew": 2, "reserve": 0.0,
+        "name": id, "wet_t": wet_t, "dry_t": (ship.mass_kg - kit - engine.propellant_kg) / 1000.0, "crew": 2, "reserve": 0.0,
         "accel_g": engine.vacuum_thrust_n.unwrap() / (wet_t * 1000.0) / 9.80665,
         "exhaust_km_s": exhaust,
     }))

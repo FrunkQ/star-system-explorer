@@ -1496,7 +1496,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       // The shadow pass's key: where it stands and how it is set (it re-settles as the drawn ground under it sharpens);
       // the ship's model only by its identity, never its mesh's numbers.
       if (l?.ship && l.ship !== keyShip) (keyShip = l.ship), shipN++;
-      landerKey = l ? `${l.at_m}|${Math.round(l.ground_m * 1000)}|${l.slope?.map((v) => Math.round(v * 1e4)) ?? ""}|${l.legs_m?.map((v) => Math.round(v * 1000)) ?? ""}|${l.height_m}|${l.ship ? shipN : 0}|${l.heading_deg}|${l.flight ? `${l.flight.up.map((v) => Math.round(v * 1e3))}|${l.flight.legs_out}|${l.flight.chute_m > 0}` : ""}` : "";
+      landerKey = l ? `${l.at_m}|${Math.round(l.ground_m * 1000)}|${l.slope?.map((v) => Math.round(v * 1e4)) ?? ""}|${l.legs_m?.map((v) => Math.round(v * 1000)) ?? ""}|${l.height_m}|${l.ship ? shipN : 0}|${l.heading_deg}|${Math.round((l.next ?? 0) * 200)}|${l.flight ? `${l.flight.up.map((v) => Math.round(v * 1e3))}|${l.flight.legs_out}|${l.flight.chute_m > 0}` : ""}` : "";
     },
     setBuilt(things, lamp, soil, library) {
       builtHere.set(things, lamp, soil, library);

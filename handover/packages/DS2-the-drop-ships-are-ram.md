@@ -58,6 +58,5 @@ the ground), `berth.test.ts`, `starship_packs.rs`, `doors.e2e.mjs`, `attach-ship
 
 ## Owed
 
-- The ramp lowered on a ship that stands on the ground: the ground view draws `landed` only.
 - A look on a real graphics card.
 - A shape editor in the Shipyard is on the project's list as its own piece.

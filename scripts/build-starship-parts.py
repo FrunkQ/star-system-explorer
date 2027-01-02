@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "spaceflight"))
 sys.path.insert(0, str(ROOT / "scripts"))
 import drop_ship  # noqa: E402
+import show_ship  # noqa: E402
 import working_vehicles  # noqa: E402
 
 OUT = ROOT / "store-packs" / "starship-parts" / "pack.json"
@@ -454,9 +455,9 @@ def kittiwake(pid):
     return next(p for p in other["palette"]["parts"] if p["id"] == pid)
 
 
-def light(pid, of, name, mass, why, kind=None, more=None, **rest):
+def light(pid, of, name, mass, why, kind=None, more=None, like=None, **rest):
     """One of the Kittiwake's flat-sided parts at the light drop ship's size, in one size, with a mass."""
-    b = kittiwake(of)
+    b = like or kittiwake(of)
     sh = b["shape"]
     at = lambda q: {**q, "at": [round(v * LIGHT, 6) for v in q["at"]], "size_m": round(q["size_m"] * LIGHT, 6)}
     turn = b.get("motion")
@@ -471,17 +472,36 @@ def light(pid, of, name, mass, why, kind=None, more=None, **rest):
         grown = {"area_m2": geo(b["figures"]["area_m2"]["v"] * LIGHT**2, "m2", "worked out from its outlines")}
     elif "reach_m" in b["figures"]:
         grown = {"reach_m": geo(b["figures"]["reach_m"]["v"] * LIGHT, "m", "how far it stands below where it is fixed")}
+    if b["kind"] == "tank":
+        grown = {**grown, **{k: v for k, v in b["figures"].items() if k != "volume_m3"}}
+        rest = {"wall_material": b["wall_material"], **rest}
     docks = [q for q in b["points"] if q["place"] == "port"]
     return {"id": pid, "name": name, "kind": kind or b["kind"], "alone": False, "figures": {**grown, **({"mass_t": fig(mass, "t", why)} if mass else {}), **(more or {})},
             # A docking port is one size whatever the ship.
-            "points": [*(at(q) for q in b["points"] if q not in docks), *(drop_ship.docks(LIGHT) if docks else [])],
+            "points": [*(at(q) for q in b["points"] if q not in docks), *((show_ship if like else drop_ship).docks(LIGHT) if docks else [])],
             "shape": {"hint": "box", "length_m": round(sh["length_m"] * LIGHT, 6), "radius_m": round(sh["radius_m"] * LIGHT, 6), "span_m": round(2 * sh["radius_m"] * LIGHT, 6),
-                      "solids": sh["solids"], "shape_src": "base-parts' " + of + ", smaller"},
+                      "solids": sh["solids"], "shape_src": "ours" if like else "base-parts' " + of + ", smaller"},
             "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "comes in one size (ours)"}, **({"motion": turn} if turn else {}), **rest,
             "year": YEAR, "year_src": "ours: a future in which fusion ships are ordinary"}
 
 
 TILE = "ours: 10 kg for each square metre of tile, about what a reusable tile and its glue weigh"
+
+
+def gas_core(pid, name, like=None):
+    return light(pid, "engine-particle-bed", name, 0.45,
+        "ours, and the one guess here: the 1968 study's engine pushes 1.3 times its own weight, this one about twenty", more={
+            "thrust_n": fig(90e3, "N", "ours: four lift the light drop ship at a little under twice Earth's pull"),
+            "exhaust_km_s": fig(18.338, "km s-1", "1,870 s: the closed gas core (nuclear light bulb) of the 1968 study, whose uranium burns as a gas behind clear walls", "cited", "mclafferty1968")},
+        mix="uranium-235", carries=["hydrogen"], energy_from="fuel",
+        like=like, where={"light": "a bright pale plume of hydrogen", "heat": "its hydrogen cools the walls on the way in and carries the heat out", "momentum": "pushes on its own exhaust", "energy": "uranium-235 split, kept behind clear walls"})
+
+
+def avocet_parts():
+    tank = kittiwake("armour-tank")
+    wall = {"figures": {k: v for k, v in tank["figures"].items() if k != "volume_m3"}, "wall_material": tank["wall_material"]}
+    parts, pod = show_ship.parts(light, TILE, LIGHT, wall)
+    return [*parts, gas_core("avocet-pod", "Gas-core nuclear rocket in a polished pod", pod)]
 
 
 def light_drop_ship():
@@ -498,12 +518,7 @@ def light_drop_ship():
         light("light-drop-tiles", "belly-tiles", "Light drop ship belly tiles", 0.01 * skin, TILE),
         light("light-drop-pod-tiles", "pod-tiles", "Light drop ship engine pod tiles", 0.01 * plate, TILE),
         light("light-drop-leg", "engine-leg", "Light drop ship leg", 0.06, "ours: four of them, a few hundredths of the landed weight together"),
-        light("gas-core-pod", "engine-particle-bed", "Gas-core nuclear rocket in a swinging pod", 0.45,
-              "ours, and the one guess here: the 1968 study's engine pushes 1.3 times its own weight, this one about twenty", more={
-                  "thrust_n": fig(90e3, "N", "ours: four lift the light drop ship at a little under twice Earth's pull"),
-                  "exhaust_km_s": fig(18.338, "km s-1", "1,870 s: the closed gas core (nuclear light bulb) of the 1968 study, whose uranium burns as a gas behind clear walls", "cited", "mclafferty1968")},
-              mix="uranium-235", carries=["hydrogen"], energy_from="fuel",
-              where={"light": "a bright pale plume of hydrogen", "heat": "its hydrogen cools the walls on the way in and carries the heat out", "momentum": "pushes on its own exhaust", "energy": "uranium-235 split, kept behind clear walls"}),
+        gas_core("gas-core-pod", "Gas-core nuclear rocket in a swinging pod"),
         {**{k: v for k, v in lamp.items() if k != "to_read"}, "id": "landing-lamp", "name": "Landing lamp",
          "figures": {**lamp["figures"], "mass_t": fig(0.005, "t", "ours: 5 kg")}},
     ]
@@ -569,6 +584,17 @@ def light_ship():
             "lander": {**d["lander"], "name": name, "mass_kg": WET_KG, "area_m2": round(300 * LIGHT**2, 1), "nose_radius_m": round(4 * LIGHT, 2),
                        "engine": {"thrust_n": 330e3, "isp_s": 1700.0, "propellant_kg": FUEL_KG, "vacuum_thrust_n": 360e3, "vacuum_isp_s": 1870.0}},
             "made": {"build": {**d["made"]["build"], "name": name, "crew": 2, "cargo_t": 2.0, "parts": parts}}}
+
+
+def avocet():
+    """The Dunlin's elegant sister: the same engines and work, a body to be looked at."""
+    d, name = light_ship(), "Avocet light drop ship"
+    # As the Dunlin's: the kernel's own sums of its recipe.
+    wet, fuel = 21662.0, 8872.0
+    about = ("The Dunlin's work in evening dress: a pearl hull over black tiles, a long glass canopy, arched wings and polished engines on gold pins. "
+             "Each engine stands on the hoop round its own nozzle. Its forward engines sit closer in than its after ones, so their flames pass under the arches of the wings.")
+    return {**d, "id": "sse.starship-parts.avocet", "name": name, "about": about, "look": show_ship.LOOK, "states": show_ship.states(), "lander": {**d["lander"], "name": name, "mass_kg": wet, "area_m2": round(show_ship.planform() * LIGHT**2, 1), "engine": {**d["lander"]["engine"], "propellant_kg": fuel}},
+            "made": {"build": {**d["made"]["build"], "name": name, "parts": show_ship.recipe(LIGHT)}}}
 
 
 def carrier():
@@ -694,7 +720,7 @@ def star_drive_fittings():
 
 def build():
     parts = [*drives(), radiator("radiator-vane", "Radiator vane", 0.4, "ours: a blade that narrows to its tip"), radiator("radiator-sail", "Radiator sail", 0.08, "ours: a kite; carry its tip forward or aft to shape it"),
-             *power(), fuel_flask(), entry_shield(), *jump(), *rooms(), *cargo(), *weapons(), *fittings(), *hauling(), *housings(), gun_house(True), gun_house(False), *fronts(), carried_dropship(), *light_drop_ship(), *carrier(), *star_drive_fittings()]
+             *power(), fuel_flask(), entry_shield(), *jump(), *rooms(), *cargo(), *weapons(), *fittings(), *hauling(), *housings(), gun_house(True), gun_house(False), *fronts(), carried_dropship(), *light_drop_ship(), *avocet_parts(), *carrier(), *star_drive_fittings()]
     return {
         "format": "sse.pack/2", "id": "sse.starship-parts", "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1", "licence": "CC-BY-4.0",
         "provides": {"other": {
@@ -705,7 +731,7 @@ def build():
                 "fictional": True, "note": "Written by scripts/build-starship-parts.py.",
             },
             "palette": {"parts": parts},
-            "designs": [light_ship()],
+            "designs": [light_ship(), avocet()],
             "sources": SOURCES,
         }},
     }
