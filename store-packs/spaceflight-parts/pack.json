@@ -4514,6 +4514,407 @@
     },
     {
      "format": "sse.design/1",
+     "id": "air-launch-balloon",
+     "name": "Rocket under a gas bag",
+     "class": "ship",
+     "year": 2026,
+     "about": "A small two-stage rocket hung under a bag of helium: a study of ours, never built. On Venus it could not leave the ground, where the air presses about 90 times as hard as ours. Let go from about 54 km up, where the air is about as warm as a summer's day, it reaches orbit.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Rocket under a gas bag",
+       "fuels": [
+        "kerosene-oxygen"
+       ],
+       "parts": [
+        {
+         "key": "s1",
+         "part": "air-launch-stage-1"
+        },
+        {
+         "key": "e1",
+         "part": "air-launch-engine-1",
+         "on": "s1",
+         "place": "behind",
+         "ring_m": 0.42,
+         "clock_deg": 0.0,
+         "sym": "e",
+         "mass_in": "s1"
+        },
+        {
+         "key": "e2",
+         "part": "air-launch-engine-1",
+         "on": "s1",
+         "place": "behind",
+         "ring_m": 0.42,
+         "clock_deg": 45.0,
+         "sym": "e",
+         "mass_in": "s1"
+        },
+        {
+         "key": "e3",
+         "part": "air-launch-engine-1",
+         "on": "s1",
+         "place": "behind",
+         "ring_m": 0.42,
+         "clock_deg": 90.0,
+         "sym": "e",
+         "mass_in": "s1"
+        },
+        {
+         "key": "e4",
+         "part": "air-launch-engine-1",
+         "on": "s1",
+         "place": "behind",
+         "ring_m": 0.42,
+         "clock_deg": 135.0,
+         "sym": "e",
+         "mass_in": "s1"
+        },
+        {
+         "key": "e5",
+         "part": "air-launch-engine-1",
+         "on": "s1",
+         "place": "behind",
+         "ring_m": 0.42,
+         "clock_deg": 180.0,
+         "sym": "e",
+         "mass_in": "s1"
+        },
+        {
+         "key": "e6",
+         "part": "air-launch-engine-1",
+         "on": "s1",
+         "place": "behind",
+         "ring_m": 0.42,
+         "clock_deg": 225.0,
+         "sym": "e",
+         "mass_in": "s1"
+        },
+        {
+         "key": "e7",
+         "part": "air-launch-engine-1",
+         "on": "s1",
+         "place": "behind",
+         "ring_m": 0.42,
+         "clock_deg": 270.0,
+         "sym": "e",
+         "mass_in": "s1"
+        },
+        {
+         "key": "e8",
+         "part": "air-launch-engine-1",
+         "on": "s1",
+         "place": "behind",
+         "ring_m": 0.42,
+         "clock_deg": 315.0,
+         "sym": "e",
+         "mass_in": "s1"
+        },
+        {
+         "key": "e9",
+         "part": "air-launch-engine-1",
+         "on": "s1",
+         "place": "behind",
+         "mass_in": "s1"
+        },
+        {
+         "key": "s2",
+         "part": "air-launch-stage-2",
+         "on": "s1",
+         "place": "front"
+        },
+        {
+         "key": "v1",
+         "part": "air-launch-engine-2",
+         "on": "s2",
+         "place": "behind",
+         "mass_in": "s2"
+        },
+        {
+         "key": "load",
+         "part": "air-launch-load",
+         "on": "s2",
+         "place": "front"
+        },
+        {
+         "key": "line",
+         "part": "air-launch-line",
+         "on": "load",
+         "place": "front",
+         "lets_go": {
+          "name": "the gas bag"
+         }
+        },
+        {
+         "key": "bag",
+         "part": "air-launch-bag",
+         "on": "line",
+         "place": "front"
+        }
+       ],
+       "crew": 0
+      }
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "mars-pathfinder-entry",
+     "name": "Mars Pathfinder, as it came in",
+     "class": "ship",
+     "year": 1996,
+     "about": "The first rover's way onto Mars, on 4 July 1997. A heat shield and a parachute took off most of its speed, three small rockets the rest, and it was let go about 20 m up to bounce to a stop in a ball of airbags.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Mars Pathfinder, as it came in",
+       "parts": [
+        {
+         "key": "lander",
+         "part": "mpf-lander"
+        },
+        {
+         "key": "shield",
+         "part": "mpf-shield",
+         "on": "lander",
+         "place": "behind"
+        },
+        {
+         "key": "shell",
+         "part": "mpf-shell",
+         "on": "lander",
+         "place": "front",
+         "sink_m": 0.9
+        },
+        {
+         "key": "r1",
+         "part": "mpf-rocket",
+         "on": "shell",
+         "place": "behind",
+         "ring_m": 1.0,
+         "clock_deg": 0.0,
+         "sym": "r",
+         "mass_in": "shell"
+        },
+        {
+         "key": "r2",
+         "part": "mpf-rocket",
+         "on": "shell",
+         "place": "behind",
+         "ring_m": 1.0,
+         "clock_deg": 120.0,
+         "sym": "r",
+         "mass_in": "shell"
+        },
+        {
+         "key": "r3",
+         "part": "mpf-rocket",
+         "on": "shell",
+         "place": "behind",
+         "ring_m": 1.0,
+         "clock_deg": 240.0,
+         "sym": "r",
+         "mass_in": "shell"
+        }
+       ],
+       "crew": 0
+      }
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "curiosity-entry",
+     "name": "Curiosity, as it came in",
+     "class": "ship",
+     "year": 2011,
+     "about": "How the car-sized rover reached Mars on 6 August 2012: a heat shield, a parachute 16 m across, then a platform of eight engines that let it down on three lines, wheels first, and flew away.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Curiosity, as it came in",
+       "parts": [
+        {
+         "key": "crane",
+         "part": "msl-crane"
+        },
+        {
+         "key": "lines",
+         "part": "msl-lines",
+         "on": "crane",
+         "place": "behind"
+        },
+        {
+         "key": "rover",
+         "part": "msl-folded",
+         "on": "lines",
+         "place": "behind"
+        },
+        {
+         "key": "shield",
+         "part": "msl-shield",
+         "on": "rover",
+         "place": "behind"
+        },
+        {
+         "key": "shell",
+         "part": "msl-shell",
+         "on": "crane",
+         "place": "front",
+         "sink_m": 1.5
+        },
+        {
+         "key": "e1",
+         "part": "msl-engine",
+         "on": "crane",
+         "place": "behind",
+         "ring_m": 1.2,
+         "clock_deg": 0.0,
+         "sym": "e",
+         "mass_in": "crane"
+        },
+        {
+         "key": "e2",
+         "part": "msl-engine",
+         "on": "crane",
+         "place": "behind",
+         "ring_m": 1.2,
+         "clock_deg": 45.0,
+         "sym": "e",
+         "mass_in": "crane"
+        },
+        {
+         "key": "e3",
+         "part": "msl-engine",
+         "on": "crane",
+         "place": "behind",
+         "ring_m": 1.2,
+         "clock_deg": 90.0,
+         "sym": "e",
+         "mass_in": "crane"
+        },
+        {
+         "key": "e4",
+         "part": "msl-engine",
+         "on": "crane",
+         "place": "behind",
+         "ring_m": 1.2,
+         "clock_deg": 135.0,
+         "sym": "e",
+         "mass_in": "crane"
+        },
+        {
+         "key": "e5",
+         "part": "msl-engine",
+         "on": "crane",
+         "place": "behind",
+         "ring_m": 1.2,
+         "clock_deg": 180.0,
+         "sym": "e",
+         "mass_in": "crane"
+        },
+        {
+         "key": "e6",
+         "part": "msl-engine",
+         "on": "crane",
+         "place": "behind",
+         "ring_m": 1.2,
+         "clock_deg": 225.0,
+         "sym": "e",
+         "mass_in": "crane"
+        },
+        {
+         "key": "e7",
+         "part": "msl-engine",
+         "on": "crane",
+         "place": "behind",
+         "ring_m": 1.2,
+         "clock_deg": 270.0,
+         "sym": "e",
+         "mass_in": "crane"
+        },
+        {
+         "key": "e8",
+         "part": "msl-engine",
+         "on": "crane",
+         "place": "behind",
+         "ring_m": 1.2,
+         "clock_deg": 315.0,
+         "sym": "e",
+         "mass_in": "crane"
+        }
+       ],
+       "crew": 0
+      }
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "dragonfly-entry",
+     "name": "Dragonfly, as it will come in",
+     "class": "ship",
+     "year": 2028,
+     "about": "NASA's plan for landing on Titan in 2034. A heat shield and two parachutes bring it down for two hours through the thick air, then it drops out of its shell and flies the last kilometre on its own eight rotors; it has no main engine.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Dragonfly, as it will come in",
+       "parts": [
+        {
+         "key": "body",
+         "part": "dragonfly-body"
+        },
+        {
+         "key": "rotors1",
+         "part": "dragonfly-rotors",
+         "on": "body",
+         "place": "port",
+         "point": "r1",
+         "sym": "rotors"
+        },
+        {
+         "key": "rotors2",
+         "part": "dragonfly-rotors",
+         "on": "body",
+         "place": "port",
+         "point": "r2",
+         "sym": "rotors"
+        },
+        {
+         "key": "rotors3",
+         "part": "dragonfly-rotors",
+         "on": "body",
+         "place": "port",
+         "point": "r3",
+         "sym": "rotors"
+        },
+        {
+         "key": "rotors4",
+         "part": "dragonfly-rotors",
+         "on": "body",
+         "place": "port",
+         "point": "r4",
+         "sym": "rotors"
+        },
+        {
+         "key": "shield",
+         "part": "dragonfly-shield",
+         "on": "body",
+         "place": "behind"
+        },
+        {
+         "key": "shell",
+         "part": "dragonfly-shell",
+         "on": "body",
+         "place": "front",
+         "sink_m": 1.3
+        }
+       ],
+       "crew": 0
+      }
+     }
+    },
+    {
+     "format": "sse.design/1",
      "id": "lunar-roving-vehicle",
      "name": "Lunar Roving Vehicle",
      "class": "vehicle",
@@ -4944,7 +5345,6 @@
          "turn_deg": 62
         }
        ],
-       "structure_t": 0.0018,
        "crew": 0
       }
      },

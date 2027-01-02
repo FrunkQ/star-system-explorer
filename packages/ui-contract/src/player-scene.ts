@@ -135,11 +135,14 @@ export function subjectName(s: PlayerSubject): string {
     const v = fact(s, field)?.value;
     if (typeof v === "string" && v) return v;
   }
-  return "Unnamed object";
+  const kind = fact(s, "body.kind")?.value;
+  return kind === "comet" || kind === "asteroid" ? `Unnamed ${kind}` : "Unnamed object";
 }
 
 /** Parent address (a moon's planet), or null at the top of the scope. */
 export function parentOf(address: string, scope: string): string | null {
+  // A body of a belt or cloud goes round what its cloud does.
+  address = address.replace(/\/cloud:[^/]+(?=\/obj:[^/]+$)/, "");
   const i = address.lastIndexOf("/");
   const p = i > 0 ? address.slice(0, i) : null;
   return p && p !== scope && p.startsWith(scope) ? p : null;

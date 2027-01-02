@@ -11,7 +11,6 @@ import type { TrueTexture } from "./true-look.ts";
 import type { CloudDecks } from "./cloud-cover.ts";
 import type { DeckTime } from "./gpu-cloud-decks.ts";
 import { drawnGlow, hotGlow } from "./hot-glow.ts";
-import { plumeBrightness, plumeGrains, type PlumeFacts } from "./plumes.ts";
 import { flowFace, type AirFlow } from "./true-air.ts";
 import { airLuts, type AirLuts, type AirShape } from "./air-luts.ts";
 import { constant } from "../../ui-contract/src/index.ts";
@@ -38,8 +37,6 @@ export interface TrueBody {
    * the Draper point glows by Planck against its own daylight.
    */
   heat?: { t_k: number; star?: { t_k: number; r_m: number; d_m: number } | null };
-  /** Its plumes from the kernel's surface record (plumes.ts), with the light's and the eye's directions from it. */
-  plumes?: { facts: PlumeFacts; toLight: Vec3; toEye: Vec3 };
   /**
    * The winds its face is carried by (a giant's, from `readTrueFace`), and how long after the face was read the
    * drawing is, in the body's own seconds: the bands slide at their jets' speeds and the storms turn (VP-A1).
@@ -78,12 +75,14 @@ export interface TrueBody {
   toward?: Vec3;
   /** Its aurora under the view's exposure (aurora.ts `exposeAurora`), drawn as shells round its pole. */
   aurora?: AuroraDraw | null;
+  /** Its volcanoes at work (eruptions.ts `eruptionDraw`); `heat`, in infrared. */
+  eruptions?: GpuItem["eruptions"] | null;
   /** Its seas' glint, as the kernel works it out (weather op `glint`: slope variance and reflectance), when read. */
   sea?: { slope_variance?: number; normal_reflectance?: number };
 }
 
 /** The GPU fields of a body's True face. */
-export type TrueLook = Pick<GpuItem, "colour" | "shines" | "surface" | "rings" | "face" | "mesh" | "clouds" | "air" | "glow" | "plumes" | "flatten" | "stretch" | "toward" | "pole" | "glint" | "aurora">;
+export type TrueLook = Pick<GpuItem, "colour" | "shines" | "surface" | "rings" | "face" | "mesh" | "clouds" | "air" | "glow" | "flatten" | "stretch" | "toward" | "pole" | "glint" | "aurora" | "eruptions">;
 
 // Whether a surface has any liquid ground, worked out once per picture.
 const wetSeen = new WeakMap<object, boolean>();
@@ -216,49 +215,11 @@ export function trueLook(b: TrueBody): TrueLook {
     const g = drawnGlow(hotGlow(b.heat.t_k, b.heat.star));
     if (g) out.glow = g.rgb;
   }
-  if (!b.star && b.plumes && b.radius_m) {
-    const p = b.plumes;
-    const unit = (v: Vec3) => {
-      const l = Math.hypot(v[0], v[1], v[2]) || 1;
-      return [v[0] / l, v[1] / l, v[2] / l] as Vec3;
-    };
-    // The light travels from the star to the plume, then to the eye: back-lit when the star is behind the plume.
-    const l = unit(p.toLight);
-    const e = unit(p.toEye);
-    const cosPhase = -(l[0] * e[0] + l[1] * e[1] + l[2] * e[2]);
-    const brightness = plumeBrightness(p.facts, cosPhase);
-    if (brightness > 0) out.plumes = { points: turnToPole(plumeKept(b.key, p.facts, b.radius_m), b.pole), brightness };
-  }
   if (!b.star && b.aurora?.layers.length) out.aurora = { key: `${b.key}|aurora`, draw: b.aurora, pole: b.pole };
+  if (!b.star && b.eruptions) out.eruptions = b.eruptions;
   if (b.figure && !b.star) {
     out.mesh = smallBodyMesh(b.figure, b.key);
     if (!b.surface) out.colour = smallBodyColour(b.figure);
-  }
-  return out;
-}
-
-// A plume's grains are made once per body and its facts (they are a drawing's, deterministic).
-const grains = new Map<string, Float32Array>();
-function plumeKept(key: string, f: PlumeFacts, radius_m: number): Float32Array {
-  const k = `${key}|${JSON.stringify(f)}|${radius_m}`;
-  let g = grains.get(k);
-  if (!g) grains.set(k, (g = plumeGrains(f, radius_m)));
-  return g;
-}
-
-/** Points in the body's own frame (+z its pole) turned so +z lies along `pole` in the drawing's frame. */
-function turnToPole(pts: Float32Array, pole: Vec3): Float32Array {
-  const l = Math.hypot(pole[0], pole[1], pole[2]) || 1;
-  const z: Vec3 = [pole[0] / l, pole[1] / l, pole[2] / l];
-  const a: Vec3 = Math.abs(z[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
-  const xr: Vec3 = [a[1] * z[2] - a[2] * z[1], a[2] * z[0] - a[0] * z[2], a[0] * z[1] - a[1] * z[0]];
-  const xl = Math.hypot(xr[0], xr[1], xr[2]) || 1;
-  const x: Vec3 = [xr[0] / xl, xr[1] / xl, xr[2] / xl];
-  const y: Vec3 = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
-  const out = new Float32Array(pts.length);
-  for (let i = 0; i < pts.length; i += 3) {
-    const [u, v, w] = [pts[i]!, pts[i + 1]!, pts[i + 2]!];
-    for (let k = 0; k < 3; k++) out[i + k] = u * x[k]! + v * y[k]! + w * z[k]!;
   }
   return out;
 }

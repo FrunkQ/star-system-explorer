@@ -1,0 +1,1 @@
+{"key": "nimmo2011", "citation": "Nimmo et al. 2011", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-surface/src/lumps_tests.rs"], "claims": ["// 0.45 km about its best ellipsoid (Nimmo et al. 2011)."], "tier": 3}

@@ -770,6 +770,7 @@ impl Trip<'_> {
             air: &air,
             sutton_graves_k: o.sutton_graves_k,
             surface_wind_m_s: 0.0,
+            spin_m_s: 0.0,
         };
         let entry = EntryState {
             altitude_m: c.h,

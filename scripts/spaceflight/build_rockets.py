@@ -72,7 +72,8 @@ def hand_tops(rockets):
 # The orbiter's wings and fin: shapes only, their mass inside the orbiter's dry mass. Sizes are estimates read from the
 # orbiter's published span (23.79 m tip to tip), length and tail height; unverified until the paper search.
 ORBITER_PARTS = [
-    {"id": "lv-orbiter-wing", "name": "orbiter wing", "kind": "wing", "alone": False, "figures": {}, "points": [],
+    {"id": "lv-orbiter-wing", "name": "orbiter wing", "kind": "wing", "alone": False,
+     "figures": {"lift_area_m2": {"v": 125.0, "unit": "m2", "src": "https://buran.su.buran.fr/characteristics.php", "mark": "cited", "why": "half of Buran's 250 m2 of wing, the body between them counted; the Shuttle's is the same within a square metre (from memory, unverified)"}}, "points": [],
      "shape": {"hint": "panel", "length_m": 18.0, "radius_m": 0.6, "span_m": 9.2, "taper": 0.2, "sweep_m": 9.0,
                "shape_src": "estimated: about 18 m root chord, 9.2 m out from the fuselage side (23.79 m span), 45 degree sweep, tip about a fifth of the root"},
      "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "real hardware comes in the size it flew"}, "credit": "authored", "check": "unverified"},

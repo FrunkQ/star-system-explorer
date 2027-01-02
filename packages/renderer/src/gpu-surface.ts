@@ -22,8 +22,11 @@ import type { StageDevice } from "./stage/stage.ts";
 import { coarserGrid, vectorSpotColour, VECTOR_SPOT_PX, flatLitFill, FLAT_LIT_AMBIENT, wireColour, cellsOf, WIRE_COVERS, wireGround, wireQuadEdges, type WireLook } from "./wire-look.ts";
 import { wireStride, type Grade } from "../../ui-contract/src/index.ts";
 import { makeAuroraSky, type AuroraSkyGpu } from "./gpu-aurora-sky.ts";
+import { auroraInAir, toSite, type AuroraSky } from "./aurora.ts";
+import { makeEruptions, type EruptionGpu } from "./gpu-eruptions.ts";
+import type { EruptionDraw } from "./eruptions.ts";
+import { STAR_LIGHT } from "./star-light.ts";
 import { turnAuroraGrain } from "./gpu-aurora-march.ts";
-import type { AuroraSky } from "./aurora.ts";
 import type { SkyDome } from "./sky-dome.ts";
 import { fresnelNode } from "./sea-node.ts";
 import type { SurfaceLook } from "./materials/gpu-material.ts";
@@ -216,6 +219,8 @@ export interface SurfaceFrame {
   grade?: Grade;
   /** True look: the aurora over the site (aurora.ts `auroraSky`, VP-AU7), drawn by gpu-aurora-sky.ts. */
   aurora?: AuroraSky | null;
+  /** True look: the world's volcanoes at work (eruptions.ts), their plumes seen from this site, drawn as from space by gpu-eruptions.ts. */
+  eruptions?: { draw: EruptionDraw; site: { lat_deg: number; lon_deg: number } } | null;
   /**
    * The scene's lights (lights.ts, one light system): placed lamps, the ship's, the walker's own; positions in site
    * metres. Drawn in True only, with `lux_per_unit` the star's lux at the top of the air over the drawing's unit there
@@ -420,6 +425,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uSunRgb = uniform(new Vector3(1, 1, 1));
   // The night sky's light on level ground per unit sunlight (GpuDraw.starSky): a moonless night's light.
   const uStarSky = uniform(new Vector3(0, 0, 0));
+  // The aurora's light where the eye is, the mean over every way it comes: what thick air before a look sends on in place of what it stops.
+  const uAurora = uniform(new Vector3(0, 0, 0));
   // An eclipse (GpuDraw.eclipse, ground-worlds.ts): the star's colour as it lights the air, before what stands in front
   // takes its share (uSunRgb has it taken); the sky's share left on level ground, and along a look: each row's logarithm
   // and how it leans east and north. And the corona round the hidden star, as logarithms: distance, brightness.
@@ -639,7 +646,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const pick = (t: ViewTable) => mix(read(t, k0), read(t, k1), f).mul(k);
     // Near air stands in the same shade as the ground.
     const light = uSkyRgb.mul(uSkyLeft).mul(pick("gas").mul(uPeak.x).mul(ray).add(pick("grain").mul(uPeak.y).mul(ph)).add(pick("multi").mul(uPeak.z)));
-    return { light, trans: exp(pick("depth").negate()) };
+    const trans = exp(pick("depth").negate()).toVar();
+    return { light: light.add(uAurora.mul(float(1).sub(trans))), trans };
   };
   /**
    * What the eye sees of light `lit` leaving the point at camera-relative position p: dimmed by the air between and
@@ -840,6 +848,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   site.add(stars);
   let starKey = "";
   let auroraSky: AuroraSkyGpu | null = null;
+  let eruptions: EruptionGpu | null = null;
+  const [eruptStand, eruptEye, eruptSun] = [new Matrix4(), new Vector3(), new Vector3()];
 
   // The land's own shadow, for the coarser sheets, the baked ground and what stands on it (gpu-far-land.ts).
   const farLand = createFarLand();
@@ -1577,6 +1587,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
             up: over.turn(asked.up),
             sun: over.turn(asked.sun),
             ...(far0 ? { skyDome: { ...far0, turn: turnedRows(far0.turn, over.turn) } } : {}),
+            // The magnetic axis too: the aurora is the one over the eye, not over the site it is bound for.
+            ...(asked.aurora ? { aurora: { ...asked.aurora, axis: over.turn(asked.aurora.axis), ...(asked.aurora.globe ? { globe: asked.aurora.globe.map(over.turn) as NonNullable<typeof asked.aurora.globe> } : {}) } } : {}),
             ...(shell0 ? { shell: { ...shell0, turn: turnedRows(shell0.turn, over.turn) } } : {}),
           }
         : asked;
@@ -1809,12 +1821,43 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       stars.visible = isTrue && !!f.stars;
       // The aurora (VP-AU7): shells seen from inside, over the site, in the sky's units.
       if (isTrue && f.aurora && !auroraSky) {
-        auroraSky = makeAuroraSky();
+        auroraSky = makeAuroraSky(weather);
         scene.add(auroraSky.mesh);
       }
       turnAuroraGrain(f.quality?.accumulate);
-      auroraSky?.set(isTrue ? (f.aurora ?? null) : null, { eye: 1 + Math.max(0, f.eye[2]) / Math.max(1, f.radius_m), sun: f.sun, tauEye: [f.tau[0] * thin, f.tau[1] * thin, f.tau[2] * thin], k: f.radius_m / Math.max(1, f.scale_height_m), exposure: f.exposure });
+      const glow = auroraInAir((isTrue && f.aurora) || null, f.sun, f.groundAlbedo ?? 0.18);
+      uAurora.value.set(...glow);
+      auroraSky?.set(isTrue ? (f.aurora ?? null) : null, { eye: 1 + Math.max(0, f.eye[2]) / Math.max(1, f.radius_m), sun: f.sun, tauEye: [f.tau[0] * thin, f.tau[1] * thin, f.tau[2] * thin], k: f.radius_m / Math.max(1, f.scale_height_m), radius_m: Math.max(1, f.radius_m), exposure: f.exposure, air: glow });
       const pxAngle = f.fovY / Math.max(1, f.height);
+      const plumes = isTrue && f.eruptions?.draw.plumes.length ? f.eruptions : null;
+      if (plumes && !eruptions) scene.add((eruptions = makeEruptions(true)).group);
+      if (eruptions) eruptions.group.visible = !!plumes;
+      if (plumes && eruptions) {
+        const { draw, site } = plumes;
+        const R = f.radius_m;
+        const of = (v: readonly number[]) => toSite(v, site.lat_deg, site.lon_deg);
+        const [x, y, z] = [of([1, 0, 0]), of([0, 1, 0]), of([0, 0, 1])];
+        // From the world's own frame and radius to the picture, whose middle is the eye: the world's own lies R under the site.
+        eruptStand.set(x[0] * R, y[0] * R, z[0] * R, -f.eye[0], x[1] * R, y[1] * R, z[1] * R, -f.eye[1], x[2] * R, y[2] * R, z[2] * R, -R - f.eye[2], 0, 0, 0, 1);
+        const k = R / Math.max(1, f.scale_height_m);
+        eruptions.set(
+          { ...draw, spots: [] },
+          {
+            stand: eruptStand,
+            eye: eruptEye,
+            toStar: eruptSun.set(...f.sun),
+            // The drawing's units here are the star's light itself, and what air there is dims what comes through it.
+            lit: (at) => {
+              const p = of(at);
+              const d = [p[0] * R - f.eye[0], p[1] * R - f.eye[1], (p[2] - 1) * R - f.eye[2]];
+              const mu = Math.max(0.02, d[2]! / (Math.hypot(...d) || 1));
+              const mass = Math.sqrt((k * mu) ** 2 + 2 * k + 1) - k * mu;
+              return [0, 1, 2].map((i) => ((f.sunRgb[i]! * f.exposure) / STAR_LIGHT) * Math.exp(-f.tau[i]! * thin * mass)) as [number, number, number];
+            },
+            px_per_rad: 1 / pxAngle,
+          },
+        );
+      }
       const rs = isTrue ? Math.max(0.25, Math.min(1, f.quality?.render_scale ?? 1)) : 1;
       // The weather: the light on level ground under a clear sky is what the deck soaks and the murk scatters.
       // Taken at the deck's top, above the haze that reddens the light lower down.
@@ -1859,6 +1902,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
           pixel: pxAngle / rs,
           exposure: f.exposure,
           daylight,
+          aurora: isTrue && f.aurora ? { sky: f.aurora, sun: f.sun } : null,
           under,
           ground_albedo: f.groundAlbedo ?? 0.18,
           ...(f.ground_glow ? { ground_glow: f.ground_glow } : {}),
@@ -1978,6 +2022,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       for (const t of [farTex, tables.texture, viewTex]) t.dispose();
       stars.geometry.dispose();
       auroraSky?.dispose();
+      eruptions?.dispose();
       shellLight?.dispose();
       for (const c of shellCubes) c.into.dispose();
       weather.dispose();

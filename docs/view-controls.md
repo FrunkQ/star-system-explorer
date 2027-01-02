@@ -24,7 +24,7 @@ The rule (Alex, 23 Nov 2026): one set of controls, and similar levels of drawing
 | Galaxy | Galaxy chart | ✓ | ✓ | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable | Names, Grid and scale rings, Paths of motion | ✓ | ✓ | ✓ | ✓ | ✓ | —10 | ✓ |
 | Local stars | Sector map | ✓ | —11 | —12 | —13 | Above | Readable | as one piece | ✓ | —1 | —2 | —3 | —4 | —5 | —6 |
 | Between stars | Voyages | ✓ | —14 | —12 | —13 | Above | Readable, Real | always labelled | ✓ | —1 | —2 | —3 | —4 | —5 | —6 |
-| System | System chart | ✓ | ✓ | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | Names, Grid and scale rings, Paths of motion, Unsurveyed, Tracks, Flight, Why? | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| System | System chart | ✓ | ✓ | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | Names, Grid and scale rings, Paths of motion, Unsurveyed, Belts and clouds, Asteroids, Comets, Every passing comet, Tracks, Flight, Why? | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Sky from a world | Window | —15 | —15 | ✓ | —13 | Above, Tilted, Edge-on, Free | Readable | as one piece | ✓ | ✓ | —2 | —3 | —4 | —5 | —16 |
 | World | Body (globe) | ✓ | ✓ | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | Grid and scale rings | ✓ | —17 | —17 | —17 | —17 | ✓ | ✓ |
 | On the ground | Land (surface) | ✓ | ✓ | ✓ | ✓ | Free | Real | Names, Grid and scale rings, Trajectory, Horizon, Landing, Outside, Depth | ✓ | —18 | —18 | —18 | —18 | —19 | —6 |

@@ -176,7 +176,7 @@
       "world": "Earth"
     },
     {
-      "duration_s": "1383.20",
+      "duration_s": "1383.80",
       "events": [
         "entry",
         "peak-heating",
@@ -189,9 +189,9 @@
       "method": "chute-and-engines",
       "peak_g": "4.5113",
       "peak_heat_w_cm2": "3.8919",
-      "propellant_kg": "148.814",
+      "propellant_kg": "120.700",
       "result": "landed",
-      "touchdown_m_s": "2.7060",
+      "touchdown_m_s": "2.6663",
       "world": "Mars"
     },
     {

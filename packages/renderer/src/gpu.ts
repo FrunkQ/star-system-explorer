@@ -27,8 +27,8 @@ import { BAKE_BUDGET, faceSize, levelFor } from "./texture-ladder.ts";
 import { noteGroundWant } from "./ground-wants.ts";
 import { createTextureBaker } from "./texture-ladder-gpu.ts";
 import { makeShade, type ShadeState } from "./gpu-shade.ts";
-import type { Shade } from "./eclipse.ts";
-import { makeAurora, type AuroraGpu } from "./gpu-aurora.ts";
+import { starLightAt, type Shade } from "./eclipse.ts";
+import { makeAurora, type AuroraGpu, auroraTurn } from "./gpu-aurora.ts";
 import { turnAuroraGrain } from "./gpu-aurora-march.ts";
 import { makeDeckMaterial, overGround, type DeckMaterial, type DeckTime } from "./gpu-cloud-decks.ts";
 import { makeFaceRoll, type FaceRoll } from "./gpu-face-roll.ts";
@@ -36,6 +36,8 @@ import type { FlowStorm } from "./true-air.ts";
 import type { CloudDecks } from "./cloud-cover.ts";
 import { STAR_LIGHT, toneChoice } from "./star-light.ts";
 import type { AuroraDraw } from "./aurora.ts";
+import { makeEruptions, type EruptionGpu } from "./gpu-eruptions.ts";
+import type { EruptionDraw } from "./eruptions.ts";
 import { disposeWireEdges, VECTOR_SPOTS_FROM_PX, type WireSpots, wireDots, wireGround, wireLights, wireLines, wireMesh, WIRE_KEEP, type WireLook } from "./wire-look.ts";
 
 /** Clouds are drawn this far out (over the radius) until the weather op gives their height: a hair, so they do not fight the ground. */
@@ -94,11 +96,6 @@ export interface GpuItem {
    */
   glow?: [number, number, number];
   /**
-   * True look: plume grains above the limb (plumes.ts `plumeGrains`, turned by true-body.ts to the world's pole in
-   * the drawing's frame), in units of its radius from its centre, added as light at `brightness` 0..1.
-   */
-  plumes?: { points: Float32Array; brightness: number };
-  /**
    * True look: the world's air as a shell round it, lit by the star (gpu-air-shell.ts, VP-A3): its shape in its own
    * radius and its look-up tables (air-luts.ts), keyed so they are uploaded once.
    */
@@ -144,6 +141,8 @@ export interface GpuItem {
    * by world; `pole` its spin pole in the drawing's frame (the plan's magnetic axis is in the globe's own frame, z the pole).
    */
   aurora?: { key: string; draw: AuroraDraw; pole: Vec3 };
+  /** True look: its volcanoes' plumes and glowing lava (eruptions.ts, drawn by gpu-eruptions.ts), in its own frame; `heat`, as a heat camera sees them. */
+  eruptions?: { draw: EruptionDraw; heat?: "colour" | "grey" };
   /**
    * True look: the bodies that may shadow this world, where they really are, in its drawn radii (eclipse.ts
    * `shadeFor`), and its star's angular radius. Its rings' shadow and its own on its rings need nothing more.
@@ -378,6 +377,7 @@ export function worldsOn({ renderer, backend }: Device, card: CardClock): Gpu {
   const shells = new Map<string, AirShell>();
   // Aurora shells, one set per world (each holds its own light and centre).
   const auroras = new Map<string, AuroraGpu>();
+  const eruptions = new Map<string, EruptionGpu>();
   // Clouds over a surface: lit like the ground, premultiplied, so the ground shows through where they are thin.
   const cloudMats = new Map<string, MeshStandardNodeMaterial>();
   const cloudMat = (c: NonNullable<GpuItem["clouds"]>, id: string) => {
@@ -766,21 +766,13 @@ export function worldsOn({ renderer, backend }: Device, card: CardClock): Gpu {
     dotMats.set(key, m);
     return m;
   };
-  // Hot glow and plume grains: light added to what is behind, cached by colour in steps of 1/1024.
-  const addMats = new Map<string, MeshBasicMaterial | PointsNodeMaterial>();
+  // Hot glow: light added to what is behind, cached by colour in steps of 1/1024.
+  const addMats = new Map<string, MeshBasicMaterial>();
   const glowMat = (c: [number, number, number], both = false) => {
     const q = c.map((v) => Math.round(Math.max(0, Math.min(1, v)) * 1024));
     const k = `g|${both}|${q.join(",")}`;
-    let m = addMats.get(k) as MeshBasicMaterial | undefined;
+    let m = addMats.get(k);
     if (!m) addMats.set(k, (m = new MeshBasicMaterial({ color: new Color(q[0]! / 1024, q[1]! / 1024, q[2]! / 1024), transparent: true, ...ADDED, depthWrite: false, side: both ? DoubleSide : FrontSide })));
-    return m;
-  };
-  const plumeMat = (b: number) => {
-    const q = Math.round(Math.max(0, Math.min(1, b)) * 64);
-    const k = `p|${q}`;
-    let m = addMats.get(k) as PointsNodeMaterial | undefined;
-    if (!m) addMats.set(k, (m = new PointsNodeMaterial({ color: new Color().setScalar(1), size: 1, sizeAttenuation: false, transparent: true, opacity: q / 64, ...ADDED, depthWrite: false })));
-    m.positionNode ??= attribute("dotAt", "vec3");
     return m;
   };
   // A line at more pixels a point (screen-dots.ts `ribbon`): the same ink as `lineMat`, on a mesh.
@@ -796,6 +788,7 @@ export function worldsOn({ renderer, backend }: Device, card: CardClock): Gpu {
   };
   // Wireframe (WF1): one faceted globe (poles on z, as the true globe), its edges cached by the shared module, and
   // Flat lit's lamps made once (three keys compiled materials by its lights, so new lamps each frame rebuild them).
+  const eruptEye = new Vector3(0, 0, 0);
   const wireGlobe = new SphereGeometry(1, 24, 12).rotateX(Math.PI / 2);
   let wireLamps: { at: string; lamps: ReturnType<typeof wireLights> } | null = null;
   const wireShapes = new Map<string, { version: number | string; geo: BufferGeometry; edges: BufferGeometry }>();
@@ -976,15 +969,6 @@ export function worldsOn({ renderer, backend }: Device, card: CardClock): Gpu {
           gm.scale.setScalar(1.0005);
           m.add(gm);
         }
-        // Plume grains over the limb, already turned to the world's pole (plumes.ts, true-body.ts).
-        if (o.light && it.plumes && it.plumes.brightness > 0 && it.plumes.points.length) {
-          const pm = plumeMat(it.plumes.brightness);
-          pm.size = dot_px;
-          const pp = dotSprite({ dotAt: Float32Array.from(it.plumes.points) }, pm, (g) => kept.sprite(pm, g));
-          pp.position.copy(m.position);
-          pp.scale.setScalar(it.radius);
-          scene.add(pp);
-        }
         // OB1: the decks stand in the air at their own height, so they are drawn after its shell and lay over themselves
         // only the air above them; where a haze hangs over them (no `above`), or there is no air, they go under it all.
         const airOver = o.light && it.air && !it.shines && it.emit === undefined ? it.air : null;
@@ -1039,10 +1023,25 @@ export function worldsOn({ renderer, backend }: Device, card: CardClock): Gpu {
           if (!au) auroras.set(it.aurora.key, (au = makeAurora()));
           const t = o.light.at ? [o.light.at[0] - it.rel[0], o.light.at[1] - it.rel[1], o.light.at[2] - it.rel[2]] : (o.light.from ?? [0, 0, 1]);
           const tl = Math.hypot(t[0]!, t[1]!, t[2]!) || 1;
-          const p = it.aurora.pole;
-          const turn = new Matrix4().compose(new Vector3(it.rel[0], it.rel[1], it.rel[2]), new Quaternion().setFromUnitVectors(zAxis, new Vector3(p[0], p[1], p[2]).normalize()), new Vector3(it.radius, it.radius, it.radius));
-          au.set(it.aurora.draw, [t[0]! / tl, t[1]! / tl, t[2]! / tl], turn, it.rel);
+          au.set(it.aurora.draw, [t[0]! / tl, t[1]! / tl, t[2]! / tl], auroraTurn(it, it.aurora.pole), it.rel);
           scene.add(au.group);
+        }
+        if (o.light && it.eruptions && !it.shines) {
+          let er = eruptions.get(it.id);
+          if (!er) eruptions.set(it.id, (er = makeEruptions()));
+          const t = toStarOf();
+          const shade = it.shade;
+          m.updateMatrix();
+          er.set(it.eruptions.draw, {
+            stand: m.matrix,
+            // Under an orthographic camera the eye stands far back along the view.
+            eye: o.ortho ? new Vector3(...o.forward).multiplyScalar(-1e3 * it.radius).add(m.position) : eruptEye,
+            toStar: new Vector3(...t),
+            lit: shade ? (at) => starLightAt(new Vector3(...at).applyQuaternion(m.quaternion).toArray(), t, shade) : () => [1, 1, 1],
+            px_per_rad: o.ortho ? (1e3 * it.radius * o.height) / o.ortho.height : o.height / 2 / Math.tan(o.fovY / 2),
+            ...(it.eruptions.heat ? { heat: it.eruptions.heat } : {}),
+          });
+          scene.add(er.group);
         }
         if (o.light && it.rings) {
           const rs = ringSet(it.rings, it.id);
@@ -1345,6 +1344,7 @@ export function worldsOn({ renderer, backend }: Device, card: CardClock): Gpu {
       textures.forEach((t) => t.dispose());
       shells.forEach((x) => x.dispose());
       auroras.forEach((x) => x.dispose());
+      eruptions.forEach((x) => x.dispose());
       cloudMats.forEach((m) => m.dispose());
       filterMats.forEach((m) => m.dispose());
       deckMats.forEach((e) => e.m.dispose());
