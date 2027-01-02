@@ -388,8 +388,15 @@ pub fn left_as(p: &BuiltPart, state: Option<&State>, asked: Option<&Asked>, now_
     }
     still(match state.and_then(|s| s.poses.get(&p.key)) {
         Some(pose) => pose == DOOR_POSES[0],
-        None => !p.shut.unwrap_or(p.door.is_none()),
+        None => !built_shut(p),
     })
+}
+/// Whether its door is shut as built: a door open and a gate shut, unless the
+/// part says, and a ramp that drops past level always shut (renderer
+/// `builtShut`).
+fn built_shut(p: &BuiltPart) -> bool {
+    let falls = |d: &serde_json::Value| d["falls_deg"].as_f64().is_some_and(|x| x > 0.0);
+    p.door.as_ref().is_some_and(falls) || p.shut.unwrap_or(p.door.is_none())
 }
 fn still(open: bool) -> Stands {
     Stands { open, moving: None }
