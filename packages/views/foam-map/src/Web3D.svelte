@@ -245,7 +245,7 @@
   // The one world stage (renderer stage/stage.ts): its GPU, or the same layers projected by hand on the 2D canvas.
   $effect(() => {
     const front = untrack(() => picture);
-    const seat = untrack(() => (front && box ? front.sit(box, { level, frame: () => (goesOn && homeAt ? { home: [homeAt[0] - centre[0], homeAt[1] - centre[1], homeAt[2] - centre[2]], m_per_unit: MPC_M } : null), look: () => lookAt, arrive }) : shared));
+    const seat = untrack(() => (front && box ? front.sit(box, { level, frame: () => (goesOn && homeAt ? { home: [homeAt[0] - centre[0], homeAt[1] - centre[1], homeAt[2] - centre[2]], m_per_unit: MPC_M } : null), look: () => lookAt, tips: () => !isTrue && !wire, arrive }) : shared));
     const el = seat ? host : canvas?.parentElement;
     if (!el || !host || (!seat && (!canvas || !canvas2d))) return;
     const st = createStage({

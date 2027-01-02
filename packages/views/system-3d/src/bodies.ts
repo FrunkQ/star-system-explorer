@@ -259,6 +259,35 @@ export function layout(bodies: readonly Body3D[], centreId: string, held?: reado
   return { centre, placed, unplaced, nodes, ring, inner_m: inner, outer_m: outer, dist: r };
 }
 
+/** The flat chart as its turned face needs it (CF1): Chart 3D lays the system out by the flat chart's own scale, so that seen
+ * from straight above the two are the same picture. Pixels are the page's. */
+export interface FlatPlan {
+  /** What its middle is, and where on the page that stands. */
+  centre: string;
+  at: readonly [number, number];
+  /** How far from the middle a distance is drawn. */
+  px(a_m: number): number;
+  /** Its distance rings, the major ones with their words. */
+  rings: readonly { a_m: number; major: boolean; text: string | null }[];
+  /** Its tinted zones, from and to. */
+  zones: readonly (readonly [number, number])[];
+  /** Whether each world has a tick a moon. */
+  ticks: boolean;
+}
+
+/** A frame laid out by the flat chart's scale, `unit` display units to its pixel. */
+export function layoutFlat(l: FrameLayout, plan: FlatPlan, unit: number): FrameLayout {
+  const dist = (a_m: number) => Math.max(0, plan.px(a_m)) * unit;
+  const ring = new Map(l.placed.map((b) => [b.id, dist(b.a_m!)]));
+  const nodes = l.nodes.map((n) => {
+    const d = ring.get(n.id);
+    const b = d === undefined ? undefined : l.placed.find((x) => x.id === n.id);
+    const w = b && wayOf(b);
+    return w ? { ...n, local: [d! * w[0], d! * w[1], d! * w[2]] as FrameNode["local"] } : n;
+  });
+  return { ...l, ring, nodes, dist };
+}
+
 /**
  * Real scale (Alex, 23 Nov 2026): the same frame with distances in proportion, the outermost orbit at 10 display
  * units, and `dist` linear, so a radius through `dist` is the body's true size on the same scale. `held` as in `layout`.

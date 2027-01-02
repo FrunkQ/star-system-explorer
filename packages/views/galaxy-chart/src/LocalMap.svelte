@@ -54,7 +54,7 @@
   import { tick, untrack } from "svelte";
   import { Pencilled, penStyle, type Pen } from "../../../chart-grammar/src/index.ts";
   import { pictureFrame, pictureNow, compassGrid, fitProjected, hexAt, hexCentres, hexGrid, projectPoint, squareGrid, starDot, subsectorLines, travellerHex, mapScaleBar, starColour, sayNumber, type LocalStar, type MapGrid, type MapPoint, type MapSegment, type MapFade, type MapTurn, type ViewStyle, type SystemRoute } from "../../../ui-contract/src/index.ts";
-  import { bindCam, type EyeAt, starMapFrame, LEVEL_WIDTHS, type LevelPicture, orbitIn, type PageAt, zoomCam, type WayPlace, cameraAxes, orbitCamEye, camAxes, clearCentre, pixelScale, projectPoint as project, type OrbitCam, type StageCamera } from "../../../renderer/src/index.ts";
+  import { bindCam, overTip, type EyeAt, starMapFrame, LEVEL_WIDTHS, type LevelPicture, orbitIn, type PageAt, zoomCam, type WayPlace, cameraAxes, orbitCamEye, camAxes, clearCentre, pixelScale, projectPoint as project, type OrbitCam, type StageCamera } from "../../../renderer/src/index.ts";
   import LocalSky from "./LocalSky.svelte";
   import { wireInk, wireSvg, type WireLook } from "./wire.ts";
 
@@ -429,7 +429,8 @@
     if (reframe !== lastFrame) {
       lastFrame = reframe;
       backToFrame();
-      page = null;
+      // Chart's two faces are one camera (CF1): the other one opens where this one was.
+      page = page && tips() ? { ...page, yaw: wholePage.yaw, pitch: wholePage.pitch } : null;
     }
     if (lastTurn && !free && (lastTurn.yaw_deg !== turn.yaw_deg || lastTurn.tilt_deg !== turn.tilt_deg)) backToFrame();
     if (lastTurn && (lastTurn.yaw_deg !== turn.yaw_deg || lastTurn.tilt_deg !== turn.tilt_deg) && page && !free) page = { ...page, yaw: wholePage.yaw, pitch: wholePage.pitch };
@@ -441,8 +442,50 @@
     return fitProjected([{ x: -r, y: -r, depth: 0 }, { x: r, y: r, depth: 0 }], S, MARGIN, MIN_SPAN);
   });
   const upp = $derived(frame.unitsPerPx);
-  /** A map point on the drawing: x, y in drawing units, and its depth (farther is bigger). */
+  /** The chart's two faces. Each puts the map on the page by straight lines alone, so one goes over to the other by what lies
+   * between the two places each point has: a tip from above, with no jump (CF1). */
+  const face = $derived<"flat" | "turned" | null>(lit || isTrue || isWire ? null : flat ? "flat" : "turned");
+  type Lie = { face: "flat" | "turned"; o: number[]; x: number[]; y: number[]; z: number[] };
+  /** Where the face shown puts the map's corner and its three ways, as shares of the picture. */
+  function lieNow(): Lie | null {
+    if (!face || !w || !h) return null;
+    const on = (p: MapPoint) => {
+      const q = atNow(p);
+      return [(q.x - box4[0]) / box4[2], (q.y - box4[1]) / box4[3]];
+    };
+    const o = on({ x: 0, y: 0, z: 0 });
+    const way = (p: MapPoint) => on(p).map((v, i) => v - o[i]!);
+    return { face, o, x: way({ x: 1, y: 0, z: 0 }), y: way({ x: 0, y: 1, z: 0 }), z: way({ x: 0, y: 0, z: 1 }) };
+  }
+  let lay: Lie | null = null;
+  let tip = $state.raw<{ from: Lie; u: number } | null>(null);
+  /** Whether the map is going from one face of the chart to the other. */
+  const tips = () => !!lay && !!face && lay.face !== face;
+  let stopTip = () => {};
+  $effect.pre(() => {
+    void face;
+    untrack(() => {
+      stopTip();
+      tip = null;
+      if (!tips() || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const from = lay!;
+      tip = { from, u: 0 };
+      stopTip = overTip((u) => (tip = { from, u: u * u * (3 - 2 * u) }), () => (tip = null));
+    });
+  });
+  $effect(() => {
+    lay = lieNow();
+  });
+  $effect(() => () => stopTip());
   function at(p: MapPoint): { x: number; y: number; d: number } {
+    const q = atNow(p);
+    if (!tip) return q;
+    const { from: a, u } = tip;
+    const was = (i: number) => box4[i]! + box4[i + 2]! * (a.o[i]! + a.x[i]! * p.x + a.y[i]! * p.y + a.z[i]! * p.z);
+    return { x: was(0) * (1 - u) + q.x * u, y: was(1) * (1 - u) + q.y * u, d: q.d };
+  }
+  /** A map point on the drawing: x, y in drawing units, and its depth (farther is bigger). */
+  function atNow(p: MapPoint): { x: number; y: number; d: number } {
     if (lit) return onSky(inPc(p)) ?? { x: -1e4, y: -1e4, d: -1 };
     if (flat) {
       // The chart: seen from above, a system lifted up the page by its height, on its stalk.
@@ -512,7 +555,7 @@
   const pageCam = $derived(page ?? wholePage);
   const zoom = $derived(wholePage.dist / pageCam.dist);
   const pan = $derived.by<[number, number]>(() => {
-    const q = at({ x: pageCam.pan[0], y: pageCam.pan[1], z: middle.z });
+    const q = atNow({ x: pageCam.pan[0], y: pageCam.pan[1], z: middle.z });
     return [S / 2 - q.x, S / 2 - q.y];
   });
   /** The map's own frame in space: where the centre system stands in our galaxy, in map units. */
@@ -804,6 +847,7 @@
     ondblclick={() => ((page = null), backToFrame())}
     data-zoom={lit ? fitted.dist / cam.dist : zoom}
     data-map-style={style}
+    data-tipping={tip ? "" : undefined}
     data-map-turn="{Math.round(shownTurn.yaw_deg)},{Math.round(shownTurn.tilt_deg)}"
     data-map-grid={showGrid ? grid : "none"}
     data-placing={armed?.what === "place" ? "new" : undefined}

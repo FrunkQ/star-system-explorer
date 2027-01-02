@@ -17,10 +17,10 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { pressSky, firstLook, darkLight, darkLux, starlight, linear255, closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeFor, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, infraredSoft, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, type EyeAt, type LevelFrame, type LevelPicture, type WayPlace, closingIn, orbitIn, outEnd, placeFrame, skyUpIn, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, shellCloud, shellNote, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow, type HullTables } from "../../../renderer/src/index.ts";
+  import { paintWashes, type GpuWash, pressSky, firstLook, darkLight, darkLux, starlight, linear255, closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeFor, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, infraredSoft, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, type EyeAt, type LevelFrame, type LevelPicture, type WayPlace, closingIn, orbitIn, outEnd, placeFrame, skyUpIn, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, shellCloud, shellNote, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow, type HullTables } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import type { Pose, ShedShell, SkyLight, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
-  import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, orbitLoop, phaseAt, pictureSpan, SEEN_ELEVATION, heatRgb, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
+  import { clockAt, isShell, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, orbitLoop, phaseAt, pictureSpan, SEEN_ELEVATION, heatRgb, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
   import { meteredAt, splitAtNow, type CameraMetered, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
   import { frameStepWords, frameSteps, nextFrameStep, shotFor, shotForSet, type FrameAsk, type FrameFacts, type FrameStep, type Framing } from "../../../ui-contract/src/index.ts";
   import { edgeMarks, eyeAtPlace, horizonOf, overPlace, readAngle, FLY_KEEP_OUT, flySpeed, rollFor, rollWords, HEAD_PITCH_MAX, ORBIT_PITCH_MAX, ZOOM_MM_MAX, ZOOM_MM_MIN, ZOOM_STOPS, clampMm, fovOfMm, headOf, holdSizeDistance, lookOfHead, mmOfFov, mmOfSlider, orbitOfEye, zoomSlider, zoomWords, drawn, cameraNumbers, readFigure, sayNumber, sayText } from "../../../ui-contract/src/index.ts";
@@ -32,7 +32,7 @@
   import { shipNames } from "../../system-chart/src/ship-names.ts";
   import { besideOf, CraftFaces, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, visitFrom, type CraftHere, carried } from "./crafts.ts";
   import { docksDrawn, formAnchor, formDrawn, formLines, formMiddle, formReach, formShapes, hasHull, HULL_NEAR, lightAfter, NO_FORMS, type FormHere, type FormMiddle, type FormPlace } from "./forms.ts";
-  import { acrossFrames, bandLines, CENTRE_DRAWN, COME_IN, GO_OUT, hasChildren, layout, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D, openSpace, wayOf } from "./bodies.ts";
+  import { acrossFrames, bandLines, CENTRE_DRAWN, COME_IN, type FlatPlan, GO_OUT, hasChildren, layout, layoutFlat, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D, openSpace, wayOf } from "./bodies.ts";
   import { keepFigures, keepWorn, mayBeSeen, type Figure, type Worn } from "./worn.ts";
 
   let {
@@ -46,6 +46,7 @@
     orbitLines = true,
     distanceNote = "",
     bands = [],
+    plan = null,
     heldOrbits = null,
     shed = null,
     seen = "free",
@@ -118,6 +119,8 @@
      * neighbours. */
     covered?: Insets | null;
     bands?: Band3D[];
+    /** The flat chart this is the turned face of (CF1). */
+    plan?: FlatPlan | null;
     /** The star's innermost and outermost orbit the scale is made for, metres, whatever is there now (a look ahead: today's). */
     heldOrbits?: readonly [number, number] | null;
     /** The outer layers the star is throwing off (a look ahead): drawn as a glowing shell in True (renderer star-nebula.ts). */
@@ -339,7 +342,21 @@
   };
   const layFor = (list: readonly Body3D[], id: string) =>
     (realScale ? layoutReal : layout)(list, id, (list.some((b) => b.id === id && b.parent === null) ? heldOrbits : null) ?? builtOut(list, id));
-  const lay = $derived(layFor(moving, centreId));
+  /** Chart, turned: the flat chart of the same thing, whose rings, zones and ticks it keeps. */
+  const flatOf = $derived(!trueLook && !wire && plan?.centre === centreId ? plan : null);
+  /** As far off as it opens. */
+  const FRAMED = 26;
+  const LENS_DEG = 45;
+  let h = $state(0);
+  /** The display units one pixel of the flat chart is, seen from there. */
+  const flatUnit = $derived((2 * FRAMED * Math.tan((LENS_DEG * Math.PI) / 360)) / Math.max(1, h));
+  const lay = $derived.by(() => {
+    const l = layFor(moving, centreId);
+    return l && flatOf && !realScale ? layoutFlat(l, flatOf, flatUnit) : l;
+  });
+  /** Where a camera straight above sees just what the flat chart shows. */
+  const overFlat = (): Pick<OrbitCam, "dist" | "pan"> | null =>
+    flatOf && !realScale ? { dist: FRAMED, pan: [(centre[0] * w - flatOf.at[0]) * flatUnit, (flatOf.at[1] - centre[1] * h) * flatUnit, 0] } : null;
   const t = $derived(lay ? tree(lay.nodes) : tree([]));
   const byId = (id: string | null) => moving.find((b) => b.id === id);
   /** The sky as the GPU draws it: the stars at their gain, and the dome at its own when the sky is lifted (Y5d). */
@@ -482,12 +499,10 @@
   const MIN = $derived(visitedForm ? visitR * (visitedForm.near ?? (visitedForm.from ? 0.05 : HULL_NEAR)) : visitAt ? visitR * VISIT_NEAR : closeUp ? closeMin(centreR, centreBody?.radius_m, centreStar) : realScale ? 0.3 : 4);
   const MAX = $derived(visitAt ? visitR * VISIT_FAR : 60);
   let w = $state(0);
-  let h = $state(0);
   // The notes fold behind "About this picture" on every width (PictureNotes): unfolded they covered the worlds on a
   // phone (3 Dec 2026, a tap meant for Mars) and buried the picture on a desk (7 Dec 2026, System True on entering Sol).
   const narrow = $derived(w > 0 && w < 700);
   // The lens (FC1): 45 degrees across the height unless a framing step chose a longer or wider one (shotFor).
-  const LENS_DEG = 45;
   let fovDeg = $state(LENS_DEG);
   const FOV = $derived((fovDeg * Math.PI) / 180);
   const orbitEyeAt = $derived<Vec3>([pivot[0] + dist * Math.cos(pitch) * Math.cos(yaw), pivot[1] + dist * Math.cos(pitch) * Math.sin(yaw), pivot[2] + dist * Math.sin(pitch)]);
@@ -498,8 +513,6 @@
   let metAt = $state.raw<Vec3 | null>(null);
   /** As far off as frames the whole system: past it the picture leans over to the star map's north and the worlds are one with their star. */
   const ROUND = 40;
-  /** As far off as it opens. */
-  const FRAMED = 26;
   const amongStars = $derived.by<LevelFrame | null>(() => {
     const at = levels?.place;
     if (!at || !lay || centreId !== root || between || visitAt || lookingAround || !(isTrue || wire)) return null;
@@ -1392,6 +1405,7 @@
   // the camera's distance, so a world too small to show as a disc still shows as a point of light (fudge register).
   const sizeOf = (b: Body3D, centre: boolean) => {
     // A belt member is drawn smaller than a world (it is one), but large enough to see its shape when chosen.
+    if (!realScale && flatOf && !b.small && b.mark) return b.mark.size * (centre && b.parent !== null ? 2.2 : 1) * flatUnit;
     if (!realScale) return centre ? 0.55 : b.small ? 0.06 : 0.13 * Math.max(0.6, (b.mark?.size ?? 5) / 5);
     const n = lay?.nodes.find((x) => x.id === b.id);
     const far = n ? Math.hypot(n.local[0] - cam.eye[0], n.local[1] - cam.eye[1], n.local[2] - cam.eye[2]) : Math.hypot(...cam.eye);
@@ -1500,6 +1514,31 @@
   // Belts and the Oort cloud belong to the star's frame; a sphere far out is drawn just past the outermost orbit.
   const bandLocal = $derived(lay && centreId === root ? bands.flatMap((b) => bandLines(b, lay!.dist, 11.5, SEG).map((pts) => ({ b, pts }))) : []);
   const shellLocal = $derived(lay && centreId === root ? bands.map((b) => ({ b, pts: shellDots(b, lay!.dist, 14) })).filter((x) => x.pts.length) : []);
+  /** The flat chart's distance rings, belts and zones, laid in the same plane. */
+  const loopAt = (r: number): Vec3[] => Array.from({ length: SEG + 1 }, (_, i) => [r * Math.cos((i / SEG) * 2 * Math.PI), r * Math.sin((i / SEG) * 2 * Math.PI), 0]);
+  // A little past the outermost orbit: a ring a light year out says nothing about the worlds.
+  const MOST_OUT = $derived(Math.max(4, ...(lay?.ring.values() ?? [])) * 1.5);
+  const scaleLocal = $derived(lay && flatOf && hud ? flatOf.rings.map((g) => ({ ...g, d: lay!.dist(g.a_m) })).filter((g) => g.d > 0 && g.d < MOST_OUT).map((g) => ({ ...g, pts: loopAt(g.d) })) : []);
+  const washLocal = $derived(
+    !lay || !flatOf
+      ? []
+      : [
+          ...(hud ? flatOf.zones.map((z) => ({ id: "", zone: true, from: z[0], to: z[1] })) : []),
+          ...(centreId === root ? bands.filter((b) => !isShell(b)).map((b) => ({ id: b.id, zone: false, from: b.a_in_m, to: b.a_out_m })) : []),
+        ].map((z) => ({ ...z, inner: loopAt(Math.min(MOST_OUT, lay!.dist(z.from))), outer: loopAt(Math.min(MOST_OUT, lay!.dist(z.to))) })),
+  );
+  /** The theme's zone colour is see-through: its ink, and how much of the ground it covers. */
+  function zoneTint(): readonly [string, number] {
+    const c = token("--sse-zone", "--sse-accent");
+    const m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)\s*[,/]\s*([\d.]+)\s*\)$/.exec(c);
+    return m ? [`rgb(${m[1]}, ${m[2]}, ${m[3]})`, Number(m[4])] : [c, 1];
+  }
+  const washInk = (z: { zone: boolean; id: string }): GpuWash["tints"] => [z.zone ? zoneTint() : [token(z.id === selection ? "--sse-accent" : "--sse-ink-muted"), 0.22]];
+  const scaleWords = $derived(scaleLocal.flatMap((g) => {
+    const p = g.text ? project(t, cam, lay!.centre.id, [0, g.d, 0]) : null;
+    return p && p.x > 0 && p.x < w && p.y > 12 && p.y < h ? [{ text: g.text!, out: g.d, x: p.x, y: p.y }] : [];
+  }));
+  const moonsOf = (id: string) => (flatOf?.ticks && id !== centreId ? Math.min(4, bodies.filter((b) => b.parent === id).length) : 0);
   // Range rings (RK12): metres from the frame's centre into display units by the frame's own scale (log or Real), so
   // a ring round a world bends as the orbits do; loops kept in frame-local units, projected by each tier.
   const rangeLocal = $derived.by(() => {
@@ -1575,6 +1614,8 @@
       goal: () => (amongStars ? [0, 0, 0] : null),
       system: () => levels?.system ?? null,
       centre: () => centre,
+      tips: () => !isTrue && !wire,
+      above: overFlat,
       arrive: (at) => ((coming = at), (metAt = null)),
     });
     const drawnOn = seat ? el.querySelector<HTMLCanvasElement>("[data-level-picture] canvas.gpu") : canvas!;
@@ -2230,7 +2271,8 @@
         look: wire ? "lines" : "shaded",
           // Wireframe turns each globe to its own pole, so its grid shows the world's tilt.
           items: shown.map((b) => ({ id: b.id, rel: relOf(b.id), radius: sizeOf(b, b === lay!.centre), colour: colour(b), ring: b.mark?.ring ?? false, selected: b.id === selection, ...(wire ? { pole: b.axes ? b.axes[1] : poleOf(b.tilt_rad) } : {}) })),
-          rings: [...magRings(fieldOut, fieldIn, faint), ...(courseLocal ? [{ points: courseLocal.map(rel), colour: accent }] : []), ...(!hud ? [] : [
+          washes: washLocal.map((z): GpuWash => ({ inner: z.inner.map(rel), outer: z.outer.map(rel), tints: washInk(z) })),
+          rings: [...scaleLocal.map((g) => ({ points: g.pts.map(rel), colour: faint, opacity: g.major ? 0.7 : 0.35 })), ...magRings(fieldOut, fieldIn, faint), ...(courseLocal ? [{ points: courseLocal.map(rel), colour: accent }] : []), ...(!hud ? [] : [
             ...rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })),
             ...shipsLocal.lines.map((l) => ({ points: l.points.map(rel), colour: l.strong ? accent : faint })),
             ...bandLocal.map(({ b, pts }) => ({ points: pts.map(rel), colour: b.id === selection ? accent : faint })),
@@ -2320,6 +2362,19 @@
     c2.height = Math.round(h * dpr);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
+    paintWashes(g, washLocal.map((z) => ({ inner: z.inner, outer: z.outer, tints: washInk(z) })), (q) => project(t, cam, lay!.centre.id, q));
+    for (const r of scaleLocal) {
+      g.beginPath();
+      r.pts.forEach((q, i) => {
+        const p = project(t, cam, lay!.centre.id, q);
+        if (p) i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y);
+      });
+      g.strokeStyle = faint;
+      g.globalAlpha = r.major ? 0.7 : 0.35;
+      g.lineWidth = 1;
+      g.stroke();
+    }
+    g.globalAlpha = 1;
     // Belts and the Oort cloud first, dotted and faint, under the orbits (all HUD).
     g.setLineDash([2, 4]);
     for (const { b, pts } of hud ? bandLocal : []) {
@@ -2712,6 +2767,7 @@
       <path d="M0 -11V-8M0 8V11M-11 0H-8M8 0H11" />
     </svg>
   {/if}
+  {#each scaleWords as s (s.out)}<span class="scale-word" aria-hidden="true" data-scale-word style="left: {s.x + 4}px; top: {s.y}px">{s.text}</span>{/each}
   {#each pins as { b, p } (b.id)}
     {#if p && p.x > -40 && p.x < w + 40 && p.y > -40 && p.y < h + 40}
       <button
@@ -2729,7 +2785,7 @@
         onclick={(e) => press(e.detail ? (nearestAt(e.clientX, e.clientY, !!(e.target as Element).closest(".name")) ?? b.id) : b.id)}
         ondblclick={(e) => (e.stopPropagation(), dbl(e))}
         data-known={pencil ? (pencil(b.id) ? "no" : "yes") : undefined}
-      ><span class="dot"></span>{#if labels}<span class="name" class:hover={!hud} class:crowded={crowded.has(b.id)} class:pencil={pencil?.(b.id)}>{b.name}{#if pencil?.(b.id)}<span class="sr"> (not known to the table)</span>{/if}</span>{/if}</button>
+      ><span class="dot"></span>{#each { length: p ? moonsOf(b.id) : 0 } as _, k (k)}{@const a = ((200 + k * 28) * Math.PI) / 180}<span class="moontick" aria-hidden="true" style="--x: {Math.cos(a) * (radiusPx(b, p!.depth) + 5)}px; --y: {-Math.sin(a) * (radiusPx(b, p!.depth) + 5)}px"></span>{/each}{#if labels}<span class="name" class:hover={!hud} class:crowded={crowded.has(b.id)} class:pencil={pencil?.(b.id)}>{b.name}{#if pencil?.(b.id)}<span class="sr"> (not known to the table)</span>{/if}</span>{/if}</button>
     {/if}
   {/each}
   {#each shipPins as { m, p } (m.id)}
@@ -3080,6 +3136,26 @@
     width: 14px;
     height: 14px;
     border-radius: 50%;
+  }
+  /* The flat chart's own: a tick for each of a world's moons, and how far out each ring is. */
+  .pin .moontick {
+    position: absolute;
+    left: calc(13px + var(--x));
+    top: calc(50% + var(--y));
+    width: 3.2px;
+    height: 3.2px;
+    margin: -1.6px;
+    border-radius: 50%;
+    background: var(--sse-ink-muted);
+  }
+  .scale-word {
+    position: absolute;
+    transform: translateY(-110%);
+    color: var(--sse-ink-muted);
+    font-family: var(--sse-font-mono);
+    font-size: 10px;
+    white-space: nowrap;
+    pointer-events: none;
   }
   /* Real scale: a faint ring finds a world too small to see (its name on hover in True). */
   .pin.locate .dot {

@@ -5,7 +5,7 @@
   "audience": "gm",
   "layout": "chart-room",
   "theme": "chart-room",
-  "symbology": "sse.symbology.diagrammatic",
+  "symbology": "sse.symbology.colour-coded",
   "vocab": "physics",
   "players": {"seat": "live", "part": "sse.view.chart", "by_style": {"3d": "sse.view.system-3d", "true": "sse.view.system-3d", "wireframe": "sse.view.system-3d"}},
   "items": [

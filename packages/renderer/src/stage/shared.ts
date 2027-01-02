@@ -114,6 +114,7 @@ export function togetherAs(parts: readonly Drawn[]): { scene: StageScene; camera
       ...base,
       items: shown.flatMap((p) => p.scene.items),
       rings: shown.flatMap((p) => p.scene.rings ?? []),
+      ...(shown.some((p) => p.scene.washes) ? { washes: shown.flatMap((p) => p.scene.washes ?? []) } : {}),
       dots: shown.flatMap((p) => (p.scene.dots ?? []).map((d) => (d.glow === undefined || p.light >= 1 ? d : { ...d, glow: d.glow * p.light }))),
       ...(lightClouds.length ? { lightClouds } : {}),
       ...(sky ? { stars: { ...sky.scene.stars!, gain: (sky.scene.stars!.gain ?? 1) * sky.light, dome_weight: (sky.scene.stars!.dome_weight ?? 1) * (sky.scene.stars!.dome_gain === undefined ? 1 : sky.light), ...(skyLies ? { lies: skyLies } : {}) } } : {}),

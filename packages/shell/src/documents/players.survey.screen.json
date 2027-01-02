@@ -6,7 +6,7 @@
   "audience": "players",
   "layout": "page",
   "theme": "paper",
-  "symbology": "sse.symbology.diagrammatic",
+  "symbology": "sse.symbology.colour-coded",
   "vocab": "plain",
   "data_view": "survey",
   "items": [

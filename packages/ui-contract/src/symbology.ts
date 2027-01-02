@@ -89,6 +89,8 @@ export interface SymbologyDoc {
   bindings: Binding[];
   /** "auto", or the legend's entries in hand order (source values). */
   legend?: "auto" | string[];
+  /** What each colour says, where a colour stands for a kind and not a class: the key then has one line a colour. */
+  kinds?: Readonly<Record<string, string>>;
   /** True while a table holds stand-in values that must be replaced. */
   placeholder?: boolean | string;
   /** Tag category colours by category id (V3's coiCategories), for tag chips; never a mark. */
@@ -233,7 +235,7 @@ export interface LegendEntry {
  * the symbology's hand order when it has one. Every entry's mark is the one
  * the chart draws for that value, so the legend cannot disagree with the marks.
  */
-export function legendFor(marker: Marker, opts: { present?: readonly MarkSubject[]; names?: Readonly<Record<string, string>>; order?: readonly string[]; kind?: string } = {}): LegendEntry[] {
+export function legendFor(marker: Marker, opts: { present?: readonly MarkSubject[]; names?: Readonly<Record<string, string>>; order?: readonly string[]; kind?: string; kinds?: Readonly<Record<string, string>> | undefined } = {}): LegendEntry[] {
   const kind = opts.kind ?? "planet";
   const out: LegendEntry[] = [];
   const seen = new Set<string>();
@@ -261,7 +263,15 @@ export function legendFor(marker: Marker, opts: { present?: readonly MarkSubject
   // One entry per value: a class drawn by several channels is one line.
   const merged = new Map<string, LegendEntry>();
   for (const e of out) if (!merged.has(e.key)) merged.set(e.key, e);
-  const list = [...merged.values()];
+  // Classes drawn in one colour are one kind, where the symbology names its colours (a theme with one colour keeps classes).
+  const kinds = new Map<string, LegendEntry>();
+  for (const [k, e] of merged) {
+    const says = e.channel === "colour" && e.mark.colour ? opts.kinds?.[e.mark.colour] : undefined;
+    if (!says) continue;
+    merged.delete(k);
+    if (!kinds.has(says)) kinds.set(says, { ...e, label: says, mark: { ...e.mark, glyph: null } });
+  }
+  const list = [...kinds.values(), ...merged.values()];
   const order = opts.order ?? [];
   return list.sort((a, b) => (order.indexOf(a.key) + 1 || 1e9) - (order.indexOf(b.key) + 1 || 1e9));
 }
