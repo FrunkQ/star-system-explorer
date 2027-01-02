@@ -1249,8 +1249,8 @@ export class Session implements ViewSession {
    * Clicks, edits and the system reads that show them so never queue behind a world's pictures (world-pictures design,
    * "the kernel queue": one queue for all picture asks, behind clicks and edits, never in front).
    */
-  #picture<T>(f: (kernel: KernelClient) => Promise<T>): Promise<T> {
-    return this.#enqueue(this.#urgentCall > 0 ? 0 : 2, f);
+  #picture<T>(f: (kernel: KernelClient) => Promise<T>, next = false): Promise<T> {
+    return this.#enqueue(this.#urgentCall > 0 ? 0 : 2, f, next);
   }
 
   /** The sky behind everything (stars, glow, galaxies): after every world picture read. */
@@ -2494,7 +2494,9 @@ export class Session implements ViewSession {
 
   /** VE1: a world's volcanoes at a date: the plumes up, its lava floors, and how long before and after the same ones stand. */
   async readEruptions(system: string, body: string, at_s?: number): Promise<{ ok: true; read: Exclude<Answer<"read_eruptions">, { type: "error" }> } | { ok: false; code: string; message: string }> {
-    const r = await this.#read({ op: "read_eruptions", system, body, ...(at_s !== undefined ? { at_s: Math.round(at_s) } : {}) } as Json, true);
+    // Next in the worlds' picture line, as the last of its ground: behind the whole sky, Io's plumes came a minute after Io (2 Jan 2027).
+    const ask = { op: "read_eruptions", system, body, ...(at_s !== undefined ? { at_s: Math.round(at_s) } : {}) } as Json;
+    const r = await this.#track(() => this.#picture((k) => call(k, ask), true), true);
     return r.type === "eruptions_read" ? { ok: true, read: r as unknown as Exclude<Answer<"read_eruptions">, { type: "error" }> } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 

@@ -58,7 +58,8 @@ try {
     assert.equal(await gm.locator("[data-target]").inputValue(), TARN, "from a moon the Window looks at its planet");
     await shot(gm, "erise3-sky-from-moon");
     // VE1: a world hot enough inside erupts in True, and says so; a cold one says nothing.
-    // (A page of its own: the Window on the moon's sky is still open in the first.)
+    // (A page of its own, and the first is done: its Window on the moon's sky would go on drawing beside this one.)
+    await gm.close();
     const io = await browser.newPage({ viewport: { width: 1000, height: 700 } });
     collectErrors(io, errors, "io");
     await startAt(io, base, "sol");
