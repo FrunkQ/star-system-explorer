@@ -2366,6 +2366,7 @@
     if (top > g.z) g.z = top;
     return g;
   };
+  let waterOf: { rivers: unknown; lat: number; lon: number; at: (x: number, y: number) => number } = { rivers: null, lat: NaN, lon: NaN, at: () => NaN };
   const bareGroundAt = (x: number, y: number) => {
     const g = patchPoint(patchAt(x, y), x, y);
     g.kernel_z = g.z;
@@ -2378,7 +2379,9 @@
     // On a river's water (or its ice) the walk stands on the surface, not the carved bed.
     const rv = clip?.s.rivers;
     if (rv?.length) {
-      const w = riverWaterAt(rv, siteLocal, x, y);
+      // Laid once for these rivers and this site.
+      if (rv !== waterOf.rivers || site!.lat !== waterOf.lat || site!.lon !== waterOf.lon) waterOf = { rivers: rv, lat: site!.lat, lon: site!.lon, at: riverWaterAt(rv, siteLocal) };
+      const w = waterOf.at(x, y);
       if (w > g.z) g.z = w;
     }
     return g;
