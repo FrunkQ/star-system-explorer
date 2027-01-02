@@ -72,6 +72,11 @@ pub fn mass_ratio(dv: f64, v: f64) -> (f64, f64) {
     let [r, f] = run(MASS_RATIO, &[dv, v]);
     (r, f)
 }
+/// Out of a round orbit `r` from the centre down to `q` from it: (what it slows by, how fast it goes at `q`).
+pub fn leaving_orbit(mu: f64, r: f64, q: f64) -> (f64, f64) {
+    let [b, s] = run("sse.flight.leaving_orbit", &[mu, r, q]);
+    (b, s)
+}
 pub fn speeds_added(a: f64, b: f64) -> f64 {
     let [x] = run(SPEEDS_ADDED, &[a, b]);
     x

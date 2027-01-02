@@ -2200,6 +2200,13 @@ export class Session implements ViewSession {
     return r.type === "hop_planned" ? { ok: true, plan: (r as unknown as { hop: import("./hop.ts").HopPlan }).hop } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
+  /** A whole visit to a place on a world, down with its cargo and back up again (LA10, kernel `plan_visit`); GM only. */
+  async planVisit(ask: import("./hop.ts").VisitAsk): Promise<{ ok: true; visit: import("./hop.ts").VisitPlan } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master plans a visit against a world's full record" };
+    const r = await this.#call({ op: "plan_visit", quick: true, ...(ask as unknown as Record<string, Json>) });
+    return r.type === "visit_planned" ? { ok: true, visit: (r as unknown as { visit: import("./hop.ts").VisitPlan }).visit } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
   async surveyClimate(system: string, body: string, opts?: { places?: number; under?: import("./living.ts").DateUnder; branch?: string }): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary; places?: import("./landing.ts").Landmark[] } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master surveys a world" };
     // quick: the Orbit level, the same world the globe shows. The register (a kept reading of the same atlas) only when

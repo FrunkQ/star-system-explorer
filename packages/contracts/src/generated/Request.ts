@@ -533,9 +533,10 @@ branch?: string, } | { "op": "read_ground_character", system?: string, body?: st
  */
 branch?: string, } | { "op": "read_dams", system?: string, body?: string, fixture?: string, at_s?: number, quick?: boolean, wall?: Array<[number, number]>, crest_m?: number, through?: [number, number], height_m?: number, freeboard_m?: number, most?: number, near?: Array<[number, number]>, within_m?: number, storm?: DamStorm, } | { "op": "plan_descent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, lander: unknown, lat_deg: number, lon_deg: number, entry?: unknown, 
 /**
- * GC2: a built deck at the site, judged in place of the bare ground.
+ * GC2: a built deck at the site, judged in place of the bare ground. With `length_m` it is a
+ * runway, `radius_m` half its width: what rolls to a stop must do it in that length.
  */
-deck?: { name: string; rated_kg: number; radius_m: number; height_m?: number; catches?: boolean }, 
+deck?: { name: string; rated_kg: number; radius_m: number; length_m?: number; height_m?: number; catches?: boolean }, 
 /**
  * The rough air on the way down (the weather column's bands, metres
  * above the site): the answer then has `ride`, how far the craft
@@ -558,6 +559,10 @@ blast?: { exit_width_m: number; engines?: number; engine_ring_m?: number; nozzle
  * broken-by-the-splash. Left out: a site under a liquid is no place to land.
  */
 splash?: { hull: Record<string, unknown>; lean_deg?: number }, 
+/**
+ * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+ */
+branch?: string, } | { "op": "plan_visit", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, craft: unknown, lat_deg: number, lon_deg: number, propellant_kg?: number, cargo_down_kg?: number, cargo_up_kg?: number, refuel_kg?: number, up?: unknown, deck?: { name: string; rated_kg: number; radius_m: number; length_m?: number; height_m?: number; catches?: boolean }, heading_deg?: number, orbit_m?: number, 
 /**
  * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
  */
