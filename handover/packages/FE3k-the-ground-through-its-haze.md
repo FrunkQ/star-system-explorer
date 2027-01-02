@@ -17,12 +17,16 @@ by how much longer the star's and the eye's slant ways through the haze are (`ha
 transmission). Beside the world it dims as before. A haze at a height of its own, which the shell leaves out, stays in
 the layer. Cloud tops are seen through the haze over them by the same rule.
 
+The light thrown on forward comes from the ground only where the grains' forward cone still meets it, so its share falls
+to nothing towards the world's edge (`slantLets`). Without that the RTX 4070 showed an olive band with a hard inner line
+along Mars's lit edge (2 Jan 2027).
+
 ## Checked
 
 - `haze-pq4.test.ts` FE3k: the haze's light is laid once, and what reaches the ground does not change.
 - Pictures before and after, headless: Mars is brighter and redder and her relief shows; Earth and Titan from seven
   radii a little clearer and the same; Venus brighter, her cloud pattern a little plainer.
-- Not yet seen on the PC.
+- On the PC (RTX 4070, WebGL2, 2 Jan 2027): clearer and redder, with the edge's hard line, mended since and seen only headless.
 
 ## Left
 

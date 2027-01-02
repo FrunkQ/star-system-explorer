@@ -89,6 +89,13 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
   // half sends most of the light it meets on towards the eye.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const hazeLets = (x: any, spread = 1) => exp(vec3(1, 1, 1).sub(uW).mul(x).mul(-spread)).mul(float(2).div(x.mul(float(1).sub(uG)).add(2)));
+  // FE3k: the same along a slanting way through it that meets the sheet at a sine `mu`. The light thrown on comes from
+  // the sheet only where the grains' forward cone (half as wide as the angle whose cosine is g) still meets it: towards
+  // the world's edge more and more of the cone looks past it at the sky, and at the edge only the beam is left, so the
+  // ground fades into the air beside it with no line between.
+  const uCone = uniform(Math.sqrt(Math.max(1e-4, 1 - (shape.haze?.g ?? 0) ** 2)));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const slantLets = (x: any, mu: any) => mix(vec3(exp(x.negate())), hazeLets(x), clamp(mu.div(uCone), 0, 1));
   // The clearest colour's extinction at the ground, for where the march can stop (air-luts.ts `opaqueEnd`).
   const ext0 = Math.min(...[0, 1, 2].map((c) => shape.beta[c]! + (shape.absorb?.[c] ?? 0))) + hazeExt(shape);
   const top = luts.top;
@@ -185,7 +192,8 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
     const disc = ray.b.mul(ray.b).sub(ray.oo.sub(1));
     const at = ray.o.add(ray.dS.mul(ray.b.negate().sub(sqrt(max(disc, 0)))));
     const slant = (mu: typeof disc) => hazeLets(uDeep.div(clamp(mu, 0, 1).add(uLow)));
-    const both = slant(dot(at, ray.dS).negate()).mul(slant(dot(at, uTurn.mul(uL))));
+    const seen = clamp(dot(at, ray.dS).negate(), 0, 1);
+    const both = slantLets(uDeep.div(seen.add(uLow)), seen).mul(slant(dot(at, uTurn.mul(uL))));
     const level = hazeLets(uDeep, DIFFUSIVITY);
     const more = min(both.div(max(level.mul(level), 1e-6)), 1);
     const onGround = float(disc.greaterThan(0)).mul(float(ray.b.lessThan(0)));
@@ -201,7 +209,9 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
       const span = cloudSpan(TSL, ray.b, ray.oo, ray.camBack, uTop, max(height, 0).add(1));
       const tEnd = opaqueEnd(TSL, ray.b, ray.oo, span.tIn, span.tEnd, uExt0.div(ray.k), uH);
       const { sum, tau, haze } = march(ray, span.tIn, tEnd, Math.max(4, N / 2));
-      return { light: sum.mul(uSun), through: exp(haze.sub(tau)).mul(hazeLets(haze)) };
+      const low = max(height, 0).add(1);
+      const mu = sqrt(max(ray.b.mul(ray.b).sub(ray.oo).add(low.mul(low)), 0)).div(low);
+      return { light: sum.mul(uSun), through: exp(haze.sub(tau)).mul(slantLets(haze, mu)) };
     },
     starAt(height, mu) {
       const beam = texture(tTex, uvOf(mu, max(height, 0), TRANS_W, TRANS_H)).xyz;
