@@ -44,3 +44,10 @@ colony at 7.4° N, and the nearest ribbon passed 240 km to her left. Where the f
 phases and the wander's were searched for a bright ribbon that crosses her track at 122 to 128 km, steeply, so that small
 changes to the flight still meet it. The field, its lean, the light and the number of curtains are as before. Seen in software
 drawing with the night shots (TV22): the ribbon stands ahead at 141 km, she is in it at 125, and it is behind her at 121.
+
+## Each ribbon has its own gaps (2 Jan 2027)
+
+On the RTX 4070 the beads are gone, but the rays stopped dead on both ribbons at one place. Every curtain read the same run of
+chance heights, and where a group was weakest its rays almost vanished. Each curtain and each size of ray now starts at its own
+place in the run (`SALT`), and the weakest group keeps nearly half a ray's strength (`GROUPED`). Seen in software drawing; not
+yet on the card. Goes up after PR 1625.
