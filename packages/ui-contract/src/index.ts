@@ -52,7 +52,8 @@ export { packSummary, previewStack, stackPacks, checkPackDoc, heldVersion, sourc
 export type { PackSummary, ValueChange, StackPreview, PackReport } from "./packs-edit.ts";
 export { layeringOf, keyRule, refusedClash, unreadKeys } from "./pack-layering.ts";
 export type { Layering, Clash, OneAtATime } from "./pack-layering.ts";
-export { EXPLORERS_ORIGIN, NEEDS_CHOICE_KEY, askNeeds, askPlan, choicePlan, fetchPlanned, needRowWords, readNeedsChoice, sheetWords, stackWith, unmetNeeds, type NeedRow, type NeedsChoice, type NeedsSheet } from "./pack-needs.ts";
+export { EXPLORERS_ORIGIN, FLOOR_PACKS, NEEDS_CHOICE_KEY, askNeeds, askPlan, choicePlan, fetchPlanned, needRowWords, readNeedsChoice, sheetWords, stackWith, unmetNeeds, type NeedRow, type NeedsChoice, type NeedsSheet } from "./pack-needs.ts";
+export { newer, satisfies } from "./semver.ts";
 export type { Need, NeedsPlan, PlannedPack, Fetched } from "./pack-needs.ts";
 export * from "./push.ts";
 export * from "./push-goes.ts";

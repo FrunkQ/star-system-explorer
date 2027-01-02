@@ -228,6 +228,7 @@ package log. Track letters (AT, XO, GZ and the rest) are for code and logs only,
 | `status/fact-registry.md` | FR: the fact name table and its lint |
 | `status/across-tracks.md` | Work that spans tracks (MF, Y, GH, ND, TG, the converter module) |
 | `status/performance.md` | PF: performance readout and minimum spec |
+| `status/offline.md` | OF: the app and packs kept on a device, and what leaves it |
 
 ### Galaxies, stars and the sky
 
