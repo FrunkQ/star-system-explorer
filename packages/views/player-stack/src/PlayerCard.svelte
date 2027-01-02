@@ -4,7 +4,8 @@
   add. Fields listed in `fields` come first, in that order.
 -->
 <script lang="ts">
-  import { controlOn, describeFact, isName, plainTag, subjectName, type PlayerContext, type PlayerScene } from "../../../ui-contract/src/index.ts";
+  import { controlOn, describeFact, isName, mutesIn, plainTag, subjectName, type PlayerContext, type PlayerScene } from "../../../ui-contract/src/index.ts";
+  import TagMark from "../../../chart-grammar/src/TagMark.svelte";
   import { childrenOf, focusOf } from "./pick.ts";
 
   let { ctx, scene }: { ctx: PlayerContext; scene: PlayerScene } = $props();
@@ -13,7 +14,9 @@
   const shown = $derived.by(() => {
     if (!subject) return [];
     const only = ctx.params.only_fields === true && order.length > 0;
-    const facts = subject.facts.filter((f) => !isName(f.field) && (ctx.params.unknown !== false || f.placeholder === undefined) && (!only || order.includes(f.field)));
+    // An orbit's other elements (its dates, angles and what it goes round) place it on the map: with no words of their own, no line.
+    const placing = (field: string) => field.startsWith("orbit.") && !ctx.vocab.fields[field] && !order.includes(field);
+    const facts = subject.facts.filter((f) => !isName(f.field) && !placing(f.field) && (ctx.params.unknown !== false || f.placeholder === undefined) && (!only || order.includes(f.field)));
     const rank = (f: string) => (order.includes(f) ? order.indexOf(f) : order.length);
     // Facts not given that read the same ("Air: not yet scanned" for each withheld gas) are said once.
     const said = new Set<string>();
@@ -32,7 +35,7 @@
       {#if ctx.params.show_view !== false}<span class="view">{subject.view.replace(/-/g, " ")}</span>{/if}
     </header>
     {#if subject.tags.length && ctx.params.show_tags !== false}
-      <ul class="tags" aria-label="Tags">{#each subject.tags as t}<li>{ctx.vocab.tags?.[t] ?? plainTag(t)}</li>{/each}</ul>
+      <ul class="tags" aria-label="Tags">{#each subject.tags as t}{@const look = ctx.vocab.tag_looks?.[t]}{@const quiet = mutesIn(look?.mute)}{@const picture = quiet.has("images") ? undefined : look?.picture}{@const colour = quiet.has("colours") ? undefined : look?.colour}{#if !look?.off && (picture || colour || !quiet.has("names"))}<li>{#if picture || colour}<TagMark colour={colour ?? "currentColor"} {picture} />{/if}{quiet.has("names") ? "" : (ctx.vocab.tags?.[t] ?? plainTag(t))}</li>{/if}{/each}</ul>
     {/if}
     <dl>
       {#each shown as { f, d } (f.field)}
@@ -109,6 +112,9 @@
     list-style: none;
   }
   .tags li {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     border: var(--sse-line) solid var(--sse-tag-ink);
     border-radius: var(--sse-tag-radius);
     background: var(--sse-tag-ground);

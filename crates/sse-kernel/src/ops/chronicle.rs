@@ -8,6 +8,12 @@ impl Kernel {
         &mut self,
         args::SetAuthored { edit }: args::SetAuthored,
     ) -> Result<Response, Response> {
+        // Setting anything on a body of a belt or cloud makes it real first (R4).
+        if let Ok(a) = edit.address.parse::<Address>() {
+            if small::in_cloud(&a).is_some() {
+                self.keep_small(&a, sse_resolve::Keep::Edit)?;
+            }
+        }
         let stack_tags = self.observe.tags.clone();
         let facts = self.facts();
         let u = self.universe()?;
@@ -146,6 +152,16 @@ impl Kernel {
         );
         let facts = self.facts();
         let u = self.universe()?;
+        // A body of a belt or cloud is made real on the main line, not in a try.
+        if let Ok(a) = edit.address.parse::<Address>() {
+            let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+            if small::in_cloud(&a).is_some() && !state.facts.contains_key(&a) {
+                return Err(err(
+                    "not_kept",
+                    format!("{a} is not a real body yet: name it first, then try changes on it"),
+                ));
+            }
+        }
         let b = *u
             .branches
             .get(&branch)
@@ -942,10 +958,37 @@ impl Kernel {
             links += 1;
         }
         let set = campaign_tags(u, &stack_tags)?;
+        // V3's categories are groups with the colour V3 gave them. Where a pack
+        // has the group and no colour for it, it takes V3's.
+        for (id, g) in &r.tag_groups {
+            let (field, text) = match set.groups.get(id) {
+                Some((_, have)) if have.colour.is_some() || g.colour.is_none() => continue,
+                Some((_, have)) => {
+                    let mut look = have.look();
+                    look.colour.clone_from(&g.colour);
+                    (tags::LOOK_GROUP, serde_json::to_string(&look))
+                }
+                None if id == tags::RESERVED_GROUP => continue,
+                None => (
+                    tags::CAMPAIGN_GROUP,
+                    serde_json::to_string(&tags::TagGroup {
+                        id: id.clone(),
+                        label: g.label.clone(),
+                        about: None,
+                        colour: g.colour.clone(),
+                        carries: BTreeMap::new(),
+                        applies_to: vec![],
+                        exclusive: false,
+                    }),
+                ),
+            };
+            let text = sse_core::cbor::Value::Text(text.expect("plain data"));
+            keep_campaign_tag(u, BTreeMap::from([(format!("{field}{id}"), text)]))?;
+        }
         let mut tags = 0u32;
         for (id, label) in &r.tags_declared {
             if !set.declared(id) {
-                declare_campaign_tag_as(u, id, label)?;
+                declare_campaign_tag_as(u, id, label, r.tag_colours.get(id))?;
                 tags += 1;
             }
         }

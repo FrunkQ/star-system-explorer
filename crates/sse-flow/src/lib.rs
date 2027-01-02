@@ -6,6 +6,7 @@ pub mod code;
 pub mod decl;
 pub mod flow;
 pub mod sheet;
+pub mod tags;
 pub mod toy;
 pub mod value;
 

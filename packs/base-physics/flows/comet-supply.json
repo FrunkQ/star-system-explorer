@@ -1,0 +1,325 @@
+{
+ "format": "sse.flow/1",
+ "id": "sse.base.comet-supply",
+ "version": "0.1.0",
+ "hook": "system.comets",
+ "inputs": [
+  {
+   "name": "star_mass",
+   "kind": "star.mass"
+  },
+  {
+   "name": "barrier",
+   "kind": "comet.barrier"
+  },
+  {
+   "name": "nearby_density",
+   "kind": "galaxy.nearby_density"
+  },
+  {
+   "name": "passes_at",
+   "kind": "comet.star_passes_at"
+  },
+  {
+   "name": "passes_speed",
+   "kind": "comet.star_passes_speed"
+  },
+  {
+   "name": "passes_mass",
+   "kind": "star.mass"
+  },
+  {
+   "name": "since",
+   "kind": "comet.since_star"
+  },
+  {
+   "name": "in_cloud",
+   "kind": "comet.in_cloud"
+  },
+  {
+   "name": "cloud_inner",
+   "kind": "orbit.semi_major_axis"
+  },
+  {
+   "name": "cloud_outer",
+   "kind": "orbit.semi_major_axis"
+  },
+  {
+   "name": "within",
+   "kind": "comet.comes_within"
+  },
+  {
+   "name": "planet_mass",
+   "kind": "body.mass"
+  },
+  {
+   "name": "planet_orbit",
+   "kind": "orbit.semi_major_axis"
+  },
+  {
+   "name": "in_disc",
+   "kind": "comet.in_cloud"
+  },
+  {
+   "name": "outer_mass",
+   "kind": "body.mass"
+  },
+  {
+   "name": "outer_orbit",
+   "kind": "orbit.semi_major_axis"
+  },
+  {
+   "name": "age",
+   "kind": "star.age"
+  }
+ ],
+ "nodes": [
+  {
+   "id": "tide",
+   "atom": "sse.comet.tide_fills"
+  },
+  {
+   "id": "star",
+   "atom": "sse.comet.star_fills"
+  },
+  {
+   "id": "now",
+   "atom": "sse.comet.fill_after"
+  },
+  {
+   "id": "new",
+   "atom": "sse.comet.new_comets"
+  },
+  {
+   "id": "kick",
+   "atom": "sse.comet.planet_kick"
+  },
+  {
+   "id": "keeps",
+   "atom": "sse.comet.caught"
+  },
+  {
+   "id": "handed",
+   "atom": "sse.comet.handed_in"
+  }
+ ],
+ "wires": [
+  {
+   "from": "in.star_mass",
+   "to": "tide.star_mass"
+  },
+  {
+   "from": "in.barrier",
+   "to": "tide.barrier"
+  },
+  {
+   "from": "in.nearby_density",
+   "to": "tide.nearby_density"
+  },
+  {
+   "from": "in.star_mass",
+   "to": "star.star_mass"
+  },
+  {
+   "from": "in.barrier",
+   "to": "star.barrier"
+  },
+  {
+   "from": "in.passes_at",
+   "to": "star.passes_at"
+  },
+  {
+   "from": "in.passes_speed",
+   "to": "star.passes_speed"
+  },
+  {
+   "from": "in.passes_mass",
+   "to": "star.passes_mass"
+  },
+  {
+   "from": "tide.fill_from",
+   "to": "now.tide_from"
+  },
+  {
+   "from": "star.fill_from",
+   "to": "now.star_from"
+  },
+  {
+   "from": "in.since",
+   "to": "now.since"
+  },
+  {
+   "from": "in.star_mass",
+   "to": "now.star_mass"
+  },
+  {
+   "from": "in.in_cloud",
+   "to": "new.in_cloud"
+  },
+  {
+   "from": "in.cloud_inner",
+   "to": "new.cloud_inner"
+  },
+  {
+   "from": "in.cloud_outer",
+   "to": "new.cloud_outer"
+  },
+  {
+   "from": "now.fill_from",
+   "to": "new.fill_from"
+  },
+  {
+   "from": "in.within",
+   "to": "new.within"
+  },
+  {
+   "from": "in.star_mass",
+   "to": "new.star_mass"
+  },
+  {
+   "from": "in.planet_mass",
+   "to": "kick.planet_mass"
+  },
+  {
+   "from": "in.star_mass",
+   "to": "kick.star_mass"
+  },
+  {
+   "from": "in.planet_orbit",
+   "to": "kick.planet_orbit"
+  },
+  {
+   "from": "in.planet_mass",
+   "to": "keeps.planet_mass"
+  },
+  {
+   "from": "in.star_mass",
+   "to": "keeps.star_mass"
+  },
+  {
+   "from": "in.in_disc",
+   "to": "handed.in_disc"
+  },
+  {
+   "from": "in.outer_mass",
+   "to": "handed.planet_mass"
+  },
+  {
+   "from": "in.star_mass",
+   "to": "handed.star_mass"
+  },
+  {
+   "from": "in.outer_orbit",
+   "to": "handed.planet_orbit"
+  },
+  {
+   "from": "in.age",
+   "to": "handed.age"
+  }
+ ],
+ "publishes": [
+  {
+   "kind": "comet.fill_from",
+   "from": "now.fill_from"
+  },
+  {
+   "kind": "comet.arrivals",
+   "from": "new.rate"
+  },
+  {
+   "kind": "comet.kick",
+   "from": "kick.kick"
+  },
+  {
+   "kind": "comet.caught",
+   "from": "keeps.share"
+  }
+ ],
+ "tests": [
+  {
+   "name": "The Sun long after any star passed: a cloud of 100 billion comets sends one in near the Sun every few years",
+   "inputs": {
+    "star_mass": {
+     "value": 1,
+     "unit": "m_sun"
+    },
+    "barrier": {
+     "value": 15,
+     "unit": "au"
+    },
+    "nearby_density": {
+     "value": 6.77e-21,
+     "unit": "kg_m3"
+    },
+    "passes_at": {
+     "value": 0.3,
+     "unit": "pc"
+    },
+    "passes_speed": {
+     "value": 40000,
+     "unit": "m_s"
+    },
+    "passes_mass": {
+     "value": 0.3,
+     "unit": "m_sun"
+    },
+    "since": {
+     "value": 3000000000000000.0,
+     "unit": "s"
+    },
+    "in_cloud": {
+     "value": 100000000000.0,
+     "unit": "one"
+    },
+    "cloud_inner": {
+     "value": 3000,
+     "unit": "au"
+    },
+    "cloud_outer": {
+     "value": 100000,
+     "unit": "au"
+    },
+    "within": {
+     "value": 2,
+     "unit": "au"
+    },
+    "planet_mass": {
+     "value": 317.8,
+     "unit": "m_earth"
+    },
+    "planet_orbit": {
+     "value": 5.2,
+     "unit": "au"
+    },
+    "in_disc": {
+     "value": 6000000000.0,
+     "unit": "one"
+    },
+    "outer_mass": {
+     "value": 17.15,
+     "unit": "m_earth"
+    },
+    "outer_orbit": {
+     "value": 30.07,
+     "unit": "au"
+    },
+    "age": {
+     "value": 4.57,
+     "unit": "gyr"
+    }
+   },
+   "expect": {
+    "comet.arrivals": {
+     "value": 9.1e-09,
+     "unit": "hz",
+     "tol": 1e-09
+    },
+    "comet.caught": {
+     "value": 0.0161,
+     "unit": "one",
+     "tol": 0.001
+    }
+   }
+  }
+ ]
+}

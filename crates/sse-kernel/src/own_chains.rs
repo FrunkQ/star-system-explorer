@@ -917,7 +917,7 @@ impl Kernel {
             .iter()
             .map(|(id, f)| (id.clone(), f.pack.clone()))
             .collect();
-        run_over(
+        let rows = run_over(
             &Bench {
                 flows: flows.values().filter(|f| runs_here(&f.doc, at)).collect(),
                 packs: &packs,
@@ -932,7 +932,9 @@ impl Kernel {
             at,
             &mut things,
             &mut |_, _| Before::Asks,
-        )
+        );
+        note_tags(flows.values().filter(|f| runs_here(&f.doc, at)), at, &rows);
+        rows
     }
 }
 
@@ -989,6 +991,8 @@ pub(crate) fn run_over(
                 values: BTreeMap::new(),
                 held: None,
                 sets: BTreeMap::new(),
+                tags: BTreeMap::new(),
+                said: vec![],
             };
             let ran = match how {
                 Before::Held(why) => Err(why),
@@ -1005,8 +1009,18 @@ pub(crate) fn run_over(
             t.subject.facts = kept;
             match ran {
                 Err(why) => row.held = Some(why),
-                Ok(values) => {
+                Ok((values, said)) => {
                     starts::note(id, at, &t.id);
+                    for s in &said {
+                        // A chain after it sees the tag, as it sees a value.
+                        if s.off {
+                            t.subject.tags.remove(&s.tag);
+                        } else {
+                            t.subject.tags.insert(s.tag.clone());
+                        }
+                        row.tags.insert(s.tag.clone(), !s.off);
+                    }
+                    row.said = said;
                     let pack = &b.packs[id];
                     for (k, (q, validity, estimated)) in values {
                         t.subject.facts.insert(k.clone(), Value::Float(q.value));
@@ -1030,6 +1044,20 @@ pub(crate) fn run_over(
     rows
 }
 
+/// Note what the chains' tag blocks say, once it is settled: a chain that
+/// did not start for a thing says nothing of it any more.
+pub(crate) fn note_tags<'a>(
+    flows: impl IntoIterator<Item = &'a Flow>,
+    at: &'static str,
+    rows: &[OwnRow],
+) {
+    for f in flows.into_iter().filter(|f| f.tags_any()) {
+        for r in rows.iter().filter(|r| r.flow == f.doc.id) {
+            starts::note_tags(f, at, &r.thing, r.said.clone());
+        }
+    }
+}
+
 /// A thing's facts, with its host's beside them as `parent.*`.
 fn with_host(own: &BTreeMap<String, Value>, host: Option<&BTreeMap<String, Value>>) -> Subject {
     Subject {
@@ -1051,7 +1079,7 @@ fn run_one(
     asks: Option<&Subject>,
     said: &FactWords,
     cx: &Context,
-) -> Result<OwnValues, String> {
+) -> Result<(OwnValues, Vec<sse_flow::tags::TagSaid>), String> {
     let mut given = BTreeMap::new();
     for i in &f.doc.inputs {
         let v = *read
@@ -1076,7 +1104,8 @@ fn run_one(
         }
     }
     let ev = f.eval(cx, &given).map_err(|e| e.to_string())?;
-    Ok(f.published_kinds()
+    let values = f
+        .published_kinds()
         .filter_map(|k| {
             let q = ev.published(k)?;
             let validity = serde_json::to_value(ev.validity_of(k)?)
@@ -1088,5 +1117,6 @@ fn run_one(
                 (q, validity, crate::estimated_laws(&ev.upstream_atoms(k))),
             ))
         })
-        .collect())
+        .collect();
+    Ok((values, ev.tags()))
 }

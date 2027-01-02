@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `packages/renderer/src/eruptions.ts` `spotHeat`, `spotLight`, `gpu-eruptions.ts` (VE1) | A lava floor under three pixels across is drawn as a soft spot three pixels wide, its light or heat shared over it; a floor's bare lava shines from its middle, not from cracks and margins; in infrared the rest of the world keeps one temperature | The light in all is exact whatever the spot's size; a screen can't show a smaller one | The floor's own cracks on the ground close up, and the ground's own day and night temperatures in infrared | Drawing (VE1) |

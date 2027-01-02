@@ -58,6 +58,8 @@ export interface Vocab {
   fields: Record<string, FieldWords>;
   kinds?: Record<string, string>;
   tags?: Record<string, string>;
+  /** What a tag wears, by tag (TG16): its colour and its picture, only of those this screen has been told of. */
+  tag_looks?: Record<string, { colour?: string; picture?: import("./tags.ts").TagPicture; /** What its category keeps quiet, as it is carried. */ mute?: string; /** Its group is turned off: it is not shown at all. */ off?: true }>;
 }
 
 export type FactText =
@@ -133,11 +135,14 @@ export function subjectName(s: PlayerSubject): string {
     const v = fact(s, field)?.value;
     if (typeof v === "string" && v) return v;
   }
-  return "Unnamed object";
+  const kind = fact(s, "body.kind")?.value;
+  return kind === "comet" || kind === "asteroid" ? `Unnamed ${kind}` : "Unnamed object";
 }
 
 /** Parent address (a moon's planet), or null at the top of the scope. */
 export function parentOf(address: string, scope: string): string | null {
+  // A body of a belt or cloud goes round what its cloud does.
+  address = address.replace(/\/cloud:[^/]+(?=\/obj:[^/]+$)/, "");
   const i = address.lastIndexOf("/");
   const p = i > 0 ? address.slice(0, i) : null;
   return p && p !== scope && p.startsWith(scope) ? p : null;

@@ -62,6 +62,8 @@ export interface DescentSample {
   heat_w_cm2: number;
   phase: string;
   thrust: number;
+  /** How far a winged craft's nose is above the wind it meets (LA3). */
+  nose_up_deg?: number;
 }
 
 /** Rough air between two heights above the site, 0 still to 1 the worst: the weather column's bands. */
@@ -103,13 +105,16 @@ export interface DescentPlan {
   gravity_m_s2: number;
   hazards: DescentHazard[];
   /** Only for a craft judged from its own parts: whether it can land here, in plain words, and the most propellant it can bring down. */
-  can_land?: { can: "yes" | "no" | "unknown"; words: string; fails?: { asks: string; why: string }[]; propellant_kg: number };
+  can_land?: { can: "yes" | "no" | "unknown"; words: string; fails?: { asks: string; why: string }[]; propellant_kg: number; /** The one part of its build that comes down, where the rest is left behind. */ only?: string };
+  /** Only for a craft with a gas bag (LA5): whether the bag holds it up over this spot, and where. */
+  held_up?: { words: string; held: { is: "floats" | "too_heavy" | "too_hot"; [k: string]: unknown } };
   /** The deck it was asked to come down on, as asked. */
   deck?: LandingDeck;
   /** landed, landed-on-a-bad-site, hard-landing, crash, burned-up, out-of-fuel, still-descending. */
   verdict: string;
   descent: {
-    outcome: { result: string; touchdown_m_s: number; duration_s: number; peak_g: number; peak_heat_w_cm2: number; propellant_used_kg: number; downrange_km: number; method: string; needs_engines: boolean; why: string[]; chute_terminal_m_s?: number };
+    /** `roll`: it came down on wings and wheels (LA3), and `touchdown_m_s` is how fast it sank. */
+    outcome: { result: string; touchdown_m_s: number; duration_s: number; peak_g: number; peak_heat_w_cm2: number; propellant_used_kg: number; downrange_km: number; method: string; needs_engines: boolean; why: string[]; chute_terminal_m_s?: number; roll?: { speed_m_s: number; distance_m: number; seconds: number; approach_m_s: number; approach_deg: number; slowest_m_s: number; wheels_speed_m_s: number } };
     events: DescentEvent[];
     telemetry: DescentSample[];
   };
@@ -326,6 +331,31 @@ export interface LaunchShow {
   gone?: boolean;
 }
 
+/** The other worlds over a landing site and an eclipse's light there, in the site's frame (x east, y north, z up). */
+export interface GroundSky {
+  worlds: {
+    /** Toward its middle, and half the angle it spans, radians. */
+    dir: [number, number, number];
+    half: number;
+    /** From it toward its star, and how strongly the star lights it over how strongly it lights the site. */
+    to_star: [number, number, number];
+    sunlit: number;
+    /** The share of its light it sends back, per colour. */
+    albedo: [number, number, number];
+  }[];
+  /** What is left of the star's light and the sky's (renderer ground-worlds.ts `EclipseLight`); null with nothing before the star. */
+  eclipse: {
+    light: [number, number, number];
+    ground: [number, number, number];
+    total: boolean;
+    up: number[];
+    mean: [number, number, number][];
+    east: [number, number, number][];
+    north: [number, number, number][];
+    corona: [number, number][];
+  } | null;
+}
+
 /** The tower a craft comes down to be caught by: its pad is sized for the rocket that craft flew up on. */
 export interface CatchShow extends Pick<LaunchShow, "name" | "build" | "parts" | "look"> {
   /** How far up the craft the arms take it, over its lowest point, metres. */
@@ -384,6 +414,8 @@ export interface LandingShow {
   /** The plants the GM's world is set to (VG7), as one text: a seat reads what grows again when it changes. */
   plants?: string;
   world: LandingWorld;
+  /** The other worlds in the sky wide enough that nobody there could miss them, unnamed, and an eclipse's light: each seat draws the same. */
+  sky?: GroundSky | null;
   /** GD1: the date the GM looks ahead to, as this world sees its star and has its sea then (world-then.ts). Absent: today. */
   then?: import("./world-then.ts").WorldAtDate | null;
   /** GD2: what the GM's screen read of the ground's air at that date (renderer ground-then.ts `ThenAir`): its warmth, pressure and optics, and whether its plants burn. */

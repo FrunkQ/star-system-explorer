@@ -2,7 +2,7 @@
 // distance from it (metres, f64), never a flattened system-wide position.
 // The view shows one frame at a time (rendering rule 2): a centre body and
 // the bodies that orbit it, at log-scaled display distances.
-import { KM_PER_AU, constant, fact, parentOf, primaryOf, subjectName, type LightLeft, type Mark, type PlayerScene, type PlayerSubject, type SceneSubject, type SystemScene } from "../../../ui-contract/src/index.ts";
+import { isCloudBody, KM_PER_AU, STRETCHED_E, constant, fact, orbitWay, parentOf, primaryOf, subjectName, type LightLeft, type Mark, type PlayerScene, type PlayerSubject, type SceneSubject, type SystemScene } from "../../../ui-contract/src/index.ts";
 import type { FrameNode } from "../../../renderer/src/index.ts";
 import type { SmallSample } from "./small-sample.ts";
 import type { SmallShape } from "../../../ui-contract/src/index.ts";
@@ -23,6 +23,8 @@ export interface Body3D {
   /** Its period (seconds) and the clock time its phase is for (seconds since the campaign's epoch), when the kernel gave them: the picture runs it on between answers (CLK1). */
   period_s?: number;
   phase_at_s?: number;
+  /** The clock time it is drawn at, when the picture has run it on from `phase_at_s`. */
+  drawn_at_s?: number;
   mark: Mark | null;
   /** Set loose by its star and on its way out (a look ahead): `a_m` is where it is, so no orbit is drawn for it and the frame's scale does not follow it. */
   leaving?: boolean;
@@ -49,12 +51,30 @@ export interface Body3D {
   ring_kernel?: import("../../../renderer/src/index.ts").KernelRing;
   /** A belt member the kernel resolved for True (small-sample.ts): drawn in its own shape, with its coma and tails when active. */
   small?: SmallSample;
+  /** Out of a belt or the far cloud: its orbit may be thousands of times the worlds', so the frame is not made to fit it. */
+  passing?: true;
   /** RW16a: a scene body below the round size, drawn as its own lump (kernel `small_shape`, ui-contract small-shape.ts). */
   figure?: SmallShape;
+  /** Its long, stretched orbit as it lies round its parent (`stretchedPath`): it is drawn there, not on a circle. */
+  path?: StretchedPath;
+  /** What an icy body gives off and how it looks at the drawn time (kernel `comet_light`, comet-read.ts). */
+  comet?: import("../../../renderer/src/index.ts").CometLight;
   /** Where the kernel places it from its parent's centre (metres, the system's frame), when placed by date: shadows in True. */
   r_m?: [number, number, number];
   /** Its velocity from its parent (m/s, the same frame), when placed by date: a shadow's caster is read where the light passed it. */
   v_m_s?: [number, number, number];
+}
+
+/** A world's star as it lights it (renderer hot-glow.ts `Daylight`): its temperature and size, and how far off it is through the world's parents. */
+export function daylightAt(bodies: readonly Body3D[], b: Body3D): { t_k: number; r_m: number; d_m: number } | null {
+  const st = bodies.find((x) => x.parent === null);
+  let top = b;
+  while (top.parent !== null && top.parent !== st?.id) {
+    const up = bodies.find((x) => x.id === top.parent);
+    if (!up) break;
+    top = up;
+  }
+  return st?.t_k && st.radius_m && top.a_m ? { t_k: st.t_k, r_m: st.radius_m, d_m: awayOf(top)! } : null;
 }
 
 /**
@@ -62,6 +82,87 @@ export interface Body3D {
  * at a world, with nothing at the middle. Its size only sets the drawing's scale, and is a small world's.
  */
 export const openSpace = (id: string): Body3D => ({ id, parent: "between the stars", name: "Between the stars", open: true, a_m: null, phase_deg: 0, phase_known: false, mark: null, radius_m: 1e6 });
+
+type V3 = [number, number, number];
+/** An orbit drawn as the ellipse it is: its points round its parent (metres, the system's frame), nearest and farthest. */
+export interface StretchedPath {
+  points_m: V3[];
+  near_m: number;
+  far_m: number;
+}
+const PATH_POINTS = 256;
+
+/**
+ * The ellipse through where a body is and how it goes (the kernel's `orbits_at`), with its period to say how hard it is
+ * pulled: geometry, no orbit solved here. None for an orbit near enough round, or not placed by date.
+ */
+export function stretchedPath(r: V3 | undefined, v: V3 | undefined, a_m: number | null, period_s: number | undefined): StretchedPath | null {
+  if (!r || !v || !(a_m && a_m > 0) || !(period_s && period_s > 0)) return null;
+  const mu = (4 * Math.PI * Math.PI * a_m ** 3) / period_s ** 2;
+  const d = Math.hypot(...r);
+  // Its speed here is what an orbit of this size has at this distance, so the ellipse goes through where the body stands:
+  // one read off two places a minute apart is a little out, and near the star a little moves the whole path.
+  const was = Math.hypot(...v);
+  const fast = mu * (2 / d - 1 / a_m);
+  if (!(d > 0 && was > 0 && fast > 0)) return null;
+  v = v.map((c) => (c * Math.sqrt(fast)) / was) as V3;
+  const h: V3 = [r[1] * v[2] - r[2] * v[1], r[2] * v[0] - r[0] * v[2], r[0] * v[1] - r[1] * v[0]];
+  const H = Math.hypot(...h);
+  if (!(d > 0 && H > 0)) return null;
+  const ev: V3 = [(v[1] * h[2] - v[2] * h[1]) / mu - r[0] / d, (v[2] * h[0] - v[0] * h[2]) / mu - r[1] / d, (v[0] * h[1] - v[1] * h[0]) / mu - r[2] / d];
+  const e = Math.hypot(...ev);
+  if (!(e >= STRETCHED_E && e < 1)) return null;
+  const x = ev.map((c) => c / e) as V3;
+  const z = h.map((c) => c / H) as V3;
+  const y: V3 = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+  const b = a_m * Math.sqrt(1 - e * e);
+  // Even steps round the ellipse's own circle: closest together where it turns fastest, at its nearest. A new comet's
+  // orbit is ten thousand times longer than it is near, so there the steps close up towards the star.
+  const points_m = Array.from({ length: PATH_POINTS + 1 }, (_, i): V3 => {
+    const u = (2 * i) / PATH_POINTS - 1;
+    const E = e < 0.98 ? (2 * Math.PI * i) / PATH_POINTS : Math.PI * u ** 5;
+    const [p, q] = [a_m * (Math.cos(E) - e), b * Math.sin(E)];
+    return [0, 1, 2].map((k) => p * x[k]! + q * y[k]!) as V3;
+  });
+  return { points_m, near_m: a_m * (1 - e), far_m: a_m * (1 + e) };
+}
+
+/** How far a body is from its parent now: where a stretched orbit has it, else its orbit's size. */
+export const awayOf = (b: Body3D): number | null => (b.path && b.r_m ? Math.hypot(...b.r_m) : b.a_m);
+const nearOf = (b: Body3D) => b.path?.near_m ?? b.a_m!;
+const farOf = (b: Body3D) => b.path?.far_m ?? b.a_m!;
+/** The nearest and farthest any of these goes. */
+const span = (all: readonly Body3D[]): [number, number] => {
+  const worlds = all.filter((b) => !b.passing);
+  const placed = worlds.length ? worlds : all;
+  return [Math.min(...placed.map(nearOf)), Math.max(...placed.map(farOf))];
+};
+/** Where a place round the centre is drawn, by a frame's scale of distance. */
+const drawnAt = (m: V3, dist: (a: number) => number): V3 => {
+  const d = Math.hypot(...m);
+  const k = d > 0 ? Math.max(0, dist(d)) / d : 0;
+  return [m[0] * k, m[1] * k, m[2] * k];
+};
+/** Lays the placed bodies out on a frame's scale: each on its circle in its own plane, or where its stretched orbit really has it. */
+function lay(centre: Body3D, placed: readonly Body3D[], dist: (a: number) => number): { nodes: FrameNode[]; ring: Map<string, number>; paths: Map<string, V3[]> } {
+  const nodes: FrameNode[] = [{ id: centre.id, parent: null, local: [0, 0, 0] }];
+  const ring = new Map<string, number>();
+  const paths = new Map<string, V3[]>();
+  for (const b of placed) {
+    // A belt member with a tail stands where it really is too, so its tail lies the way it does.
+    if (b.r_m && (b.path || (b.small && b.comet))) {
+      ring.set(b.id, dist(farOf(b)));
+      if (b.path) paths.set(b.id, b.path.points_m.map((m) => drawnAt(m, dist)));
+      nodes.push({ id: b.id, parent: centre.id, local: drawnAt(b.r_m, dist) });
+      continue;
+    }
+    const d = dist(b.a_m!);
+    const w = wayOf(b);
+    ring.set(b.id, d);
+    nodes.push({ id: b.id, parent: centre.id, local: [d * w[0], d * w[1], d * w[2]] });
+  }
+  return { nodes, ring, paths };
+}
 
 /** A resolved belt member as a body round the star, where its orbit puts it now (True only). */
 export function fromSmallSample(s: SmallSample, star: string): Body3D {
@@ -86,7 +187,8 @@ export function fromSystemScene(scene: SystemScene, mark: (s: SceneSubject) => M
     .filter((s) => s === star || s.orbit || s.unplaced)
     .map((s) => {
       const rings = scene.subjects.filter((r) => r.ring && r.parent === s.address).map((r) => ({ name: r.label, ...r.ring! }));
-      return { id: s.address, parent: s === star ? null : (s.parent ?? star?.address ?? null), name: s.label, ...(s.kind === "star" ? { star: true } : {}), a_m: s.orbit ? s.orbit.a_au * KM_PER_AU * 1000 : null, phase_deg: s.orbit?.phase_deg ?? 0, phase_known: !s.orbit?.spread, ...(s.orbit?.r_m ? { r_m: s.orbit.r_m } : {}), ...(s.orbit?.v_m_s ? { v_m_s: s.orbit.v_m_s } : {}), ...(s.orbit?.period_s && s.orbit.at_s !== undefined ? { period_s: s.orbit.period_s, phase_at_s: s.orbit.at_s } : {}), ...(s.leaving ? { leaving: true } : {}), mark: mark(s), radius_m: radiusOf(s), t_k: tempOf(s), ...(s.light_left ? { light_left: s.light_left } : {}), ...lightOf(s), ...(rings.length ? { rings } : {}), ...(s.tilt_rad !== undefined ? { tilt_rad: s.tilt_rad } : {}), ...(s.orbit?.axes ? { axes: s.orbit.axes } : {}), ...massOf(s), ...j2Of(s) };
+      const path = s.leaving ? null : stretchedPath(s.orbit?.r_m, s.orbit?.v_m_s, s.orbit ? s.orbit.a_au * KM_PER_AU * 1000 : null, s.orbit?.period_s);
+      return { id: s.address, parent: s === star ? null : (s.parent ?? star?.address ?? null), name: s.label, ...(s.kind === "star" ? { star: true } : {}), a_m: s.orbit ? s.orbit.a_au * KM_PER_AU * 1000 : null, phase_deg: s.orbit?.phase_deg ?? 0, phase_known: !s.orbit?.spread, ...(s.orbit?.r_m ? { r_m: s.orbit.r_m } : {}), ...(s.orbit?.v_m_s ? { v_m_s: s.orbit.v_m_s } : {}), ...(s.orbit?.period_s && s.orbit.at_s !== undefined ? { period_s: s.orbit.period_s, phase_at_s: s.orbit.at_s } : {}), ...(path ? { path } : {}), ...(s.leaving ? { leaving: true } : {}), ...(isCloudBody(s.address) ? { passing: true as const } : {}), mark: mark(s), radius_m: radiusOf(s), t_k: tempOf(s), ...(s.light_left ? { light_left: s.light_left } : {}), ...lightOf(s), ...(rings.length ? { rings } : {}), ...(s.tilt_rad !== undefined ? { tilt_rad: s.tilt_rad } : {}), ...(s.orbit?.axes ? { axes: s.orbit.axes } : {}), ...massOf(s), ...j2Of(s) };
     });
 }
 
@@ -109,7 +211,7 @@ function lightOf(s: SceneSubject): { luminosity_w?: number; bond_albedo?: number
     return typeof f?.value === "number" && f.value >= 0 ? f.value : null;
   };
   const l = v("luminosity_sun");
-  const a = v("albedo");
+  const a = v("albedo") ?? s.bond_albedo ?? null;
   return { ...(l !== null && l > 0 ? { luminosity_w: l * constant("L_sun") } : {}), ...(a !== null && a <= 1 ? { bond_albedo: a } : {}) };
 }
 
@@ -217,6 +319,9 @@ export function fromPlayerScene(scene: PlayerScene, field: string, mark?: (s: Pl
 
 export const AU = KM_PER_AU * 1000;
 
+/** The unit direction a body is drawn in from its parent: round its own orbit's plane, run on to the picture's time. */
+export const wayOf = (b: Body3D): [number, number, number] => orbitWay({ ...b, at_s: b.phase_at_s }, b.drawn_at_s);
+
 export interface FrameLayout {
   centre: Body3D;
   placed: Body3D[];
@@ -224,6 +329,8 @@ export interface FrameLayout {
   nodes: FrameNode[];
   /** Display radius of each placed body's orbit (display units), by id. */
   ring: Map<string, number>;
+  /** The orbits drawn as the ellipses they are, in display units round the centre, by id. */
+  paths: Map<string, [number, number, number][]>;
   inner_m: number;
   outer_m: number;
   /** Metres from the centre to display units, the scale the rings use. */
@@ -240,18 +347,11 @@ export function layout(bodies: readonly Body3D[], centreId: string, held?: reado
   const kids = bodies.filter((b) => b.parent === centreId);
   const placed = kids.filter((b) => b.a_m !== null && b.a_m > 0).sort((a, b) => a.a_m! - b.a_m!);
   const unplaced = kids.filter((b) => !placed.includes(b));
-  const inner = held ? held[0] / 1.6 : placed.length ? placed[0]!.a_m! / 1.6 : 1;
-  const outer = held ? held[1] * 1.25 : placed.length ? placed[placed.length - 1]!.a_m! * 1.25 : 10;
+  const [near, far] = span(placed);
+  const inner = held ? held[0] / 1.6 : placed.length ? near / 1.6 : 1;
+  const outer = held ? held[1] * 1.25 : placed.length ? far * 1.25 : 10;
   const r = (a: number) => 1.5 + (8.5 * Math.log(a / inner)) / Math.log(outer / inner);
-  const ring = new Map<string, number>();
-  const nodes: FrameNode[] = [{ id: centre.id, parent: null, local: [0, 0, 0] }];
-  for (const b of placed) {
-    const d = r(b.a_m!);
-    const t = (b.phase_deg * Math.PI) / 180;
-    ring.set(b.id, d);
-    nodes.push({ id: b.id, parent: centre.id, local: [d * Math.cos(t), d * Math.sin(t), 0] });
-  }
-  return { centre, placed, unplaced, nodes, ring, inner_m: inner, outer_m: outer, dist: r };
+  return { centre, placed, unplaced, ...lay(centre, placed, r), inner_m: inner, outer_m: outer, dist: r };
 }
 
 /**
@@ -267,17 +367,9 @@ export function layoutReal(bodies: readonly Body3D[], centreId: string, held?: r
   // A world with no moons is drawn at the size Readable gives every centre (CENTRE_DRAWN): before, its scale was
   // ten display units a metre, so the Moon alone was 17 million units across and the camera (60 units out at most)
   // sat inside it.
-  const outer = held ? held[1] : placed.length ? placed[placed.length - 1]!.a_m! : centre.radius_m && centre.radius_m > 0 ? (10 * centre.radius_m) / CENTRE_DRAWN : 1;
+  const outer = held ? held[1] : placed.length ? span(placed)[1] : centre.radius_m && centre.radius_m > 0 ? (10 * centre.radius_m) / CENTRE_DRAWN : 1;
   const r = (a: number) => (10 * a) / outer;
-  const ring = new Map<string, number>();
-  const nodes: FrameNode[] = [{ id: centre.id, parent: null, local: [0, 0, 0] }];
-  for (const b of placed) {
-    const d = r(b.a_m!);
-    const t = (b.phase_deg * Math.PI) / 180;
-    ring.set(b.id, d);
-    nodes.push({ id: b.id, parent: centre.id, local: [d * Math.cos(t), d * Math.sin(t), 0] });
-  }
-  return { centre, placed, unplaced, nodes, ring, inner_m: placed.length ? placed[0]!.a_m! : 0, outer_m: outer, dist: r };
+  return { centre, placed, unplaced, ...lay(centre, placed, r), inner_m: placed.length ? span(placed)[0] : 0, outer_m: outer, dist: r };
 }
 
 /** Readable draws every frame's centre this large (display units, its radius). */
@@ -288,6 +380,28 @@ export interface RestBody {
   b: Body3D;
   local: [number, number, number];
   radius: number;
+}
+
+/** Metres to a display unit at the scale that is true round a frame's centre. */
+export const metresPerUnit = (lay: FrameLayout, real: boolean): number => (real ? 1 / lay.dist(1) : lay.centre.radius_m && lay.centre.radius_m > 0 ? lay.centre.radius_m / CENTRE_DRAWN : 0);
+
+/**
+ * Where a place `m` metres from a body is drawn, from where the body itself is: to scale round the centre and out in the
+ * rest of the system; on a log frame, where that frame's own scale puts a place that far from its centre, so a tail
+ * is drawn out or squeezed as the orbits round it are.
+ */
+export function placeNear(b: Body3D, lay: FrameLayout, real: boolean): (m: V3) => V3 {
+  const node = lay.nodes.find((n) => n.id === b.id);
+  if (real || !node || b.id === lay.centre.id || !b.r_m) {
+    const k = 1 / metresPerUnit(lay, real);
+    return (m) => [m[0] * k, m[1] * k, m[2] * k];
+  }
+  const r = b.r_m;
+  const at = drawnAt(r, lay.dist);
+  return (m) => {
+    const p = drawnAt([r[0] + m[0], r[1] + m[1], r[2] + m[2]], lay.dist);
+    return [p[0] - at[0], p[1] - at[1], p[2] - at[2]];
+  };
 }
 
 /**
@@ -302,13 +416,13 @@ export interface RestBody {
  * star): its true place would sit nowhere near its planet as drawn. Real leaves nothing out.
  *
  * One mechanism for any world: parent, siblings, the star, other planets and their moons. Places are worked out down
- * from the bodies' nearest shared parent, each its distance and phase in its parent's plane (the layout's own rule),
+ * from the bodies' nearest shared parent, each its distance and the way to it round its own orbit (the layout's own rule, `wayOf`),
  * never as one flattened system-wide position (rendering rule 2). A body whose place is spread for display
  * (`phase_known` false) is left out: a made-up place would tell a lie.
  */
 export function restOfSystem(bodies: readonly Body3D[], lay: FrameLayout, real: boolean): RestBody[] {
   const centre = lay.centre;
-  const perUnit = real ? 1 / lay.dist(1) : centre.radius_m && centre.radius_m > 0 ? centre.radius_m / CENTRE_DRAWN : 0;
+  const perUnit = metresPerUnit(lay, real);
   if (!(perUnit > 0) || !Number.isFinite(perUnit)) return [];
   const byId = new Map(bodies.map((b) => [b.id, b]));
   const laid = new Set(lay.nodes.map((n) => n.id));
@@ -326,8 +440,9 @@ export function restOfSystem(bodies: readonly Body3D[], lay: FrameLayout, real: 
   const own = (b: Body3D): [number, number, number] | null => {
     if (b.parent === null) return [0, 0, 0];
     if (b.a_m === null || !(b.a_m > 0) || !b.phase_known) return null;
-    const t = (b.phase_deg * Math.PI) / 180;
-    return [b.a_m * Math.cos(t), b.a_m * Math.sin(t), 0];
+    if (b.path && b.r_m) return b.r_m;
+    const w = wayOf(b);
+    return [b.a_m * w[0], b.a_m * w[1], b.a_m * w[2]];
   };
   // A chain's first `stop` steps summed: where its first body is from the chain's body at `stop`.
   const down = (c: Body3D[], stop: number): [number, number, number] | null => {
@@ -382,8 +497,8 @@ export function placedBodies(bodies: readonly Body3D[]): Map<string, { id: strin
     else if (depth < 16 && b.phase_known) {
       const up = byId.get(b.parent);
       const base = up ? place(up, depth + 1) : null;
-      const t = (b.phase_deg * Math.PI) / 180;
-      const own: V | null = b.r_m ?? (b.a_m !== null ? [b.a_m * Math.cos(t), b.a_m * Math.sin(t), 0] : null);
+      const w = wayOf(b);
+      const own: V | null = b.r_m ?? (b.a_m !== null ? [b.a_m * w[0], b.a_m * w[1], b.a_m * w[2]] : null);
       // A velocity only where the whole chain up to the star has one (each from the kernel's two times).
       const v: V | null = base?.v && b.v_m_s ? [base.v[0] + b.v_m_s[0], base.v[1] + b.v_m_s[1], base.v[2] + b.v_m_s[2]] : null;
       out = base && own ? { p: [base.p[0] + own[0], base.p[1] + own[1], base.p[2] + own[2]], v } : null;
@@ -397,4 +512,17 @@ export function placedBodies(bodies: readonly Body3D[]): Map<string, { id: strin
     if (q && b.radius_m && b.radius_m > 0) res.set(b.id, { id: b.id, at_m: q.p, radius_m: b.radius_m, ...(q.v ? { v_m_s: q.v } : {}) });
   }
   return res;
+}
+
+/** A world's own frame is come to, and gone from, as the camera is this far off in it, its display units (fudge UR6-into-a-world). */
+export const COME_IN = 20;
+export const GO_OUT = 30;
+
+/** The same camera told in a world's own frame (`into`) or in the one round it: `at` is where the world is drawn there and
+ * `size` how many of its units that world's own unit is. What is looked at, and how large the world looks, stay as they are. */
+export function acrossFrames(cam: { pan: readonly [number, number, number?]; dist: number }, at: readonly [number, number, number], size: number, into: boolean): { pan: [number, number, number]; dist: number } {
+  const z = cam.pan[2] ?? 0;
+  return into
+    ? { pan: [(cam.pan[0] - at[0]) / size, (cam.pan[1] - at[1]) / size, (z - at[2]) / size], dist: cam.dist / size }
+    : { pan: [at[0] + cam.pan[0] * size, at[1] + cam.pan[1] * size, at[2] + z * size], dist: cam.dist * size };
 }

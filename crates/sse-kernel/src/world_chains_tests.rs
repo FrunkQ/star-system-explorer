@@ -66,7 +66,7 @@ fn base() -> Vec<J> {
 }
 
 /// Put `items` in force over the open system; none: the packs alone.
-fn load(k: &mut Kernel, items: Vec<J>) {
+pub(crate) fn load(k: &mut Kernel, items: Vec<J>) {
     let mut packs = base();
     if !items.is_empty() {
         let r = send(k, json!({"op": "try_changes", "draft": set(items)}));
@@ -77,7 +77,7 @@ fn load(k: &mut Kernel, items: Vec<J>) {
     assert_eq!(r["type"], "stack_loaded", "{r}");
 }
 
-fn read(k: &mut Kernel) -> J {
+pub(crate) fn read(k: &mut Kernel) -> J {
     let r = send(k, json!({"op": "resolved_system", "system": SOL}));
     assert_eq!(r["type"], "system_resolved", "{r}");
     r
@@ -94,7 +94,7 @@ fn rows(k: &mut Kernel) -> Vec<J> {
         .clone()
 }
 
-fn named(r: &J, name: &str) -> String {
+pub(crate) fn named(r: &J, name: &str) -> String {
     r["facts"]
         .as_object()
         .unwrap()
@@ -337,6 +337,21 @@ fn a_condition_may_read_a_class_a_tag_put_on_by_hand_and_tidal_locking() {
     let mut items = alexs("whiten");
     items[2]["when"] = tag("haunted");
     load(&mut k, items.into());
+    let r = read(&mut k);
+    assert_eq!(r["evidence"][&mars]["body.albedo"]["evidence"], "own-chain");
+    // Its group put out of sight (TG16) changes what screens show, and no more.
+    for e in [
+        json!({"op": "edit_tag", "id": "haunted", "label": "Haunted", "group": "mood",
+               "group_label": "Mood"}),
+        json!({"op": "edit_tag_group", "id": "mood", "carries": {"off": "yes"}}),
+    ] {
+        let r = send(&mut k, e);
+        assert_ne!(r["type"], "error", "{r}");
+    }
+    assert_eq!(
+        starts_for(&mut k, tag("haunted")),
+        std::slice::from_ref(&mars)
+    );
     let r = read(&mut k);
     assert_eq!(r["evidence"][&mars]["body.albedo"]["evidence"], "own-chain");
     assert_eq!(r["facts"][&earth], before["facts"][&earth]);

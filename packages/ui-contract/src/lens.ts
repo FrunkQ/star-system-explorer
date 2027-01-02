@@ -9,7 +9,7 @@ import type { Cost } from "../../contracts/src/index.ts";
 import { COSTS, TIER_RUNS_UP_TO } from "./style.ts";
 import type { ObserveSetup } from "./data-views.ts";
 import type { SeatPlan } from "./seats.ts";
-import { EVERYONE } from "./seats.ts";
+import { EVERYONE, asPlayed } from "./seats.ts";
 
 export const LENS_SCHEMA = "sse.lens/0" as const;
 
@@ -132,7 +132,9 @@ export function playerLenses(setup: ObserveSetup | undefined, plan?: SeatPlan): 
   out.push({ ...base, id: "players", label: "As the table sees it", description: "What everyone at the table has been shown: each body through its own view (the Scanned button).", view_as: EVERYONE });
   for (const a of plan?.audiences ?? []) {
     if (a.id === EVERYONE) continue;
-    out.push({ ...base, id: `players.${a.id}`, label: `As ${a.label} sees it`, description: `What ${a.label} has discovered.`, view_as: a.id });
+    // As its screen does: a role of the crew knows what the table does too (CN2).
+    const seat = plan!.seats?.find((s) => s.audience === a.id && s.authority === "player");
+    out.push({ ...base, id: `players.${a.id}`, label: `As ${a.label} sees it`, description: `What ${a.label} has discovered.`, view_as: seat ? asPlayed({ seats: [seat] }, seat).audience : a.id });
   }
   for (const v of setup?.views ?? []) {
     out.push({ ...base, id: `view.${v.id}`, label: `Through ${v.label}`, description: v.description ?? `Every body through the ${v.label} view.`, data: v.id, view_as: EVERYONE });

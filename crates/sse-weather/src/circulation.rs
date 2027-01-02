@@ -29,7 +29,14 @@ pub fn circulation(s: &WeatherSettings, c: &Conditions) -> Circulation {
 }
 
 /// What condenses first going up from the ground, and where.
+/// IF3: nothing where the air is its own ice's breath: ice at its freezing
+/// point is then the coldest thing the air touches, so it grows warmer going
+/// up (Pluto's from about 38 K to 100 K; Gladstone et al. 2016) and nothing
+/// rises and clouds.
 pub fn condensation(s: &WeatherSettings, c: &Conditions) -> Option<Condensation> {
+    if sse_climate::ebm::air_is_its_ices_breath(&s.climate, c) {
+        return None;
+    }
     let mut best: Option<Condensation> = None;
     for sub in &s.climate.substances {
         let Some(base_m) = base_of(s, c, sub) else {

@@ -2,7 +2,7 @@
 // all knowledge and whose intents apply at once (H8.8).
 import type { SeatBrand } from "./brand.ts";
 import type { Json } from "./json.ts";
-import { GM } from "./access.ts";
+import { GM, membersOf } from "./access.ts";
 import type { ViewRecord } from "./bookmark.ts";
 import type { Approach } from "./approach.ts";
 import type { Freedom } from "./freedom.ts";
@@ -47,6 +47,8 @@ export interface ShownPlace extends ViewRecord {
    * screen gets its levels ready, says so to the GM (a `ready` on the wire), and waits for `play`.
    */
   travel?: Approach;
+  /** A tab of this role's console to open in front (CN1, console.ts), by its id; one the role has not got opens nothing. */
+  console?: string;
   /** The GM pressed Play on this travelogue (TL5): every screen starts it together. Absent, the screens wait. */
   play?: number;
 }
@@ -100,7 +102,7 @@ export function isSentPhoto(x: unknown): x is SentPhoto {
  */
 export function photoFor(s: Shown, audience: string): Shown {
   if ("off" in s || !s.photo) return s;
-  if (audience === GM || s.photo.audience === audience || s.photo.gm_view === true) return s;
+  if (audience === GM || membersOf(s.photo.audience).every((a) => membersOf(audience).includes(a)) || s.photo.gm_view === true) return s;
   const { photo, ...rest } = s;
   return { ...rest, photo_withheld: photo.what };
 }
@@ -184,7 +186,26 @@ export interface Seat {
    * everyone clears it.
    */
   shown?: Shown;
+  /** What is on this seat's console (CN1), each entry as its audience may have it. Like `shown`, sent and never saved with the seat. */
+  console?: import("./console.ts").ConsoleEntry[];
+  /** Changes with every send to this seat, so a tab the player opened gives way even to the same place sent again. Only with a console. */
+  turn?: string;
+  /**
+   * The other roles this seat's screen plays too (CN2), by seat id, or every one there is (a game for one): a tab for
+   * each, and it knows what any of them knows. Each stays a role of its own, with its own knowledge, screen and console.
+   */
+  plays?: string[] | typeof EVERY_ROLE;
+  /** It knows what the whole table has been told besides what it alone has (CN2): a member of the crew. */
+  with_table?: true;
+  /** What each of those roles is shown and keeps, as this seat's screen may have it. Like `shown`, sent and never saved with the seat. */
+  parts?: SeatPart[];
 }
+
+/** `Seat.plays` for a seat that plays every role, those made later too. */
+export const EVERY_ROLE = "every";
+
+/** One role a seat plays besides its own (CN2), as its screen gets it. */
+export type SeatPart = Pick<Seat, "id" | "label" | "shown" | "console" | "turn" | "screens" | "kit" | "palette" | "brand">;
 
 export type Decision = { action: "apply" } | { action: "ask_gm" } | { action: "refuse"; reason: string };
 

@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { cieXyz, exposeAurora, kiloRayleighRadiance, lineRgb, planAurora, type AuroraJson, type AuroraWorld } from "../src/aurora.ts";
+import { auroraOnGround, cieXyz, exposeAurora, kiloRayleighRadiance, lineRgb, planAurora, type AuroraJson, type AuroraWorld } from "../src/aurora.ts";
 import type { FieldReadJson } from "../src/field.ts";
 import { luminousEfficacy, starLuxAtTop } from "../src/lights.ts";
 
@@ -339,4 +339,91 @@ test("the shells add light and never cover: a clear canvas stays clear round the
     assert.deepEqual([mat.blendSrc, mat.blendDst, mat.blendSrcAlpha, mat.blendDstAlpha], [OneFactor, OneFactor, ZeroFactor, OneFactor]);
   }
   a.dispose();
+});
+
+test("a look from the ground takes enough steps that where they fall does not show", async () => {
+  const { auroraAlong, SKY_STEPS } = await import("../src/aurora-curtains.ts");
+  // Earth in the storm of 4 August 2026 from 57° N, 98° W: the real card drew a hatch here at 48 steps.
+  const oval = { colatitude_rad: 0.5028, width_rad: 0.18816, diffuse: false, night_shift_rad: 0.10056, midnight_bias: 0.5, curtains: { share: 0.3426, width_rad: 0.003763, count: 3, contrast: 1 } };
+  const layers = [
+    { ...oval, radius: 1.0173442, thickness: 0.0038612, rgb: [5.29e-9, 2.365e-8, 0] },
+    { ...oval, radius: 1.031663, thickness: 0.0339468, rgb: [2.33e-10, 0, 0] },
+  ] as Parameters<typeof auroraAlong>[0];
+  const axis = [0.16088, 0.5563661, 0.8152136];
+  const sun = [0, Math.cos(1.2217), -Math.sin(1.2217)];
+  const D = Math.PI / 180;
+  let worst = 0;
+  for (const el of [35, 42, 50, 62])
+    for (const az of [-30, -10, 0, 10, 20, 30]) {
+      const d = [Math.sin(az * D) * Math.cos(el * D), Math.cos(az * D) * Math.cos(el * D), Math.sin(el * D)];
+      const g = [0.06, 0.19, 0.31, 0.44, 0.56, 0.69, 0.81, 0.94].map((at) => auroraAlong(layers, axis, sun, [0, 0, 1], d, SKY_STEPS, at)[1]);
+      const mean = g.reduce((a, b) => a + b) / g.length;
+      assert.ok(mean > 0, `light at ${el}°, ${az}°`);
+      worst = Math.max(worst, (Math.max(...g) - Math.min(...g)) / mean);
+    }
+  assert.ok(worst < 0.01, `the sum moves by ${(100 * worst).toFixed(1)} % with where its steps fall`);
+});
+
+test("no curtain hangs farther from its oval than the picture looks for one", async () => {
+  const { FOLDS, REACH, ovalLight } = await import("../src/aurora-curtains.ts");
+  assert.ok(FOLDS.length > 0);
+  const o = { colatitude: 0.5, width: 0.19, diffuse: false, shift: 0, bias: 0, share: 1, curtain: 0.004, count: 4, contrast: 12, lines: [] };
+  let inside = 0;
+  for (let i = 0; i < 40000; i++) {
+    const c = 0.2 + 0.6 * ((i * 0.6180339887) % 1);
+    const a = i * 0.0137;
+    const light = ovalLight(o, [0, 0, 1], [0, 0, 0], [Math.sin(c) * Math.cos(a), Math.sin(c) * Math.sin(a), Math.cos(c)]);
+    if (Math.abs(c - o.colatitude) > REACH * o.width + 3 * o.curtain) assert.ok(light < 1e-6, `${light} at ${c}`);
+    else inside = Math.max(inside, light);
+  }
+  assert.ok(inside > 1);
+});
+
+test("AU4: the tilted axis leans toward the longitude the world's record gives, and only says so when it gives none", () => {
+  const e = W("earth-handed");
+  const read = { ...e.read, field: null } as unknown as Read;
+  const at = planAurora(read, { ...e.world, tilt_deg: 47, tilt_longitude_deg: -122 });
+  const D = Math.PI / 180;
+  const want = [Math.sin(47 * D) * Math.cos(-122 * D), Math.sin(47 * D) * Math.sin(-122 * D), Math.cos(47 * D)];
+  at.axis.forEach((x, i) => assert.ok(Math.abs(x - want[i]!) < 1e-12, `${at.axis} against ${want}`));
+  assert.ok(!at.caveats.some((c) => /longitude is not published/.test(c)));
+  assert.ok(planAurora(read, { ...e.world, tilt_deg: 47 }).caveats.some((c) => /longitude is not published/.test(c)));
+});
+
+test("AU4: an aurora lights the ground under it by the light its sky holds, and not by day nor far from the oval", async () => {
+  const { auroraAlong } = await import("../src/aurora-curtains.ts");
+  const w = { ...W("earth-handed").world, tilt_deg: 0 };
+  const p = planAurora(W("earth-handed").read, w);
+  const lat = 90 - (p.layers[0]!.colatitude_rad * 180) / Math.PI;
+  const a = auroraSky(p, w.radius_m, { lat_deg: lat, lon_deg: 0 }, "camera", SUN_LUX, 1)!;
+  const night = [0, 0, -1];
+  // The whole sky's light on level ground, each look's own glow by the cosine.
+  let whole = 0;
+  const n = 24;
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < 2 * n; j++) {
+      const z = Math.sqrt((i + 0.5) / n);
+      const az = ((j + 0.5) / (2 * n)) * 2 * Math.PI;
+      const s = Math.sqrt(1 - z * z);
+      whole += (auroraAlong(a.layers, a.axis, night, [0, 0, 1], [s * Math.cos(az), s * Math.sin(az), z], 24)[1] * Math.PI) / (2 * n * n);
+    }
+  const sheet = auroraOnGround(a, night)[1];
+  assert.ok(whole > 0 && Math.abs(sheet / whole - 1) < 0.2, `${sheet} against the sky's own ${whole}`);
+  assert.deepEqual(auroraOnGround(a, [0, 0, 1]), [0, 0, 0], "none by day");
+  const far = 30 * (Math.PI / 180);
+  assert.ok(auroraOnGround(a, night, [0, -Math.sin(far), Math.cos(far)])[1] < 1e-3 * sheet, "none far toward the equator");
+});
+
+test("from space the ovals go round with the world: a field's lean keeps its longitude as the ground turns (AU4)", async () => {
+  const { auroraTurn } = await import("../src/gpu-aurora.ts");
+  const { Vector3 } = await import("three");
+  const day = (a: number) => [[Math.cos(a), Math.sin(a), 0], [-Math.sin(a), Math.cos(a), 0], [0, 0, 1]];
+  for (const a of [0, 1, 3]) {
+    // A lean toward longitude 0, which the turn has carried to the angle a.
+    const at = new Vector3(0.6, 0, 0.8).applyMatrix4(auroraTurn({ rel: [0, 0, -5], radius: 2, frame: day(a) }, [0, 0, 1]));
+    const want = [1.2 * Math.cos(a), 1.2 * Math.sin(a), 1.6 - 5];
+    for (let i = 0; i < 3; i++) assert.ok(Math.abs(at.getComponent(i) - want[i]!) < 1e-9, `${a}: ${at.toArray()}`);
+  }
+  const pole = new Vector3(0, 0, 1).applyMatrix4(auroraTurn({ rel: [0, 0, 0], radius: 1 }, [0, 1, 0]));
+  assert.ok(Math.abs(pole.y - 1) < 1e-9, "without axes of its own, by its pole");
 });

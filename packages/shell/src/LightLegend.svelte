@@ -10,9 +10,10 @@
 
   import HeatKey from "../../chart-grammar/src/HeatKey.svelte";
 
-  let { lens, lights, missing, names }: { lens: ViewLens; lights: readonly LightDescription[]; missing: readonly string[]; names: ReadonlyMap<string, string> } = $props();
+  let { lens, enhanced = false, lights, missing, names }: { lens: ViewLens; /** The camera's contrast or a filter is on (camera-filters.ts). */ enhanced?: boolean; lights: readonly LightDescription[]; missing: readonly string[]; names: ReadonlyMap<string, string> } = $props();
 
   const recipe = $derived(lensRecipe(lens));
+  const honesty = $derived(enhanced && recipe?.honesty === "actual" ? "actual-enhanced" : recipe?.honesty);
   const stubbed = $derived(lights.filter((l) => l.stubbed));
   let open = $state(false);
   let why = $state<string | null>(null);
@@ -37,13 +38,13 @@
   onresize={() => open && place()} />
 
 {#if recipe}
-<span class="light" bind:this={root} data-light={lens.id} data-honesty={recipe.honesty} data-stubbed={stubbed.length}>
+<span class="light" bind:this={root} data-light={lens.id} data-honesty={honesty} data-stubbed={stubbed.length}>
   <button type="button" class="toggle" bind:this={toggle} aria-expanded={open} aria-controls="{id}-panel" onclick={() => (place(), (open = !open))} title="What the colours mean (choose the lens in the view controls)">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" /></svg>
     Colours: {lens.name}
   </button>
   <span class="chip" data-legend-chip title={recipe.legend}>
-    {HONESTY_WORDS[recipe.honesty]}{#if stubbed.length}<span class="stub">&nbsp;· stubbed spectra</span>{/if}
+    {HONESTY_WORDS[honesty ?? recipe.honesty]}{#if stubbed.length}<span class="stub">&nbsp;· stubbed spectra</span>{/if}
   </span>
   {#if open}
     <div class="panel" id="{id}-panel" role="group" aria-label="What the colours mean" style:bottom="{bottom}px">

@@ -65,6 +65,7 @@
       <button onclick={() => (takeoff.leave(), onchange())} data-rocket-away>Take it away</button>
     {/if}
   {/if}
+  {#if choice?.worked_out}<span class="says" data-rocket-worked-out>Its nose cone is worked out from its top stage. Its launch record doesn't list one.</span>{/if}
   <button onclick={onclose} data-rockets-close>Close</button>
   {#if weighing && reads && takeoff.asked}<div class="fuel"><FuelLoads reader={reads} trip={{ way: "up", ...takeoff.asked }} aboard_kg={takeoff.asked.rocket.stages.reduce((sum, s) => sum + s.propellant_kg, 0)} note={takeoff.asked.rocket.stages.length > 1 ? "Every stage is filled to the same share." : ""} /></div>{/if}
   {#if said || words}<span class="says" role="status" data-rocket-says>{said || words}</span>{/if}

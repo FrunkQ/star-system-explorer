@@ -100,23 +100,29 @@
      "t_myr_at_1au": 1.0
     },
     "comet": {
-     "about": "A nucleus's ices sublimate where sunlight can pay their latent heat: each ice's free-sublimation energy balance (Cowan and A'Hearn 1979) with its vapour curve, molar mass and lifetime in sunlight read from the sheet. The outflow speed is a recalled survey value (fudge SB-comet-coma).",
+     "about": "A nucleus's ices sublimate where sunlight can pay their latent heat: each ice's free-sublimation energy balance (Cowan and A'Hearn 1979) with its vapour curve, molar mass and lifetime in sunlight read from the sheet. What follows from the gas is the chain sse.base.comet: how fast the gas leaves comes from how warm the ice is, and how much dust goes with it from the body's own makeup.",
      "active_fraction": 0.05,
      "insolation_share": 0.25,
      "emissivity": 0.9,
      "phase_integral": 0.3,
-     "dust_to_gas": 1.0,
-     "outflow_km_s_at_1au": 0.85,
      "onset_share": 0.5,
      "onset_insolation_share": 1.0,
      "mantle_factor": 0.1,
-     "tail_age_days": 10.0,
-     "dust_beta": 0.5,
-     "solar_wind_km_s": 400.0,
+     "tail_age_days": 60.0,
+     "grain_porosity": 0.64,
+     "smallest_grain_m": 3e-7,
+     "grain_albedo": 0.04,
+     "grain_push": 1.0,
+     "ion_lasts_s": 200000.0,
+     "ion_spread": 0.05,
+     "handed_tilt_deg": 10.0,
+     "radicals": [
+      {"id": "c2", "per_molecule": 0.0034, "of": "h2o", "made_after_s": 22000.0, "lasts_s": 66000.0, "glow": [[514.0, 4.5e-20]]}
+     ],
      "volatiles": [
-      {"id": "h2o", "group": 3},
-      {"id": "co2", "group": 4},
-      {"id": "co", "group": 5}
+      {"id": "h2o", "group": 3, "ion": {"id": "h2o+", "per_s_at_1au": 3.3e-7, "glow": [[615.0, 2.1e-21]]}},
+      {"id": "co2", "group": 4, "ion": {"id": "co2+", "per_s_at_1au": 6.6e-7, "glow": []}},
+      {"id": "co", "group": 5, "ion": {"id": "co+", "per_s_at_1au": 3.8e-7, "glow": [[390.0, 1.21e-22], [401.0, 1.7e-21], [426.0, 1.46e-21], [439.0, 9.24e-23], [453.0, 2.96e-22], [456.0, 7.68e-22], [470.0, 5.38e-22], [485.0, 3.07e-22], [490.0, 8.4e-23], [506.0, 8.41e-22], [519.0, 5.21e-23], [541.0, 1.9e-22], [549.0, 1.87e-22], [561.0, 9.53e-23], [568.0, 2.19e-22], [588.0, 2.25e-22], [622.0, 1.81e-22], [671.0, 1.03e-22], [698.0, 8.79e-23], [717.0, 9.99e-23], [747.0, 7.63e-23]], "glow_src": "Rousselot et al. 2024 (A&A, arXiv 2311.05700), table 1: each band of the comet-tail system 1 AU from the Sun, those in the eye's range; the wavelengths are the bands' own, from the ion's energy levels"}}
      ]
     },
     "rings": {

@@ -5,7 +5,8 @@
   guess. Selecting a body selects it for the other views of the screen.
 -->
 <script lang="ts">
-  import { pictureFrame, constant, controlOn, fact, subjectName, wordsFor, type PlayerContext, type PlayerScene } from "../../../ui-contract/src/index.ts";
+  import { readShapes, type SmallShape, pictureFrame, constant, controlOn, fact, subjectName, wordsFor, type PlayerContext, type PlayerScene } from "../../../ui-contract/src/index.ts";
+  import { smallBodyOutline } from "../../../renderer/src/small-body.ts";
   import { fitScale, radius, polar } from "../../../chart-grammar/src/scale.ts";
   import { FormsFeed } from "../../system-chart/src/forms-feed.svelte.ts";
   import { topLevel } from "./pick.ts";
@@ -22,12 +23,24 @@
     topLevel(scene).map((s) => {
       const f = fact(s, field);
       const a = typeof f?.value === "number" ? f.value / AU : f?.band ? (f.band[0] + f.band[1]) / 2 / AU : null;
-      return { s, a, name: subjectName(s) };
+      // How stretched its path is, where they know it: one much out of round is drawn so.
+      const e = fact(s, "orbit.eccentricity")?.value;
+      return { s, a, e: typeof e === "number" && e >= 0.25 && e < 1 ? e : 0, name: subjectName(s) };
     }),
   );
   // MG1: the megastructures right round the star that this audience has been shown.
   const picture = $derived(ctx.picture?.() ?? null);
   const built = new FormsFeed(() => picture && { ctx: picture.ctx, system: picture.scene.system, ground: false });
+  // A body too small to be round, in its own outline (issue 1564), asked only from what this audience has of it.
+  let lumps = $state.raw(new Map<string, SmallShape>());
+  $effect(() => {
+    const p = picture;
+    if (!p) return;
+    let on = true;
+    void readShapes(p.ctx.session, p.scene.system, p.scene.subjects.filter((s) => placed.some((b) => b.s.address === s.address)), () => on).then((m) => on && (m.size || lumps.size) && (lumps = m));
+    return () => (on = false);
+  });
+  const formOf = (at: string) => (lumps.has(at) ? smallBodyOutline(lumps.get(at)!, at) : null);
   const suns = $derived(picture?.scene.subjects.filter((s) => s.kind === "star" && !s.orbit) ?? []);
   const rings = $derived(suns.flatMap((s) => built.round(s.address)).map(({ f, far_m }) => ({ f, au: far_m / AU })));
   const placed = $derived(bodies.filter((b) => b.a !== null));
@@ -38,7 +51,7 @@
     ctx.frame?.({ words: `${star ? subjectName(star) : "The system"}: the worlds you know, by distance. Where each is on its ring is not known here, so they are spread round.` });
   });
   const cy = $derived(h / 2);
-  const scale = $derived(fitScale([...placed.map((b) => b.a!), ...rings.map((x) => x.au)], 26, Math.max(60, Math.min(w, h) / 2 - 18)));
+  const scale = $derived(fitScale([...placed.flatMap((b) => (b.e ? [b.a! * (1 - b.e), b.a! * (1 + b.e)] : [b.a!])), ...rings.map((x) => x.au)], 26, Math.max(60, Math.min(w, h) / 2 - 18)));
   // Phase angles are not player data; bodies are spread evenly by order so labels never collide.
   // With `animate` on, bodies drift round their orbits (presentation only; still under reduced motion).
   let drift = $state(0);
@@ -55,6 +68,9 @@
     cancel = pictureFrame(tick);
     return () => cancel();
   });
+  /** How far out a stretched path is, this many degrees round from its farthest. */
+  const along = (b: { a: number | null; e: number }, deg: number) => radius((b.a! * (1 - b.e * b.e)) / (1 - b.e * Math.cos((deg * Math.PI) / 180)), scale);
+  const pathOf = (b: { a: number | null; e: number }, far: number) => Array.from({ length: 73 }, (_, k) => polar(cx, cy, along(b, k * 5), far + k * 5).join(",")).join(" ");
   const angle = (i: number) => 20 + i * (300 / Math.max(1, placed.length)) + drift / (1 + i);
   const showNames = $derived(ctx.params.labels !== false);
   const fontPx = $derived(Number(ctx.params.label_size ?? 15));
@@ -85,9 +101,9 @@
       </g>
     {/each}
     {#each placed as b, i (b.s.address)}
-      {@const r = radius(b.a!, scale)}
+      {@const r = b.e ? along(b, 90) : radius(b.a!, scale)}
       {@const [x, y] = polar(cx, cy, r, angle(i))}
-      <circle class="orbit" {cx} {cy} {r} />
+      {#if b.e}<polyline class="orbit" points={pathOf(b, angle(i) - 90)} />{:else}<circle class="orbit" {cx} {cy} {r} />{/if}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (a button while "select" is on; then it has a tab stop) -->
       <g
         class="body"
@@ -103,7 +119,7 @@
         {#if sel === b.s.address}<circle cx={x} cy={y} r={11 * markScale} class="ring" />{/if}
         {#if ctx.mark}
           {@const m = ctx.mark(b.s)}
-          <Mark mark={{ ...m, size: Math.max(4, Math.min(8, m.size)) * markScale }} cx={x} cy={y} prefix="pc" />
+          <Mark mark={{ ...m, size: Math.max(4, Math.min(8, m.size)) * markScale }} cx={x} cy={y} prefix="pc" form={formOf(b.s.address)} />
           {#if showNames}<text x={x + 12 * markScale} y={y - 10 * markScale}>{b.name}</text>{/if}
         {:else}
           <circle cx={x} cy={y} r={6 * markScale} class="dot" />

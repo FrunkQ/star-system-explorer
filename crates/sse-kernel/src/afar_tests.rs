@@ -31,6 +31,21 @@ fn mapped(k: &mut Kernel) -> [f64; 2] {
 /// The Sun in the sky from ten light years off: its magnitude to the eye and
 /// in the near infrared, none where it is past what is asked for.
 fn in_the_sky(k: &mut Kernel) -> Option<[f64; 2]> {
+    let (star, ask) = sky_ask(k);
+    let r = send(k, ask);
+    let stars = r["sky"]["stars"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{r}"));
+    let s = stars.iter().find(|s| s["address"] == star.as_str())?;
+    let of = |b: &str| {
+        let all = s["magnitudes"].as_array().unwrap();
+        num(&all.iter().find(|m| m["band"] == b).unwrap()["m_vega"])
+    };
+    Some([of("V"), of("Ks")])
+}
+
+/// The Sun's star, and the ask of the sky it is seen in.
+pub(crate) fn sky_ask(k: &mut Kernel) -> (String, Value) {
     let r = send(k, json!({"op": "star_slot", "system": SYS}));
     let star = r["slot"]["star"].as_str().unwrap().to_string();
     let r = send(
@@ -46,16 +61,7 @@ fn in_the_sky(k: &mut Kernel) -> Option<[f64; 2]> {
     let p = pin.orbit.xyz(t);
     let ask = json!({"op": "sky_from_here", "position_pc": [p[0] + 3.0, p[1], p[2]],
         "t_myr": t, "limit_mag": 3.0, "band": "Ks", "bands": ["V", "Ks"], "galaxies": false});
-    let r = send(k, ask);
-    let stars = r["sky"]["stars"]
-        .as_array()
-        .unwrap_or_else(|| panic!("{r}"));
-    let s = stars.iter().find(|s| s["address"] == star.as_str())?;
-    let of = |b: &str| {
-        let all = s["magnitudes"].as_array().unwrap();
-        num(&all.iter().find(|m| m["band"] == b).unwrap()["m_vega"])
-    };
-    Some([of("V"), of("Ks")])
+    (star, ask)
 }
 
 #[test]

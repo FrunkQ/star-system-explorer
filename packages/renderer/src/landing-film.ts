@@ -1,16 +1,16 @@
 // The film of a landing (ship flight design 9.3, TV11 to TV13): a flown descent cut into shots. A shot is data: a
 // camera, how long it holds the screen, and the mark in the flight that ends it. The marks are the flight's own (its
 // peak heating, the cloud, a height, the touchdown), read from the kernel's telemetry, so the same list cuts any landing
-// on any world: a shot whose mark never comes (heating with no air) is simply not in that film. A cut never skips time;
-// a shot only sets how fast the flight's clock runs while it is on. Pure: positions in the site's frame in metres,
+// on any world: a shot whose mark never comes (heating with no air) is simply not in that film. A cut never skips time.
+// The shots fall into a few legs, and a whole leg runs at one steady, round speed (Alex, 1 Jan 2027: "it changes speed far too often"). Pure: positions in the site's frame in metres,
 // seconds of the flight; nothing here draws.
-import { constant } from "../../ui-contract/src/index.ts";
+import { constant, speedStep } from "../../ui-contract/src/index.ts";
 import type { DescentPlan, DescentSample, RideSample } from "../../ui-contract/src/index.ts";
 import { GREEN_TUBE } from "../../ui-contract/src/index.ts";
 import { handHeld, PULLS_AT, type Hand } from "./ground-hand.ts";
 import { hotGlow, type Daylight } from "./hot-glow.ts";
 import { passGlow } from "./ship-abilities.ts";
-import { curveDrop, playbackKeys } from "./surface-patch.ts";
+import { curveDrop } from "./surface-patch.ts";
 
 type V3 = [number, number, number];
 
@@ -42,13 +42,18 @@ export type FilmMark =
   | { at: "height"; m: number }
   | { at: "touchdown" };
 
+/** The legs of a way down, each flown at one steady speed from its first shot to its last. */
+export type FilmLeg = "fire" | "fall" | "cloud" | "ground";
+
 export interface FilmShot {
   id: string;
   camera: FilmCamera;
   /** Shown as the ship's own screen: the green filled Wireframe with a video picture's faults. */
   screen?: boolean;
-  /** Its share of the film's time, as seconds of a film where every shot is in. */
+  /** About how long it is meant to hold the screen. A leg's shots together say how fast that leg runs (`filmClock`). */
   seconds: number;
+  /** The leg of the way down it opens; left out, it goes on with the one before it. */
+  leg?: FilmLeg;
   until: FilmMark;
   /** Only in a film that comes out of cloud low enough to be watched from the ground (true), or only in one that does not. */
   low_cloud?: boolean;
@@ -63,30 +68,39 @@ export const LOW_CLOUD_M = 3000;
  * out of the grey less of the film than her burn. The long parts are cut with the view from aboard and the ship's screen.
  */
 export const LANDING_FILM: readonly FilmShot[] = [
-  { id: "edge", camera: "outside", seconds: 4.5, until: { at: "heat-rises", share: 0.72 } },
-  { id: "fire", camera: "window", seconds: 3.5, until: { at: "heat-rises", share: 0.88 } },
+  { id: "edge", leg: "fire", camera: "outside", seconds: 7, until: { at: "heat-rises", share: 0.72 } },
+  { id: "fire", camera: "window", seconds: 5, until: { at: "heat-rises", share: 0.88 } },
   // Her own instruments as the hull heats (Alex, 30 Dec 2026), and back outside for the hottest moment.
-  { id: "gauges", camera: "window", screen: true, seconds: 4, until: { at: "heat-rises", share: 0.97 } },
-  { id: "blaze", camera: "outside", seconds: 4, until: { at: "heat-falls", share: 0.9 } },
-  { id: "plasma", camera: "window", seconds: 3.5, until: { at: "heat-falls", share: 0.65 } },
-  { id: "fall", camera: "chase", seconds: 2.5, until: { at: "heat-falls", share: 0.4 } },
-  { id: "screen", camera: "window", screen: true, seconds: 6, until: { at: "height", m: 14000 } },
-  { id: "over", camera: "above", seconds: 4, until: { at: "cloud", edge: "top", else_m: 7000 }, low_cloud: false },
-  { id: "into", camera: "outside", seconds: 6, until: { at: "cloud", edge: "top", share: 0.35, else_m: 7000 }, low_cloud: true },
-  { id: "cloud", camera: "window", seconds: 4, until: { at: "cloud", edge: "base", share: 0.35, else_m: 2500 }, low_cloud: true },
-  { id: "final", camera: "window", screen: true, seconds: 5, until: { at: "cloud", edge: "base", share: 0.1, else_m: 2500 }, low_cloud: true },
-  { id: "mist", camera: "ground", seconds: 3.5, until: { at: "height", m: 450 }, low_cloud: true },
-  { id: "down", camera: "ground", seconds: 10.5, until: { at: "touchdown" }, low_cloud: true },
-  { id: "cloud", camera: "window", seconds: 6, until: { at: "cloud", edge: "base", else_m: 2500 }, low_cloud: false },
+  { id: "gauges", camera: "window", screen: true, seconds: 5, until: { at: "heat-rises", share: 0.97 } },
+  { id: "blaze", camera: "outside", seconds: 8, until: { at: "heat-falls", share: 0.9 } },
+  { id: "plasma", camera: "window", seconds: 6, until: { at: "heat-falls", share: 0.65 } },
+  { id: "fall", leg: "fall", camera: "chase", seconds: 3, until: { at: "heat-falls", share: 0.4 } },
+  { id: "screen", leg: "fall", camera: "window", screen: true, seconds: 5, until: { at: "height", m: 14000 } },
+  { id: "over", leg: "cloud", camera: "above", seconds: 5, until: { at: "cloud", edge: "top", else_m: 7000 }, low_cloud: false },
+  { id: "into", leg: "cloud", camera: "outside", seconds: 12, until: { at: "cloud", edge: "top", share: 0.35, else_m: 7000 }, low_cloud: true },
+  { id: "cloud", leg: "cloud", camera: "window", seconds: 4, until: { at: "cloud", edge: "base", share: 0.35, else_m: 2500 }, low_cloud: true },
+  { id: "final", camera: "window", screen: true, seconds: 5, until: { at: "cloud", edge: "base", share: 0.03, else_m: 2500 }, low_cloud: true },
+  { id: "mist", leg: "ground", camera: "ground", seconds: 5, until: { at: "height", m: 450 }, low_cloud: true },
+  { id: "down", leg: "ground", camera: "ground", seconds: 15, until: { at: "touchdown" }, low_cloud: true },
+  { id: "cloud", leg: "cloud", camera: "window", seconds: 6, until: { at: "cloud", edge: "base", else_m: 2500 }, low_cloud: false },
   { id: "under", camera: "chase", seconds: 6, until: { at: "height", m: 500 }, low_cloud: false },
-  { id: "final", camera: "window", screen: true, seconds: 6, until: { at: "height", m: 100 }, low_cloud: false },
-  { id: "down", camera: "ground", seconds: 7, until: { at: "touchdown" }, low_cloud: false },
+  { id: "final", leg: "ground", camera: "window", screen: true, seconds: 6, until: { at: "height", m: 100 }, low_cloud: false },
+  { id: "down", leg: "ground", camera: "ground", seconds: 10, until: { at: "touchdown" }, low_cloud: false },
 ];
+
+/** About how long that is meant to be, seconds. */
+export const FILM_S = 80;
 
 /** The same for a craft a tower's arms take: once it nears, it is watched from the ground, from its fall on its belly to the arms. */
 export const CAUGHT_FILM: readonly FilmShot[] = LANDING_FILM.filter((s) => s.id !== "final" || s.low_cloud).map((s) =>
-  s.id === "mist" ? { ...s, until: { at: "height", m: 900 } } : s.id === "under" ? { ...s, until: { at: "height", m: 1100 } } : s.id === "down" ? { ...s, seconds: 14 } : s,
+  s.id === "mist" ? { ...s, until: { at: "height", m: 900 } } : s.id === "under" ? { ...s, until: { at: "height", m: 1100 } } : s.id === "down" ? { ...s, seconds: 20 } : s,
 );
+
+/** The same for a craft that comes in on wings: followed down to its wheels' touch, then watched from where it stops as it rolls up. */
+export const RUNWAY_FILM: readonly FilmShot[] = [
+  ...LANDING_FILM.map((s): FilmShot => (s.id === "down" ? { ...s, camera: "chase", until: { at: "height", m: 0 } } : s)),
+  { id: "roll", camera: "ground", seconds: 9, until: { at: "touchdown" } },
+];
 
 /** One shot as cut into this flight: from when to when, seconds of the flight. */
 export interface FilmCut {
@@ -268,25 +282,31 @@ export function cutFilm(shots: readonly FilmShot[], tel: readonly DescentSample[
 export interface FilmClock {
   t_s: number[];
   u: number[];
+  /** How long it plays at its own pace, seconds. */
+  length_s: number;
 }
+/** Past this many times life a leg is a fast forward: it is silent. Slower than that she is still heard. */
+export const FORWARD_PAST = 10;
 /**
- * The clock of a film, or of one camera flown from end to end (no cuts): within a shot the flight runs at a steady
- * apparent motion of the ground (`playbackKeys`), and each shot has its own share of the time.
+ * The clock of a film's cuts. Every leg runs at one steady speed, a round one that can be read off a corner (`speedStep`), the
+ * nearest to what its shots ask for together, and never slower than life. Until 1 January 2027 each shot had its share of a
+ * minute and the ground's apparent motion set the speed inside it: 26 changes of speed in one landing.
+ * `stretch`: how much longer than its shots ask for the film is wanted.
  */
-export function filmClock(track: readonly FlownPoint[], ground_z: number, radius_m: number, cuts: readonly FilmCut[]): FilmClock {
-  if (track.length < 2) return { t_s: track.map((p) => p.t_s), u: track.map(() => 0) };
-  // Heights are over the curved ground under it, not over the site's level plane, which a far craft is well below.
-  const level = (ps: readonly FlownPoint[]) => ps.map((p) => ({ t_s: p.t_s, x: p.x, y: p.y, z: Math.hypot(p.x, p.y, p.z + radius_m) - radius_m }));
-  if (!cuts.length) return { t_s: track.map((p) => p.t_s), u: playbackKeys(level(track), ground_z) };
-  const total = cuts.reduce((a, c) => a + c.shot.seconds, 0);
-  const clock: FilmClock = { t_s: [cuts[0]!.from_s], u: [0] };
-  let done = 0;
+export function filmClock(track: readonly FlownPoint[], cuts: readonly FilmCut[], stretch = 1): FilmClock {
+  const legs: { from_s: number; to_s: number; seconds: number; leg: FilmLeg | undefined }[] = [];
   for (const c of cuts) {
-    const inside = [flownAt(track, c.from_s), ...track.filter((p) => p.t_s > c.from_s + 1e-6 && p.t_s < c.to_s - 1e-6), flownAt(track, c.to_s)];
-    const keys = playbackKeys(level(inside), ground_z);
-    for (let i = 1; i < inside.length; i++) (clock.t_s.push(inside[i]!.t_s), clock.u.push((done + keys[i]! * c.shot.seconds) / total));
-    done += c.shot.seconds;
+    const on = legs[legs.length - 1];
+    if (on && (c.shot.leg === undefined || c.shot.leg === on.leg)) ((on.to_s = c.to_s), (on.seconds += c.shot.seconds));
+    else legs.push({ from_s: c.from_s, to_s: c.to_s, seconds: c.shot.seconds, leg: c.shot.leg });
   }
+  // With nothing to cut it is flown as it happens.
+  if (!legs.length) legs.push({ from_s: track[0]?.t_s ?? 0, to_s: track[track.length - 1]?.t_s ?? 0, seconds: Infinity, leg: undefined });
+  const long = legs.map((l) => (l.to_s - l.from_s) / speedStep((l.to_s - l.from_s) / (l.seconds * stretch)));
+  const length_s = long.reduce((a, b) => a + b, 0) || 1;
+  const clock: FilmClock = { t_s: [legs[0]!.from_s], u: [0], length_s };
+  let done = 0;
+  legs.forEach((l, i) => ((done += long[i]!), clock.t_s.push(l.to_s), clock.u.push(done / length_s)));
   clock.u[clock.u.length - 1] = 1;
   return clock;
 }
@@ -329,8 +349,11 @@ export function playOn(c: FilmClock, u: number, dt_s: number, length_s: number, 
 /** How fast the flight's clock is running against life at this moment of the film, at a pace. */
 export function playRate(c: FilmClock, u: number, length_s: number, pace: number): number {
   if (!(pace > 0)) return 0;
-  const step = 0.2 / length_s;
-  return Math.pow(Math.max(1, (filmTime(c, Math.min(1, u + step)) - filmTime(c, u)) / 0.2), Math.min(1, pace));
+  // The stretch it is in now, not what comes after it: read ahead, the last pictures before a change had neither's speed.
+  const next = c.u.findIndex((x) => x > u + 1e-9);
+  const i = next < 0 ? c.u.length - 1 : Math.max(1, next);
+  const over = (c.u[i]! - c.u[i - 1]!) * length_s;
+  return Math.pow(Math.max(1, over > 0 ? (c.t_s[i]! - c.t_s[i - 1]!) / over : 1), Math.min(1, pace));
 }
 
 /** The cut on at a second of the flight, and how far through it (0 to 1). */
@@ -400,6 +423,7 @@ export function telemetryAt(tel: readonly DescentSample[], t_s: number): Descent
     heat_w_cm2: mix(a.heat_w_cm2, b.heat_w_cm2),
     phase: b.phase,
     thrust: mix(a.thrust, b.thrust),
+    ...(b.nose_up_deg !== undefined ? { nose_up_deg: mix(a.nose_up_deg ?? b.nose_up_deg, b.nose_up_deg) } : {}),
   };
 }
 
@@ -445,6 +469,15 @@ export function craftUp(velocity: V3, up: V3, lift_to_drag = 0): V3 {
     }
   }
   return norm([up[0] + (back[0] - up[0]) * w, up[1] + (back[1] - up[1]) * w, up[2] + (back[2] - up[2]) * w]);
+}
+
+/** Which way a winged craft's nose points: `nose_up_deg` above the wind it meets, as the kernel flies it; level, along `heading`, as it stands. */
+export function gliderNose(velocity: V3, up: V3, heading: V3, nose_up_deg: number): V3 {
+  const wind = norm(Math.hypot(...velocity) > 0.5 ? velocity : heading);
+  const along = up[0] * wind[0] + up[1] * wind[1] + up[2] * wind[2];
+  const lift = norm([up[0] - along * wind[0], up[1] - along * wind[1], up[2] - along * wind[2]]);
+  const a = (nose_up_deg * Math.PI) / 180;
+  return norm([0, 1, 2].map((k) => wind[k]! * Math.cos(a) + lift[k]! * Math.sin(a)) as V3);
 }
 
 /** How far a craft that falls belly first has turned onto its tail: 0 on its belly, 1 upright. Its engines light and swing it: the same steady push one way, then the other, as the kernel flies (`sse.flight.turned_so_far`). */

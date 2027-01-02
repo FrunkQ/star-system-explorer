@@ -170,12 +170,27 @@
             "src": "hoerner-1965",
             "check": "unverified"
           },
+          "chutes": {
+            "first": { "cd": 0.55, "max_mach": 1.4, "max_q_pa": 10000.0, "fill_s": 3.0, "opens_m": 7000.0 },
+            "main": { "cd": 0.8, "max_mach": 0.8, "max_q_pa": 4300.0, "fill_s": 10.0, "opens_m": 3000.0 },
+            "crowded": 0.9,
+            "why": "how parachutes hold where a craft's parts say only how wide they are (LA4, fudge register): a ribbon one at 0.55 and a round one with rings at 0.8 of its cloth laid flat, and one of several leaning out from the others holds nine tenths (Knacke 1992, chapter 5, from memory); the hardest winds they open in are Apollo's, about 10 kPa for the small ones and 4.3 for the mains (from memory); they open about 7 and 3 km up, as Apollo's and Orion's do",
+            "check": "unverified"
+          },
           "wing": {
             "cl_max": 1.0,
             "aspect": 2.3,
             "sweep_deg": 45.0,
             "l_over_d": 1.0,
             "max_span_over_length": 1.5,
+            "span_efficiency": 0.8,
+            "entry_nose_up_deg": 40.0,
+            "spare_speed": 1.2,
+            "flare_lift": 0.35,
+            "brakes": 0.25,
+            "brakes_after_s": 6.0,
+            "wheels_speed_m_s": 100.0,
+            "flown_why": "how a winged craft is flown down where its parts do not say (LA3, fudge register): how near its lift is to the best spread along the span (0.7 to 0.95 for most wings, Anderson); its nose 40 degrees up on entry and about a third of its weight in extra lift to pull level, as the Space Shuttle flew; landing a fifth faster than the slowest it can fly, as aircraft do; brakes of a quarter of its weight once its nose is down",
             "why": "a delta like the Space Shuttle's: aspect about 2.3, landing lift coefficient about 1, lift over drag about 1 on entry; wings longer than one and a half hulls are not drawn (authored)",
             "src": "nasa-shuttle-aero",
             "check": "unverified"

@@ -129,6 +129,7 @@ export interface ScreenSeat {
   report(error?: string): void;
   agents(with_?: { orac?: string; describe?: string; tars?: string }): void;
   startSheet(): void;
+  thisDevice(): void;
   make(tab: (typeof MAKE_TABS)[number]): void;
   campaign(pick: boolean): void;
   fresh(): void;
@@ -165,6 +166,7 @@ export interface ScreenSeat {
   /** Play the travelogue on air on every screen together (TL5); why not when none waits. */
   travelPlay(): Ran;
   openBookmarks(): void;
+  openBigScreen(): void;
   /** Take a postcard of the view; "stay" keeps the view in front (the shutter), "wall" opens the wall on the card. */
   takePostcard(then?: "stay" | "wall"): void;
   /** The answer to a postcard that shows what the campaign does not hold yet. */
@@ -469,6 +471,7 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     run: (s, a) => s.agents({ ...(a.tars !== undefined ? { tars: str(a, "tars") } : {}), ...(a.orac !== undefined ? { orac: str(a, "orac") } : {}), ...(a.describe !== undefined ? { describe: str(a, "describe") } : {}) }),
   },
   { id: "start_sheet", words: "Open the start sheet.", args: [], run: (s) => s.startSheet() },
+  { id: "this_device", words: "Open This device: keep the app and packs on it, and see what ever leaves it.", args: [], run: (s) => s.thisDevice() },
   { id: "make", words: "Make a system: import a V3 save, or grow a new one.", args: [pick("tab", MAKE_TABS, "Which way.")], run: (s, a) => s.make(a.tab as (typeof MAKE_TABS)[number]) },
   {
     id: "campaign",
@@ -605,6 +608,7 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   },
   { id: "type_add", words: "Type the distance for the body or construct being added.", args: [], run: (s) => s.typeAdd() },
   // Bookmarks and postcards.
+  { id: "big_screen", words: "Open or close the Big screen panel: change what the table sees without leaving where you are.", args: [], keys: [{ key: "s" }], run: (s) => s.openBigScreen() },
   { id: "bookmarks", words: "Open the Keep a postcard list.", args: [], keys: [{ key: "b" }], run: (s) => s.openBookmarks() },
   {
     id: "take_postcard",

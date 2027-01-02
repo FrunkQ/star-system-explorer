@@ -73,6 +73,23 @@ fn titans_sea() -> (Option<String>, f64) {
     (c.liquid, c.ocean_fraction)
 }
 
+/// TX2a: whether Miranda's ice cracks when the sea under it, freezing, has
+/// pulled it apart by a hundredth.
+fn mirandas_ice_cracks() -> bool {
+    let mut all = sse_surface::scenario::fixtures().into_iter();
+    let miranda = all.find(|f| f.body.label == "Miranda").unwrap().body;
+    let env = sse_surface::envelope(&sse_surface::scenario::settings(), &miranda);
+    let step = sse_surface::faults::ShellStep {
+        age_s: 1e17,
+        shell_m: 3e4,
+        heat_out_w_m2: 0.02,
+        t_surface_k: 60.0,
+        pulled: 0.01,
+        pushed: 0.0,
+    };
+    sse_surface::faults::cliffs(&sse_surface::faults::law(), &env, &step).is_some()
+}
+
 /// TS2: both blocks of the lakes' chain, and what starts it, are the user's to change, and the climate follows.
 #[test]
 fn a_change_to_the_lakes_chain_changes_a_worlds_sea() {
@@ -137,6 +154,20 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
     assert_eq!(r["type"], "adopted", "{r}");
     let r = ask(&mut k, json!({"op": "resolved_system", "system": sys}));
     assert_eq!(r["type"], "system_resolved", "{r}");
+    // MP1: where the moon of a world on its side is.
+    let bodies = json!([
+        {"address": "u:st/sys:9/star:0", "facts": {"body.kind": "star", "body.mass": 2.0e30}},
+        {"address": "u:st/sys:9/body:1", "facts": {"body.kind": "planet", "body.mass": 9.0e25, "body.radius": 2.5e7,
+            "body.rotation_period": 62000.0, "body.obliquity": 1.7, "orbit.host": "u:st/sys:9/star:0",
+            "orbit.semi_major_axis": 3.0e12}},
+        {"address": "u:st/sys:9/body:1/body:1", "facts": {"body.mass": 1e20, "orbit.host": "u:st/sys:9/body:1",
+            "orbit.semi_major_axis": 4.0e8}},
+    ]);
+    let r = ask(
+        &mut k,
+        json!({"op": "orbits_at", "system": "u:st/sys:9", "at_s": [0], "bodies": bodies}),
+    );
+    assert!(r["bodies"].is_array(), "{r}");
     let r = ask(&mut k, json!({"op": "read_composition", "system": sys}));
     assert_eq!(r["type"], "composition_read", "{r}");
     let r = ask(
@@ -144,6 +175,12 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
         json!({"op": "ship_sums", "build": crate::ship_sums_tests::example("kestrel")}),
     );
     assert_eq!(r["type"], "ship_sums_are", "{r}");
+    // SB5: a comet at its closest to a star.
+    let r = ask(
+        &mut k,
+        json!({"op": "make_small_body", "system": sys, "address": "u:st/sys:1/small:gm-1", "kind": "comet-nucleus", "diameter_km": 5.0, "a_au": 3.0, "e": 0.8}),
+    );
+    assert_eq!(r["body"]["activity"]["active"], true, "{r}");
     // MG1: one of each structure, tried where it could stand.
     let r = ask(&mut k, json!({"op": "resolved_system", "system": sys}));
     let facts = r["facts"].as_object().unwrap();
@@ -188,6 +225,11 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
         );
         assert_eq!(r["type"], "star_engines_read", "{r}");
     }
+    // VE1 and VE3: worlds that erupt: lava, a sea under ice, ice in sunlight.
+    for world in ["Io", "Enceladus", "Triton"] {
+        let r = ask(&mut k, json!({"op": "read_eruptions", "fixture": world}));
+        assert_eq!(r["type"], "eruptions_read", "{r}");
+    }
     let p = k.physics.clone();
     sse_physics::with(&p, p.constants(), || {
         let model = sse_place::scenario::model();
@@ -201,8 +243,30 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
         }))
         .unwrap();
         model.forward(&sys, lum, &causes).unwrap();
+        // IF1 and IF2: a small outer moon's dust, and a shell its tide cracks.
+        let moon = |a_au: f64, radius: f64, mass: f64| -> sse_surface::Body {
+            serde_json::from_value(json!({
+                "address": "u:st/sys:1/body:5/body:1", "label": "m", "mass_earth": mass,
+                "radius_earth": radius, "core_mass_fraction": 0.0, "age_gyr": 4.5, "climate": {"from": "fixed", "t_surface_k": 90.0},
+                "orbit": {"a_au": a_au, "e": 0.0, "host_msun": 2.86e-4}
+            }))
+            .unwrap()
+        };
+        let (me, far) = (moon(0.0238, 0.115, 3e-4), moon(0.0864, 0.0167, 1.4e-6));
+        let [me, far] = [&me, &far].map(|body| sse_surface::outer_dust::DustMoon {
+            body,
+            tilt_rad: 0.0,
+        });
+        sse_surface::outer_dust::outer_dust(&me, &[far], 5.68e26, None).unwrap();
+        let europa = [1.898e27, 4.8e22, 1.5608e6, 6.709e8, 0.0094, 1.315];
+        sse_surface::tide_cracks::daily(europa, 1.69, "").unwrap();
+        // IF3: a cold world whose air is its own ice's breath.
+        let cold = [38.0, 37.4, 0.62, 0.87, 0.005, 7.8e9, 2.5e5, 0.028];
+        sse_surface::frozen_air::chain(cold, 1.1, "").unwrap();
         // TS2: the climate of a world with lakes and no ocean.
         titans_sea();
+        // TX2a: ice a freezing ocean has pulled apart.
+        assert!(mirandas_ice_cracks());
         // ND2: the colour of a star whose air is known.
         let star = BTreeMap::from([
             ("body.mass", 1.2e30),
@@ -226,7 +290,7 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
 fn every_kernel_start_point_runs_the_flows_that_declare_it() {
     let packs = packs();
     let want = declared(&packs);
-    // Absolute: the twenty-five flows the kernel runs itself, by name.
+    // Absolute: the thirty-six flows the kernel runs itself, by name.
     let pair = |a: &str, b: &str| (a.to_string(), format!("sse.{b}"));
     assert_eq!(
         want,
@@ -246,16 +310,27 @@ fn every_kernel_start_point_runs_the_flows_that_declare_it() {
             pair("built.worked", "base.star-push"),
             pair("climate.asked", "base.landform-seas"),
             pair("galaxy.drawn", "base.galaxy-turning"),
+            pair("ice.sunlit", "base.comet"),
             pair("light.asked", "base-light.body-emission"),
             pair("light.asked", "base-light.surface-colour"),
             pair("makeup.asked", "base.planetesimal-water"),
             pair("ship.summed", "base.ship-tank-wall"),
             pair("system.formed", "base.planet-heat"),
+            pair("vent.worked", "base.eruption"),
+            pair("vent.worked", "base.eruption-lava"),
+            pair("vent.worked", "base.eruption-ocean"),
+            pair("vent.worked", "base.eruption-spell"),
+            pair("vent.worked", "base.eruption-sunlit"),
             pair("world.placed", "base.planet-bulk"),
             pair("world.placed", "base.planet-climate"),
             pair("world.placed", "base.star-main-sequence"),
             pair("world.resolved", "base.body-magnetism"),
+            pair("world.resolved", "base.frozen-air"),
+            pair("world.resolved", "base.moon-dust"),
+            pair("world.resolved", "base.fault-cliffs"),
+            pair("world.resolved", "base.moon-plane"),
             pair("world.resolved", "base.moon-tides"),
+            pair("world.resolved", "base.tide-cracks"),
         ])
     );
     assert_eq!(ran(&packs), want);

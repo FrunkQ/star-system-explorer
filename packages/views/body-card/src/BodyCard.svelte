@@ -5,12 +5,17 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { constant, sayNumber, drawnInside, heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, ownRowsOf, ownValues, setValues, say, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, knownAt, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
+  import { groupOf, groupOff } from "../../../ui-contract/src/index.ts";
+  import { isCloudBody, cloudOf, constant, sayNumber, drawnInside, heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, ownRowsOf, ownValues, setValues, say, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, knownAt, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
   import PlayerCard from "../../player-stack/src/PlayerCard.svelte";
   import { Card, CardField, KnownTo, NameField, Stamp, ageWords, opensFrom, starsOf } from "../../../chart-grammar/src/index.ts";
   import { parseFact } from "./parse.ts";
   import Explain from "./Explain.svelte";
   import NameCard from "./NameCard.svelte";
+  import FoundBy from "./FoundBy.svelte";
+  import NameIt from "./NameIt.svelte";
+  import PathShape from "./PathShape.svelte";
+  import SmallBodies from "./SmallBodies.svelte";
   import Tags from "./Tags.svelte";
   import { Pictures } from "../../pictures/src/index.ts";
   import { craftModel } from "../../../renderer/src/index.ts";
@@ -33,6 +38,12 @@
   // A star's disc on the card is drawn in the light the one Lens picks (Visible or X-ray), as on the Body screen.
   const starLight = $derived(starLightOf(viewOptions(STAR_CONTROLS, ws.view ?? DEFAULT_VIEW).shown.band));
   const subject = $derived(scene.subjects.find((s) => s.address === ws.selection));
+  /** The belt or cloud this body came out of, where it came from one. */
+  const homeCloud = $derived(subject && isCloudBody(subject.address) ? cloudOf(subject.address, scene.subjects) : undefined);
+  /** The far cloud's card tells of comets and passing stars, whichever cloud a comet is from. */
+  const farCloud = $derived(subject && !homeCloud && isCloudBody(subject.address) ? scene.subjects.find((s) => s.kind === "belt" && s.clouds) : undefined);
+  const memberAt = $derived(!subject && ws.selection && ctx.session.seat.authority === "gm" && isCloudBody(ws.selection) ? ws.selection : null);
+  const memberOf = $derived(memberAt ? cloudOf(memberAt, scene.subjects) : undefined);
   // A ship chosen on the chart (TV5): what the kernel's `ships_at` says of it at the date shown, in words. Nothing
   // here works out where it is; the figures are the kernel's, said by the units engine.
   const shipNow = $derived(subject ? null : (ctx.ships?.()?.now.ships.find((x) => x.construct === ws.selection) ?? null));
@@ -113,21 +124,22 @@
     return craftModel(ctx.session.stack().base, mission.jcat, craftDay);
   });
   // This campaign's own craft (YD19): its facts, for the state it is in and the design it is built to.
-  let craft = $state.raw<PlayerSubject | null>(null);
+  let craftRead = $state.raw<PlayerSubject | null>(null);
   let craftStanding = $state.raw<{ state: string; from?: string; k?: number } | null>(null);
   let craftDesign = $state.raw<{ build: BuildRecipe; states: ShipState[] } | null>(null);
   const craftAt = $derived(shipNow?.source === "record" ? shipNow.construct : null);
+  // Never the last one's facts on the next one's card: its rows were worked with until its own facts came, then closed.
+  const craft = $derived(craftRead?.address === craftAt ? craftRead : null);
   $effect(() => {
     void ws.revision;
     const a = craftAt;
-    if (!a) return void (craft = null);
+    if (!a) return;
     // A person chose it and its rows wait on this: ahead of the reads made in the background.
     const read = (s: typeof ctx.session) => s.scene(a.slice(0, a.lastIndexOf("/")));
     void (ctx.session.urgently ? ctx.session.urgently(read) : read(ctx.session)).then((r) => {
       if (craftAt !== a) return;
       // A read that failed says nothing of it: what is known of the same craft stays until the next one.
-      if (r.ok) craft = r.scene.subjects.find((x) => x.address === a) ?? null;
-      else if (craft?.address !== a) craft = null;
+      if (r.ok) craftRead = r.scene.subjects.find((x) => x.address === a) ?? null;
     });
   });
   // The model is opened afresh only when it is another design, or a station on a day it changed: each opening is a
@@ -205,6 +217,7 @@
   }
   // Pencil on the card (secrets design 4): the lines the table is not sent are drawn quieter, each with its own eye.
   const tableKnows = $derived(eye && known ? tableOf(known) : null);
+  const tableSees = $derived(known && ws.desk !== "run" ? tableOf(known) : null);
   const pencilled = (field: string) => !!tableKnows && fieldLandmark(tableKnows, field) !== "known";
   const listed = $derived(curious && !allFacts ? headline(shown) : shown);
   const sentence = $derived(subject && depth === "curious" ? curiousSentence(subject, scene.subjects.find((x) => x.address === subject.parent)?.label) : null);
@@ -226,7 +239,7 @@
       .then((r) => r.json())
       .then((v) => (vocab = v));
   });
-  const pctx = $derived<PlayerContext | null>(vocab && theirs ? { params: { density: rule.density === "full" ? "full" : "compact" }, vocab: { ...vocab, tags: { ...Object.fromEntries((ws.tags?.tags ?? []).map((t) => [t.id, t.label])), ...vocab.tags } }, selection: () => theirs, select: () => {} } : null);
+  const pctx = $derived<PlayerContext | null>(vocab && theirs ? { params: { density: rule.density === "full" ? "full" : "compact" }, vocab: { ...vocab, tags: { ...Object.fromEntries((ws.tags?.tags ?? []).map((t) => [t.id, t.label])), ...vocab.tags }, tag_looks: Object.fromEntries((ws.tags?.whole?.tags ?? []).flatMap((t) => (groupOff(groupOf(ws.tags!.whole!, t.id)) ? [[t.id, { off: true as const }]] : []))) }, selection: () => theirs, select: () => {} } : null);
   let why = $state<string | null>(null);
   let note = $state<string | null>(null);
   $effect(() => {
@@ -356,13 +369,21 @@
         <p class="as" data-through={L?.id}>{L?.label}{through.subjects.some((x) => x.address === theirs) ? "" : ": not known to them"}</p>
         {#if pctx && through.subjects.some((x) => x.address === theirs)}<div class="theirs"><PlayerCard ctx={pctx} scene={through} /></div>{/if}
       {:else}
-      {#if nameLine && subject}<div class="its-name"><NameField session={ctx.session} workspace={ws} address={subject.address} fact={nameLine} /></div>{/if}
+      {#if subject.not_kept}
+        <div class="not-kept" data-not-kept={subject.address}>
+          <p>Nobody has named this comet. Name it and it is real: it stays, and you can go to it, land on it and mine it.</p>
+          {#key subject.address}<NameIt session={ctx.session} workspace={ws} address={subject.address} open /><FoundBy session={ctx.session} workspace={ws} address={subject.address} at="gm_only" kept={false} />{/key}
+        </div>
+      {:else if nameLine && subject}<div class="its-name"><NameField session={ctx.session} workspace={ws} address={subject.address} fact={nameLine} /></div>{/if}
+      {#if !subject.not_kept && tableSees && isCloudBody(subject.address)}{#key subject.address}<div class="its-path"><FoundBy session={ctx.session} workspace={ws} address={subject.address} at={tableSees.landmark} /></div>{/key}{/if}
+      {#if homeCloud}<button type="button" class="names-open" data-home-cloud={homeCloud.address} onclick={() => ws.select(homeCloud.address)}>Out of the {homeCloud.label} ›</button>{:else if farCloud}<button type="button" class="names-open" data-home-cloud={farCloud.address} onclick={() => ws.select(farCloud.address)}>Comets and passing stars ›</button>{/if}
       {#if namesInPlay}
         <button type="button" class="names-open" aria-expanded={namesOpen} data-names-open onclick={() => (namesOpen = !namesOpen)}>{namesOpen ? "Hide names" : "Names ›"}</button>
         {#if namesOpen}<NameCard session={ctx.session} workspace={ws} address={subject.address} label={subject.label} {depth} onclose={() => (namesOpen = false)} />{/if}
       {/if}
       {#if ctx.describe}<button type="button" class="names-open" data-describe onclick={() => ctx.describe?.(subject.address)} title="Minerva writes a description from what one audience knows of it">Describe ›</button>{/if}
       {#if sentence}<p class="sentence" data-depth="curious">{sentence}</p>{/if}
+      {#if subject.small}<div class="its-path"><PathShape {subject} others={scene.subjects} /></div>{/if}
       <Pictures {ctx} subject={subject} name={subject.label} editing={picturesEditing} views={drawnViews}>
         {#snippet view(id)}
           <!-- The snippet can outlive the selection by a tick as the card closes: draw nothing then. -->
@@ -372,6 +393,7 @@
       {#key subject.address}<Tags {ctx} address={subject.address} label={subject.label} {cls} />{/key}
       <!-- The handles (track ED): what you can set, one row; Build moves them, Explore shows them; Run has none. -->
       {#if ws.desk !== "run" && ctx.session.seat.authority === "gm"}<Handles {ctx} {scene} {subject} below={facts} />{:else}{@render facts()}{/if}
+      {#if subject.kind === "belt" && subject.address.includes("/cloud:") && ctx.session.seat.authority === "gm" && ws.desk !== "run"}{#key subject.address}<SmallBodies {ctx} system={scene.system} clouds={subject.clouds ?? [subject.address]} shell={!!subject.clouds} labels={scene.subjects} />{/key}{/if}
       {#if own.length}
         <section class="own" aria-label="From your physics">
           <h3>From your physics</h3>
@@ -388,6 +410,14 @@
       {#if params.prose && depth !== "curious" && rule.density === "full" && subject.prose && !through}<p class="prose">{subject.prose}</p>{/if}
       {#if note}<p class="note" aria-live="polite">{note}</p>{/if}
       {#if unheld}<p class="note" role="alert" data-unheld>{unheld}</p>{/if}
+    </Card>
+  {:else if memberAt && memberOf}
+    <!-- A body of a belt pressed in the picture: one of the cloud's, nobody having named it. -->
+    <Card title="A body of the {memberOf.label.toLowerCase()}" subtitle="Nobody has named it">
+      <div class="not-kept" data-not-kept={memberAt}>
+        <p>Name it and it is real: it stays, and you can go to it, land on it and mine it. Until then it is one of the {memberOf.label.toLowerCase()}'s many.</p>
+        {#key memberAt}<NameIt session={ctx.session} workspace={ws} address={memberAt} open /><FoundBy session={ctx.session} workspace={ws} address={memberAt} at="gm_only" kept={false} />{/key}
+      </div>
     </Card>
   {:else if formNow}
     <Card title={formNow.label} subtitle="{formNow.name} {formHost?.kind === "star" ? "round" : "at"} {formHost?.label ?? "its world"}">
@@ -422,7 +452,7 @@
         {#if beside}<p><button type="button" class="names-open" onclick={beside} data-go-beside data-world-read={underReady ? "" : undefined}>{shipNow?.aloft ? "See it in the air" : "See it in orbit"} ›</button></p>{/if}
         {#if shipNow.source === "record"}{#key shipNow.construct}<Tags {ctx} address={shipNow.construct} label={shipNow.name || shipNow.construct} />{/key}{/if}
         {#if craft}
-          <div class="craft-rows">
+          <div class="craft-rows" data-craft-rows={craft.address}>
           {#key craft.address}<StateRow session={ctx.session} construct={craft} way={stateWay(ws.desk, ctx.session.seat.authority === "gm")} now_s={ws.time?.now_s} tick={ws.revision} bind:standing={craftStanding} bind:design={craftDesign} />{/key}
           {#if shipNow}{#key craft.address}<AttachRow session={ctx.session} system={scene.system} ship={shipNow} ships={ctx.ships?.()?.now.ships ?? []} way={stateWay(ws.desk, ctx.session.seat.authority === "gm")} />{/key}{#if ["set", "begin"].includes(stateWay(ws.desk, ctx.session.seat.authority === "gm"))}{#key craft.address}<HoldRow session={ctx.session} system={scene.system} construct={craft} ship={shipNow} standing={craftStanding?.state ?? null} subjects={scene.subjects} /><TowRow session={ctx.session} system={scene.system} construct={craft} ship={shipNow} ships={ctx.ships?.()?.now.ships ?? []} standing={craftStanding?.state ?? null} /><DestroyRow {ctx} system={scene.system} ship={shipNow} ships={ctx.ships?.()?.now.ships ?? []} />{/key}{/if}{/if}
           {#key craft.address}<PartyButton session={ctx.session} {ws} system={scene.system} {craft} name={shipNow?.name || craft.address} />{/key}
@@ -454,6 +484,9 @@
 
 <style>
   .craft-rows { padding: 0 18px; }
+  .not-kept { padding: 10px 18px; font-size: 13px; line-height: 1.45; }
+  .not-kept p { margin: 0 0 8px; }
+  .its-path { padding: 0 18px; }
   .its-name {
     margin: 0 18px;
   }

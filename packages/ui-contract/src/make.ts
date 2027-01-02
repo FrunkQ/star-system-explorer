@@ -228,6 +228,7 @@ export function cloudSubjects(clouds: readonly LeftoverCloud[], star: string | u
     // A system has one Oort cloud: F5 can fill it from several stirred belts, and those reservoirs are drawn as one shell.
     const same = c.kind === "oort" ? oort : undefined;
     if (same) {
+      same.clouds!.push(c.address);
       same.band_au = [Math.min(same.band_au![0], c.a_min_au), Math.max(same.band_au![1], c.a_max_au)];
       same.subtitle = `Leftovers of formation · a sphere round the system, ${roughAu(same.band_au[0])} to ${roughAu(same.band_au[1])} AU`;
       continue;
@@ -246,7 +247,7 @@ export function cloudSubjects(clouds: readonly LeftoverCloud[], star: string | u
       stamps: ["generated"],
       tags: [],
     });
-    if (c.kind === "oort") oort = out[out.length - 1];
+    if (c.kind === "oort") (oort = out[out.length - 1]!).clouds = [c.address];
   }
   return out;
 }
@@ -624,6 +625,13 @@ export interface SystemResolved {
   clouds?: LeftoverCloud[];
 }
 
+/** What a body of a belt or cloud goes by until someone names it: "Comet, 3.4 km". */
+export const smallLabel = (kind: string, diameter_km: number): string => `${kind === "comet" ? "Comet" : "Asteroid"}, ${sayNumber(diameter_km, 2)} km`;
+/** The kinds of body there are too many of for a map to show them all. */
+const SMALL: ReadonlySet<string> = new Set(["asteroid", "comet"]);
+/** A body of a belt or cloud, on record because somebody picked it. */
+const ofCloud = (a: string) => a.includes("/cloud:") && a.includes("/obj:");
+
 /**
  * A system the universe holds, as a scene: read back with `resolved_system`
  * after `adopt` (or after a look-ahead's write-back), so the chart draws the
@@ -648,9 +656,9 @@ export function sceneFromResolved(r: SystemResolved, title?: string, at_s?: bigi
   const free = (a: string) => !str(a, "parent") && !str(a, "orbit.host");
   const primary = stars.find((a) => free(a) && num(a, "body.mass") !== undefined) ?? stars.find((a) => !str(a, "parent") && num(a, "body.mass") !== undefined) ?? stars[0];
   const grown = r.source === "formation";
-  const worldOrder = bodies.filter((a) => role(a) !== "star").sort((x, y) => (num(x, "orbit.semi_major_axis") ?? 0) - (num(y, "orbit.semi_major_axis") ?? 0));
+  const worldOrder = bodies.filter((a) => role(a) !== "star" && !ofCloud(a)).sort((x, y) => (num(x, "orbit.semi_major_axis") ?? 0) - (num(y, "orbit.semi_major_axis") ?? 0));
   const surf = new Map(r.surfaces.map((s) => [s.address, s]));
-  const nameOf = (a: string) => heldName(facts[a]) ?? (role(a) === "star" ? (stars.length > 1 ? `Star ${stars.indexOf(a) + 1}` : "Star") : `World ${worldOrder.indexOf(a) + 1}`);
+  const nameOf = (a: string) => heldName(facts[a]) ?? (role(a) === "star" ? (stars.length > 1 ? `Star ${stars.indexOf(a) + 1}` : "Star") : ofCloud(a) ? smallLabel(role(a), (2 * (num(a, "body.radius") ?? 0)) / 1000) : `World ${worldOrder.indexOf(a) + 1}`);
   // Each value is marked by the evidence the kernel holds for it: set in the save (authored, or authored against the
   // physics), from a real catalogue, or the physics' own (resolved by formation, derived by ageing).
   const evOf = (a: string, k: string) => r.evidence?.[a]?.[k];
@@ -663,7 +671,7 @@ export function sceneFromResolved(r: SystemResolved, title?: string, at_s?: bigi
   // The save's own bookkeeping (v3.name, v3.id and so on) is authored by definition, so only physical values decide the
   // stamps, except V3's overrides and anomalies, which carry the honesty mark (authored-impossible).
   // Bookkeeping (names, text, provenance, labels, the parked V3 fields) says nothing about where a value came from.
-  const bookkeeping = (k: string) => k === "name" || k.startsWith("name.") || k === "body.kind" || k === "description" || k.startsWith("description.") || k.startsWith("import.") || k.startsWith("tag.") || k.startsWith("v3.");
+  const bookkeeping = (k: string) => k === "name" || k.startsWith("name.") || k === "body.kind" || k === "description" || k.startsWith("description.") || k.startsWith("import.") || k.startsWith("tag.") || k.startsWith("observe.") || k.startsWith("v3.");
   const classes = (a: string) => new Set(Object.entries(r.evidence?.[a] ?? {}).filter(([k, e]) => !bookkeeping(k) || e.evidence === "authored-impossible").map(([, e]) => e.evidence));
   let i = 0;
   const subjects: SceneSubject[] = bodies
@@ -747,12 +755,14 @@ export function sceneFromResolved(r: SystemResolved, title?: string, at_s?: bigi
       return {
         address: a,
         kind,
+        ...(SMALL.has(role(a)) ? { small: role(a) as "asteroid" | "comet" } : {}),
         label: name,
-        subtitle: `${grown ? "Grown" : r.source === "v3" ? "Imported from V3" : "From the universe's facts"} · ${kind === "star" && str(a, "star.spectral_class") ? starClassWords(str(a, "star.spectral_class")!, str(a, "star.class_family")) : kind}${aged(a) ? " · aged by a kept look-ahead" : ""}${s?.regime_label ? ` · ${s.regime_label.toLowerCase()}` : ""}`,
+        subtitle: `${grown ? "Grown" : r.source === "v3" ? "Imported from V3" : "From the universe's facts"} · ${kind === "star" && str(a, "star.spectral_class") ? starClassWords(str(a, "star.spectral_class")!, str(a, "star.class_family")) : SMALL.has(role(a)) ? role(a) : kind}${aged(a) ? " · aged by a kept look-ahead" : ""}${s?.regime_label ? ` · ${s.regime_label.toLowerCase()}` : ""}`,
         ...(a !== primary && parent ? { parent } : {}),
         ...(band ? { band_au: band, shape: v3BeltShape(name, band) } : a !== primary && sma !== undefined ? { orbit: { a_au: sma / AU_M, phase_deg: phase(i++) } } : {}),
         ...(ring ? { ring } : {}),
         ...(tilt !== undefined && kind !== "belt" ? { tilt_rad: tilt } : {}),
+        ...(kind !== "star" && kind !== "belt" && num(a, "body.albedo") !== undefined ? { bond_albedo: num(a, "body.albedo")! } : {}),
         // The tides hold one face to its host (the kernel's surface record, `locked`): the Sizes lineup keeps it still.
         ...(s?.locked || val(a, "spin.host_locked") === true || val(a, "spin.star_locked") === true ? { locked: true } : {}),
         ...(kind === "star" && lightLeftOf(facts[a]) ? { light_left: lightLeftOf(facts[a])! } : {}),
@@ -767,7 +777,8 @@ export function sceneFromResolved(r: SystemResolved, title?: string, at_s?: bigi
   subjects.push(...cloudSubjects((r.clouds ?? []).filter((c) => !subjects.some((x) => x.address === c.address)), primary, facts));
   const age = num(system, "system.age");
   const now_yr = age !== undefined ? age / Number(YEAR_S) : 4.6e9;
-  const far = Math.max(1, ...subjects.filter((s) => s.orbit && s.parent === primary).map((s) => s.orbit!.a_au));
+  // A body picked out of the far cloud is thousands of times farther than the worlds: it does not stretch the chart.
+  const far = Math.max(1, ...subjects.filter((s) => s.orbit && s.parent === primary && !ofCloud(s.address)).map((s) => s.orbit!.a_au));
   return {
     schema: "sse.scene.system/0",
     fixture: false,

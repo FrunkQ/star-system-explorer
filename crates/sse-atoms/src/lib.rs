@@ -744,10 +744,13 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("body.ice_share", "share of a world's mass that is ice"),
     ("material.rock_density", "density of rock at low pressure"),
     ("material.ice_density", "density of ice at low pressure"),
+    ("material.ice_strength", "how hard ice must be pushed before it gives way"),
+    ("material.rock_strength", "how hard rock must be pushed before it gives way"),
     ("material.vapour_pressure", "pressure of a substance's own vapour over its solid or liquid at a temperature"),
     ("material.molar_mass", "mass of one mole of a substance"),
     ("material.photo_lifetime_1au", "how long a molecule of a gas lasts in a quiet Sun's light at 1 AU before it is broken up or ionised"),
     ("orbit.star_distance", "distance from the star (a moon's is its planet's)"),
+    ("surface.ice_depth_km", "how deep the ground is ice, in kilometres; none for rock"),
     ("surface.ice_lost", "depth of open ice an airless world loses over its age"),
     ("material.reflectance", "share of light a material's ground sends back, against a white Lambertian surface"),
     ("surface.lag_share", "share of icy ground under a dark lag of dust and rock"),
@@ -1500,6 +1503,21 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("built.people_fed", "people farmland feeds"),
     ("shadow.offset_ratio", "how far a band passes from a star's middle, over the star's radius"),
     ("shadow.half_width_ratio", "half a band's width where it crosses a star, over the star's radius"),
+    // An eclipse seen from the ground (EC3).
+    ("shadow.star_distance", "distance from a point to the star lighting it"),
+    ("shadow.body_distance", "distance from a point to the body in front of its star"),
+    ("shadow.apparent_separation", "angle in the sky between two bodies' middles"),
+    ("shadow.umbra_light", "light a body's air bends into its full shadow, over the star's own"),
+    ("shadow.light_left", "share of a star's light that still arrives past the bodies in front of it"),
+    ("shadow.air_height", "height of a piece of air over the ground"),
+    ("shadow.air_between", "air between an eye and a point, in whole columns straight up"),
+    ("shadow.sight_weight", "how much a piece of air along a look adds to the sky's light"),
+    ("atmosphere.scattering_depth", "an air's optical depth straight up in one colour"),
+    ("shadow.sky_direct", "share of starlight left on the air along one look"),
+    ("shadow.sky_mean", "share of starlight left over the whole sky's light"),
+    ("shadow.sky_left", "share of the sky's brightness left in an eclipse"),
+    ("shadow.corona_distance", "distance from a star's middle, in its radii"),
+    ("shadow.corona_brightness", "a corona's brightness over the star's disc"),
     // What a base on the ground needs (BM1).
     ("base.inside_pressure", "pressure of the air inside"),
     ("base.outside_pressure", "pressure of the air outside"),
@@ -1570,8 +1588,38 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("flight.turn_angle", "angle a craft turns through, radians"),
     ("flight.turn_time", "time a craft takes to turn, from rest to rest"),
     ("flight.time_into_turn", "time since a craft began to turn"),
+    // A craft that meets the ground on something that squashes (LA6).
+    ("flight.cushion_depth", "how far a cushion under a craft squashes"),
+    ("flight.most_slowing", "the hardest a craft may be slowed"),
+    ("flight.cushion_evenness", "a cushion's mean push as it squashes, over its hardest"),
+    ("flight.cushion_speed", "the fastest a craft may meet the ground on a cushion"),
+    // A way in through air that turns with its world (LA9).
+    ("flight.air_turning", "how fast a world and its air turn along a craft's way, radians a second"),
+    ("flight.turning_along", "push a turning world's air gives a craft along its way"),
+    ("flight.turning_across", "push a turning world's air gives a craft square to its way"),
+    // A craft that stops in one short, hard burn (LA8).
+    ("flight.settle_speed", "speed a craft settles onto the ground at"),
+    ("flight.blast_slowing", "how hard a last burn slows a craft, its weight taken off"),
+    ("flight.blast_time", "how long a last hard burn lasts"),
+    ("flight.settle_height", "height a craft settles onto the ground from"),
+    ("flight.blast_from_speed", "speed a craft may still have as its last hard burn begins"),
+    ("flight.blast_from_height", "height a last hard burn begins at"),
     ("flight.turned_share", "share of a turn that is done"),
     ("flight.drag_area", "drag coefficient times the area it is counted on"),
+    // A craft that glides in on wings (LA3).
+    ("flight.wing_span", "tip to tip across a craft's wings"),
+    ("flight.wing_area", "area of a craft's wings, with the body between them"),
+    ("flight.span_efficiency", "how near a wing's lift is to the best spread along its span"),
+    ("flight.lift_coefficient", "lift coefficient on the wing area"),
+    ("flight.drag_coefficient", "drag coefficient of a craft on its stated area"),
+    ("flight.lift_to_drag", "lift for each unit of drag"),
+    ("flight.angle_of_attack", "angle between a craft and the wind it meets, radians"),
+    ("flight.craft_mass", "mass of a craft as it flies"),
+    ("flight.air_density", "density of the air a craft flies through"),
+    ("flight.flying_speed", "speed at which wings hold a craft up"),
+    ("flight.sink_rate", "how fast a craft comes down"),
+    ("flight.extra_lift", "lift beyond level flight, as a share of the weight"),
+    ("flight.flare_height", "height over the ground of a craft pulling level"),
     ("flight.burn_time", "length of a burn at steady thrust"),
     ("flight.face_area", "area a craft turns to the air it meets"),
     ("flight.craft_length", "length of a craft from end to end"),
@@ -1640,6 +1688,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("launch.base_filled", "share of the base that burning engines fill"),
     ("launch.drag_coefficient", "drag over the air's push on the body's face"),
     ("launch.push", "thrust over the rocket's mass"),
+    ("launch.ease_from", "drag over weight at which a climbing rocket's engines begin to ease off"),
     ("launch.pitch", "how far the thrust points above level, radians"),
     ("launch.drag_slowing", "drag over the rocket's mass"),
     ("launch.air_path", "how far its way through the air points above level, radians"),
@@ -1695,6 +1744,46 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     // Driving over the ground (track GV).
     ("drive.vehicle_mass", "mass of the vehicle and all it carries"),
     ("drive.gravity", "pull of the world's gravity"),
+    // A volcanic vent at work (VE1).
+    ("eruption.adrift", "1 where the air holds a plume up and the wind takes it"),
+    ("eruption.air_top", "the highest a jet gets before the air stops it"),
+    ("eruption.cone", "how far from straight up a vent throws its grains"),
+    ("eruption.cracks_cross", "how surely cracks cross the ice where it is thinnest"),
+    ("eruption.crust_temperature", "how warm the crust over the rest is"),
+    ("eruption.date", "the date a vent is asked about, from the universe's present"),
+    ("eruption.dust_aloft", "dust in the air at once"),
+    ("eruption.dust_share", "fine dust for each kilogram of a volcano's gas"),
+    ("eruption.dust_speed", "how fast a jet's dust leaves"),
+    ("eruption.flight_time", "how long a grain is in the air"),
+    ("eruption.frost_triple_point", "the coldest at which the frost can boil as a liquid"),
+    ("eruption.gas_in_jet", "gas in a volcano's jet, by mass; the rest is lava drops"),
+    ("eruption.glowing_area", "bare lava that glows"),
+    ("eruption.grain_bends", "how strongly a plume's grains bend light"),
+    ("eruption.grain_density", "density of a plume's grain"),
+    ("eruption.grain_lag", "1 where a jet's grains leave slower than its gas"),
+    ("eruption.grain_radius", "radius of that dust's grains"),
+    ("eruption.held_pressure", "how hard a vent's gas presses before it gets out (0: far harder than the air)"),
+    ("eruption.ice_depth", "how deep the ice over a vent lies"),
+    ("eruption.lava_flow", "lava the vent lets out each second"),
+    ("eruption.lava_temperature", "how hot the lava is when it comes out"),
+    ("eruption.magma_gas", "gas that comes out of that lava each second"),
+    ("eruption.magnesia", "magnesia in the lava, parts in a hundred"),
+    ("eruption.onward", "how strongly a plume's grains throw light onward: 0 every way alike, near 1 straight on"),
+    ("eruption.plume_height", "how high a volcano's plume stands (0: none)"),
+    ("eruption.plume_ring", "how far out a volcano's plume lands (0: none)"),
+    ("eruption.sea_below", "how surely liquid lies under the ice"),
+    ("eruption.since", "how long a vent has been throwing or resting"),
+    ("eruption.spell_length", "how long the vent throws at a time"),
+    ("eruption.style", "how a vent throws gas: 1 frost boiled by lava, 2 hot gas from the magma, 3 water under ice, 4 ice warmed by sunlight, 0 not at all"),
+    ("eruption.sulphurous", "whether the magma's gas is sulphur: 1 on dry rock, 0 where water takes it"),
+    ("eruption.sunlight", "sunlight on a vent's ground, over a whole day"),
+    ("eruption.throwing", "1 while a vent throws gas, 0 while it rests"),
+    ("eruption.until", "how long it will go on throwing or resting"),
+    ("eruption.veil_blue", "share of blue light a volcano's dust turns aside"),
+    ("eruption.veil_green", "share of green light a volcano's dust turns aside"),
+    ("eruption.veil_red", "share of red light a volcano's dust turns aside"),
+    ("eruption.warming", "how much warmer the ground under clear ice is than its top"),
+    ("eruption.whiteness", "share of the light it meets that a plume's grain throws on"),
     ("drive.wheel_count", "wheels on the ground"),
     ("drive.wheel_width", "how tall a wheel is, from tread to tread"),
     ("drive.tread_width", "width of the tread"),
@@ -1724,6 +1813,58 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("drive.rolling_resistance", "force that holds it back on the level, all wheels together"),
     ("drive.top_speed", "fastest it goes on the level"),
     ("drive.energy_per_metre", "energy each metre takes at that speed"),
+    // What an icy body does near its star (SB5).
+    ("comet.over_wake", "how far inside its waking distance the ice is: awake above 1"),
+    ("comet.gas_over_escape", "gas speed over the speed it takes to leave the body: away above 1"),
+    ("comet.albedo", "share of light the surface sends straight back"),
+    ("comet.phase_integral", "how that light spreads over all directions"),
+    ("comet.facing", "how squarely the ice faces the star: 1 right under it, a quarter averaged over a turning ball"),
+    ("comet.sunlight", "starlight each square metre of ice takes up"),
+    ("comet.ice_temperature", "how warm the ice is"),
+    ("comet.gas_flux", "ice turning to gas each second from each square metre"),
+    ("comet.latent_heat", "heat it takes to turn a kilogram of the ice to gas"),
+    ("comet.emissivity", "how well the surface glows with heat"),
+    ("comet.ice_share", "share of that heat the ice takes as it turns to gas"),
+    ("comet.gas_rate", "gas it would give off lying bare"),
+    ("comet.under_dust", "share of that which gets out through the dust above it"),
+    ("comet.ice_mix", "its share of the ice"),
+    ("comet.gas_lifetime", "how long its molecules last in sunlight at the Earth's distance from the Sun"),
+    ("comet.coma_radius", "how far the gas gets before sunlight breaks it"),
+    ("comet.ice_in_body", "share of the body that is ice, by mass"),
+    ("comet.dust_rate", "dust let go each second"),
+    ("comet.largest_grain", "radius of the largest grain the gas carries off"),
+    ("comet.grain_speed", "how fast the grain leaves the body behind"),
+    ("comet.dust_face", "area those grains show the light, for each kilogram of all the dust"),
+    ("comet.dust_area", "area the grains show the light"),
+    ("comet.dust_shine", "light it sends each way, for each unit of starlight on it: candela for a lux"),
+    ("comet.pull", "the star's pull left on the grain, times the distance squared"),
+    ("comet.molecule_rate", "molecules given off each second"),
+    ("comet.age", "how long ago they left"),
+    ("comet.molecules", "how many molecules"),
+    ("comet.glow_each", "light each gives at the Earth's distance from the Sun"),
+    ("comet.glow_power", "light they give"),
+    ("comet.ionised_rate", "share of its molecules losing an electron each second"),
+    ("comet.standoff", "how far out the wind is held off"),
+    ("comet.ion_rate", "ions made each second"),
+    ("comet.tail_half_width", "half the width of the tail of gas"),
+    ("comet.tail_speed", "how fast it is swept along"),
+    // Where comets come from (R4).
+    ("comet.barrier", "how near the star a comet must come before the planets take it"),
+    ("galaxy.nearby_density", "density of everything in the galaxy round about"),
+    ("comet.fill_from", "size of orbit beyond which comets are sent in"),
+    ("comet.star_passes_at", "how near another star comes"),
+    ("comet.star_passes_speed", "how fast another star goes by"),
+    ("comet.since_star", "how long ago another star passed"),
+    ("comet.in_cloud", "comets in a cloud or disc"),
+    ("comet.handed_loose", "how loosely a planet has left a comet held: 0 as tight as it can, 1 as it first fell in"),
+    ("comet.comes_within", "how near the star comets are counted"),
+    ("comet.arrivals", "comets coming near the star each second"),
+    ("comet.kick", "how much one visit to a planet changes one over the size of an orbit"),
+    ("comet.caught", "share of new comets that end on short orbits"),
+    ("comet.nearest", "how near the star a comet comes"),
+    ("comet.active_share", "share of a comet's surface giving off gas"),
+    ("comet.layer", "depth a comet loses each time round"),
+    ("comet.rounds", "times round its star before a comet is gone"),
     // How anything floats (FL1).
     ("float.half_width", "half the slice's width along the surface"),
     ("float.half_depth", "half the slice's depth, across the surface"),
@@ -1795,6 +1936,15 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("fly.level_push", "how hard it can push level while it holds itself up, over its weight"),
     ("fly.climb_speed", "fastest it climbs"),
     ("fly.jet_burn", "what its jets burn to hold it up"),
+    // Which plane a moon's orbit keeps to (MP1).
+    ("plane.bulge", "a world's second zonal harmonic J2: how far its bulge bends its pull"),
+    ("plane.inner_moons", "moons further in: each one's share of the planet's mass times its orbit's size squared, added up"),
+    ("plane.outer_mass", "mass of what the planet itself goes round"),
+    ("plane.outer_orbit", "size of the planet's own orbit"),
+    ("plane.outer_eccentricity", "how stretched the planet's own orbit is, 0 for a circle"),
+    ("plane.equator_tilt", "tilt of the planet's equator to its own orbit"),
+    ("plane.tilt", "tilt of a moon's plane from its planet's equator, toward the planet's orbit"),
+    ("plane.laplace_radius", "distance where a planet's bulge with its inner moons and its star pull equally hard"),
     ("range.spread", "beam quality M²: how much faster than a perfect beam it spreads"),
     ("range.jitter", "pointing wobble of a beam, as an angle"),
     ("range.distance", "distance from the weapon to its target"),
@@ -1886,6 +2036,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("crater.focusing", "impacts over those a world with no pull would take"),
     ("crater.form", "a crater's form: 0 a bowl, 1 a central peak, 2 a ring of peaks, 3 many rings"),
     ("crater.full_count", "the most craters at least 1 km wide a square kilometre can hold"),
+    ("crater.give_way", "the width at which ice slumps, over the width at which rock does"),
+    ("crater.ice_share", "how much of a crater's hole is dug in ice"),
     ("crater.gravity_factor", "how gravity changes a crater's size, 1 at the reference gravity"),
     ("crater.gravity_power", "how strongly gravity counts"),
     ("crater.impactor_ratio", "a crater's width over the width of what made it, here"),
@@ -1952,6 +2104,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("air.lapse_rate_m", "how fast the air cools with each metre up"),
     ("air.pressure_bar", "how hard the air presses, in bar"),
     ("body.roundness", "how many times bigger it is than the smallest round world of its make"),
+    ("surface.lumps", "how far the ground typically stands from a ball, in lumps left from how the world formed"),
     ("body.water_layer", "how deep the world's water and ice lie"),
     ("body.water_share", "how much of a world's mass is water or ice, 0 to 1"),
     ("core.compression", "how many times denser squeezing has made it"),
@@ -1998,6 +2151,54 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("ground.relief_share", "how tall bumps are against the world's whole relief"),
     ("ground.steepness", "how steep the ground's bumps are, as height over width"),
     ("ground.wavelength", "how far it is from one bump of the ground to the next"),
+    // Icy faces: dark dust and ice that hops.
+    ("icy.ejecta_yield", "how many times its own mass a dust grain throws up when it hits"),
+    ("icy.focus", "how much a planet's pull gathers passing dust"),
+    ("icy.forward_share", "how much of the dust meets a moon head on"),
+    ("icy.hop", "how far a molecule of vapour jumps before it lands again"),
+    ("icy.hop_share", "a molecule's jump against the size of its world"),
+    ("icy.host_pull", "how hard a planet pulls: its mass times G"),
+    ("icy.ice_rate", "how fast ice leaves or reaches the ground"),
+    ("icy.moon_count", "how many small moons there are"),
+    ("icy.moon_width", "how wide a small moon is"),
+    ("icy.orbit_tilt", "how far the dust's orbit is tipped from the moon's: half a turn is straight against it"),
+    ("icy.place_cosine", "how far round from a given direction a place is, as a cosine"),
+    ("icy.reflects", "how much of the light it reflects"),
+    ("icy.sunlit", "how high the star stands, as a cosine"),
+    ("icy.target_area", "how big a face a moon or a swarm of moons turns to the dust"),
+    ("icy.time_step", "how long one step of the ground's history is"),
+    // Icy faces: dark dust and ice that hops.
+    ("icy.swarm_times", "how many times bigger a swarm was than now"),
+    // Icy faces: dark dust and ice that hops.
+    ("icy.latitude", "how far north or south a place is, as an angle"),
+    // Icy faces: a floating shell cracked by its daily tide.
+    ("icy.crack_depth", "how deep a crack cuts"),
+    ("icy.direction_part", "one part of a direction, from -1 to 1"),
+    ("icy.opens", "how easily cracks open: 1 or more and they do"),
+    ("icy.pull_share", "a pull against the tide's own measure"),
+    ("icy.stain_share", "how much of the ground a stain makes up"),
+    ("icy.stain_width", "how far a stain reaches from its crack"),
+    ("icy.stress", "how hard ice is pulled apart"),
+    ("icy.stretch", "how far the ground rises and falls each orbit"),
+    // Icy faces: a floating shell cracked by its daily tide.
+    ("icy.squash", "how strongly a planet's bulge and inner moons turn the orbits outside them"),
+    // Icy faces: air that is its own ice's vapour.
+    ("icy.air_from_ice", "whether an air is the vapour of ice on the ground: above 0 and it is"),
+    ("icy.air_share", "how much of an air is one gas"),
+    ("icy.ground_part", "how much of the ground"),
+    ("icy.ground_reach", "how far along the ground"),
+    ("icy.haze_rate", "how fast haze settles on the ground"),
+    ("icy.haze_share", "how much of the ice's top is dark haze"),
+    ("icy.ice_mass", "how much ice lies on each square metre"),
+    ("icy.ice_thickness", "how thick ice lies"),
+    ("icy.latent_heat", "heat it takes to turn ice to gas"),
+    ("icy.sine", "a direction's sine"),
+    ("icy.sunlight", "starlight where the world is"),
+    // Icy faces: air that is its own ice's vapour.
+    ("icy.plain_part", "how much of a world a plain of ice covers"),
+    ("icy.dark_year", "how much of half a year is night"),
+    ("icy.haze_mass", "haze on each square metre"),
+    ("icy.methane_left", "methane frost left on each square metre"),
     // RB5: laws moved out of Rust (rays, streaks, overhangs, vents, vortices, star pairs).
     ("material.tensile_strength", "the rock's tensile strength at the scale of a landform"),
     ("orbit.closest_separation", "the nearest two stars of a pair may ever come"),
@@ -2175,6 +2376,12 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("impact.speed_ratio", "impact speed over escape speed"),
     ("impact.speed_si", "how fast they meet"),
     ("impact.yes_no", "one for yes, zero for no"),
+    // What a passing star pulls loose (LG2).
+    ("passing.star_mass", "mass of a star going by"),
+    ("passing.distance", "how close a passing star comes"),
+    ("passing.speed", "how fast a star goes by"),
+    ("passing.loose_beyond", "how far out a passing star pulls worlds and comets loose"),
+    ("passing.keeps_below", "how slowly a star must pass to take a world for its own"),
     ("orbit.angle_radians", "an angle, in radians"),
     ("orbit.eccentricity_plain", "how stretched an orbit is, 0 for a circle"),
     ("orbit.hill_share", "its Hill radius over its distance"),
@@ -2205,10 +2412,34 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("weather.drop_width", "how wide a falling drop or flake is (m)"),
     ("weather.drop_reynolds", "a falling drop's Reynolds number in the air"),
     ("weather.drop_count", "falling drops in each cubic metre of air (m⁻³)"),
+    ("weather.storm_warms", "how much a storm warms its air before it runs out (K)"),
+    ("weather.rain_depth", "depth of liquid one storm leaves (m)"),
     ("weather.rain_rate", "depth of liquid falling on level ground each second (m/s)"),
     ("weather.extinction", "share of a sightline's light that falling drops take out each metre (m⁻¹)"),
     ("weather.splash", "how far past splashing a drop hits: above 1 it breaks up"),
     ("weather.splash_height", "how high a broken drop is thrown (m)"),
+    // TX: a freezing ocean stretches an icy crust until it breaks into cliffs.
+    ("fault.bend_length", "how far from a fault the ground stays bent"),
+    ("fault.count", "how many full-grown fault cliffs a stretch of the crust makes"),
+    ("fault.drop", "how far the ground on one side of a fault has dropped"),
+    ("fault.face_width", "how far out the foot of a cliff stands from its top"),
+    ("fault.length", "how long a fault cliff runs"),
+    ("fault.opening", "how far the ground is pulled apart across a fault"),
+    ("fault.spacing", "how far one fault cliff is from the next"),
+    ("fault.standing_height", "tallest face that holds itself up"),
+    ("fault.stiff_depth", "depth of crust cold enough to snap"),
+    ("fault.strain", "stretch of the crust as a share of its length (below zero: squeezed)"),
+    ("fault.swelling", "how far the ground stands above where it would with every drop of its water melted"),
+    ("material.cohesion", "how hard a solid grips itself before it breaks"),
+    ("material.liquid_density", "density of a liquid"),
+    ("material.poisson_ratio", "how much a solid thins when it is stretched"),
+    ("material.rigidity", "how hard a solid is to shear"),
+    ("weather.ventilation", "how much faster a falling drop trades heat and vapour than still air lets it: 2 at rest"),
+    ("weather.drop_mass_rate", "how fast a falling drop or flake dries away or melts (kg/s)"),
+    ("weather.snow_out", "what falls out of a cloud, averaged over time and place (kg/m²/s)"),
+    ("air.thermal_conductivity", "how well an air carries heat (W/m/K)"),
+    ("air.vapour_diffusivity", "how fast a vapour spreads through an air (m²/s)"),
+    ("air.vapour_diffusivity_number", "how fast a vapour spreads through an air, in m²/s (the fit is written in its own units)"),
     ("material.surface_tension", "a liquid's surface tension (N/m)"),
     ("material.viscosity", "a liquid's dynamic viscosity (Pa s)"),
     ("atmosphere.viscosity", "the air's dynamic viscosity (Pa s)"),
@@ -2566,17 +2797,22 @@ pub fn units() -> Vec<sse_core::quantity::Unit> {
         unit("n_m", "N/m", [0, 1, -2, 0, 0, 0, 0]),
         unit("kg_m2_s", "kg m²/s", [2, 1, -1, 0, 0, 0, 0]),
         unit("kg_s", "kg/s", [0, 1, -1, 0, 0, 0, 0]),
+        unit("kg_mol", "kg/mol", [0, 1, 0, 0, 0, -1, 0]),
+        // IF1: a planet's pull (its mass times G).
+        unit("m3_s2", "m³/s²", [3, 0, -2, 0, 0, 0, 0]),
         unit("n", "N", [1, 1, -2, 0, 0, 0, 0]),
         unit("j_kg", "J/kg", [2, 0, -2, 0, 0, 0, 0]),
         unit("hz", "Hz", [0, 0, -1, 0, 0, 0, 0]),
         unit("j_kg_k", "J/kg/K", [2, 0, -2, 0, -1, 0, 0]),
         unit("kg_m2_sec", "kg/m²/s", [-2, 1, -1, 0, 0, 0, 0]),
+        // IF3: a molecule's weight, and ice lying on the ground.
+        unit("kg_m2", "kg/m²", [-2, 1, 0, 0, 0, 0, 0]),
     ]
 }
 
 /// Kinds no port has: what a flow publishes a shared block's answer as, where
 /// another flow already publishes the port's own kind.
-const PUBLISHED_AS: [(&str, Dimension, &str); 2] = [
+const PUBLISHED_AS: [(&str, Dimension, &str); 3] = [
     (
         "built.ground_gravity",
         Dimension::ACCELERATION,
@@ -2587,10 +2823,87 @@ const PUBLISHED_AS: [(&str, Dimension, &str); 2] = [
         Dimension::VELOCITY,
         "speed that leaves a built world for good",
     ),
+    (
+        "comet.gas_speed",
+        Dimension::VELOCITY,
+        "how fast gas leaves a comet's ice",
+    ),
 ];
 
-/// Quantity kinds for the base-physics pack, from the atoms' port kinds and
-/// [`PUBLISHED_AS`].
+/// What starts a vent (VE3): each way's flow publishes its gas and grains
+/// under its own name, as no two flows publish one kind.
+const VENT_WAYS: [(&str, &str); 3] = [
+    ("lava_vent", "a volcano's vent"),
+    ("sea_vent", "a crack over a sea under ice"),
+    ("sunlit_vent", "a geyser sunlight drives"),
+];
+
+/// What each of [`VENT_WAYS`] says; the plume's flow takes them by these names.
+const VENT_SAYS: [(&str, Dimension, &str); 12] = [
+    (
+        "style",
+        Dimension::NONE,
+        "how it throws gas (0: not at all), from",
+    ),
+    (
+        "gas_temperature",
+        Dimension::TEMPERATURE,
+        "how hot the gas is, from",
+    ),
+    (
+        "held_pressure",
+        Dimension::PRESSURE,
+        "how hard the gas presses before it gets out, from",
+    ),
+    (
+        "gas_in_jet",
+        Dimension::NONE,
+        "gas in the jet, by mass, from",
+    ),
+    (
+        "gas_flow",
+        Dimension([0, 1, -1, 0, 0, 0, 0]),
+        "gas each second, from",
+    ),
+    (
+        "dust_share",
+        Dimension::NONE,
+        "fine dust for each kilogram of gas, from",
+    ),
+    (
+        "grain_radius",
+        Dimension::LENGTH,
+        "radius of the dust's grains, from",
+    ),
+    (
+        "grain_bends",
+        Dimension::NONE,
+        "how strongly the grains bend light, from",
+    ),
+    (
+        "grain_density",
+        Dimension::DENSITY,
+        "density of a grain, from",
+    ),
+    (
+        "grain_lag",
+        Dimension::NONE,
+        "1 where grains leave slower than the gas, from",
+    ),
+    (
+        "cone",
+        Dimension::NONE,
+        "how far from straight up the grains are thrown, from",
+    ),
+    (
+        "whiteness",
+        Dimension::NONE,
+        "share of light a grain throws on, from",
+    ),
+];
+
+/// Quantity kinds for the base-physics pack, from the atoms' port kinds,
+/// [`PUBLISHED_AS`] and [`VENT_WAYS`].
 pub fn kinds() -> BTreeMap<String, QuantityKind> {
     let desc: BTreeMap<&str, &str> = KIND_DESCRIPTIONS.iter().copied().collect();
     let kind = |id: &str, dim, description: &str| QuantityKind {
@@ -2603,6 +2916,13 @@ pub fn kinds() -> BTreeMap<String, QuantityKind> {
         .iter()
         .map(|(id, dim, words)| (id.to_string(), kind(id, *dim, words)))
         .collect();
+    for (way, of) in VENT_WAYS {
+        for (what, dim, words) in VENT_SAYS {
+            let id = format!("{way}.{what}");
+            let k = kind(&id, dim, &format!("{words} {of}"));
+            out.insert(id, k);
+        }
+    }
     let reg = registry();
     for d in reg.decls() {
         for p in d.inputs.iter().chain(d.outputs.iter()) {

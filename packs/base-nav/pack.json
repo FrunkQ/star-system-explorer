@@ -281,6 +281,7 @@
      "airless_orbit_m": 15000.0,
      "tips_deg": [0.05, 60.0],
      "loft_max": 0.6,
+     "ease_from": 0.8,
      "tumble_cd": 0.7,
      "exit_mach": 3.5,
      "exhaust_gamma": 1.2,
@@ -335,6 +336,11 @@
      "step_s": 0.1,
      "max_steps": 300000,
      "burn_margin": 1.15,
+     "last_blast": {
+      "push": 1.5,
+      "s": 2.0,
+      "settle_s": 1.0
+     },
      "telemetry_s": 10.0,
      "top_density": 1e-09,
      "sutton_graves": {
@@ -346,6 +352,7 @@
      "sutton_graves_default": 0.000175,
      "slope_limit_deg": 15.0,
      "roughness_limit_m": 5.0,
+     "roll_slope_limit_deg": 3.0,
      "site_radius_m": 2000.0,
      "entry_fpa_deg": -2.0,
      "ride": {

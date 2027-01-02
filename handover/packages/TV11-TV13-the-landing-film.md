@@ -163,7 +163,7 @@ In the first moving cut the ground camera watched her come out of the mist well,
 Of the first moving cut: "the screen looks frozen as teh ship appears from the cloud as the zoom and tracking is too perfect. cinemantic needs to have slightly differing views. perhaps show it emerging frm clouds as it appears and a zpppm back to see the edge of teh trees to watch it come in. needs a quick last blast to retro to slow final apprach to look natural. just an effect rather than full physics", then "a bit of camera wobble from a distance". He was right about why: the lens opened as fast as she neared and never left her middle, so her size on screen changed by less than 3% in eight seconds.
 
 - `ground-hand.ts`: a long lens finds her a moment late and keeps its width, so she grows; at 26 of her own sizes up it is pulled back once, a little too far and then settled, with the picture's foot near the level so that the trees' edge shows; then it follows a little behind. The wobble is a share of the picture, most with the long lens. All of it goes by the film's second, so a stepped take repeats. Reduced motion has no wobble and no kick.
-- `late-blast.ts`: fudge row FILM-blast. Only the ground's camera sees it. The film's report gives `seen_burn` and `seen_height_m` beside the kernel's own, for the sound.
+- `late-blast.ts` is gone (LA8): the kernel flies the late, hard last burn now, and every camera, figure and sound reads the one flight.
 - `ground-hand.test.ts` fails on the old camera (one size for seconds on end, the ground's edge never in sight).
 - The film's clock ran fastest where she was slowest: 2.6 times life in the last metre (`playbackKeys` counts motion in the eye, and there is hardly any). The last 30 m keep a pace of their own.
 - A craft on a raised pad landed on the ground under it, 60 cm into the pad. It lands on the pad's top. A pad is also set again when the ground under its rim changes and not only under its middle, and the ground's camera is held over a pad's edge.
@@ -203,3 +203,14 @@ A craft that leaves its orbit with one burn against its motion, and falls to the
 
 Past 1,000 km the screen said "SITE 1.00,520 km": the step that keeps a running figure's places stopped at the thousands' comma.
 It is `keptPlaces` in `landing-display.ts` now, counts the comma in, and has its own test.
+
+## Steady speeds (1 January 2027)
+
+Alex, on the whole film with sound: "i am never hearing sounds as the film never really runs at 1x - it changes speed far too often - it is confusing and disorientating, SLOW it down a bit"; then "not real stretches at true speed - we want an interesting journey - just not changing speed 3 times a second"; "this will be the cinematic cut. the non cinematic will just follow the ship down inside or outside"; "the players/gm can always scrub the clock to fast forward".
+
+- It changed speed 26 times: every shot had its share of a minute, and the ground's apparent motion set the speed inside it (`playbackKeys`, gone).
+- Now the shots fall into four legs (`FilmLeg`), and a leg runs at one round speed from `speedStep`, the nearest to what its shots ask for together. The Dunlin on Samsa VI: fire ×4, 33 s; fall ×60, 8 s, silent; cloud ×8, 23 s; from the mist to the pad true speed, 19 s. 82 s in all.
+- Past ×10 (`FORWARD_PAST`) a leg is a fast forward and is silent; slower than that she is still heard.
+- The ground's camera comes on nearer the cloud's base, so true speed doesn't hold on grey.
+- "Cinematic" is the cut. "Follow" is one camera held all the way down: choosing it goes to true speed (a stopped flight stays stopped), and Moment and Play speed move on from there.
+- `flight_s` is now about how long the cut is meant to be (80); the film script reads the real length from the page.

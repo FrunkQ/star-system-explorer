@@ -5,7 +5,9 @@
 quiet audience_copy # the campaign as one audience has been told it, from the record; no physics number
 quiet branch # opens a story branch of the record
 quiet calendar # a calendar is campaign or pack data, no physics
+quiet campaign_tags # lists the campaign's own tags and groups and what they carry, no physics
 quiet check_block # drafts and checks a box: reads the blocks, kinds and units in force, never a physics number
+quiet edit_tag_group # keeps a tag group's colour, image and switches, no physics
 quiet flow_starts # what starts each flow, as the packs declare it, and when it last ran: no physics number
 quiet form_of_block # opens a block's formula entry as a form: the pack's text and its own numbers as written, never a number in force
 still class_sample
@@ -57,7 +59,6 @@ untested attach_program
 untested branch_set
 untested branch_state_hash
 untested campaign_now
-untested campaign_tags
 quiet edit_tag # names, colours or groups one of the campaign's own tags; reads no physics
 quiet tags_in # reads the labels on things and the facts their rules look at, as set; reads no physics
 untested cancel_job
@@ -119,7 +120,7 @@ untested read_photometry
 untested read_reach
 untested read_spectrum
 untested record
-untested rename
+quiet rename # writes a name to the record (and, for a body of a belt, the body); answers only that it was written, no physics number
 untested resolved_system
 untested restore
 untested retire
@@ -161,3 +162,4 @@ untested window_view
 quiet redo_world # drops what the kernel kept of a world and says so; the next read of it is gated on its own
 quiet starts_preview # says for how many things a changed start would run, asked of their facts: no physics number of its own
 quiet enter_sheet # copies a catalogue sheet's printed values into the record; reads no physics
+quiet read_eclipse # its laws are five blocks run in two flows, so an edit to a block or a flow moves it; every size, distance and air it needs comes with the ask, so it reads no sheet number to nudge

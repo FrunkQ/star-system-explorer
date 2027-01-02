@@ -484,6 +484,14 @@ pub struct OwnRow {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     #[ts(as = "Option<BTreeMap<String, SetFact>>", optional)]
     pub sets: BTreeMap<String, SetFact>,
+    /// The tags its tag blocks put on the thing (true) or take off (false).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[ts(as = "Option<BTreeMap<String, bool>>", optional)]
+    pub tags: BTreeMap<String, bool>,
+    /// The same, with why: what is noted once the chains have settled.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub said: Vec<sse_flow::tags::TagSaid>,
 }
 
 /// CT3: one fact a chain of the campaign's own sets.
@@ -1941,6 +1949,22 @@ pub enum Request {
         #[arg(code = "bad_shadow")]
         items: Vec<sse_light::shadow::ShadowAsk>,
     },
+    /// An eclipse seen from a place on the ground: each of `items` is
+    /// `sse_light::eclipse::EclipseAsk` `{id, star {at_m, radius_m}, bodies
+    /// [{at_m, radius_m, umbra?}], world_radius_m, air? {scale_height_m,
+    /// tau}}`, places in metres east, north and up. It says how much of the
+    /// star is hidden, the light left, and the sky's light left each way.
+    #[op(
+        light,
+        reads,
+        answers = "eclipse_read",
+        edge = "per item: 96 looks of 12 pieces of air each, one flow run a piece and body"
+    )]
+    ReadEclipse {
+        #[ts(type = "unknown[]")]
+        #[arg(code = "bad_eclipse")]
+        items: Vec<sse_light::eclipse::EclipseAsk>,
+    },
     /// How a system in the open universe was made (the Formation screen, F10):
     /// a grown system's formation request, re-run through the same pure
     /// pipeline as `run_formation`. Read-only; an imported or authored system
@@ -2265,6 +2289,84 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         r_au: Option<f64>,
+    },
+    /// SB5: what an icy body looks like at a date: whether its ice is awake and
+    /// what it gives off, and its coma, dust tail and gas tail as soft clouds of
+    /// light. Any body with ice, a size, a mass and an orbit, round any star: a
+    /// world of the record or a belt member by its address, or a body not in the
+    /// record by giving its `facts`. Nothing is stored.
+    #[op(
+        light,
+        reads,
+        answers = "comet_lit",
+        edge = "one body: the comet chain at fourteen moments of its past and a few hundred steps of falling dust"
+    )]
+    CometLight {
+        /// The system it is in.
+        system: String,
+        /// The body: a world's address, or a belt member's (`<cloud>/obj:<k>`).
+        body: String,
+        /// The date (the campaign's now when left out).
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+        /// Facts of a body that is not in the record, by name. With no date for its orbit it is at its closest to the star.
+        #[serde(default)]
+        #[ts(optional, type = "Record<string, number | string>")]
+        facts: Option<BTreeMap<String, sse_core::cbor::Value>>,
+    },
+    /// R4: some of the bodies of a belt, disc or far cloud, the largest
+    /// first, each worked out from its address alone (as `small_body`), and
+    /// how much of the cloud's matter is still nobody's in particular. Name
+    /// one (`rename`) or keep it (`keep_thing`) and it is a body of its system
+    /// from then on, its mass out of the cloud. Nothing is stored here.
+    #[op(
+        light,
+        reads,
+        answers = "belt_members",
+        edge = "up to a hundred members, a few dozen draws each (the system's formation run is made once if missing)"
+    )]
+    BeltMembers {
+        /// The system it is in.
+        system: String,
+        /// The belt's or cloud's address.
+        cloud: String,
+        /// The first member wanted, counted from the largest (1 when left out).
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        from: Option<u64>,
+        /// How many (12 when left out, 100 at most).
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        count: Option<u64>,
+    },
+    /// R4: the comets near their star at a date, and those due soon, without
+    /// anyone having picked them; how many come, and from where; and the
+    /// passing stars that send them. From the system's own far cloud, disc
+    /// and planets, the galaxy's pull where it is, and the stars that go by
+    /// (flow `sse.base.comet-supply`). Each is an address in its cloud, the
+    /// same on every device: name it and it is real. Nothing is stored here.
+    #[op(
+        light,
+        reads,
+        answers = "comets_near",
+        edge = "draws every comet alive at the date, a few thousand at most (the system's formation run and the home galaxy are made once if missing)"
+    )]
+    CometsNear {
+        /// The system.
+        system: String,
+        /// The date (the campaign's now when left out).
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+        /// How far ahead one still to come counts, seconds (a year when left out, a century at most).
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        ahead_s: Option<i64>,
+        /// Most listed of each kind, near the star and still to come (3 when left out, 20 at most).
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        most: Option<u64>,
     },
     /// VP-R3: one ring, whole (sse-small ring.rs): its zones, the marks its
     /// moons leave (edges, gaps, density-wave trains), optical depth across
@@ -2636,9 +2738,10 @@ pub enum Request {
         at_s: Option<i64>,
     },
     /// K17 (editing design 10B, F4): orbital elements typed in another
-    /// convention, converted to the kernel's (the system's own plane, about
-    /// the host, with the orbit's own epoch). `measured_from` is `system`
-    /// (the default) or a plane `{pole_lon_rad, pole_lat_rad, zero_lon_rad?}`
+    /// convention, converted to the kernel's (the system's own plane, or for
+    /// a moon the plane its orbit keeps to, about the host, with the orbit's
+    /// own epoch). `measured_from` is `system` (the default), `host` (that
+    /// plane already) or a plane `{pole_lon_rad, pole_lat_rad, zero_lon_rad?}`
     /// in the system's frame (Earth's equator in an ecliptic frame: pole at
     /// longitude 90°, latitude 90° less the obliquity, zero 0). `centred_on`
     /// is `parent` (the default) or `shared`, the pair's shared centre,
@@ -3217,6 +3320,33 @@ pub enum Request {
         #[ts(optional)]
         branch: Option<String>,
     },
+    /// VE1: what a world's volcanoes are doing at a date: the plumes standing
+    /// over it then, each with where it is, how high and wide, how long its
+    /// grains fly and how much light its dust turns aside, and every lava
+    /// floor with the bare lava that glows on it. All of it is the flows
+    /// `sse.base.eruption` and `sse.base.eruption-spell` on the heat its
+    /// inside erupts. A world that erupts nothing says why.
+    #[op(
+        medium,
+        reads,
+        answers = "eruptions_read",
+        edge = "the world's one ground, as `survey_surface` with quick: free when its globe was drawn first"
+    )]
+    ReadEruptions {
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        body: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        /// The date. Left out: the universe's present, as the ground is then.
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+    },
     /// S14a's cave survey (Site level): survey a world as `survey_surface`
     /// does (a `fixture`, or a `body` of an adopted `system` at `at_s`) and
     /// place the lava-tube passages within `radius_km` (default 5, at most
@@ -3655,6 +3785,12 @@ pub enum Request {
             type = "{ most_kg?: number; reserve?: number; leave_kg?: number; flown?: Record<string, unknown>[]; flights?: number }"
         )]
         loads: Option<sse_nav::fuelling::Ask>,
+        /// LA5: it leaves from the air in place of a pad, let go by what held it up: `{height_m}` over the ground, or a
+        /// craft as `plan_descent`'s `lander` gives one (`{design}`, `{build}`), from where its own gas bag holds it. The
+        /// answer then has `aloft`.
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        aloft: Option<serde_json::Value>,
         /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
         #[serde(default)]
         #[ts(optional)]
@@ -4648,6 +4784,11 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
         bodies: Option<Vec<serde_json::Value>>,
+        /// Bodies to place among those on record, for this reading only (a comet
+        /// of `comets_near`): as `bodies`. One on record stands as recorded.
+        #[serde(default)]
+        #[ts(optional, type = "unknown[]")]
+        also: Option<Vec<serde_json::Value>>,
         #[serde(default)]
         #[ts(optional)]
         audience: Option<String>,
@@ -6765,7 +6906,9 @@ pub enum Request {
     /// The centre is a campaign system (at its star slot), a star's address,
     /// a galactic position, or (none) the Sun's radius. The campaign systems
     /// in `systems` are placed at their star slots. Nearest first, at most
-    /// `limit` (default 5,000). Read only.
+    /// `limit` (default 5,000). With `stream_s`, also who
+    /// enters the reach, who leaves and how close each comes in the time from
+    /// then on, and the close passes among them. Read only.
     #[op(
         medium,
         reads,
@@ -6791,6 +6934,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         limit: Option<u32>,
+        /// How long to follow the stars through the reach, seconds from the date (at most a million years).
+        #[serde(default)]
+        #[ts(optional)]
+        stream_s: Option<f64>,
     },
     /// What the engines on a system's star do: each engine's push and dates,
     /// where the star goes with them and without, over `span_s` (default
@@ -7086,7 +7233,8 @@ pub enum Request {
     /// record once, as one record shape at every level, and read back from
     /// then on, never redrawn. The address says the level: a system's star, or
     /// a world's feature by the kind in its key (`feature:crater@12`, a
-    /// landform, a cave, a vent, a rock). `reason` is why: `look` (only where the level
+    /// landform, a cave, a vent, a rock), or a body of a belt or cloud
+    /// (`<cloud>/obj:<k>`, or a comet of `comets_near`). `reason` is why: `look` (only where the level
     /// keeps on a look, as stars do), `name`, `visit`, `scan`, `edit`. Keeping
     /// again for a reason already held writes nothing.
     #[op(
@@ -7190,7 +7338,8 @@ pub enum Request {
     CampaignTags,
     /// TG10: every tag on every thing at or under `scope` (all of the
     /// universe without one), as the last word on it: what put it there (a
-    /// pack's rule with the facts it read, or the GM), what the GM holds off,
+    /// pack's rule with the facts it read, a flow's tag block with the value
+    /// it went by, or the GM), what the GM holds off,
     /// who knows it, and every tag the stack or the campaign declares, with
     /// its label, group and colour. GM only.
     #[op(
@@ -7204,12 +7353,19 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         scope: Option<String>,
+        /// The date the tags that flows put on are read at; the campaign's
+        /// now where left out.
+        #[serde(default)]
+        #[ts(optional, type = "number | bigint")]
+        at_s: Option<i64>,
     },
     /// TG10: name, describe, colour or group one of the campaign's own tags;
     /// what is left out stays as it is. `group` is a group's id, and with
     /// `group_label` a new one is made (an empty id takes the tag out of its
     /// group). `gone` takes the tag off the list of tags on offer: a thing
-    /// still carrying it keeps it. A pack's own tag is the pack's to change.
+    /// still carrying it keeps it. `carries` is what it carries besides a
+    /// colour (`image`); an empty text, or colour, goes back to its group's.
+    /// A pack's own tag is the pack's to change, all but what it wears.
     #[op(
         trivial,
         writes,
@@ -7231,6 +7387,9 @@ pub enum Request {
         colour: Option<String>,
         #[serde(default)]
         #[ts(optional)]
+        carries: Option<BTreeMap<String, String>>,
+        #[serde(default)]
+        #[ts(optional)]
         group: Option<String>,
         #[serde(default)]
         #[ts(optional)]
@@ -7238,6 +7397,27 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         gone: Option<bool>,
+    },
+    /// TG16: the colour a tag group gives its tags, and whatever else it
+    /// gives them to carry (`image`: `asset:<id>` or `builtin:<id>`), where a
+    /// tag has none of its own. Any group, a pack's too; what is left out
+    /// stays, and an empty text takes one away.
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        touches = "record",
+        answers = "tag_group_edited",
+        edge = "one record event"
+    )]
+    EditTagGroup {
+        id: String,
+        #[serde(default)]
+        #[ts(optional)]
+        colour: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        carries: Option<BTreeMap<String, String>>,
     },
     /// The master data sheet (MP1, `provides.reference`): with `table` and
     /// `id`, one row with its sources, the packs that set it and its
@@ -7755,6 +7935,61 @@ pub struct SurfaceTile {
     pub y: u32,
 }
 
+/// VE1: one volcanic plume standing over a world (`read_eruptions`).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Eruption {
+    /// Its vent: a volcano's is the thing `feature:<id>` on the world.
+    pub id: String,
+    /// `pele` (hot magma gas), `prometheus` (frost boiled by lava), `ocean`
+    /// (a sea under ice, VE3) or `sunlit` (ice warmed by sunlight, VE3).
+    pub kind: String,
+    /// Where it stands, a unit vector in the world's own frame (+z north).
+    pub dir: [f64; 3],
+    /// How high the ground stands there, m from the world's own level.
+    pub ground_m: f64,
+    /// A volcano's heat, W; 0 for a cold vent.
+    pub power_w: f64,
+    pub height_m: f64,
+    /// How far out it lands, m along the ground; how wide it has grown where
+    /// the air holds it up.
+    pub ring_m: f64,
+    pub jet_m_s: f64,
+    /// How long a grain is in the air, s.
+    pub flight_s: f64,
+    pub gas_kg_s: f64,
+    /// Dust in the air at once, kg, and the share of red, green and blue
+    /// light it turns aside on average, looked down on.
+    pub dust_kg: f64,
+    pub veil: [f64; 3],
+    /// Its grains: how far from straight up they are thrown, degrees, how
+    /// strongly they throw light onward (0 to 1), the share of light each
+    /// throws on, and whether they leave slower than the gas and at every
+    /// speed up to their own (jets through a crack).
+    pub cone_deg: f64,
+    pub onward: f64,
+    pub whiteness: f64,
+    pub slow: bool,
+    /// Where the air holds it up and the wind takes it: how fast its top
+    /// drifts to the east and north, m/s.
+    #[serde(default)]
+    #[ts(optional)]
+    pub drift_m_s: Option<[f64; 2]>,
+    /// How long it has been throwing and how long it will go on, s.
+    pub since_s: f64,
+    pub until_s: f64,
+}
+
+/// VE1: one vent's lava floor (`read_eruptions`).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct LavaFloor {
+    pub dir: [f64; 3],
+    pub radius_m: f64,
+    /// Bare lava on it that glows, m².
+    pub glow_m2: f64,
+}
+
 /// GU3: where to place the landform table's features.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -8265,6 +8500,11 @@ pub enum Response {
         #[ts(type = "unknown[]")]
         items: Vec<serde_json::Value>,
     },
+    /// `read_eclipse`: each of `items` is `sse_light::eclipse::Eclipse`.
+    EclipseRead {
+        #[ts(type = "unknown[]")]
+        items: Vec<serde_json::Value>,
+    },
     /// `describe_star`: `sse_formation::describe::Description` (the phase
     /// now with teff_k, luminosity_w and radius_m; each phase's ages in
     /// years; the remnant; the mass walls; notes and sources).
@@ -8346,6 +8586,36 @@ pub enum Response {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional, type = "unknown[]")]
         notables: Option<Vec<serde_json::Value>>,
+    },
+    /// `belt_members`: `belt` {cloud, kind, mass_kg, taken_kg (by bodies kept
+    /// from it), left_kg, over_1km, largest_km, kept [address], members [a
+    /// sse-small `Member`, as `small_body`, with `kept`]}.
+    BeltMembers {
+        #[ts(type = "unknown")]
+        belt: serde_json::Value,
+    },
+    /// `comets_near`: `near` {at_s, within_m (where their ice wakes), comets
+    /// [sse-small `Comet` {address, cloud, came (new, caught, handed),
+    /// sent_by, diameter_km, nearest_m, a_m, e, i_deg, node_deg, peri_deg,
+    /// period_s, first_s, ends_s} with last_s and next_s (nearest the star),
+    /// distance_m, here, kept, facts (the record it would be kept with),
+    /// body (its `Member`)}], supplies [{cloud, came,
+    /// in_cloud, a_century, fill_from_m, sent_by}], passes [{id, at_s,
+    /// distance_m, speed_m_s, mass_kg, by_hand, reaches_m (none: no deeper
+    /// than the galaxy does)}]}.
+    CometsNear {
+        #[ts(type = "unknown")]
+        near: serde_json::Value,
+    },
+    /// `comet_light`: `comet` {body, star, r_m and v_m_s (from the star, the
+    /// system's frame), activity (sse-small `Activity`), glow_nm {what glows:
+    /// [[nm, share]]}, puffs [{of, at_m (from the body), spread_m2 (covariance xx yy zz
+    /// xy xz yz), light (dust: candela for a lux of starlight at the body;
+    /// what glows: watts all ways)}], each_time_round {gas_kg, dust_kg,
+    /// layer_m}}.
+    CometLit {
+        #[ts(type = "unknown")]
+        comet: serde_json::Value,
     },
     /// `ring_structure`: `ring` (sse-small `RingSystem`: inner_m, outer_m,
     /// mass_kg, j2, variant, zones [{name?, inner_m, outer_m, mass_kg, tau,
@@ -8429,6 +8699,11 @@ pub enum Response {
         parts: u32,
         #[ts(type = "unknown")]
         copy: serde_json::Value,
+        /// The campaign's own pictures its tags carry (`asset:<id>`), only
+        /// for the tags in the copy: the bytes go beside it (TG16).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(optional, as = "Option<Vec<String>>")]
+        images: Vec<String>,
     },
     /// `take_copy`: the copy now held, and the worlds on it whose faces may
     /// be drawn (nothing a face shows is kept from this audience). `touched`
@@ -8658,6 +8933,25 @@ pub enum Response {
     SurfaceSurveyed {
         #[ts(type = "unknown")]
         survey: serde_json::Value,
+    },
+    /// `read_eruptions`: the plumes standing at the date, the lava floors,
+    /// how hot the bare lava and the crust over the rest are, and between
+    /// which dates (seconds from the one asked) the same plumes stand.
+    EruptionsRead {
+        #[ts(type = "number")]
+        at_s: i64,
+        erupted_w: f64,
+        lava_k: f64,
+        crust_k: f64,
+        plumes: Vec<Eruption>,
+        floors: Vec<LavaFloor>,
+        /// Vents that throw plumes but rest at the date.
+        resting: u32,
+        /// How long before and after the date the same plumes stand, s; none
+        /// where nothing here ever changes.
+        #[ts(optional)]
+        holds_s: Option<[f64; 2]>,
+        why: Vec<String>,
     },
     /// `add_note`: the note's event and who it is for (send the event to
     /// ordinary seats of these audiences only; the GM sees every note).
@@ -9740,7 +10034,8 @@ pub enum Response {
         #[ts(type = "unknown")]
         pack: serde_json::Value,
     },
-    /// `tags_in`: `{things: {address: {on: [{tag, by: "gm" | "rule", rule?,
+    /// `tags_in`: `{things: {address: {on: [{tag, by: "gm" | "rule" | "flow", rule?,
+    /// flow?, at_s? (the date the flow was run for),
     /// why?: [{field, value}], tier, set_tier?: true}], held?: [tag],
     /// name?}}, tags: [{id, label, about?, why?, group?, colour?, pack, gone?}],
     /// groups: [{id, label, about?, colour?, pack}], tiers: [lowest..GM only]}`.
@@ -9752,6 +10047,12 @@ pub enum Response {
     TagEdited {
         #[ts(type = "unknown")]
         tag: serde_json::Value,
+        state_hash: String,
+    },
+    /// `edit_tag_group`: the group as it now stands.
+    TagGroupEdited {
+        #[ts(type = "unknown")]
+        group: serde_json::Value,
         state_hash: String,
     },
     /// `dressing`: candidates `[{id, world, rule, pack, template, label,

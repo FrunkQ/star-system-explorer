@@ -27,6 +27,9 @@ First answers, Mars crew ship, with the warm high air: Hellas needs 28 t at leas
 1,440 t it is too heavy for the air to slow it, its engines brake it all the way from orbit, and it has less left. Near
 the top of Olympus Mons it needs about 195 t.
 
+A craft is flown at every load as the Land screen flies it: only the capsule where the rest is left behind, its engines
+with what push this air leaves them, and its last burn late and hard where that is asked.
+
 ## Who owns what
 
 The flights are the landing thread's. Whether a ship can fill up at a place, and with how much, is "Show where resources and
@@ -34,8 +37,6 @@ fuel are": its answer goes in as `most_kg`. Until then Voyages weighs full tanks
 
 ## Known gaps
 
-- A Saturn V leaving the Moon finds no climb at any load: its first stage is far too strong there and the climb planner has
-  no path for it. A lighter load does not cure it.
 - Voyages names no landing site, so it is flown at the equator.
 - A craft's stated landing figures are used only where its parts do not say enough, so the graph can start from another
   load than the Land screen's flight.

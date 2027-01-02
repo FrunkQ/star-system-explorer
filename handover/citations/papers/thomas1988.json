@@ -1,0 +1,1 @@
+{"key": "thomas1988", "citation": "Thomas 1988", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-surface/src/lumps_tests.rs"], "claims": ["// Thomas 1988).", "// About 10 km at most, coronae and cliffs included (Thomas 1988)."], "tier": 3}

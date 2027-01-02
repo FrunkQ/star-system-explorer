@@ -23,11 +23,18 @@ python3 scripts/build-shade-blocks.py --check
 python3 scripts/build-blast-blocks.py --check
 # The floating blocks are written by their builder (FL1).
 python3 scripts/build-float-blocks.py --check
+python3 scripts/build-comet-blocks.py --check
+# The fault cliff blocks are written by their builder (TX2a).
+python3 scripts/build-fault-blocks.py --check
+# The moon plane blocks are written by their builder (MP1).
+python3 scripts/build-plane-blocks.py --check
 # The cosmic web's strand and gas blocks are written by their builder (V9w6).
 python3 scripts/build-web-blocks.py --check
 python3 scripts/build-galaxy-light-blocks.py --check
 python3 scripts/build-sound-blocks.py --check
 python3 scripts/build-drive-blocks.py --check
+# The volcano blocks are written by their builder (VE1).
+python3 scripts/build-eruption-blocks.py --check
 python3 scripts/build-base-names.py --check
 # The class atlas reads the sheet and base-sol (its builder is what the MP22 audit reads).
 python3 scripts/build-base-atlas.py --check

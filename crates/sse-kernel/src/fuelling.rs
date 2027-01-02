@@ -2,13 +2,13 @@
 //! The sweep is sse-nav's (`fuelling`); this file says what one flight at one load is, by the same code that flies it
 //! for the Take off and Land screens.
 
-use crate::descent::Flies;
+use crate::descent::{thinned_by_air, Flies};
 use crate::err;
 use crate::protocol::Response;
 use sse_nav::ascent::{Ascent, Rocket};
-use sse_nav::descent::{hazards, plan_down, plan_from_orbit, Lander, World};
+use sse_nav::descent::{hazards, plan_down, plan_from_orbit, with_last_blast, Lander, World};
 use sse_nav::fuelling::{sweep, Ask, Flown};
-use sse_nav::landing::{lander, Air, Way};
+use sse_nav::landing::{lander, push_kept, Air, Way};
 use sse_nav::NavSettings;
 
 fn bad(e: impl std::fmt::Display) -> Response {
@@ -70,31 +70,49 @@ pub(crate) fn down(at: &Down, craft: &Flies, ask: &Ask) -> Result<serde_json::Va
     let air = Air {
         felt: (w.air)(w.ground_m).0 > d.run.top_density,
         pressure_pa: at.pressure_pa,
+        density_kg_m3: (w.air)(w.ground_m).0,
     };
-    let given = craft.given.as_ref();
+    // Through air only its capsule comes down, where it has one, on what that carries.
+    let figures = parts.map(|(c, _)| {
+        let alone = c.figures.alone().filter(|_| air.felt);
+        alone.unwrap_or_else(|| c.figures.clone())
+    });
+    // Its maker's figures, with no more push in thick air than its own engines keep.
+    let mut given = craft.given.clone();
+    let keeps = craft
+        .parts
+        .as_ref()
+        .and_then(|(c, _)| push_kept(&c.figures, at.pressure_pa));
+    if let (Some(l), Some(k)) = (given.as_mut(), keeps) {
+        thinned_by_air(l, k);
+    }
+    let blast = craft
+        .last_blast
+        .unwrap_or(given.as_ref().is_some_and(|l| l.last_blast));
+    if let Some(l) = given.as_mut() {
+        l.last_blast = false;
+    }
+    let given = given.as_ref();
     let held = |v: &Lander| v.engine.as_ref().map_or(0.0, |e| e.propellant_kg);
-    let (tanks, dry) = match (parts, given) {
-        (Some((c, _)), _) => (c.figures.propellant_kg, c.figures.dry_kg),
+    let (tanks, dry) = match (&figures, given) {
+        (Some(f), _) => (f.propellant_kg, f.dry_kg),
         (None, Some(l)) => (held(l), l.mass_kg - held(l)),
         (None, None) => return Err(bad("lander: nothing to fly")),
     };
-    let made = |kg: f64| match (parts, given) {
-        (Some((c, rules)), _) => lander(
-            &c.figures,
-            rules,
-            &nav.entry,
-            &c.ship,
-            kg,
-            air,
-            w.gravity_m_s2,
-        ),
+    let made = |kg: f64| match (parts.zip(figures.as_ref()), given) {
+        (Some(((c, rules), f)), _) => {
+            lander(f, rules, &nav.entry, &c.ship, kg, air, w.gravity_m_s2)
+        }
         (None, l) => l.expect("one of them is there").loaded(kg, 1.0),
     };
-    let fly = |v: Lander, kg: f64, push: f64| {
-        let out = match at.way {
-            Way::Said(e) => plan_down(&d.run, w, &v, e),
-            Way::FromOrbit(e) => plan_from_orbit(&d.run, w, &v, e.clone()).1,
+    let fly = |mut v: Lander, kg: f64, push: f64| {
+        let (e, mut out) = match at.way {
+            Way::Said(e) => (e.clone(), plan_down(&d.run, w, &v, e)),
+            Way::FromOrbit(e) => plan_from_orbit(&d.run, w, &v, e.clone()),
         };
+        if blast {
+            out = with_last_blast(&d.run, w, &mut v, &e, out);
+        }
         let o = &out.outcome;
         // Down, and nothing past a limit on the way.
         let wrong: Vec<String> = hazards(&v, o)

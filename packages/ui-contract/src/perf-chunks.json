@@ -14,7 +14,7 @@
       "name": "Working out a system",
       "meaning": "Resolving a system and its worlds from the packs and the chronicle: what every card, chart, edit and search reads. A click must not wait on it.",
       "budget_ms": 100,
-      "sources": ["derive", "flow_starts", "own_chains", "starts_preview", "redo_world", "explain", "draw", "scene", "atoms", "manifest", "pack_reports", "settings_in_force", "pack_fingerprint", "plan_push", "check_block", "form_of_block", "figures", "edit_flow", "try_changes", "resolved_system", "body_result", "reference_tiles", "systems", "read_world_stack", "classify_preview", "atmosphere_advice", "history", "state_hash", "branch_state_hash", "set_authored", "set_authored_batch", "withdraw", "rehost", "preview_tree", "restore", "branch", "branch_set", "commit", "discard", "adopt", "read_reach", "dressing", "adopt_dressing", "hold_dressing", "campaign_tags", "tags_in", "edit_tag", "sift", "expects", "class_sample"],
+      "sources": ["derive", "flow_starts", "own_chains", "starts_preview", "redo_world", "explain", "draw", "scene", "atoms", "manifest", "pack_reports", "settings_in_force", "pack_fingerprint", "plan_push", "check_block", "form_of_block", "figures", "edit_flow", "try_changes", "resolved_system", "body_result", "reference_tiles", "systems", "read_world_stack", "classify_preview", "atmosphere_advice", "history", "state_hash", "branch_state_hash", "set_authored", "set_authored_batch", "withdraw", "rehost", "preview_tree", "restore", "branch", "branch_set", "commit", "discard", "adopt", "read_reach", "dressing", "adopt_dressing", "hold_dressing", "campaign_tags", "tags_in", "edit_tag", "edit_tag_group", "sift", "expects", "class_sample"],
       "bench": ["resolve", "sift", "observe", "classify", "place", "traveller-codes"]
     },
     {
@@ -38,7 +38,7 @@
       "name": "Surfaces, caves and descents",
       "meaning": "Surface tiles and their history (plates, wear, impacts), cave surveys, ground character below the fact floor, and descents. A survey is a deliberate act, so the budget is longer.",
       "budget_ms": 2000,
-      "sources": ["surface_frames", "survey_surface", "survey_caves", "read_ground_character", "read_dams", "read_living_cover", "plan_descent", "plan_ascent", "plan_hop", "float_craft"],
+      "sources": ["surface_frames", "survey_surface", "read_eruptions", "survey_caves", "read_ground_character", "read_dams", "read_living_cover", "plan_descent", "plan_ascent", "plan_hop", "float_craft"],
       "bench": ["surface", "surface-atlas", "surface-plates", "surface-wear", "surface-impacts", "surface-regimes", "surface-cover"]
     },
     {
@@ -46,7 +46,7 @@
       "name": "Light, spectra and the sky",
       "meaning": "Starlight, spectra, activity, air optics, nebulae, planet finding, the sky from a world and light bent by gravity.",
       "budget_ms": 300,
-      "sources": ["read_light", "detect", "read_air_optics", "light_through_gas", "effect_at_range", "hazard_map", "read_light_paths", "bake", "read_limb", "fog_of_war", "read_bows", "describe_star", "star_zones", "read_scattering", "read_shadow_light", "read_spectrum", "read_activity", "read_light_curve", "read_photometry", "survey_planets", "read_nebulae", "sky_from_here", "sky_glow"],
+      "sources": ["read_light", "detect", "read_air_optics", "light_through_gas", "effect_at_range", "hazard_map", "read_light_paths", "bake", "read_limb", "fog_of_war", "read_bows", "describe_star", "star_zones", "read_scattering", "read_eclipse", "read_shadow_light", "read_spectrum", "read_activity", "read_light_curve", "read_photometry", "survey_planets", "read_nebulae", "sky_from_here", "sky_glow"],
       "bench": ["gravity", "activity", "light", "light-bodies", "nebulae", "survey"]
     },
     {
@@ -54,7 +54,7 @@
       "name": "Matter, fields and names",
       "meaning": "Look-ups on the master data sheet, phases, magnetic fields, element inventories, and names.",
       "budget_ms": 100,
-      "sources": ["read_matter", "phase_at", "read_field", "read_composition", "read_inventory", "name_sample", "read_names", "set_naming", "rename", "fix_names", "small_body", "make_small_body", "ring_structure", "small_shape"]
+      "sources": ["read_matter", "phase_at", "read_field", "read_composition", "read_inventory", "name_sample", "read_names", "set_naming", "rename", "fix_names", "small_body", "belt_members", "comets_near", "make_small_body", "ring_structure", "small_shape", "comet_light"]
     },
     {
       "id": "life",

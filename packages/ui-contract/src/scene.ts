@@ -62,6 +62,14 @@ export interface SceneSubject {
    * `r_m`, where it has a spin model (RW17 part 3). `spread`: its phase is only spread for display, not known.
    */
   orbit?: { a_au: number; phase_deg: number; r_m?: [number, number, number]; v_m_s?: [number, number, number]; period_s?: number; at_s?: number; axes?: [[number, number, number], [number, number, number]]; spread?: true };
+  /** The far cloud: every reservoir of it, where several are drawn as one shell. */
+  clouds?: string[];
+  /** A comet near its star that nobody has named yet (small-bodies.ts): the record it would have. Naming it makes it real. */
+  not_kept?: Record<string, number | string | bigint>;
+  /** An asteroid or a comet: one of the many, which a map can leave out (`drawnSmall`). */
+  small?: "asteroid" | "comet";
+  /** A comet nobody has named, and not the brightest of those awake round its star now: on the map only when every one is asked for. */
+  quiet?: true;
   /** Known to be here, but not how far out: named, never placed (a player's scene). */
   unplaced?: true;
   /** Set loose by its star's death and on its way out (a look ahead): `orbit` is where it is, not a path it goes round. */
@@ -91,6 +99,8 @@ export interface SceneSubject {
   };
   /** A world's axial tilt to its orbit, radians, when the universe holds it (its rings lie in its equator). */
   tilt_rad?: number;
+  /** The share of its star's light a world sends back (its Bond albedo), when the universe holds it. */
+  bond_albedo?: number;
   /** The tides hold one face to its host (or its star): its day is its orbit, and a lineup keeps it still. */
   locked?: true;
   /** A star: what its own air lets out of its glow (light.ts `LightLeft`), where that is not all of it. */

@@ -229,6 +229,25 @@ pub fn t_at(p: &Prepared, c: &Conditions, lat: f64, phase: f64) -> f64 {
     p.core.lerp(&sea.t_k, lat)
 }
 
+/// IF3: whether any wind could lift dust: somewhere, the wind that starts
+/// sand moving (`sse_climate::saltation`) is slower than sound. In air as
+/// thin as Triton's it would have to be three times faster, so its air is
+/// clear between its plumes. True where the laws cannot say.
+// plumbing: asks the sand laws and the speed of sound at each of the climate's latitudes.
+pub(crate) fn dust_rises(s: &crate::WeatherSettings, c: &Conditions, p: &Prepared) -> bool {
+    use sse_climate::{air_heat::air_cp, saltation as salt};
+    *p.dust_rises.get_or_init(|| {
+        let (ss, cl) = (&s.climate.saltation, &p.core);
+        cl.lat_deg.iter().any(|&la| {
+            let t = cl.t_at(la);
+            let lifts = salt::at(ss, cl, la, salt::grain_for(ss, t)).fluid_wind_m_s;
+            let cp = air_cp(&s.climate, c, t);
+            sse_physics::run("sse.launch.sound_speed", &[t, c.mean_molar_kg, cp])
+                .map_or(true, |v| lifts < v[0])
+        })
+    })
+}
+
 /// Weather draws are keyed by the world's address (which carries its
 /// universe), a stream per kind of system, and a counter per day of birth.
 fn seed() -> Seed {
@@ -236,7 +255,7 @@ fn seed() -> Seed {
 }
 
 /// Counter for day `k` in lane `lane`: unit draws use `base .. base + 64`.
-fn slot(lane: u64, k: i64) -> u64 {
+pub(crate) fn slot(lane: u64, k: i64) -> u64 {
     let day = (k + (1i64 << 35)).max(0) as u64 & ((1u64 << 36) - 1);
     ((lane << 36) | day) << 6
 }
@@ -246,7 +265,7 @@ fn nrm(d: &Draws, i: u64) -> f64 {
     d.normal((1u64 << 61) | (i & ((1u64 << 60) - 1)))
 }
 
-fn draws(c: &Conditions, stream: &str) -> Draws {
+pub(crate) fn draws(c: &Conditions, stream: &str) -> Draws {
     Draws::new(
         seed(),
         c.address.clone(),
@@ -500,14 +519,15 @@ pub fn systems(
         }
     }
     // Dust on dry thin-air worlds.
-    if regime == "thin-air" && c.liquid.is_none() && c.solid_surface {
+    if regime == "thin-air" && c.liquid.is_none() && c.solid_surface && dust_rises(s, c, p) {
         let du = &fs.dust;
         let d = draws(c, "weather.dust.v1");
-        let year = m::floor(day / c.year_days) as i64;
+        let year = m::floor(crate::rules::years(c, day)) as i64;
         for y in [year - 1, year] {
             let i = slot(0, y);
             if d.unit(i) < du.global_per_year {
-                let born = (y as f64 + du.season_phase + 0.05 * nrm(&d, i + 1)) * c.year_days;
+                let born =
+                    crate::rules::day_of(c, y as f64 + du.season_phase + 0.05 * nrm(&d, i + 1));
                 let ends = born + 0.15 * c.year_days * (0.7 + 0.6 * d.unit(i + 2));
                 if born <= day && day < ends {
                     out.push(WeatherSystem {
@@ -530,7 +550,7 @@ pub fn systems(
             let nr = m::round(du.regional_per_year) as u64;
             for j in 0..nr.min(12) {
                 let ij = i + 8 + j * 4;
-                let born = (y as f64 + d.unit(ij)) * c.year_days;
+                let born = crate::rules::day_of(c, y as f64 + d.unit(ij));
                 let ends = born + 3.0 + 20.0 * d.unit(ij + 1);
                 if born <= day && day < ends {
                     let lat0 = d.uniform(ij + 2, -60.0, 60.0);
@@ -594,16 +614,17 @@ pub fn systems(
         let decl = circulation::declination_deg(c, p.phase);
         if decl.abs() > 0.3 * c.obliquity_deg {
             let h = -decl.signum();
+            let year = m::floor(crate::rules::years(c, day));
             out.push(WeatherSystem {
-                id: format!("polar-vortex-{}-{}", if h > 0.0 { "n" } else { "s" }, m::floor(day / c.year_days) as i64),
+                id: format!("polar-vortex-{}-{}", if h > 0.0 { "n" } else { "s" }, year as i64),
                 kind: "polar-vortex".into(),
                 lat_deg: 90.0 * h,
                 lon_deg: 0.0,
                 track: vec![],
                 size_km: 2500.0 * c.radius_m / sse_core::sheet::R_EARTH_MEAN,
                 strength: 1.0,
-                born: m::floor(day / c.year_days) * c.year_days,
-                ends: (m::floor(day / c.year_days) + 1.0) * c.year_days,
+                born: crate::rules::day_of(c, year),
+                ends: crate::rules::day_of(c, year + 1.0),
                 aspect: 0.0,
                 count: 0,
                 why: "The winter pole in polar night: a cold vortex with frost, snow and polar-night cloud.".into(),
@@ -636,6 +657,7 @@ pub fn imprint(
         && c.liquid.is_none()
         && c.solid_surface
         && fs.dust.background_optical_depth > 0.0
+        && dust_rises(s, c, p)
     {
         cell.aerosols.push(Aerosol {
             kind: "dust".into(),
@@ -782,7 +804,7 @@ pub fn imprint(
             // A cap where the air forced up the peak reaches its condensable's saturation (PQ20): whatever the
             // world's rain, so Mars's great shields wear their water-ice caps as Earth's peaks do.
             if height > fs.orography.cap_cloud_m
-                && lifted_saturates(s, c, p, lat, cell.temp_offset_k, height)
+                && lifted_saturates(s, c, p, lat, cell.temp_offset_k, 1.0, height)
             {
                 let l = &mut cell.layers[1];
                 l.cloud_cover = l.cloud_cover.max(0.6);
@@ -899,7 +921,7 @@ pub fn imprint(
     // What falls: snow where it is freezing.
     if cell.precip_mm_day > 0.0 && c.liquid.as_deref() == Some("water") {
         let t = t_at(p, c, lat, p.phase) + cell.temp_offset_k - 0.0065 * height.max(0.0);
-        cell.precip_kind = falls_as(t, &cell.precip_kind).into();
+        cell.precip_kind = falls_as(t, sse_core::sheet::T0C, &cell.precip_kind).into();
     }
 }
 
@@ -913,9 +935,10 @@ pub fn amounts_to_something(kind: &str, mm_day: f64) -> bool {
     kind == "virga" || mm_day > TRACE_MM_DAY
 }
 
-/// Water falling at `t_k`: snow where it is freezing, else as it left the cloud.
-pub fn falls_as(t_k: f64, kind: &str) -> &'static str {
-    if t_k < sse_core::sheet::T0C {
+/// What falls where it is `t_k`, of something that melts at `melt_k`: snow where it is freezing, else as it left the
+/// cloud, whatever the liquid ("methane rain" is rain: its name is said apart).
+pub fn falls_as(t_k: f64, melt_k: f64, kind: &str) -> &'static str {
+    if t_k < melt_k {
         "snow"
     } else if kind == "drizzle" {
         "drizzle"
@@ -981,6 +1004,7 @@ pub fn lifted_saturates(
     p: &Prepared,
     lat: f64,
     offset_k: f64,
+    damp: f64,
     height_m: f64,
 ) -> bool {
     let Some(cond) = p.cond.as_ref() else {
@@ -997,7 +1021,7 @@ pub fn lifted_saturates(
     let t0 = t_at(p, c, lat, p.phase) + offset_k;
     let p0 = c.pressure_bar * 1.0e5;
     let x = if c.liquid.as_deref() == Some(sub.name.as_str()) {
-        s.climate.supply.humidity_over_liquid * sse_climate::ebm::p_sat(sub, t0) / p0
+        damp * s.climate.supply.humidity_over_liquid * sse_climate::ebm::p_sat(sub, t0) / p0
     } else {
         c.gases.get(&sub.gas).copied().unwrap_or(0.0)
     };

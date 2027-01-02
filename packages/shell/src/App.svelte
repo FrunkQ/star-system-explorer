@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { setPictureBudget, pictureBudgetFor, knownAt, stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, DEFAULT_VIEW, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, levelOfPlace, type Level, LEVEL_SCALE, WHOLE_WEB_ID, FILAMENT_WEB_ID, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, viewByLevel, VIEW_BY_LEVEL, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingMoved, landingTitle, orbitTitle, ORBIT_SCREEN, safeHref, besideable } from "../../ui-contract/src/index.ts";
+  import { kernelsFor, placedOnly, setPictureBudget, pictureBudgetFor, knownAt, stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, DEFAULT_VIEW, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, levelOfPlace, type Level, LEVEL_SCALE, WHOLE_WEB_ID, FILAMENT_WEB_ID, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, viewByLevel, VIEW_BY_LEVEL, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingMoved, landingTitle, orbitTitle, ORBIT_SCREEN, safeHref, besideable } from "../../ui-contract/src/index.ts";
   import { PLACE_SCREENS } from "./documents/scales.ts";
   import FlightFollower from "./run/FlightFollower.svelte";
   import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewContext, type ViewSession } from "../../ui-contract/src/index.ts";
@@ -20,6 +20,9 @@
   import { PublishSheet } from "./publish/publish.svelte.ts";
   import OldScreens from "./OldScreens.svelte";
   import YourData from "./YourData.svelte";
+  import ThisDevice from "./device/ThisDevice.svelte";
+  import { appCopy, listen as listenForApp } from "./device/app-copy.svelte.ts";
+  import { shelfFetch } from "./device/shelf.ts";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, latestProblem, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { SAMPLE_UNIVERSE, mintUniverse, reroot, listAssets, keepAsset, assetId, type Asset, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
   import { STARTER_IDS, clockFromSave, clockSaved, type SessionClock, ageYears, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
@@ -39,7 +42,7 @@
   import HelpDoor, { markNewsSeen, unseenNews, type HelpPage } from "./HelpDoor.svelte";
   import ReportThis from "./report/ReportThis.svelte";
   import { browserName, errorQuestion, notePress, quietError, recentPresses, setAskDoor, setReportDoor, type ReportContext } from "./report/report.ts";
-  import { loadReports, moved, refreshReports } from "./report/my-reports.ts";
+  import { loadReports, looksAtOpen, moved, refreshReports } from "./report/my-reports.ts";
   import { explorersRefresher } from "./report/through-explorers.ts";
   import { connection as connectionOfDevice } from "../../ui-contract/src/index.ts";
   import { BUILD, buildLine } from "./site.ts";
@@ -77,7 +80,7 @@
   import { ATLAS_CONTROLS } from "../../views/atlas/src/controls.ts";
   import { partsOf } from "../../ui-contract/src/index.ts";
   import { dataViewEntries, dataViewTarget, lookEntries, screenTarget, styleTarget, symbologyTarget } from "../../agents/src/orac-looks.ts";
-  import { orbitScene, voicesFromSystem, cardReachable, cardRefusal, cardsFrom, layoutsFrom, oldScreensArgs, readOldScreens, makeCard, playbookFrom, sendOf, reachWords, PHOTO_MOST_CHARS, access, type SentPhoto, type Card, type ViewRecord, type Whereabouts } from "../../ui-contract/src/index.ts";
+  import { orbitScene, voicesFromSystem, cardReachable, cardRefusal, cardsFrom, layoutsFrom, oldScreensArgs, readOldScreens, makeCard, playbookFrom, consolesFrom, emptyConsoles, sendOf, reachWords, PHOTO_MOST_CHARS, access, type SentPhoto, type Card, type ViewRecord, type Whereabouts } from "../../ui-contract/src/index.ts";
   import { anchorOf, skyCalendar, universeSecondOf, yearsToSeconds, epochSecond, seenSecond, tableClock } from "../../ui-contract/src/index.ts";
   import { compareScenes, dropWhatIf, keepWhatIf, onWhatIf, openWhatIf } from "../../ui-contract/src/index.ts";
   import { readStarFacts, withStarFacts, type StarFacts } from "../../ui-contract/src/index.ts";
@@ -139,15 +142,19 @@
   import { trying } from "./scenarios/trying.svelte.ts";
   import { draftsFrom, MakingDesk } from "../../ui-contract/src/index.ts";
   import { makeKinds } from "./making/kinds.ts";
+  import { canLight, deskTries } from "../../ui-contract/src/index.ts";
   import LitKey from "./tags/LitKey.svelte";
+  import TagGroups from "../../chart-grammar/src/TagGroups.svelte";
   import { TAG_SCREENS } from "./tags/your-tags.svelte.ts";
   import { followTags } from "./tags/feed.svelte.ts";
   import { planHere } from "./scenarios/here.svelte.ts";
   import { folderRead, heldRoll, packFolder } from "./rollcall/feed.ts";
   import { ShipsFeed } from "./chart/ships-feed.svelte.ts";
   import { OrbitsFeed } from "./chart/orbits-feed.svelte.ts";
+  import { CometsFeed } from "./chart/comets-feed.svelte.ts";
   import Bookmarks from "./run/Bookmarks.svelte";
   import OnAir from "./run/OnAir.svelte";
+  import BigScreen from "./run/BigScreen.svelte";
   import { tablePort } from "./run/table-port.ts";
   import { createWorkspace } from "./workspace.svelte.ts";
   import { loadPref, savePref } from "./prefs.ts";
@@ -1095,6 +1102,7 @@
   const styleHost = createStyles(() => [...REGISTRY, ...PLAYER_STACK] as never, () => session?.device()?.tier ?? "standard");
   let failure = $state<string | null>(null);
   watchProblems();
+  listenForApp();
   // An error the page met that no message on screen shows (FB3; Alex 16 Dec 2026, Tars kicks in whenever an error is
   // shown): a small notice offers Ask Tars and Report this. Once per distinct message; the browser's own
   // housekeeping errors are left out.
@@ -1128,6 +1136,12 @@
     const l = $state.snapshot(ws.layouts ?? []) as unknown as Json[];
     if (share) share.host.setState({ layouts: l });
   });
+  // What each role keeps on its console (CN1), with the postcards and tags its tabs are drawn from.
+  $effect(() => {
+    const src = { consoles: $state.snapshot(ws.consoles) ?? emptyConsoles(), bookmarks: $state.snapshot(ws.bookmarks ?? []) as Card[], tags: ws.tags ?? null };
+    const sh = share;
+    if (sh) untrack(() => sh.setConsoles(src));
+  });
   // How the campaign's old screens look (tube.ts): kept with it, drawn here, and sent to every players' screen.
   $effect(() => {
     const o = readOldScreens($state.snapshot(ws.old_screens));
@@ -1160,13 +1174,15 @@
     return reachWords(SCREENS[key]?.players, { what, photo: "scope" in live ? live.photo : undefined, seenAs: lens.view_as ? lens.label : "the game master" });
   }
   let opened: unknown[] = [];
-  // A second kernel draws the worlds on a desktop with room for one (world-pictures design, question 3): never a phone,
-  // nor a browser that does not say how much memory there is (Firefox, Safari).
-  // `?kernels=2` (or 1) on the address says so outright, to try it on a phone.
-  const kernels = new URLSearchParams(location.search).get("kernels");
-  const pictureKernel = kernels ? kernels === "2" : !isPhone() && ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 0) >= 8;
+  // A second kernel draws the worlds on a desktop with room for one (world-pictures design, question 3), and more work for
+  // that one by the machine's cores and memory (at-once.ts): never a phone, nor a browser that does not say how much memory
+  // there is (Firefox, Safari). `?kernels=2` (or 1, or more) on the address says so outright, to try it on a phone; so does
+  // the number chosen in More › Performance.
+  const asked = Number(new URLSearchParams(location.search).get("kernels"));
+  const kernelsAuto = isPhone() ? 1 : kernelsFor({ cores: navigator.hardwareConcurrency, memory_gb: (navigator as Navigator & { deviceMemory?: number }).deviceMemory });
+  const kernels = asked || Number(loadPref("perf.kernels")) || kernelsAuto;
   loadPacks()
-    .then((packs) => ((opened = packs), openBrowserSession({ base: document.baseURI, seat: gmSeat(), universe: base.universe, packs, pictureKernel })))
+    .then((packs) => ((opened = packs), openBrowserSession({ base: document.baseURI, seat: gmSeat(), universe: base.universe, packs, kernels })))
     .then(async (s) => {
       // U10: the campaign kept in this browser reopens first; players then join from it.
       const reopened = await reopenKept(s);
@@ -1277,6 +1293,7 @@
     const rawLayouts = [...(Array.isArray(save.workspace.layouts) ? save.workspace.layouts : []), ...(u.layouts ?? [])] as Json[];
     ws.bookmarks = cardsFrom(rawMarks);
     ws.playbook = playbookFrom(save.workspace.playbook ?? u.playbook);
+    ws.consoles = consolesFrom(save.workspace.consoles);
     ws.layouts = layoutsFrom(rawLayouts);
     ws.old_screens = save.workspace.old_screens ? readOldScreens(save.workspace.old_screens) : undefined;
     ws.speed_marks = save.workspace.speed_marks === false ? false : undefined;
@@ -1329,7 +1346,7 @@
   /** All of it but where the clock stands: what someone made or chose. */
   function madeNow() {
     void madeChanges;
-    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], ...(ws.drafts?.length ? { drafts: ws.drafts } : {}), party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.old_screens ? { old_screens: ws.old_screens } : {}), ...(ws.speed_marks === false ? { speed_marks: false } : {}), ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(ws.homes?.length ? { homes: ws.homes } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade() }));
+    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], ...(ws.drafts?.length ? { drafts: ws.drafts } : {}), party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, ...(ws.consoles?.items.length || ws.consoles?.example ? { consoles: ws.consoles } : {}), layouts: ws.layouts ?? [], ...(ws.old_screens ? { old_screens: ws.old_screens } : {}), ...(ws.speed_marks === false ? { speed_marks: false } : {}), ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(ws.homes?.length ? { homes: ws.homes } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade() }));
   }
   async function currentSave(): Promise<CampaignSave | null> {
     const s = session;
@@ -1437,6 +1454,10 @@
     };
   }
   let campaignDialog: HTMLDialogElement | undefined = $state();
+  // This device (OF1): the app and packs kept here. Read afresh each time it opens.
+  let deviceDialog: HTMLDialogElement | undefined = $state();
+  let deviceOpens = $state(0);
+  const addedPacks = () => new Map((session?.stack().added ?? []).map((p) => [String((p as PackDoc).id), String((p as PackDoc).version)]));
   // Publish to Explorers (push to the store, PS4): one sheet from any pick; every step a screen command.
   let publishDialog: HTMLDialogElement | undefined = $state();
   const publishSheet = new PublishSheet({
@@ -1633,7 +1654,7 @@
   let explorersNote = $state<string | null>(null);
   // Explorers can be slow or down: each request has a time limit, so the Open door says why instead of waiting forever.
   const EXPLORERS_WAIT_MS = { listing: 15_000, file: 90_000 };
-  const timedFetch: typeof fetch = (u, init) => fetch(u, { ...init, signal: AbortSignal.timeout(String(u).endsWith("/file") ? EXPLORERS_WAIT_MS.file : EXPLORERS_WAIT_MS.listing) });
+  const timedFetch: typeof fetch = (u, init) => shelfFetch(u, { ...init, signal: AbortSignal.timeout(String(u).endsWith("/file") ? EXPLORERS_WAIT_MS.file : EXPLORERS_WAIT_MS.listing) });
   async function openFromExplorers(raw: string) {
     const r = await fetchExplorers(raw, timedFetch);
     if (!r.ok) return void (explorersNote = r.why);
@@ -1641,6 +1662,8 @@
     await offerFile(name, r.bytes, r.listing, raw);
     openCampaign();
   }
+  /** A pack kept on this device, offered to the open campaign as a chosen file is. */
+  const addKept = (link: string) => (deviceDialog?.close(), void openFromExplorers(link));
   async function reopenOffered() {
     if (!offered?.save) return;
     // A file names its packs (save size, 6 Dec 2026): each must be in this browser or fetched from Explorers first.
@@ -1934,9 +1957,19 @@
   // to each host). Views draw from the scene, so the phases go onto it and the chart, 3D view and sound move together.
   // A fixture scene sends its own elements, with its drawn phases as their places at the campaign's start.
   const orbitsFeed = new OrbitsFeed();
+  // R4: the comets near their star on that day, which nobody has named, stand in the scene with its bodies.
+  const cometsFeed = new CometsFeed();
+  const peopled = $derived(cometsFeed.on(scene));
   $effect(() => {
     const s = session;
     const sc = scene;
+    const at = seenSecond(ws);
+    const rev = ws.revision;
+    if (s) untrack(() => cometsFeed.want(s, sc, at, rev));
+  });
+  $effect(() => {
+    const s = session;
+    const sc = peopled;
     // One axis (TP2): the clock's own universe seconds, the date in view and the calendar's start.
     const at = seenSecond(ws);
     const epoch = epochSecond(ws);
@@ -2021,7 +2054,7 @@
     // campaign keeps a calendar of its own.
     s.calendar().then((r) => (ws.pack_calendar = r.ok && r.source === "campaign" ? (r.calendar ?? null) : sky !== null ? skyCalendar(sky) : r.ok ? (r.calendar ?? null) : null));
   });
-  const timed = $derived(orbitsFeed.on(scene));
+  const timed = $derived(placedOnly(orbitsFeed.on(peopled)));
   // Names on the chart (NM6): a lens may label the chart by another name layer (designation, local); names only.
   let layerLabels = $state.raw<Map<string, string>>(new Map());
   $effect(() => {
@@ -2037,8 +2070,11 @@
   const shown = $derived(relabel(ahead && ahead.snapshots[aheadAt] ? sceneAt(timed, ahead, ahead.snapshots[aheadAt]!, aheadRunning) : timed, layerLabels));
   // TG10: the campaign's tags, for the card, Find, the lit map and Your tags; the GM's own screens only.
   let findAsk = $state.raw<{ q?: string; n: number; from?: HTMLElement | null } | null>(null);
+  // What the campaign's own chains last put on or took off: the tags are read again where that moves.
+  const tagged = $derived(JSON.stringify(Object.values(ws.own ?? {}).flatMap((rows) => rows.flatMap((r) => (r.tags ? [[r.flow, r.thing, r.tags]] : [])))));
   $effect(() => {
     const s = session;
+    void tagged;
     if (!s || s.seat.authority !== "gm") return void (ws.tags = null);
     return followTags(s, (t) => (ws.tags = t));
   });
@@ -3568,6 +3604,7 @@
     report: (error) => ((reportError = error ?? latestProblem()), openHelp("report")),
     agents: (w = {}) => (w.tars !== undefined ? askTars(w.tars) : w.orac !== undefined ? askOrac(w.orac) : w.describe !== undefined ? describe(w.describe) : ((agentsOpen = true), agentsDialog?.showModal())),
     startSheet: () => (startOpen = true),
+    thisDevice: () => (deviceOpens++, deviceDialog?.showModal()),
     make: openMake,
     campaign: (pick) => {
       if (pick) given = null;
@@ -3602,6 +3639,7 @@
     addConstruct: openAddConstruct,
     typeAdd: () => (ws.adding?.what === "construct" ? showConstruct(constructPlaceAt(null, freeOrbit(addOrbitsRoundStar))) : showAdd()),
     go,
+    openBigScreen: () => (bigScreen = !bigScreen),
     openBookmarks: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
     postcardPicture: (front, id) => (front === "here" ? pictureFromRide() : wholeRouteFront(id)),
     postcardNext: (answer) => (!coming ? "No postcard is waiting to be gone on to" : answer === "go" ? goNext() : dropNext()),
@@ -3715,20 +3753,22 @@
     if (levelPicture) c.picture = levelPicture;
     return c;
   };
-  function crossTo(to: Level): boolean {
-    const system = viewing?.system ?? "";
+  function crossTo(to: Level, _from?: Level, into?: string): boolean {
+    const system = (to === "system" ? into : null) ?? viewing?.system ?? "";
     const scale = LEVEL_SCALE[to];
     if (!session || !scale) return false;
     crossing = to;
     // It is home the wheel goes in to and out from, whatever galaxy was picked on the way.
     if (cellHalo(ws.selection)) ws.select(null);
-    goPlace({ scale, system, ...(to === "web" ? { id: WHOLE_WEB_ID } : to === "filament" ? { id: FILAMENT_WEB_ID } : to === "galaxy" ? { id: "home" } : {}) });
+    goPlace({ scale, system, ...(to === "local" ? { screen: LOCAL_GALAXY_SCREEN } : to === "web" ? { id: WHOLE_WEB_ID } : to === "filament" ? { id: FILAMENT_WEB_ID } : to === "galaxy" ? { id: "home" } : {}) });
     return true;
   }
   $effect(() => {
     // Gone somewhere else than the wheel was going: its picture does not stay on.
-    const there = !!crossing && LEVEL_SCALE[crossing] === railScale && ws.screen !== LOCAL_GALAXY_SCREEN;
-    if (!there) (crossing = null), levelPicture?.drop();
+    const there = !!crossing && LEVEL_SCALE[crossing] === railScale && (crossing === "local") === (ws.screen === LOCAL_GALAXY_SCREEN);
+    // Down to the ground, and back up from it, the last picture stays until the next is drawn (`hold`).
+    const landing = railScale === "world" && ws.screen === "surface" ? "ground" : railScale === "system" ? "system" : "";
+    if (!there) (crossing = null), levelPicture?.held !== landing && levelPicture?.drop();
   });
   $effect(() => () => levelPicture?.dispose());
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
@@ -3750,7 +3790,9 @@
   // few hours); one that moved since last seen puts the same dot on Help, and Help opens on the Report page.
   let reportsDot = $state(false);
   // Reports sent through Explorers (FB4) are read there with this device's key, each time.
+  // Nothing is asked unless the person ticked it under Report a problem (OF1); what is already known still shows.
   void (() => {
+    if (!looksAtOpen()) return Promise.resolve(loadReports());
     const c = connectionOfDevice();
     return refreshReports(undefined, undefined, false, c ? explorersRefresher(c.token) : undefined);
   })().then((rs) => (reportsDot = moved(rs).length > 0));
@@ -3791,6 +3833,7 @@
     ws.select(bodies[(i + by + bodies.length) % bodies.length]!.address);
   }
 
+  let bigScreen = $state(false);
   function onkeydown(e: KeyboardEvent) {
     // The start sheet takes no chart keys; Escape leaves it for the chart.
     if (startOpen) {
@@ -3815,7 +3858,7 @@
 {#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} ready={!flownBy(r.card.pose?.about) || ws.camera?.about === r.card.pose?.about} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} nameOf={(id) => shipsFeed.heldName(id)} onmoving={(is) => (ws.rides = is)} onpick={() => { rideSays = ""; void drive("postcard_picture", { front: "here" }); return rideSays; }} onclose={() => ((riding = null), dropNext())} onend={() => flightEnded("ride")} />{/if}
 {#if coming}<div class="next-card" role="status" data-next-card={coming.id}><span>Next: {coming.name}</span><button type="button" onclick={() => void drive("postcard_next", { answer: "go" })} data-next-go>Go on</button><button type="button" onclick={() => void drive("postcard_next", { answer: "stay" })} data-next-stay>Stay here</button></div>{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
-{#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onabout={(pack) => void drive("about_pack", { pack })} onopen={fromStart} onsystem={(id) => ((startOpen = false), void drive("pack_system", { id }))} onfresh={() => void drive("fresh")} />{/if}
+{#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onabout={(pack) => void drive("about_pack", { pack })} onopen={fromStart} onsystem={(id) => ((startOpen = false), void drive("pack_system", { id }))} onfresh={() => void drive("fresh")} ondevice={() => void drive("this_device")} />{/if}
 <div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-framed={framed ? "" : undefined} data-filled={filled ? "" : undefined} data-peek={filled && (peek || finding) ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
   {#if filled}
     <!-- The top edge: the pointer there brings the bar back over the picture. -->
@@ -3874,6 +3917,8 @@
     {#if railScale === "system" || railScale === "world" || railScale === "workshop"}<div class="kicker" class:gone={kickerW < 140} bind:clientWidth={kickerW} title="{scene.subtitle} · {ageWords(ws.now_yr, starsOf(scene))}">{scene.subtitle} · {ageWords(ws.now_yr, starsOf(scene))}</div>{/if}
     <!-- What (2.3): the desk. Explore looks, Build changes, Run is the table. -->
     <Segmented label="Desk" value={desk} options={DESKS} onchange={(d) => void drive("desk", { desk: d })} slide />
+    <!-- The big screen, from anywhere (CN1): always on Play, and on every desk while a screen is up; S opens it wherever you are. -->
+    {#if share && session && ws.table && (partShows("big-screen", desk) || share.state.link || bigScreen)}<BigScreen table={ws.table} {ws} {session} bind:open={bigScreen} prepare={photographForSend} onswitchboard={() => void drive("screen", { screen: "switchboard" })} />{/if}
     {#if share && desk === "run"}<OnAir {share} onswitchboard={() => void drive("screen", { screen: "switchboard" })} bar />{/if}
     {#if session}
       <!-- The desk's own small menu: see the same place through another lens, for this desk only. -->
@@ -3916,6 +3961,7 @@
           <button type="button" data-more-open onclick={() => ((moreOpen = false), void drive("campaign", { pick: true }))}>Open a file… <kbd>Ctrl+O</kbd></button>
           <button type="button" onclick={() => ((moreOpen = false), void drive("campaign"))}>Campaign… <small>save, open, your data</small></button>
           <button type="button" onclick={() => ((moreOpen = false), void drive("make", { tab: "import" }))} title="Import a V3 save or grow a new system, and add it to the campaign">Make a system…</button>
+          <button type="button" data-more-device onclick={() => ((moreOpen = false), void drive("this_device"))}>This device… <small>{appCopy.offered || appCopy.ready ? "a newer version is out" : "work offline, what leaves it"}</small></button>
           <button type="button" data-more-start onclick={() => ((moreOpen = false), void drive("start_sheet"))}>Start sheet</button>
           <button type="button" aria-pressed={theme === "night-chart"} onclick={() => ((moreOpen = false), void drive("theme"))}>Night chart <kbd>N</kbd></button>
           <button type="button" data-more-help onclick={() => ((moreOpen = false), void drive("help"))}>Help and what's new{#if newsDot || reportsDot}<span class="news-dot" aria-hidden="true" title="Something new"></span>{/if} <kbd>?</kbd></button>
@@ -3943,7 +3989,7 @@
     <main class="problem" aria-busy="true"><p>Opening the chart…</p></main>
   {:else}
     <div class="middle">
-      {#if ws.tags && ws.litTags && ws.screen !== "tags"}<LitKey tags={ws.tags} lit={ws.litTags} systems={[base.system, ...adoptedSystems.map((a) => a.system)]} onoff={() => void drive("light_tags")} />{/if}
+      {#if ws.tags && ws.litTags && ws.screen !== "tags" && canLight(ws.tags, ws.litTags)}<LitKey tags={ws.tags} lit={ws.litTags} {session} edits={!deskTries(ws.desk)} systems={[base.system, ...adoptedSystems.map((a) => a.system)]} onoff={() => void drive("light_tags")} />{/if}
       <div class="between" bind:this={between} data-between-levels hidden></div>
       {#key ws.screen}
       <Stage
@@ -4012,7 +4058,7 @@
         </span>{/if}
         {#if orbitsFeed.say}{@const motionSay = orbitsFeed.say}<span class="motion-say" data-motion={motionSay.word} title={motionSay.text}>{motionSay.word === "measured" ? "As measured" : motionSay.word === "plausible" ? "Plausible" : "Partly measured"}</span>{/if}
         <span class="strip">
-          {#if partShows("light", desk) && lightColours}<LightLegend lens={markLens} lights={lit.lights} missing={lit.missing} names={lightNames} />{/if}
+          {#if partShows("light", desk) && lightColours}<LightLegend lens={markLens} enhanced={!!viewSpec && !!ws.view && !!viewOptions(viewSpec, ws.view).enhanced} lights={lit.lights} missing={lit.missing} names={lightNames} />{/if}
           <SoundControl scene={soundScene} deviceTier={status.tier} seed={base.universe.seed} key="sound.gm" />
         </span>
       </div>
@@ -4031,6 +4077,7 @@
       </span>
       {#if share}
         <TableStatus
+          ondevice={() => void drive("this_device")}
           {share}
           {session}
           system={scene.system}
@@ -4073,7 +4120,7 @@
 {/if}
 
 {#if perfOn}
-  <PerfReadout kernel={status.kernel} edge={session?.device()} from={() => moreBtn} onclose={() => (perfOn = false)} />
+  <PerfReadout kernel={status.kernel} kernels={{ now: kernels, auto: kernelsAuto }} edge={session?.device()} from={() => moreBtn} onclose={() => (perfOn = false)} />
 {/if}
 
 <dialog bind:this={lensDialog} class="help seats-dialog" aria-label="Lens editor" onclose={() => (lensOpen = !!lensDialog?.open)}>
@@ -4142,6 +4189,10 @@
     <p class="row"><button type="button" data-lacks-put disabled={putting} onclick={() => void drive("postcard_lacks", { answer: "put" })}>{putting ? "Putting it there…" : w.put}</button> <button type="button" data-lacks-go disabled={putting} onclick={() => void drive("postcard_lacks", { answer: "without" })}>Go without it</button> <button type="button" disabled={putting} onclick={() => void drive("postcard_lacks", { answer: "stay" })}>Stay here</button></p>
   {/if}
 </dialog>
+<dialog bind:this={deviceDialog} class="help seats-dialog" aria-labelledby="this-device-title" data-this-device>
+  {#if deviceOpens}{#key deviceOpens}<ThisDevice save={keepNow} added={startOpen ? null : addedPacks()} onadd={addKept} />{/key}{/if}
+  <form method="dialog"><button type="submit">Close</button></form>
+</dialog>
 <dialog bind:this={campaignDialog} class="help seats-dialog" aria-label="Campaign">
   <h2>Campaign</h2>
   <p class="hint">{saveProblem ?? `The campaign is kept in this browser after every change (${savedWords.toLowerCase()}). Save it as a file to keep a copy, move it to another device or hand it on.`}</p>
@@ -4185,7 +4236,7 @@
                 <p data-needs-words>Fetched {needSheet.docs.length} {needSheet.docs.length === 1 ? "pack" : "packs"} ({needSheet.chose === "newest" ? "the newest versions" : "the versions it needs"}), and every file matches its listing.</p>
                 {#if needSheet.auto}<p class="hint" data-needs-auto>Fetched without asking, as you chose on this device. <button type="button" class="linkbtn" data-needs-ask-again onclick={askNeedsAgain}>Ask me next time</button></p>{/if}
               {:else if needed?.plan.packs.length || newestDiffers}
-                <p class="hint">Should it get them from Explorers?</p>
+                <p class="hint">{(needed?.plan.packs.length ? needed : newest)?.plan.kept ? "Should it add them from this device?" : "Should it get them from Explorers?"}</p>
                 <ul class="hint">{#each (needed?.plan.packs.length ? needed.plan.packs : newest?.plan.packs ?? []) as p (p.id)}<li data-needs-pack={p.id}>{p.id} {p.version}{p.maker ? `, by ${p.maker.name}` : ""}, {p.licence ?? "no licence given"}, {p.price === "free" ? "free" : p.price}, {bytesWords(p.byteSize)}{p.listed ? "" : ", withdrawn from Explorers by its maker"}</li>{/each}</ul>
                 {#if newestDiffers && needed?.plan.packs.length}<p class="hint" data-needs-newest-list>The newest instead: {newest!.plan.packs.map((p) => `${p.id} ${p.version}`).join(", ")}.</p>{/if}
                 <p class="row">
@@ -4214,6 +4265,11 @@
   <OldScreens value={oldScreens.now} onchange={(c) => void drive("old_screens", oldScreensArgs(c))} />
   <h3>Films</h3>
   <p class="row"><label><input type="checkbox" checked={speedMarks.on} onchange={(e) => void drive("speed_marks", { on: e.currentTarget.checked })} data-speed-marks /> Show how fast a film is running (×2, ×5) in its corner, here and on players' screens</label></p>
+  {#if session && ws.tags}
+    <h3>Tag groups</h3>
+    <p class="hint">Untick the ones you are not interested in: they appear nowhere, here or on players' screens. Nothing else changes, and a flow that starts on one of their tags still runs.</p>
+    <TagGroups read={ws.tags} {session} disabled={deskTries(ws.desk)} />
+  {/if}
   <h3>New campaign</h3>
   <p class="hint" data-universe>This campaign's universe is {ROOT}{universe.id === SAMPLE_UNIVERSE.id ? ", the sample" : ""}, made from the seed “{universe.seed}”. The same seed always makes the same universe.</p>
   {#if confirmFresh}
@@ -4617,6 +4673,15 @@
     /* Named through the bar, so the plain rule further down doesn't undo it. */
     .bar .lens select {
       max-width: 128px;
+    }
+  }
+  /* A small tablet: the seat's list and the gaps give way, so the line keeps clear of Find beside the Big screen button (CN1). */
+  @media (min-width: 761px) and (max-width: 900px) {
+    .bar {
+      gap: 6px;
+    }
+    .bar .lens select {
+      max-width: 84px;
     }
   }
   .lens {
