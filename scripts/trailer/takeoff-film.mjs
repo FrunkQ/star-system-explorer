@@ -189,8 +189,10 @@ try {
       if (craft) await page.locator("[data-land]").waitFor({ state: "attached", timeout: 120000 });
       await press(craft ? "[data-land]" : "[data-rocket-launch]");
     }
-    await skyLaid();
     await page.waitForSelector(`${S}[${craft ? "data-phase" : "data-rocket"}='${going}']`, { state: "attached", timeout: 120000 });
+    // Held while the sky is laid: on a slow machine the whole takeoff ran out first.
+    await put(of.pace, 0);
+    await skyLaid();
     // Its card has done its part, and takes room from the picture.
     if (craft) await page.evaluate(() => document.querySelector("[data-info-panel] button.close")?.click());
     await press(`[${of.view}="${camera}"]`);
