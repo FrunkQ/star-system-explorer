@@ -23,7 +23,7 @@
 </script>
 
 <script lang="ts">
-  import { exposureScale, heldDaySays, hudOn, meteredAt, SKY_LIFT_SAYS, constant, seenFromPresent, weatherDay } from "../../../ui-contract/src/index.ts";
+  import { exposureScale, liftCss, heldDaySays, hudOn, meteredAt, SKY_LIFT_SAYS, constant, seenFromPresent, weatherDay } from "../../../ui-contract/src/index.ts";
   import { groundThen, starFluxAt, luxOfStar } from "../../../renderer/src/index.ts";
   import { addCard, isStamp, fixDate, globeOfPose, statePort, keepStamp, poseOfGlobe, readShape, R_EARTH_M, R_SUN_M, STAMP_SIDE, stampOf } from "../../../ui-contract/src/index.ts";
   import { globeStats, regimeWords, tableLandmarks, viewOptions, DEFAULT_VIEW, type Globe, type ShownWeather, type Json, type SystemScene, type ViewContext, onMade, readMade, writeMade } from "../../../ui-contract/src/index.ts";
@@ -353,7 +353,8 @@
       if (!r.ok) return r.message;
       climates.set(key, r.climate);
       for (const old of [...climates.keys()].slice(0, Math.max(0, climates.size - CLIMATES_KEPT))) climates.delete(old);
-      climate = r.climate;
+      // An older line's or date's answer never takes the place of the one in front.
+      if ((at === thenKey && on === lineKey) || !climates.has(`${system}|${sub.address}|${lineKey}|${thenKey}`)) climate = r.climate;
       if (needPlaces) {
         const facts = (rs?.ok ? rs.result.facts : {}) as Record<string, Record<string, Json>>;
         const f = facts[sub.address] ?? {};
@@ -377,9 +378,12 @@
       const mine = mapPlaces.get(`${scene.system}|${subject.address}|${on}`);
       if (moved && (mine || !overlaid)) places = mine ?? null;
       if (!(climateOpen || overlaid)) return void (climate = climates.get(`${scene.system}|${subject.address}|${on}|${thenKey}`) ?? null);
-      if (following) return;
+      // With its "Why?" open someone is reading the figures: they come first and alone. With the globe's marks they waited for
+      // all its places, behind the page's own reads: a what-if just kept showed the climate from before it for over 3 s.
+      if (climateOpen) void readClimate(false, true);
+      if (following || !overlaid) return;
       following = true;
-      void readClimate(overlaid, false, moved && overlaid && !mine).finally(() => (following = false));
+      void readClimate(true, false, moved && !mine).finally(() => (following = false));
     });
   });
   const globeZones = $derived(marked && !ws.weatherOn && mapOn.includes("zones") ? (climate?.zones ?? null) : null);
@@ -617,6 +621,7 @@
     air: got?.air ?? null,
     aurora: aurora ? { ...aurora, exposure: shownView.exposure === "long" ? "long" : shownView.camera.mode === "eye" ? "eye" : "camera" } as const : null,
     exposure_scale: exposureNow,
+    grade: shownView.grade,
     shape: lump,
     wire: wireOf(shownView.style === "wireframe" ? shownView.wire : null, host),
     // The HUD's Grid and scale rings (design 19.3, World): the graticule over every style by the one tick.
@@ -951,7 +956,7 @@
       const o = runOpts;
       const worn = weather.on ? wxData : null;
       const ready = (g: Globe, c: string, x: number) => run?.preparedFor(g, c, x) ?? null;
-      const shot = await photograph({ registry: o.registry, library: o.library, recipe: o.recipe, knobs: o.knobs, globe, air: worn ? airOver(worn, o.air ?? null) : o.air, aurora: o.aurora, exposure_scale: o.exposure_scale, label: s.label, lon, lat, size: stillSide(), frames: 16, prepared: worn ? wearing(worn, ready) : ready, onProgress: (d, n) => (shooting = `Refining ${d} of ${n}…`) });
+      const shot = await photograph({ registry: o.registry, library: o.library, recipe: o.recipe, knobs: o.knobs, globe, air: worn ? airOver(worn, o.air ?? null) : o.air, aurora: o.aurora, exposure_scale: o.exposure_scale, grade: o.grade, label: s.label, lon, lat, size: stillSide(), frames: 16, prepared: worn ? wearing(worn, ready) : ready, onProgress: (d, n) => (shooting = `Refining ${d} of ${n}…`) });
       const png = await new Promise<Blob>((res, rej) => shot.canvas.toBlob((b) => (b ? res(b) : rej(new Error("the browser would not encode the picture"))), "image/png"));
       const now = new Date();
       const caption = `${s.label}, centred on ${lat.toFixed(0)}° ${lon.toFixed(0)}°. ${shot.note} Made in ${(shot.ms / 1000).toFixed(1)} s.`;
@@ -1078,7 +1083,7 @@
       <!-- True: black space with the sky's stars behind the world, turning with it (Alex, 2 Dec), across the whole
            picture (UF3), centred on the globe: it runs on under the card, whose room is to the right. -->
       <div class="space-at" style:left="-{cardRoom}px" style:width="{picW + cardRoom}px">
-        <SpaceBehind {ctx} system={scene.system} lon={gs?.lon ?? lon} lat={gs?.lat ?? lat} {size} width={picW + cardRoom} height={picH} ready={(gs?.frames ?? 0) > 0} light={shownView.skyLight} exposure={exposureNow} stars={shownView.sky} behind={shownView.behind} axes={subject.orbit?.axes ?? null} />
+        <SpaceBehind {ctx} system={scene.system} lon={gs?.lon ?? lon} lat={gs?.lat ?? lat} {size} width={picW + cardRoom} height={picH} ready={(gs?.frames ?? 0) > 0} light={shownView.skyLight} exposure={exposureNow} stars={shownView.sky} behind={shownView.behind} lift={liftCss(shownView.grade)} axes={subject.orbit?.axes ?? null} />
       </div>
     {/if}
     <div class="centre" class:one={!magOn} style:right="{cardRoom}px">

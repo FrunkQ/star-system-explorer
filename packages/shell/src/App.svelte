@@ -4039,7 +4039,7 @@
         </span>{/if}
         {#if orbitsFeed.say}{@const motionSay = orbitsFeed.say}<span class="motion-say" data-motion={motionSay.word} title={motionSay.text}>{motionSay.word === "measured" ? "As measured" : motionSay.word === "plausible" ? "Plausible" : "Partly measured"}</span>{/if}
         <span class="strip">
-          {#if partShows("light", desk) && lightColours}<LightLegend lens={markLens} lights={lit.lights} missing={lit.missing} names={lightNames} />{/if}
+          {#if partShows("light", desk) && lightColours}<LightLegend lens={markLens} enhanced={!!viewSpec && !!ws.view && !!viewOptions(viewSpec, ws.view).enhanced} lights={lit.lights} missing={lit.missing} names={lightNames} />{/if}
           <SoundControl scene={soundScene} deviceTier={status.tier} seed={base.universe.seed} key="sound.gm" />
         </span>
       </div>
