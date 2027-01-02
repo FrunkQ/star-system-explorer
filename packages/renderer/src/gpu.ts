@@ -28,7 +28,7 @@ import { noteGroundWant } from "./ground-wants.ts";
 import { createTextureBaker } from "./texture-ladder-gpu.ts";
 import { makeShade, type ShadeState } from "./gpu-shade.ts";
 import type { Shade } from "./eclipse.ts";
-import { makeAurora, type AuroraGpu } from "./gpu-aurora.ts";
+import { auroraTurn, makeAurora, type AuroraGpu } from "./gpu-aurora.ts";
 import { turnAuroraGrain } from "./gpu-aurora-march.ts";
 import { makeDeckMaterial, overGround, type DeckMaterial, type DeckTime } from "./gpu-cloud-decks.ts";
 import { makeFaceRoll, type FaceRoll } from "./gpu-face-roll.ts";
@@ -1024,9 +1024,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           if (!au) auroras.set(it.aurora.key, (au = makeAurora()));
           const t = o.light.at ? [o.light.at[0] - it.rel[0], o.light.at[1] - it.rel[1], o.light.at[2] - it.rel[2]] : (o.light.from ?? [0, 0, 1]);
           const tl = Math.hypot(t[0]!, t[1]!, t[2]!) || 1;
-          const p = it.aurora.pole;
-          const turn = new Matrix4().compose(new Vector3(it.rel[0], it.rel[1], it.rel[2]), new Quaternion().setFromUnitVectors(zAxis, new Vector3(p[0], p[1], p[2]).normalize()), new Vector3(it.radius, it.radius, it.radius));
-          au.set(it.aurora.draw, [t[0]! / tl, t[1]! / tl, t[2]! / tl], turn, it.rel);
+          au.set(it.aurora.draw, [t[0]! / tl, t[1]! / tl, t[2]! / tl], auroraTurn(it, it.aurora.pole), it.rel);
           scene.add(au.group);
         }
         if (o.light && it.rings) {

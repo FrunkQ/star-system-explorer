@@ -25,7 +25,7 @@ import { createSeaSky } from "./gpu-sea-sky.ts";
 import { GLINT_FALLBACK } from "./eclipse.ts";
 import { makeAuroraSky, type AuroraSkyGpu } from "./gpu-aurora-sky.ts";
 import { turnAuroraGrain } from "./gpu-aurora-march.ts";
-import type { AuroraSky } from "./aurora.ts";
+import { auroraInAir, type AuroraSky } from "./aurora.ts";
 import type { SkyDome } from "./sky-dome.ts";
 import { fresnelNode, glitterNode, ripplesNode, seaGlintNode, waveShows } from "./sea-node.ts";
 import type { SurfaceLook } from "./materials/gpu-material.ts";
@@ -439,6 +439,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uSunRgb = uniform(new Vector3(1, 1, 1));
   // The night sky's light on level ground per unit sunlight (GpuDraw.starSky): a moonless night's light.
   const uStarSky = uniform(new Vector3(0, 0, 0));
+  // The aurora's light where the eye is, the mean over every way it comes: what thick air before a look sends on in place of what it stops.
+  const uAurora = uniform(new Vector3(0, 0, 0));
   // An eclipse (GpuDraw.eclipse, ground-worlds.ts): the star's colour as it lights the air, before what stands in front
   // takes its share (uSunRgb has it taken); the sky's share left on level ground, and along a look: each row's logarithm
   // and how it leans east and north. And the corona round the hidden star, as logarithms: distance, brightness.
@@ -659,7 +661,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const pick = (t: ViewTable) => mix(read(t, k0), read(t, k1), f).mul(k);
     // Near air stands in the same shade as the ground.
     const light = uSkyRgb.mul(uSkyLeft).mul(pick("gas").mul(uPeak.x).mul(ray).add(pick("grain").mul(uPeak.y).mul(ph)).add(pick("multi").mul(uPeak.z)));
-    return { light, trans: exp(pick("depth").negate()) };
+    const trans = exp(pick("depth").negate()).toVar();
+    return { light: light.add(uAurora.mul(float(1).sub(trans))), trans };
   };
   /**
    * What the eye sees of light `lit` leaving the point at camera-relative position p: dimmed by the air between and
@@ -1644,6 +1647,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
             sun: over.turn(asked.sun),
             ...(asked.sky_lights ? { sky_lights: asked.sky_lights.map((x) => ({ ...x, dir: over.turn([...x.dir]) })) } : {}),
             ...(far0 ? { skyDome: { ...far0, turn: turnedRows(far0.turn, over.turn) } } : {}),
+            // The magnetic axis too: the aurora is the one over the eye, not over the site it is bound for.
+            ...(asked.aurora ? { aurora: { ...asked.aurora, axis: over.turn(asked.aurora.axis), ...(asked.aurora.globe ? { globe: asked.aurora.globe.map(over.turn) as NonNullable<typeof asked.aurora.globe> } : {}) } } : {}),
             ...(shell0 ? { shell: { ...shell0, turn: turnedRows(shell0.turn, over.turn) } } : {}),
           }
         : asked;
@@ -1889,11 +1894,13 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       stars.visible = isTrue && !!f.stars;
       // The aurora (VP-AU7): shells seen from inside, over the site, in the sky's units.
       if (isTrue && f.aurora && !auroraSky) {
-        auroraSky = makeAuroraSky();
+        auroraSky = makeAuroraSky(weather);
         scene.add(auroraSky.mesh);
       }
       turnAuroraGrain(f.quality?.accumulate);
-      auroraSky?.set(isTrue ? (f.aurora ?? null) : null, { eye: 1 + Math.max(0, f.eye[2]) / Math.max(1, f.radius_m), sun: f.sun, tauEye: [f.tau[0] * thin, f.tau[1] * thin, f.tau[2] * thin], k: f.radius_m / Math.max(1, f.scale_height_m), exposure: f.exposure });
+      const glow = auroraInAir((isTrue && f.aurora) || null, f.sun, f.groundAlbedo ?? 0.18);
+      uAurora.value.set(...glow);
+      auroraSky?.set(isTrue ? (f.aurora ?? null) : null, { eye: 1 + Math.max(0, f.eye[2]) / Math.max(1, f.radius_m), sun: f.sun, tauEye: [f.tau[0] * thin, f.tau[1] * thin, f.tau[2] * thin], k: f.radius_m / Math.max(1, f.scale_height_m), radius_m: Math.max(1, f.radius_m), exposure: f.exposure, air: glow });
       const pxAngle = f.fovY / Math.max(1, f.height);
       const rs = isTrue ? Math.max(0.25, Math.min(1, f.quality?.render_scale ?? 1)) : 1;
       // The weather: the light on level ground under a clear sky is what the deck soaks and the murk scatters.
@@ -1939,6 +1946,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
           pixel: pxAngle / rs,
           exposure: f.exposure,
           daylight,
+          aurora: isTrue && f.aurora ? { sky: f.aurora, sun: f.sun } : null,
           under,
           ground_albedo: f.groundAlbedo ?? 0.18,
           ...(f.ground_glow ? { ground_glow: f.ground_glow } : {}),

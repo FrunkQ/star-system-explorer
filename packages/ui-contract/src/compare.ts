@@ -252,8 +252,8 @@ export interface Lineup {
  * label), so small bodies' labels never overprint.
  */
 export function layoutLineup(items: readonly CompareItem[], height: number, maxWidth: number, mode: "true" | "log" = "true", limbRatio = 5, askedSlot = 0, withRings = false): Lineup {
-  // Where globes are drawn, a ringed body takes the room of its rings and a lump the room of its long end, at the same scale as its globe.
-  const reach = (i: CompareItem) => (withRings ? Math.max(reachKm(i) / i.radius_km, i.lump_reach ?? 1) : 1);
+  // Where globes are drawn, a ringed body takes the room of its rings; a lump takes the room of its long end everywhere.
+  const reach = (i: CompareItem) => Math.max(withRings ? reachKm(i) / i.radius_km : 1, i.lump_reach ?? 1);
   const minR = 1.5;
   if (!items.length) return { placed: [], limb: null, km_per_px: 1, width: 0, mode, slot: askedSlot };
   // A crowded row narrows its gaps and slots (to half the slot room, the rest for the large bodies) before it would

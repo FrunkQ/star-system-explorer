@@ -74,6 +74,19 @@ export function ovalsOf(layers: readonly AuroraDrawLayer[]): { ovals: AuroraOval
 }
 
 /**
+ * What an oval throws straight down on level ground under its middle, its lines together: a strip of even glow of
+ * radiance L as wide as its full width at half height, a height h up, fills 4 atan(half width / h) of the sky's look down.
+ */
+export function thrownDown(o: Pick<AuroraOval, "width" | "diffuse" | "lines">): [number, number, number] {
+  const out: [number, number, number] = [0, 0, 0];
+  for (const l of o.lines) {
+    const sky = o.diffuse ? 2 * Math.PI : 4 * Math.atan(o.width / 2 / Math.max(1e-6, l.base - 1));
+    for (let c = 0; c < 3; c++) out[c]! += sky * l.rgb[c]!;
+  }
+  return out;
+}
+
+/**
  * The folds: how far a place is carried along and across the oval before its curtain is looked up, as a few waves. Each
  * is [wave number over the oval's width, carry as a share of that width, its direction, the way it carries, its phase].
  */
@@ -97,6 +110,8 @@ export const RAYS: readonly { k: number; a: number; dir: readonly [number, numbe
 ];
 /** How far a ray wanders, radians of its own wave, and over how many of its waves. */
 export const SWAY = { by: 2.8, over: 2.7 };
+/** Each wave of rays comes and goes along the curtain, by this much of its strength and over this many of its waves, so they stand in groups with calm between and never as an even comb. */
+export const PATCH = { by: 0.95, over: 5.3 };
 /** Curtains' places across the oval: spread over this share of its width, each wandering by this share. */
 export const SPREAD = 0.85;
 export const WANDER = 0.1;
@@ -151,7 +166,8 @@ export function ovalLight(o: AuroraOval, axis: V, mid: V, p: V, seen = 0): numbe
     let rays = 1;
     for (const w of RAYS) {
       const kr = w.k / o.curtain;
-      rays *= 1 + w.a * Math.exp(-0.5 * (kr * seen) ** 2) * Math.sin(kr * dot(f, w.dir) + SWAY.by * Math.sin((kr / SWAY.over) * dot(f, STRETCHES[0]!.dir)));
+      const patch = 1 + PATCH.by * Math.sin((kr / PATCH.over) * dot(f, STRETCHES[1]!.dir) + w.k);
+      rays *= 1 + w.a * patch * Math.exp(-0.5 * (kr * seen) ** 2) * Math.sin(kr * dot(f, w.dir) + SWAY.by * Math.sin((kr / SWAY.over) * dot(f, STRETCHES[0]!.dir)));
     }
     for (let i = 0; i < o.count; i++) {
       const at = o.width * (SPREAD * ((i + 0.5) / o.count - 0.5) + WANDER * Math.sin((1.7 / o.width) * dot(f, STRETCHES[1]!.dir) + 2.4 * i));

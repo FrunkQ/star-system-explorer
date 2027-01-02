@@ -104,6 +104,7 @@
     {"id": "feature.name", "shape": "text", "on": ["feature"], "stability": "settling", "describes": "the name the world gave a feature when it was kept; a typed name goes over it", "owner": "collapse engine"},
     {"id": "field.present", "shape": "flag", "on": ["body"], "stability": "settling", "describes": "has a magnetic field of its own"},
     {"id": "field.tilt", "shape": "number", "unit": "rad", "on": ["body"], "stability": "settled", "describes": "tilt of the magnetic dipole from the spin axis"},
+    {"id": "field.tilt_longitude", "shape": "number", "unit": "rad", "on": ["body"], "stability": "settling", "describes": "east longitude the magnetic dipole leans toward, on the world's own map"},
     {"id": "field.tilt_grade", "shape": "choice", "on": ["body"], "stability": "settling", "describes": "how the dipole tilt is known"},
     {"id": "galaxy.history_edits", "shape": "list", "on": ["halo"], "stability": "internal", "describes": "GM edits to a galaxy's history"},
     {"id": "gm.life.*", "shape": "flag", "on": ["body"], "stability": "settling", "describes": "the GM pinned whether life is or was alive"},
