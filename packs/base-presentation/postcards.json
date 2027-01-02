@@ -1918,7 +1918,7 @@
        "parent": null
       },
       {
-       "id": "n13",
+       "id": "n14",
        "kind": "planet",
        "parent": "n0"
       }
@@ -1956,37 +1956,37 @@
       },
       {
        "kind": "authored.set",
-       "node": "n13",
+       "node": "n14",
        "field": "name",
        "value": "Venus"
       },
       {
        "kind": "authored.set",
-       "node": "n13",
+       "node": "n14",
        "field": "orbit.semi_major_axis",
        "value": 108159260516.09999
       },
       {
        "kind": "authored.set",
-       "node": "n13",
+       "node": "n14",
        "field": "orbit.eccentricity",
        "value": 0.0068
       },
       {
        "kind": "authored.set",
-       "node": "n13",
+       "node": "n14",
        "field": "body.mass",
        "value": 4.867316812249974e+24
       },
       {
        "kind": "authored.set",
-       "node": "n13",
+       "node": "n14",
        "field": "body.radius",
        "value": 6052450
       },
       {
        "kind": "authored.set",
-       "node": "n13",
+       "node": "n14",
        "field": "body.rotation_period",
        "value": 20988000
       }
@@ -2034,24 +2034,24 @@
       "version": "0.1.2"
      }
     ],
-    "made_with": "fa9ff269e35d6eed7116221c9b72d04f9dca792b9e5f9e87f24e56f2bad008f7",
+    "made_with": "3b5d309391ae94a001289130c9e7d6c22d8736adcb5a9fe2682d03edc07322ff",
     "about": "@ship:1",
     "ships": {
      "at_s": 848998800,
      "list": [
       {
        "id": "@ship:0",
-       "name": "Kittiwake",
+       "name": "Guillemot",
        "facts": [
         {
          "field": "construct.design",
          "value": {
-          "design": "kittiwake"
+          "design": "guillemot"
          }
         },
         {
          "field": "name",
-         "value": "Kittiwake"
+         "value": "Guillemot"
         },
         {
          "field": "observe.view.players",
@@ -2084,221 +2084,376 @@
        ],
        "pieces": [
         {
-         "from_s": 848970149,
+         "from_s": 848970152,
          "mark": "planned",
          "state": {
-          "body": "@n13",
+          "body": "@n14",
           "kind": "hop",
           "lat_deg": 0,
-          "lon_deg": -23.485075690131566,
+          "lon_deg": -24.206508189780806,
           "path": [
            [
             0,
-            0.0002802810893965413,
+            0.0002719278035353572,
             140560.78607280544
            ],
            [
+            10.09999999999998,
+            0.02774793370426095,
+            138037.36194984362
+           ],
+           [
             20.000000000000014,
-            0.056382136186692876,
-            135532.3408731528
+            0.054701776931623695,
+            135532.3298870739
+           ],
+           [
+            30.000000000000156,
+            0.08195021009791444,
+            132970.56926161615
            ],
            [
             40.0000000000003,
-            0.11257644554369464,
-            130377.6193736472
+            0.1092213812366171,
+            130377.54489266293
+           ],
+           [
+            50.00000000000044,
+            0.13651557974045564,
+            127753.58804089029
            ],
            [
             60.00000000000058,
-            0.16886547225499193,
-            125099.36768795754
+            0.16383308016541423,
+            125099.04656501958
+           ],
+           [
+            70.0000000000003,
+            0.19117412982233464,
+            122414.29624450338
            ],
            [
             80.09999999999972,
-            0.22553295138714707,
-            119673.71265724409
+            0.21881269264004338,
+            119672.4690730641
+           ],
+           [
+            90.09999999999916,
+            0.24620156581831776,
+            116928.38463393316
            ],
            [
             100.09999999999859,
-            0.28201397928857125,
-            114160.44668456142
+            0.27361417525123705,
+            114155.7515567021
+           ],
+           [
+            110.09999999999802,
+            0.3010500224578798,
+            111355.64277012195
            ],
            [
             120.09999999999745,
-            0.33857899433152827,
-            108547.80293488923
+            0.328507819128065,
+            108529.86177955267
+           ],
+           [
+            130.0999999999969,
+            0.3559846855645651,
+            105681.68263819364
            ],
            [
             140.09999999999633,
-            0.3951760944043499,
-            102887.05798790642
+            0.3834745264624482,
+            102817.34903614852
+           ],
+           [
+            150.09999999999576,
+            0.41096476101731994,
+            99949.08627768751
            ],
            [
             160.0999999999952,
-            0.45159417093629795,
-            97370.96038855994
+            0.4384298701097346,
+            97101.01169707766
+           ],
+           [
+            170.09999999999462,
+            0.46581926371576504,
+            94320.09593742157
            ],
            [
             180.09999999999405,
-            0.5070857381314431,
-            92654.8450648661
+            0.4930368792385732,
+            91693.97703520686
+           ],
+           [
+            190.09999999999349,
+            0.519915172028329,
+            89371.37476440181
            ],
            [
             200.09999999999292,
-            0.5599004950308674,
-            90141.38678297357
+            0.5462051424813696,
+            87561.75492449389
+           ],
+           [
+            210.09999999999235,
+            0.5716283872869338,
+            86472.04802938402
            ],
            [
             220.09999999999178,
-            0.6085389783005828,
-            89785.9147241498
+            0.5960008415173824,
+            86087.09592103865
+           ],
+           [
+            230.0999999999912,
+            0.6193006062982683,
+            85982.29308259496
            ],
            [
             240.09999999999064,
-            0.6531564423755152,
-            89759.07650127105
+            0.6415888474428063,
+            85953.59033656784
+           ],
+           [
+            250.09999999999008,
+            0.6629422670109323,
+            85945.56921112779
            ],
            [
             260.09999999999064,
-            0.6943298958930519,
-            89756.5897277052
+            0.6834342042678057,
+            85943.18277633711
+           ],
+           [
+            270.0999999999929,
+            0.7031309572432305,
+            85942.33941092601
            ],
            [
             280.0999999999952,
-            0.7325503837235477,
-            89755.94944905018
+            0.7220917746610803,
+            85941.92425571404
+           ],
+           [
+            290.09999999999746,
+            0.7403696034213247,
+            85941.63269543026
            ],
            [
             300.09999999999974,
-            0.7682127311922401,
-            89740.39126425116
+            0.7580118965695225,
+            85941.38105970534
+           ],
+           [
+            310.000000000002,
+            0.7748936125576521,
+            85933.21761835553
            ],
            [
             320.00000000000426,
-            0.8014602480654103,
-            89492.27008446977
+            0.7913927219585303,
+            85874.86817275856
+           ],
+           [
+            330.00000000000654,
+            0.807363882033882,
+            85724.15587534245
            ],
            [
             340.0000000000088,
-            0.8327735570853456,
-            88766.59325443096
+            0.8228224896123033,
+            85453.23717541913
+           ],
+           [
+            350.0000000000111,
+            0.837769513158966,
+            85049.38347803637
            ],
            [
             360.00000000001336,
-            0.8618989269331986,
-            87546.23959842701
+            0.8521908410197343,
+            84514.95212409382
+           ],
+           [
+            370.00000000001563,
+            0.8660575312067234,
+            83866.63212696461
            ],
            [
             380.0000000000179,
-            0.888528559194287,
-            86024.3841439329
+            0.8793273632330444,
+            83133.46172250772
+           ],
+           [
+            390.0000000000202,
+            0.8919484676706365,
+            82352.79636412958
            ],
            [
             400.00000000002245,
-            0.9122336135055686,
-            84490.18473600489
+            0.9038656211507438,
+            81563.71710350607
+           ],
+           [
+            410.0000000000247,
+            0.9150287274029548,
+            80798.6118000531
            ],
            [
             420.000000000027,
-            0.9326908641788336,
-            83111.8892203001
+            0.9254013542959958,
+            80075.39514061135
+           ],
+           [
+            430.0000000000293,
+            0.9349662389995634,
+            79393.57447907425
            ],
            [
             440.00000000003155,
-            0.9498575724861936,
-            81805.45880167448
+            0.9437256812641543,
+            78735.89213458847
+           ],
+           [
+            450.0000000000338,
+            0.9516972688950309,
+            78074.45259536958
            ],
            [
             460.0000000000361,
-            0.9639096442319687,
-            80347.21226251032
+            0.9589074183688174,
+            77378.39201405115
+           ],
+           [
+            470.00000000003837,
+            0.965385452318962,
+            76620.36951980778
            ],
            [
             480.00000000004064,
-            0.9750741194172075,
-            78563.50018936634
+            0.9711598596734411,
+            75780.54418492182
+           ],
+           [
+            490.0000000000429,
+            0.9762571582096454,
+            74847.93277454971
            ],
            [
             500.0000000000452,
-            0.9835619354663976,
-            76405.75382358194
+            0.9807030013072714,
+            73819.65753306294
+           ],
+           [
+            510.00000000004746,
+            0.9845247844179174,
+            72698.81963669353
            ],
            [
             520.0000000000497,
-            0.9896222451224963,
-            73910.65819871295
+            0.9877547881999086,
+            71491.8798531107
+           ],
+           [
+            530.000000000052,
+            0.9904327879502383,
+            70206.5463459614
            ],
            [
             540.0000000000542,
-            0.9936204361022651,
-            71140.40354091642
+            0.9926071858378738,
+            68851.08581250615
+           ],
+           [
+            550.0000000000565,
+            0.9943341853564365,
+            67435.5349531898
            ],
            [
             560.0000000000588,
-            0.9960366224398893,
-            68197.94674459069
+            0.9956752219528789,
+            65974.56899641822
+           ],
+           [
+            570.000000000061,
+            0.9966935045968508,
+            64490.945477183064
            ],
            [
             580.0000000000633,
-            0.9973793359525541,
-            65304.902188121014
+            0.9974507801440347,
+            63017.426415778136
+           ],
+           [
+            590.0000000000656,
+            0.9980049844313467,
+            61594.14377958427
            ],
            [
             600.0000000000679,
-            0.9980967578011019,
-            62755.74631002604
+            0.9984083771908088,
+            60259.6860163366
+           ],
+           [
+            610.0000000000701,
+            0.9987055368621462,
+            59038.124506984976
            ],
            [
             620.0000000000724,
-            0.998510200715848,
-            60680.04961788621
+            0.998933387786879,
+            57914.37696234847
+           ],
+           [
+            630.0000000000747,
+            0.9991184191117389,
+            56867.95288221478
            ],
            [
             640.000000000077,
-            0.9987894362002051,
-            59002.03856569347
+            0.9992765897465461,
+            55891.36551102572
+           ],
+           [
+            650.0000000000792,
+            0.9994169978937828,
+            54978.17636919197
            ],
            [
             660.0000000000815,
-            0.9990085908472419,
-            57560.87368304535
+            0.9995447840369222,
+            54121.1511823423
+           ],
+           [
+            670.0000000000838,
+            0.9996629741553801,
+            53313.189962743665
            ],
            [
             680.0000000000861,
-            0.9991981458402093,
-            56272.21141585907
+            0.9997734828585118,
+            52548.02165918789
+           ],
+           [
+            690.0000000000883,
+            0.9998776167173615,
+            51820.37445300431
            ],
            [
             700.0000000000906,
-            0.9993681521030288,
-            55101.166032880355
+            0.9999763247091693,
+            51125.88343751936
            ],
            [
-            720.0000000000952,
-            0.9995234220358072,
-            54023.337677687385
+            710.0000000000929,
+            0.9999998588513764,
+            50577.4252789967
            ],
            [
-            740.0000000000997,
-            0.9996669887437878,
-            53021.561391196075
-           ],
-           [
-            760.0000000001043,
-            0.9998009522680089,
-            52083.32497863308
-           ],
-           [
-            780.0000000001088,
-            0.9999268452834851,
-            51199.183920231284
-           ],
-           [
-            800.0000000001133,
-            0.9999999961941101,
-            50498.76461391431
-           ],
-           [
-            800.2000000001134,
+            715.100000000094,
             1,
             50497.67989729337
            ]
@@ -2310,10 +2465,10 @@
           "to_lat_deg": 0,
           "to_lon_deg": 0
          },
-         "to_s": 848970950
+         "to_s": 848970868
         },
         {
-         "from_s": 848970950,
+         "from_s": 848970868,
          "mark": "planned",
          "state": {
           "kind": "docked",
@@ -2934,6 +3089,15 @@
             }
            ],
            "running_lights": 0.5
+          },
+          "sizes": {
+           "across_m": {
+            "": [
+             217.48,
+             149.53,
+             149.53
+            ]
+           }
           }
          }
         },
@@ -2972,15 +3136,15 @@
        ],
        "pieces": [
         {
-         "from_s": 848966473,
+         "from_s": 848966476,
          "mark": "authored",
          "state": {
-          "body": "@n13",
+          "body": "@n14",
           "drift_deg_day": 0,
           "envelope": {
            "docks_kg": 250000
           },
-          "epoch_s": 848966473,
+          "epoch_s": 848966476,
           "kind": "aloft",
           "lat_deg": 0,
           "lon_deg": 0,
@@ -3001,7 +3165,7 @@
      "system": "u:kestrel/sys:sol",
      "nodes": {
       "n0": "u:kestrel/sys:sol/star:sun",
-      "n13": "u:kestrel/sys:sol/body:venus"
+      "n14": "u:kestrel/sys:sol/body:venus"
      },
      "facts": [
       {
@@ -3220,8 +3384,8 @@
    "credit": [
     "SSE4"
    ],
-   "stamp": "data:image/webp;base64,UklGRj4UAABXRUJQVlA4WAoAAAAgAAAAfwIAfwIASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDggUBIAABCwAJ0BKoACgAI+bTaaSaQioqEgsahwgA2JaW7hZV9sa5X2YPQp435CJ/GE7T9wfzwD6r+y3+H/GTxRyD88LPr2o8BF5mXXx6+Fx9w/3nsAcW99YDeBmbwmXtTV1mbLtGROjHWStYAmjRUjBhGNvs/g7hDiP+2xA5e0nVOCztguN+v1k1sd+8kq7G8Je3TwZAgnzch5f4ICWTbymucyF9xmUjOaKxwCqevcQYbQY0lvMpMq6ULfwyGP4iIg7b8V67yaUWr2jDTZIADuhkCRSTmgunmXi9M/fejO1rxsbBYPxu5NAhYwnimUy/f9VDTUfNfj4SR8EI4Jrt8ld2FBM9qausy69ZdY8ICrEZ/iVkCZBUE2kyflBQuC4h1kTN4FK6zLxelSx9QFe+cV6udTgrjt4n5WE793nZC+HAGkj8VmVbQIgLLzCAp9PFM0UoEbr+uNiu4IXfVZCpsX2L000/+urHh2FgZDEOAPp7eYhq56gDsf/x0lb4rMqoPlAKMhxvIPTICZe5mNQ/GOv5TU4IpJ7ljePbegJdjLnIGAxPNo74PT4rcEQmpB4qt7sZXWZeL001dZl4vJMv4su2Im3Pv4qGoYgH9wFy0QPnjlYzaU8qou/K56UHzIqpZKUVWFuYGwBxp5eL002L7JQrMthZo8MirK/fuenkCoAW373nO/Nd1elw8C0P6VdOTXm57Oc8wz3p23tpQ3Kc0LhlGzjMy9qawwKCF3Y1Q7RQXO0rwIDh5kDy6CpagL4CY5jYBXvRbSrscJW25V0EgfMAs7i1LDiPL7F6aautIMnF6jLKAJTHp8YYGg/NJsDCXwblUjadbMKFE7n1uoVu2nYyYaLQcjC3uim8fWcqr0IoplOv7Vj0GNNZxi5VoFYGdONb5XljU9vpIMtBRq344rMGxOK2NJhK4PJV8ETJIdTCQyzEg7X9scaxM/WVO+hu2wYJaSm7Aj15wkev1YcuOW217NYPgeH8cgCpGCuXxcsCrGK3JlJnLdHwHBKnncNyilaZHkNUECYtRgAUdCnZX9f5UhcN+Ef8ZuFo7vZVszhwu98IHGADHN06IChc4E9zFvxWZnedtTWe5bI6Ica6Ganeaintade73bA+6zL7OQC6ATiq5e1LwvcAnoLeXR5JBC3Njup4T97EgnmbFSfOKv6HU2L00xnFz+yZhsQ/PViNebmID0bb1TV1nAXV3BSXi9P7HqZf8j3/i11Rg0b4GBftt+lGNNXWZeL03bALQc9SwSANBx707BOr82z1V9raN98YCZujOAaJPaausy88U06vmznjMgUkIMMHUwq7BM/tHE+aV578xSWH7MD2ruR+kX1cML001dZmBeBER53JO5NyXi9KN3W499phBR8nOWkiwvBc34rMvF6ytqt+KzLxfAisY9XXDbnk2IqW+VJ8HhRkKUkRYqeh3qV08+a/hPu9qaus7goC7FozhNNXWFQrKpVVW2iDx+LXvtpU8hDz6owClWf3IX50IAzB10FxF+kVAAnmXjW2myFkg47oMaavHTSuRr+NdmDmo7ld0cizqmfj7PDqG0Z35/K3lh6cTYMzLIJjMy9qawEpJjhpXWYMJKa4RM+UenQJLhLUL3GRldPeChsUr/Zzs3BYDskd7A1pXVS/AKMabF9kCE9DCmmrrL3j1ULbpQL8F8iK8Vq6zLxwDTXsgyAOL2DpySEAiue6tTV1mXi9NczUx1nsYD+b8ZYBOMeHNNXWZeL006vmdksFzjM8X5zliVq6zLxmZl7gFhTBVrUvamrrMwdysz0GNNXWcBdeus7jAAJ5mGHpvPMc6zuCgJl7U6x4ZRxl6aa0OgJ8SMrvwucZmXuACfMURK1dZl4vo1IY1DSmrrMveszM3Pl7U1odAXuVa5uKAA/vnlWCSwrxE5MYGQ7hFFI4dujbxIkByiyAySWyV/+9FS08vFlrhEzqALN4x86oE6kcnYfHuvLqBczPIob1KU/OyJVT7Sft3j75eDtTg5V3okxTpsLF03DYZ+B54O119l+j7OymR1QkBMNn22dAMYsxm6vDFPoXByr7busRvSN0qgczkgdme4JtDzeV6Ou+FA+2nZH+mHmpDbyO8CfeB9KZyAqxRoheyt4H7jWh8Z7/jUmFwrlcwLHwZA/nNAtEPQu/BTgmRbgSaOULWJw73H6fQm2VQphdqQkoFfMHy0GasCJ2U4Rzzveg2JzCaokyX4lByexlYClQMrxPMPcPCIbxpUSM4M+6rZGWtI4qRFD9q2UKf6kWQB8Plnji35PQN+zG1UlFVMlaLUizzk8zuK3c8hjUGwHm8dBMx2UYjkqeHmZVBN+qkZBlyBVkXmYCF8teURUGt9aTuvbp7kPYg0D7YdmtEwdhdWZO83JAQ8V9cjw0Li6VXdNcLFYEHUkRmYVlb/vz9uRkXOSTeC2Jt+xoodMcpPANCFJqB4HKF0TkyDzzkxgjEAKZVO2raIVGV4CPm3czB/BwGVAAESdwcoWe2BnzSwLmApGBoIxwhIYMBEaTCNWAA5mYy60Vv8hJvA5R0uweIIHSUrIC+GIQbdRvjftHMWZnyR9cL6/9ETHN8w8JI1Uw97gDW+XNCXQMjyKHqYMEfPBFOcV1XJJpTBCJyNkXeLNKRQD9/jExMHoNdQyRkf1E4yCy/t+HWG9k5mrJd0yv8L42Nur2zYXtGxEMWh5eL4wl3WFkGDnZJsjHTPYM/T+0+2+IJv0JDFixJuqyM/GWsQctnXVYgwInGvwJjwRd3oBssUInziaV2YfUqakkklCu/1EcjUZWbbQCF7SsPN0E1pTfGkyN9iPTX6YM7nnUKXbbszMpWuWDG+Ujn8Hi044iWgiOOZJule79PgqfRVzNgECasz9dDry/pS5bxvObkKisyBOnIv42sgy3EPLZq2NExlOpPx4/YvorwIe++dr+wfSCxTcGJNLruYqjW+mtP/+C8QbdE4oGKB3rSV8Fb5EXfE2tjwZM/olsap8RCNbOEYiT3yKhEuO4PczTvmyDFA2w12UEfVBS0+VSUdvu8YZr8nqsyQU+AoMbkbKd10kugefu1WolUmIOK/0qJs9wFUa0IsehgBybeZ/gtNCx/M3z3ptAA1ws25v7ky5UsKX5bzl9rKDxczeohtjVb2lCW0KqfECQ/TuOMG62hprFq/1+A6Dmz4DQQvHJmU8WYm65LiYMvMx7faEVElQEZovU0qauLxtBSHX6Tu/4sXcDJ6KinTJBi64WkxsFHzCmpA21dKB9cgI+qNI6E+3GN5gJiFOTfzqV+DthzlD9FSFms30YKgqdzoiKaUnp/y/g62Vkl6rKUJtqR/WDoy/ztiOGnxfZ+M5cL/vwB5l+33zQQ304YxpFErztghE3ZWpwWMrNSXGsRRJM0mmSKf6f5tyPI2ieV136GNJl7Z2ivxQsu71A8ZrvxG9OHv3lgHAIIrRWe6msAhX0W28dd2H5sfOSbDjW2Wq2llbFAiweE1SHxguySRzQ1lg5/EHEXG10yqyTyO47FCS+fginZuFrtjybNE1bt5VVTRmHo2DCS9ijG3tp2bw3ywkh4/W/ggaDjPYXEkKtx4t0AZHuhC7kMlIuK/SsTAt+2OpCOgmBSD77ndnS+dkP9Z+dIZapZHj7+l5DZYEQC4+0r1+273Zdz7xZ3GoiBT6AkmagjpA2rANQ1S0L6d8z7NmbZsqvhfpI5PHVskbUg9KMl4r4zKH2AfqAn0XNRF3+gGaxzcFSCXv6yKyi6ePGyKF5NG0mX68tP8VHikFWOeawJc4+qvnkfs7zAKkiWf4YSMyvufVPBSlVIQ/rqI0eY/HmV6S9eon0Q97u2wlcUb1KSDgXRau3tTmt5isS1N534hOUCNP4/MSvIJtbAYKgzY9bN/dLoQ1fpD5wSPqLHLd+x5V1r3WlDKcJQr3hYmEV0xnmvWJopiQtfWNGRVQoSMllkHKMvPAqs4q59E7yfw3smbF4LrzVLuAD7nleP5tSdJvjhgmdL6alI4KG0/An/3clygDWScrS0vaKc4fvG/ZfS3PktJWLJDATXlV1hqX7MxPVFA2aIpd7Ugsw6BgSwFycSyY+dwSqzI+5iyx2IFXGSaKWz+ctVcp2rHr/bbuFwE+wMaBlaHH6zLtgPYUWWkHSAQ+p7eBpjR1uxiJR7bggCyJEz7ChbX/QXY2fgauefB4dyOCfMtCxGIxrwIXUugBubQ2gNSTJS1xR5lf6EX8OOwzmYOslmv6U/MlxDwasIXvs7gufeyBSM1zXDhesBIgYLdviH6Dfwo6AJOhSzoIueEYLFUT7Jk8rlFgGE8u05jGn7dP2EkgbxC2raWx1mKSfo9ScRNpVZvXhwekKQCet7rGUTlrJADoRv958J46VAUn2ray+2raXHxCVW8tk9k50wrn7cZGPhiwEpQGdNgooBCoug7pSuppWiVWFD1kliHj70BaPtP6xyPlPfbT0W7ehUwnQO6OTy59HAQARjf6miWev5wJQmhv+eo1a+Sht2BIn6dPWrAo4ozXYPP/tUSuVDHFM6/xgMeb1QdMpQo8+RL+nof2qbNvmUQU/ZGPxeUI747DVo//jkuGNtgrYZ84/TtZuoTuNlOQc+bAAdJNQc5GRJd0NRVEjIAqkTRoKh8oraiL0qVH5O9aZe7sZwgfw+H6Mjfxblev/hlLAY0PhpLI6uZnoS1ERNFYegE7OcnAIgVqVUkD/R1qhScyCx6NOkoJgygJPJQ44+QJYQf/fu+ROlbs7qn9autFVF8dM1WBwr8FNgCHusB+8mxNQ65iJCbGOl/2AJx8k1rt2cDyuy5VjICUXcRE5vhRu7UYE2O33hyghrqicudG+Toy1HxO6/Xa/F6eIq03QUcIM0eZ0OChRR0f/7hOpbKuAWN0Pwyo/MrwdOB1Jr3Q++/KhP08bSQbuPdbob/28jwCruLION+O4cUC7ge08WV5jADmHXw/Ck1R2Y98sdzlSqZnRQhQf2CophTWWrmHY/cNNhyomFOO3QkF60cvS5sE4IGfVxLy9l6/AzRFvx7p3SON4sXo37QjJdE0+uZeEhQPQAB0WRBDHg1K4/YR37Qw3VhHvOQzmTcRpP0NIA/F+jZFcx0ibBaJsFnzT5Dq1llitcEsKPG5cOvAUI5TBFw7X6pbk4rhh83XCpa5YiUpBoeLiL50nKFnYFzWEXqz6K5IZyx4si1xlUjyokCOCCNiYDmJEJN9mN+FqKxqT5moKYLXH0binZhnL5+1DUArgZrSUOVjVuMNZzPEShZ9xL0BHd6l6aNPo4FAIVjvBYjpXwAMUJ7SaDylKAjaEcQDArNZjvdaZpIEz21mUI5o1CUT6gD5IC6GfeesTWO/ypkW/VsHhbuJO/sAMu23/MHzuH8kifv4nnv1FZvj0JGj+JaJVoX7ZF6sC367I7aNaclmDX9AKM1R9We4pVKOrRWfFR/Suf0045bAuHMqQsWYT4f3ehfltH06YGAwE4vKTYSS7h1PxFZrwEvC9wzhmwS7cgQPwUniCusdDylDt2YOgFl6bZMo8/pnQ6+zB6y1B3ZSDesK3qi5KdJGuV+1RGHUlQZ4FKbFOuHGwlnIz17YaDYR+7Xp18vo+L9a+lteGiEDIftv5tTnrgOS3zCRiZ3iNUYN5/831iEz4vUeEUWaG9KWZgCv3DhNRpYMcyEXmAAZXbILpWAUw/gvgI0cf1Ai8OnRZ/6CC6DkW6TIkwYjvoss0glu/qpTWppqvNqIgT/BaOraW+qTAmOypiWNPxEHF/hvn/0C3VrpgepbML86e7hNsLEq7PR9EAZkwpNKuvqFhoCLhbvWGlZSBKgDRg3x3U5Mg2ym0djEBpoSABW/gjla2kWOxPAuN4A6TMWfp1iF5V4C5mglIh8KDu/oAo6tgBEIsYWAILYD9YgMXfEqMwivVj9+KOSthLJ+QbddasQ9p03vh9XxCp7UNok+zfDJ4zkNt+RnaHz0FDzm4eSqEoVLpzmm+Tk0hPfptEN5vF1s0xPi4HLDJIA0KK8ERQ4Z+1niXqNHtbqAB+NV2HGN+BUJU+eAMQ+MlwrQoIcas3qUv2tfO5BAvrp5O9yrhZwHPkkWOd4DC8ZT7gAFz+c5ga45BawKKj/mNGQ48OSkAAzKNkC3cbkHJcKpH4E24PgYySl2GXKnXCRQzI+WEb+PI1i/cTIL45nQAAAAZDmalrxEozniM2TeiJ8CjJW2wUpJAjTAfwgBCDogGC9wgETDiSYuAAAuJs/5kJJBoHCIdpSv0AAK90oB4TkUiKxEAAAAAAA",
-   "caption": "A drop ship at a station floating in Venus's clouds, where it is as warm as a room. The station makes its fuel from the gas outside, and it can climb back to orbit. Any ship in orbit can be sent down with Dive on its card, as deep as you dare."
+   "stamp": "data:image/webp;base64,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",
+   "caption": "A nuclear ship at a station floating in Venus's clouds, where it is as warm as a room. The station makes its fuel from the gas outside, and it can climb back to orbit. Any ship in orbit can be sent down with Dive on its card, as deep as you dare."
   },
   {
    "schema": "sse.postcard/1",
@@ -3248,9 +3412,9 @@
      "eye_dir": [
       0,
       -0.8894558015518228,
-      0.4570211998209762
+      0.45702119982097617
      ],
-     "eye_m": 780.818395969396,
+     "eye_m": 764.5629508143087,
      "up": [
       0,
       0.13954311464423652,
@@ -3344,104 +3508,109 @@
        "parent": null
       },
       {
-       "id": "n11",
+       "id": "n12",
        "kind": "planet",
        "parent": "n0"
       },
       {
-       "id": "n30",
-       "kind": "belt",
-       "parent": "n11"
-      },
-      {
        "id": "n31",
        "kind": "belt",
-       "parent": "n11"
+       "parent": "n12"
       },
       {
        "id": "n32",
        "kind": "belt",
-       "parent": "n11"
+       "parent": "n12"
       },
       {
        "id": "n33",
        "kind": "belt",
-       "parent": "n11"
+       "parent": "n12"
       },
       {
        "id": "n34",
        "kind": "belt",
-       "parent": "n11"
+       "parent": "n12"
       },
       {
        "id": "n35",
-       "kind": "moon",
-       "parent": "n11"
+       "kind": "belt",
+       "parent": "n12"
       },
       {
        "id": "n36",
        "kind": "moon",
-       "parent": "n11"
+       "parent": "n12"
       },
       {
        "id": "n37",
        "kind": "moon",
-       "parent": "n11"
+       "parent": "n12"
       },
       {
        "id": "n38",
        "kind": "moon",
-       "parent": "n11"
+       "parent": "n12"
       },
       {
        "id": "n39",
        "kind": "moon",
-       "parent": "n11"
+       "parent": "n12"
       },
       {
        "id": "n40",
        "kind": "moon",
-       "parent": "n11"
+       "parent": "n12"
       },
       {
        "id": "n41",
        "kind": "moon",
-       "parent": "n11"
+       "parent": "n12"
       },
       {
        "id": "n42",
        "kind": "moon",
-       "parent": "n11"
+       "parent": "n12"
       },
       {
        "id": "n43",
        "kind": "moon",
-       "parent": "n11"
+       "parent": "n12"
       },
       {
        "id": "n44",
        "kind": "moon",
-       "parent": "n11"
+       "parent": "n12"
       },
       {
        "id": "n45",
        "kind": "moon",
-       "parent": "n11"
+       "parent": "n12"
       },
       {
        "id": "n46",
        "kind": "moon",
-       "parent": "n11"
+       "parent": "n12"
       },
       {
        "id": "n47",
        "kind": "moon",
-       "parent": "n11"
+       "parent": "n12"
       },
       {
        "id": "n48",
        "kind": "moon",
-       "parent": "n11"
+       "parent": "n12"
+      },
+      {
+       "id": "n49",
+       "kind": "moon",
+       "parent": "n12"
+      },
+      {
+       "id": "n50",
+       "kind": "moon",
+       "parent": "n12"
       }
      ],
      "events": [
@@ -3477,489 +3646,567 @@
       },
       {
        "kind": "authored.set",
-       "node": "n11",
+       "node": "n12",
        "field": "name",
        "value": "Saturn"
       },
       {
        "kind": "authored.set",
-       "node": "n11",
+       "node": "n12",
        "field": "orbit.semi_major_axis",
        "value": 1431651622599
       },
       {
        "kind": "authored.set",
-       "node": "n11",
+       "node": "n12",
        "field": "orbit.eccentricity",
        "value": 0.052
       },
       {
        "kind": "authored.set",
-       "node": "n11",
+       "node": "n12",
        "field": "body.mass",
        "value": 5.685503810137393e+26
       },
       {
        "kind": "authored.set",
-       "node": "n11",
+       "node": "n12",
        "field": "body.radius",
        "value": 58230940
       },
       {
        "kind": "authored.set",
-       "node": "n11",
+       "node": "n12",
        "field": "body.rotation_period",
        "value": 38520
       },
       {
        "kind": "authored.set",
-       "node": "n30",
+       "node": "n31",
        "field": "name",
        "value": "Saturn's A ring"
       },
       {
        "kind": "authored.set",
-       "node": "n31",
+       "node": "n32",
        "field": "name",
        "value": "Saturn's B ring"
       },
       {
        "kind": "authored.set",
-       "node": "n32",
+       "node": "n33",
        "field": "name",
        "value": "Saturn's C ring"
       },
       {
        "kind": "authored.set",
-       "node": "n33",
+       "node": "n34",
        "field": "name",
        "value": "Cassini Division"
       },
       {
        "kind": "authored.set",
-       "node": "n34",
+       "node": "n35",
        "field": "name",
        "value": "Saturn's D ring"
       },
       {
        "kind": "authored.set",
-       "node": "n35",
+       "node": "n36",
        "field": "name",
        "value": "Atlas"
       },
       {
        "kind": "authored.set",
-       "node": "n35",
+       "node": "n36",
        "field": "orbit.semi_major_axis",
        "value": 137630041.044
       },
       {
        "kind": "authored.set",
-       "node": "n35",
+       "node": "n36",
        "field": "orbit.eccentricity",
        "value": 0
       },
       {
        "kind": "authored.set",
-       "node": "n35",
+       "node": "n36",
        "field": "body.mass",
        "value": 6987436405315914
       },
       {
        "kind": "authored.set",
-       "node": "n35",
+       "node": "n36",
        "field": "body.radius",
        "value": 15672.66
       },
       {
        "kind": "authored.set",
-       "node": "n36",
+       "node": "n37",
        "field": "name",
        "value": "Daphnis"
       },
       {
        "kind": "authored.set",
-       "node": "n36",
+       "node": "n37",
        "field": "orbit.semi_major_axis",
        "value": 136433258.07840002
       },
       {
        "kind": "authored.set",
-       "node": "n36",
+       "node": "n37",
        "field": "orbit.eccentricity",
        "value": 0
       },
       {
        "kind": "authored.set",
-       "node": "n36",
+       "node": "n37",
        "field": "body.mass",
        "value": 99735203392116.05
       },
       {
        "kind": "authored.set",
-       "node": "n36",
+       "node": "n37",
        "field": "body.radius",
        "value": 3867.197
       },
       {
        "kind": "authored.set",
-       "node": "n37",
+       "node": "n38",
        "field": "name",
        "value": "Dione"
       },
       {
        "kind": "authored.set",
-       "node": "n37",
+       "node": "n38",
        "field": "orbit.semi_major_axis",
        "value": 376986634.16400003
       },
       {
        "kind": "authored.set",
-       "node": "n37",
+       "node": "n38",
        "field": "orbit.eccentricity",
        "value": 0.0022
       },
       {
        "kind": "authored.set",
-       "node": "n37",
+       "node": "n38",
        "field": "body.mass",
        "value": 1.0988788876736138e+21
       },
       {
        "kind": "authored.set",
-       "node": "n37",
+       "node": "n38",
        "field": "body.radius",
        "value": 561285.1
       },
       {
        "kind": "authored.set",
        "node": "n38",
+       "field": "body.rotation_period",
+       "value": 236520
+      },
+      {
+       "kind": "authored.set",
+       "node": "n39",
        "field": "name",
        "value": "Enceladus"
       },
       {
        "kind": "authored.set",
-       "node": "n38",
+       "node": "n39",
        "field": "orbit.semi_major_axis",
        "value": 237860614.41300002
       },
       {
        "kind": "authored.set",
-       "node": "n38",
+       "node": "n39",
        "field": "orbit.eccentricity",
        "value": 0.0045
       },
       {
        "kind": "authored.set",
-       "node": "n38",
+       "node": "n39",
        "field": "body.mass",
        "value": 108096238407023970000
       },
       {
        "kind": "authored.set",
-       "node": "n38",
+       "node": "n39",
        "field": "body.radius",
        "value": 252291.60000000003
       },
       {
        "kind": "authored.set",
        "node": "n39",
+       "field": "body.rotation_period",
+       "value": 118440
+      },
+      {
+       "kind": "authored.set",
+       "node": "n40",
        "field": "name",
        "value": "Epimetheus"
       },
       {
        "kind": "authored.set",
-       "node": "n39",
+       "node": "n40",
        "field": "orbit.semi_major_axis",
        "value": 151093849.407
       },
       {
        "kind": "authored.set",
-       "node": "n39",
+       "node": "n40",
        "field": "orbit.eccentricity",
        "value": 0.009
       },
       {
        "kind": "authored.set",
-       "node": "n39",
+       "node": "n40",
        "field": "body.mass",
        "value": 529731289873095300
       },
       {
        "kind": "authored.set",
-       "node": "n39",
+       "node": "n40",
        "field": "body.radius",
        "value": 58358.36
       },
       {
        "kind": "authored.set",
-       "node": "n40",
+       "node": "n41",
        "field": "name",
        "value": "Iapetus"
       },
       {
        "kind": "authored.set",
-       "node": "n40",
+       "node": "n41",
        "field": "orbit.semi_major_axis",
        "value": 3560429322.6600003
       },
       {
        "kind": "authored.set",
-       "node": "n40",
+       "node": "n41",
        "field": "orbit.eccentricity",
        "value": 0.0283
       },
       {
        "kind": "authored.set",
-       "node": "n40",
+       "node": "n41",
        "field": "body.mass",
        "value": 1.809566863940788e+21
       },
       {
        "kind": "authored.set",
-       "node": "n40",
+       "node": "n41",
        "field": "body.radius",
        "value": 732665
       },
       {
        "kind": "authored.set",
        "node": "n41",
+       "field": "body.rotation_period",
+       "value": 6840000
+      },
+      {
+       "kind": "authored.set",
+       "node": "n42",
        "field": "name",
        "value": "Janus"
       },
       {
        "kind": "authored.set",
-       "node": "n41",
+       "node": "n42",
        "field": "orbit.semi_major_axis",
        "value": 151093849.407
       },
       {
        "kind": "authored.set",
-       "node": "n41",
+       "node": "n42",
        "field": "orbit.eccentricity",
        "value": 0.007
       },
       {
        "kind": "authored.set",
-       "node": "n41",
+       "node": "n42",
        "field": "body.mass",
        "value": 1899149381957658600
       },
       {
        "kind": "authored.set",
-       "node": "n41",
+       "node": "n42",
        "field": "body.radius",
        "value": 90468.20000000001
       },
       {
        "kind": "authored.set",
-       "node": "n42",
+       "node": "n43",
        "field": "name",
        "value": "Mimas"
       },
       {
        "kind": "authored.set",
-       "node": "n42",
+       "node": "n43",
        "field": "orbit.semi_major_axis",
        "value": 185501359.668
       },
       {
        "kind": "authored.set",
-       "node": "n42",
+       "node": "n43",
        "field": "orbit.eccentricity",
        "value": 0.0202
       },
       {
        "kind": "authored.set",
-       "node": "n42",
+       "node": "n43",
        "field": "body.mass",
        "value": 37923265960475260000
       },
       {
        "kind": "authored.set",
-       "node": "n42",
+       "node": "n43",
        "field": "body.radius",
        "value": 198775.19999999998
       },
       {
        "kind": "authored.set",
        "node": "n43",
+       "field": "body.rotation_period",
+       "value": 81360
+      },
+      {
+       "kind": "authored.set",
+       "node": "n44",
        "field": "name",
        "value": "Pan"
       },
       {
        "kind": "authored.set",
-       "node": "n43",
+       "node": "n44",
        "field": "orbit.semi_major_axis",
        "value": 133590898.5351
       },
       {
        "kind": "authored.set",
-       "node": "n43",
+       "node": "n44",
        "field": "orbit.eccentricity",
        "value": 0
       },
       {
        "kind": "authored.set",
-       "node": "n43",
+       "node": "n44",
        "field": "body.mass",
        "value": 4998704505341384
       },
       {
        "kind": "authored.set",
-       "node": "n43",
+       "node": "n44",
        "field": "body.radius",
        "value": 14334.749999999998
       },
       {
        "kind": "authored.set",
-       "node": "n44",
+       "node": "n45",
        "field": "name",
        "value": "Pandora"
       },
       {
        "kind": "authored.set",
-       "node": "n44",
+       "node": "n45",
        "field": "orbit.semi_major_axis",
        "value": 141669183.55290002
       },
       {
        "kind": "authored.set",
-       "node": "n44",
+       "node": "n45",
        "field": "orbit.eccentricity",
        "value": 0.0042
       },
       {
        "kind": "authored.set",
-       "node": "n44",
+       "node": "n45",
        "field": "body.mass",
        "value": 139748728106318290
       },
       {
        "kind": "authored.set",
-       "node": "n44",
+       "node": "n45",
        "field": "body.radius",
        "value": 41666.34
       },
       {
        "kind": "authored.set",
-       "node": "n45",
+       "node": "n46",
+       "field": "name",
+       "value": "Phoebe"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n46",
+       "field": "orbit.semi_major_axis",
+       "value": 12925256028.480001
+      },
+      {
+       "kind": "authored.set",
+       "node": "n46",
+       "field": "orbit.eccentricity",
+       "value": 0.164
+      },
+      {
+       "kind": "authored.set",
+       "node": "n46",
+       "field": "body.mass",
+       "value": 8301313336230017000
+      },
+      {
+       "kind": "authored.set",
+       "node": "n46",
+       "field": "body.radius",
+       "value": 106395.7
+      },
+      {
+       "kind": "authored.set",
+       "node": "n46",
+       "field": "body.rotation_period",
+       "value": 33372
+      },
+      {
+       "kind": "authored.set",
+       "node": "n47",
        "field": "name",
        "value": "Prometheus"
       },
       {
        "kind": "authored.set",
-       "node": "n45",
+       "node": "n47",
        "field": "orbit.semi_major_axis",
        "value": 139425215.4924
       },
       {
        "kind": "authored.set",
-       "node": "n45",
+       "node": "n47",
        "field": "orbit.eccentricity",
        "value": 0.00204
       },
       {
        "kind": "authored.set",
-       "node": "n45",
+       "node": "n47",
        "field": "body.mass",
        "value": 160054098856808960
       },
       {
        "kind": "authored.set",
-       "node": "n45",
+       "node": "n47",
        "field": "body.radius",
        "value": 45998.62
       },
       {
        "kind": "authored.set",
-       "node": "n46",
+       "node": "n48",
        "field": "name",
        "value": "Rhea"
       },
       {
        "kind": "authored.set",
-       "node": "n46",
+       "node": "n48",
        "field": "orbit.semi_major_axis",
        "value": 526584504.864
       },
       {
        "kind": "authored.set",
-       "node": "n46",
+       "node": "n48",
        "field": "orbit.eccentricity",
        "value": 0.001
       },
       {
        "kind": "authored.set",
-       "node": "n46",
+       "node": "n48",
        "field": "body.mass",
        "value": 2.3112289648352635e+21
       },
       {
        "kind": "authored.set",
-       "node": "n46",
+       "node": "n48",
        "field": "body.radius",
        "value": 764520
       },
       {
        "kind": "authored.set",
-       "node": "n47",
+       "node": "n48",
+       "field": "body.rotation_period",
+       "value": 388800
+      },
+      {
+       "kind": "authored.set",
+       "node": "n49",
        "field": "name",
        "value": "Tethys"
       },
       {
        "kind": "authored.set",
-       "node": "n47",
+       "node": "n49",
        "field": "orbit.semi_major_axis",
        "value": 294707805.279
       },
       {
        "kind": "authored.set",
-       "node": "n47",
+       "node": "n49",
        "field": "orbit.eccentricity",
        "value": 0
       },
       {
        "kind": "authored.set",
-       "node": "n47",
+       "node": "n49",
        "field": "body.mass",
        "value": 615133290382512100000
       },
       {
        "kind": "authored.set",
-       "node": "n47",
+       "node": "n49",
        "field": "body.radius",
        "value": 530704.3
       },
       {
        "kind": "authored.set",
-       "node": "n48",
+       "node": "n49",
+       "field": "body.rotation_period",
+       "value": 163080
+      },
+      {
+       "kind": "authored.set",
+       "node": "n50",
        "field": "name",
        "value": "Titan"
       },
       {
        "kind": "authored.set",
-       "node": "n48",
+       "node": "n50",
        "field": "orbit.semi_major_axis",
        "value": 1222214603.619
       },
       {
        "kind": "authored.set",
-       "node": "n48",
+       "node": "n50",
        "field": "orbit.eccentricity",
        "value": 0.0292
       },
       {
        "kind": "authored.set",
-       "node": "n48",
+       "node": "n50",
        "field": "body.mass",
        "value": 1.3437377702530603e+23
       },
       {
        "kind": "authored.set",
-       "node": "n48",
+       "node": "n50",
        "field": "body.radius",
        "value": 2573884
+      },
+      {
+       "kind": "authored.set",
+       "node": "n50",
+       "field": "body.rotation_period",
+       "value": 1378800
       }
      ]
     },
@@ -4005,7 +4252,7 @@
       "version": "0.1.2"
      }
     ],
-    "made_with": "fa9ff269e35d6eed7116221c9b72d04f9dca792b9e5f9e87f24e56f2bad008f7",
+    "made_with": "3b5d309391ae94a001289130c9e7d6c22d8736adcb5a9fe2682d03edc07322ff",
     "about": "@ship:1",
     "ships": {
      "at_s": 848998800,
@@ -4055,238 +4302,218 @@
        ],
        "pieces": [
         {
-         "from_s": 848976540,
+         "from_s": 848976539,
          "mark": "planned",
          "state": {
-          "body": "@n11",
+          "body": "@n12",
           "kind": "hop",
           "lat_deg": 0,
-          "lon_deg": -0.6946310612008233,
+          "lon_deg": 0.06844358055690236,
           "path": [
            [
             0,
-            0.0002837175693320418,
-            541341.0743465291
+            0.0003307449559512453,
+            502663.42004303914
            ],
            [
             20.000000000000014,
-            0.05704348421122097,
-            535291.095550164
+            0.06652737382718224,
+            492121.7168026871
            ],
            [
             40.0000000000003,
-            0.11384710707867726,
-            526279.7688252943
+            0.13283977888443757,
+            478275.7592817668
            ],
            [
             60.00000000000058,
-            0.17071182839750332,
-            514306.41089864465
+            0.19929939390327908,
+            461124.25558175234
            ],
            [
             80.09999999999972,
-            0.2279398590840679,
-            499287.98940627323
+            0.2662714198188876,
+            440555.0088106631
            ],
            [
             100.09999999999859,
-            0.2849791381343888,
-            481372.8162982855
+            0.33312117247403394,
+            416770.81147382746
            ],
            [
             120.09999999999745,
-            0.3421314954780584,
-            460492.26264289644
+            0.40021293798680285,
+            389675.5354739857
            ],
            [
             140.09999999999633,
-            0.3994142439412219,
-            436644.8635617093
+            0.467577955870032,
+            359267.25526963384
            ],
            [
             160.0999999999952,
-            0.45684456154523073,
-            409829.171425225
+            0.5352457658819368,
+            325545.6431123275
            ],
            [
             180.09999999999405,
-            0.5144390615091828,
-            380044.3218271177
+            0.6032377802288307,
+            288519.1869278092
            ],
            [
             200.09999999999292,
-            0.5722122126681211,
-            347292.1766819205
+            0.6715338205293945,
+            248245.14265746306
            ],
            [
             220.09999999999178,
-            0.6301700368549631,
-            311586.2280761992
+            0.7398794617991504,
+            205073.32105395818
            ],
            [
             240.09999999999064,
-            0.6882825946695528,
-            272992.14806496765
+            0.8066628450770957,
+            161116.36619625744
            ],
            [
             260.09999999999064,
-            0.746353874995825,
-            231827.2435412744
+            0.8648162716775482,
+            125122.60141911855
            ],
            [
             280.0999999999952,
-            0.8033986724305344,
-            189638.82933915147
+            0.9041694788023352,
+            106347.15866562306
            ],
            [
             300.09999999999974,
-            0.8554501864139493,
-            152476.61635005972
+            0.9275073163514485,
+            98007.3015968126
            ],
            [
             320.00000000000426,
-            0.8948126726864403,
-            130094.56692838552
+            0.9421535800360049,
+            92681.35067888496
            ],
            [
             340.0000000000088,
-            0.9205377399356861,
-            120568.27011498323
+            0.9522465131290557,
+            87653.20438536162
            ],
            [
             360.00000000001336,
-            0.93745300276921,
-            116056.18285358493
+            0.9595430726908257,
+            82258.81597320522
            ],
            [
             380.0000000000179,
-            0.9494331572623409,
-            112426.09984306345
+            0.9649893865150007,
+            76539.39838211675
            ],
            [
             400.00000000002245,
-            0.9584363803657265,
-            108206.68110814811
+            0.9691668406604446,
+            70789.90635214219
            ],
            [
             420.000000000027,
-            0.9654420124234229,
-            102974.65807201345
+            0.9724757529661826,
+            65289.235394767646
            ],
            [
             440.00000000003155,
-            0.9709768944102597,
-            96782.6441332236
+            0.9751893584207784,
+            60182.8019721178
            ],
            [
             460.0000000000361,
-            0.9753617350535525,
-            89949.46379251024
+            0.977496890739007,
+            55441.44357063093
            ],
            [
             480.00000000004064,
-            0.9788312065324971,
-            82912.25437799736
+            0.9795347958042699,
+            50973.664404033654
            ],
            [
             500.0000000000452,
-            0.9815839096037178,
-            76070.70113128416
+            0.9813880735013322,
+            46738.63983554597
            ],
            [
             520.0000000000497,
-            0.9837910906289209,
-            69676.4023782267
+            0.9831066129852495,
+            42710.567781056634
            ],
            [
             540.0000000000542,
-            0.9855928744282966,
-            63814.004896927436
+            0.984720220624196,
+            38866.90849908048
            ],
            [
             560.0000000000588,
-            0.9871065071566124,
-            58386.59743561046
+            0.9862479333790658,
+            35187.33311607733
            ],
            [
             580.0000000000633,
-            0.9884238176910387,
-            53278.71802641522
+            0.9877029389355415,
+            31654.077475221908
            ],
            [
             600.0000000000679,
-            0.9896055220979945,
-            48440.10118844903
+            0.9890950180073657,
+            28251.96404205362
            ],
            [
             620.0000000000724,
-            0.9906896068862948,
-            43840.88623937304
+            0.9904317802616367,
+            24968.104236864554
            ],
            [
             640.000000000077,
-            0.9916996114379618,
-            39456.10406326841
+            0.9917193394384726,
+            21791.52263899159
            ],
            [
             660.0000000000815,
-            0.9926505616532836,
-            35262.935209666415
+            0.9929627191937396,
+            18712.816165028846
            ],
            [
             680.0000000000861,
-            0.9935525889033835,
-            31240.93817131852
+            0.9941661188502232,
+            15723.864115001852
            ],
            [
             700.0000000000906,
-            0.9944129479136001,
-            27372.29778302515
+            0.9953330964598048,
+            12817.5918618714
            ],
            [
             720.0000000000952,
-            0.9952371087964685,
-            23641.725935404953
+            0.9964667016002215,
+            9987.81849253516
            ],
            [
             740.0000000000997,
-            0.99602936060895,
-            20036.15484107971
+            0.9975695738114883,
+            7229.071932023731
            ],
            [
             760.0000000001043,
-            0.9967931639334651,
-            16544.38394371258
+            0.9986440176921892,
+            4536.513364002895
            ],
            [
             780.0000000001088,
-            0.9975313711533699,
-            13156.750114272554
+            0.9996920591896569,
+            1905.8255430851764
            ],
            [
-            800.0000000001133,
-            0.9982463722743861,
-            9864.869871216357
-           ],
-           [
-            820.0000000001179,
-            0.9989401975855324,
-            6661.419263450277
-           ],
-           [
-            840.0000000001224,
-            0.9996145906329373,
-            3539.9479510856
-           ],
-           [
-            860.000000000127,
-            0.9999995263379747,
-            775.932445441127
-           ],
-           [
-            866.6000000001285,
+            795.4000000001123,
             1,
-            528.6611010895978
+            488.98119022229537
            ]
           ],
           "then": {
@@ -4294,12 +4521,12 @@
            "to": "@ship:1"
           },
           "to_lat_deg": 0,
-          "to_lon_deg": 0.9693090715434778
+          "to_lon_deg": 0.9626609097421976
          },
-         "to_s": 848977407
+         "to_s": 848977335
         },
         {
-         "from_s": 848977407,
+         "from_s": 848977335,
          "mark": "planned",
          "state": {
           "kind": "docked",
@@ -4907,129 +5134,129 @@
               0.1
              ],
              "key": "yoke",
-             "length_m": 12.14,
+             "length_m": 11.81,
              "on": "spine-2",
              "paint": "#7D8468",
              "part": "hull-section-flat",
              "place": "front",
-             "radius_m": 43.37
+             "radius_m": 42.18
             },
             {
              "key": "mast",
-             "length_m": 28.91,
+             "length_m": 28.12,
              "on": "yoke",
              "part": "truss",
              "place": "front",
-             "radius_m": 3.61
+             "radius_m": 3.51
             },
             {
              "key": "envelope",
-             "length_m": 361.4,
+             "length_m": 351.48,
              "on": "mast",
              "paint": "#D9B48A",
              "part": "envelope",
              "place": "front",
-             "radius_m": 180.7
+             "radius_m": 175.74
             },
             {
              "clock_deg": 0,
              "key": "line-1",
-             "length_m": 45.81,
+             "length_m": 44.56,
              "on": "spine-2",
              "part": "truss",
              "place": "front",
-             "radius_m": 0.54,
-             "ring_m": 41.2
+             "radius_m": 0.53,
+             "ring_m": 40.07
             },
             {
              "clock_deg": 36,
              "key": "line-2",
-             "length_m": 45.81,
+             "length_m": 44.56,
              "on": "spine-2",
              "part": "truss",
              "place": "front",
-             "radius_m": 0.54,
-             "ring_m": 41.2
+             "radius_m": 0.53,
+             "ring_m": 40.07
             },
             {
              "clock_deg": 72,
              "key": "line-3",
-             "length_m": 45.81,
+             "length_m": 44.56,
              "on": "spine-2",
              "part": "truss",
              "place": "front",
-             "radius_m": 0.54,
-             "ring_m": 41.2
+             "radius_m": 0.53,
+             "ring_m": 40.07
             },
             {
              "clock_deg": 108,
              "key": "line-4",
-             "length_m": 45.81,
+             "length_m": 44.56,
              "on": "spine-2",
              "part": "truss",
              "place": "front",
-             "radius_m": 0.54,
-             "ring_m": 41.2
+             "radius_m": 0.53,
+             "ring_m": 40.07
             },
             {
              "clock_deg": 144,
              "key": "line-5",
-             "length_m": 45.81,
+             "length_m": 44.56,
              "on": "spine-2",
              "part": "truss",
              "place": "front",
-             "radius_m": 0.54,
-             "ring_m": 41.2
+             "radius_m": 0.53,
+             "ring_m": 40.07
             },
             {
              "clock_deg": 180,
              "key": "line-6",
-             "length_m": 45.81,
+             "length_m": 44.56,
              "on": "spine-2",
              "part": "truss",
              "place": "front",
-             "radius_m": 0.54,
-             "ring_m": 41.2
+             "radius_m": 0.53,
+             "ring_m": 40.07
             },
             {
              "clock_deg": 216,
              "key": "line-7",
-             "length_m": 45.81,
+             "length_m": 44.56,
              "on": "spine-2",
              "part": "truss",
              "place": "front",
-             "radius_m": 0.54,
-             "ring_m": 41.2
+             "radius_m": 0.53,
+             "ring_m": 40.07
             },
             {
              "clock_deg": 252,
              "key": "line-8",
-             "length_m": 45.81,
+             "length_m": 44.56,
              "on": "spine-2",
              "part": "truss",
              "place": "front",
-             "radius_m": 0.54,
-             "ring_m": 41.2
+             "radius_m": 0.53,
+             "ring_m": 40.07
             },
             {
              "clock_deg": 288,
              "key": "line-9",
-             "length_m": 45.81,
+             "length_m": 44.56,
              "on": "spine-2",
              "part": "truss",
              "place": "front",
-             "radius_m": 0.54,
-             "ring_m": 41.2
+             "radius_m": 0.53,
+             "ring_m": 40.07
             },
             {
              "clock_deg": 324,
              "key": "line-10",
-             "length_m": 45.81,
+             "length_m": 44.56,
              "on": "spine-2",
              "part": "truss",
              "place": "front",
-             "radius_m": 0.54,
-             "ring_m": 41.2
+             "radius_m": 0.53,
+             "ring_m": 40.07
             },
             {
              "key": "reactor",
@@ -5051,8 +5278,8 @@
              "part": "aerial-dish",
              "place": "front",
              "radius_m": 9,
-             "ring_m": 65.05,
-             "sink_m": 13.92,
+             "ring_m": 63.27,
+             "sink_m": 13.59,
              "turn_deg": 0
             },
             {
@@ -5063,8 +5290,8 @@
              "part": "aerial-dish",
              "place": "front",
              "radius_m": 9,
-             "ring_m": 65.05,
-             "sink_m": 13.92,
+             "ring_m": 63.27,
+             "sink_m": 13.59,
              "turn_deg": 51.43
             },
             {
@@ -5075,8 +5302,8 @@
              "part": "aerial-dish",
              "place": "front",
              "radius_m": 9,
-             "ring_m": 65.05,
-             "sink_m": 13.92,
+             "ring_m": 63.27,
+             "sink_m": 13.59,
              "turn_deg": 102.86
             },
             {
@@ -5087,8 +5314,8 @@
              "part": "aerial-dish",
              "place": "front",
              "radius_m": 9,
-             "ring_m": 65.05,
-             "sink_m": 13.92,
+             "ring_m": 63.27,
+             "sink_m": 13.59,
              "turn_deg": 154.29
             },
             {
@@ -5099,8 +5326,8 @@
              "part": "aerial-dish",
              "place": "front",
              "radius_m": 9,
-             "ring_m": 65.05,
-             "sink_m": 13.92,
+             "ring_m": 63.27,
+             "sink_m": 13.59,
              "turn_deg": 205.71
             },
             {
@@ -5111,8 +5338,8 @@
              "part": "aerial-dish",
              "place": "front",
              "radius_m": 9,
-             "ring_m": 65.05,
-             "sink_m": 13.92,
+             "ring_m": 63.27,
+             "sink_m": 13.59,
              "turn_deg": 257.14
             },
             {
@@ -5123,12 +5350,21 @@
              "part": "aerial-dish",
              "place": "front",
              "radius_m": 2.16,
-             "ring_m": 65.05,
-             "sink_m": 12.54,
+             "ring_m": 63.27,
+             "sink_m": 12.2,
              "turn_deg": 308.57
             }
            ],
            "running_lights": 0.5
+          },
+          "sizes": {
+           "across_m": {
+            "": [
+             503.74,
+             351.49,
+             351.49
+            ]
+           }
           }
          }
         },
@@ -5167,20 +5403,20 @@
        ],
        "pieces": [
         {
-         "from_s": 848966473,
+         "from_s": 848966476,
          "mark": "authored",
          "state": {
-          "body": "@n11",
-          "drift_deg_day": 7.659438794709778,
+          "body": "@n12",
+          "drift_deg_day": 7.659444018945222,
           "envelope": {
            "docks_kg": 550000
           },
-          "epoch_s": 848966473,
+          "epoch_s": 848966476,
           "kind": "aloft",
           "lat_deg": 0,
           "lon_deg": 0,
           "p_bar": 0.9885530946569394,
-          "z_m": 528.6221861791726
+          "z_m": 488.94805460765775
          }
         }
        ]
@@ -5196,26 +5432,27 @@
      "system": "u:kestrel/sys:sol",
      "nodes": {
       "n0": "u:kestrel/sys:sol/star:sun",
-      "n11": "u:kestrel/sys:sol/body:saturn",
-      "n30": "u:kestrel/sys:sol/belt:saturn-a",
-      "n31": "u:kestrel/sys:sol/belt:saturn-b",
-      "n32": "u:kestrel/sys:sol/belt:saturn-c",
-      "n33": "u:kestrel/sys:sol/belt:saturn-cassini",
-      "n34": "u:kestrel/sys:sol/belt:saturn-d",
-      "n35": "u:kestrel/sys:sol/body:saturn/body:atlas",
-      "n36": "u:kestrel/sys:sol/body:saturn/body:daphnis",
-      "n37": "u:kestrel/sys:sol/body:saturn/body:dione",
-      "n38": "u:kestrel/sys:sol/body:saturn/body:enceladus",
-      "n39": "u:kestrel/sys:sol/body:saturn/body:epimetheus",
-      "n40": "u:kestrel/sys:sol/body:saturn/body:iapetus",
-      "n41": "u:kestrel/sys:sol/body:saturn/body:janus",
-      "n42": "u:kestrel/sys:sol/body:saturn/body:mimas",
-      "n43": "u:kestrel/sys:sol/body:saturn/body:pan",
-      "n44": "u:kestrel/sys:sol/body:saturn/body:pandora",
-      "n45": "u:kestrel/sys:sol/body:saturn/body:prometheus",
-      "n46": "u:kestrel/sys:sol/body:saturn/body:rhea",
-      "n47": "u:kestrel/sys:sol/body:saturn/body:tethys",
-      "n48": "u:kestrel/sys:sol/body:saturn/body:titan"
+      "n12": "u:kestrel/sys:sol/body:saturn",
+      "n31": "u:kestrel/sys:sol/belt:saturn-a",
+      "n32": "u:kestrel/sys:sol/belt:saturn-b",
+      "n33": "u:kestrel/sys:sol/belt:saturn-c",
+      "n34": "u:kestrel/sys:sol/belt:saturn-cassini",
+      "n35": "u:kestrel/sys:sol/belt:saturn-d",
+      "n36": "u:kestrel/sys:sol/body:saturn/body:atlas",
+      "n37": "u:kestrel/sys:sol/body:saturn/body:daphnis",
+      "n38": "u:kestrel/sys:sol/body:saturn/body:dione",
+      "n39": "u:kestrel/sys:sol/body:saturn/body:enceladus",
+      "n40": "u:kestrel/sys:sol/body:saturn/body:epimetheus",
+      "n41": "u:kestrel/sys:sol/body:saturn/body:iapetus",
+      "n42": "u:kestrel/sys:sol/body:saturn/body:janus",
+      "n43": "u:kestrel/sys:sol/body:saturn/body:mimas",
+      "n44": "u:kestrel/sys:sol/body:saturn/body:pan",
+      "n45": "u:kestrel/sys:sol/body:saturn/body:pandora",
+      "n46": "u:kestrel/sys:sol/body:saturn/body:phoebe",
+      "n47": "u:kestrel/sys:sol/body:saturn/body:prometheus",
+      "n48": "u:kestrel/sys:sol/body:saturn/body:rhea",
+      "n49": "u:kestrel/sys:sol/body:saturn/body:tethys",
+      "n50": "u:kestrel/sys:sol/body:saturn/body:titan"
      },
      "facts": [
       {
@@ -5291,7 +5528,12 @@
       {
        "address": "u:kestrel/sys:sol/body:saturn",
        "field": "atmosphere.composition.h2",
-       "value": 0.963
+       "value": 0.951587
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "atmosphere.composition.h2o",
+       "value": 0.011
       },
       {
        "address": "u:kestrel/sys:sol/body:saturn",
@@ -5301,7 +5543,7 @@
       {
        "address": "u:kestrel/sys:sol/body:saturn",
        "field": "atmosphere.composition.he",
-       "value": 0.0325
+       "value": 0.0321148
       },
       {
        "address": "u:kestrel/sys:sol/body:saturn",
@@ -5362,6 +5604,16 @@
        "address": "u:kestrel/sys:sol/body:saturn",
        "field": "interior.tidal_k2_over_q",
        "value": 0.000159
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "moons.swarm_count",
+       "value": 150
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "moons.swarm_width",
+       "value": 2800
       },
       {
        "address": "u:kestrel/sys:sol/body:saturn",
@@ -5750,6 +6002,11 @@
       },
       {
        "address": "u:kestrel/sys:sol/body:saturn/body:dione",
+       "field": "body.rotation_period",
+       "value": 236469.504
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:dione",
        "field": "name",
        "value": "Dione"
       },
@@ -5805,6 +6062,11 @@
       },
       {
        "address": "u:kestrel/sys:sol/body:saturn/body:enceladus",
+       "field": "body.rotation_period",
+       "value": 118386.842
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:enceladus",
        "field": "interior.heat_flow",
        "value": 0.01978342730938692
       },
@@ -5847,6 +6109,11 @@
        "address": "u:kestrel/sys:sol/body:saturn/body:enceladus",
        "field": "spin.model",
        "value": "iau-wgccre:enceladus"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:enceladus",
+       "field": "surface.jets_pole",
+       "value": -1
       },
       {
        "address": "u:kestrel/sys:sol/body:saturn/body:epimetheus",
@@ -5912,6 +6179,11 @@
        "address": "u:kestrel/sys:sol/body:saturn/body:iapetus",
        "field": "body.radius",
        "value": 734666.7
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:iapetus",
+       "field": "body.rotation_period",
+       "value": 6854185.403
       },
       {
        "address": "u:kestrel/sys:sol/body:saturn/body:iapetus",
@@ -6017,6 +6289,11 @@
        "address": "u:kestrel/sys:sol/body:saturn/body:mimas",
        "field": "body.radius",
        "value": 198666.69999999998
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:mimas",
+       "field": "body.rotation_period",
+       "value": 81425.244
       },
       {
        "address": "u:kestrel/sys:sol/body:saturn/body:mimas",
@@ -6154,6 +6431,61 @@
        "value": 141700000
       },
       {
+       "address": "u:kestrel/sys:sol/body:saturn/body:phoebe",
+       "field": "body.albedo",
+       "value": 0.023
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:phoebe",
+       "field": "body.albedo_geometric",
+       "value": 0.0856
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:phoebe",
+       "field": "body.kind",
+       "value": "moon"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:phoebe",
+       "field": "body.mass",
+       "value": 8312300000000000000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:phoebe",
+       "field": "body.radius",
+       "value": 106400
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:phoebe",
+       "field": "body.rotation_period",
+       "value": 33385.1
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:phoebe",
+       "field": "name",
+       "value": "Phoebe"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:phoebe",
+       "field": "orbit.eccentricity",
+       "value": 0.164
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:phoebe",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/body:saturn"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:phoebe",
+       "field": "orbit.inclination",
+       "value": 2.646617277724201
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:phoebe",
+       "field": "orbit.semi_major_axis",
+       "value": 12929400000
+      },
+      {
        "address": "u:kestrel/sys:sol/body:saturn/body:prometheus",
        "field": "body.albedo_geometric",
        "value": 0.5
@@ -6225,6 +6557,11 @@
       },
       {
        "address": "u:kestrel/sys:sol/body:saturn/body:rhea",
+       "field": "body.rotation_period",
+       "value": 390312.227
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:rhea",
        "field": "name",
        "value": "Rhea"
       },
@@ -6277,6 +6614,11 @@
        "address": "u:kestrel/sys:sol/body:saturn/body:tethys",
        "field": "body.radius",
        "value": 530666.7
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:tethys",
+       "field": "body.rotation_period",
+       "value": 163106.141
       },
       {
        "address": "u:kestrel/sys:sol/body:saturn/body:tethys",
@@ -6355,6 +6697,11 @@
       },
       {
        "address": "u:kestrel/sys:sol/body:saturn/body:titan",
+       "field": "body.rotation_period",
+       "value": 1377686.671
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:titan",
        "field": "name",
        "value": "Titan"
       },
@@ -6399,7 +6746,7 @@
    "credit": [
     "SSE4"
    ],
-   "stamp": "data:image/webp;base64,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",
+   "stamp": "data:image/webp;base64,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",
    "caption": "A nuclear ship beside a station that floats in Saturn's hydrogen and fills its tanks from it. Climbing back to orbit takes nearly all of its 450 tonnes, and few ships can do it."
   }
  ]

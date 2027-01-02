@@ -30,7 +30,7 @@ const PLACES = [
 // A ship at a station it has dived to (DV1): the station floats at `bar`, holds up `docks_t` of docked ships, and the
 // ship flies down to it. Opened, both are there, so the Dive control can be tried on them.
 const DIVES = [
-  { world: "Venus", station: "High Garden", ship: ["kittiwake", "Kittiwake"], name: "Alongside at High Garden, Venus", caption: "A drop ship at a station floating in Venus's clouds, where it is as warm as a room. The station makes its fuel from the gas outside, and it can climb back to orbit. Any ship in orbit can be sent down with Dive on its card, as deep as you dare." },
+  { world: "Venus", station: "High Garden", docks_t: 550, ship: ["guillemot", "Guillemot"], name: "Alongside at High Garden, Venus", caption: "A nuclear ship at a station floating in Venus's clouds, where it is as warm as a room. The station makes its fuel from the gas outside, and it can climb back to orbit. Any ship in orbit can be sent down with Dive on its card, as deep as you dare." },
   { world: "Saturn", station: "Long Fall", purpose: "gas", bar: 1, docks_t: 550, ship: ["guillemot", "Guillemot"], name: "Filling up at Long Fall, Saturn", caption: "A nuclear ship beside a station that floats in Saturn's hydrogen and fills its tanks from it. Climbing back to orbit takes nearly all of its 450 tonnes, and few ships can do it." },
 ];
 

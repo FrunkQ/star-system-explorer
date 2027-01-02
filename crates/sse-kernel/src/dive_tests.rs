@@ -108,11 +108,11 @@ fn it_refuses_what_it_cannot_answer() {
     }
 }
 
-/// The drop ship goes down to Venus's clouds and back on a full load, and its true limit is the GM's alone.
+/// The cloud diver goes down to Venus's clouds and back on a full load, and its true limit is the GM's alone.
 #[test]
-fn a_drop_ship_dives_to_the_clouds_of_venus_and_back() {
+fn a_cloud_diver_dives_to_the_clouds_of_venus_and_back() {
     let mut k = sol();
-    let r = ask(&mut k, &at("venus"), 0.55, "kittiwake", json!({}));
+    let r = ask(&mut k, &at("venus"), 0.55, "guillemot", json!({}));
     let d = &r["dive"];
     assert_eq!(d["can"], true, "{r}");
     assert!(d["pressed"]["breaks_pa"].is_null(), "{d}");
@@ -124,10 +124,36 @@ fn a_drop_ship_dives_to_the_clouds_of_venus_and_back() {
         &mut k,
         &at("venus"),
         0.55,
-        "kittiwake",
+        "guillemot",
         json!({"true_limit": true}),
     );
     assert!(n(&gm["dive"]["pressed"]["breaks_pa"]) > n(&d["pressed"]["rated_pa"]));
+}
+
+/// The drop ship is armoured and heavy: it gets down to Venus's clouds and falls short of orbit coming out, full as it
+/// can be. Out of Titan's thicker air, with a seventh of the weight to lift, it comes back.
+#[test]
+fn a_drop_ship_gets_down_to_venus_and_not_back() {
+    let mut k = sol();
+    let d = ask(&mut k, &at("venus"), 0.55, "kittiwake", json!({}))["dive"].clone();
+    assert_eq!(
+        (&d["gets_down"], &d["can"]),
+        (&json!(true), &json!(false)),
+        "{d}"
+    );
+    let words = d["words"].as_str().unwrap();
+    assert!(
+        words.contains("gets down and can't climb out of Venus"),
+        "{words}"
+    );
+    let r = ask(
+        &mut k,
+        &at("saturn/body:titan"),
+        1.0,
+        "kittiwake",
+        json!({}),
+    );
+    assert_eq!(r["dive"]["can"], true, "{r}");
 }
 
 /// Deep on Venus the hull is past its rating by tens of times: told as a danger, and it still gets there.
@@ -186,7 +212,7 @@ fn a_dive_to_a_station_is_flown_on_the_record() {
             .unwrap_or_else(|| panic!("{r}"))
             .to_string()
     };
-    let (ship, station) = (made("Diver", "kittiwake"), made("Depot", "tug"));
+    let (ship, station) = (made("Diver", "guillemot"), made("Depot", "tug"));
     let put = |k: &mut Kernel, who: &str, state: J| {
         let r = send(
             k,
@@ -207,7 +233,7 @@ fn a_dive_to_a_station_is_flown_on_the_record() {
     );
     let t = 86_400;
     let dive = |k: &mut Kernel, more: J| {
-        let mut v = json!({"op": "plan_dive", "world": venus, "craft": {"design": "kittiwake"}, "ship": ship, "takes_t": 1e6, "start_s": t});
+        let mut v = json!({"op": "plan_dive", "world": venus, "craft": {"design": "guillemot"}, "ship": ship, "takes_t": 1e6, "start_s": t});
         for (key, x) in more.as_object().unwrap() {
             v[key] = x.clone();
         }
@@ -334,7 +360,7 @@ fn a_station_gives_what_its_stores_hold() {
     let t = 86_400;
     let r = send(
         &mut k,
-        json!({"op": "plan_dive", "world": venus, "craft": {"design": "kittiwake"}, "ship": ship, "station": station, "takes_t": 1e6, "start_s": t}),
+        json!({"op": "plan_dive", "world": venus, "craft": {"design": "guillemot"}, "ship": ship, "station": station, "takes_t": 1e6, "start_s": t}),
     );
     let d = &r["dive"];
     assert_eq!(d["refuel"]["answer"], "some", "{r}");
@@ -371,7 +397,7 @@ fn a_station_gives_what_its_stores_hold() {
     );
 }
 
-/// A drop ship in orbit round Venus and a station afloat in its clouds, with every pack a refuelling round reads.
+/// A cloud diver in orbit round Venus and a station afloat in its clouds, with every pack a refuelling round reads.
 fn depot() -> (Kernel, String, String) {
     depot_with(None)
 }
@@ -410,7 +436,7 @@ fn depot_with(more: Option<J>) -> (Kernel, String, String) {
     };
     let ship = made(
         "Diver",
-        "kittiwake",
+        "guillemot",
         json!({"kind": "orbit", "around": venus, "elements": {"a_m": 7.0e6, "e": 0.0, "epoch_s": 0}}),
     );
     let station = made(
@@ -441,7 +467,7 @@ fn overpressure_is_a_value_a_rule_can_start_on() {
     let t = crate::clock::present_s() + 86_400;
     let r = send(
         &mut k,
-        json!({"op": "plan_dive", "world": at("venus"), "bar": 40.0, "craft": {"design": "kittiwake"}, "ship": ship, "start_s": t}),
+        json!({"op": "plan_dive", "world": at("venus"), "bar": 40.0, "craft": {"design": "guillemot"}, "ship": ship, "start_s": t}),
     );
     assert!(
         r["dive"]["pressed"]["strain"].as_f64().unwrap() > 1.0,
@@ -511,10 +537,11 @@ fn orders_stop_at_a_station_in_the_air() {
     let (a, b) = (&r["holds"][0], &r["holds"][1]);
     assert!(a["hold_s"].as_i64().unwrap() >= 2 * 86_400);
     assert!(a["leave_s"].as_i64().unwrap() < b["arrive_s"].as_i64().unwrap());
+    // Filled once it can go back again on what is left, and not a third time.
     let r = fly(
         &mut k,
         &at("venus"),
-        json!([{"to": station, "do": "refuel"}, {"to": station}]),
+        json!([{"to": station, "do": "refuel"}, {"to": station}, {"to": station}]),
     );
     assert_eq!(r["code"], "cannot_fly", "{r:.900}");
     assert!(

@@ -46,10 +46,14 @@ Always a GM deceiion. Although you could write a flow to connect overpressure to
 
 | From the 1 bar level, full | Guillemot comes back with |
 |---|---|
-| Saturn | 8 t of 451 |
-| Neptune | 24 t |
-| Uranus | 42 t |
+| Saturn | 5 t of 451 |
+| Neptune | 23 t |
+| Uranus | 39 t |
+| Venus, from its clouds at 0.55 bar | 149 t |
 | Jupiter | can't hold itself up: its engines push 0.59 of its weight |
+
+The Kittiwake drop ship, in its armoured body (DS2, 2 Jan 2027), gets down to Venus's clouds and falls 350 m/s short of orbit
+coming out, full. With its older, lighter body it got back. It still comes back from Titan. So both cards show the Guillemot.
 
 Flown with LA9's climb, whose engines ease off by themselves in thick air. Fudge rows DV1-climb-loads, DV1-braked-entry,
 DV2-docked-weight, DV3-creak.
