@@ -150,6 +150,29 @@ test("a vehicle is parked on the ground as it will be: on the top of what is lev
   assert.equal(flatOnceWorked(undefined, [], at, R), undefined);
 });
 
+test("a light on the track between two that stand together stays on it when the second moves back from the river", async () => {
+  const wall = [spotBeside(at, R, -100, 0), spotBeside(at, R, 100, 0)].map((p): [number, number] => [p.lat_deg, p.lon_deg]);
+  const ll = (x: number, y: number) => ((p) => [p.lat_deg, p.lon_deg])(spotBeside(at, R, x, y));
+  const dam = { wall, length_m: 200, crest_m: 160, foot_m: 100, foot: [at.lat_deg, at.lon_deg], lake: { level_m: 57, middle: ll(0, -1500), reaches_m: 2900, cell_m: 100, rows: Array.from({ length: 28 }, (_, i) => [-29 + i, -1, 1]) }, flood: { spill: { cuts: [{ at: ll(0, 2000), left: ll(-100, 2000), right: ll(100, 2000), level_m: 1, along_m: 2000 }], places: [] } } };
+  // The river bends toward the base, which comes first or second down the valley.
+  const bend = river([[0, -20000], [0, 1990], [-90, 2100], [-90, 2300], [0, 20000]]);
+  const k = { groundCharacter: async () => ({ ok: true, ground: { rivers: [bend] } }), readDams: async () => ({ ok: true, read: { body: "b", label: "B", gravity_m_s2: 9, dams: [dam] } }), surfaceTilesAt: async () => ({ ok: false, code: "no", message: "no" }) } as unknown as SetReader;
+  const set = [
+    { design: "pad", name: "pad", east_m: 0, north_m: 0, near: "flood plain" as const, level_m: 26 },
+    { design: "base", name: "base", east_m: -150, north_m: 0, near: "flood plain" as const, level_m: 48 },
+    { design: "light", name: "track light", east_m: -75, north_m: 10 },
+    { design: "light", name: "pad light", east_m: 6, north_m: 19 },
+    { design: "station", name: "station", east_m: 0, north_m: 2000, near: "dam" as const, level_m: 40 },
+  ];
+  const r = await settleSet(k, "s", "b", R, at, { things: set, dam: { name: "Dam", height_m: 60 } });
+  const [pad, base, light, padLight] = r.spots.map((s) => metresFrom(at, s!, R)) as [number, number][];
+  const way = Math.hypot(base![0] - pad![0], base![1] - pad![1]);
+  const off = Math.abs((light![0] - pad![0]) * (base![1] - pad![1]) - (light![1] - pad![1]) * (base![0] - pad![0])) / way;
+  assert.ok(way > 152, `the base moved back: ${way}`);
+  assert.ok(off < 12, `${off} m off the track`);
+  assert.ok(Math.abs(Math.hypot(padLight![0] - pad![0], padLight![1] - pad![1]) - Math.hypot(6, 19)) < 1);
+});
+
 test("a crater is a hollow with a rim all round, of the size asked for, and not a pit too steep to build in", () => {
   const n = 161;
   const half_m = 2400;

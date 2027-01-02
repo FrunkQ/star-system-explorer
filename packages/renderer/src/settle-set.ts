@@ -4,7 +4,7 @@
 // such ground near leaves the thing where the set puts it, and says so.
 import { POI_SCAN, sayNumber, spotBeside, type DesignGroup, type GroundSpot, type ViewSession } from "../../ui-contract/src/index.ts";
 import { RIVER_BANK_SLOPE, type River } from "./ground-rivers.ts";
-import { laidFrom, settleDam, type DamWork } from "./settle-dam.ts";
+import { BESIDE_M, laidFrom, settleDam, type DamWork } from "./settle-dam.ts";
 import { PEAKS_REACH, peaksRound } from "./settle-peaks.ts";
 import { floorFromRefusal, heightAt, isLiquid, patchKeys, readPatch, type Patch } from "./surface-patch.ts";
 
@@ -275,7 +275,15 @@ export async function settleSet(k: SetReader, system: string, body: string, radi
       const off = (t: Thing, q: Thing) => Math.hypot(t.east_m - q.east_m, t.north_m - q.north_m);
       turned = (t) => {
         const q = t.near === "hills" ? w : ([...plain].sort((a, b) => off(t, a) - off(t, b))[0] ?? w);
-        return laidFrom(d.spots.get(q)!, radius_m, t.east_m - q.east_m, t.north_m - q.north_m);
+        const by = laidFrom(d.spots.get(q)!, radius_m, t.east_m - q.east_m, t.north_m - q.north_m);
+        // Between two that stand together (a light on the track from the pad to the base) it keeps its share of the way,
+        // also where the second moved back from the river.
+        const o = t.near === "hills" ? undefined : plain.find((p) => p !== q && off(p, q) <= BESIDE_M);
+        if (!o) return by;
+        const share = ((t.east_m - q.east_m) * (o.east_m - q.east_m) + (t.north_m - q.north_m) * (o.north_m - q.north_m)) / off(o, q) ** 2;
+        const other = metresFrom(by, laidFrom(d.spots.get(o)!, radius_m, t.east_m - o.east_m, t.north_m - o.north_m), radius_m);
+        const f = Math.max(0, 2 * share - 0.5);
+        return { ...spotBeside(by, radius_m, other[0] * f, other[1] * f), faces_deg: by.faces_deg ?? 0 };
       };
     }
   }

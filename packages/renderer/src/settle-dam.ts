@@ -30,7 +30,7 @@ export interface DamWork {
 }
 
 /** Two things on the flood plain nearer each other than this in the set keep to each other, the second laid out from the first, m. */
-const BESIDE_M = 400;
+export const BESIDE_M = 400;
 /** The made-up track between two such: half as wide as this, and its bank out to this, m. */
 const TRACK_HALF_M = 4;
 const TRACK_SIDE_M = 20;
