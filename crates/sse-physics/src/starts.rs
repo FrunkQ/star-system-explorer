@@ -15,6 +15,7 @@ use crate::{in_force, now, Physics};
 use sse_core::cbor::Value;
 use sse_core::predicate::{Said, Subject};
 use sse_core::{Quantity, Units};
+use sse_flow::tags::TagSaid;
 use sse_flow::{Context, Evaluation, Flow, FlowDoc, InputValue, SourceLabel};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, OnceLock};
@@ -412,9 +413,15 @@ pub fn problems(doc: &FlowDoc, known: &dyn Fn(&str) -> bool, shipped: bool) -> V
     out
 }
 
+/// What a flow that publishes nothing gives: what its tag blocks say.
+const TAGS: &str = "tags";
+
 /// The kinds one start gives.
 fn gives<'a>(doc: &'a FlowDoc, s: &'a sse_flow::StartDoc) -> Vec<&'a str> {
-    if s.gives.is_empty() {
+    if doc.publishes.is_empty() {
+        // A flow that only tags still starts.
+        vec![TAGS]
+    } else if s.gives.is_empty() {
         doc.publishes.iter().map(|p| p.kind.as_str()).collect()
     } else {
         s.gives.iter().map(String::as_str).collect()
@@ -513,8 +520,8 @@ pub fn started(
     kind: &str,
     shipped: &sse_pack::ResolvedStack,
 ) -> Result<Started, String> {
-    let atoms = crate::registry();
     let p = in_force();
+    let atoms = p.blocks().flow_registry();
     let held = |flow: Flow, atoms| Started {
         flow,
         at,
@@ -622,6 +629,7 @@ impl Started {
         note_asked(&doc.id, self.at, thing, &subject);
         let verdict = verdict(doc, self.at, &subject, &ById);
         if verdict.gives.is_empty() {
+            note_tags(&self.flow, self.at, thing, vec![]);
             return Ok(Run { ev: None, verdict });
         }
         let ev = self
@@ -636,6 +644,7 @@ impl Started {
             )
             .map_err(|e| e.message)?;
         note(&doc.id, self.at, thing);
+        note_tags(&self.flow, self.at, thing, ev.tags());
         Ok(Run {
             ev: Some(ev),
             verdict,
@@ -685,7 +694,15 @@ pub(crate) struct Notes {
     /// What each flow's condition was last asked of: a caller at a start
     /// point knows more of a thing than its facts say.
     asked: BTreeMap<Key, Subject>,
+    /// What each flow's tag blocks said of each thing, by the date it was
+    /// asked at, and what they said during the call being answered.
+    tags: BTreeMap<Key, BTreeMap<i64, Vec<TagSaid>>>,
+    fresh_tags: BTreeMap<Key, Vec<TagSaid>>,
 }
+
+/// Dates kept for one flow at one thing, and flows at things kept in all.
+const MOST_TAG_DATES: usize = 32;
+const MOST_TAGGED: usize = 65_536;
 
 /// Carry a stack's notes to the one that takes its place: results worked out
 /// before are kept across a load, so a flow may not be asked again under
@@ -703,6 +720,12 @@ pub fn carry(from: &Physics, to: &Physics) {
         let doc = |f: &BTreeMap<String, Flow>| f.get(&k.0).map(|f| f.doc.clone());
         if v.at_s.is_some() && doc(old).is_some_and(|d| doc(new) == Some(d)) {
             out.ran.entry(k.clone()).or_insert_with(|| v.clone());
+        }
+    }
+    for (k, v) in &n.tags {
+        let doc = |f: &BTreeMap<String, Flow>| f.get(&k.0).map(|f| f.doc.clone());
+        if doc(old).is_some_and(|d| doc(new) == Some(d)) {
+            out.tags.entry(k.clone()).or_insert_with(|| v.clone());
         }
     }
 }
@@ -748,14 +771,87 @@ pub fn note(flow: &str, at: &'static str, thing: &str) {
     }
 }
 
+/// Note what the tag blocks of `flow` say of `thing`: nothing where its
+/// condition does not hold. A flow run several times for one thing in one
+/// call (once for each vent) says all its runs say.
+pub fn note_tags(flow: &Flow, at: &'static str, thing: &str, said: Vec<TagSaid>) {
+    if thing.is_empty() || !flow.tags_any() {
+        return;
+    }
+    let Some(p) = now() else { return };
+    let mut n = p.ran.lock().expect("notes lock");
+    let have = n
+        .fresh_tags
+        .entry((flow.doc.id.clone(), at, thing.to_string()))
+        .or_default();
+    for s in said {
+        // Of several runs the strongest speaks for the tag.
+        match have.iter_mut().find(|h| h.node == s.node) {
+            Some(h) if s.value > h.value => *h = s,
+            Some(_) => {}
+            None => have.push(s),
+        }
+    }
+}
+
+/// Another universe is opened: what was said of this one's things goes.
+pub fn forget_tags(p: &Physics) {
+    let mut n = p.ran.lock().expect("notes lock");
+    n.tags.clear();
+    n.fresh_tags.clear();
+}
+
+/// What one tag block of one flow said, and the date it was asked at.
+#[derive(Clone, PartialEq, Debug)]
+pub struct FlowTag {
+    pub flow: String,
+    pub at_s: i64,
+    pub said: TagSaid,
+}
+
+/// What the flows under `p` say of every thing at a date, by thing, in flow
+/// order. Each flow speaks by its run nearest that date (the earlier of two
+/// as near), and the date of that run comes with it.
+pub fn tags_said(p: &Physics, at_s: i64) -> BTreeMap<String, Vec<FlowTag>> {
+    let n = p.ran.lock().expect("notes lock");
+    let mut out: BTreeMap<String, Vec<FlowTag>> = BTreeMap::new();
+    for ((flow, _, thing), dates) in &n.tags {
+        let Some((when, said)) = dates.iter().min_by_key(|(d, _)| d.abs_diff(at_s)) else {
+            continue;
+        };
+        for s in said {
+            out.entry(thing.clone()).or_default().push(FlowTag {
+                flow: flow.clone(),
+                at_s: *when,
+                said: s.clone(),
+            });
+        }
+    }
+    out
+}
+
 /// Put the date a call was asked at on what ran during it. `at_s` is worked
 /// out only when something ran.
 pub fn date_notes(p: &Physics, at_s: impl FnOnce() -> i64) {
     let mut n = p.ran.lock().expect("notes lock");
-    if n.fresh.is_empty() {
+    if n.fresh.is_empty() && n.fresh_tags.is_empty() {
         return;
     }
     let at = at_s();
+    for (k, said) in std::mem::take(&mut n.fresh_tags) {
+        if !n.tags.contains_key(&k) && n.tags.len() >= MOST_TAGGED {
+            n.tags.pop_first();
+        }
+        let dates = n.tags.entry(k).or_default();
+        dates.insert(at, said);
+        if dates.len() > MOST_TAG_DATES {
+            let far = *dates
+                .keys()
+                .max_by_key(|d| d.abs_diff(at))
+                .expect("it holds dates");
+            dates.remove(&far);
+        }
+    }
     for k in std::mem::take(&mut n.fresh) {
         if let Some(r) = n.ran.get_mut(&k) {
             r.at_s = Some(at);

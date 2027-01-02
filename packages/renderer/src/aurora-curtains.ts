@@ -89,12 +89,13 @@ export function thrownDown(o: Pick<AuroraOval, "width" | "diffuse" | "lines">): 
 /**
  * The folds: how far a place is carried along and across the oval before its curtain is looked up, as a few waves. Each
  * is [wave number over the oval's width, carry as a share of that width, its direction, the way it carries, its phase].
+ * The phases, and `WANDER_AT`, are our choice among many alike: these lay a ribbon across the way in to Samsa VI's colony.
  */
 export const FOLDS: readonly { k: number; a: number; dir: readonly [number, number, number]; to: readonly [number, number, number]; p: number }[] = [
-  { k: 2.3, a: 0.13, dir: [0.77, -0.52, 0.37], to: [-0.43, 0.68, 0.59], p: 0.4 },
-  { k: 5.9, a: 0.1, dir: [-0.31, 0.81, -0.5], to: [0.72, 0.25, -0.65], p: 2.1 },
-  { k: 13.7, a: 0.05, dir: [0.64, 0.45, 0.62], to: [-0.58, 0.74, -0.34], p: 4.4 },
-  { k: 31, a: 0.017, dir: [-0.83, -0.29, 0.47], to: [0.36, -0.61, 0.71], p: 1.3 },
+  { k: 2.3, a: 0.13, dir: [0.77, -0.52, 0.37], to: [-0.43, 0.68, 0.59], p: 3.3 },
+  { k: 5.9, a: 0.1, dir: [-0.31, 0.81, -0.5], to: [0.72, 0.25, -0.65], p: 2.8 },
+  { k: 13.7, a: 0.05, dir: [0.64, 0.45, 0.62], to: [-0.58, 0.74, -0.34], p: 2 },
+  { k: 31, a: 0.017, dir: [-0.83, -0.29, 0.47], to: [0.36, -0.61, 0.71], p: 4.8 },
 ];
 /** A curtain's bright and dark stretches, and the rays standing in it: [wave number, strength, direction]. */
 export const STRETCHES: readonly { k: number; a: number; dir: readonly [number, number, number] }[] = [
@@ -141,6 +142,8 @@ export const uneven = (round: number, pieces: number): number => {
 /** Curtains' places across the oval: spread over this share of its width, each wandering by this share. */
 export const SPREAD = 0.85;
 export const WANDER = 0.1;
+/** Where that wander starts, a phase. */
+export const WANDER_AT = 1.9;
 /** The farthest from its oval's middle a curtain's own middle can lie, over the oval's width: its place, its wander and every fold at once. */
 export const REACH = SPREAD * (0.5 - 0.5 / CURTAINS_MAX) + WANDER + FOLDS.reduce((a, w) => a + w.a * Math.hypot(...w.to), 0);
 /** Full width at half height over a bell curve's own width. */
@@ -196,7 +199,7 @@ export function ovalLight(o: AuroraOval, axis: V, mid: V, p: V, seen = 0): numbe
     const group = 1 + uneven(round, piecesRound(o, GROUPS));
     for (const w of RAYS) rays *= 1 + (w.a * group * 0.5 + w.a * 0.2) * Math.exp(-0.5 * ((Math.PI * seen) / (o.curtain * w.c)) ** 2) * uneven(round, piecesRound(o, w.c));
     for (let i = 0; i < o.count; i++) {
-      const at = o.width * (SPREAD * ((i + 0.5) / o.count - 0.5) + WANDER * Math.sin((1.7 / o.width) * dot(f, STRETCHES[1]!.dir) + 2.4 * i));
+      const at = o.width * (SPREAD * ((i + 0.5) / o.count - 0.5) + WANDER * Math.sin((1.7 / o.width) * dot(f, STRETCHES[1]!.dir) + 2.4 * i + WANDER_AT));
       let m = 1;
       for (const w of STRETCHES) m *= 1 + w.a * Math.sin((w.k / o.width) * dot(f, w.dir) + 1.9 * i + w.k);
       const x = (c - at) / (wide / FWHM);

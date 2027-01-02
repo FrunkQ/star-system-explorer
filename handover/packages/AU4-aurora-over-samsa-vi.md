@@ -36,3 +36,11 @@ Sunrise drowns it: 36 is full night, 44.7 has ribbons over an orange dawn, 45.2 
 ## Not done
 - The glow inside cloud is even: it has no brighter side toward the curtains.
 - The ground's own light is the site's, the same all round; only cloud tops change with place.
+
+## A ribbon across her path (2 Jan 2027)
+
+Alex asked whether she crashes through the aurora. PR 1613's warm high air put the glow at 125 km, where she is 47° west of the
+colony at 7.4° N, and the nearest ribbon passed 240 km to her left. Where the folds start is a free choice (F-AU6), so their
+phases and the wander's were searched for a bright ribbon that crosses her track at 122 to 128 km, steeply, so that small
+changes to the flight still meet it. The field, its lean, the light and the number of curtains are as before. Seen in software
+drawing with the night shots (TV22): the ribbon stands ahead at 141 km, she is in it at 125, and it is behind her at 121.

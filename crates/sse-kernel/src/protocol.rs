@@ -484,6 +484,14 @@ pub struct OwnRow {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     #[ts(as = "Option<BTreeMap<String, SetFact>>", optional)]
     pub sets: BTreeMap<String, SetFact>,
+    /// The tags its tag blocks put on the thing (true) or take off (false).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[ts(as = "Option<BTreeMap<String, bool>>", optional)]
+    pub tags: BTreeMap<String, bool>,
+    /// The same, with why: what is noted once the chains have settled.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub said: Vec<sse_flow::tags::TagSaid>,
 }
 
 /// CT3: one fact a chain of the campaign's own sets.
@@ -7306,7 +7314,8 @@ pub enum Request {
     CampaignTags,
     /// TG10: every tag on every thing at or under `scope` (all of the
     /// universe without one), as the last word on it: what put it there (a
-    /// pack's rule with the facts it read, or the GM), what the GM holds off,
+    /// pack's rule with the facts it read, a flow's tag block with the value
+    /// it went by, or the GM), what the GM holds off,
     /// who knows it, and every tag the stack or the campaign declares, with
     /// its label, group and colour. GM only.
     #[op(
@@ -7320,6 +7329,11 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         scope: Option<String>,
+        /// The date the tags that flows put on are read at; the campaign's
+        /// now where left out.
+        #[serde(default)]
+        #[ts(optional, type = "number | bigint")]
+        at_s: Option<i64>,
     },
     /// TG10: name, describe, colour or group one of the campaign's own tags;
     /// what is left out stays as it is. `group` is a group's id, and with
@@ -9996,7 +10010,8 @@ pub enum Response {
         #[ts(type = "unknown")]
         pack: serde_json::Value,
     },
-    /// `tags_in`: `{things: {address: {on: [{tag, by: "gm" | "rule", rule?,
+    /// `tags_in`: `{things: {address: {on: [{tag, by: "gm" | "rule" | "flow", rule?,
+    /// flow?, at_s? (the date the flow was run for),
     /// why?: [{field, value}], tier, set_tier?: true}], held?: [tag],
     /// name?}}, tags: [{id, label, about?, why?, group?, colour?, pack, gone?}],
     /// groups: [{id, label, about?, colour?, pack}], tiers: [lowest..GM only]}`.

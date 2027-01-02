@@ -3664,7 +3664,7 @@ The campaign's own tag declarations (TG1), in the shape of a pack's `provides.ot
 
 ## `tags_in`
 
-TG10: every tag on every thing at or under `scope` (all of the universe without one), as the last word on it: what put it there (a pack's rule with the facts it read, or the GM), what the GM holds off, who knows it, and every tag the stack or the campaign declares, with its label, group and colour. GM only.
+TG10: every tag on every thing at or under `scope` (all of the universe without one), as the last word on it: what put it there (a pack's rule with the facts it read, a flow's tag block with the value it went by, or the GM), what the GM holds off, who knows it, and every tag the stack or the campaign declares, with its label, group and colour. GM only.
 
 - light, reads; needs gm; settling
 - Answers: `tags_read`
@@ -3673,6 +3673,7 @@ TG10: every tag on every thing at or under `scope` (all of the universe without 
 | argument | type | | what |
 |---|---|---|---|
 | `scope` | address | optional |  |
+| `at_s` | date (universe seconds) | optional | The date the tags that flows put on are read at; the campaign's now where left out. |
 
 ## `edit_tag`
 

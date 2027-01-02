@@ -1,11 +1,11 @@
 // Tags on things, as the screens show and change them (TG10, handover/packages/TG10-tags-on-screen.md).
 //
-// A tag is a label: a pack's rule puts it on, or the GM does, and the GM always wins. The kernel's `tags_in` says what
+// A tag is a label: a pack's rule puts it on, or a flow's own tag block, or the GM does, and the GM always wins. The kernel's `tags_in` says what
 // is on everything, why, and who knows; everything here is plain functions over that one read, so the card, Find, the
 // map's lit marks and Your tags cannot disagree. No tag is ever an input to the physics that ships.
 import type { Json } from "./json.ts";
 import { knownAt } from "./known.ts";
-import type { PackDoc } from "./physics.ts";
+import { publishedSaid, type PackDoc } from "./physics.ts";
 import type { AppliedEdit, Workspace } from "./view.ts";
 import type { IntentResult, ViewSession } from "./session.ts";
 import { commitEdit, commitFields } from "./edit.ts";
@@ -21,8 +21,8 @@ import { pushSlug } from "./push.ts";
 import { aboutOf } from "./pack-label.ts";
 import { isPicture } from "./brand.ts";
 
-/** One tag on one thing. `tier` is the rung of the disclosure ladder it is known from; `set_tier` when the GM chose it. `told`: the roles told of it (true) or kept from it (false), whatever the rest know. */
-export interface TagOn { tag: string; by: "gm" | "rule"; rule?: string; why?: { field: string; value: Json }[]; tier: string; set_tier?: true; told?: Record<string, boolean> }
+/** One tag on one thing. `flow` is the flow whose tag block put it on, and `at_s` the date it was run for. `tier` is the rung of the disclosure ladder it is known from; `set_tier` when the GM chose it. `told`: the roles told of it (true) or kept from it (false), whatever the rest know. */
+export interface TagOn { tag: string; by: "gm" | "rule" | "flow"; rule?: string; flow?: string; at_s?: number; /** SI units of the number a flow went by. */ dim?: string; why?: { field: string; value: Json }[]; tier: string; set_tier?: true; told?: Record<string, boolean> }
 export interface TagThing { name?: string; on: TagOn[]; held?: string[] }
 /** What a tag or a group carries besides its colour, by kind (TG16): `image` today, open to more. A group's are its tags' until one has its own. */
 export type Carries = Record<string, string>;
@@ -164,12 +164,12 @@ export function knownWords(r: TagsRead, t: Pick<TagOn, "tier">): string {
 }
 
 /** The facts a rule read, in the reader's units: "rotation period 44 days". */
-export function tagWhyWords(why: TagOn["why"], cls = ""): string {
+export function tagWhyWords(why: TagOn["why"], cls = "", dim?: string): string {
   return (why ?? [])
     .flatMap((w) => {
       if (w.value === null || typeof w.value === "object") return [];
       const v = w.value;
-      return [`${factWords(w.field)}: ${typeof v === "number" ? sayValue(w.field, v, cls) : v === true ? "yes" : v === false ? "no" : v}`];
+      return [`${factWords(w.field)}: ${typeof v === "number" ? (dim ? publishedSaid(w.field, { value: v, dim }, cls) : sayValue(w.field, v, cls)) : v === true ? "yes" : v === false ? "no" : v}`];
     })
     .join(", ");
 }
@@ -295,6 +295,23 @@ export async function typeTag(s: ViewSession, ws: Workspace, r: TagsRead, addres
     if (!made.ok) return made.message;
   }
   return setTag(s, ws, r, address, id, true);
+}
+
+/**
+ * The tag a flow's block is to put on, by the words typed for it: the one of that name whoever declares it, or a new
+ * one of the campaign's own.
+ */
+export async function tagForFlow(s: ViewSession, r: TagsRead, words: string): Promise<{ ok: true; id: string } | { ok: false; message: string }> {
+  const label = words.trim().replace(/^#+/, "").trim();
+  if (!label) return { ok: false, message: "Type a tag's name first" };
+  if (label.length > 64) return { ok: false, message: "A tag's name is 64 letters at most" };
+  // A group turned off in this world is off for the eye only: a flow still puts its tags on.
+  const all = wholeRead(r);
+  const have = all.tags.find((t) => t.id === label) ?? sameTag(all, label);
+  if (have && !have.gone) return { ok: true, id: have.id };
+  const id = have?.id ?? newTagId(r, label);
+  const made = await s.editTag({ id, label: have?.label ?? label, gone: false, ...(have ? {} : { colour: tagColour({ ...r, tags: [...r.tags, { id, label, pack: CAMPAIGN_TAGS }] }, id) }) });
+  return made.ok ? { ok: true, id } : made;
 }
 
 /** What is dressed: one tag, or every tag of a group that has nothing of its own. */

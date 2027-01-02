@@ -357,6 +357,10 @@ impl AtomRegistry {
     pub fn decls(&self) -> impl Iterator<Item = &AtomDecl> {
         self.atoms.values().map(|a| a.decl())
     }
+    /// The blocks themselves, in id order.
+    pub fn into_atoms(self) -> impl Iterator<Item = Box<dyn Atom>> {
+        self.atoms.into_values()
+    }
 }
 
 /// A citation: readable text plus, where one exists, a DOI and a link, so an

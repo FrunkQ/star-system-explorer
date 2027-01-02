@@ -6,7 +6,7 @@ import { Vector3, Vector4 } from "three";
 import type { Node } from "three/webgpu";
 import { If, Loop, abs, acos, atan, clamp, cos, cross, dot, exp, float, floor, fract, length, max, min, mix, mod, normalize, screenCoordinate, select, sin, smoothstep, sqrt, uniform, vec2, vec3 } from "three/tsl";
 import type { AuroraDrawLayer } from "./aurora.ts";
-import { CURTAINS_MAX, FOLDS, FWHM, GROUPS, LINES_MAX, MARCH_STEPS, OVALS_MAX, RAYS, REACH, SPREAD, STRETCHES, WANDER, ovalsOf, piecesRound, roundFrom } from "./aurora-curtains.ts";
+import { CURTAINS_MAX, FOLDS, FWHM, GROUPS, LINES_MAX, MARCH_STEPS, OVALS_MAX, RAYS, REACH, SPREAD, STRETCHES, WANDER, WANDER_AT, ovalsOf, piecesRound, roundFrom } from "./aurora-curtains.ts";
 
 type F = Node<"float">;
 type V3 = Node<"vec3">;
@@ -148,7 +148,7 @@ export function makeAuroraMarch(steps = MARCH_STEPS): AuroraMarch {
                   const along1 = dot(f, vec3(...STRETCHES[1]!.dir)).toVar();
                   const ribbons = float(0).toVar();
                   for (let j = 0; j < CURTAINS_MAX; j++) {
-                    const at = o.width.mul(float(j + 0.5).div(o.count).sub(0.5).mul(SPREAD).add(sin(along1.mul(float(1.7).div(o.width)).add(2.4 * j)).mul(WANDER)));
+                    const at = o.width.mul(float(j + 0.5).div(o.count).sub(0.5).mul(SPREAD).add(sin(along1.mul(float(1.7).div(o.width)).add(2.4 * j + WANDER_AT)).mul(WANDER)));
                     const x = c.sub(at).div(wide.div(FWHM)).toVar();
                     // A curtain is thin: most places are in none, and need neither its stretches nor its rays.
                     If(o.count.greaterThan(j + 0.5).and(abs(x).lessThan(EDGE)), () => {
