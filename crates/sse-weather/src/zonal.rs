@@ -211,6 +211,7 @@ impl ZonalBlock {
                     size_km: st.size_km,
                     strength: st.peak_wind_m_s,
                     born,
+                    formed: None,
                     ends,
                     aspect: 0.0,
                     count: 0,

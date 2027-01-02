@@ -19,11 +19,10 @@ use crate::err;
 use crate::protocol::Response;
 use serde::{Deserialize, Serialize};
 use sse_chronicle::Chronicle;
-use sse_core::order::Order as _;
 use sse_core::Address;
 use sse_formation::pipeline::SystemRun;
 use sse_surface::composition::{compose, Composition, Level, Material, Reservoirs, Sheet};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Where a resource can be taken from.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
@@ -67,37 +66,79 @@ pub struct Kind {
     #[serde(default)]
     pub reach: Reach,
     /// The heading it is listed under (metals, ices and liquids, gases); none:
-    /// counted for its label or a pack's own use, and not listed.
+    /// counted for a tag or a pack's own use, and not listed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub family: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub about: Option<String>,
-    /// TG8 part 2: the `resource.*` label a place carries while it holds
-    /// enough (held, not natural, so a mined-out rock loses it by itself).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub label: Option<Label>,
 }
 
-/// When a place earns a resource kind's label: at least `min_kg` held, and
-/// at least `min_per_kg` held per kilogram of the body (either may be left out).
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Label {
-    pub tag: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub min_kg: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub min_per_kg: Option<f64>,
+/// The flows that tag a world by what it holds: those that start when its
+/// resources are counted (Alex, 1 Jan 2027: tags are put on in the flows, so
+/// anyone can see the limit and change it). They read a resource kind as
+/// `resource.<kind>.held`, in kilograms, and the world's own `body.mass`.
+/// Held, not natural: a mined-out rock loses its tag by itself.
+pub struct Taggers<'a> {
+    pub flows: Vec<&'a sse_flow::Flow>,
+    pub cx: sse_flow::Context<'a>,
 }
 
-impl Label {
-    /// Whether `held_kg` on a body of `mass_kg` earns the label.
-    pub fn earned(&self, held_kg: f64, mass_kg: f64) -> bool {
-        held_kg > 0.0
-            && self.min_kg.is_none_or(|m| held_kg >= m)
-            && self
-                .min_per_kg
-                .is_none_or(|m| mass_kg > 0.0 && held_kg / mass_kg >= m)
+impl Taggers<'_> {
+    /// The tags on `thing`, and why a flow could not say. `held` gives the
+    /// kilograms of a resource kind; none where no pack declares it.
+    fn say(
+        &self,
+        thing: &str,
+        mass_kg: f64,
+        held: &dyn Fn(&str) -> Option<f64>,
+    ) -> (Vec<String>, Vec<String>) {
+        use sse_core::cbor::Value;
+        use sse_physics::starts;
+        let at = starts::RESOURCES_COUNTED;
+        let mut on: BTreeSet<String> = BTreeSet::new();
+        let mut off: BTreeSet<String> = BTreeSet::new();
+        let mut why = vec![];
+        for f in &self.flows {
+            let mut inputs = BTreeMap::new();
+            let mut subject = sse_core::predicate::Subject::default();
+            for i in &f.doc.inputs {
+                let kind = i
+                    .kind
+                    .strip_prefix("resource.")
+                    .and_then(|k| k.strip_suffix(".held"));
+                let v = match kind {
+                    Some(k) => held(k),
+                    None => (i.kind == "body.mass").then_some(mass_kg),
+                };
+                if let Some(v) = v {
+                    subject.facts.insert(i.kind.clone(), Value::Float(v));
+                    inputs.insert(i.name.clone(), v);
+                }
+            }
+            starts::note_asked(&f.doc.id, at, thing, &subject);
+            if starts::verdict(&f.doc, at, &subject, &starts::ById)
+                .gives
+                .is_empty()
+            {
+                starts::note_tags(f, at, thing, vec![]);
+                continue;
+            }
+            match f.eval(&self.cx, &starts::given(f, &inputs)) {
+                Ok(ev) => {
+                    let said = ev.tags();
+                    for t in &said {
+                        if t.off { &mut off } else { &mut on }.insert(t.tag.clone());
+                    }
+                    starts::note(&f.doc.id, at, thing);
+                    starts::note_tags(f, at, thing, said);
+                }
+                Err(e) => {
+                    starts::note_tags(f, at, thing, vec![]);
+                    why.push(format!("{} could not tag it: {}", f.doc.id, e.message));
+                }
+            }
+        }
+        (on.difference(&off).cloned().collect(), why)
     }
 }
 
@@ -455,7 +496,6 @@ pub(crate) fn sources(
             reach,
             family: None,
             about: None,
-            label: None,
         };
         // An isotope's id wins over a substance's only when it says so.
         let iso = matter
@@ -595,6 +635,7 @@ pub(crate) fn read(
     declared: &Kinds,
     kept: &sse_chronicle::State,
     ship: Option<&sse_nav::Ship>,
+    taggers: Option<&Taggers>,
 ) -> Result<Response, Response> {
     let rows = Sheet::read(sheet);
     let is_isotope = |id: &str| sheet.row("isotopes", id).is_some();
@@ -618,7 +659,6 @@ pub(crate) fn read(
                         reach: Reach::Surface,
                         family: None,
                         about: None,
-                        label: None,
                     });
                 } else {
                     return Err(err(
@@ -663,36 +703,34 @@ pub(crate) fn read(
             Level::Survey,
         )
         .map_err(|e| err("bad_physics", e))?;
-        let stand_ins = vec![
+        let mut stand_ins = vec![
             "deposits are part of the crust: survey_surface's holdings say how much of it is ore"
                 .to_string(),
         ];
-        let mut labels: Vec<String> = vec![];
+        let held_of = |k: &Kind, v: &serde_json::Value| {
+            Held::at(kept, &b.address, &k.id, v["kg"].as_f64().unwrap_or(0.0))
+        };
         let kinds: Vec<serde_json::Value> = wanted
             .iter()
             .map(|k| {
                 let mut v = amount(&c, k, &isotope_of(k), &rows, sheet);
-                let natural = v["kg"].as_f64().unwrap_or(0.0);
-                let h = Held::at(kept, &b.address, &k.id, natural);
+                let h = held_of(k, &v);
                 if let (Some(o), serde_json::Value::Object(extra)) = (v.as_object_mut(), h.json()) {
                     o.extend(extra);
-                }
-                if let Some(l) = &k.label {
-                    let on = l.earned(h.held_kg(), c.bulk.mass_kg);
-                    if let Some(o) = v.as_object_mut() {
-                        o.insert(
-                            "label".into(),
-                            serde_json::json!({"tag": l.tag, "earned": on}),
-                        );
-                    }
-                    if on && !labels.contains(&l.tag) {
-                        labels.push(l.tag.clone());
-                    }
                 }
                 v
             })
             .collect();
-        labels.order();
+        // Whatever kinds were asked for, the flows see what they read.
+        let held = |id: &str| {
+            let (_, k) = declared.kinds.get(id)?;
+            let v = amount(&c, k, &isotope_of(k), &rows, sheet);
+            Some(held_of(k, &v).held_kg())
+        };
+        let (labels, silent) = taggers.map_or_else(Default::default, |t| {
+            t.say(&b.address.to_string(), c.bulk.mass_kg, &held)
+        });
+        stand_ins.extend(silent);
         let refuel = match ship {
             Some(s) => {
                 let rules = &sse_nav::settings().voyage.refuel;

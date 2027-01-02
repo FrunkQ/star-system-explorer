@@ -79,6 +79,10 @@ pub struct Colourant {
     pub held_tau: f64,
     #[serde(default)]
     pub held_fill_years: f64,
+    /// How high a vortex must hold its top above the clouds round it for that whole depth, m: a lower one holds its
+    /// share of it (`sse.weather.vortex_lift`). Zero: the same over every vortex.
+    #[serde(default)]
+    pub held_lift_m: f64,
     /// Linear sRGB, only for a sheet with no index for the material.
     pub colour: [f64; 3],
     /// A figure in the row is an estimate, not read from its paper (said on screen).
@@ -132,6 +136,8 @@ pub struct Made {
     pub radius_zone_um: f64,
     pub held_tau: f64,
     pub held_fill_years: f64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub held_lift_m: f64,
     pub colour: [f64; 3],
     /// What nature makes here before any hand-set amount, at `at_nm` over belts.
     pub natural_tau: f64,
@@ -258,12 +264,14 @@ pub fn sun_table(c: &Conditions, made: &Made, phase: f64) -> Vec<f64> {
         .collect()
 }
 
-/// A latitude's value from a [`sun_table`].
+/// A latitude's value from a table evenly spaced from the south pole to the north ([`sun_table`], or that spread by
+/// the eddies).
 pub fn sun_at(table: &[f64], lat_deg: f64) -> f64 {
     if table.is_empty() {
         return 1.0;
     }
-    let x = ((lat_deg + 90.0) / SUN_STEP_DEG).clamp(0.0, (table.len() - 1) as f64);
+    let last = (table.len() - 1) as f64;
+    let x = ((lat_deg + 90.0) / 180.0 * last).clamp(0.0, last);
     let i = (m::floor(x) as usize).min(table.len().saturating_sub(2));
     let f = x - i as f64;
     match table.get(i + 1) {
@@ -528,6 +536,7 @@ pub fn made(gs: &GiantSettings, c: &Conditions, decks: &[Deck]) -> (Vec<Made>, V
                     0.0
                 },
             held_fill_years: r.held_fill_years,
+            held_lift_m: r.held_lift_m,
             colour: r.colour,
             natural_tau: natural,
             set_by_hand: by_hand,

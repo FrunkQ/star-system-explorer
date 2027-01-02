@@ -5,16 +5,16 @@
   sent or kept, and players' screens never have it.
 -->
 <script lang="ts">
-  import { badgesOfSystems, groupOf, litMarks, litSystems, type LitBadge, type LitMarks, type LitTags, type TagsRead, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { badgesOfSystems, groupOf, litSystems, type LitBadge, type LitMarks, type LitTags, type TagsRead, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   import TagMark from "../../../chart-grammar/src/TagMark.svelte";
   import TagShow from "../../../chart-grammar/src/TagShow.svelte";
 
-  let { marks, tags, lit, session, edits = false, systems, onoff }: { /** What is lit, when it is no tag (resources, refuelling); else it is read from `tags` and `lit`. */ marks?: LitMarks; tags?: TagsRead; lit?: LitTags; session?: ViewSession; edits?: boolean; systems: readonly string[]; onoff: () => void } = $props();
+  /** `of`: the tags that are lit, where it is tags; what a world holds or a ship can burn has none. */
+  let { marks: m, of, systems, onoff }: { marks: LitMarks; of?: { tags: TagsRead; lit: LitTags; session: ViewSession; edits: boolean }; systems: readonly string[]; onoff: () => void } = $props();
 
-  const m = $derived(marks ?? litMarks(tags!, lit!));
   /** The category lit, or the one the lit tag is in: it says what shows. */
-  const group = $derived(!tags || !lit ? undefined : "group" in lit ? tags.groups.find((g) => g.id === lit.group) : groupOf(tags, lit.tag));
+  const group = $derived(!of ? undefined : "group" in of.lit ? of.tags.groups.find((g) => g.id === (of.lit as { group: string }).group) : groupOf(of.tags, (of.lit as { tag: string }).tag));
   const brightness = (hex: string) => {
     const [r, g, b] = [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
     return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
@@ -101,7 +101,7 @@
     {#each m.key as k (k.tag)}<li data-lit-tag-key={k.tag}>{#if k.picture}<i style:background={k.colour} aria-hidden="true"></i>{/if}<TagMark colour={k.colour} picture={k.picture} />{k.label}<span class="n">{k.count}</span></li>
     {:else}<li>Nothing carries it now.</li>{/each}
   </ul>
-  {#if group && session}<TagShow {group} {session} disabled={!edits} />{/if}
+  {#if group && of}<TagShow {group} session={of.session} disabled={!of.edits} />{/if}
 </aside>
 
 <style>

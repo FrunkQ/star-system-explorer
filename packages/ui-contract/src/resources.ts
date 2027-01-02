@@ -24,6 +24,8 @@ export interface WorldResources {
   body: string;
   label: string;
   kinds: ResourceAmount[];
+  /** The tags the flows put on it for what it holds. */
+  labels?: string[];
   /** Asked with a ship (RF2): whether it could fill its tanks here. */
   refuel?: RefuelHere;
 }

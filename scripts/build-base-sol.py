@@ -710,6 +710,8 @@ DEEP_SOURCES = [
      "status": "verified", "doi": "10.1038/s41550-020-1009-3"},
     {"id": "briggs-sackett1989", "text": "Briggs, F. H. and Sackett, P. D. 1989, Icarus 80, 77: Radio observations of Saturn as a probe of its atmosphere and cloud structure (deep NH3 4 to 6e-4 near 25 bar; H2S about 10 times solar)",
      "status": "verified", "doi": "10.1016/0019-1035(89)90162-0"},
+    {"id": "li-ingersoll2015", "text": "Li, C. and Ingersoll, A. P. 2015, Nature Geoscience 8, 398: Moist convection in hydrogen atmospheres and the frequency of Saturn's giant storms (abstract: storms come and go as seen with 1.1 percent water vapour)",
+     "status": "verified", "doi": "10.1038/ngeo2405"},
     {"id": "niemann1998", "text": "Niemann, H. B. et al. 1998, JGR 103, 22831: The composition of the Jovian atmosphere as determined by the Galileo probe mass spectrometer (H2S 7.7e-5 is 2.5 times solar)",
      "status": "verified", "doi": "10.1029/98JE01050"},
     {"id": "molter2021", "text": "Molter, E. M. et al. 2021, Planet. Sci. J. 2, 3: Tropospheric composition and circulation of Uranus with ALMA and the VLA (abstract: deep H2S/H2 8.7 +3.1/-1.5 e-4, 37 times solar; deep NH3/H2 1.7 +0.7/-0.4 e-4, 1.4 times solar)",
@@ -725,7 +727,8 @@ DEEP = {
                 "h2o": (2.5e-3, "li2020", "by volume, the deep air below the water cloud; about 4 ppm at 1 bar")},
     "saturn": {"h2s": (10 * 3.1e-5 * 0.963, "briggs-sackett1989",
                        "by volume, the deep air: about 10 times solar H2S/H2 (solar 3.1e-5 from niemann1998), times H2"),
-               "nh3": (5e-4, "briggs-sackett1989", "by volume, the deep air near 25 bar (4 to 6e-4); about 125 ppm at 1 bar")},
+               "nh3": (5e-4, "briggs-sackett1989", "by volume, the deep air near 25 bar (4 to 6e-4); about 125 ppm at 1 bar"),
+               "h2o": (1.1e-2, "li-ingersoll2015", "the deep air below the water cloud: never measured there, worked out from how seldom its giant storms come (at least 1.0 percent)")},
     "uranus": {"h2s": (8.7e-4 * 0.825, "molter2021", "by volume, the deep air below the NH4SH cloud near 35 bar (H2S/H2 8.7e-4 times H2)"),
                "nh3": (1.7e-4 * 0.825, "molter2021", "by volume, the deep air (NH3/H2 1.7e-4 times H2); the NH4SH cloud takes nearly all of it above 35 bar"),
                "ch4": (0.03, "irwin2022", "by volume, the deep air below the methane cloud (3 +/- 1 percent, the value the aerosol fit the weather pack's ice giant hazes come from was made with); about 2.3 percent at 1 bar")},
@@ -744,14 +747,14 @@ def composition_facts(pid, src):
     deep = DEEP.get(pid, {})
     for g, (x, s, note) in deep.items():
         out["atmosphere.composition." + g] = val(float(f"{x:.6g}"), "1", s, note=note, check="unverified")
-    # A deep methane share far from the 1 bar one (the ice giants, whose methane condenses above 1 bar) moves
+    # A deep share far from the 1 bar one (the ice giants' methane, Saturn's water, both condensed below 1 bar) moves
     # hydrogen and helium with it, in their own ratio, so the shares still sum to one.
-    if "ch4" in deep:
+    if "ch4" in deep or deep.get("h2o", (0,))[0] > 0.01:
         total = sum(deep.get(g, (x,))[0] for g, x in mix.items()) + sum(x for g, (x, _, _) in deep.items() if g not in mix)
         k = 1.0 + (1.0 - total) / (mix["h2"] + mix["he"])
         for g in ("h2", "he"):
             out["atmosphere.composition." + g] = val(float(f"{mix[g] * k:.6g}"), "1", src,
-                                                     note="by volume, the deep air: " + where.split(";")[0].replace("at the 1 bar level", "the 1 bar share") + f" times {k:.4f}, making room for the deep methane")
+                                                     note="by volume, the deep air: " + where.split(";")[0].replace("at the 1 bar level", "the 1 bar share") + f" times {k:.4f}, making room for the deep {'methane' if 'ch4' in deep else 'water'}")
     return out
 
 

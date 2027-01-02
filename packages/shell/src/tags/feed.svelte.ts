@@ -5,12 +5,17 @@ import { tagPictures } from "../../../chart-grammar/src/tag-pictures.ts";
 
 /** Writes come in runs (a paste, a pack stacked): read once they have stopped for this long, in milliseconds. */
 const SETTLE_MS = 60;
+/** What the worlds hold is counted after a longer quiet: it is the slower read, and only its tags wait for it. */
+const COUNT_MS = 600;
 
-/** Read now and after every change, until the returned function is called. A read overtaken by a newer one is dropped. */
-export function followTags(session: ViewSession, put: (r: TagsRead | null) => void): () => void {
+/** Read now and after every change, until the returned function is called. A read overtaken by a newer one is dropped.
+ *  The resource tags are put on by a flow that starts when a system's worlds are counted, so the `system` in view is counted too. */
+export function followTags(session: ViewSession, put: (r: TagsRead | null) => void, system?: string): () => void {
   let live = true;
   let n = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let counting: ReturnType<typeof setTimeout> | undefined;
+  let counted = "";
   let images: Record<string, TagPicture> = {};
   const read = async () => {
     const mine = ++n;
@@ -20,13 +25,27 @@ export function followTags(session: ViewSession, put: (r: TagsRead | null) => vo
     images = await tagPictures(imageRefs(r.tags), images);
     if (live && mine === n) put(shownTags({ ...r.tags, images }));
   };
+  const count = async () => {
+    const r = system ? await session.inventory?.(system) : undefined;
+    if (!live || !r?.ok) return;
+    const now = JSON.stringify(r.worlds.map((w) => [w.body, w.labels]));
+    if (now !== counted) await read();
+    counted = now;
+  };
+  const countSoon = () => {
+    clearTimeout(counting);
+    counting = setTimeout(() => void count(), COUNT_MS);
+  };
   const stop = session.watch?.(() => {
+    countSoon();
     clearTimeout(timer);
     timer = setTimeout(() => void read(), SETTLE_MS);
   });
   void read();
+  countSoon();
   return () => {
     live = false;
+    clearTimeout(counting);
     clearTimeout(timer);
     stop?.();
   };

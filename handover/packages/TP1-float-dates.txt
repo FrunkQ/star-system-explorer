@@ -39,7 +39,7 @@
 3 crates/sse-nav/src/drift.rs
 1 crates/sse-nav/src/entry.rs
 3 crates/sse-nav/src/ftl.rs
-3 crates/sse-nav/src/insystem.rs
+2 crates/sse-nav/src/insystem.rs
 7 crates/sse-nav/src/lib.rs
 1 crates/sse-nav/src/places.rs
 2 crates/sse-nav/src/sky.rs

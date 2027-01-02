@@ -2072,11 +2072,12 @@
   let findAsk = $state.raw<{ q?: string; n: number; from?: HTMLElement | null } | null>(null);
   // What the campaign's own chains last put on or took off: the tags are read again where that moves.
   const tagged = $derived(JSON.stringify(Object.values(ws.own ?? {}).flatMap((rows) => rows.flatMap((r) => (r.tags ? [[r.flow, r.thing, r.tags]] : [])))));
+  const countedSystem = $derived(scene.system);
   $effect(() => {
-    const s = session;
+    const [s, system] = [session, countedSystem];
     void tagged;
     if (!s || s.seat.authority !== "gm") return void (ws.tags = null);
-    return followTags(s, (t) => (ws.tags = t));
+    return followTags(s, (t) => (ws.tags = t), system);
   });
   // RF1: what this system's worlds hold, read while a resource is lit.
   let litWorlds = $state.raw<WorldResources[] | null>(null);
@@ -4021,7 +4022,7 @@
     <main class="problem" aria-busy="true"><p>Opening the chart…</p></main>
   {:else}
     <div class="middle">
-      {#if ws.tags && ws.litTags && ws.screen !== "tags" && canLight(ws.tags, ws.litTags)}<LitKey tags={ws.tags} lit={ws.litTags} {session} edits={!deskTries(ws.desk)} systems={[base.system, ...adoptedSystems.map((a) => a.system)]} onoff={() => void drive("light_tags")} />{/if}
+      {#if ws.tags && ws.litTags && ws.screen !== "tags" && canLight(ws.tags, ws.litTags)}<LitKey marks={litMarks(ws.tags, ws.litTags)} of={{ tags: ws.tags, lit: ws.litTags, session, edits: !deskTries(ws.desk) }} systems={[base.system, ...adoptedSystems.map((a) => a.system)]} onoff={() => void drive("light_tags")} />{/if}
       {#if litWorlds && ws.litResource}<LitKey marks={litResource(litWorlds, ws.litResource)} systems={[]} onoff={() => void drive("light_resource")} />{/if}
       {#if litWorlds && ws.litRefuel}<LitKey marks={litRefuel(litWorlds, litShip)} systems={[]} onoff={() => void drive("light_refuel")} />{/if}
       <div class="between" bind:this={between} data-between-levels hidden></div>

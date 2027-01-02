@@ -33,9 +33,6 @@ we know where to put mining bases"; "fuel is resources too". 16:54 UTC: yes to a
   (`resource.metal-rich`, `water`, `hydrogen`, `helium-3`) stay as they were and move into flows when it lands. They do nothing new here but are on by default now.
 - Mars's polar ice has no mass fact, so its water is "not known".
 - `sse.surface.rust_iron_share` keeps its own fixed 0.32 whole-world iron and so puts far more iron in the Moon's rock than this does: two answers to one question, to be joined.
-- The Moon's famous polar ice is missing. A cold trap is found from how high the Sun climbs at the pole, read from the body's tilt; a moon's tilt is kept to
-  its own orbit (the Moon's 6.68°), not to the Sun's path (1.54°). The same reading drives every moon's seasons (Titan's should follow Saturn's 26.7°), so it
-  wants one mend in the climate, with its own golden changes, not a patch here.
 - The Moon's deposits are sites of the same kinds as anywhere; KREEP and ilmenite seas are not kinds yet.
 
 ## Traps
@@ -44,3 +41,11 @@ we know where to put mining bases"; "fuel is resources too". 16:54 UTC: yes to a
 - `survey.holdings.places` holds kept point sites first, then provinces (ids `<kind>@cell-<n>`), up to the survey's `limit` for each kind; 0 is all.
 
 Checks: see the pull request. Browser test `tests/ui/resources.e2e.mjs`; pictures `sse4/handover-screens/RF1-screens/`.
+
+## Joined with main, 2 Jan 2027: tags put on in a flow
+Alex, 1 Jan 2027 16:52 UTC: tags "should be done in their flows - add a box to add a tag to the entity", "so it obvious and users can fine tune".
+- `Kind.label` and its limits are gone. One flow, `sse.base-resources.tags`, has a `tag.add` block for each of the four tags, and its limit is that block's setting. It lives in the pack that declares the tags.
+- New start point `resources.counted`: the flow runs for each world `read_inventory` counts. It reads a kind as `resource.<kind>.held` (kg, mined out and stocked included) and the world's `body.mass`. It has its own start because `world.resolved` is also asked from facts alone, which hold no amounts and would wipe the tags.
+- `labels` in `read_inventory` is now what those flows say; the per kind `label` has gone. A flow that cannot run says so in `stand_ins`, and the amounts are still read.
+- The shell counts the system in view once writes have stopped for 0.6 s, so the tags show without opening a card (`tags/feed.svelte.ts`). Systems never opened carry none yet.
+- The Moon's shadowed ice counts now that its tilt is right (PR 1622); the test no longer excuses it. `cover.rs` already folds tilts over 90 degrees, so Venus and Triton were right.

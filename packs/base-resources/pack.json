@@ -8,10 +8,178 @@
  "kernel_range": "^0.1",
  "licence": "Apache-2.0",
  "provides": {
+  "flows": [
+   {
+    "format": "sse.flow/1",
+    "id": "sse.base-resources.tags",
+    "version": "0.1.0",
+    "hook": "resources.tags",
+    "starts": [
+     {
+      "at": "resources.counted"
+     }
+    ],
+    "inputs": [
+     {
+      "name": "mass",
+      "kind": "body.mass"
+     },
+     {
+      "name": "metal",
+      "kind": "resource.metal.held"
+     },
+     {
+      "name": "water",
+      "kind": "resource.water.held"
+     },
+     {
+      "name": "hydrogen",
+      "kind": "resource.hydrogen.held"
+     },
+     {
+      "name": "helium-3",
+      "kind": "resource.helium-3.held"
+     }
+    ],
+    "nodes": [
+     {
+      "id": "share",
+      "atom": "logic.divide"
+     },
+     {
+      "id": "metal-tag",
+      "atom": "tag.add",
+      "params": {
+       "above": 0.4
+      },
+      "config": {
+       "tag": "resource.metal-rich"
+      }
+     },
+     {
+      "id": "water-tag",
+      "atom": "tag.add",
+      "params": {
+       "above": 1e+18
+      },
+      "config": {
+       "tag": "resource.water",
+       "unit": "kg"
+      }
+     },
+     {
+      "id": "hydrogen-tag",
+      "atom": "tag.add",
+      "params": {
+       "above": 1e+20
+      },
+      "config": {
+       "tag": "resource.hydrogen",
+       "unit": "kg"
+      }
+     },
+     {
+      "id": "helium-3-tag",
+      "atom": "tag.add",
+      "params": {
+       "above": 1000000000000.0
+      },
+      "config": {
+       "tag": "resource.helium-3",
+       "unit": "kg"
+      }
+     }
+    ],
+    "wires": [
+     {
+      "from": "in.metal",
+      "to": "share.a"
+     },
+     {
+      "from": "in.mass",
+      "to": "share.b"
+     },
+     {
+      "from": "share.value",
+      "to": "metal-tag.value"
+     },
+     {
+      "from": "in.water",
+      "to": "water-tag.value"
+     },
+     {
+      "from": "in.hydrogen",
+      "to": "hydrogen-tag.value"
+     },
+     {
+      "from": "in.helium-3",
+      "to": "helium-3-tag.value"
+     }
+    ]
+   }
+  ],
+  "quantity_kinds": [
+   {
+    "id": "resource.metal.held",
+    "dim": [
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "range": null,
+    "description": "iron and nickel a place holds now: what is there, less what was taken, plus what was put there"
+   },
+   {
+    "id": "resource.water.held",
+    "dim": [
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "range": null,
+    "description": "water a place holds now: what is there, less what was taken, plus what was put there"
+   },
+   {
+    "id": "resource.hydrogen.held",
+    "dim": [
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "range": null,
+    "description": "hydrogen a place holds now: what is there, less what was taken, plus what was put there"
+   },
+   {
+    "id": "resource.helium-3.held",
+    "dim": [
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "range": null,
+    "description": "helium-3 a place holds now: what is there, less what was taken, plus what was put there"
+   }
+  ],
   "other": {
    "about": {
     "label": "Resources",
-    "text": "What a world holds that a ship could take: kinds counted off its composition, kept on the books (mined out, stocked), and a label while enough is left."
+    "text": "What a world holds that a ship could take: kinds counted off its composition, kept on the books (mined out, stocked), and a tag while enough is left."
    },
    "resources": {
     "kinds": [
@@ -20,10 +188,6 @@
       "name": "Iron and nickel",
       "matter": "fe",
       "reach": "whole",
-      "label": {
-       "tag": "resource.metal-rich",
-       "min_per_kg": 0.4
-      },
       "about": "at least 40% iron by mass, as Mercury (Earth is about 32%): an iron world or the core of a broken one"
      },
      {
@@ -32,10 +196,6 @@
       "matter": "h2o",
       "reach": "surface",
       "family": "Ices and the rest",
-      "label": {
-       "tag": "resource.water",
-       "min_kg": 1e+18
-      },
       "about": "at least 10^18 kg of water at the surface, a small sea's worth or a thick ice cap"
      },
      {
@@ -44,10 +204,6 @@
       "matter": "h",
       "reach": "envelope",
       "family": "Gases",
-      "label": {
-       "tag": "resource.hydrogen",
-       "min_kg": 1e+20
-      },
       "about": "a hydrogen envelope to skim for fuel (at least 10^20 kg)"
      },
      {
@@ -56,10 +212,6 @@
       "matter": "he3",
       "reach": "envelope",
       "family": "Gases",
-      "label": {
-       "tag": "resource.helium-3",
-       "min_kg": 1000000000000.0
-      },
       "about": "helium-3 in a giant's envelope, at the birth cloud's isotope share (at least a million tonnes)"
      },
      {

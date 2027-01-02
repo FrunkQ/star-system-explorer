@@ -871,8 +871,6 @@ fn iron_the_core_left_is_in_the_rock() {
 #[test]
 fn shadowed_ice_and_impact_platinum_are_counted() {
     let mut k = open_sol(&[]);
-    // The Moon finds no cold trap yet: its tilt is kept to its own orbit (6.7°),
-    // where the Sun sees 1.5° (RF1 log, Left).
     for name in ["Mercury", "Moon"] {
         let body = composition(&mut k, name, "orbit")["address"].clone();
         let s = send(
@@ -890,10 +888,7 @@ fn shadowed_ice_and_impact_platinum_are_counted() {
                 .find(|e| e["id"] == id)
                 .map_or(0.0, |e| e["kg"].as_f64().unwrap())
         };
-        assert!(
-            held("ice-shadowed", "h2o") > 1.0e9 || name == "Moon",
-            "{name} {s:.400}"
-        );
+        assert!(held("ice-shadowed", "h2o") > 1.0e9, "{name} {s:.400}");
         assert!(held("nickel-impact", "pt") > 0.0 && held("nickel-impact", "ir") > 0.0);
     }
 }
@@ -1309,10 +1304,18 @@ fn mining_out_a_rock_takes_its_label() {
     let pack = serde_json::json!({
         "format": "sse.pack/2", "id": "test.mine", "version": "0.1.0",
         "kind": ["universe"], "kernel_range": "^0.1", "licence": "Apache-2.0",
-        "provides": {"other": {
+        "provides": {
+        "quantity_kinds": [{"id": "resource.ice.held", "dim": [0, 1, 0, 0, 0, 0, 0], "range": null,
+                            "description": "ice held"}],
+        "flows": [{"format": "sse.flow/1", "id": "test.mine.tags", "version": "0.1.0", "hook": "test.tags",
+            "starts": [{"at": "resources.counted"}],
+            "inputs": [{"name": "ice", "kind": "resource.ice.held"}],
+            "nodes": [{"id": "icy", "atom": "tag.add", "params": {"above": 1.0},
+                       "config": {"tag": "test.icy", "unit": "kg"}}],
+            "wires": [{"from": "in.ice", "to": "icy.value"}]}],
+        "other": {
             "resources": {"kinds": [
-                {"id": "ice", "name": "Ice", "matter": "h2o", "reach": "whole",
-                 "label": {"tag": "test.icy", "min_kg": 1.0}}
+                {"id": "ice", "name": "Ice", "matter": "h2o", "reach": "whole"}
             ]},
             "tags": {"groups": [{"id": "test", "label": "Test", "applies_to": ["body"]}],
                      "tags": [{"id": "test.icy", "label": "icy", "group": "test", "source": "derived"}]}
@@ -1392,7 +1395,12 @@ fn mining_out_a_rock_takes_its_label() {
     );
     let b = read(&mut k, 7200);
     assert_eq!(b["labels"], serde_json::json!([]), "{b}");
-    assert_eq!(b["kinds"][0]["label"]["earned"], false, "{b}");
+    // Every reader of tags says the same, at each date.
+    for (at_s, on) in [(10, true), (7200, false)] {
+        let t = send(&mut k, serde_json::json!({"op": "tags_in", "at_s": at_s}));
+        let said = t["tags"]["things"][&rock]["on"].to_string();
+        assert_eq!(said.contains("test.icy"), on, "{at_s} {said}");
+    }
     // Earlier, it still had it; and an empty rock cannot be mined again.
     assert_eq!(read(&mut k, 10)["labels"], serde_json::json!(["test.icy"]));
     let r = send(
@@ -2393,9 +2401,18 @@ fn saturns_top_deck_is_ammonia_from_its_one_bar_temperature() {
         &mut k,
         serde_json::json!({"op":"weather","want":"climate","system":SOL,"body":s["address"]}),
     );
-    // Its own catalogued air, hydrogen and helium, not the default mix.
+    // Its own catalogued air, hydrogen and helium, not the default mix: 0.963 at 1 bar, less the room its deep water
+    // takes (1.1 percent, Li and Ingersoll 2015), and the shares still sum to one, but for its trace of phosphine (5e-6).
     let gases = &c["data"]["core"]["conditions"]["gases"];
-    assert_eq!(gases["h2"], 0.963, "{gases}");
+    assert_eq!(gases["h2"], 0.951587, "{gases}");
+    assert_eq!(gases["h2o"], 0.011, "{gases}");
+    let sum: f64 = gases
+        .as_object()
+        .unwrap()
+        .values()
+        .map(|x| x.as_f64().unwrap())
+        .sum();
+    assert!((sum - 1.0).abs() < 1e-5, "{gases}");
     assert!(gases.get("n2").is_none(), "{gases}");
     assert!(text.contains("ammonia ice"), "{text:.600}");
     assert!(text.contains("chromophore"), "{text:.600}");
@@ -3859,6 +3876,142 @@ fn ceres_and_pluto_stand_where_horizons_puts_them() {
     }
 }
 
+/// A giant's mean reflectance at `nm` by 2 degree band of latitude, south to north, over its six faces.
+fn by_latitude<const N: usize>(name: &str, nm: [f64; N]) -> Vec<(f64, [f64; N])> {
+    let mut k = open_sol(&[]);
+    let a = world(&mut k, name)["address"].as_str().unwrap().to_string();
+    let (cj, _, _, _) = k.body_conditions(SOL, &a, None).unwrap();
+    let c: sse_climate::Conditions = serde_json::from_value(cj).unwrap();
+    let block = crate::weather::rule_block();
+    let mut bins = [([0.0; N], 0.0); 90];
+    for f in 0..6u8 {
+        let key = sse_surface::atlas::TileKey::new(f, 0, 0, 0).unwrap();
+        let t = sse_weather::WeatherBlock::field(
+            &block,
+            &c,
+            sse_weather::Date { day: 0.0 },
+            key,
+            48,
+            &[],
+        );
+        let r = crate::giant_colour::reflectance_at_nm(
+            &block.giants,
+            &c,
+            &k.observe.reference,
+            &t.cells,
+            &nm,
+        )
+        .unwrap();
+        for (cell, v) in t.cells.iter().zip(&r) {
+            let b = (((cell.lat_deg + 90.0) / 2.0) as usize).min(89);
+            for (acc, x) in bins[b].0.iter_mut().zip(v) {
+                *acc += x;
+            }
+            bins[b].1 += 1.0;
+        }
+    }
+    bins.iter()
+        .enumerate()
+        .filter(|(_, b)| b.1 > 0.0)
+        .map(|(i, b)| (i as f64 * 2.0 - 89.0, b.0.map(|x| x / b.1)))
+        .collect()
+}
+
+/// Jupiter's belts and zones weaken away from the equator, as Hubble sees them (OPAL 2015, F502N): the spread of
+/// green across 35 to 50 degrees, both sides, is under half the spread across 5 to 20, and 20 to 35 lies between. From one law
+/// (`sse.weather.band_overturning`), not fitted to these latitudes. Until 1 Jan 2027 it was as strong at 45 degrees
+/// as beside the equator.
+#[test]
+fn jupiters_bands_weaken_from_the_equator_as_hubble_sees() {
+    let rows = by_latitude("Jupiter", [395.0, 502.0, 631.0]);
+    for (lat, v) in &rows {
+        eprintln!("row {lat} {:.3} {:.3} {:.3}", v[0], v[1], v[2]);
+    }
+    let spread = |lo: f64, hi: f64| {
+        let mut g: Vec<f64> = rows
+            .iter()
+            .filter(|(l, _)| l.abs() >= lo && l.abs() <= hi)
+            .map(|(_, v)| v[1])
+            .collect();
+        g.sort_by(f64::total_cmp);
+        let n = g.len();
+        let mean = g.iter().sum::<f64>() / n as f64;
+        (g[n * 9 / 10] - g[n / 10]) / mean
+    };
+    let (near, mid, far) = (spread(5.0, 20.0), spread(20.0, 35.0), spread(35.0, 50.0));
+    eprintln!("spread of green: {near:.3} near the equator (Hubble 0.34), {mid:.3} (0.14), {far:.3} (0.10)");
+    assert!(near >= 0.20, "the equator's bands are too faint: {near:.3}");
+    // A known gap: 0.206 against Hubble's 0.14 (Alex, 1 Jan 2027: merge with it logged). Do not raise it.
+    assert!(
+        mid <= 0.21,
+        "the bands at 20 to 35 degrees are too strong: {mid:.3}"
+    );
+    assert!(
+        far <= 0.15,
+        "the bands at 35 to 50 degrees are too strong: {far:.3}"
+    );
+}
+
+/// Prints what each thing in the air takes from a giant's light at the equator and 11 N; not a check.
+#[test]
+#[ignore]
+fn giant_spectra() {
+    let mut k = open_sol(&[]);
+    let nm: Vec<f64> = (0..33).map(|i| 390.0 + 10.0 * i as f64).collect();
+    for name in ["Jupiter", "Saturn"] {
+        let a = world(&mut k, name)["address"].as_str().unwrap().to_string();
+        let (cj, _, _, _) = k.body_conditions(SOL, &a, None).unwrap();
+        let c: sse_climate::Conditions = serde_json::from_value(cj).unwrap();
+        let block = crate::weather::rule_block();
+        let key = sse_surface::atlas::TileKey::new(0, 0, 0, 0).unwrap();
+        let t = sse_weather::WeatherBlock::field(
+            &block,
+            &c,
+            sse_weather::Date { day: 0.0 },
+            key,
+            48,
+            &[],
+        );
+        for want in [0.0, 11.0, 24.0] {
+            let cell = t
+                .cells
+                .iter()
+                .min_by(|p, q| {
+                    (p.lat_deg - want)
+                        .abs()
+                        .total_cmp(&(q.lat_deg - want).abs())
+                })
+                .unwrap()
+                .clone();
+            println!(
+                "CELL {name} {want} {}",
+                serde_json::to_string(&cell).unwrap()
+            );
+            let mut kinds: Vec<String> = cell.aerosols.iter().map(|x| x.kind.clone()).collect();
+            kinds.insert(0, "all".into());
+            kinds.push("none".into());
+            for kind in kinds {
+                let mut x = cell.clone();
+                match kind.as_str() {
+                    "all" => {}
+                    "none" => x.aerosols.clear(),
+                    k => x.aerosols.retain(|y| y.kind != k),
+                }
+                let r = crate::giant_colour::reflectance_at_nm(
+                    &block.giants,
+                    &c,
+                    &k.observe.reference,
+                    &[x],
+                    &nm,
+                )
+                .unwrap();
+                let v: Vec<f64> = r[0].iter().map(|y| (y * 1000.0).round() / 1000.0).collect();
+                println!("SPEC {name} {want} without {kind} {v:?}");
+            }
+        }
+    }
+}
+
 /// Jupiter's belts against its zones, by latitude and colour, held to Hubble's OPAL maps (Simon et al., HST GO13937,
 /// 2015a, zonal medians of the Minnaert-corrected global maps, doi 10.17909/T9G593, CC BY 4.0): the Equatorial Zone's
 /// reflectance and the North Equatorial Belt's against the zone's at 395, 502 and 631 nm. The disc's mean colour
@@ -4566,4 +4719,46 @@ fn a_round_stops_at_moons_and_fills_up_at_one() {
     );
     let from = format!("from {}", ganymede.as_str().unwrap());
     assert!(r.to_string().contains(&from), "{a:.900} {now:.1500}");
+}
+
+/// RK6, RF4: two studies fly a gentle drive from near the Moon to Callisto,
+/// out of no deep well at either end. Each spirals the whole way.
+#[test]
+fn the_studies_gentle_drives_spiral_from_the_moon_to_callisto() {
+    let pack: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("store-packs/paper-spacecraft/pack.json")).unwrap(),
+    )
+    .unwrap();
+    let tech: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("packs/base-tech/pack.json")).unwrap(),
+    )
+    .unwrap();
+    let mut k = open_sol_with(&[tech, pack.clone()], &[]);
+    let o = &pack["provides"]["other"];
+    // The fission fragment ship's study: "over 2100 days" to Jupiter's orbit.
+    // HOPE's 832 days ends with fuel for the way home; here it thrusts
+    // harder than that, in one go, for 333 of its 577 t.
+    for (id, lo, hi) in [
+        ("paper.hope-nep", 0.5, 0.9),
+        ("paper.ffre-callisto", 1.0, 1.2),
+    ] {
+        let r = send(
+            &mut k,
+            serde_json::json!({"op": "plan_voyage", "scale": "system", "system": SOL,
+                "ship": o["nav_ships"]["ships"][id], "from": "Moon", "to": "Callisto"}),
+        );
+        let v = &r["voyage"]["voyage"];
+        let leg = &v["legs"][0];
+        assert_eq!(
+            leg["course"], "spiral",
+            "{id} {:.900}",
+            r["voyage"]["refusals"]
+        );
+        let days = v["ship_days"].as_f64().unwrap() - leg["wait_days"].as_f64().unwrap();
+        let study = o["recipes"][id]["study_says"]["trip_days"]
+            .as_f64()
+            .unwrap();
+        println!("{id}: SSE4 {days:.0} days, the study {study:.0}");
+        assert!((lo..hi).contains(&(days / study)), "{id}: {days} {study}");
+    }
 }

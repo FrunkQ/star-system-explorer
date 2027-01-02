@@ -258,6 +258,24 @@ impl Kernel {
         let ship = ship
             .map(|s| nav::ship(&nav::nav_settings(), &s))
             .transpose()?;
+        let (stack, flows) = self
+            .stack
+            .as_ref()
+            .ok_or_else(|| err("no_stack", "load a pack stack first"))?;
+        let taggers = inventory::Taggers {
+            flows: flows
+                .values()
+                .filter(|f| {
+                    let at = sse_physics::starts::RESOURCES_COUNTED;
+                    f.tags_any() && sse_physics::starts::declares(&f.doc, at)
+                })
+                .collect(),
+            cx: Context {
+                atoms: &self.atoms,
+                kinds: &stack.kinds,
+                units: &stack.units,
+            },
+        };
         inventory::read(
             &u.chronicle,
             &u.seed,
@@ -271,6 +289,7 @@ impl Kernel {
             &u.record
                 .state_at(UniverseTime::seconds(at_s.unwrap_or(i64::MAX))),
             ship.as_ref(),
+            Some(&taggers),
         )
     }
 
