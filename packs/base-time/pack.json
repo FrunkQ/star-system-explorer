@@ -334,6 +334,8 @@
        "join_constructs",
      "mount_construct",
      "release_construct",
+     "doors_of",
+     "ask_door",
      "line_construct",
      "point_construct",
      "destroy_craft",
