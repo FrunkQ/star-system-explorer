@@ -20,6 +20,9 @@ Alex, 31 Dec 2026: "general reuasble systems - even better if a few can be used 
 
 - **What floats goes to its own depth as soon as the page knows what the liquid weighs.** On a still sea nothing asked for
   another picture, so a boat on Titan stood with its wheels on top of the methane.
+- **A capsule that comes home alone floats alone** (joined with LA4). The rest burns up behind it, so only its own slice of
+  the outline meets the liquid, with its weight where the middle of its own shape is. Put half way up, Apollo's capsule
+  turned nose down.
 
 ## Checked
 
