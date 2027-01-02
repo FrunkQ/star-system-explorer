@@ -49,10 +49,10 @@ export async function groundTrip(gm, look, name, shot) {
   await shot(gm, `${name}-3-down`);
 
   // UR7e: on down past a standing person's eyes, where the wheel stops a moment, to 4 mm over the ground.
-  const eye = () => gm.evaluate(`Number(${there}.dataset.eyeM)`);
+  const eye = () => gm.evaluate(() => Number(document.querySelector("[data-eye-m]")?.dataset.eyeM));
   await gm.evaluate(() => {
     const heights = (window.__heights = new Set());
-    const s = document.querySelector("[data-surface]");
+    const s = document.querySelector("[data-eye-m]");
     new MutationObserver(() => heights.add(Number(s.dataset.eyeM))).observe(s, { attributeFilter: ["data-eye-m"] });
   });
   for (let i = 0; i < 120 && (await eye()) > 0.004; i++) (await gm.mouse.wheel(0, -120), await gm.waitForTimeout(120));
