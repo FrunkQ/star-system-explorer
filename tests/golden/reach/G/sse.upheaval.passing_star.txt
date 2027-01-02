@@ -1,0 +1,1 @@
+G follows {"block":"sse.upheaval.passing_star","reads":["G"],"uses_it":true}

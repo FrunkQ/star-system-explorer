@@ -86,6 +86,8 @@ const NOT_COMMANDS: readonly [string, number][] = [
   ["onbackup () => saveFile()", 1],
   ["onclose () => !addDialog?.open && ((addFor = null), (addShown = false), (ws.adding = null))", 1],
   ["onadd addClip", 1],
+  // OF1: a pack kept on this device, offered to the Campaign dialog as a picked file is (pickFile above).
+  ["onadd addKept", 1],
   ["onclose () => !constructDialog?.open && ((constructAt = null), ws.adding?.what === \"construct\" && (ws.adding = null))", 1],
   ["onadded constructAdded", 1],
   ["onclose () => (lacking = null)", 1],

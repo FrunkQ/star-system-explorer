@@ -183,3 +183,17 @@ fn levels_say_what_they_resolve() {
         .below_resolution()
         .contains("Survey to see its history"));
 }
+
+/// An atlas's date crosses to another kernel in whole seconds and comes back the very same double, so its key does too.
+#[test]
+fn an_atlass_date_in_seconds_is_the_same_date_bit_for_bit() {
+    let (s, b, seed) = (&settings(), &body("Earth"), &seed());
+    let opts = SurveyOptions::default();
+    for i in 0..200_000u32 {
+        // Every size of date, from a thousand years to twenty billion, on no round number.
+        let date = 20.0 * f64::from(i) / 200_000.0 * f64::from(i % 97 + 1) / 97.0;
+        let a = kept::AtlasAsk::new(s, Level::Orbit, b, seed, date, &opts, None);
+        let back = kept::AtlasAsk::at(s, Level::Orbit, b, seed, a.at_s(), &opts, None);
+        assert_eq!(a.epoch_gyr.to_bits(), back.epoch_gyr.to_bits(), "{date}");
+    }
+}

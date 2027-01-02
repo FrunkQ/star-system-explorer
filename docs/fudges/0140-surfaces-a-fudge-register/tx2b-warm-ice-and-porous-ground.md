@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `sse.crater.ice_gives_way` | one strength for cold ice, whatever its warmth below and its holes | three misses follow. Ganymede's, Callisto's and Europa's widest craters (past about 26, 26 and 8 km) are shallower than this because the ice below is warm. Spongy Hyperion's small bowls are deeper (0.21 to 0.3 of their width, here 0.14). Pluto's peaks start at 10 to 14 km, here 5 | strength falling with the ice's warmth at the hole's depth, slow sagging of old wide craters, and how full of holes the ground is | open; the sagging belongs with the icy worlds' faces |

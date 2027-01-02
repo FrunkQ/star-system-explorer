@@ -1,0 +1,1 @@
+G follows {"block":"sse.eruption.spell","reads":[],"uses_it":false}

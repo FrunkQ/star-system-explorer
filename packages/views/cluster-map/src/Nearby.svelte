@@ -20,7 +20,7 @@
   import NearbyGalaxies from "./NearbyGalaxies.svelte";
   import GalaxyName from "../../galaxy-chart/src/GalaxyName.svelte";
   import { wireInk, wireSvg, type WireLook } from "../../galaxy-chart/src/wire.ts";
-  import { constant, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyLabel, type GalaxyNames, type Grade, galaxyDistanceWords, colourOutside, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, projectNearby, readableFactor, readableAt, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type FrameMark, type FrameTime, type HomeGalaxy, type ViewPort, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { arrowHead, constant, driftEnd, DRIFT_SPANS_GYR, DRIFT_SPAN_WORDS, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyLabel, type GalaxyNames, type Grade, galaxyDistanceWords, colourOutside, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, projectNearby, readableFactor, readableAt, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type FrameMark, type FrameTime, type HomeGalaxy, type ViewPort, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -211,6 +211,23 @@
       .filter((m) => m !== null)
       .sort((a, b) => a.depth - b.depth || (a.g.address < b.g.address ? -1 : 1)),
   );
+  // LG2: each galaxy's drift arrow, where its peculiar velocity against ours carries it in the chosen span. Only at
+  // the campaign's date (while our satellites play, their paths are their motion) and under the HUD's Paths of motion, so True opens without them.
+  let driftSpan = $state<number>(5);
+  const driftArrows = $derived.by(() => {
+    if (!P || playT !== null || !(driftSpan > 0)) return [];
+    const out: { id: string; p: { x: number; y: number }; q: { x: number; y: number }; head: string }[] = [];
+    for (const m of marks) {
+      const end = driftEnd(m.g, driftSpan);
+      if (!end) continue;
+      const q = proj(end);
+      if (!q) continue;
+      const len = Math.hypot(q.x - m.x, q.y - m.y);
+      if (len < 2) continue;
+      out.push({ id: m.g.address, p: { x: m.x, y: m.y }, q, head: arrowHead(m, q, Math.min(6, len * 0.35)) });
+    }
+    return out;
+  });
   // Names under HUD: the biggest first, skipping any that would sit on a name already placed.
   const labels = $derived.by(() => {
     const at = new Map(marks.map((m) => [m.g.address, m]));
@@ -584,6 +601,12 @@
           {:else}
             <ellipse class="us" cx={centre.x} cy={centre.y} rx={Math.max(2.5, 0.015 * pxPerMpc * (scale === "readable" ? factor : 1))} ry={Math.max(1.2, 0.015 * pxPerMpc * (scale === "readable" ? factor : 1) * Math.max(0.12, cosTilt))} data-home-galaxy />
           {/if}
+          {#if driftArrows.length}
+            <!-- Each galaxy's drift against ours, a straight heading; the expansion is taken out, as the map's positions are. -->
+            <g class="drift" data-drift-arrows={driftArrows.length} style={isWire ? `stroke: ${ink.line.stroke}` : undefined}>
+              {#each driftArrows as a (a.id)}<path d="M{a.p.x} {a.p.y} L{a.q.x} {a.q.y} {a.head}" data-drift={a.id} />{/each}
+            </g>
+          {/if}
           {#each marks as m (m.g.address)}
             <g
               class="gal"
@@ -637,6 +660,11 @@
               {@const p = pairOf(one.address)!}
               <dt>Bound to</dt><dd data-card-bound>{nameOf(p.a === one.address ? p.b : p.a)}, {Math.round(p.distance_mpc * 100) / 100} Mpc away: they {meetWords(p.approach_gyr)}</dd>
             {/if}
+            {#if one.drift_kms}
+              {@const v = one.drift_kms}
+              {@const along = v[0] * one.dir[0] + v[1] * one.dir[1] + v[2] * one.dir[2]}
+              <dt>Drift</dt><dd data-card-drift>{Math.round(Math.hypot(v[0], v[1], v[2]))} km/s against ours, {Math.abs(along) < 1 ? "neither nearing nor leaving" : along < 0 ? `nearing us at ${Math.round(-along)} km/s` : `leaving us at ${Math.round(along)} km/s`} besides the expansion</dd>
+            {/if}
             {#if one.orbit_words.length}<dt>Its orbit</dt><dd>{one.orbit_words.join(", ")}</dd>{/if}
             {#if pathOf(one.address)}<dt>Fell in</dt><dd data-card-infall>{gyrWords(pathOf(one.address)!.infall_gyr)}</dd>{/if}
           </dl>
@@ -656,6 +684,12 @@
             <button type="button" class:on={reach === x.id} aria-pressed={reach === x.id} onclick={() => goReach(x.id)} data-reach={x.id}>{x.label} · {x.mpc} Mpc</button>
           {/each}
         </div>
+        {#if P && read?.galaxies.some((g) => g.drift_kms)}
+          <p class="chips">
+            <label class="chip">Arrows <select bind:value={driftSpan} data-drift-span>{#each DRIFT_SPANS_GYR as x (x)}<option value={x}>{x ? `where they drift in ${DRIFT_SPAN_WORDS[x]}` : DRIFT_SPAN_WORDS[x]}</option>{/each}</select></label>
+            {#if driftSpan && playT === null}<span class="chip">{driftArrows.length ? "each galaxy's drift against ours, the expansion taken out; our satellites have none, their orbits are their motion" : "none drifts far enough in that time to draw at this width"}</span>{/if}
+          </p>
+        {/if}
         <p class="chips">
           <span class="chip" data-nearby-scale={scale}>{scale === "readable" ? `galaxies drawn ${Math.round(factor)} times size` : "true sizes: most are points of light"}</span>
           {#if isTrue}<span class="chip" data-true-chip>True: each galaxy in 3D in its own light, made by rule from its type, size, tilt, colour and star formation; visible light only</span>{/if}
@@ -672,6 +706,7 @@
   svg.wire :global(.halo),
   svg.wire :global(.edge),
   svg.wire :global(.pair),
+  svg.wire :global(.drift path),
   svg.wire :global(.orbit),
   svg.wire :global(.stream) {
     stroke: var(--wire-line);
@@ -774,6 +809,11 @@
     stroke: color-mix(in srgb, var(--sse-ground) 55%, transparent);
     stroke-width: 3;
     stroke-linecap: round;
+  }
+  .drift path {
+    fill: none;
+    stroke: color-mix(in srgb, var(--sse-ground) 60%, transparent);
+    stroke-width: 1;
   }
   .orbit {
     fill: none;

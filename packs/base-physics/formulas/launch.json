@@ -1374,6 +1374,142 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.launch.ease_off",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "push",
+     "letter": "a"
+    },
+    {
+     "port": "drag_slowing",
+     "letter": "D"
+    },
+    {
+     "port": "gravity_here",
+     "letter": "g"
+    },
+    {
+     "port": "ease_from",
+     "letter": "e"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "eased_push",
+     "letter": "p"
+    }
+   ],
+   "checks": [
+    {
+     "port": "push",
+     "min": 0,
+     "finite": true,
+     "says": "the push over mass must be zero or more, got {}"
+    },
+    {
+     "port": "drag_slowing",
+     "min": 0,
+     "finite": true,
+     "says": "the drag over mass must be zero or more, got {}"
+    },
+    {
+     "port": "gravity_here",
+     "min": 1e-09,
+     "finite": true,
+     "says": "the gravity must be above zero, got {}"
+    },
+    {
+     "port": "ease_from",
+     "min": 0,
+     "max": 0.99,
+     "says": "the share to ease from must be from 0 to 0.99, got {}"
+    }
+   ],
+   "references": [
+    "Goddard, R. H. 1919, A Method of Reaching Extreme Altitudes, Smithsonian Miscellaneous Collections 71(2) (the climb that spends least is neither the fastest nor the slowest).",
+    "Tsien, H. S. and Evans, R. C. 1951, Optimum Thrust Programming for a Sounding Rocket, Journal of the American Rocket Society 21(5), 99. doi:10.2514/8.4372"
+   ],
+   "shown": "p = a + s (D + g − a), s = (D/g − e)/(1 − e) from 0 to 1; p = a while a ≤ D + g",
+   "equation": {
+    "name": "Push that keeps the air's drag near the rocket's weight",
+    "formula": "p = if a <= D + g then a else a + clamp((D / g - e) / (1 - e), 0, 1) * (D + g - a)",
+    "inputs": {
+     "a": {
+      "kind": "launch.push",
+      "unit": "m s-2",
+      "name": "full thrust over the rocket's mass"
+     },
+     "D": {
+      "kind": "launch.drag_slowing",
+      "unit": "m s-2",
+      "name": "drag over the rocket's mass"
+     },
+     "g": {
+      "kind": "flight.gravity_here",
+      "unit": "m s-2",
+      "name": "pull of gravity where it is"
+     },
+     "e": {
+      "kind": "launch.ease_from",
+      "unit": "1",
+      "name": "drag over weight at which the engines begin to ease off"
+     }
+    },
+    "outputs": {
+     "p": {
+      "kind": "launch.push",
+      "unit": "m s-2",
+      "name": "thrust over the rocket's mass that is asked for"
+     }
+    },
+    "source": {
+     "text": "Tsien and Evans 1951, Optimum Thrust Programming for a Sounding Rocket",
+     "url": "https://doi.org/10.2514/8.4372",
+     "where": "the climb of least propellant; here with its drag held at the weight, which is where that climb lies while the rocket is slow beside its own exhaust"
+    },
+    "explain": {
+     "curious": "A very strong rocket in thick air wastes its fuel if it goes flat out: it only heats the air. It does better to ease its engines and climb at the speed where the air pulls it back about as hard as gravity does.",
+     "science": "Going slowly wastes propellant on holding the weight up; going fast wastes it on drag. Straight up, the two balance where drag × (1 + v / exhaust speed) = weight. Exhaust is many times faster than a climb through thick air, so drag = weight is used. Above a share e of that the engines ease off in proportion, and at it they push D + g, which straight up holds the speed. A rocket whose drag never comes near its weight flies at full push. The share e is a choice of the steering, not a law of nature. Real engines can only be throttled so far; that is not counted here."
+    },
+    "examples": [
+     {
+      "a": 13.5,
+      "D": 2.0,
+      "g": 1.35,
+      "e": 0.8,
+      "p": 3.3499999999999996,
+      "tolerance": 1e-12
+     },
+     {
+      "a": 13.5,
+      "D": 1.2,
+      "g": 1.35,
+      "e": 0.8,
+      "p": 8.633333333333336,
+      "tolerance": 1e-12
+     },
+     {
+      "a": 13.5,
+      "D": 0.5,
+      "g": 1.35,
+      "e": 0.8,
+      "p": 13.5,
+      "tolerance": 1e-12
+     },
+     {
+      "a": 20.0,
+      "D": 30.0,
+      "g": 24.8,
+      "e": 0.8,
+      "p": 20.0,
+      "tolerance": 1e-12
+     }
+    ]
+   }
   }
  ]
 }

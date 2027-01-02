@@ -1,6 +1,7 @@
 // The device as the renderer sees it (VP4): its capabilities and measured speed, read once a page and shared by
 // every view; the visit's heat watch; the person's Quality choice. Views read placement from here through probe.ts
 // `place()`. Presentation only: nothing here reaches the kernel, and nothing is sent anywhere.
+import { cardShare, inTurn, threadsFrom, type GraphicsCard } from "../../ui-contract/src/index.ts";
 import { HeatWatch, loadProbe, loadQuality, probeKey, saveProbe, saveQuality, type Capabilities, type ProbeResult, type QualityChoice } from "./probe.ts";
 
 /** The device's capabilities and measured speed (VP4 probe.ts): read once a page, the speed cached on the device. */
@@ -74,6 +75,34 @@ export function setQuality(q: QualityChoice): void {
 
 /** The Quality choice now (Auto unless the person chose). */
 export const quality = (): QualityChoice => loadQuality(storage());
+
+const CARD_STORE = "sse4.render.card";
+let told: GraphicsCard | null = null;
+/** What the person said of the card (More › Performance), kept on the device; what they left out is worked out. */
+export function cardTold(): GraphicsCard {
+  if (told) return told;
+  try {
+    const kept = JSON.parse(storage()?.getItem(CARD_STORE) ?? "{}") as GraphicsCard | null;
+    const n = (x: unknown) => (typeof x === "number" && x > 0 ? x : undefined);
+    return (told = { threads: n(kept?.threads), memory_gb: n(kept?.memory_gb) });
+  } catch {
+    return (told = {});
+  }
+}
+export function tellCard(c: GraphicsCard): void {
+  told = c;
+  try {
+    storage()?.setItem(CARD_STORE, JSON.stringify(c));
+  } catch {
+    // Kept for this page only.
+  }
+}
+/** The card's threads by its measured speed; undefined until it is measured. */
+export const threadsMeasured = (): number | undefined => lastSpeed ? threadsFrom(lastSpeed.factors.march) : undefined;
+/** What the card is given at once now (ui-contract at-once.ts). Not measured and not told: no limit but each job's own. */
+export const cardNow = (): ReturnType<typeof cardShare> => cardShare({ threads: cardTold().threads ?? threadsMeasured(), memory_gb: cardTold().memory_gb });
+/** Background work on the card waits here for its turn. */
+export const cardTurn = inTurn(() => cardNow().jobs);
 
 /** The device's capabilities and its cached speed, for the performance readout. */
 export async function deviceReadout(): Promise<{ caps: Capabilities; probe: ProbeResult | null }> {

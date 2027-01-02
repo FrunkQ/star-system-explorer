@@ -99,7 +99,7 @@ thread_local! {
 /// the galaxies' laws are blocks, and an edited one must reach what is kept.
 /// The one constant they read is told apart too: a stack may give it a
 /// history.
-fn physics_key() -> (sse_core::ContentHash, u64) {
+pub(crate) fn physics_key() -> (sse_core::ContentHash, u64) {
     (
         sse_physics::in_force().hash(),
         sse_physics::constant_or_base("M_sun").map_or(0, f64::to_bits),
@@ -570,6 +570,10 @@ thread_local! {
 pub(crate) fn use_reference_home() {
     REFERENCE_HOME.with(|r| r.set(true));
 }
+#[cfg(test)]
+pub(crate) fn is_reference_home() -> bool {
+    REFERENCE_HOME.with(|r| r.get())
+}
 
 /// The field on a galaxy's halo address holding the GM's history edits (G6):
 /// a list of `sse_cosmos::galaxy::Edit`, written by `set_authored` like any
@@ -579,10 +583,10 @@ pub const GALAXY_EDITS: &str = "galaxy.history_edits";
 
 /// What the chronicle says about the campaign's galaxies, read once: the GM's
 /// stored home halo (GZ12) and the history edits inked on any galaxy (G6).
-#[derive(Clone, Debug, Default, serde::Serialize)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Galaxies {
     halo: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     entry: Option<[f64; 3]>,
     inks: std::collections::BTreeMap<String, Vec<sse_cosmos::galaxy::Edit>>,
 }

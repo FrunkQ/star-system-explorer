@@ -70,11 +70,20 @@ test("a sky wanted soon is read once, in its turn, with no brighter step first, 
   try {
     const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
     const asked: { limit_mag?: number; behind?: boolean }[] = [];
-    const reader = Object.assign(Object.create(s) as typeof s, { skyFromHere: (a: Parameters<typeof s.skyFromHere>[0]) => (asked.push(a), s.skyFromHere(a)) });
+    // Its turn is the clicks' own: two parts asked at once and a click would wait behind both.
+    let going = 0, most = 0;
+    const reader = Object.assign(Object.create(s) as typeof s, {
+      skyFromHere: (a: Parameters<typeof s.skyFromHere>[0]) => {
+        asked.push(a);
+        most = Math.max(most, ++going);
+        return s.skyFromHere(a).finally(() => void going--);
+      },
+    });
     const store = new SkyStore();
     const sky = await store.until(reader, null, 5.5, true);
     assert.ok(sky.points.n > 0);
     assert.ok(asked.length > 0 && asked.every((a) => !a.behind), "not behind the pictures");
+    assert.equal(most, 1, "one part at a time");
     assert.equal(new Set(asked.map((a) => a.limit_mag)).size, 1, "one step only");
     const n = asked.length;
     assert.equal(await store.until(reader, null, 5.5), sky, "the same sky for the next to ask");
