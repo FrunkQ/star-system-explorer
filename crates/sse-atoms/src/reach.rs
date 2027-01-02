@@ -326,6 +326,7 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.upheaval.largest_remnant", Reach::Follows(&["G"])),
     ("sse.upheaval.orbit_angles", Reach::Follows(&[])),
     ("sse.upheaval.pair_crossing", Reach::Follows(&[])),
+    ("sse.upheaval.passing_star", Reach::Follows(&["G"])),
     ("sse.upheaval.safronov_number", Reach::Follows(&[])),
     ("sse.upheaval.scattered_orbit", Reach::Follows(&[])),
     ("sse.upheaval.star_reach", Reach::Follows(&[])),

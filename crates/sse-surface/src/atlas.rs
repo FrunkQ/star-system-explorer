@@ -122,6 +122,8 @@ const MEASURED_SMOOTH_SHARE: f64 = 0.3;
 /// sheet's edge on a map of 2 to 5 km cells, not ice the map holds.
 const MEASURED_ICE_COVER_M: f64 = 20.0;
 
+/// One tile of a world's ground. Sent back by worker kernels as it is written
+/// out: no `serde(skip)` here (see [`crate::SurfaceEnvelope`]).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Tile {
     pub address: Address,

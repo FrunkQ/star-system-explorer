@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { colourOutside, galaxyColour, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, catalogueEdge, projectNearby, readNearby, readableAt, readableFactor, withinReach } from "../src/galaxies-nearby.ts";
+import { driftEnd, colourOutside, galaxyColour, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, catalogueEdge, projectNearby, readNearby, readableAt, readableFactor, withinReach } from "../src/galaxies-nearby.ts";
 import type { Json } from "../src/json.ts";
 
 // The shape of the kernel's `sky_from_here` with galaxies and no stars (fields cut to what the view reads).
@@ -195,4 +195,13 @@ test("galaxies passed on a journey: the catalogue's edge is no wall", () => {
   assert.ok(catalogueEdge(11.5, 12) < 0.05, "nearly gone just inside the edge");
   assert.equal(catalogueEdge(12, 12), 0);
   for (let d = 0.5; d <= 12; d += 0.5) assert.ok(catalogueEdge(d, 12) <= catalogueEdge(d - 0.5, 12), `never brighter farther out, at ${d} Mpc`);
+});
+
+test("LG2: a galaxy's drift arrow is its drift held for the span, in comoving Mpc", () => {
+  const g = { dir: [1, 0, 0] as [number, number, number], distance_mpc: 1, drift_kms: [0, -100, 0] as [number, number, number] };
+  const end = driftEnd(g, 1)!;
+  assert.equal(end[0], 1);
+  assert.ok(Math.abs(end[1] + 0.10227) < 1e-4, `100 km/s for a Gyr is about 0.102 Mpc (${end[1]})`);
+  assert.equal(driftEnd(g, 0), null);
+  assert.equal(driftEnd({ ...g, drift_kms: null }, 1), null);
 });

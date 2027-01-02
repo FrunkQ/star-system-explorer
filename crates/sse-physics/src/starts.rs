@@ -700,6 +700,20 @@ pub(crate) struct Notes {
     fresh_tags: BTreeMap<Key, Vec<TagSaid>>,
 }
 
+impl Notes {
+    fn say(&mut self, key: Key, said: Vec<TagSaid>) {
+        let have = self.fresh_tags.entry(key).or_default();
+        for s in said {
+            // Of several runs the strongest speaks for the tag.
+            match have.iter_mut().find(|h| h.node == s.node) {
+                Some(h) if s.value > h.value => *h = s,
+                Some(_) => {}
+                None => have.push(s),
+            }
+        }
+    }
+}
+
 /// Dates kept for one flow at one thing, and flows at things kept in all.
 const MOST_TAG_DATES: usize = 32;
 const MOST_TAGGED: usize = 65_536;
@@ -771,6 +785,62 @@ pub fn note(flow: &str, at: &'static str, thing: &str) {
     }
 }
 
+/// What ran and what was asked, taken off one kernel's physics to be put on another's: that of a kernel which works for
+/// another belongs in the other's notes.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub struct Noted {
+    ran: Vec<(String, String, String)>,
+    /// The subject in canonical bytes: JSON would read a round float back as an integer.
+    asked: Vec<(String, String, String, Vec<u8>)>,
+    /// What the tag blocks said, kept where they said nothing: a tag that no longer holds has to go.
+    tags: Vec<(String, String, String, Vec<TagSaid>)>,
+}
+
+impl Noted {
+    /// Everything noted under `p` since this was last asked.
+    pub fn take(p: &Physics) -> Self {
+        let mut n = p.ran.lock().expect("notes lock");
+        let ran = std::mem::take(&mut n.fresh);
+        let asked = std::mem::take(&mut n.asked);
+        let tags = std::mem::take(&mut n.fresh_tags);
+        Noted {
+            ran: ran.into_iter().map(|k| (k.0, k.1.into(), k.2)).collect(),
+            asked: asked
+                .into_iter()
+                .map(|(k, s)| {
+                    let s = sse_core::cbor::to_canonical(&s).expect("plain data");
+                    (k.0, k.1.into(), k.2, s)
+                })
+                .collect(),
+            tags: tags
+                .into_iter()
+                .map(|(k, said)| (k.0, k.1.into(), k.2, said))
+                .collect(),
+        }
+    }
+    /// Note it all again under the physics in force.
+    pub fn put(self) {
+        for (flow, at, thing, s) in self.asked {
+            if let (Some(at), Ok(s)) = (point(&at), sse_core::cbor::from_canonical(&s)) {
+                note_asked(&flow, at.id, &thing, &s);
+            }
+        }
+        if let Some(p) = now() {
+            let mut n = p.ran.lock().expect("notes lock");
+            for (flow, at, thing, said) in self.tags {
+                if let Some(at) = point(&at) {
+                    n.say((flow, at.id, thing), said);
+                }
+            }
+        }
+        for (flow, at, thing) in self.ran {
+            if let Some(at) = point(&at) {
+                note(&flow, at.id, &thing);
+            }
+        }
+    }
+}
+
 /// Note what the tag blocks of `flow` say of `thing`: nothing where its
 /// condition does not hold. A flow run several times for one thing in one
 /// call (once for each vent) says all its runs say.
@@ -780,18 +850,7 @@ pub fn note_tags(flow: &Flow, at: &'static str, thing: &str, said: Vec<TagSaid>)
     }
     let Some(p) = now() else { return };
     let mut n = p.ran.lock().expect("notes lock");
-    let have = n
-        .fresh_tags
-        .entry((flow.doc.id.clone(), at, thing.to_string()))
-        .or_default();
-    for s in said {
-        // Of several runs the strongest speaks for the tag.
-        match have.iter_mut().find(|h| h.node == s.node) {
-            Some(h) if s.value > h.value => *h = s,
-            Some(_) => {}
-            None => have.push(s),
-        }
-    }
+    n.say((flow.doc.id.clone(), at, thing.to_string()), said);
 }
 
 /// Another universe is opened: what was said of this one's things goes.
@@ -886,6 +945,38 @@ pub fn all_ran(p: &Physics) -> BTreeSet<(String, String)> {
 #[cfg(test)]
 mod engine_tests {
     use super::*;
+
+    /// What a flow's tags said on a worker kernel is said on the one it works for, and a tag that no longer holds goes.
+    #[test]
+    fn what_tags_said_travels_with_the_notes() {
+        use crate::tests::{physics_of, BASE};
+        let (worker, master) = (physics_of(BASE), std::sync::Arc::new(physics_of(BASE)));
+        let at = WORLD_RESOLVED;
+        let said = TagSaid {
+            node: "n".into(),
+            tag: "t".into(),
+            off: false,
+            of: "v".into(),
+            value: Some(0.1 + 0.2),
+            dim: "1".into(),
+            above: 2.0,
+            unit: None,
+        };
+        let key = || ("f".to_string(), at, "a world".to_string());
+        for holds in [vec![said], vec![]] {
+            worker.ran.lock().unwrap().say(key(), holds.clone());
+            let sent = serde_json::to_string(&Noted::take(&worker)).unwrap();
+            let _in_force = crate::Scope::new(&master);
+            serde_json::from_str::<Noted>(&sent).unwrap().put();
+            date_notes(&master, || 7);
+            let got: Vec<TagSaid> = tags_said(&master, 7)
+                .into_values()
+                .flatten()
+                .map(|t| t.said)
+                .collect();
+            assert_eq!(got, holds);
+        }
+    }
 
     /// Every engine's row: a start point of the one list, stages with words,
     /// and no name used twice.

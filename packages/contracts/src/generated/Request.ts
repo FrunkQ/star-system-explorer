@@ -1078,7 +1078,11 @@ route_tier?: string, at_s: bigint, } | { "op": "roll_profile", program: string, 
  * Also the campaign's own systems that have a place among the
  * stars, wherever they are: `own: [{system, name, star, xyz_pc}]`.
  */
-own?: boolean, } | { "op": "local_stars", centre?: string, position_pc?: [number, number, number], radius_pc?: number, t_myr?: number, systems?: Array<string>, limit?: number, } | { "op": "star_engines", 
+own?: boolean, } | { "op": "local_stars", centre?: string, position_pc?: [number, number, number], radius_pc?: number, t_myr?: number, systems?: Array<string>, limit?: number, 
+/**
+ * How long to follow the stars through the reach, seconds from the date (at most a million years).
+ */
+stream_s?: number, } | { "op": "star_engines", 
 /**
  * The system whose star is pushed.
  */

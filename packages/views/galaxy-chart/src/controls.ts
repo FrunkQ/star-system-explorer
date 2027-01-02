@@ -29,12 +29,12 @@ export const GALAXY_CONTROLS: ViewControlsSpec = {
  * Your systems, the Local galaxy (V3 gaps 17, 18 and 39; LG1, parity F1 and F2): Chart is the map seen from above with
  * each system on its stalk; 3D turns it (above, tilted, edge-on, Free by dragging) with drop lines and a depth stretch;
  * True shows each star in its own colour and light against black; Wireframe is the same space as lines. HUD in every
- * style: the grid (square, hex or Traveller's sector hexes) and the names; routes and the systems themselves always show.
+ * style: the grid (square, hex or Traveller's sector hexes), the names and each star's arrow (Paths of motion); routes and the systems themselves always show.
  */
 export const YOUR_SYSTEMS_CONTROLS: ViewControlsSpec = {
   styles: { chart: true, "3d": true, true: true, wireframe: true },
   flat: true,
   hud: true,
-  hudDraws: ["names", "scale"],
+  hudDraws: ["names", "scale", "orbits"],
   grade: true,
 };

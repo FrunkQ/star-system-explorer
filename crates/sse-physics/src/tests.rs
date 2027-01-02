@@ -9,14 +9,14 @@ fn pack(name: &str) -> PackManifest {
     PackManifest::from_json(&text).expect("pack")
 }
 
-fn physics_of(names: &[&str]) -> Physics {
+pub(crate) fn physics_of(names: &[&str]) -> Physics {
     let packs: Vec<PackManifest> = names.iter().map(|n| pack(n)).collect();
     let resolved = sse_pack::resolve(&packs, "0.1.0").expect("stack resolves");
     let sheet = Arc::new(Reference::from_packs(&packs).expect("sheet"));
     Physics::build(&packs, Some(&resolved), sheet, Arc::new(BTreeMap::new()))
 }
 
-const BASE: &[&str] = &["base-reference", "base-physics", "base-surface"];
+pub(crate) const BASE: &[&str] = &["base-reference", "base-physics", "base-surface"];
 
 #[test]
 fn a_stack_that_differs_only_in_names_has_the_same_physics_hash() {

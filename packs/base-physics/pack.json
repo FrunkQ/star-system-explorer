@@ -71942,6 +71942,130 @@
             "version": "1.0.0"
           },
           {
+            "constants": {
+              "G": "constants/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 2e+30,
+                  "a": 13153061651542.219,
+                  "b": 30000000000000.0,
+                  "k": 4218.783394929554,
+                  "m": 2e+30,
+                  "v": 1000.0
+                },
+                {
+                  "M": 2e+30,
+                  "a": 150000000000000.0,
+                  "b": 150000000000000.0,
+                  "k": 1633.927782981855,
+                  "m": 1e+30,
+                  "v": 30000.0
+                }
+              ],
+              "explain": {
+                "curious": "Our Sun's far comet cloud is jostled by passing stars, but its planets have been safe: a star would have to come nearly as close as they are.",
+                "science": "A fast pass kicks a body at a against its host by about 2 G m a/(b² v). Averaged round the orbit that adds 4 G² m² a²/(3 b⁴ v²) of energy, which equals the binding energy G M/(2a) at this size. The kick is a tide only while the body is well inside the pass, so the edge stops at b. To keep a body the passer must be slower than the pair's own escape speed at b; stars of the field go by far faster."
+              },
+              "formula": "e = b * cbrt(3 * M * b * v * v / (8 * G * m * m))\na = min(e, b)\nk = sqrt(2 * G * (M + m) / b)",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "M": {
+                  "kind": "orbit.host_mass",
+                  "name": "mass of the star or stars being passed",
+                  "unit": "kg"
+                },
+                "b": {
+                  "kind": "passing.distance",
+                  "name": "how close it comes",
+                  "unit": "m"
+                },
+                "m": {
+                  "kind": "passing.star_mass",
+                  "name": "mass of the star going by",
+                  "unit": "kg"
+                },
+                "v": {
+                  "kind": "passing.speed",
+                  "name": "how fast it goes by",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "What a passing star pulls loose",
+              "outputs": {
+                "a": {
+                  "kind": "passing.loose_beyond",
+                  "name": "worlds and comets circling farther out than this are pulled loose",
+                  "unit": "m"
+                },
+                "k": {
+                  "kind": "passing.keeps_below",
+                  "name": "only a star going by slower than this could take one for its own",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1515/9781400828722",
+                "text": "Binney, J. and Tremaine, S. 2008, Galactic Dynamics, second edition",
+                "where": "section 8.2, the distant-tide and impulse approximations, averaged over where the body is on its orbit"
+              }
+            },
+            "id": "sse.upheaval.passing_star",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "host_mass"
+              },
+              {
+                "letter": "m",
+                "port": "passing_mass"
+              },
+              {
+                "letter": "b",
+                "port": "distance"
+              },
+              {
+                "letter": "v",
+                "port": "speed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "a",
+                "port": "loose_beyond"
+              },
+              {
+                "letter": "k",
+                "port": "keeps_below"
+              }
+            ],
+            "positive": [
+              {
+                "port": "host_mass",
+                "says": "host mass"
+              },
+              {
+                "port": "passing_mass",
+                "says": "passing star's mass"
+              },
+              {
+                "port": "distance",
+                "says": "distance it passes at"
+              }
+            ],
+            "references": [
+              "Binney, J. and Tremaine, S. 2008, Galactic Dynamics, second edition. doi:10.1515/9781400828722"
+            ],
+            "shown": "a³ = 3 M b⁴ v² / (8 G m²), never past b",
+            "version": "1.0.0"
+          },
+          {
             "cost": "trivial",
             "equation": {
               "examples": [
@@ -161432,6 +161556,76 @@
           0
         ],
         "id": "particle.wavelength",
+        "range": null
+      },
+      {
+        "description": "how close a passing star comes",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "passing.distance",
+        "range": null
+      },
+      {
+        "description": "how slowly a star must pass to take a world for its own",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "passing.keeps_below",
+        "range": null
+      },
+      {
+        "description": "how far out a passing star pulls worlds and comets loose",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "passing.loose_beyond",
+        "range": null
+      },
+      {
+        "description": "how fast a star goes by",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "passing.speed",
+        "range": null
+      },
+      {
+        "description": "mass of a star going by",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "passing.star_mass",
         "range": null
       },
       {

@@ -24,6 +24,27 @@ fn galaxy_at(address: &str) -> Result<(Option<[i64; 3]>, Option<String>), Respon
     Ok((cell, Some(halo.to_string())))
 }
 
+impl pool::Sky {
+    /// The sky's ops, on whichever kernel reads them.
+    pub(crate) fn read(&self) -> Result<serde_json::Value, Response> {
+        let of = self.of.clone();
+        cosmos::with_world(
+            &self.seed,
+            &self.root,
+            &self.home,
+            None,
+            |st, world, now| {
+                let now = clock::galaxy_myr(now, self.at_s);
+                let sky = cosmos::sky_params()?;
+                match of {
+                    pool::Of::Stars(a) => sky::sky_from_here(st, world, &self.pins, &sky, a, now),
+                    pool::Of::Glow(a) => glow::sky_glow(st, &sky, a, now),
+                }
+            },
+        )
+    }
+}
+
 impl Kernel {
     pub(crate) fn galaxy_chart(
         &mut self,
@@ -818,6 +839,7 @@ impl Kernel {
             t_myr,
             systems,
             limit,
+            stream_s,
         }: args::LocalStars,
     ) -> Result<Response, Response> {
         let u = self.universe()?;
@@ -837,6 +859,7 @@ impl Kernel {
                     when: t_myr.unwrap_or(now + elapsed),
                     systems: &systems,
                     limit: limit.unwrap_or(5_000) as usize,
+                    stream_s,
                 },
             )
         })?;
@@ -915,34 +938,32 @@ impl Kernel {
                 None if frame::is_sol(&a) => Some(sky::Seat::Sun),
                 None => None,
             });
-        let elapsed = clock::elapsed_myr(&u.chronicle);
-        let sky = cosmos::with_world(&u.seed, &u.root, &u.home(), None, |st, world, now| {
-            sky::sky_from_here(
-                st,
-                world,
-                &pins,
-                &cosmos::sky_params()?,
-                sky::Ask {
-                    observer: observer.as_deref(),
-                    seat,
-                    position_pc,
-                    t_myr: t_myr.unwrap_or(now + elapsed),
-                    limit_mag: limit_mag.unwrap_or(6.5),
-                    band: band.as_deref().unwrap_or("V"),
-                    bands: bands.unwrap_or_default(),
-                    cone,
-                    max_stars: max_stars.unwrap_or(20_000) as usize,
-                    galaxies: galaxies.unwrap_or(true),
-                    stars: stars.unwrap_or(true),
-                    satellite_paths: satellite_paths.unwrap_or(false),
-                    galaxy_light: galaxy_light.unwrap_or(true),
-                    min_halo_msun: min_halo_msun.unwrap_or(0.0),
-                    galaxy_reach_mpc,
-                    points: points.unwrap_or(false),
-                    nebulae: nebulae.unwrap_or(false),
-                    part,
-                },
-            )
+        let sky = pool::sky(pool::Sky {
+            seed: u.seed,
+            root: u.root.clone(),
+            home: u.home(),
+            pins,
+            at_s: clock::campaign_now_s(&u.chronicle),
+            of: pool::Of::Stars(sky::Ask {
+                observer,
+                seat,
+                position_pc,
+                t_myr,
+                limit_mag: limit_mag.unwrap_or(6.5),
+                band: band.unwrap_or_else(|| "V".into()),
+                bands: bands.unwrap_or_default(),
+                cone,
+                max_stars: max_stars.unwrap_or(20_000) as usize,
+                galaxies: galaxies.unwrap_or(true),
+                stars: stars.unwrap_or(true),
+                satellite_paths: satellite_paths.unwrap_or(false),
+                galaxy_light: galaxy_light.unwrap_or(true),
+                min_halo_msun: min_halo_msun.unwrap_or(0.0),
+                galaxy_reach_mpc,
+                points: points.unwrap_or(false),
+                nebulae: nebulae.unwrap_or(false),
+                part,
+            }),
         })?;
         let mut sky = sky;
         if points == Some(true) {
@@ -965,22 +986,22 @@ impl Kernel {
         }: args::SkyGlow,
     ) -> Result<Response, Response> {
         let u = self.universe()?;
-        let elapsed = clock::elapsed_myr(&u.chronicle);
-        let glow = cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, now| {
-            glow::sky_glow(
-                st,
-                &cosmos::sky_params()?,
-                glow::Ask {
-                    position_pc,
-                    t_myr: t_myr.unwrap_or(now + elapsed),
-                    limit_mag: limit_mag.unwrap_or(6.5),
-                    band: band.as_deref().unwrap_or("V"),
-                    bands: bands.unwrap_or_default(),
-                    nside: nside.unwrap_or(32),
-                    part,
-                    strands_apart: strands_apart.unwrap_or(false),
-                },
-            )
+        let glow = pool::sky(pool::Sky {
+            seed: u.seed,
+            root: u.root.clone(),
+            home: u.home(),
+            pins: vec![],
+            at_s: clock::campaign_now_s(&u.chronicle),
+            of: pool::Of::Glow(glow::Ask {
+                position_pc,
+                t_myr,
+                limit_mag: limit_mag.unwrap_or(6.5),
+                band: band.unwrap_or_else(|| "V".into()),
+                bands: bands.unwrap_or_default(),
+                nside: nside.unwrap_or(32),
+                part,
+                strands_apart: strands_apart.unwrap_or(false),
+            }),
         })?;
         Ok(Response::SkyGlowed { glow })
     }

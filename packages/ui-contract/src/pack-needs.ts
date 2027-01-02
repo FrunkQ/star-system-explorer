@@ -42,6 +42,8 @@ export interface NeedsPlan {
   missing: { id: string; range: string; why: string; neededBy: string }[];
   totalBytes: number;
   cut: boolean;
+  /** Answered from the packs kept on this device, without asking Explorers (shell, device/shelf.ts). */
+  kept?: true;
 }
 
 const needsOf = (v: unknown): Need[] => (Array.isArray(v) ? v : []).filter((r): r is Need => !!r && typeof (r as Need).id === "string" && typeof (r as Need).range === "string");
@@ -77,6 +79,8 @@ export interface NeedRow {
   /** On Explorers: the highest version in range, and the newest of all; null when it has none (or was not asked). */
   fits: string | null;
   newest: string | null;
+  /** Those two are what this device keeps; Explorers was not asked. */
+  kept?: true;
 }
 
 /** Every requirement of a pack, with what the campaign has (Explorers not asked yet). */
@@ -128,6 +132,7 @@ export async function askNeeds(pack: PackDoc, stack: StackParts, get: typeof fet
   for (const r of asked) {
     r.fits = r.met ? (r.have?.version ?? null) : version(fit.plan, r.id);
     r.newest = version(newest.plan, r.id);
+    if (newest.plan.kept) r.kept = true;
   }
   return { ok: true, sheet: { rows, fit: fit.plan, newest: newest.plan } };
 }
@@ -174,6 +179,10 @@ export function needRowWords(r: NeedRow): string {
     ? "not in this campaign"
     : `you have ${r.have.version}${r.met ? "" : ", which is not a version it can use"}${r.have.where === "opening" ? " (one of SSE4's own)" : r.have.where === "campaign" ? " (this campaign's own)" : ""}`;
   if (r.have && !fetchable(r)) return `${needs}: ${have}.`;
+  if (r.kept) {
+    const other = r.newest && (!r.have?.version || newer(r.newest, r.have.version));
+    return `${needs}: ${have}.${other ? ` ${r.newest} is kept on this device.` : ""}`;
+  }
   const shelf = !r.newest
     ? "Not on Explorers."
     : r.met
@@ -211,7 +220,7 @@ export async function askPlan(needs: readonly Need[], get: typeof fetch = fetch)
   const packs = (body.packs as unknown[]).filter(
     (p): p is PlannedPack => isObj(p) && typeof p.id === "string" && typeof p.version === "string" && typeof p.sha256 === "string" && typeof p.metaUrl === "string" && explorersUrl(p.metaUrl) !== null,
   );
-  return { ok: true, plan: { packs, missing: body.missing as NeedsPlan["missing"], totalBytes: Number(body.totalBytes) || 0, cut: body.cut === true } };
+  return { ok: true, plan: { packs, missing: body.missing as NeedsPlan["missing"], totalBytes: Number(body.totalBytes) || 0, cut: body.cut === true, ...(body.kept === true ? { kept: true as const } : {}) } };
 }
 
 export type Fetched = { ok: true; packs: { doc: PackDoc; listing: ExplorersListing }[] } | { ok: false; why: string; pack: string };
