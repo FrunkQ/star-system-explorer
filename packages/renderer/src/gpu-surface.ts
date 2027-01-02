@@ -12,7 +12,7 @@
 // holds a pebble at 5 cm and the far ring 300 km off in one frame), sizes it, runs the frames, places the quality and
 // sharpens at rest; this is the ground's scene on it.
 import { corner, faceDepth, placeOnFace, pulledDepth } from "./corner.ts";
-import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CubeCamera, Group, Matrix4, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, RepeatWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, type Object3D, type Sprite, Vector2 } from "three";
+import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CubeCamera, Group, type InstancedMesh, Matrix4, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, RepeatWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, type Object3D, type Sprite, Vector2 } from "three";
 import { startFinish, type Finish } from "./finish.ts";
 import { dotAngle, dotPx, dotSprite, roundDots, setDots } from "./screen-dots.ts";
 import { createGroundWorlds, MOST_WORLDS, type DrawnWorld } from "./gpu-ground-worlds.ts";
@@ -52,7 +52,7 @@ import { castShadows, createSunShadow } from "./gpu-shadow.ts";
 import { GROUND_MARCH, type GroundClipmap } from "./ground-clipmap.ts";
 import type { Library } from "./materials/library.ts";
 import { createLaunch, type LaunchFrame, type LaunchOnGround } from "./gpu-launch.ts";
-import { discSlopes, frothToDraw, MAX_TRAINS, RIPPLES, ripplesLeft, SHOAL, trainsToDraw, type SeaOptics, type TrainDraw } from "./sea.ts";
+import { discSlopes, frothToDraw, MAX_TRAINS, RIPPLES, ripplesLeft, SHOAL, type SeaOptics, trainsOf } from "./sea.ts";
 import { Discard, Fn, If, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fract, fwidth, length, log, max, min, mix, normalize, normalWorld, modelWorldMatrix, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, uniformArray, vec2, vec3, vec4, acos, atan, clamp, sign, texture, uv, varying, cubeTexture, cameraProjectionMatrix, positionView, neutralToneMapping } from "three/tsl";
 import { createLampNodes } from "./gpu-lights.ts";
 import { airHere, NO_AIR, type StageLight } from "./lights.ts";
@@ -64,7 +64,7 @@ import type { LandingDust } from "./landing-dust.ts";
 import { makeLightClouds, type LightClouds } from "./gpu-light-cloud.ts";
 import { SHELL_CUBE, type ShellSky } from "./star-nebula.ts";
 import { airUnderDeck, lightAt, pastDrops, type GroundWeather } from "./ground-weather.ts";
-import { discRadiance, trueDisc, faceDim, fewColours, groundAir, IRR_MU_LO, IRR_TOP_H, sunThrough, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir, skyFromTables, skyRow, viewTableRows, type ViewTables } from "./ground-air.ts";
+import { discRadiance, trueDisc, faceDim, fewColours, groundAir, IRR_TOP_H, sunThrough, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir, skyFromTables, skyRow, viewTableRows, type ViewTables } from "./ground-air.ts";
 
 /** Time a frame gives to the view tables of a view that moved a little, ms, and the share of the last frame's time where
  * frames are slow anyway. */
@@ -238,6 +238,8 @@ export interface SurfaceFrame {
   star_lift?: number;
   /** True look: the night sky's light on level ground per unit sunlight, red, green, blue (night-sky.ts `nightSkyOnGround`). */
   starSky?: [number, number, number];
+  /** True look: what the air itself glows with of that light, per unit sunlight and steradian, at night-air.ts `NIGHT_KNOTS` up the sky. */
+  nightGlow?: readonly (readonly [number, number, number])[];
   /** True look: the ground's mean reflectance round the site, for the light it bounces into shadows (LT2); absent: 0.18. */
   groundAlbedo?: number;
   /**
@@ -292,35 +294,6 @@ export const RIVER_RIPPLES = [
 ] as const;
 /** Froth on a river where no sea sends the liquid's own froth reflectance (sea foam's, about 0.6; a stand-in). */
 const RIVER_FOAM_ALBEDO = 0.6;
-
-/**
- * The wind-sea drawn on the water (V10k): a few long-crested deep-water wave trains round the wind's direction, each
- * with its own wavelength and the deep-water dispersion ω² = g k, scaled so their combined variance is the kernel's
- * significant height (Hs = 4σ). Wavelength ratio to the peak, angle from the wind (radians), share of amplitude and
- * phase. A stand-in for a full spectrum (fudge register).
- */
-export const WAVE_TRAINS: readonly (readonly [number, number, number, number])[] = [
-  [1, 0, 0.6, 0],
-  [0.62, 0.45, 0.4, 1.7],
-  [1.5, -0.35, 0.45, 4.1],
-  [0.4, -0.8, 0.25, 2.9],
-];
-/** The peak train's amplitude for a significant height: Σ (A·share)²/2 = (Hs/4)². */
-export function waveAmplitude(wave_m: number): number {
-  const sum = WAVE_TRAINS.reduce((t, w) => t + w[2] * w[2], 0);
-  return (Math.max(0, wave_m) / 4) * Math.sqrt(2 / sum);
-}
-
-/** The stand-in trains for a significant height and peak period (V10k), in the form the shader draws. */
-export function standInTrains(wave_m: number, period_s: number, dir_rad: number, gravity_m_s2: number): TrainDraw[] {
-  if (!(wave_m > 0 && period_s > 0)) return [];
-  const kPeak = (4 * Math.PI * Math.PI) / (gravity_m_s2 * period_s * period_s);
-  const a = waveAmplitude(wave_m);
-  return WAVE_TRAINS.map(([len, ang, share, ph]) => {
-    const k = kPeak / len;
-    return { k, a: a * share, w: Math.sqrt(gravity_m_s2 * k), dir: dir_rad + ang, phase: ph };
-  });
-}
 
 /**
  * The mean share of a foam cell its soft streak covers: an ellipse fading from 0.35 to 0.95 of the cell's half-size,
@@ -461,6 +434,12 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uStarSky = uniform(new Vector3(0, 0, 0));
   // The aurora's light where the eye is, the mean over every way it comes: what thick air before a look sends on in place of what it stops.
   const uAurora = uniform(new Vector3(0, 0, 0));
+  // The starlight the air scatters (GpuDraw.nightGlow, night-air.ts), at four heights up the sky from the horizon.
+  const uNightGlow = [0, 1, 2, 3].map(() => uniform(new Vector3(0, 0, 0)));
+  const nightGlow = (up: Node<"float">): Node<"vec3"> => {
+    const u = sqrt(clamp(up, 0, 1)).mul(3).toVar();
+    return uNightGlow.slice(1).reduce<Node<"vec3">>((a, k, i) => mix(a, k, clamp(u.sub(i), 0, 1)), uNightGlow[0]!);
+  };
   // An eclipse (GpuDraw.eclipse, ground-worlds.ts): the star's colour as it lights the air, before what stands in front
   // takes its share (uSunRgb has it taken); the sky's share left on level ground, and along a look: each row's logarithm
   // and how it leans east and north. And the corona round the hidden star, as logarithms: distance, brightness.
@@ -642,7 +621,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const left = skyLeft(d).toVar();
     const own = clamp(uEclipsed.div(max(left.y, 1e-9)), 0, 1).toVar();
     const even = float(1 / (4 * Math.PI));
-    return uSkyRgb.mul(left).mul(read("gas", sky).mul(uPeak.x).mul(mix(min(ray, even), ray, own)).add(read("grain", sky).mul(uPeak.y).mul(mix(min(ph, vec3(even)), ph, own))).add(read("multi", sky).mul(uPeak.z)).mul(uSkyK));
+    return uSkyRgb.mul(left).mul(read("gas", sky).mul(uPeak.x).mul(mix(min(ray, even), ray, own)).add(read("grain", sky).mul(uPeak.y).mul(mix(min(ph, vec3(even)), ph, own))).add(read("multi", sky).mul(uPeak.z)).mul(uSkyK)).add(nightGlow(d.z));
   };
   /** Sunlight at a point (camera-relative position p; the eye when absent), through the air. */
   const sunT = (p?: Node<"vec3">) => transAt(p ? max(uEyeZ.add(p.z), 0) : uEyeZ, uSun.z);
@@ -654,7 +633,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
    */
   const skyLightOn = (n: Node<"vec3">, p?: Node<"vec3">) => {
     const h = p ? max(uEyeZ.add(p.z), 0) : uEyeZ;
-    const sky = tableAt("sky", uSun.z.sub(IRR_MU_LO).div(1 - IRR_MU_LO), h.div(uIrrTop));
+    const sky = exp(tableAt("sky", min(uSun.z, 0).add(sqrt(max(uSun.z, 0)).mul(0.5)).add(0.5), h.div(uIrrTop)));
     // The clear sky is brighter toward the sun, so ground tilted that way takes more of it (ground-sky.ts skyLean).
     const lean = max(float(1).add(uSkyLean.mul(dot(vec2(n.x, n.y), uSunFlat))), float(0));
     return weather.skyUnder(uSkyRgb.mul(uSkyLeft).mul(sky).mul(lean).add(uStarSky), h).mul(n.z.mul(0.5).add(0.5));
@@ -682,7 +661,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     // Near air stands in the same shade as the ground.
     const light = uSkyRgb.mul(uSkyLeft).mul(pick("gas").mul(uPeak.x).mul(ray).add(pick("grain").mul(uPeak.y).mul(ph)).add(pick("multi").mul(uPeak.z)));
     const trans = exp(pick("depth").negate()).toVar();
-    return { light: light.add(uAurora.mul(float(1).sub(trans))), trans };
+    return { light: light.add(uAurora.add(uNightGlow[0]!).mul(float(1).sub(trans))), trans };
   };
   /**
    * What the eye sees of light `lit` leaving the point at camera-relative position p: dimmed by the air between and
@@ -1603,7 +1582,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       // The shadow pass's key: where it stands and how it is set (it re-settles as the drawn ground under it sharpens);
       // the ship's model only by its identity, never its mesh's numbers.
       if (l?.ship && l.ship !== keyShip) (keyShip = l.ship), shipN++;
-      landerKey = l ? `${l.at_m}|${Math.round(l.ground_m * 1000)}|${l.slope?.map((v) => Math.round(v * 1e4)) ?? ""}|${l.legs_m?.map((v) => Math.round(v * 1000)) ?? ""}|${l.height_m}|${l.ship ? shipN : 0}|${l.heading_deg}|${Math.round((l.next ?? 0) * 200)}|${l.flight ? `${l.flight.up.map((v) => Math.round(v * 1e3))}|${l.flight.legs_out}|${l.flight.chute_m > 0}` : ""}` : "";
+      landerKey = l ? `${l.at_m}|${Math.round(l.ground_m * 1000)}|${l.slope?.map((v) => Math.round(v * 1e4)) ?? ""}|${l.up?.map((v) => Math.round(v * 500)) ?? ""}|${l.legs_m?.map((v) => Math.round(v * 1000)) ?? ""}|${l.height_m}|${l.ship ? shipN : 0}|${l.heading_deg}|${Math.round((l.next ?? 0) * 200)}|${l.flight ? `${l.flight.up.map((v) => Math.round(v * 1e3))}|${l.flight.legs_out}|${l.flight.chute_m > 0}` : ""}` : "";
     },
     setBuilt(things, lamp, soil, library) {
       builtHere.set(things, lamp, soil, library);
@@ -1839,7 +1818,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       uLow.value = 0;
       const sea = f.sea;
       uEyeXY.value.set(f.eye[0], f.eye[1], 0);
-      const { trains } = trainsToDraw(sea?.optics ?? {}, sea ? standInTrains(sea.wave_m, sea.period_s, sea.dir_rad, sea.gravity_m_s2) : []);
+      const trains = trainsOf(sea);
       uRipples.value = ripplesLeft(f.wave_slopes ?? GLINT_FALLBACK.slope_variance, trains);
       uWind.value = trains[0]?.dir ?? 0;
       uGravity.value = sea?.gravity_m_s2 ?? f.weather?.gravity_m_s2 ?? 9.8;
@@ -1929,6 +1908,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       }
       const sg = isTrue && f.starSky ? f.starSky : [0, 0, 0];
       uStarSky.value.set(sg[0]!, sg[1]!, sg[2]!);
+      uNightGlow.forEach((u, i) => u.value.set(...((isTrue && f.nightGlow?.[i]) || ([0, 0, 0] as const))));
       stars.visible = isTrue && !!f.stars;
       // The aurora (VP-AU7): shells seen from inside, over the site, in the sky's units.
       if (isTrue && f.aurora && !auroraSky) {
@@ -2127,8 +2107,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       }
       const late = (missed: ReadonlySet<Object3D>) => {
         missing = true;
-        let hole = !trueWhole;
-        for (const x of missed) if (x.parent === ground?.group || (x.parent === site && order.some((s) => meshes.get(s.key) === x))) hole = true;
+        let hole = false;
+        // A mesh with nothing in it is only there to have its shader built (gpu-plants.ts `standBy`): no picture waits for it.
+        for (const x of missed) if ((x as InstancedMesh).count !== 0 && (!trueWhole || x.parent === ground?.group || (x.parent === site && order.some((s) => meshes.get(s.key) === x)))) hole = true;
         return hole ? ("hold" as const) : ("show" as const);
       };
       if (!isTrue && f.tube) (tube ??= createTube(renderer)).render(scene, camera, f.tube);

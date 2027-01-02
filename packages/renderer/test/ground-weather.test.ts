@@ -326,3 +326,12 @@ test("virga: what dries up lands on nobody, hangs in its shafts over a part-cove
   assert.ok(in_it > 0.08 && in_it < 0.5, `${in_it}`);
   assert.ok(deepest(1) === 1 && deepest(0.1) > 3);
 });
+
+test("the air under a deck is worked out once while nothing about it changes, and again when something does", () => {
+  const ga = groundAir({ beta: [1e-2, 2e-2, 5e-2], scale_height: 8000 / 6.371e6 }, 6.371e6);
+  const deck = { cover: 0.6, base_m: 1000, top_m: 3000, lift_m: 1000, optical_depth: 9 };
+  const first = airUnderDeck(ga, deck, 2);
+  airUnderDeck(ga, deck, 0);
+  assert.equal(airUnderDeck(ga, { ...deck, cover: 0.2 }, 2), first, "how much sky it covers is not in it");
+  for (const other of [airUnderDeck(ga, deck, 500), airUnderDeck(ga, { ...deck, optical_depth: 10 }, 2), airUnderDeck(ga, { ...deck, base_m: 1200 }, 2)]) assert.notDeepEqual(other, first);
+});

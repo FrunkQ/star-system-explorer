@@ -25,6 +25,8 @@ pub(crate) struct Ask<'a> {
     /// It leaves from under a balloon, this high over the ground or where the craft's own gas bag holds it (LA5).
     pub aloft: Option<&'a Aloft>,
     pub works: &'a dyn Fn(f64) -> sse_record::groundlay::Groundworks,
+    /// Flown at a range of loads in place of once (FU1).
+    pub loads: Option<&'a sse_nav::fuelling::Ask>,
 }
 
 /// Where a launch from the air begins.
@@ -229,6 +231,17 @@ pub(crate) fn plan_ascent(a: Ask) -> Result<serde_json::Value, Response> {
         mouth_m: s.mouth_m,
         float: &nav.float,
     });
+    if let Some(ask) = a.loads {
+        let fly = |r: &Rocket| ascend_from(&nav.ascent, &site, wet.as_ref(), r, a.orbit_m);
+        let mut o = serde_json::json!({
+            "body": body.address.to_string(), "label": body.label, "source": source, "site": ground,
+            "gravity_m_s2": g, "fuelling": crate::fuelling::up(&nav, &rocket, ask, &fly)?,
+        });
+        if let Some(t) = at_s {
+            o["at_s"] = t.into();
+        }
+        return Ok(o);
+    }
     let out = ascend_from(&nav.ascent, &site, wet.as_ref(), &rocket, a.orbit_m).map_err(bad)?;
     let mut hz = hazards(&nav.ascent, &rocket, &out.outcome);
     if let (Some(l), None, None) = (&ground.under_liquid, &stood, &held) {

@@ -11,14 +11,14 @@
    "alone": true,
    "figures": {
     "wet_t": {
-     "v": 16200.0,
+     "v": 11600.0,
      "unit": "t",
      "src": "sea-dragon",
      "mark": "cited",
      "check": "unverified"
     },
     "dry_t": {
-     "v": 1800.0,
+     "v": 1300.0,
      "unit": "t",
      "src": "sea-dragon",
      "mark": "estimated",
@@ -26,7 +26,7 @@
      "why": "a pressure-fed stage's thick walls: about a tenth of its fuelled mass"
     },
     "propellant_t": {
-     "v": 14400.0,
+     "v": 10300.0,
      "unit": "t",
      "src": "sea-dragon",
      "mark": "derived",
@@ -301,14 +301,14 @@
    "alone": true,
    "figures": {
     "wet_t": {
-     "v": 2100.0,
+     "v": 5900.0,
      "unit": "t",
      "src": "sea-dragon",
      "mark": "cited",
      "check": "unverified"
     },
     "dry_t": {
-     "v": 230.0,
+     "v": 530.0,
      "unit": "t",
      "src": "sea-dragon",
      "mark": "estimated",
@@ -316,7 +316,7 @@
      "why": "a pressure-fed stage's thick walls: about a tenth of its fuelled mass"
     },
     "propellant_t": {
-     "v": 1870.0,
+     "v": 5370.0,
      "unit": "t",
      "src": "sea-dragon",
      "mark": "derived",
@@ -826,6 +826,14 @@
      "src": "sea-dragon",
      "mark": "cited",
      "check": "unverified"
+    },
+    "exhaust_km_s": {
+     "v": 2.5988,
+     "unit": "km s-1",
+     "src": "sea-dragon",
+     "mark": "estimated",
+     "check": "unverified",
+     "why": "265 s of specific impulse, which burns its propellant in about the study's 81 s"
     }
    },
    "points": [
@@ -1010,6 +1018,14 @@
      "src": "sea-dragon",
      "mark": "cited",
      "check": "unverified"
+    },
+    "exhaust_km_s": {
+     "v": 4.0109,
+     "unit": "km s-1",
+     "src": "sea-dragon",
+     "mark": "estimated",
+     "check": "unverified",
+     "why": "409 s of specific impulse in space, as summaries of the study give for hydrogen at a tank's own pressure"
     }
    },
    "points": [
@@ -3536,6 +3552,7 @@
    "launches": 0,
    "flown": false,
    "about": "Robert Truax's 1962 design at Aerojet: 150 m tall and 23 m across, floated out and launched from the sea, to put about 550 t in orbit. Never built or flown.",
+   "payload_t": 550,
    "stack": [
     {
      "no": 1,

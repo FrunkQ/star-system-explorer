@@ -33,6 +33,7 @@ Run after editing, and in check.sh with --check:
     python3 scripts/build-base-parts.py [--check]
 """
 import json
+import subprocess
 import math
 import re
 import sys
@@ -1697,12 +1698,17 @@ def build():
 def main():
     text = json.dumps(build(), indent=1, ensure_ascii=False) + "\n"
     if "--check" in sys.argv:
-        if not OUT.exists() or OUT.read_text() != text:
+        # What each design measures is written after, from its picture (scripts/door-sizes.mjs, which checks it).
+        now = json.loads(OUT.read_text()) if OUT.exists() else None
+        for d in now["provides"]["other"]["designs"] if now else []:
+            d.pop("sizes", None)
+        if now is None or json.dumps(now, indent=1, ensure_ascii=False) + "\n" != text:
             raise SystemExit("build-base-parts: packs/base-parts/pack.json is out of date; run scripts/build-base-parts.py")
         print("base-parts up to date")
         return
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(text)
+    subprocess.run(["node", str(ROOT / "scripts/door-sizes.mjs")], check=True)
     print(f"wrote {OUT.relative_to(ROOT)}")
 
 

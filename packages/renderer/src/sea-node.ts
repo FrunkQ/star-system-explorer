@@ -53,9 +53,13 @@ export function ripplesNode(site: Node<"vec2">, dx: Node<"vec2">, dy: Node<"vec2
       const way = vec2(cos(a), sin(a)).toVar();
       const k = ((2 * Math.PI) / length_m) * (1 + 0.13 * j);
       const shows = waveShows(dx.dot(way).abs().add(dy.dot(way).abs()).mul(k)).toVar();
-      // No crest runs straight for long: each is bent by a longer wave across it.
-      const bent = sin(vec2(way.y.negate(), way.x).dot(site).mul(k * RIPPLES.bend.over).add(i + 2.1 * j)).mul(RIPPLES.bend.by);
-      slope.addAssign(way.mul(cos(way.dot(site).mul(k).sub(w).add(bent).add(1.7 * i + 4.3 * j)).mul(steep).mul(shows)));
+      // Three or four even waves at one length cross in a lattice, which by day showed as a weave on the near water (the PC,
+      // 2 Jan 2027): each is bent over and over, and comes in groups, so no two stretches of it are alike.
+      const [along, over] = [way.dot(site).mul(k).toVar(), vec2(way.y.negate(), way.x).dot(site).mul(k).toVar()];
+      const wander = sin(over.mul(RIPPLES.bend.again).sub(along.mul(RIPPLES.bend.again * 0.6)).add(5.2 * i + 1.3 * j)).mul(RIPPLES.bend.more).toVar();
+      const bent = sin(over.mul(RIPPLES.bend.over).add(wander).add(i + 2.1 * j)).mul(RIPPLES.bend.by).add(wander.mul(0.7));
+      const group = sin(along.mul(RIPPLES.groups.over).sub(w.mul(RIPPLES.groups.over / 2)).add(over.mul(RIPPLES.groups.over * 0.7)).add(wander).add(3.3 * j + i)).mul(RIPPLES.groups.by).add(1).div(Math.sqrt(1 + RIPPLES.groups.by ** 2 / 2));
+      slope.addAssign(way.mul(cos(along.sub(w).add(bent).add(1.7 * i + 4.3 * j)).mul(steep).mul(shows).mul(group)));
       unseen.addAssign(each.mul(float(1).sub(shows.mul(shows))));
     });
   });

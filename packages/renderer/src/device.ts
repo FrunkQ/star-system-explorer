@@ -6,7 +6,12 @@ import { HeatWatch, loadProbe, loadQuality, probeKey, saveProbe, saveQuality, ty
 
 /** The device's capabilities and measured speed (VP4 probe.ts): read once a page, the speed cached on the device. */
 let capsRead: Promise<Capabilities> | null = null;
-let speedProbe: Promise<ProbeResult | null> | null = null;
+/** The page's measurings by what they measured (`probeKey`), one of each, and the last begun: they run one after another,
+ * as two at once slow each other. There was one for the page: where True's preparing asked for WebGPU first, a view that
+ * drew in WebGL2 was told for ever that its speed was on the way, and stayed at Light (RTX 4070, 2 Jan 2027). */
+const probes = new Map<string, Promise<ProbeResult | null>>();
+const speeds = new Map<string, ProbeResult>();
+let measuring: Promise<unknown> | null = null;
 export const speedListeners = new Set<() => void>();
 /** The heat watch is the visit's, not one view's: a hot device stays lowered on every view. */
 export const heat = new HeatWatch();
@@ -25,24 +30,47 @@ export async function deviceCaps(): Promise<Capabilities> {
   return capsRead;
 }
 
+type Measure = (caps: Capabilities) => Promise<ProbeResult | null>;
+const measured: Measure = (caps) => import("./probe-gpu.ts").then((m) => m.measureProbe(caps));
+
 /** The measured speed: the cached probe for this adapter and browser, else null while one is measured in the background. */
-export async function deviceSpeed(caps: Capabilities): Promise<ProbeResult | null> {
+export async function deviceSpeed(caps: Capabilities, measure: Measure = measured): Promise<ProbeResult | null> {
   const key = probeKey(caps, typeof navigator !== "undefined" ? navigator.userAgent : "");
   const kept = loadProbe(storage(), key);
   if (kept) return (lastSpeed = kept);
-  if (lastSpeed?.key === key) return lastSpeed;
-  if (!speedProbe) {
-    speedProbe = import("./probe-gpu.ts")
-      .then((m) => m.measureProbe(caps))
+  const had = speeds.get(key);
+  if (had) return (lastSpeed = had);
+  if (!probes.has(key)) {
+    const probe = (measuring ? measuring.then(() => measure(caps)) : measure(caps))
       .then((r) => {
+        // Begun again meanwhile (`measureAgain`): this one is let go.
+        if (probes.get(key) !== probe) return r;
         // A measure its own times disagree about does for this page; the next one measures again.
-        if (r) ((lastSpeed = { ...r, key }), r.steady && saveProbe(storage(), lastSpeed));
+        if (r) (speeds.set(key, (lastSpeed = { ...r, key })), r.steady && saveProbe(storage(), lastSpeed));
         for (const l of speedListeners) l();
         return r;
       })
       .catch(() => null);
+    probes.set(key, probe);
+    measuring = probe;
   }
   return null;
+}
+
+/**
+ * The speed once this page has it, and the kind of drawing it was measured with: the measuring is waited for if it is
+ * under way, and never when it is over. A listener (`onPlacementChange`) hears only a measuring that ends after it began
+ * to listen. The kind is the one the views draw with, which is not always the one `caps` names.
+ */
+export async function speedSettled(caps: Capabilities, measure: Measure = measured): Promise<{ speed: ProbeResult | null; backend: Capabilities["backend"] }> {
+  // Kept on this device the views' way: asked the other way it would be measured again, and the kept one written over.
+  const agent = typeof navigator !== "undefined" ? navigator.userAgent : "";
+  const had = lastSpeed ?? (["webgpu", "webgl2"] as const).map((backend) => loadProbe(storage(), probeKey({ ...caps, backend }, agent))).find((r) => r) ?? null;
+  // One already begun is the views' own, whichever kind it is.
+  if (!had && !measuring) await deviceSpeed(caps, measure);
+  const speed = had ?? (await measuring, lastSpeed);
+  const kind = speed?.key.split("|")[0];
+  return { speed, backend: kind === "webgpu" || kind === "webgl2" ? kind : caps.backend };
 }
 
 let doubted = false;
@@ -61,10 +89,11 @@ export async function measureAgain(): Promise<ProbeResult | null> {
   } catch {
     // Nothing kept.
   }
-  speedProbe = null;
+  probes.clear();
+  speeds.clear();
   lastSpeed = null;
   await deviceSpeed(caps);
-  return (await speedProbe) ?? null;
+  return (await measuring, lastSpeed);
 }
 
 /** The quality choice (More › Performance): kept on the device, and every open view is placed again at once. */

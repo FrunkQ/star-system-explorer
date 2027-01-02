@@ -335,6 +335,23 @@ function nearestDeck(fh: FromHere, z0: number, s: number): { i: number; z: numbe
   return best;
 }
 
+/** The same, worked out when a picture first reads it: on a flight down every level has its own, some 150 ms of work, and
+ * the clouds with depth (inside-layer.ts) never read it. */
+export function skyTableWhenRead(fh: FromHere, p_bar: number, mu0: number): SkyTable {
+  let made: SkyTable | null = null;
+  const it = () => (made ??= skyTable(fh, p_bar, mu0));
+  return {
+    p_bar,
+    mu0,
+    get before() { return it().before; },
+    get through() { return it().through; },
+    get cloud() { return it().cloud; },
+    get gap() { return it().gap; },
+    get reach() { return it().reach; },
+    get deck() { return it().deck; },
+  };
+}
+
 /** The table of lines of sight at a station, for the star `mu0` from straight up (0 or less: night). */
 export function skyTable(fh: FromHere, p_bar: number, mu0: number): SkyTable {
   const sl = slices(fh);

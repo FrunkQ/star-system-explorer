@@ -76,11 +76,17 @@ export function createInsideLayer(renderer: WebGPURenderer, backend: "webgpu" | 
     const queue = (renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device?.queue;
     if (!queue || timing) return;
     timing = true;
-    const t0 = performance.now();
+    // The card's answer can only be heard once the page is done with its own work, so the clock starts when it is: a page
+    // that takes 150 ms over each picture made every card look slow (both of the PC's fell to the flat decks, 2 Jan 2027).
+    // What a card did meanwhile goes uncounted, and rightly: it isn't what the picture waits for.
+    let freed = Infinity;
+    const free = new MessageChannel();
+    free.port1.onmessage = () => ((freed = performance.now()), free.port1.close());
+    free.port2.postMessage(0);
     await queue.onSubmittedWorkDone().catch(() => undefined);
     timing = false;
     if (disposed || quality() !== "auto") return;
-    took.push(performance.now() - t0);
+    took.push(Math.max(0, performance.now() - freed));
     if (took.length < JUDGED) return;
     const middle = took.sort((a, c) => a - c)[JUDGED >> 1]!;
     took = [];

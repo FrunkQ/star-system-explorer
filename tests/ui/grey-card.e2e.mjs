@@ -54,6 +54,9 @@ try {
   if (glare.error) throw new Error(glare.error);
   const say = (l) => l.map((v) => v.toFixed(0)).join(", ");
   console.log(`a point's light with its glare: inside ${say(glare.inside)}; at the edges ${say(glare.edge)}`);
+  // The last is an empty picture drawn straight after a bright one, in the same page frame.
+  const empty = glare.inside.pop();
+  assert.ok(empty < 1, `an empty picture wears the glare of the one before: ${empty.toFixed(1)}`);
   assert.ok(Math.min(...glare.inside) > 100, "a point inside shows no glare");
   assert.ok(Math.max(...glare.inside) <= 1.2 * Math.min(...glare.inside), "a point's glare changes as it moves");
   assert.ok(Math.max(...glare.edge) <= Math.max(...glare.inside), "a point at the edge flares");

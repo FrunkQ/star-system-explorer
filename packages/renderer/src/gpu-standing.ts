@@ -79,8 +79,8 @@ export interface StandingGpu {
   follow(heightAt: (x: number, y: number) => number, restart: boolean): boolean;
   /** The site box round the rock that follows the ground, [x0, y0, x1, y1] (null: none). */
   readonly followBox: readonly [number, number, number, number] | null;
-  /** Re-centre on the eye; `show` false hides it (other looks). */
-  place(eye: readonly [number, number, number], show: boolean): void;
+  /** Re-centre on the eye; `show` false hides it (other looks). `coming`: there may be rock once the ground is read, so its shader is built meanwhile. */
+  place(eye: readonly [number, number, number], show: boolean, coming?: boolean): void;
   /** How many triangles are drawn (0: none). */
   readonly triangles: number;
   dispose(): void;
@@ -148,6 +148,18 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
     const thrown: N = mix(vec3(0, 0, -1), nrm, under.x);
     return vec4(light.seen(sunPart.add(skyPart).add(bounceOf(light, alb, p, thrown).mul(openTex).mul(under.y)), p, under.y), 1);
   })();
+  // A mesh with nothing in it, in the scene while the ground's own read is awaited, so that the rock's shader is built with
+  // the land's (gpu-plants.ts `standBy` does the same): asked for only with the first cave face, the first whole picture of
+  // the ground waited 7 s for it alone (WebGL2, RTX 4070, 2 Jan 2027). Its geometry has a rock's own parts.
+  const none = new BufferGeometry();
+  for (const [name, size] of [["position", 3], ["albedo", 3], ["under", 2], ["kind", 1], ["normal", 3]] as const) none.setAttribute(name, new BufferAttribute(new Float32Array(3 * size), size));
+  none.setIndex([0, 1, 2]);
+  const standBy = new Mesh(none, mat);
+  standBy.count = 0;
+  standBy.visible = false;
+  standBy.frustumCulled = false;
+  castShadows(standBy);
+  group.add(standBy);
   let mesh: Mesh | null = null;
   let tris = 0;
   let kinds: BufferAttribute | null = null;
@@ -257,12 +269,14 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
       if (changed) kinds.needsUpdate = true;
       return changed;
     },
-    place(eye, show) {
+    place(eye, show, coming = false) {
       group.position.set(-eye[0], -eye[1], -eye[2]);
-      group.visible = show && tris > 0;
+      standBy.visible = coming && tris === 0;
+      group.visible = show && (tris > 0 || coming);
     },
     dispose() {
       if (mesh) mesh.geometry.dispose();
+      none.dispose();
       mat.dispose();
     },
   };

@@ -360,6 +360,30 @@ test("a busy page is not a hot device where the card keeps the budget by its own
   }
 });
 
+test("frames that stand in while shaders are built never lower a quick device's quality; slow frames once the picture is whole do", async () => {
+  for (const tier of ["gpu-high", "gpu-basic"] as const) {
+    const r = new TrueRun({ recipe: LAND, library: LIBRARY, pixels: PIXELS, backend: "webgl2", source: "render.land", tier, device: stub(0.05) });
+    await r.place();
+    const level = () => r.status().level;
+    let t = 0;
+    /** As the stage asks it (stage.ts `tick`). */
+    const frames = (ms: number, standing: boolean, until: number) => {
+      while (t < until) if ((t += ms) && !(standing && r.standsIn(t))) r.frame(ms, t, 3);
+    };
+    const start = level();
+    frames(40, true, 24_000);
+    if (tier === "gpu-basic") {
+      assert.ok(level() > start, "a slow device still gives way at once");
+      continue;
+    }
+    assert.equal(level(), start, "24 s of them, as on the RTX 4070");
+    frames(40, false, 27_000);
+    assert.equal(level(), start, "nor the tail of that work");
+    frames(40, false, 90_000);
+    assert.ok(level() > start, "a whole picture that stays slow is lowered as ever");
+  }
+});
+
 test("the ground's quality climbs back after a busy spell though the page's own work is never well under the budget", async () => {
   /** A 25 s hold-up, then 90 s of frames whose work takes the page `work` ms at any level, the card `card` at the finest. */
   const visit = async (work: number, card: number) => {

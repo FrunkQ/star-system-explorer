@@ -237,6 +237,10 @@ export interface ClipmapSetup {
   worn?: readonly WornStrip[];
   /** What this world's plants look like (VG4), when its tiles carry a living cover: drawn round the eye (ground-plants.ts). */
   living?: LivingLook;
+  /** The ground's own read (its caves, rocks and landforms) is still awaited. */
+  unread?: boolean;
+  /** What they will look like once the ground's own read has landed, where `living` must still wait for it: nothing grows, but the plants' shaders are built meanwhile. */
+  living_next?: LivingLook;
 }
 
 /** The wood round ground people keep open thins over this much of the clearing's own reach, half to one and a half times it (fudge register, LP2-cleared). */

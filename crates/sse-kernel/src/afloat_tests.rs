@@ -105,3 +105,64 @@ fn sea_dragon_leaves_from_the_sea_and_not_from_the_shore() {
     );
     assert_eq!(fly([45.0, 100.0])["code"], "no_liquid");
 }
+
+#[test]
+fn a_booster_lands_on_a_barge_that_can_carry_it() {
+    let mut k = crate::Kernel::new();
+    // An empty first stage, on its own legs and engines.
+    let lander = json!({"name": "booster", "mass_kg": 30000.0, "area_m2": 10.8, "cd": 1.0, "nose_radius_m": 1.8, "lift_to_drag": 0.0, "g_limit": 12.0,
+        "engine": {"thrust_n": 800000.0, "isp_s": 282.0, "propellant_kg": 4000.0}});
+    let barge = |mass_kg: f64, wide: f64, amp: f64| {
+        json!({"name": "the barge", "rated_kg": 200000.0, "radius_m": 15.0, "height_m": 6.1, "afloat": {
+            "hull": {"mass_kg": mass_kg, "mass_at_m": 45.0, "mass_up_m": 3.0, "square": true, "stations": [
+                {"at_m": 0.0, "width_m": wide, "depth_m": 6.1, "up_m": 3.05}, {"at_m": 91.0, "width_m": wide, "depth_m": 6.1, "up_m": 3.05}]},
+            "waves": [{"wavelength_m": 100.0, "amplitude_m": amp, "period_s": 8.0, "along_deg": 90.0}]}})
+    };
+    let mut fly = |at: [f64; 2], deck: Value| {
+        let r = send(
+            &mut k,
+            json!({"op": "plan_descent", "fixture": "Earth", "quick": true, "lander": lander, "lat_deg": at[0], "lon_deg": at[1], "deck": deck}),
+        );
+        assert_eq!(r["type"], "descent_planned", "{r}");
+        r["descent"].clone()
+    };
+    let says = |p: &Value, kind: &str| {
+        p["hazards"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|h| h["kind"] == kind)
+            .cloned()
+            .unwrap_or_default()
+    };
+    let calm = fly(SEA, barge(4.0e6, 30.0, 0.2));
+    assert_eq!(
+        says(&calm, "floating")["level"],
+        "ok",
+        "{}",
+        calm["hazards"]
+    );
+    assert_eq!(calm["verdict"], "landed", "{}", calm["hazards"]);
+    // The same barge in high waves tips too far, or comes up too fast to meet.
+    let rough = fly(SEA, barge(4.0e6, 30.0, 6.0));
+    assert_eq!(
+        rough["verdict"], "landed-on-a-bad-site",
+        "{}",
+        rough["hazards"]
+    );
+    // A narrow one stands by itself and falls over with a craft on it, and none floats ashore.
+    let narrow = fly(SEA, barge(3.0e5, 4.9, 0.0));
+    assert_eq!(
+        says(&narrow, "floating")["level"],
+        "danger",
+        "{}",
+        narrow["hazards"]
+    );
+    let ashore = fly([45.0, 100.0], barge(4.0e6, 30.0, 0.0));
+    assert_eq!(
+        says(&ashore, "floating")["level"],
+        "danger",
+        "{}",
+        ashore["hazards"]
+    );
+}

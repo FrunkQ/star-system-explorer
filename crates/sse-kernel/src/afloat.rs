@@ -8,18 +8,10 @@ use crate::err;
 use crate::protocol::Response;
 use crate::survey::{surveyed, From, Kept};
 use serde::{Deserialize, Serialize};
-use sse_nav::descent::{level, Hazard, Lander};
-use sse_nav::float::{afloat, ballast, hit, rides, settle, Hull, Liquid, Rest, Wave};
+use sse_nav::descent::{level, Deck, DeckAfloat, Hazard, Lander};
+use sse_nav::figures::{Face, Figures};
+use sse_nav::float::{afloat, ballast, hit, rides, settle, Hull, Liquid, Passing, Rest, Wave};
 use sse_surface::site::{site_over, SiteLimits, SiteReport};
-
-/// One wave train going by, and how far its way is from the hull's own heading.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Passing {
-    #[serde(flatten)]
-    pub wave: Wave,
-    #[serde(default)]
-    pub along_deg: f64,
-}
 
 /// A craft coming down on a liquid: the hull that meets it, and how far it
 /// hangs from straight up as it does.
@@ -29,6 +21,23 @@ pub struct Splash {
     pub hull: Hull,
     #[serde(default)]
     pub lean_deg: f64,
+}
+
+impl Splash {
+    /// How a craft meets a liquid, off its own parts and the way it comes down: on the shield that faced the air, on
+    /// its belly, or on its foot.
+    pub fn of(f: &Figures, v: &Lander, propellant_kg: f64) -> Option<Self> {
+        let face = f.shield.as_ref().map(|s| s.face);
+        let hung = v.chute.as_ref().map_or(0.0, |c| c.hangs_deg);
+        Some(Self {
+            hull: Hull::of_parts(f, propellant_kg)?,
+            lean_deg: match face {
+                _ if v.belly_down => 90.0,
+                Some(Face::Nose) => 180.0 - hung,
+                _ => hung,
+            },
+        })
+    }
 }
 
 pub(crate) struct Ask<'a> {
@@ -78,7 +87,7 @@ pub(crate) fn stand(hull: &Hull, q: &Liquid) -> Result<Stood, String> {
     let hung = ballast(&nav.float, hull, q)?;
     let whole = hung
         .as_ref()
-        .map_or_else(|| hull.clone(), |b| hull.with(b.wet_kg, b.at_m));
+        .map_or_else(|| hull.clone(), |b| hull.with(b.wet_kg, b.at_m, 0.0));
     let a = afloat(&nav.float, &whole, q)?;
     let rest = a
         .from(0.0)
@@ -99,6 +108,99 @@ pub(crate) fn stand(hull: &Hull, q: &Liquid) -> Result<Stood, String> {
         ballast_kg: hung.map_or(0.0, |b| b.wet_kg),
         rest,
     })
+}
+
+/// How a floating deck lies: deck up, and steady end to end and side to side. Its hull's own line above the surface, m.
+pub(crate) fn deck_line(hull: &Hull, q: &Liquid) -> Result<(Rest, f64), String> {
+    let a = afloat(&sse_nav::settings().float, hull, q)?;
+    let r = a
+        .from(90.0)
+        .filter(|r| a.result == "floats" && r.way == "level" && r.side_metacentre_m > 0.0);
+    match r {
+        Some(r) => Ok((r.clone(), r.mass_over_m - hull.mass_up_m)),
+        None => Err(a
+            .why
+            .first()
+            .cloned()
+            .unwrap_or_else(|| match a.result.as_str() {
+                "aground" => "it lies aground here".into(),
+                _ => "it turns over".into(),
+            })),
+    }
+}
+
+/// What a craft standing on a floating deck does to it, and what the waves do to the craft as it sets down.
+pub(crate) fn on_deck(
+    k: &Deck,
+    f: &DeckAfloat,
+    q: &Liquid,
+    craft: (f64, f64),
+    down: (f64, f64),
+    slope_limit_deg: f64,
+) -> Result<Vec<Hazard>, String> {
+    let (craft_kg, middle_m) = craft;
+    let (touchdown_m_s, limit_m_s) = down;
+    let h = |kind: &str, lv: &str, why: String| Hazard {
+        kind: kind.into(),
+        level: lv.into(),
+        source: "deck".into(),
+        why,
+    };
+    let (before, _) = deck_line(&f.hull, q)?;
+    let mut out = vec![];
+    let loaded = f
+        .hull
+        .with(craft_kg, f.hull.mass_at_m, k.height_m + middle_m);
+    match deck_line(&loaded, q) {
+        Ok((r, _)) => out.push(h(
+            "floating",
+            "ok",
+            format!(
+                "{} floats {:.1} m deep in {} and {:.2} m deeper with the craft on it",
+                k.name,
+                before.under_m,
+                q.name,
+                r.under_m - before.under_m
+            ),
+        )),
+        Err(why) => out.push(h(
+            "floating",
+            "danger",
+            format!("with the craft on it, {}: {why}", k.name),
+        )),
+    }
+    if f.waves.is_empty() {
+        return Ok(out);
+    }
+    let w: Vec<_> = f
+        .waves
+        .iter()
+        .map(|w| (w.wave.clone(), w.along_deg))
+        .collect();
+    let rides = rides(&sse_nav::settings().float, &f.hull, &before, &w)?;
+    // plumbing: the worst moment, when every wave train adds up.
+    let heave: f64 = rides
+        .iter()
+        .zip(&f.waves)
+        .map(|(r, w)| r.rise_m.abs() * core::f64::consts::TAU / w.wave.period_s)
+        .sum();
+    let tips: f64 = rides
+        .iter()
+        .map(|r| r.lean_deg.abs().max(r.roll_deg.abs()))
+        .sum();
+    out.push(h(
+        "heave",
+        level(touchdown_m_s + heave, limit_m_s),
+        format!(
+            "waves lift the deck at up to {heave:.1} m/s, which adds to {touchdown_m_s:.1} m/s of its own, limit {limit_m_s:.0} m/s"
+        ),
+    ));
+    out.push(h(
+        "sway",
+        level(tips, slope_limit_deg),
+        format!("waves tip the deck by up to {tips:.1}°, limit {slope_limit_deg:.0}°"),
+    ));
+    Ok(out)
 }
 
 /// What becomes of a craft that comes down on a liquid.

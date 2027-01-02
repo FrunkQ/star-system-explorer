@@ -40,6 +40,13 @@ test("cloud is the area's share, and what stands over the place itself where the
   assert.equal(over(clear, 0), undefined, "clear sky is said once");
 });
 
+test("a tide is what comes and goes: a planet's bulge that stands still on its moon is none", () => {
+  const sea = (by: object[]) => ({ ...at(0), sea: { liquid: "methane", wave_m: 0.5, period_s: 6, tides: { by } } }) as PlaceWeather;
+  const still = { raiser: "host", range_m: 150, period_h: null };
+  assert.equal(line(sea([still]), "tide"), undefined);
+  assert.match(line(sea([still, { raiser: "moon 1", range_m: 2, period_h: 12 }]), "tide")!, /^2(\.0)?\s?m between/);
+});
+
 test("the world's own liquids and its own day", () => {
   const mm = (i: number) => at(i).now.falling_mm_day!.toFixed(1);
   assert.equal(line(at(0), "falling"), `Rain, ${mm(0)} mm a day`);

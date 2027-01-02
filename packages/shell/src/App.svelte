@@ -15,7 +15,7 @@
   import { APP_VERSION, createShare, type Share } from "./share.svelte.ts";
   import SiteUpdate from "./SiteUpdate.svelte";
   import { partMissing } from "./site-update.ts";
-  import { cameFromExplorers, campaignUniverse, chooseNextUniverse, clearStored, download, downloadRescue, fileSave, fullSave, isLeaving, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, recordOf, readStored, setAside } from "./campaign-store.ts";
+  import { cameFromExplorers, campaignUniverse, chooseNextUniverse, clearStored, download, downloadRescue, fileSave, fullSave, isLeaving, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, readToKeep, recordOf, readStored, setAside } from "./campaign-store.ts";
   import Publish from "./publish/Publish.svelte";
   import { PublishSheet } from "./publish/publish.svelte.ts";
   import OldScreens from "./OldScreens.svelte";
@@ -1389,8 +1389,12 @@
   // of its own that the ticks cannot put off (31 Dec 2026: with the clock running nothing was kept until it stopped).
   let clockTimer: ReturnType<typeof setTimeout> | undefined;
   let lastMade = "";
+  /** The last autosave begun: an older one still asking for the record gives way to it. */
+  let saving = 0;
   async function autosave(mine: number) {
-    const save = await currentSave();
+    const s = session;
+    const turn = ++saving;
+    const save = await readToKeep(currentSave, () => turn === saving && mine === changes && !!s && session === s && !isLeaving(), () => (saveProblem = "Not kept in this browser yet: the campaign could not be read from the engine. Still trying."));
     if (!save) return;
     const bad = await keepSave(save);
     if (mine === changes) keeping = false;
@@ -1420,7 +1424,7 @@
     if (!session) return null;
     clearTimeout(saveTimer);
     const mine = ++changes;
-    const save = await currentSave();
+    const save = await currentSave().catch(() => null);
     const bad = save ? await keepSave(save) : "it could not be read from the engine";
     // Kept, or the GM is told it is not and chooses: either way there is nothing more to warn of.
     if (mine === changes) keeping = false;

@@ -8,7 +8,7 @@ const out: Out = {};
 (async () => {
   try {
     if (new URLSearchParams(location.search).has("glare")) {
-      const inside = await glareAt([[480, 270], [487, 270], [495, 270], [511, 277], [530, 290]]);
+      const inside = await glareAt([[480, 270], [487, 270], [495, 270], [511, 277], [530, 290], [-90, -90]]);
       const edge = await glareAt([[1, 270], [0, 270], [959, 270], [480, 0], [0, 539]]);
       (window as unknown as { __done: Out }).__done = { inside, edge };
       return;

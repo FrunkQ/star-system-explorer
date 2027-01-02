@@ -74,6 +74,8 @@ export interface LanderPose {
   ground_m: number;
   /** That plane's rise per metre east and north (its tilt on the slope; absent: level). */
   slope?: [number, number];
+  /** Afloat (FL4): which way its top points, unit, site frame, in place of `slope`; `ground_m` is then its foot's height. */
+  up?: readonly [number, number, number];
   /** Each stock leg's pad below the lander's own plane, metres (+ let out downhill, − pushed in; lander-rest.ts `legs_m`). */
   legs_m?: number[];
   /** Which way its front faces, degrees from north toward east. */
@@ -831,7 +833,8 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       group.quaternion.setFromAxisAngle(new Vector3(0, 0, 1), (-p.heading_deg * Math.PI) / 180).premultiply(tilt);
       setLegs(p.legs_m, s);
       const fl = p.flight;
-      if (fl) group.quaternion.setFromAxisAngle(new Vector3(0, 0, 1), (-p.heading_deg * Math.PI) / 180).premultiply(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(...fl.up).normalize()));
+      const top = fl?.up ?? p.up;
+      if (top) group.quaternion.setFromAxisAngle(new Vector3(0, 0, 1), (-p.heading_deg * Math.PI) / 180).premultiply(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(...top).normalize()));
       for (const l of legs) l.leg.visible = l.pad.visible = !fl || fl.legs_out;
       for (const b of turning) {
         b.mesh.quaternion.setFromAxisAngle(b.about, fl?.blades_turn ? movedBy(b.moves, fl.t_s) : 0);

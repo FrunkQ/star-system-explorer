@@ -1597,6 +1597,9 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("flight.air_turning", "how fast a world and its air turn along a craft's way, radians a second"),
     ("flight.turning_along", "push a turning world's air gives a craft along its way"),
     ("flight.turning_across", "push a turning world's air gives a craft square to its way"),
+    // Down out of a round orbit (LA10).
+    ("flight.leaving_burn", "speed a craft takes off to come down out of its orbit"),
+    ("flight.lowest_speed", "speed of a craft at the lowest point of its way down from orbit"),
     // A craft that stops in one short, hard burn (LA8).
     ("flight.settle_speed", "speed a craft settles onto the ground at"),
     ("flight.blast_slowing", "how hard a last burn slows a craft, its weight taken off"),

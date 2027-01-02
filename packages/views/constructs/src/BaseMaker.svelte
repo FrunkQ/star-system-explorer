@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { CANS_MOST, craterNear, digsOf, digReach, makeBase, makeFloating, makeOrbital, makeRock, linksOf, shipsFuelled, groundReach, restyled, stationPackData, waresOf, type BasePlan, type BuildRecipe, type Bowl, type MadeBase, type MadeOrbital } from "../../../renderer/src/index.ts";
+  import { withSizes, CANS_MOST, craterNear, digsOf, digReach, makeBase, makeFloating, makeOrbital, makeRock, linksOf, shipsFuelled, groundReach, restyled, stationPackData, waresOf, type BasePlan, type BuildRecipe, type Bowl, type MadeBase, type MadeOrbital } from "../../../renderer/src/index.ts";
   import { baseOrders, packDesigns, placeWords, putConstructs, readBaseSpot, readPartsFile, say, sayNumber, shapeOf, spotBeside, systemOfPlace, type AloftAir, type AloftSpot, type BaseDesignRules, type BaseOrderRow, type BaseSite, type BaseSpot, type ConstructPlace, type DressingCandidate, type GroundSpot, type PartsFile, type PowerKind, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
   import Afloat from "./Afloat.svelte";
   import BasePicture from "./BasePicture.svelte";
@@ -235,7 +235,7 @@
     if (!problem && stood.length) onadded(stood[0]!.address, `${stood.map((x) => x.label).join(", ")} on and round ${world.label}`);
   }
   async function putOrbital(o: MadeOrbital, title: string, at: ConstructPlace, adopt?: string) {
-    const built = plainJson(o.recipe ? { build: { ...o.recipe, name: title } } : o.station!);
+    const built = plainJson(o.recipe ? withSizes({ build: { ...o.recipe, name: title } }, palette) : o.station!);
     const from = adopt ? { adopt, made: built } : { design: { id: "base-colony", kind: "station", label: title, made: built } };
     return putConstructs(session, workspace, { name: title, set: [{ from, name: title, at }], since_present_s: await putAt(session, workspace), players_know: known });
   }

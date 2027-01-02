@@ -3,7 +3,7 @@
 // half the kernel, and flashed as a wide glow for the one frame it stood there.
 import GaussianBlurNode from "three/addons/tsl/display/GaussianBlurNode.js";
 import { Fn, float, min, step, texture, uv, vec2, vec4 } from "three/tsl";
-import { type NodeBuilder, type NodeMaterial, type RenderTarget, type TextureNode, type UniformNode, type Vector2, type Node } from "three/webgpu";
+import { NodeUpdateType, type NodeBuilder, type NodeMaterial, type RenderTarget, type TextureNode, type UniformNode, type Vector2, type Node } from "three/webgpu";
 
 /** What three's node keeps to itself and this one uses. */
 interface Inside {
@@ -37,6 +37,12 @@ export function blurReads(n: number, paired: boolean): { middle: number; reads: 
 export class GlareBlurNode extends GaussianBlurNode {
   static get type() {
     return "GlareBlurNode";
+  }
+  constructor(...a: ConstructorParameters<typeof GaussianBlurNode>) {
+    super(...a);
+    // Blurred again for every picture. Three does it once a page frame, so a second picture drawn within one (a still, a
+    // postcard, a look at rest) wore the first one's glare: the sea's Sun path, where the camera had pointed before.
+    this.updateBeforeType = NodeUpdateType.RENDER;
   }
   override setup(builder: NodeBuilder) {
     const out = super.setup(builder);

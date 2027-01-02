@@ -41,6 +41,7 @@ import mars_landers
 import titan_lander
 import starship  # noqa: E402
 import rover  # noqa: E402
+import barge
 import rovers_mars  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -419,12 +420,21 @@ class B:
         return r
 
 
-def design(id_, name, build, *, year, about, cls="ship", structure_t=None, crew=None):
+def design(id_, name, build, *, year, about, cls="ship", structure_t=None, crew=None, lander=None):
     r = build.recipe(structure_t=round(structure_t, 3) if structure_t else None, crew=crew, cargo_t=getattr(build, "cargo_t", None))
     d = {"format": "sse.design/1", "id": id_, "name": name, "class": cls, "about": about, "made": {"build": r}, "year": year}
     if crew:
         d["fit_out"] = {"crew": crew}
+    if lander:
+        d["lander"] = lander
     return d
+
+
+# How Apollo's command module came in and down: 4.9 t as it met the sea, three main parachutes 25.4 m across. Its drag and
+# lift are its makers' round figures; the parachutes' drag is what brings that weight down at the 9.5 m/s the crews met. It hung from them
+# leaning 27.5 degrees, so that an edge of its shield cut into the sea.
+CM_COMES_DOWN = {"name": "Apollo command module", "mass_kg": 4930, "area_m2": 12.0, "cd": 1.3, "nose_radius_m": 4.7, "lift_to_drag": 0.3, "steered": True,
+                 "chute": {"area_m2": 1520.0, "cd": 0.57, "max_mach": 0.6, "max_q_pa": 6000.0, "hangs_deg": 27.5}, "heat_limit_w_cm2": 700.0, "g_limit": 20.0, "touchdown_m_s": 10.0}
 
 
 def wing(total, across):
@@ -518,7 +528,7 @@ def family_designs():
             b.add("apollo-high-gain", sm, "behind", key="high-gain", ring_m=1.75, clock_deg=128)
         add(id_, nm, b, yr, "The cone of the command module on its service module." + (" The high-gain antenna stands off the service module." if hg else ""), structure_t=11.9, crew=3)
     b = B("Apollo command module"); b.add("cap-apollo", key="cm")
-    add("apollo-cm", "Apollo command module", b, 1966, "The command module alone, as it was catalogued on the way to and from the Moon.", structure_t=5.8, crew=3)
+    add("apollo-cm", "Apollo command module", b, 1966, "The command module alone, as it was catalogued on the way to and from the Moon. It comes down on the sea under three parachutes.", structure_t=5.8, crew=3, lander=CM_COMES_DOWN)
     b = B("Lunar module"); d = b.add("lm-descent", key="descent")
     b.add("lm-gear", d, "port", point="gear", key="gear")
     # Standing as it landed, along its thrust axis: legs down (-x) from the corners, the ascent stage on the front face.
@@ -921,21 +931,23 @@ def studies():
                 "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "a study's figures"},
                 "engine": engine, "year": 1962, "year_src": "the study's year: never built or flown", "credit": "sea-dragon", "check": "unverified"}
 
-    def engine(id_, name, thrust, L, R):
+    def engine(id_, name, thrust, L, R, isp_s, why):
         return {"id": id_, "name": name, "kind": "engine", "alone": False,
-                "figures": {"thrust_n": {"v": thrust, "unit": "N", "src": "sea-dragon", "mark": "cited", "check": "unverified"}},
+                "figures": {"thrust_n": {"v": thrust, "unit": "N", "src": "sea-dragon", "mark": "cited", "check": "unverified"},
+                            "exhaust_km_s": {"v": round(isp_s * G0 / 1000, 4), "unit": "km s-1", "src": "sea-dragon", "mark": "estimated", "check": "unverified", "why": why}},
                 "points": [pt("mount", "front", [L, 0, 0], [1, 0, 0], size=R, lines=["propellant", "power"])],
                 "shape": {"hint": "lathe", "length_m": L, "radius_m": R, "profile": [[0, 1], [0.7, 0.45], [1, 0.35]], "shape_src": "estimated: one very large pressure-fed bell"},
                 "scale": {"law": "volume", "stretch": True, "widen": True, "src": "a drawing size only"}, "year": 1962, "year_src": "the study's year", "credit": "sea-dragon", "check": "unverified"}
 
     parts = [
-        stage("sd-stage-1", "Sea Dragon first stage", 80.0, 11.5, 1800.0, 16200.0, 355.8e6, 81, "sd-engine-1"),
-        stage("sd-stage-2", "Sea Dragon second stage", 55.0, 11.5, 230.0, 2100.0, 62.8e6, 260, "sd-engine-2", profile=[[0, 1], [0.8, 1], [1, 0.55]]),
-        engine("sd-engine-1", "Sea Dragon first-stage engine (RP-1 and oxygen, pressure-fed)", 355.8e6, 12.0, 9.0),
-        engine("sd-engine-2", "Sea Dragon second-stage engine (hydrogen and oxygen, pressure-fed)", 62.8e6, 10.0, 8.0),
+        stage("sd-stage-1", "Sea Dragon first stage", 80.0, 11.5, 1300.0, 11600.0, 355.8e6, 81, "sd-engine-1"),
+        stage("sd-stage-2", "Sea Dragon second stage", 55.0, 11.5, 530.0, 5900.0, 62.8e6, 260, "sd-engine-2", profile=[[0, 1], [0.8, 1], [1, 0.55]]),
+        engine("sd-engine-1", "Sea Dragon first-stage engine (RP-1 and oxygen, pressure-fed)", 355.8e6, 12.0, 9.0, 265, "265 s of specific impulse, which burns its propellant in about the study's 81 s"),
+        engine("sd-engine-2", "Sea Dragon second-stage engine (hydrogen and oxygen, pressure-fed)", 62.8e6, 10.0, 8.0, 409, "409 s of specific impulse in space, as summaries of the study give for hydrogen at a tank's own pressure"),
     ]
     rockets = [{"id": "sea-dragon", "name": "Sea Dragon", "family": "Sea Dragon", "year": 1962, "launches": 0, "flown": False,
                 "about": "Robert Truax's 1962 design at Aerojet: 150 m tall and 23 m across, floated out and launched from the sea, to put about 550 t in orbit. Never built or flown.",
+                "payload_t": 550,
                 "stack": [{"no": 1, "stage": "sd-stage-1", "count": 1}, {"no": 2, "stage": "sd-stage-2", "count": 1}]}]
     return {"about": "Rockets designed but never flown, built from the same kind of parts as the flown ones. Authored by scripts/spaceflight/build_craft.py.",
             "sources": {"sea-dragon": src}, "parts": forms.dress(parts) + balloons.parts(pt) + mars_landers.parts(pt) + titan_lander.parts(pt), "rockets": rockets}
@@ -1099,6 +1111,7 @@ def main():
     families += starship.designs()
     families += balloons.designs() + mars_landers.designs() + titan_lander.designs()
     families += rover.designs(B, design) + rovers_mars.designs(B, design)
+    families += barge.designs()
     fam_ids = {d["id"] for d in families}
     unknown_words = {}
     probes = {}  # recipe hash -> design
@@ -1166,8 +1179,8 @@ def main():
     asc["points"].append(pt("roof", "port", [0, 0, 0], [1, 0, 0]))
     w(os.path.join(PARTS_PACK, "builds/craft-parts.json"), {
         "about": "The simple parts every historic craft is built from (bodies by shape, arrays, dishes, antennas, legs, wheels, booms, open trusswork) and the custom shapes the families need. Drawing sizes, marked estimated. Written by scripts/spaceflight/build_craft.py; do not edit by hand.",
-        "sources": {**ENGINE_SOURCES, **forms.SOURCES, **starship.SOURCES, **rover.SOURCES, **rovers_mars.SOURCES},
-        "parts": forms.dress(GENERIC + FAM_PARTS + SC_ENGINES) + forms.rounded(starship.parts()) + forms.rounded(rover.parts(part, pt)) + forms.rounded(rovers_mars.parts(part))})
+        "sources": {**ENGINE_SOURCES, **forms.SOURCES, **starship.SOURCES, **rover.SOURCES, **rovers_mars.SOURCES, **barge.SOURCES},
+        "parts": forms.dress(GENERIC + FAM_PARTS + SC_ENGINES) + forms.rounded(starship.parts()) + forms.rounded(rover.parts(part, pt)) + forms.rounded(rovers_mars.parts(part)) + forms.rounded(barge.parts())})
     w(os.path.join(PARTS_PACK, "builds/mir.json"), mir_assembly())
     w(os.path.join(PARTS_PACK, "builds/tiangong.json"), tiangong_assembly())
     w(os.path.join(PARTS_PACK, "builds/studies.json"), studies())
