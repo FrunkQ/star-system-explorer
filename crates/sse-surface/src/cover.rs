@@ -917,7 +917,10 @@ impl Drainage {
         for w in SLOPE_WIDTHS {
             let reach = self.reach * w;
             let wide = reach * radius_m;
-            let (sin_a, down_e, _) = slope_round(&mut |p| ground(wide, p), v, h, reach, radius_m);
+            // The heights are smoothed over the width already, so they are asked half of it apart: farther, and a cliff
+            // counts whole in a square round it.
+            let apart = 0.5 * reach;
+            let (sin_a, down_e, _) = slope_round(&mut |p| ground(wide, p), v, h, apart, radius_m);
             let of = [speed, self.brunt_s, sin_a, wide];
             let fallen =
                 sse_physics::run("sse.climate.slope_wind_fall", &of).map_or(0.0, |o| o[0] / speed);

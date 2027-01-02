@@ -23,10 +23,14 @@ walls) and the globe's light draws them. Two other things spoilt the picture.
   It is now a very long night.
 - The grid's sand sums are read off one curve a height, not run for each cell.
 
+- Slopes are read from heights smoothed over their width (`Measured::height_soft`, a quadratic B-spline), half of it
+  apart. Four plain heights a whole width apart counted a cliff whole inside a square and not at all outside, which drew
+  strips and square corners on the RTX 4070 (2 Jan 2027).
+
 ## Checked
 
-- Mars's swept share of bare ground: 18.7% (17% at IC3), by band 90S-55S-30S-0-30N-55N-90N 0.80 0.23 0.17 0.15 0.08
-  0.19. Its swept ground reflects 0.100, its mantled ground 0.296.
+- Mars's swept share of bare ground: 19.5% (17% at IC3), by band 90S-55S-30S-0-30N-55N-90N 0.78 0.25 0.18 0.16 0.09
+  0.14. Its swept ground reflects 0.099, its mantled ground 0.296.
 - Tests hold the table's lifting to the sum it is read off, within a tenth on average where it decides between dust and
   bare rock, on every world the surface tests build.
 - The cone test (`slope_winds_sweep_a_cones_flanks`) was lit by Earth's sunlight until PR 1613 gave its Mars 586 W/m². In
@@ -41,6 +45,6 @@ walls) and the globe's light draws them. Two other things spoilt the picture.
 
 ## Left
 
-- Not yet seen on the PC.
+- The smoothed slopes are not yet seen on the PC.
 - Real Mars is darkest in Syrtis Major and Acidalia, which need the winds that cross the equator
   (`pq19-band-winds-only`).

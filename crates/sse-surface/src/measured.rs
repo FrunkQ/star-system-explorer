@@ -521,6 +521,24 @@ impl Measured {
         }
     }
 
+    /// PQ19d: [`Measured::height`] with the ground read through a smooth round weight a few samples of `level` wide
+    /// ([`soft`]), for a slope taken over that width: read from heights that pass through each sample, a cliff counts
+    /// whole inside a square round it and not at all outside, and the ground its wind keeps clear has square corners.
+    pub fn height_soft(&self, d: [f64; 3], level: u8) -> f64 {
+        let lv = self.level_at(d, level.min(self.top_at(d)));
+        let bed = soft(lv, d)
+            + self
+                .coast
+                .get(lv.level as usize)
+                .map_or(0.0, |c| soft(c, d));
+        let ice = self.ice_m(d, level);
+        if self.floats_at(d, level, bed, ice) {
+            bed
+        } else {
+            bed + ice
+        }
+    }
+
     /// Whether the measured ice at a direction floats: it is too thin for its weight to reach the sea floor
     /// (an ice shelf, such as the Ross or Ronne).
     pub fn ice_floats(&self, d: [f64; 3], level: u8) -> bool {
@@ -617,23 +635,54 @@ fn floats(bed_m: f64, ice_m: f64) -> bool {
     ice_m > 0.0 && bed_m < 0.0 && ice_m * ICE_OVER_SEA < -bed_m
 }
 
+/// The tile of a level a direction lies in, and its place there in samples from the border's first.
+fn place(lv: &Level, d: [f64; 3]) -> Option<(&[i32], f64, f64)> {
+    let s = lv.samples as f64;
+    let n = (1u64 << lv.level) as f64 * s;
+    let (f, u, v) = face_of(d);
+    let ci = (u + 1.0) * 0.5 * n - 0.5;
+    let cj = (v + 1.0) * 0.5 * n - 0.5;
+    let last = (1u64 << lv.level) as f64 - 1.0;
+    let tx = sse_core::math::floor(ci / s).clamp(0.0, last);
+    let ty = sse_core::math::floor(cj / s).clamp(0.0, last);
+    let t = lv.tile(f, tx as u32, ty as u32)?;
+    // Local position with the border: -0.5..s-0.5 maps to 0.5..s+0.5.
+    let li = (ci - tx * s + 1.0).clamp(0.0, s + 1.0);
+    let lj = (cj - ty * s + 1.0).clamp(0.0, s + 1.0);
+    Some((t, li, lj))
+}
+
+/// PQ19d: a level read at a direction through the quadratic B-spline of the nine samples round it, metres: a smooth,
+/// nearly round weight, whose slopes change without a corner. It asks for no sample past a tile's border.
+// plumbing: a smoothing read of the map.
+fn soft(lv: &Level, d: [f64; 3]) -> f64 {
+    let Some((t, li, lj)) = place(lv, d) else {
+        return 0.0;
+    };
+    let (s, w) = (lv.samples as f64, lv.samples as usize + 2);
+    let along = |x: f64| {
+        let i = sse_core::math::floor(x + 0.5).clamp(1.0, s);
+        let f = x - i;
+        let (a, b) = (0.5 - f, 0.5 + f);
+        (i as usize - 1, [0.5 * a * a, 0.75 - f * f, 0.5 * b * b])
+    };
+    let ((i, wi), (j, wj)) = (along(li), along(lj));
+    let mut sum = 0.0;
+    for (q, y) in wj.iter().enumerate() {
+        for (p, x) in wi.iter().enumerate() {
+            sum += x * y * t[(j + q) * w + i + p] as f64;
+        }
+    }
+    sum
+}
+
 /// A level read at a direction, metres: bicubic between its sample centres, passing through each.
 fn sample(lv: &Level, d: [f64; 3]) -> f64 {
     {
         let s = lv.samples as f64;
-        let n = (1u64 << lv.level) as f64 * s;
-        let (f, u, v) = face_of(d);
-        let ci = (u + 1.0) * 0.5 * n - 0.5;
-        let cj = (v + 1.0) * 0.5 * n - 0.5;
-        let last = (1u64 << lv.level) as f64 - 1.0;
-        let tx = sse_core::math::floor(ci / s).clamp(0.0, last);
-        let ty = sse_core::math::floor(cj / s).clamp(0.0, last);
-        let Some(t) = lv.tile(f, tx as u32, ty as u32) else {
+        let Some((t, li, lj)) = place(lv, d) else {
             return 0.0;
         };
-        // Local position with the border: -0.5..s-0.5 maps to 0.5..s+0.5.
-        let li = (ci - tx * s + 1.0).clamp(0.0, s + 1.0);
-        let lj = (cj - ty * s + 1.0).clamp(0.0, s + 1.0);
         let (i0, j0) = (
             sse_core::math::floor(li).min(s),
             sse_core::math::floor(lj).min(s),
@@ -1059,5 +1108,49 @@ impl std::fmt::Display for Need {
             Need::Missing(p) => write!(f, "measured heights not loaded yet: {}", p.join(", ")),
             Need::Bad(w) => write!(f, "{w}"),
         }
+    }
+}
+
+#[cfg(test)]
+mod soft_tests {
+    use super::*;
+
+    /// Six tiles of 16 samples a side whose heights are `h` of the sample's column.
+    fn level(h: impl Fn(i32) -> i32) -> Level {
+        let row: Vec<i32> = (-1..17).map(h).collect();
+        let tile: Vec<i32> = (0..18).flat_map(|_| row.clone()).collect();
+        Level {
+            level: 0,
+            samples: 16,
+            quantum: 1,
+            tiles: (0..6).map(|f| ((f, 0, 0), tile.clone())).collect(),
+            slope: BTreeMap::new(),
+        }
+    }
+
+    /// PQ19d: the smooth read gives even ground back as it is, and goes over a cliff with no corner in its slope, where
+    /// a read through the samples turns sharply.
+    #[test]
+    fn a_smooth_read_keeps_slopes_and_rounds_cliffs() {
+        let along = |u: f64| crate::atlas::direction(0, u, 0.05);
+        let even = level(|i| 100 * i);
+        for k in 0..40 {
+            let u = -0.9 + 0.045 * k as f64;
+            let want = 100.0 * ((u + 1.0) * 8.0 - 0.5);
+            assert!((soft(&even, along(u)) - want).abs() < 1e-6, "{u}");
+        }
+        let cliff = level(|i| if i < 8 { 0 } else { 1000 });
+        let bend = |read: fn(&Level, [f64; 3]) -> f64| {
+            let (mut most, du) = (0.0f64, 0.002);
+            for k in 0..500 {
+                let u = -0.5 + du * k as f64;
+                let h = [-du, 0.0, du].map(|x| read(&cliff, along(u + x)));
+                most = most.max((h[2] - 2.0 * h[1] + h[0]).abs());
+            }
+            most / (du * 8.0) / (du * 8.0)
+        };
+        let (smooth, through) = (bend(soft), bend(sample));
+        assert!(smooth < 1000.0 * 1.01, "bends by {smooth} a sample squared");
+        assert!(through > 1.5 * smooth, "{through} against {smooth}");
     }
 }

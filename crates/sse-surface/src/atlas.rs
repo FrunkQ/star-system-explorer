@@ -363,7 +363,7 @@ impl GroundOver {
         });
         match &a.measured {
             Some(mw) => {
-                let h = mw.height(d, level);
+                let h = mw.height_soft(d, level);
                 (h, a.has_sea() && h < mw.water_m(d, level))
             }
             None => {
