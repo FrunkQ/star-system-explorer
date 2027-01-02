@@ -3,6 +3,9 @@
 Alex, 1 Jan 2027: "An engin can probably go 150% briefly. We need to build onto landing mechanics so this just inherits the last blast? Agree? ...
 Part r al....part Hollywood (which is fine for a quick impressive blast)".
 
+Alex, 2 Jan 2027: "the high thrust - what is it called - the falcon 9 dones it". It is a hoverslam, or suicide burn, and the screen calls it that.
+Falcon 9 must do it, for one engine at its lowest still pushes more than the empty stage weighs; it does not go past full push, as ours may.
+
 Any craft that sets itself down on rockets can ask for it: it falls for longer, stops in one short burn just over the ground, and settles for the
 last second. It replaces `late-blast.ts`, which drew such a burn for the ground's camera alone. Flame, sound, dust, height, g and fuel now all come
 from the one flight.
@@ -18,7 +21,7 @@ only down to that speed. It plans on 95% of the push to spare and 80% of the tim
 `over_push` and `over_s`. It never pushes harder than what is aboard can bear (`g_limit`). Fudge row LA8-over-push.
 
 **When it does not.** The even way down is always flown first. If the blast would end worse, or the engines cannot hold the craft up, or it is let go
-over the ground, it slows evenly and says why ("no last blast: ...").
+over the ground, it slows evenly and says why ("no hoverslam: ...").
 
 | A 90 t lander, engines at their full push | Blast begins | Most push | Touches at | Fuel against the even way |
 |---|---|---|---|---|

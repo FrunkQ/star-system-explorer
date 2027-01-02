@@ -512,7 +512,7 @@
     blastOffered = !!e && !e.on_air && !plan.lander["let_go_m"];
   });
   /** Why it slows evenly though it was asked not to. */
-  const noBlast = $derived(plan?.descent.outcome.why.find((w) => w.startsWith("no last blast")) ?? null);
+  const noBlast = $derived(plan?.descent.outcome.why.find((w) => w.startsWith("no hoverslam")) ?? null);
   /** What is flown down, as every later ask and the players' screens give it: the design's own landing figures, or those its parts came to. */
   const flies = (): string | Record<string, unknown> => (flownPick?.lander ? { ...flownPick.lander, ...blastAsked } : null) ?? (flownPick && plan ? plan.lander : (JSON.parse(landerKey) as string | Record<string, unknown>));
   let planning = $state(false);
@@ -5169,7 +5169,7 @@
           </select>
         </label>
         {#if blastOffered}
-          <label class="lander" style:display="block" title="It falls for longer, then stops in one short burn just over the ground, its engines pushed past full"><input type="checkbox" checked={lastBlast ?? plan?.lander["last_blast"] === true} onchange={(e) => (lastBlast = e.currentTarget.checked)} data-last-blast data-blast-s={blastAt ?? undefined} /> Late, hard last burn</label>
+          <label class="lander" style:display="block" title="A late, hard last burn, also called a suicide burn: it falls for longer, then stops in one short burn just over the ground, its engines pushed past full"><input type="checkbox" checked={lastBlast ?? plan?.lander["last_blast"] === true} onchange={(e) => (lastBlast = e.currentTarget.checked)} data-last-blast data-blast-s={blastAt ?? undefined} /> Hoverslam (late, hard last burn)</label>
           {#if noBlast}<p class="quiet" data-no-blast>{noBlast}</p>{/if}
         {/if}
         {#if catching.found}<label class="lander"><input type="checkbox" bind:checked={catching.on} data-caught /> Caught by a tower's arms</label>{/if}
