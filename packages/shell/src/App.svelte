@@ -2049,8 +2049,11 @@
   const shown = $derived(relabel(ahead && ahead.snapshots[aheadAt] ? sceneAt(timed, ahead, ahead.snapshots[aheadAt]!, aheadRunning) : timed, layerLabels));
   // TG10: the campaign's tags, for the card, Find, the lit map and Your tags; the GM's own screens only.
   let findAsk = $state.raw<{ q?: string; n: number; from?: HTMLElement | null } | null>(null);
+  // What the campaign's own chains last put on or took off: the tags are read again where that moves.
+  const tagged = $derived(JSON.stringify(Object.values(ws.own ?? {}).flatMap((rows) => rows.flatMap((r) => (r.tags ? [[r.flow, r.thing, r.tags]] : [])))));
   $effect(() => {
     const s = session;
+    void tagged;
     if (!s || s.seat.authority !== "gm") return void (ws.tags = null);
     return followTags(s, (t) => (ws.tags = t));
   });

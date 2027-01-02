@@ -108,3 +108,4 @@ What is left in a worker is about 160 MB to start, and about 110 MB more while i
 ## Joined to main, 1 Jan 2027
 - Alex chose to merge it switched on, then (1 Jan, before DL16) three workers at most, not the four measured above, on a desktop that reports 8 GB: about 0.4 GB less, a quarter slower (Node). On 2 Jan he took DL16 as sent, with up to four by the machine's memory and cores, and it goes in with this.
 - Next: `WantLoader` reads one thing at a time, so it never fills the pool; a job can't be dropped or moved up; `scene_node` is not a job.
+- 2 Jan, with TG16 (the "add a tag" box) on main: what a flow's tag blocks say on a worker travels back with its notes (`Noted` in `starts.rs`), and so does a tag that no longer holds. Test: `what_tags_said_travels_with_the_notes`, red without it.

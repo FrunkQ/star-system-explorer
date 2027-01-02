@@ -92,7 +92,7 @@ import { carriedOp, checkIntent, factOfSceneField, intentSeconds, secondsNotAfte
 import { doorFor, type WriteOp } from "./writes.ts";
 import { packExport, unpackExport } from "./chronicle-pack.ts";
 import { audienceOf, type Decision, type Seat } from "./seat.ts";
-import { providerOf, type FlowDoc, type PackDoc } from "./physics.ts";
+import { kindDims, providerOf, type FlowDoc, type PackDoc } from "./physics.ts";
 import type { PlayerScene } from "./player-scene.ts";
 import type { WorldStackRead } from "./world.ts";
 import { unpackTile, type SurfaceTile } from "./globe.ts";
@@ -162,6 +162,8 @@ export interface Derived {
 
 /** The kernel's explanation bundle (H6.5), as shown by a "why?". */
 export interface Explanation {
+  /** A value that is not a number (a flag, a choice), where the thing explained is one. */
+  shown?: Json;
   subject: string;
   value: { value: number; dim: number[] };
   formula_display: string;
@@ -697,7 +699,7 @@ export interface ViewSession {
   /** SV2: who knows a thing, or one fact on it (kernel `known_to`): per audience its landmark, rung and exceptions. GM only. */
   knownTo(address: string, field?: string, at_s?: bigint): Promise<{ ok: true; value: import("./known.ts").KnownTo } | { ok: false; code: string; message: string }>;
   /** TG10: every tag on everything in the campaign, why, and who knows it (kernel `tags_in`). GM only. */
-  tagsIn?(scope?: string): Promise<{ ok: true; tags: import("./tags.ts").TagsRead } | { ok: false; message: string }>;
+  tagsIn?(scope?: string, at_s?: bigint): Promise<{ ok: true; tags: import("./tags.ts").TagsRead } | { ok: false; message: string }>;
   /** TG10: the words for every tag this seat's packs and its copy of the campaign name, by tag id: what a player reads. */
   tagWords?(): Promise<Record<string, string>>;
   /** TG16: what this screen knows its tags wear, by tag: a colour, and the name of a picture. */
@@ -752,7 +754,8 @@ export interface ViewSession {
   /** The packs in force, bottom to top, and the hash the kernel gave the stack. */
   stack(): StackInfo;
   /** The flow document the stack uses for `flow` and the pack that provides it. */
-  flowDoc(flow: string): { doc: FlowDoc; pack: string } | undefined;
+  /** A flow in force, the pack it comes from, and the SI units of each kind of value it takes and publishes. */
+  flowDoc(flow: string): { doc: FlowDoc; pack: string; dims: Record<string, string> } | undefined;
   /** A shipped block as a form a person can change (kernel `form_of_block`). Read only. */
   formOfBlock?(ask: Omit<Ask<"form_of_block">, "op">): Promise<{ ok: true; result: BlockFormAnswer } | { ok: false; message: string }>;
   /** Draft one block from a form (or check a box) against the stack in force (kernel `check_block`). Read only. */
@@ -1499,8 +1502,9 @@ export class Session implements ViewSession {
   }
 
   flowDoc(flow: string) {
-    const p = providerOf(this.#packs(), flow);
-    return p ? { doc: structuredClone(p.doc), pack: p.pack.id } : undefined;
+    const packs = this.#packs();
+    const p = providerOf(packs, flow);
+    return p ? { doc: structuredClone(p.doc), pack: p.pack.id, dims: kindDims(packs, p.doc) } : undefined;
   }
 
   trial<T>(candidate: StackCandidate, probe: (s: Probe) => Promise<T>): Promise<TrialResult<T>> {
@@ -2554,9 +2558,9 @@ export class Session implements ViewSession {
     return r.type === "known_to" ? { ok: true, value: (r as unknown as { value: import("./known.ts").KnownTo }).value } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async tagsIn(scope?: string): Promise<{ ok: true; tags: import("./tags.ts").TagsRead } | { ok: false; message: string }> {
+  async tagsIn(scope?: string, at_s?: bigint): Promise<{ ok: true; tags: import("./tags.ts").TagsRead } | { ok: false; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, message: "only the game master reads every tag" };
-    const r = await this.#call({ op: "tags_in", ...(scope ? { scope } : {}) } as Json);
+    const r = await this.#call({ op: "tags_in", ...(scope ? { scope } : {}), ...(at_s !== undefined ? { at_s } : {}) } as unknown as Json);
     return r.type === "tags_read" ? { ok: true, tags: (r as unknown as { tags: import("./tags.ts").TagsRead }).tags } : { ok: false, message: String(r.message ?? JSON.stringify(r)) };
   }
 

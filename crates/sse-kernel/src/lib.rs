@@ -114,6 +114,9 @@ mod flight_figures_tests;
 mod flights;
 #[cfg(test)]
 mod flights_tests;
+mod flow_tags;
+#[cfg(test)]
+mod flow_tags_tests;
 #[cfg(test)]
 mod fly_tests;
 #[cfg(test)]
@@ -2426,6 +2429,7 @@ impl Kernel {
         for (a, f) in u.record.state_at(at).facts {
             state.facts.entry(a).or_default().extend(f);
         }
+        let said = self.flow_tags(at_s);
         let mut tags = BTreeMap::new();
         for (a, f) in &state.facts {
             let subject = sse_sift::Subject {
@@ -2438,17 +2442,15 @@ impl Kernel {
                 now_s: at_s,
                 ..Default::default()
             };
-            let t: std::collections::BTreeSet<String> = self
-                .observe
-                .rules
-                .apply_authored(
-                    &subject,
-                    &BTreeMap::new(),
-                    &sse_sift::authored_tags(f),
-                    Some(&u.seed),
-                )
-                .into_keys()
-                .collect();
+            let t: std::collections::BTreeSet<String> = flow_tags::tags_on(
+                &self.observe.rules,
+                &subject,
+                &sse_sift::authored_tags(f),
+                Some(&u.seed),
+                said.get(&a.to_string()),
+            )
+            .into_keys()
+            .collect();
             if !t.is_empty() {
                 tags.insert(a.clone(), t);
             }
@@ -3793,6 +3795,7 @@ impl Kernel {
             }
         }
         let none = BTreeMap::new();
+        let said = self.flow_tags(at_s);
         for (a, f) in &state.facts {
             let subject = sse_sift::Subject {
                 address: Some(a.clone()),
@@ -3804,16 +3807,14 @@ impl Kernel {
                 now_s: at_s,
                 ..Default::default()
             };
-            for t in self
-                .observe
-                .rules
-                .apply_authored(
-                    &subject,
-                    &BTreeMap::new(),
-                    authored.get(a).unwrap_or(&none),
-                    Some(&u.seed),
-                )
-                .into_keys()
+            for t in flow_tags::tags_on(
+                &self.observe.rules,
+                &subject,
+                authored.get(a).unwrap_or(&none),
+                Some(&u.seed),
+                said.get(&a.to_string()),
+            )
+            .into_keys()
             {
                 tags.entry(a.clone()).or_default().insert(t);
             }
