@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { DescentSample } from "../../ui-contract/src/index.ts";
-import { CAUGHT_FILM, cutFilm, dealFilm, FILM_ANGLES, FILM_KINDS, filmClock, filmStart, filmView, LANDING_FILM, TAKE_LENGTHS, telemetryAt, type FilmShot } from "../src/index.ts";
+import { CAUGHT_FILM, cutFilm, dealFilm, FILM_ANGLES, FILM_KINDS, glowOnWay, filmClock, filmStart, filmView, LANDING_FILM, TAKE_LENGTHS, telemetryAt, type FilmShot } from "../src/index.ts";
 
 const R = 6.37e6;
 /** An invented way in: 130 km to the ground, hottest near 55 km. */
@@ -25,6 +25,15 @@ test("an aurora on the way in opens the film over it, then in it, then under it;
   const plain = filmStart(tel, R);
   assert.ok(plain > from && !cutFilm(LANDING_FILM, tel, plain, cloud).some((c) => c.shot.glow));
   assert.ok(filmClock([], cuts).length_s > filmClock([], cutFilm(LANDING_FILM, tel, plain, cloud)).length_s + 10, "the night is added to the film, not squeezed in");
+});
+
+test("an aurora is filmed only where the way in goes through it, and only where it is seen", () => {
+  const track = [0.6, 0.5, 0.4, 0.2, 0].map((a, i) => { const h = [130e3, 100e3, 90e3, 60e3, 0][i]!; return { t_s: i, x: -(R + h) * Math.sin(a), y: 0, z: (R + h) * Math.cos(a) - R }; });
+  // Lit only between 0.45 and 0.55 of a radian west of the site: where it comes down past the glow.
+  const between = (lo: number, hi: number, lux: number) => (up: readonly number[]) => { const a = Math.asin(-up[0]!); return a > lo && a < hi ? lux : 0; };
+  assert.equal(glowOnWay(track, R, 94e3, between(0.45, 0.55, 0.01)), 94e3);
+  assert.equal(glowOnWay(track, R, 94e3, between(0.1, 0.3, 0.01)), null, "over ground it crosses only when it is far lower");
+  assert.equal(glowOnWay(track, R, 94e3, between(0.45, 0.55, 1e-4)), null, "too faint");
 });
 
 test("take 0 is the hand-cut film, a number is always the same take, and other numbers differ", () => {

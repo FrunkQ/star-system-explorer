@@ -243,6 +243,21 @@ export const FILM_REACH = 0.3;
 /** With an aurora on the way in the film opens this many times as high as it glows. */
 export const GLOW_FROM = 1.35;
 
+/** An aurora bright enough to open a film on lights the ground under it by this many lux at least: about a clear moonless night's. */
+const GLOW_LUX = 1e-3;
+/**
+ * The height an aurora glows at where the way in goes down through it in the dark, or null where it meets none worth filming.
+ * `lit`: the light it throws on the ground under a point of the track, lux (none by day).
+ */
+export function glowOnWay(track: readonly FlownPoint[], radius_m: number, glow_m: number, lit: (up: V3) => number): number | null {
+  if (!(glow_m > 0)) return null;
+  const near = track.filter((p) => {
+    const h = Math.hypot(p.x, p.y, p.z + radius_m) - radius_m;
+    return h <= GLOW_FROM * glow_m && h >= 0.8 * glow_m;
+  });
+  return near.some((p) => lit(upAt([p.x, p.y, p.z], radius_m)) >= GLOW_LUX) ? glow_m : null;
+}
+
 /** The seconds of the flight at which a quantity crosses a value between samples `from` and the end, or null. */
 function crosses(tel: readonly DescentSample[], from: number, of: (s: DescentSample) => number, value: number, down: boolean): number | null {
   for (let i = Math.max(1, from + 1); i < tel.length; i++) {
