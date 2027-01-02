@@ -12,3 +12,6 @@ Finished work that had never reached main, found by comparing every branch with 
   A run on the PC that shows it is owed.
 - The flight display drew lines with no numbers in them as a second landing began, while the picture still had no size
   (`Surface.svelte`). `surface.e2e.mjs` now fails on it.
+- Bushes up to 3 m stood on dry ground as thick as on wet: what looked like green trees on the Taklamakan (39 N, 83 E).
+  They are now lower and fewer as the ground dries (`ground-plants.ts` `BUSH_WET`). Nothing says yet that a plant drops
+  or browns its leaves in frost, so they are still green at -3 °C. A look on the PC is owed.
