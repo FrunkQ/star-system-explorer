@@ -107,6 +107,11 @@ pub struct Conditions {
     /// so a layer only observations explain can be limited to worlds that were observed.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub air_on_record: bool,
+    /// A day the world's northern spring began on, counted as the weather counts its days (from the universe's
+    /// origin): the weather's seasons are read from it. None: day 0, as for the fixtures. Never written out, because
+    /// a climate is kept under its conditions and no climate depends on where day 0 falls.
+    #[serde(skip)]
+    pub spring_day: Option<f64>,
 }
 
 /// One built thing's part in the light falling on a world, W/m² facing the

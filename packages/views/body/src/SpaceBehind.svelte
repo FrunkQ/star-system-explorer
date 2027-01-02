@@ -24,6 +24,7 @@
     axes = null,
     stars = true,
     behind = null,
+    lift = null,
   }: {
     ctx: ViewContext;
     system: string | null;
@@ -43,6 +44,8 @@
     axes?: readonly [readonly [number, number, number], readonly [number, number, number]] | null;
     /** The view's Sky switch (Alex, 4 Dec 2026): off leaves black space, with no stars or galaxy glow. */
     stars?: boolean;
+    /** The black a filter prints, as a CSS colour (ui-contract liftCss); null for black as it is. */
+    lift?: string | null;
     /** With the Sky off, the plain colour in its place (view-controls.ts `behindColour`); null for black. */
     behind?: string | null;
   } = $props();
@@ -154,6 +157,7 @@
 </script>
 
 <canvas class="space" bind:this={canvas} aria-hidden="true" data-space-behind={sky && stars ? "stars" : !stars && behind ? "plain" : "black"} data-space-nebulae={sky?.nebulae && stars ? sky.nebulae.n : undefined} style:width="{cssW}px" style:height="{cssH}px"></canvas>
+{#if lift}<div class="space lift" aria-hidden="true" style:background={lift} style:width="{cssW}px" style:height="{cssH}px"></div>{/if}
 
 <style>
   .space {
@@ -161,5 +165,9 @@
     inset: 0;
     z-index: 0;
     pointer-events: none;
+  }
+  /* A filter's own black (camera-filters.ts liftCss), laid on the sky as light. */
+  .lift {
+    mix-blend-mode: screen;
   }
 </style>
