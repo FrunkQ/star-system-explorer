@@ -805,12 +805,16 @@ fn lander(s: &EntrySettings, ship: &Ship, h: &Hull, tol: f64) -> Lander {
         cd: h.cd,
         nose_radius_m: h.nose_m,
         chute: ship.landing.as_ref().and_then(|l| l.chute.clone()),
+        drogue: None,
         engine: (thrust > 0.0 && ship.exhaust_km_s > 0.0).then(|| Engine {
             thrust_n: thrust,
             isp_s: ship.exhaust_km_s * 1000.0 / G0,
             propellant_kg: ship.propellant() * 1000.0,
             vacuum_thrust_n: None,
             vacuum_isp_s: None,
+            on_air: false,
+            over_push: None,
+            over_s: None,
         }),
         heat_limit_w_cm2: h.flux_limit / 1.0e4,
         g_limit: tol,
@@ -820,8 +824,13 @@ fn lander(s: &EntrySettings, ship: &Ship, h: &Hull, tol: f64) -> Lander {
         steered: false,
         flip: None,
         sets_down_on: None,
+        wings: None,
         belly_down: false,
         jettison_kg: 0.0,
+        let_go_m: None,
+        lights_m: None,
+        last_blast: false,
+        brakes: None,
     }
 }
 
@@ -857,6 +866,7 @@ fn entry(
         air: &air_fn,
         sutton_graves_k: k,
         surface_wind_m_s: 0.0,
+        spin_m_s: 0.0,
     };
     let top = big_h * m::ln(rho0 / d.run.top_density).max(0.0);
     let mu = g * r * r;

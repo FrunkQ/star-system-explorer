@@ -7,7 +7,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { designShip, needsFrom, type DesignShip, type ShipStyle } from "../src/ship-design.ts";
-import { budgets, buildLayout, freePoints, fromLayout, placeBuild, type BuildRecipe } from "../src/ship-build.ts";
+import { budgets, buildLayout, freePoints, fromLayout, onlyPart, placeBuild, type BuildRecipe } from "../src/ship-build.ts";
 import { shipMesh } from "../src/ship-mesh.ts";
 import { shipKernel, type ShipKernel } from "./ship-kernel.ts";
 import { eraOf, paletteByEra, type PartsPalette } from "../../ui-contract/src/index.ts";
@@ -184,4 +184,11 @@ test("fit-out shielding weighs its areal mass over the crew rooms' outer shell, 
   assert.notEqual(bare.record.shield_g_cm2, 10, "no shield fitted: the record carries the planner's default, not this one");
   assert.equal(bare.needs.shield_t, 0, "and its needs weigh no shield");
   assert.match(l.totals.shield_said, /^12\.6 t of shielding: 10 g\/cm2/);
+});
+
+test("a capsule that comes home alone is its build with nothing else left, standing where it began", () => {
+  const b = { format: "sse.build/1", name: "x", parts: [{ key: "sm", part: "a" }, { key: "dm", part: "b", on: "sm", place: "front", length_m: 2 }] } as unknown as BuildRecipe;
+  assert.deepEqual(onlyPart(b, "dm")!.parts, [{ key: "dm", part: "b", length_m: 2 }]);
+  assert.equal(onlyPart(b, undefined), b);
+  assert.equal(onlyPart(b, "gone"), b);
 });

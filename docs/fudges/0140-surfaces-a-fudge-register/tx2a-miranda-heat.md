@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `interior.past_heat_flow`, `past_heat_start`, `past_heat_end` of Miranda in `packs/base-sol` | 0.07 W/m2 over the whole moon from 200 to 100 million years ago | the middle, in proportion, of 35 to 140 mW/m2 found beside Inverness Corona (Beddingfield et al. 2022), read there as within the last 100 (-100, +400) million years. That it held for the whole moon and lasted 100 million years is assumed | the moons' orbits worked backwards through the times they moved in step, giving the heat by date (El Moutamid and Cuk 2026) | measured at one place, dates assumed; editable facts |

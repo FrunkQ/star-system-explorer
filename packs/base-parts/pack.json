@@ -101873,7 +101873,8 @@
       "heat_limit_w_cm2": 66.0,
       "touchdown_m_s": 3.0,
       "lift_to_drag": 0.5,
-      "belly_down": true
+      "belly_down": true,
+      "last_blast": true
      },
      "made": {
       "build": {

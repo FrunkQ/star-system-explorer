@@ -344,6 +344,8 @@ jobs:
       - run: node tests/ui/formation.e2e.mjs --screens ui-screens
       # The small-body designer (RW16a): a lump drawn turning, what a design would take, a comet awake near its star.
       - run: node tests/ui/small-designer.e2e.mjs --screens ui-screens
+      # Belts and comets (R4): comets that come by themselves, a cloud's card, naming one of its bodies, a passing star.
+      - run: node tests/ui/belts-and-comets.e2e.mjs --screens ui-screens
       # Energy flow on the Body screen (track HF screen): the core history as a flow over the world's life.
       - run: node tests/ui/heat.e2e.mjs --screens ui-screens
       # A chain of the GM's own on a threshold, a shipped chain's start changed, and Redo this world (track CT).
@@ -412,10 +414,10 @@ jobs:
             tests: body-pictures bookmarks chart-feel clip cluster delivery editing embed foam galaxy galaxy-names galaxy3d groundworks hollows known-replay known takeoff
             expected: ""
           - group: 2
-            tests: bug-hunt catch find-anywhere for-all-mankind landing-table listen mag pack-systems page-turn party picker place-notes place playbook power reference replay run-through view-controls
+            tests: any-ship bug-hunt catch find-anywhere for-all-mankind landing-table listen mag pack-systems page-turn party picker place-notes place playbook power reference replay run-through view-controls
             expected: "object-menu|Build object selector and menus"
           - group: 3
-            tests: postcard-press rename route scenarios sector ship-display ships-with-faces starship-to-mars start stations steer stirred-folds story surface surface-map switchboard system-edit table voyage weather-card window
+            tests: mars-landers postcard-press rename route scenarios sector ship-display ships-with-faces starship-to-mars start stations steer stirred-folds story surface surface-map switchboard system-edit table voyage weather-card window
             expected: ""
     env: { SSE_TRUE: "off" }
     steps:

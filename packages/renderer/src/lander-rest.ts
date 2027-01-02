@@ -96,7 +96,8 @@ export function shipFooting(mesh: ShipMesh, belly?: BellyShip, feet?: readonly (
   }
   const [lo, hi] = mesh.bounds;
   const len = hi[0] - lo[0];
-  const [hlo, hhi] = mesh.hull_bounds;
+  // One with nothing that counts as a hull (a rover let down by itself, a ball of bags) stands on all it is.
+  const [hlo, hhi] = Number.isFinite(mesh.hull_bounds[0][0]) ? mesh.hull_bounds : mesh.bounds;
   const r = len > 0 ? Math.max(hhi[1] - hlo[1], hhi[2] - hlo[2]) / 2 / len : 0.1;
   const com = len > 0 ? ((hlo[0] + hhi[0]) / 2 - lo[0]) / len : 0.5;
   if (feet && len > 0) {

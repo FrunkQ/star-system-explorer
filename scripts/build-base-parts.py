@@ -1330,7 +1330,7 @@ LANDER_DESIGNS = [
     {"id": "kittiwake", "name": "Kittiwake drop ship", "about": "An armoured nuclear drop ship. It comes in on its tiled belly, swings four engines down to land, and carries the hydrogen to fly back to orbit",
      "lander": {"name": "Kittiwake drop ship", "mass_kg": 111000.0, "area_m2": 300.0, "cd": 1.3, "nose_radius_m": 4.0,
                 "engine": {"thrust_n": 1571200.0, "isp_s": 890.0, "propellant_kg": 74000.0, "vacuum_thrust_n": 1765200.0, "vacuum_isp_s": 1000.0},
-                "heat_limit_w_cm2": 66.0, "touchdown_m_s": 3.0, "lift_to_drag": 0.5, "belly_down": True},
+                "heat_limit_w_cm2": 66.0, "touchdown_m_s": 3.0, "lift_to_drag": 0.5, "belly_down": True, "last_blast": True},
      "look": {"plate": "armour-plate", "tiles": "armour-tiles", "frames": "#5A5B58", "soot_m": 2.2, "wear": 1,
               "bands": [{"x": [29.4, 30.0], "colour": "#B98A2E"}, {"z": [5.4, 6.0], "colour": "#B98A2E"}, {"x": [23.5, 24.0], "colour": "#C9A02C", "stripes": True}],
               "number": {"digits": "07", "at": [16.0, 1.0], "high_m": 2.1, "colour": "#C9C7BC"}},
