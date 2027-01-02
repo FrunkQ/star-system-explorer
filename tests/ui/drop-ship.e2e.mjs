@@ -76,6 +76,43 @@ try {
   for (const p of [gm, pl]) await p.waitForSelector(`${S}[data-aboard='ox']`);
   await shot(gm, "drop-coming-down");
   await shot(pl, "drop-coming-down-player");
+  // TV22: another take is another cut of the same landing, the same one on the player's screen, and a kind left out is not in it.
+  await film.locator('[data-film-view="film"]').click();
+  const shotAt = async (p) => JSON.parse(await p.locator("[data-film-now]").first().getAttribute("data-film-now"));
+  const walkThrough = async () => {
+    const seen = [];
+    for (let u = 0.02; u < 0.999; u += 0.08) {
+      await slide("data-film-at", u.toFixed(2));
+      await gm.waitForFunction((v) => Math.abs(JSON.parse(document.querySelector("[data-film-now]").dataset.filmNow).u - v) < 0.002, Number(u.toFixed(2)));
+      // The shot is the picture's: read it once that moment has been drawn.
+      let was = "";
+      for (let n = 0; n < 40; n++) {
+        const { t_s, shot } = await shotAt(gm);
+        const now = `${t_s} ${shot}`;
+        if (n > 1 && now === was) break;
+        was = now;
+        await gm.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      }
+      const { shot, camera } = await shotAt(gm);
+      seen.push(`${shot} ${camera}`);
+    }
+    return seen.join("|");
+  };
+  const byHand = await walkThrough();
+  await film.locator("[data-film-new-take]").click();
+  const other = await walkThrough();
+  assert.notEqual(other, byHand, "a new take is another film");
+  assert.match(other, /down ground$/);
+  const mine = await shotAt(gm);
+  await pl.waitForFunction((c) => { const n = JSON.parse(document.querySelector("[data-film-now]").dataset.filmNow); return n.shot === c.shot && n.camera === c.camera; }, mine);
+  await film.locator('[data-film-kind="ground"]').click();
+  const noGround = await walkThrough();
+  assert.ok(!noGround.includes(" ground"), noGround);
+  await film.locator('[data-film-kind="ground"]').click();
+  await film.locator("[data-film-take]").fill("0");
+  await film.locator("[data-film-take]").blur();
+  assert.equal(await walkThrough(), byHand, "take 0 is the one cut by hand, and comes back as it was");
+  await shot(gm, "drop-takes");
   await gm.locator("[data-skip]").click();
   for (const p of [gm, pl]) await p.waitForSelector(`${S}[data-phase='down']`);
   await gm.locator("[data-let-go]").waitFor();

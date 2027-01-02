@@ -151,7 +151,7 @@ export type { Fleet, Budget, BuildPlace, BuildRecipe, BuildTotals, BuiltPart, Bu
 export { beatAt, indoorLights, lightsSetting, partLamps, runningLights, SIMPLE_LIGHTS, type ShipLamp } from "./running-lights.ts";
 export { warningLights, type WarningLight } from "./warning-lights.ts";
 export { windowed } from "./hull-windows.ts";
-export { litRooms, ROOM_NITS } from "./lit-rooms.ts";
+export { cabinNits, litRooms, ROOM_NITS } from "./lit-rooms.ts";
 export { asDesigned, lookOf, assemblyAt, assemblySteps, craftModel, dayAt, dayOf, dressed, everyPart, heldBuilds, packDesigns } from "./assembly.ts";
 export type { Assembly, AssemblyElement, CraftDesign, Placement as AssemblyPlacement } from "./assembly.ts";
 export { engineRing, rocketLine, rocketRecipe, withTop } from "./rockets.ts";
@@ -168,7 +168,8 @@ export { TAKEOFF_CAMERAS, TAKEOFF_CAMERA_WORDS, TAKEOFF_FILM, HOME_FILM, ascentA
 export { BIG_FLAME_K, exhaustOf, flameAt, flameBright, type RocketFlame, type Puff } from "./launch-fire.ts";
 export { catchStands, padFor, launchCloud, launchScene, launchStands, type LaunchScene } from "./launch-scene.ts";
 export type { LaunchFrame, PlacedFlame } from "./gpu-launch.ts";
-export { FILM_CAMERAS, FILM_CAMERA_WORDS, CAUGHT_FILM, FILM_S, FORWARD_PAST, LANDING_FILM, RUNWAY_FILM, gliderNose, SHIP_SCREEN, SHEATH_SEEN, FLAMES, FLAME_K, FLAME_SIZE, chuteRadius, bellNow, heatSeen, craftLight, flameLumens, craftUp, cutAt, shotShare, cutFilm, filmClock, filmPlace, filmShake, rideAt, rockNow, rocked, loadNow, SHAKE_A_G, filmStart, filmTime, filmView, handAt, RESTS_S, WINDS_DOWN_S, windsDown, flownAt, gatesAhead, onCraft, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type Exhaust, type FilmCamera, type FilmCut, type FilmShot, flipUp, flipTurn } from "./landing-film.ts";
+export { dealCuts, dealFilm, FILM_KINDS, FILM_KIND_WORDS, TAKE_LENGTHS, type FilmKind, type FilmLook } from "./film-take.ts";
+export { FILM_CAMERAS, FILM_CAMERA_WORDS, CAUGHT_FILM, FILM_S, FORWARD_PAST, LANDING_FILM, RUNWAY_FILM, gliderNose, SHIP_SCREEN, SHEATH_SEEN, FLAMES, FLAME_K, FLAME_SIZE, chuteRadius, bellNow, heatSeen, craftLight, flameLumens, craftUp, cutAt, shotShare, cutFilm, filmClock, filmPlace, filmShake, rideAt, rockNow, rocked, loadNow, SHAKE_A_G, filmStart, filmTime, filmView, handAt, RESTS_S, WINDS_DOWN_S, windsDown, flownAt, gatesAhead, onCraft, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type Exhaust, type FilmCamera, type FilmCut, type FilmShot, flipUp, flipTurn, FILM_ANGLES, GLOW_FROM, glowOnWay } from "./landing-film.ts";
 export { blastKick, type Hand } from "./ground-hand.ts";
 export { RELIEF_WITHIN_M, reliefRange, SCREEN_RED, diamondsAhead, displayView, flashOn, keptPlaces, landingAlarms, landingCraft, landingFigures, SKIN_HOT_K, skinAt, onTape, pastHorizon, pathLeft, redAlert, siteRing, tapeMarks, type Alarm, type LandingCraft, type LandingFigures } from "./landing-display.ts";
 export { fitAbilities, fittedChecks, outlineOf, passGlow } from "./ship-abilities.ts";
@@ -240,7 +241,7 @@ export { airHull, partsLetDown, letsDown, type HeldParts } from "./let-down.ts";
 export { HeldMotion, heldAxes, rideDown, smoothLine, thrown, toEast, type HeldNow } from "./held-picture.ts";
 export { drawGlares, drawHung, drawLine, LOOK_DOWN, standOff, type Hung, type SeenLamp } from "./afloat-picture.ts";
 export { deepOf, digReach, movedBy, pitOf, tipOf, type Dig } from "./base-digs.ts";
-export { comesToBases, flatRound, fleetSpot, layRound, parkedAt, readBaseRules, readMotors, roundToPut, shortName, vehiclesToPut, afloatWords, wetRound, type Motors, type Round } from "./base-round.ts";
+export { comesToBases, flatOnceWorked, flatRound, fleetSpot, layRound, parkedAt, readBaseRules, readMotors, roundToPut, shortName, vehiclesToPut, afloatWords, wetRound, type Motors, type Round } from "./base-round.ts";
 export { besideLiquid, shoreward, dockAt, findDock, isDock, liquidDensity, liquidOfPatch, liquidOfRivers, readWet, SHORE_WITHIN_M, shoreside, shoresideStands, type Dock, type LiquidAt, type Shoreside, type Wet } from "./base-shore.ts";
 export { draughtOf, floats, floatHullOf, lineOf, type Hull as FloatHull, type Liquid } from "./floating.ts";
 export { chooseFleet, fleetFor, fleetOfBuild, parkFleet, peopleOf, type FleetOne, type Parked } from "./base-vehicles.ts";

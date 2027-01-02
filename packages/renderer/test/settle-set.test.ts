@@ -3,6 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { River } from "../src/ground-rivers.ts";
 import { BANK_ROOM_M, bankShift, craterOn, metresFrom, roughest, settleSet, type SetReader } from "../src/settle-set.ts";
+import { flatOnceWorked } from "../src/base-round.ts";
+import { roundDam } from "../src/settle-dam.ts";
 import type { Patch } from "../src/surface-patch.ts";
 import { spotBeside } from "../../ui-contract/src/index.ts";
 
@@ -105,6 +107,70 @@ test("a dam takes the set to its valley and turns it with the river: station and
   assert.equal(basin.only, "dig");
   assert.ok(basin.line.every(([la, lo]) => ((p) => p[1] < -300 && p[1] > -1700 && Math.abs(p[0]) < 20)(metresFrom(at, { lat_deg: la, lon_deg: lo }, R))));
   assert.match(r.says.join("; "), /base on the flood plain below Low Dam; moved .* station is at the end of Low Dam/);
+});
+
+test("two things on the flood plain that belong together stand together, each at its own height over the flood", () => {
+  const at0 = spotBeside(at, R, 0, 0);
+  const p = (x: number, y: number): [number, number] => ((s) => [s.lat_deg, s.lon_deg])(spotBeside(at0, R, x, y));
+  const cut = (y: number) => ({ at: p(0, y), left: p(-300, y), right: p(300, y), level_m: 20, deep_m: 1, flow_m3_s: 1, speed_m_s: 1, along_m: y, after_s: 1 });
+  const dam = { wall: [p(-100, 0), p(100, 0)], length_m: 200, crest_m: 160, foot_m: 100, foot: p(0, 0), lake: { level_m: 57, middle: p(0, -1500), reaches_m: 2900, cell_m: 100, rows: Array.from({ length: 28 }, (_, i) => [-29 + i, -1, 1]) }, flood: { spill: { cuts: [1000, 2000, 3000].map(cut), places: [] } } } as unknown as Parameters<typeof roundDam>[0];
+  const plain = { near: "flood plain" as const };
+  const pad = { design: "pad", name: "pad", east_m: 0, north_m: 0, level_m: 26, flood_deep_m: -2, ...plain };
+  const base = { design: "base", name: "base", east_m: 150, north_m: 0, level_m: 38, flood_deep_m: 2.5, ...plain };
+  const farm = { design: "farm", name: "farm", east_m: 0, north_m: 900, ...plain };
+  const station = { design: "station", name: "station", east_m: 0, north_m: 2000, near: "dam" as const };
+  const r = roundDam(dam, { name: "Dam", height_m: 60 } as Parameters<typeof roundDam>[1], [pad, base, farm, station], [], R);
+  const [a, b, c] = [pad, base, farm].map((t) => metresFrom(at0, r.spots.get(t)!, R)) as [number, number][];
+  assert.ok(Math.abs(Math.hypot(b[0] - a[0], b[1] - a[1]) - 150) < 1, `${a} and ${b}`);
+  assert.ok(Math.abs(b[0] - a[0]) < 1, "along the valley, not into the river or the hill");
+  assert.ok(Math.hypot(c[0] - a[0], c[1] - a[1]) > 900, "one that belongs farther off goes by the flood's own steps");
+  const to = (name: string) => (r.works.find((w) => w.name === name)!.shape.change as { to_m: number[] }).to_m[0];
+  assert.deepEqual([to("pad ground"), to("base ground")], [22, 17.5]);
+  const track = r.works.find((w) => w.name === "pad to base")!.shape;
+  assert.deepEqual((track.change as { to_m: number[] }).to_m, [22, 17.5], "a made-up track from one's ground to the other's");
+  assert.deepEqual(track.line.map(([la, lo]) => Math.round(Math.abs(metresFrom(at0, { lat_deg: la, lon_deg: lo }, R)[1] - a[1]))), [22, 116]);
+  // A river close by the base's middle: the base moves back from it until its levelled ground leaves the banks alone.
+  const by = roundDam(dam, { name: "Dam", height_m: 60 } as Parameters<typeof roundDam>[1], [pad, base, station], [river([[b[0] + 20, -20000], [b[0] + 20, 20000]])], R);
+  const moved = metresFrom(at0, by.spots.get(base)!, R);
+  assert.ok(Math.abs(moved[1] - b[1]) < 1 && moved[0] < b[0] - 30, `${moved}`);
+  assert.deepEqual(by.spots.get(pad), r.spots.get(pad), "the pad stays");
+  assert.ok(!r.works.some((w) => /farm/.test(w.name) && w.kind === "track"));
+});
+
+test("a vehicle is parked on the ground as it will be: on the top of what is levelled, never on its banks", () => {
+  const p = (x: number, y: number): [number, number] => ((s) => [s.lat_deg, s.lon_deg])(spotBeside(at, R, x, y));
+  const works = [
+    { line: [p(0, 0)], half_width_m: 40, side_m: 20, change: { to_m: [5] } },
+    { line: [p(40, 0), p(140, 0)], half_width_m: 4, side_m: 20, change: { to_m: [5, 9] } },
+    { line: [p(0, 300)], half_width_m: 40, side_m: 20, change: { to_m: [5] }, only: "fill" as const },
+  ];
+  // The old ground: too steep everywhere east of the middle.
+  const fit = flatOnceWorked((x) => x < 0, works, at, R)!;
+  assert.deepEqual([[30, 0], [50, 0], [-50, 0], [-70, 0], [90, 15], [0, 300], [-10, 300]].map(([x, y]) => fit(x!, y!)), [true, false, false, true, false, false, true]);
+  assert.equal(flatOnceWorked(undefined, [], at, R), undefined);
+});
+
+test("a light on the track between two that stand together stays on it when the second moves back from the river", async () => {
+  const wall = [spotBeside(at, R, -100, 0), spotBeside(at, R, 100, 0)].map((p): [number, number] => [p.lat_deg, p.lon_deg]);
+  const ll = (x: number, y: number) => ((p) => [p.lat_deg, p.lon_deg])(spotBeside(at, R, x, y));
+  const dam = { wall, length_m: 200, crest_m: 160, foot_m: 100, foot: [at.lat_deg, at.lon_deg], lake: { level_m: 57, middle: ll(0, -1500), reaches_m: 2900, cell_m: 100, rows: Array.from({ length: 28 }, (_, i) => [-29 + i, -1, 1]) }, flood: { spill: { cuts: [{ at: ll(0, 2000), left: ll(-100, 2000), right: ll(100, 2000), level_m: 1, along_m: 2000 }], places: [] } } };
+  // The river bends toward the base, which comes first or second down the valley.
+  const bend = river([[0, -20000], [0, 1990], [-90, 2100], [-90, 2300], [0, 20000]]);
+  const k = { groundCharacter: async () => ({ ok: true, ground: { rivers: [bend] } }), readDams: async () => ({ ok: true, read: { body: "b", label: "B", gravity_m_s2: 9, dams: [dam] } }), surfaceTilesAt: async () => ({ ok: false, code: "no", message: "no" }) } as unknown as SetReader;
+  const set = [
+    { design: "pad", name: "pad", east_m: 0, north_m: 0, near: "flood plain" as const, level_m: 26 },
+    { design: "base", name: "base", east_m: -150, north_m: 0, near: "flood plain" as const, level_m: 48 },
+    { design: "light", name: "track light", east_m: -75, north_m: 10 },
+    { design: "light", name: "pad light", east_m: 6, north_m: 19 },
+    { design: "station", name: "station", east_m: 0, north_m: 2000, near: "dam" as const, level_m: 40 },
+  ];
+  const r = await settleSet(k, "s", "b", R, at, { things: set, dam: { name: "Dam", height_m: 60 } });
+  const [pad, base, light, padLight] = r.spots.map((s) => metresFrom(at, s!, R)) as [number, number][];
+  const way = Math.hypot(base![0] - pad![0], base![1] - pad![1]);
+  const off = Math.abs((light![0] - pad![0]) * (base![1] - pad![1]) - (light![1] - pad![1]) * (base![0] - pad![0])) / way;
+  assert.ok(way > 152, `the base moved back: ${way}`);
+  assert.ok(off < 12, `${off} m off the track`);
+  assert.ok(Math.abs(Math.hypot(padLight![0] - pad![0], padLight![1] - pad![1]) - Math.hypot(6, 19)) < 1);
 });
 
 test("a crater is a hollow with a rim all round, of the size asked for, and not a pit too steep to build in", () => {

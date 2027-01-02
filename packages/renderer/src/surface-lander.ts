@@ -338,7 +338,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     faceMat.needsUpdate = true;
   };
   faceWears(null);
-  const sheathMat = streaming(uSheath, 3.2, 0.5, uFlicker, paint.glow);
+  const sheathMat = streaming(uSheath, 3.2, 0.5, uFlicker, paint.glow, true);
   const flameMat = streaming(uFlame, 2.2, 0.25, uFlicker, paint.glow);
   const lathe = (n: number, at: (t: number) => [number, number]) => new LatheGeometry(Array.from({ length: n + 1 }, (_, i) => new Vector2(...at(i / n))), 96);
   const face = new Mesh(new SphereGeometry(1, 24, 10).scale(1, 1, 0.22), faceMat);

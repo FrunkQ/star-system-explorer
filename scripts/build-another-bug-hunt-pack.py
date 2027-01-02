@@ -26,7 +26,7 @@ OUT = ROOT / "store-packs" / "another-bug-hunt" / "pack.json"
 # Taken in the app (BH1 log): each card is a view with its picture, so they are kept as they were taken.
 CARDS = OUT.parent / "postcards.json"
 NS = "fan.another-bug-hunt"
-VERSION = "0.2.7"
+VERSION = "0.2.8"
 
 G = 6.6743e-11
 EARTH_KG, EARTH_M = 5.9722e24, 6.371e6
@@ -462,10 +462,11 @@ def hulk():
 
 def sites():
     """Where things stand, metres from the landing zone, drawn with the valley running south. STORY: the station at one end
-    of a dam and the radio tower at the other; Greta Base down the valley in the woods, an hour on foot (3.3 km, OURS), where
-    the dam's water goes when it spills; the landing zone a short walk further; a ship in the hills behind the station, half a
+    of a dam and the radio tower at the other; Greta Base down the valley in the woods, an hour on foot (4 km, OURS), where
+    the dam's water goes when it spills, in sight of the landing zone, where those who step off a drop ship see it ahead of them (Alex,
+    2 Jan 2027: "within sight, so it's an easy walk"; about 150 m is OURS: clear of the engines, two minutes' walk); a ship in the hills behind the station, half a
     day's scramble (Alex, 26 Dec 2026: about 10 km). Found on the ground, it is all turned to lie along the river."""
-    base, station = (-150, 700), (-550, 4000)
+    base, station = (150, 0), (-550, 4000)
 
     def at(d, name, east, north, **k):
         return {"design": d, "name": name, "east_m": east, "north_m": north, **k}
@@ -478,9 +479,9 @@ def sites():
         "about": "Heron Station at one end of a 60 m dam and the radio tower at the other, its turbine halls below; Greta Base and the landing zone down the valley, where a storm over the dam floods; something in the hills 10 km off that players are never told of; and The Metamorphosis and a drop ship in orbit",
         "things": [
             at("landing-pad", "landing zone", 0, 0, near="flood plain", level_m=26, flood_deep_m=-2),
-            at("modular-base", "Greta Base", *base, near="flood plain", level_m=38, flood_deep_m=2.5),
+            at("modular-base", "Greta Base", *base, near="flood plain", level_m=48, flood_deep_m=2.5),
             at("light-tower", "pad light", 6, 19),
-            at("light-tower", "track light", -19, 6),
+            at("light-tower", "track light", 75, 10),
             at("light-tower", "door light", base[0] + 14, base[1] - 26),
             at("light-tower", "garage light", base[0] - 30, base[1] + 2),
             at(f"{NS}.heron-station", "Heron Station", *station, near="dam", level_m=STATION_M + 2),
@@ -511,7 +512,7 @@ def build():
             "about": {
                 "label": TITLE, "title": TITLE,
                 "text": "We are not compatible with Mothership. We make Mothership compatible with physics. The Samsa system, eight worlds round a yellow-white star, with Samsa VI under jungle and storm; and the places on it "
-                        "to put down in one press: a landing pad and Greta Base down the valley, Heron Station at the end of a 60 m dam with a lake behind it, a radio tower at the other end, three turbine halls below, and The Metamorphosis "
+                        "to put down in one press: a landing pad with Greta Base in sight along a lit track down the valley, Heron Station at the end of a 60 m dam with a lake behind it, a radio tower at the other end, three turbine halls below, and The Metamorphosis "
                         "and a drop ship overhead. You need the adventure to run it: the story is not here.",
                 "fictional": True,
                 "note": "Free fan content. Not built into SSE4, not featured, never sold. Built by scripts/build-another-bug-hunt-pack.py.",
@@ -529,7 +530,7 @@ def build():
                 "how": [
                     "The quick way: on Postcards, press The landing drop. It offers to put Samsa VI colony down, waits for the storm, and flies the drop ship in. To keep a landing of your own, press Take a postcard on the way down: pressing it flies that landing again.",
                     "By hand: go to Samsa, right-click Samsa VI, the sixth world out, and press Land, then Find a place for Samsa VI colony: jungle beside a river whose valley holds a 60 m dam, hills and a storm on its way. Then Go to just before the storm.",
-                    "Press Put something here, then Samsa VI colony: the dam and its lake, the station at one end and the radio tower at the other, the pad and the base down the valley where the storm's water goes, and two ships in orbit, all in one press.",
+                    "Press Put something here, then Samsa VI colony: the dam and its lake, the station at one end and the radio tower at the other, the pad and the base a short walk apart down the valley, where the storm's water goes, and two ships in orbit, all in one press.",
                     "Pick a drop ship and a time of day, and press Land. For jungle and rivers there is the Capybara river truck: once down, press Put something here, pick it under Ground vehicles, then press Drive. The arrow keys drive.",
                     "Everything you put down starts known to you alone, the ship in the hills included. When the players should know of a place, open Ships and stations on the Edit or Play desk and press the eye beside its name; press it again to hide it. "
                     "Tick Players know of it before you put the colony down and they know of all of it but the ship in the hills.",

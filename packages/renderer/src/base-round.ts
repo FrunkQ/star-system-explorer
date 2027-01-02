@@ -1,7 +1,7 @@
 // What stands round a base because people live there: its vehicles and, by a shore, its dock and boats (GV5, WC1). Everything
 // that puts a base on a world asks here: the base maker, the Base yard, "Put something here", a pack's set of things and a
 // postcard. What the campaign's packs offer and what the ground is like are read once for the whole of it.
-import { baseVehicles, packDesigns, readBaseSpot, readPartsFile, readShipsFile, spotBeside, systemOfPlace, type BaseDesignRules, type BaseVehicle, type ConstructPlace, type GroundSpot, type MadeFrom, type PartsPalette, type ShipDesign, type ViewSession } from "../../ui-contract/src/index.ts";
+import { baseVehicles, packDesigns, readBaseSpot, readPartsFile, readShipsFile, spotBeside, systemOfPlace, type BaseDesignRules, type BaseVehicle, type ConstructPlace, type GroundShape, type GroundSpot, type MadeFrom, type PartsPalette, type ShipDesign, type ViewSession } from "../../ui-contract/src/index.ts";
 import { everyPart } from "./assembly.ts";
 import { groundReach, type SetDig, type SetPiece } from "./base-maker.ts";
 import { planOfBuild, type BasePlan } from "./base-plan.ts";
@@ -57,6 +57,29 @@ export async function flatRound(session: ViewSession, world: string, radius_m: n
     const k = at(y) * p.n + at(x);
     return slope <= PARK_SLOPE && p.height_m[k]! - p.floor_m[k]! < 0.05;
   };
+}
+/** Room a parked vehicle takes either side of its middle, m: it stands whole on ground that was made up, or not there. */
+const WHOLE_M = 4;
+/**
+ * Whether ground is fit to park on once what is put down with the base has reshaped it: on the top of what is levelled, never
+ * on its banks, and elsewhere as the ground was. Read before the levelling is done, the old slope alone left a truck in the river.
+ */
+export function flatOnceWorked(flat: ((east_m: number, north_m: number) => boolean) | undefined, works: readonly GroundShape[], middle: GroundSpot, radius_m: number): ((east_m: number, north_m: number) => boolean) | undefined {
+  const made = works.filter((w) => !w.only && !w.under && "to_m" in w.change).map((w) => ({ half_m: w.half_width_m, side_m: w.side_m, line: w.line.map(([lat_deg, lon_deg]) => metresFrom(middle, { lat_deg, lon_deg }, radius_m)) }));
+  if (!made.length) return flat;
+  return (x, y) => {
+    const off = made.map((w) => ({ ...w, d: offLine(w.line, x, y) }));
+    return off.some((w) => w.d < w.half_m - WHOLE_M) || (off.every((w) => w.d > w.half_m + w.side_m + WHOLE_M) && (flat?.(x, y) ?? true));
+  };
+}
+/** How far a spot is from a line of points, or from the one point, m. */
+function offLine(line: readonly (readonly [number, number])[], x: number, y: number): number {
+  return Math.min(...line.map((a, i) => {
+    const b = line[i + 1] ?? a;
+    const [ux, uy] = [b[0] - a[0], b[1] - a[1]];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * ux + (y - a[1]) * uy) / (ux * ux + uy * uy || 1)));
+    return Math.hypot(x - a[0] - ux * t, y - a[1] - uy * t);
+  }));
 }
 /** What a vehicle is called for short: "Hare" for the Hare open buggy. */
 export const shortName = (d: ShipDesign) => (d.name ?? d.id).replace(/ .*$/, "");
@@ -136,8 +159,9 @@ const OWN_PAD_M = 450;
 /**
  * What comes to the bases among things put on a world: each with people in it parks its vehicles round it, clear of
  * everything else that is put there, and has a dock where a shore is near. `made`: how each is built.
+ * `works`: how the ground is reshaped as they are put there.
  */
-export async function comesToBases(session: ViewSession, world: World, things: readonly { name: string; design: string; at: GroundSpot; made?: BuildRecipe }[]): Promise<Put[]> {
+export async function comesToBases(session: ViewSession, world: World, things: readonly { name: string; design: string; at: GroundSpot; made?: BuildRecipe }[], works: readonly GroundShape[] = []): Promise<Put[]> {
   const [motors, rules] = await Promise.all([readMotors(session), readBaseRules(session)]);
   if (!rules) return [];
   const built = things.map((t) => t.made ?? (motors.designs.get(t.design)?.made as { build?: BuildRecipe } | undefined)?.build);
@@ -164,7 +188,8 @@ export async function comesToBases(session: ViewSession, world: World, things: r
     }
     const reach = Math.max(groundReach(recipe, motors.palette), ...pieces.map((p) => Math.hypot(p.east_m, p.north_m)));
     const [flat, wet] = await Promise.all([flatRound(session, world.world, world.radius_m, middle, reach + 120), wetRound(session, world, middle, groundReach(recipe, motors.palette))]);
-    const round = layRound({ plan, pieces }, chooseFleet(fleet.fleet, fleet.people, motors.offered, { pieces }), motors, fleet.fleet.seed, { standing, wet, ...(flat ? { flat } : {}) });
+    const fit = flatOnceWorked(flat, works, middle, world.radius_m);
+    const round = layRound({ plan, pieces }, chooseFleet(fleet.fleet, fleet.people, motors.offered, { pieces }), motors, fleet.fleet.seed, { standing, wet, ...(fit ? { flat: fit } : {}) });
     const put = roundToPut(motors, t.name, world, middle, { ...round, ways: [] });
     for (const p of put) parked.push({ at: (p.at as World).ground!, reach_m: 7 });
     if (round.dock) parked.push({ at: spotBeside(middle, world.radius_m, round.dock.east_m, round.dock.north_m), reach_m: round.dock.length_m / 2 });

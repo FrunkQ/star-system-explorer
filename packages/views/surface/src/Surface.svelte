@@ -35,7 +35,7 @@
   import { CALM, facePlaces, FacePlay, faceWorn, poseOf, type FaceWear, type LanderFace, type PoseData } from "../../../renderer/src/index.ts";
   import { pickChart } from "../../../ui-contract/src/index.ts";
   import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, landerOverhead, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow, DEFAULT_LANDERS } from "../../../ui-contract/src/index.ts";
-  import { bodyWidth, onlyPart, wayDown, wayDownAt, rollGear, wheelsOut, RUNWAY_FILM, gliderNose, liquidDensity, liquidOfPatch, liquidOfRivers, type LiquidAt, type AfloatOver, columnsHit, columnsOf, farthestFrom, madeRound, mustSlow, airDensity, nextMiddle, stainTilesSteps, withGroundSteps, onPatch, together, lightsSetting, litRooms, ROOM_NITS, padCleared, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckMeter, groundWeather, hullSeen, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, groundMarch, isPhone, levelCount, seedOf, siteFrame, localToDir, nearSea, swellSea, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, FILM_S, FORWARD_PAST, filmClock, filmShake, filmStart, filmTime, filmView, handAt, RESTS_S, windsDown, WINDS_DOWN_S, bellNow, heatSeen, blastKick, flownAt, gatesAhead, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, seenAt, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow, blastOf, dustNow, stoneRoom, feetAt, nozzlesAft, scarShapes, flipUp, flipTurn, tailFeet, tailSole, caveLooks, siteCloud, COVER_ICE, inTheWay, vehicleEdge, cellsHit, groundBack, CAUGHT_FILM, rockColour, airlessCaveExposure } from "../../../renderer/src/index.ts";
+  import { bodyWidth, onlyPart, wayDown, wayDownAt, rollGear, wheelsOut, RUNWAY_FILM, gliderNose, liquidDensity, liquidOfPatch, liquidOfRivers, type LiquidAt, type AfloatOver, columnsHit, columnsOf, farthestFrom, madeRound, mustSlow, airDensity, nextMiddle, stainTilesSteps, withGroundSteps, onPatch, together, lightsSetting, litRooms, ROOM_NITS, padCleared, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckMeter, groundWeather, hullSeen, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, groundMarch, isPhone, levelCount, seedOf, siteFrame, localToDir, nearSea, swellSea, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, FILM_S, FORWARD_PAST, filmClock, filmShake, filmStart, filmTime, filmView, handAt, RESTS_S, windsDown, WINDS_DOWN_S, bellNow, heatSeen, blastKick, flownAt, gatesAhead, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, seenAt, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow, blastOf, dustNow, stoneRoom, feetAt, nozzlesAft, scarShapes, flipUp, flipTurn, tailFeet, tailSole, caveLooks, siteCloud, COVER_ICE, inTheWay, vehicleEdge, cellsHit, groundBack, CAUGHT_FILM, rockColour, airlessCaveExposure, cabinNits, dealCuts, FILM_KINDS, FILM_KIND_WORDS, type FilmKind, filmPlace, glowOnWay } from "../../../renderer/src/index.ts";
   import { siteLaunchOf, type SiteLaunch } from "../../../ui-contract/src/index.ts";
   import { auroraAlong, auroraOnGround, ovalsOf, readSeaGlint, type AuroraSky, type GlintReader } from "../../../renderer/src/index.ts";
   import { carriedStar, discRadiance, holdDisc, sunThrough, findShore, hotGlow, keepStar, keptStar, liveFace, readLiveStar, readPlaceAndStar, STAR_SETTLE_MS, starGiven, starKey, type LiveStar, type StarReader } from "../../../renderer/src/index.ts";
@@ -2006,9 +2006,9 @@
     return { lit: L > 0, rgb: [c[0] * L, c[1] * L, c[2] * L], r_m: (lm) => glass * Math.sqrt(lm / Math.max(1, fl)), room: roomLight() };
   }
   /** The light of a lit room's brightest wall, in the drawing's units: as bright by day, when the sky outshines it. */
-  function roomLight(): readonly number[] {
+  function roomLight(nits = ROOM_NITS): readonly number[] {
     const unit = luxPerUnit();
-    return unit > 0 ? linear(thermalColour(LAMP_K)).map((c) => (c * ROOM_NITS) / unit) : [0, 0, 0];
+    return unit > 0 ? linear(thermalColour(LAMP_K)).map((c) => (c * nits) / unit) : [0, 0, 0];
   }
   // What floats (WC1): the sea, the lake or the river over a point as it is drawn, and what that liquid weighs, read once.
   let weighs = $state.raw<{ name: string; kg_m3: number | null } | null>(null);
@@ -3810,12 +3810,34 @@
   const flightTel = $derived(plan ? toTouchdown(plan.descent, engineOf(plan)) : []);
   /** When its engines light, on the flight's own clock. */
   const litAt = $derived(flightTel.find((x) => x.thrust > 0)?.t_s ?? null);
-  const filmFrom = $derived(flightTel.length ? filmStart(flightTel, world?.radius_m ?? 1) : 0);
-  const track = $derived(plan && near ? descentTrack(flightTel, siteZ, world?.radius_m ?? 1, 90).slice(filmFrom) : []);
+  const wayIn = $derived(plan && near ? descentTrack(flightTel, siteZ, world?.radius_m ?? 1, 90) : []);
+  /** The height of an aurora the way in goes down through in the dark: the film opens over it. */
+  const glowHere = $derived.by(() => {
+    const lux = world ? sunLux(world.host_lsun ?? 0, world.orbit_m ?? 0, world.star_k) : 0;
+    const a = wayIn.length && look === "true" && site ? auroraHere(lux) : null;
+    if (!a || !world) return null;
+    const sun = sunDirection(site!.lat, sunHour, sunDecl);
+    const brightest = a.layers.reduce((x, l) => (l.rgb[1] > x.rgb[1] ? l : x));
+    return glowOnWay(wayIn, world.radius_m, (brightest.radius - 1) * world.radius_m, (up) => lux * auroraOnGround(a, sun, up)[1]);
+  });
+  const filmFrom = $derived(flightTel.length ? filmStart(flightTel, world?.radius_m ?? 1, glowHere) : 0);
+  const track = $derived(wayIn.slice(filmFrom));
   // The film (TV13, landing-film.ts): shots cut on the flight's own marks. The camera is the film's until one is
   // chosen; then that one is flown from end to end, and Film goes back to the cuts.
   const cloudOver = $derived(skyHere?.deck && skyHere.deck.cover > 0.5 ? { top_m: skyHere.deck.lift_m + skyHere.deck.top_m - skyHere.deck.base_m, base_m: skyHere.deck.lift_m } : null);
-  const cuts = $derived(track.length ? cutFilm(armsHeld ? CAUGHT_FILM : plan?.descent.outcome.roll ? RUNWAY_FILM : LANDING_FILM, flightTel, filmFrom, cloudOver) : []);
+  /** Which take of the film (film-take.ts), and what is left out of it. */
+  let takePick = $state(0);
+  let withoutPick = $state.raw<FilmKind[]>([]);
+  const filmTake = $derived(watching ? (show?.film?.take ?? 0) : takePick);
+  const filmWithout = $derived(watching ? FILM_KINDS.filter((k) => show?.film?.without?.includes(k)) : withoutPick);
+  const cuts = $derived(track.length ? dealCuts(cutFilm(armsHeld ? CAUGHT_FILM : plan?.descent.outcome.roll ? RUNWAY_FILM : LANDING_FILM, flightTel, filmFrom, cloudOver, glowHere), filmTake, filmWithout) : []);
+  /** Another take from the same moment of the flight: a take has its own length. */
+  function retake(take: number, without: FilmKind[] = withoutPick) {
+    takePick = Number.isFinite(take) ? Math.min(9999, Math.max(0, Math.round(take))) : 0;
+    withoutPick = without;
+    flyU = Math.min(0.999, filmPlace(clockOfFilm, flyT));
+    groundStage?.invalidate();
+  }
   /** When its last hard burn begins, on the flight's own clock (LA8). */
   const blastAt = $derived(plan?.descent.events.find((e) => e.kind === "last-blast")?.t_s ?? null);
   const clockOfFilm = $derived(filmClock(track, cuts, wantS / FILM_S));
@@ -4222,7 +4244,7 @@
       ...(flownPick ? { design: flownPick.id } : {}),
       phase: p,
       flight_s: wantS,
-      ...(p === "flying" ? { fly_u: Math.round(flyU * 1000) / 1000, film: { camera: filmPick, pace: pacePick, ...(alertPick === undefined ? {} : { alert: alertPick }) } } : {}),
+      ...(p === "flying" ? { fly_u: Math.round(flyU * 1000) / 1000, film: { camera: filmPick, pace: pacePick, ...(alertPick === undefined ? {} : { alert: alertPick }), ...(takePick ? { take: takePick } : {}), ...(withoutPick.length ? { without: withoutPick } : {}) } } : {}),
       ...(p === "down" ? { pose: roundPose({ x_m: walk.x, y_m: walk.y, yaw: walk.yaw, pitch: walk.pitch, drone, lamps, ...(below > 1 && caveForPlayers() ? { below_m: below } : {}), ...toldDrive(driven, standHere) }) } : {}),
       ...(p === "down" && takeoff.standing && !watching ? { launch: takeoff.show()! } : {}),
       ...(catching.show && !watching ? { arms: catching.show } : {}),
@@ -4266,7 +4288,7 @@
   // The choosing moments (a site, a lander, landing, taking off) go at once; the pose goes from the frame loop.
   $effect(() => {
     if (watching) return;
-    void [cargo.has, cargo.letAt, cargo.leftAt, site, landerKey, phase, filmPick, pacePick, alertPick, world, sunHour, sunDecl, drone, look, seaRead, seaHere, hazeRead, roughHere, ownModel, ownFace, standHere, worksForPlayers, damsForPlayers, siteWeather, soundAir, weatherAll, plantsKey, takeoff.standing, takeoff.flying, takeoff.gone, takeoff.camera, takeoff.pace, catching.show];
+    void [cargo.has, cargo.letAt, cargo.leftAt, site, landerKey, phase, filmPick, pacePick, alertPick, takePick, withoutPick, world, sunHour, sunDecl, drone, look, seaRead, seaHere, hazeRead, roughHere, ownModel, ownFace, standHere, worksForPlayers, damsForPlayers, siteWeather, soundAir, weatherAll, plantsKey, takeoff.standing, takeoff.flying, takeoff.gone, takeoff.camera, takeoff.pace, catching.show];
     untrack(() => publish(pictureNow(), true));
   });
 
@@ -4502,7 +4524,7 @@
       const back: [number, number, number] = flip || lies ? [-steady.up[2], 0, steady.up[0]] : steady.heading;
       craft = { ...steady, up: rocked(steady.up, back, steady.up, rock) };
       const stand = standBy();
-      const seen = filmView(camera, { ...(camera === "ground" ? { hand: handNow(t, stand) } : {}), at: craft.at, height_m: landerSize || 3, ...(lies ? { at: onCraft(craft.at, craft.up, craft.up, 0, landerH / 2), mid_m: 0, windscreen: onCraft(craft.at, craft.up, craft.up, 0, landerH) } : {}), ...(landerShip?.belly ? { mid_m: landerH / 2, windscreen: onCraft(craft.at, craft.heading, craft.up, ...landerShip.belly.bow) } : {}), heading: craft.heading, radius_m: world.radius_m, stand, ground: heightFar }, shotShare(filmChoice, cut, flyU));
+      const seen = filmView(camera, { ...(camera === "ground" ? { hand: handNow(t, stand) } : {}), at: craft.at, height_m: landerSize || 3, ...(lies ? { at: onCraft(craft.at, craft.up, craft.up, 0, landerH / 2), mid_m: 0, windscreen: onCraft(craft.at, craft.up, craft.up, 0, landerH) } : {}), ...(landerShip?.belly ? { mid_m: landerH / 2, windscreen: onCraft(craft.at, craft.heading, craft.up, ...landerShip.belly.bow) } : {}), heading: craft.heading, radius_m: world.radius_m, stand, ground: heightFar }, shotShare(filmChoice, cut, flyU), filmChoice === "film" ? (cut?.cut.shot.angle ?? 0) : 0);
       // The ship's screen keeps the landing site in its picture (RG1).
       const rest: [number, number] = screen ? (touchdownNow()?.rest.at_m ?? [0, 0]) : [0, 0];
       const comesDown = craftAt(track[track.length - 1]!.t_s, rest).at;
@@ -4638,7 +4660,7 @@
     const thrust = phase === "flying" && !(rested_s > 0) ? (tel?.thrust ?? 0) : end.thrust;
     return bellNow(thrust, (phase === "flying" ? flyT : end.t_s) - litAt, down_s - WINDS_DOWN_S);
   }
-  function flyLander(c: NonNullable<typeof craft>, lights: boolean) {
+  function flyLander(c: NonNullable<typeof craft>, lights: boolean, sun: readonly number[]) {
     // Set again on the ground, whatever it was.
     landerSet = restSet = "-";
     const g = craftGlow();
@@ -4653,7 +4675,8 @@
       lamp_m: LAMP_DISC * lampH,
       lights: lights && (tel?.altitude_m ?? 0) < 3000,
       lamp: landerLamp,
-      room: roomLight(),
+      // Her crew fly by night with the cabin lights down.
+      room: roomLight(cabinNits(((u) => u[0]! * sun[0]! + u[1]! * sun[1]! + u[2]! * sun[2]!)(upAt(c.at, world!.radius_m)))),
       face: faceOn,
       flight: { up: c.up, ...(lies || (flip && flipTurn(flyT, litAt, flip.s) < 1) ? { on_belly: true } : {}), ...(highEngines && (tel?.altitude_m ?? Infinity) < highEngines.from_m ? { on_high: true } : {}), ...(turning ? { blades_turn: true } : {}), legs_out: (tel?.speed_m_s ?? 0) < 150, wheels_out: wheelsOut(flyT, touchedAt), engines_down: enginesDown(), chute_m: chuteNow(), face: g.face, face_k: g.face_k, sheath: g.sheath, flame: g.flame, flame_long: Math.min(1.8, Math.max(0.75 * windsDown(rested_s), burnNow())), t_s: skyAt_s },
     });
@@ -4802,7 +4825,7 @@
     // The lander where it touched down (LR6), on the ground there; its lamps lit once the sun is near the horizon.
     const lights = lamps && sun[2] < 0.1;
     const inAir = (phase === "flying" || rising) && craft && landerH > 0 ? craft : null;
-    if (inAir) flyLander(inAir, lights);
+    if (inAir) flyLander(inAir, lights, sun);
     const under = hung && stands.find((x) => x.thing.id === ABOARD);
     const hangs = under ? hungStand(now) : null;
     if (under && hangs) (under.stand = hangs), gpu.moveBuilt(ABOARD, hangs);
@@ -5544,6 +5567,14 @@
             <div class="views" role="group" aria-label="Seen from">
               {#each FILM_CHOICES as c, i (c.id)}{#if i === 1}<span class="says">Follow:</span>{/if}<button aria-pressed={filmPick === c.id} class:on-air={filmPick === "film" && c.id === (shotOn.screen ? "screen" : shotOn.camera)} title={c.says} onclick={() => seeFrom(c.id)} data-film-view={c.id}>{c.label}</button>{/each}
             </div>
+            {#if filmPick === "film"}
+              <div class="views" role="group" aria-label="The cinematic cut">
+                <label title="Each number is one cut of this landing, the same every time. 0 is the one cut by hand.">Take <input type="number" min="0" max="9999" step="1" value={takePick} onchange={(e) => retake(Number(e.currentTarget.value))} data-film-take /></label>
+                <button onclick={() => retake(takePick + 1)} title="Cut this landing again from other angles" data-film-new-take>New take</button>
+                <span class="says">Show:</span>
+                {#each FILM_KINDS as k (k)}<button aria-pressed={!withoutPick.includes(k)} onclick={() => retake(takePick, withoutPick.includes(k) ? withoutPick.filter((x) => x !== k) : [...withoutPick, k])} data-film-kind={k}>{FILM_KIND_WORDS[k]}</button>{/each}
+              </div>
+            {/if}
             <label>Moment <input type="range" min="0" max="1" step="0.001" value={flyU} oninput={(e) => ((flyU = Math.min(0.999, Number(e.currentTarget.value))), groundStage?.invalidate())} aria-valuetext="T+{fmtT(flyT)}" data-film-at /></label>
             <label>Play speed <input type="range" min="0" max="1" step="0.02" value={paceAt} oninput={(e) => (paceAt = Number(e.currentTarget.value))} aria-valuetext={paceSays} data-film-pace /> <span class="says">{paceSays}</span></label>
             <button onclick={skip} data-skip>Skip to the ground</button>
@@ -6051,6 +6082,12 @@
   }
   .film .says {
     min-width: 11em;
+  }
+  .film .views .says {
+    min-width: 0;
+  }
+  .film input[data-film-take] {
+    width: 4.5em;
   }
   .log p {
     margin: 0 0 3px;

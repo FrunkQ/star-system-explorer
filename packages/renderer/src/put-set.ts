@@ -44,7 +44,7 @@ export async function putSet(
   const spots = group.things.flatMap((t, i) => (settled?.spots[i] ? [{ name: t.name, at: settled.spots[i]! }] : []));
   const grounded = group.things.flatMap((t, i) => (settled?.spots[i] ? [{ name: `${group.name} ${t.name}`, design: t.design, at: settled.spots[i]! }] : []));
   // Whoever lives there has something to drive, and a dock where there is a shore.
-  const came = grounded.length ? await comesToBases(session, place, grounded).catch(() => []) : [];
+  const came = grounded.length ? await comesToBases(session, place, grounded, settled?.works.map((w) => w.shape)).catch(() => []) : [];
   const r = await putConstructs(session, ws, {
     name: group.name,
     set: [...group.things.map((t, i) => {

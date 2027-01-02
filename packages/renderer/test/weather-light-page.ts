@@ -189,7 +189,7 @@ export async function run(): Promise<{ backend: string; edge: number[]; lamp: { 
   // The glowing air round a craft on its way in, turning before an eye that takes four looks a pixel: nothing in it is
   // brighter than its own light twice over (its two walls), and least of all one pixel along its edge.
   const looks = new RenderTarget(N, N, { type: FloatType, samples: 4 });
-  const glow = new Mesh(new LatheGeometry(Array.from({ length: 41 }, (_, i) => new Vector2(Math.sqrt(Math.min(1, (3 * i) / 40)) * 1.3 + i / 80, -0.42 + 11 * (i / 40) ** 2)), 96), streaming(vec3(1, 1, 1), 3.2, 0.5, float(0), (x) => vec4(x, 1)));
+  const glow = new Mesh(new LatheGeometry(Array.from({ length: 41 }, (_, i) => new Vector2(Math.sqrt(Math.min(1, (3 * i) / 40)) * 1.3 + i / 80, -0.42 + 11 * (i / 40) ** 2)), 96), streaming(vec3(1, 1, 1), 3.2, 0.5, float(0), (x) => vec4(x, 1), true));
   cam.fov = 50;
   cam.updateProjectionMatrix();
   let air = 0;
