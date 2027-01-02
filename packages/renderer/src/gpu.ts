@@ -15,11 +15,11 @@ import type { Vec3 } from "./frames.ts";
 import type { TrueTexture } from "./true-look.ts";
 import { ringLight, RING_LOOK_SCALE, type RingLookData } from "./rings.ts";
 import { ringLookNode } from "./ring-look-gpu.ts";
-import { cardClock } from "./card-time.ts";
+import { cardClock, type CardClock } from "./card-time.ts";
 import { EDGE_LOOKS } from "./stage/sharp.ts";
 import { startFinish, type Finish } from "./finish.ts";
 import { liesAs, makeLightClouds, type LightCloud } from "./gpu-light-cloud.ts";
-import { openDevice } from "./stage/device.ts";
+import { openDevice, type Device } from "./stage/device.ts";
 import type { AirLuts, AirShape } from "./air-luts.ts";
 import { flattenScale, towardBasis } from "./true-shape.ts";
 import { makeAirShell, type AirShell } from "./gpu-air-shell.ts";
@@ -298,9 +298,13 @@ export interface Gpu {
 export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: boolean; /** The canvas can be clear where nothing is drawn (GpuDraw `clear`). */ alpha?: boolean } = {}): Promise<Gpu | null> {
   const device = await openDevice(canvas, { alpha: !!opts.alpha, timing: !!opts.timing });
   if (!device) return null;
-  const { renderer, backend } = device;
-  // Frame timing (card-time.ts): only where the view asked for it.
-  const card = cardClock(renderer);
+  const gpu = worldsOn(device, cardClock(device.renderer));
+  return { ...gpu, get gpuMs() { return gpu.gpuMs; }, dispose: () => (gpu.dispose(), device.renderer.dispose()) };
+}
+
+/** The world layer on a device that is another's, which outlives it. `card`: that device's one clock (card-time.ts). */
+export function worldsOn({ renderer, backend }: Device, card: CardClock): Gpu {
+  const canvas = renderer.domElement as HTMLCanvasElement;
   const builds = buildsOf(renderer);
   // A world whose shaders are still being built: a plain ball of its colour in the scene's own light.
   const plains = new Map<string, MeshLambertMaterial>();
@@ -1367,7 +1371,6 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       domeMat.map?.dispose();
       domeMat.dispose();
       domeMesh.geometry.dispose();
-      renderer.dispose();
     },
   };
 }

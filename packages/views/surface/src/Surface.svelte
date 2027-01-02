@@ -361,6 +361,7 @@
       scout = !!over;
       if (over) hover = over.height_m > eyeM ? Math.min(hoverTop, over.height_m) : null;
       backUp = asked.arrive?.back ?? null;
+      cameDown = { heading_deg: asked.arrive?.heading_deg ?? 0, pitch_deg: asked.arrive?.pitch_deg ?? -5 };
       const near = landmarks.find((l) => Math.abs(l.lat_deg - asked.lat_deg) < 0.05 && Math.abs(l.lon_deg - asked.lon_deg) < 0.05);
       site = { lat: asked.lat_deg, lon: asked.lon_deg, label: asked.next ?? (near ? (near.name ?? near.original_name) : "") };
       // The link's hour and lander, when it carries them (a bookmark or a Playbook preset of a whole landing, LR5).
@@ -436,6 +437,10 @@
   let hover = $state<number | null>(null);
   /** Where the zoom came down from: wheeling up past the top of the hover goes back there. */
   let backUp = $state.raw<NonNullable<Arrive["back"]> | null>(null);
+  /** The way the camera above looked as it came down. */
+  let cameDown = { heading_deg: 0, pitch_deg: -5 };
+  /** The one picture every level is drawn in (UR7): the GM's; a players' screen has none, and keeps a canvas of its own. */
+  const onePicture = untrack(() => (watching ? undefined : (ctx?.picture as LevelPicture | undefined)));
   /**
    * DN5: an arrival over a site in hand (asked for, or its ground being read): the page says where it is coming down
    * instead of the choosing map, which flashed up for a moment between the zoom and the ground (grand zoom timing, 7 Dec).
@@ -449,30 +454,25 @@
   // The picture the wheel came down from stands over this page until the ground is drawn, rough at first (UR7).
   $effect(() => {
     if (phase !== "down" || (look === "true" && groundLevels === 0)) return;
-    const from = ctx?.picture as LevelPicture | undefined;
-    if (!from?.held) return;
-    if (!reducedMotion()) ((opened = 0), (openedAt = pictureNow()));
+    const from = onePicture;
+    if (from?.held !== "ground") return;
     from.reached();
     groundStage?.invalidate();
   });
   /**
    * From orbit every world is drawn at one exposure, its sunlight `ORBIT_LIGHT` whatever it truly is (system-3d); the camera
-   * here opens up to what it sees. Down by the wheel it starts at orbit's and opens from there, as an eye would, so the
-   * ground is at first as bright as it was from above (fudge UR7-opening).
+   * here opens to what it sees. Where the wheel came down from there, it is at orbit's at the top of the hover and opens on
+   * the way down, and closes again on the way up, so the picture is as bright on both sides of the join (fudge UR7-opening).
    */
   const ORBIT_LIGHT = 3;
-  const OPENS_MS = 2500;
-  /** How far it has opened, 0 to 1, by pictures drawn: a slow one moves it on no more than a tenth of a second. */
-  let opened = 1;
-  let openedAt = 0;
-  const opening = () => opened < 1;
-  function openedUp(own: number): number {
-    if (!opening() || !(own > 0)) return own;
-    const now = pictureNow();
-    opened = Math.min(1, opened + Math.min(100, Math.max(0, now - openedAt)) / OPENS_MS);
-    openedAt = now;
-    return ORBIT_LIGHT * (own / ORBIT_LIGHT) ** (opened * opened * (3 - 2 * opened));
+  /** The hover's top, down to this share of it, is where the camera here and the one above are brought together. */
+  const MEETS_FROM = 1 / 8;
+  /** How near the eye is to the join, 0 to 1. */
+  function nearJoin(h: number): number {
+    const u = backUp ? Math.max(0, Math.min(1, 1 - Math.log(h / hoverTop) / Math.log(MEETS_FROM))) : 0;
+    return u * u * (3 - 2 * u);
   }
+  const openedUp = (own: number) => (own > 0 ? ORBIT_LIGHT * (own / ORBIT_LIGHT) ** (1 - nearJoin(hover ?? eyeM)) : own);
   // The lander picked on the card: a design ("design:" and its id), or "party" for the party's ship. A seat flies the GM's.
   let landerPick = $state<string>(`design:${DEFAULT_LANDERS.air}`);
   // Designs that can be flown down (a design with `lander` figures): the campaign's packs' first, then the app's own.
@@ -1483,12 +1483,23 @@
     // At the top already and going up: back to where the zoom came down from, the camera as it was (DN5).
     if (e.deltaY > 0 && h0 >= hoverTop * 0.999 && backUp && ctx?.goPlace) {
       const b = backUp;
+      // The ground stays on the screen until the world from above is drawn, over the place the eye has come to.
+      const over = groundStage?.port.pose();
+      onePicture?.hold("system");
       ctx.goPlace(b.place);
-      if (b.camera) ctx.workspace.aim = b.camera;
+      if (!b.chosen) ctx.workspace.select(null);
+      if (b.camera) ctx.workspace.aim = over && over.about === b.camera.about && !b.camera.look ? { ...b.camera, eye_dir: over.eye_dir, frame: "turning" } : b.camera;
       return;
     }
     const next = h0 * Math.exp(Math.max(-1, Math.min(1, e.deltaY / 400)));
     hover = next <= eyeM * 1.05 ? null : Math.min(hoverTop, next);
+    // Near the top the head turns to how the world is seen from above, so that the picture goes on from there.
+    if (e.deltaY > 0 && backUp && next > hoverTop * MEETS_FROM) {
+      const u = Math.min(1, Math.log(next / h0) / Math.max(1e-6, Math.log(hoverTop / h0)));
+      const to = { yaw: ((90 - cameDown.heading_deg) * Math.PI) / 180, pitch: Math.max(-1.4, (cameDown.pitch_deg * Math.PI) / 180) };
+      walk.yaw += Math.atan2(Math.sin(to.yaw - walk.yaw), Math.cos(to.yaw - walk.yaw)) * u;
+      walk.pitch += (to.pitch - walk.pitch) * u;
+    }
   }
   // The party's ship's own model on the ground (LR6b): the GM reads its numbers (the kernel's ship record, as Ships
   // and stations does), the kernel's ship_sums needs of it (SS1) and the build kept with the construct (CM14b: a ship is its parts),
@@ -2481,6 +2492,9 @@
   // change, and run on while anything moves: the descent, a walk, the sea, rivers, ground still baking), the quality
   // controller on the land-true recipe and sharpening at rest; this view hands it the pose and the frame.
   let groundEl = $state<HTMLDivElement | undefined>();
+  let tubeEl = $state<HTMLDivElement | undefined>();
+  /** Drawn in the one picture, not on canvases of its own. */
+  const shares = untrack(() => !!onePicture && String(params.tier ?? "auto") !== "canvas");
   // What a drag on the ground never starts on: the pad, the chips, the map over the ground.
   const GROUND_IGNORE = "button, input, label, select, details, [data-surface-map], [data-ground-spot], [data-ground-tools], [data-sky-card]";
   const LAND_FOV = (60 * Math.PI) / 180;
@@ -2493,6 +2507,7 @@
    */
   function landCamera(): StageCameraSpec {
     return {
+      target: groundEl!,
       get: (): OrbitCam => ({ yaw: 0, pitch: 0, dist: 1, pan: [0, 0], held: { eye: [...eyeNow], head: { yaw: walk.yaw, pitch: walk.pitch } } }),
       set: (o) => {
         if (!o.held) return;
@@ -3324,11 +3339,12 @@
     return out;
   }
   $effect(() => {
-    if (!canvas || !line || !groundEl) return;
+    if (!groundEl || !tubeEl || (!shares && (!canvas || !line))) return;
+    const seat = shares ? onePicture!.sit(tubeEl, { level: "ground", frame: () => null, arrive: () => undefined }) : null;
+    const drawnOn = seat ? tubeEl.querySelector<HTMLCanvasElement>("[data-level-picture] canvas.gpu") : null;
     const s = createStage({
       host: groundEl,
-      canvas,
-      canvas2d: line,
+      ...(seat ? { shared: seat } : { canvas: canvas!, canvas2d: line! }),
       layer: SURFACE_DEVICE,
       backend: untrack(() => String(params.tier ?? "auto")) === "canvas" ? "canvas2d" : "auto",
       // One pixel a point while it moves (every pixel is ground and air marched), the screen's own at rest or at Full.
@@ -3354,6 +3370,7 @@
         const q = look === "true" ? st.quality : null;
         const said = q ? `${q.tier}|${q.level}|${q.rest}|${q.rest_frames}` : "";
         if (said !== quality) quality = said;
+        if (drawnOn) said ? (drawnOn.dataset.quality = said) : delete drawnOn.dataset.quality;
         if ((q?.lowered ?? null) !== lowered) lowered = q?.lowered ?? null;
         const how = q ? [q.note, ...q.badge.detail].join(" ") : "";
         if (how !== drawnHow) drawnHow = how;
@@ -3367,6 +3384,7 @@
     return () => {
       untrack(() => onport)?.(null);
       s.dispose();
+      if (drawnOn) delete drawnOn.dataset.quality;
       groundStage = null;
       gpu = null;
       built = false;
@@ -4205,7 +4223,7 @@
     // rest. Counted as moving all the same, a coast was drawn again for ever and never sharpened (29 Dec 2026).
     // A film steps the clocks itself: between its pictures nothing moves, so each comes to rest and its edges are smoothed.
     if (phase === "down" && clockFilmed !== null && (starFilmed !== null || !starStirs)) return bakingNow;
-    const on = opening() || phase === "flying" || takeoff.flying || rising || (phase === "down" && (cargo.letting(pictureNow()) || (starStirs && pictureWhole) || WALK_KEYS.some((k) => held.has(k)) || !!wheel?.moving || (flying && lifting > 0) || (watching && !!driven) || (!!seaNow && !stopped()) || (look === "true" && !!skyHere?.falls) || !!lightningHere || (!!faceOn && look === "true" && !reducedMotion()) || (landerLit && !calm && !stopped() && look === "true" && (landerShip?.belly?.lamps ?? landerShip?.lamps ?? []).some((l) => l.flash_s)) || (builtLit && !calm && !stopped() && look === "true" && stands.some((s) => !s.thing.wrecked && s.thing.model.lamps.some((l) => l.flash_s))) || (!stopped() && look === "true" && !!clip?.s.rivers?.some((r) => r.state === "flowing")) || bakingNow));
+    const on = phase === "flying" || takeoff.flying || rising || (phase === "down" && (cargo.letting(pictureNow()) || (starStirs && pictureWhole) || WALK_KEYS.some((k) => held.has(k)) || !!wheel?.moving || (flying && lifting > 0) || (watching && !!driven) || (!!seaNow && !stopped()) || (look === "true" && !!skyHere?.falls) || !!lightningHere || (!!faceOn && look === "true" && !reducedMotion()) || (landerLit && !calm && !stopped() && look === "true" && (landerShip?.belly?.lamps ?? landerShip?.lamps ?? []).some((l) => l.flash_s)) || (builtLit && !calm && !stopped() && look === "true" && stands.some((s) => !s.thing.wrecked && s.thing.model.lamps.some((l) => l.flash_s))) || (!stopped() && look === "true" && !!clip?.s.rivers?.some((r) => r.state === "flowing")) || bakingNow));
     if (!on) last = 0;
     return on;
   }
@@ -5274,9 +5292,11 @@
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <div class="stage" bind:this={groundEl} class:hidden={!grounded} style:background={screenGlass > 0 ? SHIP_SCREEN.rim : undefined} style:right={framed ? `${cardRoom}px` : undefined} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={groundDown} onpointerup={groundUp} onkeydown={groundKey} onkeyup={(e) => (e.key === " " && (braking = false), (" cC".includes(e.key) || e.key.startsWith("Page")) && lift(0))} onwheel={hoverWheel} data-ground data-sky-pressed={skyHit?.kind} data-sky-worlds={others.worlds.map((b) => `${b.name}:${b.dir[2] > 0 ? "up" : "down"}:${others.stills.get(b.id)?.width ?? 0}`).join(",") || undefined} data-star-left={others.eclipse ? roundTo(others.eclipse.light[1], 3) : undefined}>
       <!-- The picture and what is drawn on it, bent together by the ship's screen's glass. Nothing in it is pressed on the way down. -->
-      <div class="tube" class:crt={screenGlass > 0 && using === "canvas"} use:curvedGlass={{ strength: using === "canvas" ? screenGlass : 0 }}>
-      <canvas bind:this={canvas} class:hidden={using === "canvas"} data-quality={quality || undefined}></canvas>
-      <canvas bind:this={line} class:hidden={using !== "canvas"}></canvas>
+      <div class="tube" bind:this={tubeEl} class:crt={screenGlass > 0 && using === "canvas"} use:curvedGlass={{ strength: using === "canvas" ? screenGlass : 0 }}>
+      {#if !shares}
+        <canvas bind:this={canvas} class:hidden={using === "canvas"} data-quality={quality || undefined}></canvas>
+        <canvas bind:this={line} class:hidden={using !== "canvas"}></canvas>
+      {/if}
       {#if display && landerCraft && filmLens?.screen && world}
         {@const at = filmLens.screen}
         <!-- Drawn bent, not bent by the page: its lines are as smooth as the picture's. With no graphics card the page bends all of it. -->
