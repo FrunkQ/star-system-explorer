@@ -26,6 +26,8 @@
     readable,
     say,
     startsWhen,
+    tagBlocks,
+    tagLabel,
     tryDraft,
     type AtomInfo,
     type ChangesTried,
@@ -41,6 +43,7 @@
   import { Lenses, Padlock, References, Stamp, dateWords, defaultCalendarAt, fromPackCalendar } from "../../../chart-grammar/src/index.ts";
   import BlockPage from "./BlockPage.svelte";
   import FlowFace from "./FlowFace.svelte";
+  import TagForm from "./TagForm.svelte";
   import StartsForm, { type Making } from "./StartsForm.svelte";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
@@ -172,6 +175,19 @@
     void session.atoms?.([atom]).then((r) => r.ok && r.atoms[0] && (making = { mode: "new", id: atom, feeds: r.atoms[0] }));
   }
 
+  // The flow's tag blocks: what it puts on (or takes off) the thing it runs for, and the form that adds or changes one.
+  const tags = $derived(new Map(doc ? tagBlocks(doc).map((b) => [b.node, b]) : []));
+  const tagSays = (id: string) => {
+    const b = tags.get(id)!;
+    return `${b.off ? "Take off" : "Add"} tag: ${ws.tags ? tagLabel(ws.tags, b.tag) : b.tag}`;
+  };
+  let tagging = $state<string | null>(null);
+  $effect(() => {
+    void flow;
+    void node?.id;
+    tagging = null;
+  });
+
   // A node whose block is a formula can be opened as a block page.
   let openable = $state<string | null>(null);
   $effect(() => {
@@ -204,7 +220,7 @@
   let lens = $state<"curious" | "science" | "engine">("curious");
   $effect(() => {
     void ws.revision;
-    const kind = doc?.publishes.find((p) => p.from.split(".")[0] === node?.id)?.kind;
+    const kind = node && tags.has(node.id) ? `${node.id}.holds` : doc?.publishes.find((p) => p.from.split(".")[0] === node?.id)?.kind;
     const b = bench;
     explained = null;
     const g = ++explaining;
@@ -373,10 +389,10 @@
           </div>
         {/each}
         {#each layout.boxes as b (b.id)}
-          <div class="node" class:sel={node?.id === b.id} style="left: {b.x}px; top: {b.y}px; width: {NODE_W}px; height: {b.h}px">
-            <button type="button" class="nhead" aria-pressed={node?.id === b.id} onclick={() => (selected = b.id)} aria-label="Node {b.id}, {short(b.atom)}{locked.has(b.atom) ? ", locked" : ""}">
+          <div class="node" class:sel={node?.id === b.id} data-flow-tag={tags.get(b.id)?.tag} style="left: {b.x}px; top: {b.y}px; width: {NODE_W}px; height: {b.h}px">
+            <button type="button" class="nhead" aria-pressed={node?.id === b.id} onclick={() => (selected = b.id)} aria-label="Node {b.id}, {tags.has(b.id) ? tagSays(b.id) : short(b.atom)}{locked.has(b.atom) ? ", locked" : ""}">
               <span class="nid">{b.id}</span>
-              <span class="atom">{short(b.atom)}</span>
+              <span class="atom">{tags.has(b.id) ? tagSays(b.id) : short(b.atom)}</span>
             </button>
             {#if locked.has(b.atom)}<span class="lock"><Padlock /></span>{/if}
             <div class="ports">
@@ -440,6 +456,9 @@
           {:else if locked.has(node.atom)}<button type="button" class="change locked" onclick={() => openBlock(node)}><Padlock size={12} /> What this block does</button>{/if}
         </div>
         {#if editable && node.atom}<button type="button" class="change" data-chain-from-block onclick={() => makeFromBlock(node.atom)}>Make a chain from this block</button>{/if}
+        {#if editable}<button type="button" class="change" data-tag-block aria-expanded={tagging === node.id} onclick={() => (tagging = tagging === node.id ? null : node.id)}>{tags.has(node.id) ? "Change this tag" : "Add a tag from this"}</button>{/if}
+        {#if tagging === node.id}{#key node.id}<TagForm {ctx} {doc} node={node.id} dims={inForce?.dims ?? {}} onclose={() => (tagging = null)} />{/key}{/if}
+        {#if tags.has(node.id) && explained?.shown !== undefined}<p data-tag-holds={explained.shown === true}>{tags.get(node.id)!.off ? (explained.shown ? "It is taken off here" : "It is left alone here") : explained.shown ? "It is on here" : "It is not on here"}, for {bench?.label}.</p>{/if}
         {#if locked.get(node.atom)?.note}<p class="locknote">{locked.get(node.atom)!.note}</p>{/if}
         {#if explained}
           <p class="formula">{explained.formula_display}</p>

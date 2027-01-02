@@ -479,6 +479,63 @@ export function draftParam(session: ViewSession, ws: Workspace, flow: string, no
   return true;
 }
 
+/** The blocks that put a tag on what a flow runs for, and take one off it. */
+export const TAG_ADD = "tag.add";
+export const TAG_REMOVE = "tag.remove";
+/** What a tag block does, as the flow editor shows and drafts it. */
+export interface TagBlock {
+  node: string;
+  tag: string;
+  off: boolean;
+  /** The value it goes by (`node.port` or `in.<input>`), and what that must be above, SI. */
+  from: string;
+  above: number;
+}
+type FlowNode = { id: string; atom: string; params?: Record<string, number>; config?: Record<string, Json> };
+/** A flow's tag blocks. */
+export function tagBlocks(doc: { nodes: readonly FlowNode[]; wires: readonly { from: string; to: string }[] }): TagBlock[] {
+  return doc.nodes
+    .filter((n) => n.atom === TAG_ADD || n.atom === TAG_REMOVE)
+    .map((n) => ({ node: n.id, tag: String(n.config?.tag ?? ""), off: n.atom === TAG_REMOVE, from: doc.wires.find((w) => w.to === `${n.id}.value`)?.from ?? "", above: n.params?.above ?? 0 }));
+}
+
+/** Put `edits` to one flow in the draft, in place of the draft's edits to `node`. */
+function draftNode(ws: Workspace, flow: string, node: string, edits: FlowEdit[]): void {
+  const d = draftOf(ws);
+  const of = (e: FlowEdit) => ("id" in e ? e.id : "node" in e ? e.node : "to" in e ? e.to.split(".")[0] : undefined);
+  const at = d.items.findIndex((x) => "flow" in x && x.flow === flow);
+  const kept = at >= 0 ? (d.items[at] as FlowItem).edits.filter((e) => of(e) !== node) : [];
+  const items = [...d.items];
+  const next = [...kept, ...edits];
+  if (at >= 0) items.splice(at, 1, ...(next.length ? [{ flow, edits: next }] : []));
+  else if (next.length) items.push({ flow, edits: next });
+  setDraft(ws, items, d.said || `Change the tags of ${flow.replace(/^sse\.base\./, "").replace(/-/g, " ")}`);
+}
+
+/** Draft a tag block: a new one (no `node`), or the one that is there with another tag, value or limit. */
+export function draftTagBlock(session: ViewSession, ws: Workspace, flow: string, b: Omit<TagBlock, "node"> & { node?: string }): string {
+  const doc = session.flowDoc(flow)?.doc;
+  const drafted = ws.changes?.draft?.items.flatMap((x) => ("flow" in x && x.flow === flow && "edits" in x ? x.edits.flatMap((e) => (e.do === "add_node" ? [e.id] : [])) : [])) ?? [];
+  const taken = new Set([...(doc?.nodes.map((n) => n.id) ?? []), ...drafted]);
+  const base = `tag-${b.tag.split(".").pop()!.replace(/[^A-Za-z0-9_-]+/g, "-")}`;
+  let node = b.node ?? base;
+  for (let n = 2; !b.node && taken.has(node); n++) node = `${base}-${n}`;
+  const was = doc?.nodes.find((n) => n.id === node);
+  // What a pack's author set beside the tag (the limit's unit) stays.
+  const config = { ...(was?.config ?? {}), tag: b.tag };
+  draftNode(ws, flow, node, [
+    ...(was ? [{ do: "remove_node", id: node } as FlowEdit] : []),
+    { do: "add_node", id: node, atom: b.off ? TAG_REMOVE : TAG_ADD, params: { above: b.above }, config },
+    { do: "wire", from: b.from, to: `${node}.value` },
+  ]);
+  return node;
+}
+
+/** Draft taking a tag block out of a flow. */
+export function dropTagBlock(ws: Workspace, flow: string, node: string): void {
+  draftNode(ws, flow, node, [{ do: "remove_node", id: node }]);
+}
+
 /**
  * "That is what I mean" (design 6.3): a check the draft moves is confirmed as a departure, recorded with the set and
  * on the pack's fudge list. Never done without the person saying so.
