@@ -315,7 +315,7 @@ export function createInsideClouds(): InsideClouds {
       uLeast.value = Math.max(LEAST_SINE, (uZ.value - (clouds[clouds.length - 1]?.base_z_m ?? t.low)) / (FARTHEST_M * 0.8));
       star = mu0 > 0 ? (fh.star_rgb.map((v) => v * lifts) as Rgb) : [0, 0, 0];
     },
-    draw(renderer, view, width, height, tier, look = 0) {
+    draw(renderer, view, width, height, tier, look) {
       const [fwd, right, up] = facing(view);
       const tall = Math.tan(view.fov / 2);
       (uFwd.value as Vector3).fromArray(fwd);
@@ -332,7 +332,7 @@ export function createInsideClouds(): InsideClouds {
       uPixel.value = view.fov / h;
       uSteps.value = tier.steps;
       uSunward.value = tier.sunward;
-      uTurn.value = (look * 0.6180339887) % 1;
+      uTurn.value = ((look ?? 0) * 0.6180339887) % 1;
       const builds = buildsOf(renderer);
       if (blocks === "none") {
         blocks = "asked";

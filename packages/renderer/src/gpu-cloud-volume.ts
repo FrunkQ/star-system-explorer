@@ -28,7 +28,7 @@ export const HEADS = [0.45, 1.25] as const;
 const UNIT_M = 100;
 
 /** The picture's share of the view's width this frame: all of it at rest, held to the tier's most while things move. */
-export const volumeScale = (t: VolumeTier, width: number, height: number, look: number): number => t.scale * (look > 0 ? 1 : Math.min(1, Math.sqrt(t.most / Math.max(1, width * height * t.scale * t.scale))));
+export const volumeScale = (t: VolumeTier, width: number, height: number, look: number | undefined): number => t.scale * (look !== undefined ? 1 : Math.min(1, Math.sqrt(t.most / Math.max(1, width * height * t.scale * t.scale))));
 
 /** What each step up costs: looks marched at most, looks toward the star from each, and the picture's share of the view's width. */
 export interface VolumeTier {
@@ -39,6 +39,8 @@ export interface VolumeTier {
   most: number;
 }
 export const VOLUME_TIERS = {
+  /** A film's pictures, taken one by one: every dot of its own. */
+  film: { steps: 256, sunward: 4, scale: 1, most: Infinity },
   full: { steps: 96, sunward: 4, scale: 0.5, most: 5.2e5 },
   some: { steps: 48, sunward: 3, scale: 1 / 3, most: 2.3e5 },
 } as const satisfies Record<string, VolumeTier>;
@@ -278,7 +280,7 @@ export function marchDeck(block: Data3DTexture, pattern: { scattered(at: N, lod:
   // The cloud toward the star from the last place that was asked, metres, and how much of the light it has stood for since.
   const before: N = float(0).toVar();
   const spent: N = float(1).toVar();
-  hops(128, "hop", (hop) => {
+  hops(256, "hop", (hop) => {
     If(float(hop).greaterThan(p.steps).or(t.greaterThan(end)).or(keep.y.lessThan(0.015)), () => {
       Break();
     });
@@ -293,8 +295,8 @@ export function marchDeck(block: Data3DTexture, pattern: { scattered(at: N, lod:
     const head: N = high.toVar();
     const gap: N = max(up.sub(head), up.negate()).toVar();
     // Near by the steps are as short as the eye would see; far off they lengthen, so that a level look reaches the horizon's own heads.
-    const fine: N = max(max(min(least, t.mul(0.035)), thick.div(400)), max(wide.mul(1.5), t.mul(0.02).sub(thick.mul(0.1)))).toVar();
-    const step: N = select(t.lessThan(careful), fine, clamp(gap.mul(0.5), fine, thick.mul(0.14).add(t.mul(0.012)))).toVar();
+    const fine: N = max(max(min(least, t.mul(0.035)), thick.div(400)), max(wide.mul(1.5), t.mul(float(4).div(max(p.steps, float(96)))).sub(thick.mul(0.05)))).toVar();
+    const step: N = select(t.lessThan(careful), fine, clamp(gap.mul(0.5), fine, thick.mul(0.18).add(t.mul(0.02)))).toVar();
     const shell: N = thick.mul(0.17);
     const back: N = gap.lessThan(shell.mul(0.9)).and(long.greaterThan(fine.mul(1.5))).toVar();
     If(back, () => {
@@ -448,7 +450,7 @@ export function createCloudVolume(p: DeckParts): CloudVolume {
           const open: N = soaks(over).mul(mix(float(0.45), float(1), smoothstep(float(0.2), float(0.75), bumps))).mul(mix(float(0.55), float(1.15), clamp(up.div(thick), 0, 1)));
           const below: N = p.uBelow.mul(float(1).sub(soaks(over))).mul(mix(float(1.35), float(0.6), clamp(head.div(thick).mul(0.7).add(bumps.mul(0.5)).sub(0.2), 0, 1)));
           // Light that has wandered from head to head fills a crevice less than a crest: what gives a cloud its shape under a high sun.
-          const crest: N = mix(float(0.62), float(1), smoothstep(float(0.25), float(0.8), bumps));
+          const crest: N = mix(float(0.5), float(1), smoothstep(float(0.25), float(0.8), bumps));
           return S.mul(R.mul(beam.mul(crest).mul(direct).mul(steeply).add(open.mul(float(1).sub(direct)).mul(1.1)))).add(S.mul(below)).add(p.flashOn(d.mul(min(t, float(4e5)))).div(Math.PI));
         },
       });
@@ -498,7 +500,7 @@ export function createCloudVolume(p: DeckParts): CloudVolume {
       uOn.value = t ? 1 : 0;
       if (t) ((uSteps.value = t.steps), (uSunward.value = t.sunward));
     },
-    draw(renderer, camera, width, height, pixel, look = 0) {
+    draw(renderer, camera, width, height, pixel, look) {
       if (!tier) return true;
       const builds = buildsOf(renderer);
       if (blocks === "none") {
@@ -512,7 +514,7 @@ export function createCloudVolume(p: DeckParts): CloudVolume {
       uInverse.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
       uPixel.value = pixel / scale;
       // At rest each look starts its steps elsewhere, and their mean is smooth.
-      uTurn.value = (look * 0.6180339887) % 1;
+      uTurn.value = ((look ?? 0) * 0.6180339887) % 1;
       const was = renderer.getRenderTarget();
       renderer.setRenderTarget(target);
       builds.begin();

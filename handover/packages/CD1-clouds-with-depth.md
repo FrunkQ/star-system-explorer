@@ -27,6 +27,8 @@ after pictures of the jungle and of Jupiter the same evening: "i love the lit cl
 - No haze of its own in front of the deck from the ground: the air shell has it (PQ19d).
 - A look nearly level crosses a deck for hundreds of kilometres: steps lengthen with distance, and past 110 thicknesses a
   giant's deck is its mean.
+- A straight line between near heads and the sky is looks that ran out: the flat deck stands in for the rest. Steps grow
+  with distance so that they reach the far heads; a film's pictures (the picture time held) get 256 looks at full size.
 - Steps too long near by show as dots on thin edges; steps too short far off leave a straight horizon between heads.
 - The cloud toward the star is the dearest part: asked again only once the last answer has stood for 5% of the light.
 

@@ -28,8 +28,8 @@ test("the billows are the same every time, fill their range and meet at the bloc
 test("the cloud's own picture is held to its most pixels while the view moves, and whole at rest", () => {
   const t = VOLUME_TIERS.full;
   const [w, h] = [3840, 2160];
-  const moving = volumeScale(t, w, h, 0);
+  const moving = volumeScale(t, w, h, undefined);
   assert.ok(Math.abs(w * h * moving * moving - t.most) < 1);
-  assert.equal(volumeScale(t, w, h, 3), t.scale);
-  assert.equal(volumeScale(t, 640, 360, 0), t.scale);
+  assert.equal(volumeScale(t, w, h, 0), t.scale);
+  assert.equal(volumeScale(t, 640, 360, undefined), t.scale);
 });

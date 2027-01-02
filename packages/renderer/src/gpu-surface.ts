@@ -20,7 +20,7 @@ import { ECLIPSE_ROWS, type EclipseLight } from "./ground-worlds.ts";
 import { CubeRenderTarget, LineBasicNodeMaterial, MeshBasicNodeMaterial, PointsNodeMaterial, type Node } from "three/webgpu";
 import type { StageDevice } from "./stage/stage.ts";
 import { coarserGrid, vectorSpotColour, VECTOR_SPOT_PX, flatLitFill, FLAT_LIT_AMBIENT, wireColour, cellsOf, WIRE_COVERS, wireGround, wireQuadEdges, type WireLook } from "./wire-look.ts";
-import { inSlices, wireStride } from "../../ui-contract/src/index.ts";
+import { inSlices, pictureTime, wireStride } from "../../ui-contract/src/index.ts";
 import { makeAuroraSky, type AuroraSkyGpu } from "./gpu-aurora-sky.ts";
 import { turnAuroraGrain } from "./gpu-aurora-march.ts";
 import type { AuroraSky } from "./aurora.ts";
@@ -1944,9 +1944,10 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       }
       // True through the shared finish (VP1): half-float light, the eye's glare (the sun's disc and glint bloom by
       // the CIE curve), PBR Neutral and dither; the exposure is already in the materials (`uExp`).
+      // A film is taken frame by frame (the picture time is held), so nothing of it need be made smaller for speed.
       // WebGPU alone: WebGL2 through Direct3D draws the march wrongly (handover/packages/CD1-clouds-with-depth.md).
       const depth = isTrue && backend === "webgpu" && f.weather?.here?.deck ? (f.quality?.clouds ?? 0) : 0;
-      weather.volume.show(depth >= 3 ? { ...VOLUME_TIERS.full, most: Infinity } : depth >= 2 ? VOLUME_TIERS.full : depth >= 1 ? VOLUME_TIERS.some : null);
+      weather.volume.show(depth >= 2 && pictureTime.held() ? VOLUME_TIERS.film : depth >= 3 ? { ...VOLUME_TIERS.full, most: Infinity } : depth >= 2 ? VOLUME_TIERS.full : depth >= 1 ? VOLUME_TIERS.some : null);
       let missing = false;
       if (depth > 0) {
         const rs = Math.max(0.25, Math.min(1, f.quality?.render_scale ?? 1));

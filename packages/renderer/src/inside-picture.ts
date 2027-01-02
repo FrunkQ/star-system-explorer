@@ -92,7 +92,7 @@ export async function openInsidePicture(onready: () => void = () => undefined, p
     if (!tier) return false;
     if (w !== a.width || h !== a.height) renderer.setSize((w = a.width), (h = a.height), false);
     clouds.column(a.fh, a.p_bar, a.mu0, a.view.exposure);
-    return clouds.draw(renderer, a.view, w, h, tier, a.look);
+    return clouds.draw(renderer, a.view, w, h, tier, a.look || undefined);
   };
   return {
     draw(a) {
