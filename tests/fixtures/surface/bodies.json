@@ -53,6 +53,7 @@
    "body": {
     "address": "u:sol/sys:0/body:4",
     "label": "Mars",
+    "star_au": 1.524,
     "mantle_water_kg": 2.3402705874386956e+19,
     "mass_earth": 0.107,
     "radius_earth": 0.532,
@@ -242,6 +243,7 @@
    "body": {
     "address": "u:sol/sys:0/body:6/moon:6",
     "label": "Titan",
+    "star_au": 9.58,
     "mass_earth": 0.0225,
     "radius_earth": 0.404,
     "core_mass_fraction": 0.1,
