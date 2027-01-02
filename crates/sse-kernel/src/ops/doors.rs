@@ -23,7 +23,7 @@ struct Built {
 }
 
 impl Built {
-    fn stands(&self, p: &BuiltPart, now_s: f64) -> Stands {
+    fn stands(&self, p: &BuiltPart, now_s: i64) -> Stands {
         doors::stands(p, self.state.as_ref(), self.asked.get(&p.key), now_s)
     }
     fn state_id(&self) -> Option<&str> {
@@ -31,9 +31,9 @@ impl Built {
     }
 }
 
-/// Seconds from the universe's present, as the record keeps a craft's changes.
-fn since_present(at_s: i64) -> f64 {
-    (at_s - crate::clock::present_s()) as f64
+/// Whole seconds from the universe's present, as the record keeps a craft's changes.
+fn since_present(at_s: i64) -> i64 {
+    at_s - crate::clock::present_s()
 }
 
 impl Kernel {
@@ -174,6 +174,7 @@ impl Kernel {
             b.stands(p, now_s),
             doors::left_as(p, b.state.as_ref(), b.asked.get(&p.key), now_s),
         );
+        let whole = had.whole_s();
         let goes_to = |x: Stands| x.moving.map_or(x.open, |m| m.to_open);
         let why = (open && visitor.is_some() && p.visitors == Some(false) && !goes_to(is))
             .then(|| "That door is kept shut: the game master opens it.".to_string());
@@ -186,8 +187,8 @@ impl Kernel {
                     open,
                     // Where a visitor has it there, or on its way, it goes on from there.
                     since_s: match is.moving {
-                        Some(m) if m.to_open == open => m.there_s - s,
-                        None if is.open == open => now_s - s,
+                        Some(m) if m.to_open == open => m.there_s - whole,
+                        None if is.open == open => now_s - whole,
                         _ => now_s,
                     },
                     within,
@@ -200,7 +201,7 @@ impl Kernel {
                 let old = had
                     .visits
                     .get(who)
-                    .filter(|v| v.within == within && v.holds(s, now_s));
+                    .filter(|v| v.within == within && v.holds(whole, now_s));
                 let until_s = if open {
                     through_s.map(since_present)
                 } else {
@@ -225,9 +226,8 @@ impl Kernel {
         };
         let then = doors::stands(p, b.state.as_ref(), Some(&after), now_s);
         let there_s = why.is_none().then(|| {
-            then.moving.map_or(at_s, |m| {
-                crate::clock::present_s() + m.there_s.ceil() as i64
-            })
+            then.moving
+                .map_or(at_s, |m| crate::clock::present_s() + m.there_s)
         });
         let granted = why.is_none();
         let event_id = match ask {
@@ -324,7 +324,7 @@ fn caller(at: &Address, who: &Address) -> String {
 fn dated(s: Stands) -> serde_json::Value {
     let mut v = serde_json::json!({"open": s.open});
     if let Some(m) = s.moving {
-        let there_s = crate::clock::present_s() + m.there_s.ceil() as i64;
+        let there_s = crate::clock::present_s() + m.there_s;
         v["moving"] = serde_json::json!({"to_open": m.to_open, "there_s": there_s});
     }
     v
