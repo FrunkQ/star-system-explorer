@@ -179,11 +179,17 @@ try {
   // It is a story, so each says how long after the last it is: half way out, her own flight has taken six and a half years.
   assert.match(await cards.filter({ hasText: "Between the Sun and Tau Ceti" }).locator("[data-postcard-later]").innerText(), /^6\.6 years later$/);
   assert.equal(await cards.first().locator("[data-postcard-later]").count(), 0, "nothing comes before the first");
+  // It is drawn on a canvas of its own, never in the one picture behind the levels.
+  await page.evaluate(() => {
+    window.__stills = new Set();
+    new MutationObserver(() => document.querySelectorAll("[data-still-of] canvas").forEach((c) => window.__stills.add(c.closest("[data-level-picture]") ? "the screen's" : "its own"))).observe(document.body, { childList: true, subtree: true });
+  });
   await cards.filter({ hasText: "Turning together" }).click();
   await page.locator("[data-postcard-drawn]").first().waitFor({ timeout: 90000 }).catch(async (e) => {
     const said = (await page.locator("body").innerText()).replace(/\s+/g, " ");
     throw new Error(`the ships' card was not drawn: ${said.slice(said.indexOf("All postcards"), said.indexOf("All postcards") + 400)} (${e.message})`);
   });
+  assert.deepEqual(await page.evaluate(() => [...window.__stills]), ["its own"], "drawn on a canvas of its own");
   await shot(page, "postcards");
 
   // The closing shot is drawn live too, where the four beetles never flew: four engines, each a white point.
