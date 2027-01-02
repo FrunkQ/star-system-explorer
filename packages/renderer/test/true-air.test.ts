@@ -71,6 +71,8 @@ test("a haze is laid over the ground in its own colour, and clear air leaves the
   const ground = { width: 16, height: 8, data: new Uint8Array(16 * 8 * 4).fill(100), mean: [100, 100, 100] as [number, number, number] };
   const clear = withAir(ground, tiles(() => [layer("water", 0, 0)]), sheetColours(SHEET));
   assert.equal(clear.tex.data[0], 100);
+  // The date its weather is for goes with it, so a view at another date knows to read it again.
+  assert.equal(withAir(ground, tiles(() => [layer("water", 0.5, 8)]), sheetColours(SHEET), null, "", 853_315_269).sky_at_s, 853_315_269);
   const hazy = withAir(ground, tiles(() => [layer("water", 0, 0)], () => [{ kind: "organic haze", optical_depth: 5, colour: [0.85, 0.55, 0.25] }]), sheetColours(SHEET));
   const [r, g, b] = [hazy.tex.data[0]!, hazy.tex.data[1]!, hazy.tex.data[2]!];
   assert.ok(r > g && g > b, `orange haze: ${r} ${g} ${b}`);

@@ -62,15 +62,18 @@ export interface SkyDome {
 
 /**
  * A long exposure's gain for the dome: enough that the brightest hundredth of the sky (the band's core) reaches
- * `DOME_LONG_WHITE` of white, never below the stars' own gain. A camera choice like the stars' (`longGain`): a
+ * `DOME_LONG_WHITE` of white, whatever the stars' own gain (that one grows as a picture shrinks, and a small globe's sky
+ * came out brighter than the same sky filling the screen). A camera choice like the stars' (`longGain`): a
  * photograph that shows the Milky Way saturates every naked-eye star, so the band gets its own exposure in the
  * composite, as a stacked sky photograph does. As the eye sees (gain 1) the band is as faint as it really is.
- * 0.04 since Alex's look on 2 Dec ("drop the glow a bit, at least where brightest"; it was 0.1, and with the even
- * haze left in, the whole sky read grey-brown and the stars were hard to see).
+ * This is the level on the screen. It was 0.1, then 0.04 from Alex's look on 2 Dec ("drop the glow a bit, at least where
+ * brightest"), both before the picture's tone curve, which showed 0.04 at under half of that and brown: behind Saturn
+ * it filled the sky. Now the curve's toe is undone for it (`shown`; star-light.ts `toeTakes`), and it is set a little
+ * under what the curve used to let through (fudge row "The sky's dome behind True").
  */
-export const DOME_LONG_WHITE = 0.04;
+export const DOME_LONG_WHITE = 0.012;
 export function domeGain(d: Pick<SkyDome, "bright">, starGain: number): number {
-  return d.bright > 0 ? Math.max(starGain, DOME_LONG_WHITE / d.bright) : starGain;
+  return d.bright > 0 ? DOME_LONG_WHITE / d.bright : starGain;
 }
 
 /** The share of the sky, by solid angle, whose level a long exposure takes as its black: the darkest tenth. */
@@ -117,12 +120,13 @@ export function cameraDome<D extends DrawnDome>(d: D): D {
 
 /**
  * The dome a view draws, and its gain, for how its sky's light is shown (ui-contract `SkyLight`): the one rule for
- * every True view. `star_gain` is the stars' own.
+ * every True view. `star_gain` is the stars' own. `dome_shown`: the gain gives the level on the screen, so a view that
+ * draws through PBR Neutral puts back what its toe takes (star-light.ts `toeTakes`).
  */
-export function domeFor<D extends DrawnDome>(d: D, light: SkyLight, star_gain: number): { dome: D; dome_gain: number } {
+export function domeFor<D extends DrawnDome>(d: D, light: SkyLight, star_gain: number): { dome: D; dome_gain: number; dome_shown?: true } {
   if (light === "lifted") {
     const dome = longDome(d);
-    return { dome, dome_gain: domeGain(dome, star_gain) };
+    return { dome, dome_gain: domeGain(dome, star_gain), dome_shown: true };
   }
   return { dome: light === "camera" ? cameraDome(d) : d, dome_gain: star_gain };
 }
