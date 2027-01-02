@@ -818,6 +818,7 @@ impl Kernel {
             t_myr,
             systems,
             limit,
+            stream_s,
         }: args::LocalStars,
     ) -> Result<Response, Response> {
         let u = self.universe()?;
@@ -837,6 +838,7 @@ impl Kernel {
                     when: t_myr.unwrap_or(now + elapsed),
                     systems: &systems,
                     limit: limit.unwrap_or(5_000) as usize,
+                    stream_s,
                 },
             )
         })?;
