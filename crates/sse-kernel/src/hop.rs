@@ -284,7 +284,7 @@ pub(crate) fn plan_hop(a: Ask) -> Result<serde_json::Value, Response> {
     let there = a.to.map(|t| look(t.0, t.1));
     let arc = a.to.map(|t| Arc::between((a.lat_deg, a.lon_deg), t));
     let g = sv.envelope.gravity_m_s2;
-    let air = air_over(&layers.air, &sv.settings.cover, g);
+    let air = air_over(&sv, layers, crate::life::star_teff_of(&body, &sv.atlas));
     // With no place to go to, the reach is over still ground: it differs by the way it goes.
     let spin = match (&sv.climate, &arc) {
         (Some(c), Some(x)) => {

@@ -892,7 +892,7 @@
     const thick = world?.air?.scale_height_m ?? 8000;
     const thins = (up_m: number) => (world?.air ? Math.exp(-Math.max(0, up_m) / thick) : 0);
     const up_m = Math.max(0, heightHere);
-    const woods = clip?.growthAt(eyeNow[0], eyeNow[1]) ?? null;
+    const woods = clip?.woodsRound(eyeNow[0], eyeNow[1]) ?? null;
     const here = { time_s: timesAt(page)[1], wind_m_s: weatherHere?.now.wind_m_s ?? 0, under_cloud: up_m < (skyHere?.deck?.lift_m ?? Infinity), up_m, woods };
     const climb = takeoff.standing ? takeoff.plan : null;
     if (climb) {
