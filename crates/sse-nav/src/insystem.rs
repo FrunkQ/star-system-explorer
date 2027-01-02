@@ -219,8 +219,8 @@ impl InSystem<'_> {
 }
 
 impl LegMaker for InSystem<'_> {
-    fn legs(&self, from: usize, after_s: f64, jf: f64, pr: f64) -> Vec<(usize, Leg)> {
-        let now = self.t0_s + after_s;
+    fn legs(&self, from: usize, t_s: f64, jf: f64, pr: f64) -> Vec<(usize, Leg)> {
+        let now = self.t0_s + t_s;
         let mut out = vec![];
         for to in 0..self.places.len() {
             if to == from {
