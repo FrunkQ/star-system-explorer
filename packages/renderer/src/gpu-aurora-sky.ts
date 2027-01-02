@@ -14,6 +14,8 @@ import { makeAuroraMarch } from "./gpu-aurora-march.ts";
 
 export interface AuroraSkyGpu {
   mesh: Mesh;
+  /** Its light from direction `d` (over the horizon) through the clear air, before the exposure; `turn` is the smallest angle shown, radians. For use inside an `Fn`. */
+  light(d: Node<"vec3">, turn: Node<"float">): Node<"vec3">;
   /**
    * Set for this frame: the sky plan, the eye's height over the ground in globe radii, the sun (site frame), the air
    * (optical depth straight up at the eye, R/H for the air mass) and the view's exposure.
@@ -31,14 +33,15 @@ export function makeAuroraSky(radius = 2.95e6): AuroraSkyGpu {
   const mat = new MeshBasicNodeMaterial({ side: BackSide, transparent: true, depthWrite: false });
   mat.blending = AdditiveBlending;
   const airMass = (mu: Node<"float">) => sqrt(uK.mul(mu).mul(uK.mul(mu)).add(uK.mul(2)).add(1)).sub(uK.mul(mu));
+  // Through the air between the eye and it.
+  const light = (d: Node<"vec3">, turn: Node<"float">): Node<"vec3"> =>
+    march.along(vec3(0, 0, uEye), d, (s) => turn.mul(s)).mul(exp(uTau.mul(airMass(max(d.z, float(0.02)))).negate()));
   mat.colorNode = Fn(() => {
     const d = normalize(positionWorld).toVar();
     const turn = max(length(dFdx(d)), length(dFdy(d))).toVar();
-    const sum = march.along(vec3(0, 0, uEye), d, (s) => turn.mul(s));
-    // The air between the eye and the light, and nothing below the horizon.
-    const T = exp(uTau.mul(airMass(max(d.z, float(0.02)))).negate());
+    // Nothing below the horizon.
     const above = select(d.z.lessThan(0), float(0), float(1));
-    return vec4(sum.mul(T).mul(uExp).mul(above), 1);
+    return vec4(light(d, turn).mul(uExp).mul(above), 1);
   })();
   const mesh = new Mesh(new SphereGeometry(radius, 96, 48), mat);
   mesh.renderOrder = 999;
@@ -46,6 +49,7 @@ export function makeAuroraSky(radius = 2.95e6): AuroraSkyGpu {
   mesh.visible = false;
   return {
     mesh,
+    light,
     set(a, o) {
       mesh.visible = !!a && march.set(a.layers, a.axis, o.sun);
       if (!a) return;

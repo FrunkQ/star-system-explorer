@@ -54,6 +54,15 @@ export interface SiteWorld {
   near_star: boolean;
 }
 
+/**
+ * What a matt ball sends here (Lambert), over the star's own light: `alpha` the angle at it between its star and the eye,
+ * `half` half the angle it spans, `sunlit` how strongly its star lights it. Two thirds of what lands on its disc when full.
+ */
+export function ballLight(alpha: number, half: number, sunlit: number): Pick<SiteWorld, "lit" | "ball"> {
+  const phase = (Math.sin(alpha) + (Math.PI - alpha) * Math.cos(alpha)) / Math.PI;
+  return { lit: (1 + Math.cos(alpha)) / 2, ball: (2 / 3) * sunlit * Math.sin(half) ** 2 * phase };
+}
+
 export interface SiteSky {
   /** From the site to the star's middle, metres, site's frame. */
   star_m: V3;
@@ -94,8 +103,6 @@ export function worldsOverSite(o: { placed: ReadonlyMap<string, Placed>; world: 
     // The angle at the body between the star and the eye.
     const alpha = angle(s, [-v[0], -v[1], -v[2]]);
     const sunlit = (starFar / away) ** 2;
-    // A matt ball's light at that angle (Lambert), two thirds of what lands on its disc when full.
-    const phase = (Math.sin(alpha) + (Math.PI - alpha) * Math.cos(alpha)) / Math.PI;
     worlds.push({
       id: b.id,
       at_m: site,
@@ -104,8 +111,7 @@ export function worldsOverSite(o: { placed: ReadonlyMap<string, Placed>; world: 
       half,
       to_star: toSite([s[0] / away, s[1] / away, s[2] / away]),
       sunlit,
-      lit: (1 + Math.cos(alpha)) / 2,
-      ball: (2 / 3) * sunlit * Math.sin(half) ** 2 * phase,
+      ...ballLight(alpha, half, sunlit),
       near_star: d < starFar && angle(v, starSys) < half + Math.asin(star.radius_m / starFar) + Math.atan(AIR_SEEN_M / d),
     });
   }

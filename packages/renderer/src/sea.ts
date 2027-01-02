@@ -121,6 +121,57 @@ export function seaBody(o: SeaOptics, depth_m: number, floor: RGB): RGB {
   return liquidBody(o, depth_m, floor);
 }
 
+/** Cox and Munk (1954) found a slick, which stills the waves shorter than about 30 cm, to leave under half the mean square slope: at least this share of it is in ripples finer than any train drawn. */
+const IN_RIPPLES = 0.5;
+
+/**
+ * The ripples drawn close to, between the shortest train and the finest: lengths a step apart, each with the same share of the slopes (as
+ * Phillips's saturated seas have for each step in length), fanned about the wind. Where each lies is a picture choice (fudge register, SEA-night).
+ */
+export const RIPPLES = {
+  lengths_m: [1.1, 0.47, 0.2, 0.085],
+  turns: [0, 0.9, -1.15],
+  /** Each length's fan is turned on from the last by this. */
+  askew: 0.37,
+  /** The share of the ripples' slopes in them; the rest are finer still. */
+  drawn: 0.85,
+  bend: { over: 0.23, by: 1.6 },
+  /** The share of the slopes too fine to draw that is dealt out patch by patch as glitter. */
+  glitter: 0.8,
+} as const;
+
+/** The mean square slope of the waves finer than the trains drawn: what the whole sea's `slope_variance` (the kernel's `sse.light.sea_glint`) has over the trains' own. */
+export function ripplesLeft(slope_variance: number, trains: readonly TrainDraw[]): number {
+  return Math.max(slope_variance - trains.reduce((v, t) => v + (t.a * t.k) ** 2 / 2, 0), IN_RIPPLES * slope_variance);
+}
+
+/** A disc of light `half` radians across its half is spread as by this much more mean square slope: a facet's tilt turns its reflection twice as far. */
+export const discSlopes = (half: number): number => Math.sin(Math.min(half, Math.PI / 2)) ** 2 / 8;
+
+/**
+ * What water of normal `n` sends toward `v` of light from `l` (unit vectors from the water), per unit of that light square
+ * on: F(θ) p(tan β) / (4 μ cos⁴β) with Cox and Munk's Gaussian slopes, as eclipse.ts `glintBrdf`, `s2` the mean square slope of
+ * the waves not drawn. Here the eye may stand on the shore, where the near waves hide the far ones' backs, so the facets seen and lit
+ * are Smith's share of them (his function for these slopes as fitted by Walter et al. 2007, EGSR, equation for Beckmann's G1;
+ * used for the sea by Ross, Dion and Potvin 2005, J. Opt. Soc. Am. A 22, 2442). One law for every light: the star, another
+ * star, a moon, a bright planet.
+ */
+export function seaGlint(n: readonly number[], l: readonly number[], v: readonly number[], s2: number, index: number): number {
+  const d = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+  const [ml, mv] = [d(n, l), Math.max(1e-3, d(n, v))];
+  if (!(ml > 0)) return 0;
+  const sum = [l[0]! + v[0]!, l[1]! + v[1]!, l[2]! + v[2]!];
+  const long = Math.hypot(...sum) || 1;
+  const h = sum.map((x) => x / long);
+  const cb2 = Math.max(1e-2, d(n, h)) ** 2;
+  const facets = Math.exp(-(1 - cb2) / cb2 / s2) / (Math.PI * s2 * cb2 * cb2);
+  const hidden = (m: number) => {
+    const a = m / Math.sqrt(s2 * Math.max(1e-6, 1 - m * m));
+    return a < 1.6 ? (1 - 1.259 * a + 0.396 * a * a) / (3.535 * a + 2.181 * a * a) : 0;
+  };
+  return (fresnel(index, d(v, h)) * facets) / (4 * mv * (1 + hidden(mv) + hidden(Math.max(1e-3, ml))));
+}
+
 /** The sea in words for the HUD and the card: what the kernel said about the liquid, and what is still to come. */
 export function seaWords(o: SeaOptics, missing: ReturnType<typeof readSeaOptics>["missing"]): string {
   const parts: string[] = [];

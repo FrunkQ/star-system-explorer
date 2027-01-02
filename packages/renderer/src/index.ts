@@ -216,7 +216,7 @@ export { workedCells, workedMesh } from "./ground-worked.ts";
 export type { DrawnWork } from "./ground-works.ts";
 export { craterNear, craterOn, levellest, levelNear, patchRound, type Bowl, settleSet, type SetReader } from "./settle-set.ts";
 export { type DamWork } from "./settle-dam.ts";
-export { fresnel, MAX_TRAINS, readSeaOptics, SEA_STEPS, seaBody, seaWords, swellAt, trainsToDraw } from "./sea.ts";
+export { discSlopes, fresnel, MAX_TRAINS, readSeaOptics, ripplesLeft, SEA_STEPS, seaBody, seaGlint, seaWords, swellAt, trainsToDraw } from "./sea.ts";
 export type { SeaOptics, TrainDraw, WaveTrain } from "./sea.ts";
 export { airMass, rayleighPhase, skyIrradiance, skyRadiance, sunAt, sunFromAxes, sunDirection, sunTransmittance } from "./surface-sky.ts";
 export { prepare, type Prepared } from "./surface.ts";
@@ -311,7 +311,7 @@ export type { CometActivity } from "./comet.ts";
 export { loadSystemAurorae, type AuroraSystemReader } from "./true-aurora.ts";
 export type { SmallFigure, SmallLobe, SmallMesh } from "./small-body.ts";
 // The other worlds over a landing site, and an eclipse's light there (ground-worlds.ts).
-export { coronaAt, eclipseAsk, eclipseLight, siteTurnFromAxes, skyLeftAlong, turned, turnedBack, WORLD_PICTURE_PX, worldsOverSite } from "./ground-worlds.ts";
+export { ballLight, coronaAt, eclipseAsk, eclipseLight, siteTurnFromAxes, skyLeftAlong, turned, turnedBack, WORLD_PICTURE_PX, worldsOverSite } from "./ground-worlds.ts";
 export type { EclipseLight, EclipseRead, SiteSky, SiteTurn, SiteWorld } from "./ground-worlds.ts";
 export { drawWorldStill, STILL_LIGHT, stillSize, type WorldStill, type WorldStillAsk } from "./ground-world-stills.ts";
 export { MOST_WORLDS, type DrawnWorld } from "./gpu-ground-worlds.ts";

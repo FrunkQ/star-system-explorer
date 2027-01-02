@@ -63,3 +63,6 @@ try {
   server.close();
   rmSync(dir, { recursive: true, force: true });
 }
+
+// The same night, mirrored in water.
+await import("./sea-sky.mjs");

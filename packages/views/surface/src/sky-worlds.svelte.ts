@@ -4,7 +4,7 @@
 // seat's is set from what the game master's screen sent (`told`), and asks the kernel for nothing. No frame waits for it:
 // a world not read yet is a ball of its plain colour, and light is left alone until the eclipse's answer is in.
 import { untrack } from "svelte";
-import { linearCss, drawWorldStill, eclipseAsk, eclipseLight, linear255, MOST_WORLDS, poleOf, readUmbras, shadeFor, starTint, STILL_LIGHT, stillSize, turned, turnedBack, umbraKey, WORLD_PICTURE_PX, worldsOverSite, type DrawnWorld, type EclipseLight, type EclipseRead, type SiteSky, type SiteTurn, type SiteWorld, type TrueTexture, type UmbraReader, type WorldStill } from "../../../renderer/src/index.ts";
+import { ballLight, linearCss, drawWorldStill, eclipseAsk, eclipseLight, linear255, MOST_WORLDS, poleOf, readUmbras, shadeFor, starTint, STILL_LIGHT, stillSize, turned, turnedBack, umbraKey, WORLD_PICTURE_PX, worldsOverSite, type DrawnWorld, type EclipseLight, type EclipseRead, type SiteSky, type SiteTurn, type SiteWorld, type TrueTexture, type UmbraReader, type WorldStill } from "../../../renderer/src/index.ts";
 import { readShape, roundTo, type GroundSky, type SceneSubject, type SmallShape, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
 import { onTrue, readRoughWorld, readTrueWorld, trueAirs, trueRough, trueRoughAirs, trueSurfaces } from "../../body/src/true-store.ts";
 import { fromSystemScene, placedBodies, type Body3D } from "../../system-3d/src/bodies.ts";
@@ -57,12 +57,15 @@ export class SkyWorlds {
   #scene: () => SystemScene | undefined;
   #site: () => SkySite | null;
   #told: () => GroundSky | null;
+  /** The home star's colour as the picture lights the ground with it, for worlds told. */
+  #starRgb: () => V3;
 
-  constructor(o: { ctx: () => ViewContext | undefined; scene: () => SystemScene | undefined; site: () => SkySite | null; told: () => GroundSky | null }) {
+  constructor(o: { ctx: () => ViewContext | undefined; scene: () => SystemScene | undefined; site: () => SkySite | null; told: () => GroundSky | null; star_rgb?: () => V3 }) {
     this.#ctx = o.ctx;
     this.#scene = o.scene;
     this.#site = o.site;
     this.#told = o.told;
+    this.#starRgb = o.star_rgb ?? (() => [1, 1, 1]);
   }
 
   #bodies = $derived.by<Body3D[]>(() => {
@@ -82,7 +85,13 @@ export class SkyWorlds {
 
   worlds = $derived.by<SkyWorld[]>(() => {
     const told = this.#told();
-    if (told) return told.worlds.map((w, i) => ({ id: `told${i}`, at_m: w.dir, dir: w.dir, radius_m: 1, half: w.half, to_star: w.to_star, sunlit: w.sunlit, lit: 1, ball: 0, near_star: false, albedo: w.albedo, light: [0, 0, 0], star: false, name: "" }));
+    if (told) {
+      const rgb = this.#starRgb();
+      return told.worlds.map((w, i) => {
+        const { lit, ball } = ballLight(Math.acos(Math.max(-1, Math.min(1, -dot(w.to_star, w.dir)))), w.half, w.sunlit);
+        return { id: `told${i}`, at_m: w.dir, dir: w.dir, radius_m: 1, half: w.half, to_star: w.to_star, sunlit: w.sunlit, lit, ball, near_star: false, albedo: w.albedo, light: w.albedo.map((a, c) => a * ball * rgb[c]!) as V3, star: false, name: "" };
+      });
+    }
     const scene = this.#scene();
     const site = this.#site();
     const sky = this.sky;
@@ -350,6 +359,9 @@ export class SkyWorlds {
   get stills(): ReadonlyMap<string, WorldStill> {
     return this.#stills;
   }
+
+  /** Each that shines on the site as a light of its own, for water to mirror. */
+  lights = $derived(this.worlds.filter((w) => w.dir[2] > 0 && (w.light[0] > 0 || w.light[1] > 0)).map(({ dir, light, half }) => ({ dir, light, half })));
 
   /** What they shed on level ground with no air, per colour, over the home star's light; `through` is the air's share at a height's sine. */
   onGround(through: (z: number, c: number) => number): V3 {
