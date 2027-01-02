@@ -4220,9 +4220,9 @@
     if (readyFor !== null && readyFor !== wholeAt && groundStill) untrack(() => groundStage)?.invalidate();
   });
   /** The sea's clock and the weather's at this moment (render() says why they are as they are). */
-  /** Lamps flash at their own rate while the campaign's clock runs, and burn steady while it is stopped (Alex, 26 Dec 2026). */
+  /** Lamps flash at their own rate while the campaign's clock runs, and burn steady while it is stopped (Alex, 26 Dec 2026). While a craft flies down or up, time goes by: they flash. */
   const stopped = () => !watching && ctx?.workspace.clock?.rate === 0;
-  const flashTimeAt = (now: number) => (stopped() ? null : timesAt(now)[1]);
+  const flashTimeAt = (now: number) => (stopped() && phase !== "flying" && !takeoff.flying ? null : timesAt(now)[1]);
   /** The time the last frame drew its rain and lightning at: a script that films reads when flashes will come. */
   let skyAt_s = 0;
   let bell_k = 0;
