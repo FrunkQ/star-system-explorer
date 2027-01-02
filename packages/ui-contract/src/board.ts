@@ -521,7 +521,8 @@ export function boardWire(
 export interface TablePort {
   readonly state: {
     board: Board;
-    roles: readonly { id: string; label: string; sealed: boolean; audience?: string }[];
+    /** `audience` is the role's own, who a reveal to it is told to; `also` the other roles its screen plays (CN2), by id. */
+    roles: readonly { id: string; label: string; sealed: boolean; audience?: string; also?: readonly string[] }[];
     /** Screens connected now (players' pages that said hello and have not gone). */
     players: number;
     /** The players' link once on air, else null. */
@@ -532,6 +533,8 @@ export interface TablePort {
     waiting: number;
     /** By destination, why its screens get less than was sent, in words (players-see.ts `playersGet`); absent when all of it arrives. */
     gets?: Readonly<Record<string, string>>;
+    /** By destination, the press that puts it right (players-see.ts `sendFix`), where there is one. */
+    fixes?: Readonly<Record<string, import("./players-see.ts").SendFix>>;
     /** The holding cards on the stack (PB5, holding.ts), for the line card's choices. */
     cards?: readonly HoldingCard[];
     /** What the players' room would not pass, in words (p2p.ts HostState.problem); absent when all got through. */

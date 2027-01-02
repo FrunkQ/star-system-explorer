@@ -16,10 +16,11 @@
   import SiteUpdate from "./SiteUpdate.svelte";
   import FillScreen from "./FillScreen.svelte";
   import SeatFrame from "./players/SeatFrame.svelte";
+  import RoleTabs from "./players/RoleTabs.svelte";
   import { tagPictures } from "../../chart-grammar/src/tag-pictures.ts";
   import ConsoleTabs from "./players/ConsoleTabs.svelte";
   import ConsoleList from "./players/ConsoleList.svelte";
-  import { seenKeys, type ConsoleEntry } from "../../ui-contract/src/index.ts";
+  import { seenKeys, type ConsoleEntry, type SeatPart } from "../../ui-contract/src/index.ts";
   import Journey from "./journey/Journey.svelte";
   import { findIndex, lastOf, DEFAULT_VIEW, seatLevel, systemFromPlayer, type SeatFill, type ViewChoice } from "../../ui-contract/src/index.ts";
   import { screenJourney, travelKey } from "../../ui-contract/src/index.ts";
@@ -104,6 +105,8 @@
   const AUDIENCE = "everyone";
   // Joined through a seat's link, the scene is built for that seat's audience (and lens, if it has one).
   let audience = $state(AUDIENCE);
+  // Several joined (CN2) read as words.
+  const heard = $derived(audience.split("+").join(" and "));
   let lens = $state<string | null>(null);
   let seatLabel = $state("");
   let mayAsk = $state(true);
@@ -285,8 +288,19 @@
   // This role's console (CN1): its tabs, the one open and, in a tag's list, the thing opened from it.
   let tabs = $state.raw<readonly ConsoleEntry[]>([]);
   let open = $state.raw<{ tab: string; row?: string } | null>(null);
-  let sentKey: string | null = null;
-  let turn: string | undefined;
+  // The roles this screen plays besides its own (CN2): a tab for each, and the one in front.
+  let parts = $state.raw<readonly SeatPart[]>([]);
+  let playing = $state(seatId);
+  let ownRole = $state.raw<{ label: string; tabs: readonly ConsoleEntry[] }>({ label: "", tabs: [] });
+  const partNow = () => parts.find((p) => p.id === playing);
+  function play(role: string) {
+    playing = role;
+    open = null;
+    travelEnded = "";
+    follow();
+  }
+  /** What each role it plays was last sent: a new send brings that role to the front. */
+  const sentKeys = new Map<string, { key: string; turn?: string }>();
   let follow: () => void = () => {};
   const seenAt = () => `${screenKey(room, new URLSearchParams(location.search).get("part"))}.console.${seatId}`;
   let seen = $state.raw<ReadonlySet<string>>(readSeen());
@@ -369,14 +383,24 @@
   // What this screen is shown: its own line if the GM gave it one, else its seat's, else the table's.
   // A tab of its console the player opened (CN1) is in front of that until the game master shows something else.
   const shownFor = (r: PlayerReplica): Shown | undefined => {
-    const s = r.shown();
     const seat = r.seats().find((x) => x.id === seatId);
-    tabs = seat?.console ?? [];
-    const key = JSON.stringify(s ?? null);
-    const again = !!seat?.turn && !!turn && seat.turn !== turn;
-    turn = seat?.turn;
-    if (key !== sentKey || again) {
-      sentKey = key;
+    parts = seat?.parts ?? [];
+    ownRole = { label: seatId === "table" ? "Table" : (seat?.label ?? ""), tabs: seat?.console ?? [] };
+    const sent = new Map([[seatId, { shown: r.shown(), ...(seat?.turn ? { turn: seat.turn } : {}) }], ...parts.map((p): [string, { shown?: Shown; turn?: string }] => [p.id, p])]);
+    if (!sent.has(playing)) playing = seatId;
+    const fresh: string[] = [];
+    for (const [id, x] of sent) {
+      const was = sentKeys.get(id);
+      const key = JSON.stringify(x.shown ?? null);
+      if (was ? was.key !== key || (!!x.turn && !!was.turn && x.turn !== was.turn) : id === seatId) fresh.push(id);
+      sentKeys.set(id, { key, ...(x.turn ? { turn: x.turn } : {}) });
+    }
+    for (const id of sentKeys.keys()) if (!sent.has(id)) sentKeys.delete(id);
+    // What every role is sent leaves the one in front where it is.
+    if (fresh.length && !fresh.includes(playing)) playing = fresh[0]!;
+    const s = sent.get(playing)!.shown;
+    tabs = (partNow() ?? seat)?.console ?? [];
+    if (fresh.includes(playing)) {
       const t = s && "scope" in s ? tabs.find((x) => x.id === s.console) : undefined;
       open = t ? { tab: t.id } : null;
       if (t) markSeen(t);
@@ -493,7 +517,10 @@
         oldScreens.now = replica.oldScreens;
         speedMarks.on = replica.speedMarks;
         viewsTold = replica.dataViews;
-        const mine = replica.seats().find((x) => x.id === seatId);
+        const sent = shownFor(replica);
+        // The role in front says what the screen wears; with one role, that is the seat's own.
+        const own = replica.seats().find((x) => x.id === seatId);
+        const mine = own && partNow() ? { ...partNow()!, live: own.live } : own;
         if (!new URLSearchParams(location.search).get("screen")) seatScreen = mine ? (mine.screens?.[0] ?? null) : seatScreen;
         if (mine && mine.kit !== seatKit) seatKit = mine.kit;
         if (mine && mine.palette !== seatPalette) seatPalette = mine.palette;
@@ -504,7 +531,6 @@
         if (JSON.stringify(clock) !== JSON.stringify(told)) told = clock;
         const ship = partyOf(replica.party());
         if (JSON.stringify(ship) !== JSON.stringify(party)) party = ship;
-        const sent = shownFor(replica);
         if (JSON.stringify(sent ?? null) !== JSON.stringify(shown ?? null)) {
           const was = shown && "scope" in shown ? shown.screen : undefined;
           shown = sent;
@@ -831,6 +857,9 @@
       {#snippet sound()}
         {#if scene}<div class="soundbar"><SoundControl scene={orbitScene(scene.scope, voicesFromPlayers(scene))} key="sound.players" /></div>{/if}
       {/snippet}
+      {#snippet roletabs()}
+        {#if parts.length}<RoleTabs roles={[{ id: seatId, ...ownRole }, ...parts.map((p) => ({ id: p.id, label: p.label, tabs: p.console ?? [] }))]} {playing} {seen} onplay={play} />{/if}
+      {/snippet}
       {#snippet tabstrip()}
         {#if tabs.length}<ConsoleTabs {tabs} open={open?.tab ?? null} {seen} locked={readOnly} onopen={openTab} />{/if}
       {/snippet}
@@ -845,7 +874,7 @@
       <div class="travel-wait" class:going={travelSent.play !== undefined} data-travel-wait={travelSent.play !== undefined ? "playing" : "waiting"}><p>▶ {travelSent.title ?? "Travelogue"}</p></div>
     {/if}
   {/if}
-  <footer class="status" hidden={bare} data-state-hash={stateHash} data-scene-hash={sceneHash} data-sealed={isSealed || undefined} data-seat={joined ? seatId : undefined} data-audience={audience} data-link={joined ? link.state : "local"} data-via={via}>Scene: live from {isSealed ? "the game master's machine (sealed seat: this screen holds no seed and runs no kernel)" : joined ? "this screen's kernel, in step with the game master" : "the kernel"} {via ? ` (via ${via === "relay" ? "the site's relay" : "this browser"})` : ""} for {seatLabel && seatId !== "table" ? `the seat ${seatLabel}, ` : ""}the {audience} audience{sceneHash ? ` · scene ${sceneHash.slice(0, 10)}` : ""}{stateHash ? ` · state ${stateHash.slice(0, 10)}` : ""} {joined ? "" : screenDoc?.data_view ? ` · fixed to the ${screenDoc.data_view} view by the screen document` : ` · the Scanned control stands in for the GM's button and taps it for ${target ? subjectName(target) : "the body in focus"}`}</footer>
+  <footer class="status" hidden={bare} data-state-hash={stateHash} data-scene-hash={sceneHash} data-sealed={isSealed || undefined} data-seat={joined ? seatId : undefined} data-audience={audience} data-link={joined ? link.state : "local"} data-via={via}>Scene: live from {isSealed ? "the game master's machine (sealed seat: this screen holds no seed and runs no kernel)" : joined ? "this screen's kernel, in step with the game master" : "the kernel"} {via ? ` (via ${via === "relay" ? "the site's relay" : "this browser"})` : ""} for {seatLabel && seatId !== "table" ? `the seat ${seatLabel}, ` : ""}the {heard} audience{sceneHash ? ` · scene ${sceneHash.slice(0, 10)}` : ""}{stateHash ? ` · state ${stateHash.slice(0, 10)}` : ""} {joined ? "" : screenDoc?.data_view ? ` · fixed to the ${screenDoc.data_view} view by the screen document` : ` · the Scanned control stands in for the GM's button and taps it for ${target ? subjectName(target) : "the body in focus"}`}</footer>
 </div>
 
 {#snippet steeredNotes()}
@@ -885,7 +914,7 @@
     {:else if shown.card}
       <main class="problem off held" data-screens-off data-held={shown.card} data-held-kind={shown.kind ?? "plain"}><div class="words"><p class="card">{shown.card}</p>{#if shown.by}<p class="by" data-held-by>{shown.by}</p>{/if}</div></main>
     {:else}
-      <main class="problem off" data-screens-off><p>The game master has the screens off for now.</p></main>
+      <main class="problem off" data-screens-off><p>Nothing to show here for now. The game master chooses what comes up.</p></main>
     {/if}
   {:else if (checked && !checked.ok) || sceneErrors.length}
     <main class="problem" role="alert"><h2>This screen cannot be shown</h2><ul>{#each [...(checked && !checked.ok ? checked.errors : []), ...sceneErrors] as e}<li>{e}</li>{/each}</ul></main>

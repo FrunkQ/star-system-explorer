@@ -434,3 +434,35 @@ fn a_hop_put_back_stands_where_it_was() {
         }
     }
 }
+
+/// HA1: what a flight over the real Earth meets high up is what was measured there (US Standard Atmosphere 1976: 1172 Pa
+/// at 30 km and 58.9 at 52.4), under its own star and gases. Over Mars it thins faster than air as warm as the ground would.
+#[test]
+fn a_flight_meets_the_air_measured_high_up() {
+    let k = crate::sol_tests::open_sol(&[]);
+    let system = crate::sol_tests::SOL.parse().unwrap();
+    let u = k.universe.as_ref().unwrap();
+    let presses = |body: &str, z_m: &[f64]| -> Vec<f64> {
+        let from = crate::survey::From::System {
+            ch: &u.chronicle,
+            seed: &u.seed,
+            system: &system,
+            body,
+            at_s: None,
+            run: None,
+        };
+        let (_, b, _, sv, _, _) = crate::survey::surveyed(from, None, true).ok().unwrap();
+        let star = crate::life::star_teff_of(&b, &sv.atlas);
+        let air = crate::ascent::air_over(&sv, sv.atlas.layers().unwrap(), star);
+        z_m.iter().map(|z| air(*z).pressure_pa).collect()
+    };
+    let earth = presses("u:home/sys:sol/body:earth", &[30000.0, 52400.0]);
+    for (pa, seen) in earth.iter().zip([1172.0, 58.9]) {
+        assert!(
+            (pa / seen - 1.0).abs() < 0.15,
+            "{pa:.1} Pa, measured {seen}"
+        );
+    }
+    let mars = presses("u:home/sys:sol/body:mars", &[0.0, 52400.0]);
+    assert!((150.0..350.0).contains(&(mars[0] / mars[1])), "{mars:?}");
+}

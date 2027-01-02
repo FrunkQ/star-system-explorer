@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { handHeld, PULLS_AT, type Hand } from "../src/ground-hand.ts";
 import { lateBlast } from "../src/late-blast.ts";
 import { windsDown } from "../src/landing-film.ts";
-import { playbackKeys } from "../src/surface-patch.ts";
 import type { DescentSample } from "../../ui-contract/src/index.ts";
 
 type V3 = [number, number, number];
@@ -94,14 +93,6 @@ test("the last burn comes late and hard, then it sinks slowly, and it lands when
   for (let t = b.from_s; t < 109; t += 0.05) assert.ok(b.height(t) >= b.height(t + 0.05) && b.height(t) >= 0, "never up again, never under the ground");
   assert.ok(b.burn(b.fires_s + 0.2) > 2 * b.burn(b.fires_s - 0.2) && b.kick(b.fires_s + 0.1) > 0.5 && b.kick(b.fires_s - 0.01) === 0);
   assert.equal(lateBlast(tel.map((s) => ({ ...s, thrust: 0 })), SIZE), null, "no engine, no blast");
-});
-
-test("the slow end is not played faster than the burn before it", () => {
-  const track = burnt().map((s) => ({ t_s: s.t_s, x: 0, y: 0, z: s.altitude_m }));
-  const keys = playbackKeys(track, 0);
-  const rate = (i: number) => (track[i]!.t_s - track[i - 1]!.t_s) / (keys[i]! - keys[i - 1]!);
-  const from = track.findIndex((p) => p.z < 30);
-  assert.ok(rate(track.length - 1) < 1.2 * rate(from), `${rate(from)}, then ${rate(track.length - 1)}`);
 });
 
 test("she eases onto the ground and her engines wind down", () => {

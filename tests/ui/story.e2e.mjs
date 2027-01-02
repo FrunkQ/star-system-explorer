@@ -78,10 +78,11 @@ try {
     await gm.locator('[data-door="sol"]').click();
     await gm.waitForFunction(() => /Solar System/.test(document.querySelector(".place")?.textContent ?? ""), null, { timeout: 60000 });
     await go(gm, "stories");
-    await story.locator("[data-hit='world.backwards']").waitFor({ timeout: 60000 });
+    await story.locator("[data-hit='world.backwards']", { hasText: "Venus" }).waitFor({ timeout: 60000 });
     const sol = await story.locator("[data-hit]").evaluateAll((hs) => hs.map((h) => [h.getAttribute("data-hit"), h.querySelector(".where")?.textContent]));
     const has = (id, where) => assert.ok(sol.some(([i, w]) => i === id && w === where), `${id} at ${where}: ${JSON.stringify(sol)}`);
     has("world.backwards", "Venus");
+    has("world.backwards", "Nix");
     has("world.on-its-side", "Uranus");
     has("world.wrong-way-round", "Triton");
     has("world.heated-inside", "Io");

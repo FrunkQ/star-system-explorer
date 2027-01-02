@@ -2855,6 +2855,18 @@
          "unit": "1",
          "src": "nssdca-pluto"
         },
+        "body.rotation_period": {
+         "v": 279936.0,
+         "unit": "s",
+         "src": "weaver2016",
+         "note": "sidereal, from its changing brightness"
+        },
+        "body.obliquity": {
+         "v": 82.8,
+         "unit": "deg",
+         "src": "weaver2016",
+         "note": "to its orbit, from the spin pole printed in the paper's table and the pole of Pluto's equator (RA 132.993, Dec -6.163); good to 10 degrees"
+        },
         "orbit.motion": {
          "v": "jpl-moons.styx",
          "unit": "model",
@@ -2884,6 +2896,18 @@
          "v": 0.56,
          "unit": "1",
          "src": "nssdca-pluto"
+        },
+        "body.rotation_period": {
+         "v": 158025.6,
+         "unit": "s",
+         "src": "weaver2016",
+         "note": "sidereal, from its changing brightness"
+        },
+        "body.obliquity": {
+         "v": 131.4,
+         "unit": "deg",
+         "src": "weaver2016",
+         "note": "to its orbit, from the spin pole printed in the paper's table and the pole of Pluto's equator (RA 132.993, Dec -6.163); good to 10 degrees"
         },
         "orbit.motion": {
          "v": "jpl-moons.nix",
@@ -2915,6 +2939,18 @@
          "unit": "1",
          "src": "nssdca-pluto"
         },
+        "body.rotation_period": {
+         "v": 458784.0,
+         "unit": "s",
+         "src": "weaver2016",
+         "note": "sidereal, from its changing brightness"
+        },
+        "body.obliquity": {
+         "v": 95.6,
+         "unit": "deg",
+         "src": "weaver2016",
+         "note": "to its orbit, from the spin pole printed in the paper's table and the pole of Pluto's equator (RA 132.993, Dec -6.163); good to 10 degrees"
+        },
         "orbit.motion": {
          "v": "jpl-moons.kerberos",
          "unit": "model",
@@ -2944,6 +2980,18 @@
          "v": 0.83,
          "unit": "1",
          "src": "nssdca-pluto"
+        },
+        "body.rotation_period": {
+         "v": 37108.8,
+         "unit": "s",
+         "src": "weaver2016",
+         "note": "sidereal, from its changing brightness"
+        },
+        "body.obliquity": {
+         "v": 117.7,
+         "unit": "deg",
+         "src": "weaver2016",
+         "note": "to its orbit, from the spin pole printed in the paper's table and the pole of Pluto's equator (RA 132.993, Dec -6.163); good to 10 degrees"
         },
         "orbit.motion": {
          "v": "jpl-moons.hydra",
@@ -3778,6 +3826,12 @@
        "text": "USGS Astrogeology: Io Voyager - Galileo SSI Global Mosaic 1km",
        "status": "verified",
        "url": "https://astrogeology.usgs.gov/search/map/io_voyager_galileo_ssi_global_mosaic_1km"
+      },
+      {
+       "id": "weaver2016",
+       "text": "Weaver, H. A. et al. 2016, Science 351, aae0030: The small satellites of Pluto as observed by New Horizons (table 1: rotation periods and poles)",
+       "status": "verified",
+       "doi": "10.1126/science.aae0030"
       },
       {
        "id": "weber2011",

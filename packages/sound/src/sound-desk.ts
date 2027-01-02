@@ -14,6 +14,8 @@ export interface Cue {
   pan: number;
   /** Outside the listener's walls, when there are any. */
   outside: boolean;
+  /** Heard only aboard, or only from outside: it stops with the cut to the other (Alex, 30 Dec 2026). */
+  only?: "aboard" | "outside";
   loop?: boolean;
 }
 export interface Wall {
@@ -89,6 +91,7 @@ export class SoundDesk {
   private readonly mix = pair();
   private readonly out = pair();
   private readonly far = pair();
+  private readonly held = pair();
   private used = HOP;
   private done = 0;
   private indoors = 0;
@@ -130,14 +133,26 @@ export class SoundDesk {
     this.synth.fill(mix[0], mix[1]);
     let loud = false;
     for (const b of [out, far]) for (const e of [0, 1] as const) b[e].fill(0);
+    const from = this.indoors;
+    this.indoors += Math.max(-0.4, Math.min(0.4, (this.inside ? 1 : 0) - from));
     for (let k = this.playing.length - 1; k >= 0; k--) {
       const p = this.playing[k]!;
       loud = true;
-      if (!this.lay(p, p.cue.outside ? out : mix)) this.playing.splice(k, 1);
+      const { only, outside } = p.cue;
+      const to = outside ? out : mix;
+      if (!only) {
+        if (!this.lay(p, to)) this.playing.splice(k, 1);
+        continue;
+      }
+      for (const e of [0, 1] as const) this.held[e].fill(0);
+      if (!this.lay(p, this.held)) this.playing.splice(k, 1);
+      for (const e of [0, 1] as const)
+        for (let i = 0; i < HOP; i++) {
+          const u = from + ((this.indoors - from) * i) / HOP;
+          to[e][i]! += this.held[e][i]! * (only === "aboard" ? u : 1 - u);
+        }
     }
     // The walls: what is outside loses its height, and its high notes most.
-    const from = this.indoors;
-    this.indoors += Math.max(-0.4, Math.min(0.4, (this.inside ? 1 : 0) - from));
     if (loud || this.indoors > 0)
       for (const e of [0, 1] as const) {
         far[e].set(out[e]);
