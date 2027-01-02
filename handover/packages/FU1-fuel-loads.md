@@ -23,9 +23,9 @@ In the browser, on a busy four-core cloud machine: a landing 8 to 20 s for its w
 load is hundreds of trial climbs). So a landing draws by itself in Voyages and a climb is flown when asked for. No random
 draws are needed: one load has one answer.
 
-First answers, Mars crew ship, with the warm high air: Hellas needs 28 t at least and 32 t with its reserve; past about
-1,440 t it is too heavy for the air to slow it, its engines brake it all the way from orbit, and it has less left. Near
-the top of Olympus Mons it needs about 195 t.
+First answers, Mars crew ship: Hellas needs 27 t at least and 31 t with its reserve; past about 1,360 t it is too heavy for
+the air to slow it, its engines brake it all the way from orbit, and it has less left. Near the top of Olympus Mons it
+needs about 170 t.
 
 A craft is flown at every load as the Land screen flies it: only the capsule where the rest is left behind, its engines
 with what push this air leaves them, and its last burn late and hard where that is asked.

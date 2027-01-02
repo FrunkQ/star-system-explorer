@@ -56,7 +56,7 @@ try {
   await fuel.locator("[data-fuel-loads='done'] [data-fuel-mark='fill']").waitFor({ state: "attached", timeout: 120000 });
   const loads = await fuel.locator("[data-fuel-loads]").evaluate((e) => ({ least: Number(e.dataset.fuelLeast), fill: Number(e.dataset.fuelFill), way: e.dataset.fuelWay }));
   assert.ok(loads.way === "down" && loads.least > 0 && loads.fill >= loads.least, JSON.stringify(loads));
-  assert.match(await fuel.locator("[data-fuel-says]").innerText(), /^Load about [\d.]+ t: it burns [\d.]+ t to land and has [\d.]+ (t|kg) left\./);
+  assert.match(await fuel.locator("[data-fuel-says]").innerText(), /^Load about [\d.,]+ t: it burns [\d.,]+ t to land and has [\d.,]+ (t|kg) left\./);
   await shot(gm, "any-ship-5-fuel-loads");
   await fuel.locator("summary").first().click();
   await says(`${mars}moon-lander`, "no", "it would burn");

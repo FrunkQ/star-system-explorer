@@ -70,9 +70,9 @@
             <rect class="fails" x={s.x} y={pic.plot.top} width={s.width} height={pic.plot.bottom - pic.plot.top} />
             {#if s.label}<text class="dim" x={s.x + s.width / 2} y={(pic.plot.top + pic.plot.bottom) / 2} text-anchor="middle">{s.label}</text>{/if}
           {/each}
-          {#each pic.ys as y (y.label)}<line class="grid" x1={pic.plot.left} x2={pic.plot.right} y1={y.at} y2={y.at} /><text class="dim" x={pic.plot.left - 6} y={y.at + 4} text-anchor="end">{y.label}</text>{/each}
+          {#each pic.ys as y (y.at)}<line class="grid" x1={pic.plot.left} x2={pic.plot.right} y1={y.at} y2={y.at} /><text class="dim" x={pic.plot.left - 6} y={y.at + 4} text-anchor="end">{y.label}</text>{/each}
           <line class="axis" x1={pic.plot.left} x2={pic.plot.right} y1={pic.plot.bottom} y2={pic.plot.bottom} />
-          {#each pic.xs as x (x.label)}<text class="dim" x={x.at} y={pic.plot.bottom + 15} text-anchor="middle">{x.label}</text>{/each}
+          {#each pic.xs as x (x.at)}<text class="dim" x={x.at} y={pic.plot.bottom + 15} text-anchor="middle">{x.label}</text>{/each}
           <text class="dim" x={(pic.plot.left + pic.plot.right) / 2} y={pic.height - 4} text-anchor="middle">Fuel loaded, tonnes</text>
           {#each pic.burned as d, i (i)}<path class="burned" {d} />{/each}
           {#each pic.left as d, i (i)}<path class="left" {d} />{/each}

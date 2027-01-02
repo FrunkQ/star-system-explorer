@@ -2,6 +2,7 @@
 // with `loads`): the same flight planned again at a range of fuel loads. Too little and it does not get there; each
 // tonne more is a tonne to lift or to stop as well. The kernel flies every load and names the ones worth knowing; this
 // is the answer's shape, how a screen asks for it a few flights at a time, how it reads, and where its lines go.
+import { drawn, roundTo, sayNumber } from "./figures.ts";
 import type { Json } from "./json.ts";
 import type { AscentAsk } from "./launching.ts";
 import type { LandingDeck } from "./landing.ts";
@@ -81,8 +82,8 @@ export async function flyLoads(reader: FuelReader, trip: FuelTrip, ask: FuelLoad
 
 /** A load as near as it is known: within a few in a hundred. */
 const t = (kg: number): string => {
-  const near = Number(kg.toPrecision(kg >= 100 * KG_PER_T ? 3 : 2));
-  return near < KG_PER_T ? `${Math.round(near)} kg` : `${near / KG_PER_T} t`;
+  const near = roundTo(kg, kg >= 100 * KG_PER_T ? 3 : 2);
+  return near < KG_PER_T ? `${sayNumber(near, 0, { upTo: 0 })} kg` : `${sayNumber(near / KG_PER_T, 0, { upTo: 1 })} t`;
 };
 const at = (l: FuelLoads, i: number | undefined): FuelFlown | null => (i === undefined ? null : (l.flown[i] ?? null));
 /** The named loads, those there are. */
@@ -182,7 +183,7 @@ export function fuelDrawing(l: FuelLoads, width: number, height: number, aboard_
     const words = !good.length ? (l.done ? "No load gets there" : "") : low ? "Too little" : s.x + s.width >= plot.right - 0.5 ? "Too heavy" : "";
     if (words && s.width > words.length * CHAR_PX + 8) s.label = words;
   }
-  const line = (r: FuelFlown[], y: (f: FuelFlown) => number) => r.map((f, i) => `${i ? "L" : "M"}${X(f.load_kg).toFixed(1)} ${Y(y(f)).toFixed(1)}`).join("");
+  const line = (r: FuelFlown[], y: (f: FuelFlown) => number) => r.map((f, i) => `${i ? "L" : "M"}${drawn(X(f.load_kg))} ${drawn(Y(y(f)))}`).join("");
   const end = good.at(-1);
   const names: FuelDrawing["names"] = end ? [{ text: "Burned", x: X(end.load_kg) + 8, y: Y(end.used_kg) + 4, line: "burned" }, { text: "Left over", x: X(end.load_kg) + 8, y: Y(end.left_kg) + 4, line: "left" }] : [];
   // Two names never lie on each other.
@@ -210,8 +211,8 @@ export function fuelDrawing(l: FuelLoads, width: number, height: number, aboard_
     points: l.flown.map((f) => ({ x: X(f.load_kg), burned_y: f.ok ? Y(f.used_kg) : null, left_y: f.ok ? Y(f.left_kg) : null, f })),
     names,
     marks,
-    xs: ticks(most, width < 420 ? 3 : 6).map((v) => ({ at: X(v * KG_PER_T), label: String(Math.round(v * 1000) / 1000) })),
-    ys: good.length ? ticks(high, 4).map((v) => ({ at: Y(v * KG_PER_T), label: String(Math.round(v * 1000) / 1000) })) : [],
+    xs: ticks(most, width < 420 ? 3 : 6).map((v) => ({ at: X(v * KG_PER_T), label: sayNumber(v, 0, { upTo: 3 }) })),
+    ys: good.length ? ticks(high, 4).map((v) => ({ at: Y(v * KG_PER_T), label: sayNumber(v, 0, { upTo: 3 }) })) : [],
     plot,
   };
 }
