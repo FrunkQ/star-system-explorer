@@ -5,7 +5,8 @@
   guess. Selecting a body selects it for the other views of the screen.
 -->
 <script lang="ts">
-  import { pictureFrame, constant, controlOn, fact, subjectName, wordsFor, type PlayerContext, type PlayerScene } from "../../../ui-contract/src/index.ts";
+  import { readShapes, type SmallShape, pictureFrame, constant, controlOn, fact, subjectName, wordsFor, type PlayerContext, type PlayerScene } from "../../../ui-contract/src/index.ts";
+  import { smallBodyOutline } from "../../../renderer/src/small-body.ts";
   import { fitScale, radius, polar } from "../../../chart-grammar/src/scale.ts";
   import { FormsFeed } from "../../system-chart/src/forms-feed.svelte.ts";
   import { topLevel } from "./pick.ts";
@@ -28,6 +29,16 @@
   // MG1: the megastructures right round the star that this audience has been shown.
   const picture = $derived(ctx.picture?.() ?? null);
   const built = new FormsFeed(() => picture && { ctx: picture.ctx, system: picture.scene.system, ground: false });
+  // A body too small to be round, in its own outline (issue 1564), asked only from what this audience has of it.
+  let lumps = $state.raw(new Map<string, SmallShape>());
+  $effect(() => {
+    const p = picture;
+    if (!p) return;
+    let on = true;
+    void readShapes(p.ctx.session, p.scene.system, p.scene.subjects.filter((s) => placed.some((b) => b.s.address === s.address)), () => on).then((m) => on && (m.size || lumps.size) && (lumps = m));
+    return () => (on = false);
+  });
+  const formOf = (at: string) => (lumps.has(at) ? smallBodyOutline(lumps.get(at)!, at) : null);
   const suns = $derived(picture?.scene.subjects.filter((s) => s.kind === "star" && !s.orbit) ?? []);
   const rings = $derived(suns.flatMap((s) => built.round(s.address)).map(({ f, far_m }) => ({ f, au: far_m / AU })));
   const placed = $derived(bodies.filter((b) => b.a !== null));
@@ -103,7 +114,7 @@
         {#if sel === b.s.address}<circle cx={x} cy={y} r={11 * markScale} class="ring" />{/if}
         {#if ctx.mark}
           {@const m = ctx.mark(b.s)}
-          <Mark mark={{ ...m, size: Math.max(4, Math.min(8, m.size)) * markScale }} cx={x} cy={y} prefix="pc" />
+          <Mark mark={{ ...m, size: Math.max(4, Math.min(8, m.size)) * markScale }} cx={x} cy={y} prefix="pc" form={formOf(b.s.address)} />
           {#if showNames}<text x={x + 12 * markScale} y={y - 10 * markScale}>{b.name}</text>{/if}
         {:else}
           <circle cx={x} cy={y} r={6 * markScale} class="dot" />

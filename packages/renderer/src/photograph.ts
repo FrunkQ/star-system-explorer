@@ -14,6 +14,7 @@ import { air as airOf, type AirFacts } from "./atmosphere.ts";
 import { airRender, type GlobeRunOptions } from "./runtime.ts";
 import { globeScene } from "./globe-scene.ts";
 import { drawStill } from "./stage/stills.ts";
+import { whileWaited } from "./stand-aside.ts";
 import { auroraSeen, exposeAurora } from "./aurora.ts";
 import { luxOfStar } from "./lights.ts";
 import { STAR_LIGHT } from "./star-light.ts";
@@ -74,7 +75,11 @@ const STILL_MPX_MS = 24;
 /** The smallest still side, pixels: below it a postcard stops reading as a picture. */
 const STILL_LEAST = 512;
 
-export async function photograph(o: PhotoOptions): Promise<Photo> {
+export function photograph(o: PhotoOptions): Promise<Photo> {
+  return whileWaited(() => take(o));
+}
+
+async function take(o: PhotoOptions): Promise<Photo> {
   const t0 = performance.now();
   const out = document.createElement("canvas");
   out.width = out.height = o.size;

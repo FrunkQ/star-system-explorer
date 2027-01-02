@@ -15,6 +15,16 @@ export function drain<T>(steps: Generator<void, T, void>): T {
   }
 }
 
+/** The same steps, given up (null) once `so` no longer holds: work nobody wants any more. */
+export function* whileSo<T>(steps: Generator<void, T, void>, so: () => boolean): Generator<void, T | null, void> {
+  while (so()) {
+    const s = steps.next();
+    if (s.done) return s.value;
+    yield;
+  }
+  return null;
+}
+
 const now = () => performance.now();
 /** The page's next frame; a hidden page draws none, so there it is the next turn. */
 const frame = () => new Promise<void>((r) => void (globalThis.document?.hidden ? setTimeout(r, 0) : pageFrame(r)));
