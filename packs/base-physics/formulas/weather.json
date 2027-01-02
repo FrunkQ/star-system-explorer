@@ -7727,6 +7727,75 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.weather.cloud_overlap",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "one_cover",
+     "letter": "a"
+    },
+    {
+     "port": "other_cover",
+     "letter": "b"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "cloud_cover",
+     "letter": "c"
+    }
+   ],
+   "references": [
+    "Hogan, R. J. and Illingworth, A. J. 2000, Deriving cloud overlap statistics from radar, Quarterly Journal of the Royal Meteorological Society 126, 2903: clouds more than 4 km apart in height overlap essentially at random; nearer ones overlap more. doi:10.1002/qj.49712656914"
+   ],
+   "shown": "c = 1 − (1 − a)(1 − b)",
+   "equation": {
+    "name": "How much sky two layers of cloud hide",
+    "formula": "c = 1 - (1 - clamp(a, 0, 1)) * (1 - clamp(b, 0, 1))",
+    "inputs": {
+     "a": {
+      "kind": "weather.cloud_share",
+      "unit": "1",
+      "name": "share of the sky under one cloud"
+     },
+     "b": {
+      "kind": "weather.cloud_share",
+      "unit": "1",
+      "name": "share of the sky under the other"
+     }
+    },
+    "outputs": {
+     "c": {
+      "kind": "weather.cloud_share",
+      "unit": "1",
+      "name": "share of the sky under either"
+     }
+    },
+    "source": {
+     "text": "Hogan, R. J. and Illingworth, A. J. 2000, Quarterly Journal of the Royal Meteorological Society 126, 2903",
+     "doi": "10.1002/qj.49712656914",
+     "where": "abstract: random overlap for levels more than 4 km apart"
+    },
+    "explain": {
+     "curious": "Two layers that each hide half the sky don't hide all of it: they partly lie over one another, and about a quarter stays blue.",
+     "science": "Clouds that form for reasons of their own lie over one another as often as chance has it, so the clear shares multiply. Adding the covers instead would close the sky. Clouds less than about 4 km apart in height overlap more than this, which the block leaves out, so it gives a little too much cover."
+    },
+    "examples": [
+     {
+      "a": 0.5,
+      "b": 0.5,
+      "c": 0.75
+     },
+     {
+      "a": 0.0,
+      "b": 0.3,
+      "c": 0.3
+     }
+    ]
+   }
   }
  ]
 }

@@ -1507,6 +1507,82 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.life.ground_cover",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "evaporation",
+     "letter": "E"
+    },
+    {
+     "port": "potential_evaporation",
+     "letter": "P"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "ground_cover",
+     "letter": "g"
+    }
+   ],
+   "references": [
+    "Eagleson, P. S. 1982, Ecological optimality in water-limited natural soil-vegetation systems: 1. Theory and hypothesis, Water Resources Research 18, 325: a stand's canopy covers the share of the ground that its water can keep supplied. doi:10.1029/WR018i002p00325",
+    "Ritchie, J. T. 1972, Model for predicting evaporation from a row crop with incomplete cover, Water Resources Research 8, 1204: leaves that cover part of the ground use that part's share of what the air can take. doi:10.1029/WR008i005p01204"
+   ],
+   "positive": [
+    {
+     "port": "potential_evaporation",
+     "says": "water the air could take"
+    }
+   ],
+   "shown": "g = E / P",
+   "equation": {
+    "name": "How much ground its water can keep under leaves",
+    "formula": "g = clamp(E / P, 0, 1)",
+    "inputs": {
+     "E": {
+      "kind": "life.water_used",
+      "unit": "m s-1",
+      "name": "water the ground and its plants give back to the air"
+     },
+     "P": {
+      "kind": "life.water_wanted",
+      "unit": "m s-1",
+      "name": "water the air could take from ground kept wet"
+     }
+    },
+    "outputs": {
+     "g": {
+      "kind": "life.ground_cover",
+      "unit": "1",
+      "name": "share of the ground under leaves"
+     }
+    },
+    "source": {
+     "text": "Eagleson, P. S. 1982, Water Resources Research 18, 325",
+     "doi": "10.1029/WR018i002p00325",
+     "where": "canopy density set by the water there is"
+    },
+    "explain": {
+     "curious": "Desert plants stand apart because each one drinks the rain of the bare ground around it. Half the water means about half the green.",
+     "science": "Leaves lose water at the rate P the air can take it. Ground with a share g under leaves therefore uses g P, and over the years it cannot use more than the E its rain and melt supply, so g = E / P. Bare soil takes part of E too, so this is the most that can be kept green; what grows and dies back within a wet season is not followed."
+    },
+    "examples": [
+     {
+      "E": 5e-09,
+      "P": 2.5e-08,
+      "g": 0.2
+     },
+     {
+      "E": 3e-08,
+      "P": 3e-08,
+      "g": 1.0
+     }
+    ]
+   }
   }
  ]
 }

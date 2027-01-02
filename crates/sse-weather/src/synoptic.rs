@@ -300,11 +300,11 @@ pub(crate) fn eddies_today(
 }
 
 fn total_cover(cell: &Cell) -> f64 {
-    let mut clear = 1.0;
-    for l in &cell.layers {
-        clear *= 1.0 - l.cloud_cover.clamp(0.0, 1.0);
-    }
-    1.0 - clear
+    cell.layers
+        .iter()
+        .map(|l| l.cloud_cover)
+        .filter(|c| *c > 0.0)
+        .fold(0.0, crate::formations::either)
 }
 
 fn seed_of(c: &Conditions) -> u64 {

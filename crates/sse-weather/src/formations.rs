@@ -235,6 +235,13 @@ fn seed() -> Seed {
     Seed::from_text("sse4-weather-rules")
 }
 
+/// The share of the sky under either of two clouds that form for reasons of their own: they lie over one another as
+/// often as chance has it, so two part covers never close the sky, as their sum would (block
+/// `sse.weather.cloud_overlap`).
+pub(crate) fn either(a: f64, b: f64) -> f64 {
+    sse_physics::run("sse.weather.cloud_overlap", &[a, b]).map_or(a.max(b), |o| o[0])
+}
+
 /// Counter for day `k` in lane `lane`: unit draws use `base .. base + 64`.
 pub(crate) fn slot(lane: u64, k: i64) -> u64 {
     let day = (k + (1i64 << 35)).max(0) as u64 & ((1u64 << 36) - 1);
@@ -744,7 +751,7 @@ pub fn imprint(
         let extra = fs.marine_layer * sink * ocean_w;
         if extra > 0.01 {
             let l = &mut cell.layers[0];
-            l.cloud_cover = (l.cloud_cover + extra).min(1.0);
+            l.cloud_cover = either(l.cloud_cover, extra);
             l.cloud_type = "stratocumulus".into();
             l.condensate = substance.clone();
             l.optical_depth = l.optical_depth.max(6.0);
@@ -772,7 +779,7 @@ pub fn imprint(
                 if banked >= l.cloud_cover {
                     l.cloud_type = "nimbostratus".into();
                 }
-                l.cloud_cover = (l.cloud_cover + banked).min(1.0);
+                l.cloud_cover = either(l.cloud_cover, banked);
                 l.condensate = substance.clone();
             } else if w < 0.0 {
                 let dry = (1.0 + fs.orography.rain_per_m_s * (-w)).recip();

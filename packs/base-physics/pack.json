@@ -88607,6 +88607,75 @@
             ],
             "shown": "u = ± U cos φ",
             "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "a": 0.5,
+                  "b": 0.5,
+                  "c": 0.75
+                },
+                {
+                  "a": 0.0,
+                  "b": 0.3,
+                  "c": 0.3
+                }
+              ],
+              "explain": {
+                "curious": "Two layers that each hide half the sky don't hide all of it: they partly lie over one another, and about a quarter stays blue.",
+                "science": "Clouds that form for reasons of their own lie over one another as often as chance has it, so the clear shares multiply. Adding the covers instead would close the sky. Clouds less than about 4 km apart in height overlap more than this, which the block leaves out, so it gives a little too much cover."
+              },
+              "formula": "c = 1 - (1 - clamp(a, 0, 1)) * (1 - clamp(b, 0, 1))",
+              "inputs": {
+                "a": {
+                  "kind": "weather.cloud_share",
+                  "name": "share of the sky under one cloud",
+                  "unit": "1"
+                },
+                "b": {
+                  "kind": "weather.cloud_share",
+                  "name": "share of the sky under the other",
+                  "unit": "1"
+                }
+              },
+              "name": "How much sky two layers of cloud hide",
+              "outputs": {
+                "c": {
+                  "kind": "weather.cloud_share",
+                  "name": "share of the sky under either",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1002/qj.49712656914",
+                "text": "Hogan, R. J. and Illingworth, A. J. 2000, Quarterly Journal of the Royal Meteorological Society 126, 2903",
+                "where": "abstract: random overlap for levels more than 4 km apart"
+              }
+            },
+            "id": "sse.weather.cloud_overlap",
+            "inputs": [
+              {
+                "letter": "a",
+                "port": "one_cover"
+              },
+              {
+                "letter": "b",
+                "port": "other_cover"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "c",
+                "port": "cloud_cover"
+              }
+            ],
+            "references": [
+              "Hogan, R. J. and Illingworth, A. J. 2000, Deriving cloud overlap statistics from radar, Quarterly Journal of the Royal Meteorological Society 126, 2903: clouds more than 4 km apart in height overlap essentially at random; nearer ones overlap more. doi:10.1002/qj.49712656914"
+            ],
+            "shown": "c = 1 − (1 − a)(1 − b)",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.weather",
@@ -112397,6 +112466,82 @@
               "Belcher, C. M., Yearsley, J. M., Hadden, R. M., McElwain, J. C. and Rein, G. 2010, PNAS 107, 22448: Baseline intrinsic flammability of Earth's ecosystems. doi:10.1073/pnas.1011974107"
             ],
             "shown": "s = clamp((r − 0.16) / (0.22 − 0.16), 0, 1)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "E": 5e-9,
+                  "P": 2.5e-8,
+                  "g": 0.2
+                },
+                {
+                  "E": 3e-8,
+                  "P": 3e-8,
+                  "g": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "Desert plants stand apart because each one drinks the rain of the bare ground around it. Half the water means about half the green.",
+                "science": "Leaves lose water at the rate P the air can take it. Ground with a share g under leaves therefore uses g P, and over the years it cannot use more than the E its rain and melt supply, so g = E / P. Bare soil takes part of E too, so this is the most that can be kept green; what grows and dies back within a wet season is not followed."
+              },
+              "formula": "g = clamp(E / P, 0, 1)",
+              "inputs": {
+                "E": {
+                  "kind": "life.water_used",
+                  "name": "water the ground and its plants give back to the air",
+                  "unit": "m s-1"
+                },
+                "P": {
+                  "kind": "life.water_wanted",
+                  "name": "water the air could take from ground kept wet",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How much ground its water can keep under leaves",
+              "outputs": {
+                "g": {
+                  "kind": "life.ground_cover",
+                  "name": "share of the ground under leaves",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1029/WR018i002p00325",
+                "text": "Eagleson, P. S. 1982, Water Resources Research 18, 325",
+                "where": "canopy density set by the water there is"
+              }
+            },
+            "id": "sse.life.ground_cover",
+            "inputs": [
+              {
+                "letter": "E",
+                "port": "evaporation"
+              },
+              {
+                "letter": "P",
+                "port": "potential_evaporation"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "g",
+                "port": "ground_cover"
+              }
+            ],
+            "positive": [
+              {
+                "port": "potential_evaporation",
+                "says": "water the air could take"
+              }
+            ],
+            "references": [
+              "Eagleson, P. S. 1982, Ecological optimality in water-limited natural soil-vegetation systems: 1. Theory and hypothesis, Water Resources Research 18, 325: a stand's canopy covers the share of the ground that its water can keep supplied. doi:10.1029/WR018i002p00325",
+              "Ritchie, J. T. 1972, Model for predicting evaporation from a row crop with incomplete cover, Water Resources Research 8, 1204: leaves that cover part of the ground use that part's share of what the air can take. doi:10.1029/WR008i005p01204"
+            ],
+            "shown": "g = E / P",
             "version": "1.0.0"
           }
         ],
@@ -137929,6 +138074,20 @@
         "range": null
       },
       {
+        "description": "share of the ground under leaves",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "life.ground_cover",
+        "range": null
+      },
+      {
         "description": "how much harm counts",
         "dim": [
           0,
@@ -138220,6 +138379,34 @@
           0
         ],
         "id": "life.viability",
+        "range": null
+      },
+      {
+        "description": "water the ground and its plants give back to the air",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "life.water_used",
+        "range": null
+      },
+      {
+        "description": "water the air could take from ground kept wet",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "life.water_wanted",
         "range": null
       },
       {
@@ -151768,6 +151955,20 @@
           0
         ],
         "id": "weather.cloud_peak_pressure",
+        "range": null
+      },
+      {
+        "description": "share of the sky under cloud, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.cloud_share",
         "range": null
       },
       {

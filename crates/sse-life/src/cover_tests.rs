@@ -219,3 +219,21 @@ fn a_cold_dark_world_is_bare_and_an_ice_world_is_ice() {
     let ice = input(&SITES[7]);
     assert_eq!(p.biome(&p.cover(&ice, true), &ice).structure, "ice");
 }
+
+/// DP1: ground is covered only as far as its water goes. Red with a cover that is full before the air's want is met.
+#[test]
+fn half_the_water_keeps_half_the_ground_green() {
+    let p = CoverParams::default();
+    let at = |share: f64| {
+        let mut x = input(&SITES[3]);
+        x.evap_m_s = share * x.pet_m_s;
+        p.cover(&x, true).ground_cover
+    };
+    for share in [0.05, 0.2, 0.4, 0.8, 1.0] {
+        assert!(
+            (at(share) - share).abs() < 1.0e-12,
+            "{share}: {}",
+            at(share)
+        );
+    }
+}

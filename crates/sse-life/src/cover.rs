@@ -15,8 +15,9 @@
 //!   rises from α_open to α_closed (BIOME's woodland and forest limits).
 //!   Trees need warmth: the global tree line sits where the growing season
 //!   averages 6.4 °C (Körner and Paulsen 2004).
-//! - **Ground cover.** Herbs and grasses need less water, and reach full
-//!   cover at α_grass.
+//! - **Ground cover.** Leaves use water at the rate the air can take it, so
+//!   the rain and melt keep only so much ground under leaves: the share of the
+//!   air's want that is met (block `sse.life.ground_cover`, DP1).
 //! - **Production.** Light-use efficiency (CASA's ε* = 0.389 g C per MJ of
 //!   PAR, Potter et al. 1993) times the light at the ground, the green
 //!   cover, and the share of the year warm enough to grow (above 0 °C).
@@ -46,8 +47,6 @@ pub struct CoverParams {
     /// (after Prentice et al. 1992's woodland and forest limits).
     pub alpha_open: f64,
     pub alpha_closed: f64,
-    /// Moisture index at which ground cover is complete.
-    pub alpha_grass: f64,
     /// Growing-season temperature of the tree line, K (Körner and Paulsen
     /// 2004: 6.4 °C), and the width of the transition, K.
     pub treeline_k: f64,
@@ -191,7 +190,6 @@ impl Default for CoverParams {
         CoverParams {
             alpha_open: 0.28,
             alpha_closed: 0.65,
-            alpha_grass: 0.4,
             treeline_k: 279.55,
             treeline_width_k: 2.0,
             grow_base_k: sse_core::sheet::T0C,
@@ -242,6 +240,16 @@ impl CoverInput {
         } else {
             (self.evap_m_s / self.pet_m_s).clamp(0.0, 1.0)
         }
+    }
+
+    /// The share of the ground its water can keep under leaves (block
+    /// `sse.life.ground_cover`): all of it where the air takes none.
+    pub fn ground_cover(&self) -> f64 {
+        if self.pet_m_s <= 0.0 {
+            return 1.0;
+        }
+        let x = [self.evap_m_s, self.pet_m_s];
+        sse_physics::run("sse.life.ground_cover", &x).map_or(0.0, |o| o[0])
     }
 }
 
@@ -343,7 +351,7 @@ impl CoverParams {
         let warm = smooth((x.t_warm_k - self.treeline_k) / self.treeline_width_k + 0.5);
         let wet = smooth((alpha - self.alpha_open) / (self.alpha_closed - self.alpha_open));
         let woody_potential = wet * warm;
-        let ground = smooth(alpha / self.alpha_grass);
+        let ground = x.ground_cover();
         let light = self.lue_gc_mj * x.par_w_m2 * YEAR_MJ * season;
         let weather = (e_sat(x.t_warm_k) / e_sat(self.fire_ref_k)).min(1.0);
         let dry = 1.0 - alpha;

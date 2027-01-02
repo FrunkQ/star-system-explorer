@@ -2529,6 +2529,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("surface.weibull_shape", "the Weibull shape"),
     ("surface.wind_height", "the height of the wind (m)"),
     ("surface.wind_speed", "the wind at the height (m s-1)"),
+    ("weather.cloud_share", "share of the sky under cloud, 0 to 1"),
     // Living things that feed on light (VG1, VG4).
     ("light.band_width", "width of the band"),
     ("life.absorbed_share", "share of the light a pigment takes"),
@@ -2564,6 +2565,9 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("life.crown_slimness", "height of the crown over its width"),
     ("life.moisture", "how wet the ground is, 0 to 1"),
     ("life.leaf_length", "length of a leaf"),
+    ("life.water_used", "water the ground and its plants give back to the air"),
+    ("life.water_wanted", "water the air could take from ground kept wet"),
+    ("life.ground_cover", "share of the ground under leaves"),
     ("life.light_redness", "red photons over blue in the light"),
     ("life.star_still", "1 where the star never moves in the sky"),
     ("life.unlike_earth", "how unlike Earth a world is to a plant, 0 to 1"),

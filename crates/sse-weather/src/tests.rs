@@ -513,7 +513,7 @@ fn marine_decks_lie_over_the_sea_and_cold_water_flips_with_the_spin() {
     let (open_deck, open_t) = deck(&e, -150.0);
     let (land_deck, _) = deck(&e, 20.0);
     for sea in [west_deck, east_deck, open_deck] {
-        assert!(sea > land_deck + 0.25, "{sea} over the sea, {land_deck}");
+        assert!(sea > land_deck + 0.2, "{sea} over the sea, {land_deck}");
         assert!((sea - open_deck).abs() < 0.02, "{sea} {open_deck}");
     }
     assert!(west_t < east_t - 1.0, "{west_t} {east_t}");
