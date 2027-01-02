@@ -95,3 +95,7 @@ engines are out in orbit: 130 s for a Saturn V, of which the first 54 are as the
 - Once in orbit it glides on for 7 s (`ascentAt` past its last sample goes on as it went).
 - Beside, the camera keeps its distance by what is left of the rocket, so a third stage is not a speck.
 - Hydrogen's flame is nearly unseen in sunlight, as in life. It is not brightened.
+- The day for the film to orbit is 1 July 2027 (`--from-day 217`): dry, low cloud over 35% of the area at the Cape and over
+  the sea down range. After the winds and sea temperatures changed, 5 March came out fully overcast with rain. Each day of
+  a year was read through the kernel (`weather`, `place`) at 17:01 UTC. The day it takes counts from the universe's
+  beginning (`weatherDay(fromPresent(...))`), not from J2000: a count from J2000 answers too, with another day's weather.
