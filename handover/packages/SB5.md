@@ -58,6 +58,13 @@ difference of two universe times, which a JavaScript number holds only to 64 s, 
 uses the minute that was asked for. `stretchedPath` also takes the speed from the orbit's size, so the ellipse goes
 through the body (`system3d-stretched-orbit.test.ts`). Tilted orbits (MP1) keep `wayOf`; stretched ones stand at `r_m`.
 
+Mended 2 Jan 2027: a postcard of Halley could lose the whole comet. Its frame fits its light, so a drawn unit grows from
+the body's own size to a tenth of the tails' reach when the kernel's answer comes, and the camera kept its units, not its
+metres: a card opened before then was left far outside the comet, or held at the small frame's edge. The camera now stands
+where the card asked again when the frame changes (`System3D.svelte`, `posed`; `sameMetres` in `bodies.ts`). A card whose
+distance was tuned by eye on the old behaviour needs its `eye_m` set to what it showed. True is not run by CI, so the test
+holds the sum and the wiring was checked by hand in software drawing.
+
 Pictures: project files `sse4/handover-screens/SB5-screens/`. Fudges: `docs/fudges/0720-small-bodies-track-sb/` (COMET-*, SB-comet-*, F-SB5-*).
 
 ## Owed

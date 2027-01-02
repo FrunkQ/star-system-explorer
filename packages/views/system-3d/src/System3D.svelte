@@ -32,7 +32,7 @@
   import { shipNames } from "../../system-chart/src/ship-names.ts";
   import { besideOf, CraftFaces, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, visitFrom, type CraftHere, carried } from "./crafts.ts";
   import { docksDrawn, formAnchor, formDrawn, formLines, formMiddle, formReach, formShapes, hasHull, HULL_NEAR, lightAfter, NO_FORMS, type FormHere, type FormMiddle, type FormPlace } from "./forms.ts";
-  import { type FlatPlan, layoutFlat, bandLines, CENTRE_DRAWN, hasChildren, layout, layoutReal, metresPerUnit, placedBodies, placeNear, restOfSystem, shellDots, type Band3D, type Body3D, openSpace, wayOf, acrossFrames, COME_IN, GO_OUT, daylightAt } from "./bodies.ts";
+  import { type FlatPlan, layoutFlat, bandLines, CENTRE_DRAWN, hasChildren, layout, layoutReal, metresPerUnit, placedBodies, placeNear, sameMetres, restOfSystem, shellDots, type Band3D, type Body3D, openSpace, wayOf, acrossFrames, COME_IN, GO_OUT, daylightAt } from "./bodies.ts";
   import { keepFigures, keepWorn, mayBeSeen, type Figure, type Worn } from "./worn.ts";
 
   let {
@@ -709,9 +709,31 @@
       if (!framedLit && ladder?.id === centreId && !handMoved && ladder.step !== "parent") void frameAt(ladder.id, ladder.step);
     });
   });
+  // A comet's frame fits its light, so it grows tens of thousands of times when that arrives, and goes on changing as
+  // the comet nears its star. A camera stood somewhere in metres (a postcard's) stays there; one held still to look round
+  // does too. Otherwise a card opened before the light was in was left far outside the whole comet.
+  let posed: { pose: Pose; took: OrbitCam } | null = null;
+  let drawnTo: { id: string; lit: boolean; per_m: number } | null = null;
+  $effect.pre(() => {
+    const now = { id: centreId, lit: !!cometOf(centreBody ?? undefined), per_m: perM };
+    untrack(() => {
+      const was = drawnTo;
+      if (!(now.per_m > 0)) return;
+      drawnTo = now;
+      if (!was || was.id !== now.id || was.per_m === now.per_m || !(was.lit || now.lit) || !(posed || lookingAround)) return;
+      // Nobody has moved it since: it is stood again, as the old frame may have been too small to hold where it was asked to be.
+      const at = posed?.took;
+      if (posed && at && at.dist === dist && at.yaw === yaw && at.pitch === pitch) {
+        const again = camOfPose(posed.pose, at);
+        if (typeof again !== "string") return camTake(again);
+      }
+      ({ dist, pan, heldEye } = sameMetres({ dist, pan, heldEye }, now.per_m / was.per_m));
+    });
+  });
   async function frameAt(id: string, step: FrameStep) {
     const f = factsOf(moving, id);
     if (!f) return;
+    posed = null;
     framedLit = !!cometOf(moving.find((b) => b.id === id));
     const target = step === "parent" ? (f.parent?.id ?? root) : step === "system" ? root : id;
     if (visiting) endVisit();
@@ -2542,6 +2564,7 @@
     return centreBody && r_m && centreR > 0 ? { about: centreBody.id, m_per_unit: r_m / centreR, fovY: FOV, frame: "still" as const } : null;
   }
   function camOfPose(p: Pose, now: OrbitCam): OrbitCam | string {
+    const asked = p;
     // A world whose size this view is not given (a players' screen under fog of war, PV): no metres to stand by, so the
     // camera's angle, slide and field are taken and its distance is kept where it is.
     const f = camFrame() ?? (centreBody?.id === p.about && centreR > 0 && now.dist > 0 && p.eye_m > 0 ? { about: p.about, m_per_unit: p.eye_m / now.dist, fovY: FOV, frame: "still" as const } : null);
@@ -2555,7 +2578,9 @@
     }
     const c = orbitOfPose(p, f, camLimits(), { slide: true, hold: true, placeOf: (id) => aboutFrame(drawnAt(id)) });
     if (typeof c === "string") return c;
-    return { ...now, ...c, held: c.held ?? null, roll: c.roll ?? 0, fov: p.fov_deg > 0 && p.fov_deg < 170 ? p.fov_deg * RAD : now.fov };
+    const took = { ...now, ...c, held: c.held ?? null, roll: c.roll ?? 0, fov: p.fov_deg > 0 && p.fov_deg < 170 ? p.fov_deg * RAD : now.fov };
+    posed = { pose: asked, took };
+    return took;
   }
   /** Its world first comes to the centre (the frame it is drawn in), then the camera can go where the pose says. */
   async function placeFor(p: Pose): Promise<string | null> {

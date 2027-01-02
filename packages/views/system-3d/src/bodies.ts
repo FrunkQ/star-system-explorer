@@ -414,6 +414,11 @@ export interface RestBody {
 /** Metres to a display unit at the scale that is true round a frame's centre. */
 export const metresPerUnit = (lay: FrameLayout, real: boolean): number => (real ? 1 / lay.dist(1) : lay.centre.radius_m && lay.centre.radius_m > 0 ? lay.centre.radius_m / CENTRE_DRAWN : 0);
 
+/** A camera told in display units, put back where it stood in metres once a metre is drawn `k` times as long. */
+export function sameMetres<P extends readonly (number | undefined)[]>(c: { dist: number; pan: P; heldEye: V3 | null }, k: number) {
+  return { dist: c.dist * k, pan: c.pan.map((x) => (x === undefined ? x : x * k)) as unknown as P, heldEye: c.heldEye && (c.heldEye.map((x) => x * k) as V3) };
+}
+
 /**
  * Where a place `m` metres from a body is drawn, from where the body itself is: to scale round the centre and out in the
  * rest of the system; on a log frame, where that frame's own scale puts a place that far from its centre, so a tail
