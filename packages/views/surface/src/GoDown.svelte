@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { builtModel, createStage, drawGlares, drawHung, nameInk, type NameInk, type SeenLamp, LOOK_DOWN, standOff, insideAirLayer, readFromHere, skyTable, drawInside, type InsideLayer, type InsideView, type LevelPicture, type RestStep, type Stage, type StageFrame, levelAt, pressureAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type OrbitCam, type SkyTable, type BuildRecipe, type BuiltModel } from "../../../renderer/src/index.ts";
+  import { builtModel, createStage, drawGlares, drawHung, nameInk, type NameInk, type SeenLamp, LOOK_DOWN, standOff, insideAirLayer, readFromHere, skyTableWhenRead, drawInside, type InsideLayer, type InsideView, type LevelPicture, type RestStep, type Stage, type StageFrame, levelAt, pressureAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type OrbitCam, type SkyTable, type BuildRecipe, type BuiltModel } from "../../../renderer/src/index.ts";
   import { dropInk, fallsPast, INSIDE_LOOKS, strokesPast } from "../../../renderer/src/from-here.ts";
   import { fallingName, pictureNow, readPartsFile, say, sayNumber, shipChoices, type PartsPalette, type LineHangs, type ViewSession, stackPalette } from "../../../ui-contract/src/index.ts";
   import { afloatIn, type Afloat } from "./built-here.ts";
@@ -383,7 +383,7 @@
   function paint(g: CanvasRenderingContext2D, f: Pick<StageFrame, "now" | "width" | "height">) {
     if (flying) step(f.now);
     if (!fh || station === null) return;
-    if (!table || table.p_bar !== station || table.mu0 !== mu0) table = skyTable(fh, station, mu0);
+    if (!table || table.p_bar !== station || table.mu0 !== mu0) table = skyTableWhenRead(fh, station, mu0);
     const view: InsideView = { yaw, pitch, fov: FOV, sun, sun_radius: sunRadius, exposure };
     airView = view;
     if (lampsOnly && still?.width === f.width && still.height === f.height && !flying) return void flash(g, f.height);
@@ -402,7 +402,7 @@
         const z = levelAt(fh, held.p_bar).z_m + r.eye[2];
         const k = Math.max(0, (u - 0.75) / 0.25);
         station = Math.min(fh.ends_bar, pressureAt(fh, z) * (1 - k) + held.held!.end_bar * k);
-        table = skyTable(fh, station, mu0);
+        table = skyTableWhenRead(fh, station, mu0);
       }
       const drawn = paintHeld(g, { fh, table, mu0, view: { yaw: look.yaw, pitch: look.pitch, fov: FOV, sun, sun_radius: sunRadius, exposure, ...(riding ? { at: [riding[0], riding[1]] as const } : {}) }, station, x: things, seat, now, riding, t_s: t ?? 0, air: heldAir, layer: (heldLayer ??= document.createElement("canvas")), clear: onCard }, f.width, f.height);
       [heldAir, airView] = [drawn.air, drawn.seen];
