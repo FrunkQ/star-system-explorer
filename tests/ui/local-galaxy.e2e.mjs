@@ -7,7 +7,8 @@ import "./chart-first.mjs";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { desk, go, view } from "./nav.mjs";
-import { chromium, cli, collectErrors, serve } from "./harness.mjs";
+import { groundTrip } from "./ground-trip.mjs";
+import { chromium, cli, collectErrors, serve, startAt } from "./harness.mjs";
 import { TRUE } from "./true.mjs";
 
 const { screens } = cli();
@@ -304,6 +305,13 @@ try {
   await shot("7-list");
 
   assert.deepEqual(errors, [], "no page errors");
+
+  // UR7: and the last of the way, from a whole system to the ground of a world in it and back up, in Wireframe.
+  const down = await browser.newPage({ viewport: { width: 560, height: 620 } });
+  const its = collectErrors(down);
+  await startAt(down, server.base, "sol");
+  await groundTrip(down, "Wireframe", "8-wheel-to-ground", (p, name) => screens && p.screenshot({ path: `${screens}/${name}.png` }));
+  assert.deepEqual(its, [], "nor on the way to the ground");
   console.log(`local-galaxy e2e: ok (${n} galaxy stars within 10 pc)`);
   await browser.close();
 } finally {

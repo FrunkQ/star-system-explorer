@@ -2047,8 +2047,11 @@
   const shown = $derived(relabel(ahead && ahead.snapshots[aheadAt] ? sceneAt(timed, ahead, ahead.snapshots[aheadAt]!, aheadRunning) : timed, layerLabels));
   // TG10: the campaign's tags, for the card, Find, the lit map and Your tags; the GM's own screens only.
   let findAsk = $state.raw<{ q?: string; n: number; from?: HTMLElement | null } | null>(null);
+  // What the campaign's own chains last put on or took off: the tags are read again where that moves.
+  const tagged = $derived(JSON.stringify(Object.values(ws.own ?? {}).flatMap((rows) => rows.flatMap((r) => (r.tags ? [[r.flow, r.thing, r.tags]] : [])))));
   $effect(() => {
     const s = session;
+    void tagged;
     if (!s || s.seat.authority !== "gm") return void (ws.tags = null);
     return followTags(s, (t) => (ws.tags = t));
   });
@@ -3739,9 +3742,9 @@
   $effect(() => {
     // Gone somewhere else than the wheel was going: its picture does not stay on.
     const there = !!crossing && LEVEL_SCALE[crossing] === railScale && (crossing === "local") === (ws.screen === LOCAL_GALAXY_SCREEN);
-    // Down to the ground the last picture stays until the ground has drawn its own (`hold`).
-    const landing = railScale === "world" && ws.screen === "surface";
-    if (!there) (crossing = null), !(landing && levelPicture?.held) && levelPicture?.drop();
+    // Down to the ground, and back up from it, the last picture stays until the next is drawn (`hold`).
+    const landing = railScale === "world" && ws.screen === "surface" ? "ground" : railScale === "system" ? "system" : "";
+    if (!there) (crossing = null), levelPicture?.held !== landing && levelPicture?.drop();
   });
   $effect(() => () => levelPicture?.dispose());
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
@@ -4028,7 +4031,7 @@
         </span>{/if}
         {#if orbitsFeed.say}{@const motionSay = orbitsFeed.say}<span class="motion-say" data-motion={motionSay.word} title={motionSay.text}>{motionSay.word === "measured" ? "As measured" : motionSay.word === "plausible" ? "Plausible" : "Partly measured"}</span>{/if}
         <span class="strip">
-          {#if partShows("light", desk) && lightColours}<LightLegend lens={markLens} lights={lit.lights} missing={lit.missing} names={lightNames} />{/if}
+          {#if partShows("light", desk) && lightColours}<LightLegend lens={markLens} enhanced={!!viewSpec && !!ws.view && !!viewOptions(viewSpec, ws.view).enhanced} lights={lit.lights} missing={lit.missing} names={lightNames} />{/if}
           <SoundControl scene={soundScene} deviceTier={status.tier} seed={base.universe.seed} key="sound.gm" />
         </span>
       </div>

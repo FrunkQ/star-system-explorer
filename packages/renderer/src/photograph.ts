@@ -5,7 +5,7 @@
 // which smooths edges and the air's sampling. With no GPU it falls back to
 // the canvas tier drawn at twice the size and scaled down. Presentation
 // only: a photograph never touches the kernel or the state hash.
-import type { Globe, Tier } from "../../ui-contract/src/index.ts";
+import type { Globe, Grade, Tier } from "../../ui-contract/src/index.ts";
 import { constant } from "../../ui-contract/src/index.ts";
 import { pickRecipe, plan, type PassSpec, type RecipeDoc } from "./recipe.ts";
 import { prepare, type Prepared } from "./surface.ts";
@@ -32,6 +32,8 @@ export interface PhotoOptions {
   aurora?: GlobeRunOptions["aurora"];
   /** The camera's brightness over the recipe's exposure (runtime.ts `GlobeRunOptions.exposure_scale`); absent: 1. */
   exposure_scale?: number;
+  /** The camera's contrast and filter (grade.ts). */
+  grade?: Grade | null;
   label: string;
   lon: number;
   lat: number;
@@ -98,7 +100,7 @@ async function take(o: PhotoOptions): Promise<Photo> {
     const atm = pl.passes.find((x) => x.pass === "atmosphere")?.params;
     const auPass = pl.passes.find((x) => x.pass === "aurora")?.params;
     const aurora = auPass && o.aurora ? exposeAurora(o.aurora.plan, o.aurora.radius_m, auroraSeen(o.aurora.exposure ?? auPass.exposure), Number(atm?.sun ?? STAR_LIGHT), luxOfStar(o.aurora.star), Number(auPass.lift_target ?? 0.6)) : null;
-    const { scene, camera } = globeScene({ shown: prepared, plan: pl, lon: o.lon, lat: o.lat, air: atm ? airPhys : null, aurora, shape: null, exposure_scale: o.exposure_scale ?? 1 });
+    const { scene, camera } = globeScene({ shown: prepared, plan: pl, lon: o.lon, lat: o.lat, air: atm ? airPhys : null, aurora, shape: null, exposure_scale: o.exposure_scale ?? 1, grade: o.grade ?? null });
     const most = Math.max(1, Math.min(32, Math.round(o.frames)));
     const got = await drawStill(scene, camera, { width: o.size, height: o.size, frames: most, budget_ms: Math.max(0, (o.budget_ms ?? 6000) - (performance.now() - t0)), budget_from_ask: true, ...(o.onProgress ? { onProgress: o.onProgress } : {}) });
     if (got) {

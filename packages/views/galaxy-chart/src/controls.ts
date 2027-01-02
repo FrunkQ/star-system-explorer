@@ -13,6 +13,7 @@ export const GALAXY_CONTROLS: ViewControlsSpec = {
   lens: TELESCOPE_LENS,
   // The galaxy and its faint companions, each at their own exposure (Alex, 23 Dec 2026; renderer multi-exposure.ts).
   multi: true,
+  grade: true,
   flat: true,
   hud: true,
   // The names of its centre and the Sun's place, the Sun's orbit round the centre and the disc's edge rings, on the face-on chart as on the turned disc.
@@ -35,4 +36,5 @@ export const YOUR_SYSTEMS_CONTROLS: ViewControlsSpec = {
   flat: true,
   hud: true,
   hudDraws: ["names", "scale", "orbits"],
+  grade: true,
 };

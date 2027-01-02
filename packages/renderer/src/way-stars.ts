@@ -13,7 +13,6 @@ import type { Vec3 } from "./frames.ts";
 import { luxOfStar, starLuxAtTop } from "./lights.ts";
 import { glareLadder, glareTotal } from "./finish-glare.ts";
 import { LONG_CLIP, LONG_STARS, starTint } from "./stars-behind.ts";
-import { DOME_LONG_WHITE } from "./sky-dome.ts";
 
 /** How far from the system the eye stands for each read on the way, pc: nearest first, each about four times the one before, so a star
  * that comes into sight on the way is on the list by the time the camera is where it can be seen. */
@@ -277,11 +276,11 @@ export function wayMeter(w: WayStars, eye_pc: Vec3, view: { forward: Vec3; up: V
 /**
  * The least scale the galaxy's gas and smooth starlight are drawn at among the stars, where the meter reads them at
  * `gas_cd`: they stay a faint wash as bright, near enough, as the band behind the system's own screen
- * (`DOME_LONG_WHITE`, which is its brightest hundredth: the middling part of the frame is put at half of that). Half and
- * no less, because the finish's tone curve shows faint light as its square (Khronos PBR Neutral below 0.08): at a fifth
+ * (sky-dome.ts `DOME_LONG_WHITE`): `WAY_GAS`, before the tone curve. No less, because the finish's tone curve shows faint light as its square (Khronos PBR Neutral below 0.08): at a fifth
  * the wash came out 1 of 255 and still read as black (the PC's film, 27 Dec 2026).
  */
-export const wayGasScale = (gas_cd: number): number => (gas_cd > 0 ? DOME_LONG_WHITE / 2 / gas_cd : 0);
+export const wayGasScale = (gas_cd: number): number => (gas_cd > 0 ? WAY_GAS / gas_cd : 0);
+const WAY_GAS = 0.02;
 /** The most one star passed adds to the meter, against the galaxy's own reading. */
 const PASSER_MOST = 0.02;
 

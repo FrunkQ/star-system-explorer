@@ -213,6 +213,7 @@ crates/sse-hazard/src/lib.rs::edge
 crates/sse-hazard/src/lib.rs::on_shell
 crates/sse-hazard/src/lib.rs::pick
 crates/sse-kernel/src/adopt.rs::drawn_tilt_deg
+crates/sse-kernel/src/clock.rs plumbing 1 grew 2027-01-01: W-season, a date as the weather counts days, the whole days as integers so none are lost to rounding
 crates/sse-kernel/src/conventions.rs::angles
 crates/sse-kernel/src/conventions.rs::axes
 crates/sse-kernel/src/conventions.rs::norm
@@ -615,6 +616,7 @@ crates/sse-kernel/src/living.rs plumbing 1
 crates/sse-kernel/src/local_stars.rs plumbing 2 grew 2027-01-01: LG2, the nearest point of two straight paths and the window split at the star field's frames
 crates/sse-kernel/src/motion.rs plumbing 1 grew 2027-01-01: MP1, the arrow square to a place and its motion, read off a published table
 crates/sse-kernel/src/nav.rs plumbing 1 grew 2026-12-28: MG1, a world's turn timed by counting turns of its own drawn axes between two dates
+crates/sse-kernel/src/ops/ground.rs plumbing 1 grew 2027-01-01: W-season, the day a world's northern spring falls nearest the date asked, from the orbit's own phase
 crates/sse-kernel/src/orbits.rs plumbing 2 grew 2027-01-01: the direction of a place on an ellipse, read off its two axes, and a spin axis leant from its orbit's pole (geometry)
 crates/sse-kernel/src/orbits/planes.rs plumbing 2 grew 2027-01-01: MP1, the angle between a planet's spin and its orbit, and one leant toward the other by the flow's angle; the laws are blocks
 crates/sse-kernel/src/sightings.rs plumbing 2 grew 2026-12-27: VS3, a star's direction and motion turned from the catalogue's axes to the sky's, and from those to the galaxy's
@@ -691,7 +693,7 @@ crates/sse-weather/src/giants.rs plumbing 9 grew 2026-12-27: RB6w, a table read 
 crates/sse-weather/src/hooks.rs plumbing 1 grew 2026-12-27: RB6w, a storm the GM places, stepped along the steering wind
 crates/sse-weather/src/mixing.rs plumbing 2 grew 2026-12-27: RB6w, doublings the picture can show, from its pixels; one tridiagonal solve, its rates from blocks
 crates/sse-weather/src/place.rs plumbing 2 grew 2027-01-01: WX7, the patch of ground a storm comes to and its draw each day
-crates/sse-weather/src/rules.rs plumbing 1 grew 2026-12-27: RB6w, geometry, a point of a flat picture put back on the sphere
+crates/sse-weather/src/rules.rs plumbing 3 grew 2027-01-01: a date counted in years from a world's own spring and back; before it, a point of a flat picture put back on the sphere
 crates/sse-weather/src/sound_air.rs plumbing 2
 crates/sse-weather/src/stirred.rs plumbing 2 grew 2026-12-27: RB6w, the path solver's step control; the singular value and determinant of a 2 by 2 map
 crates/sse-weather/src/synoptic.rs plumbing 6 grew 2026-12-27: RB6w, noise summed and blended over slices, distance from a drawn curve, the normal curve and its inverse, and the older mark
