@@ -1,0 +1,19 @@
+# The ozone sum's measured figures. Means over each band, weighed by the quiet Sun (Thuillier et al. 2004).
+# o3, band from and to (nm), m2 a molecule of ozone, mean wavelength of what it takes (nm) (Heays et al. 2017)
+o3,121.6,280,7.24e-22,259.7
+o3,280,315,6.97e-23,290.1
+o3,315,400,2.47e-25,322
+o3,400,850,1.55e-25,580.8
+# o2, band's middle (nm), m2 a molecule of oxygen, m2 a molecule of ozone there (Heays et al. 2017), splitting done in clear sky over the strongest band's
+o2,185,1.54e-24,6.48e-23,1
+o2,195,3.16e-26,4e-23,0.0433
+o2,205,7.18e-28,3.96e-23,0.00223
+o2,215,5.05e-28,1.11e-22,0.00519
+o2,225,3.19e-28,3e-22,0.00458
+o2,235,1.57e-28,6.3e-22,0.00227
+# star, its temperature (K), a b c d e f of its ozone column (cm-2), shares of its light in 121.6-280, 280-315, 315-400 nm (Kozakis et al. 2022, Tables 3 and 4, over 1361 W/m2)
+star,3000,-2.144e+16,-3.381e+17,-1.933e+18,-4.458e+18,-1.941e+18,4.542e+18,1.98e-05,2.57e-05,0.00118
+star,4500,6.826e+15,2.379e+16,-3.424e+17,-1.848e+18,-9.44e+17,4.898e+18,0.000118,0.0005,0.0112
+star,5000,3.417e+16,3.846e+17,1.283e+18,7.391e+17,-8.266e+17,3.734e+18,0.00103,0.00353,0.0251
+star,5800,6.203e+16,7.716e+17,3.147e+18,4.157e+18,8.412e+17,4.64e+18,0.00492,0.0119,0.0609
+star,6000,4.582e+16,6.021e+17,2.481e+18,2.618e+18,-1.126e+18,5.742e+18,0.00823,0.0165,0.071
