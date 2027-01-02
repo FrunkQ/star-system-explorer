@@ -64,7 +64,7 @@ import type { LandingDust } from "./landing-dust.ts";
 import { makeLightClouds, type LightClouds } from "./gpu-light-cloud.ts";
 import { SHELL_CUBE, type ShellSky } from "./star-nebula.ts";
 import { airUnderDeck, lightAt, pastDrops, type GroundWeather } from "./ground-weather.ts";
-import { discRadiance, trueDisc, faceDim, fewColours, groundAir, IRR_MU_LO, IRR_TOP_H, sunThrough, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir, skyFromTables, skyRow, viewTableRows, type ViewTables } from "./ground-air.ts";
+import { discRadiance, trueDisc, faceDim, fewColours, groundAir, IRR_TOP_H, sunThrough, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir, skyFromTables, skyRow, viewTableRows, type ViewTables } from "./ground-air.ts";
 
 /** Time a frame gives to the view tables of a view that moved a little, ms, and the share of the last frame's time where
  * frames are slow anyway. */
@@ -238,6 +238,8 @@ export interface SurfaceFrame {
   star_lift?: number;
   /** True look: the night sky's light on level ground per unit sunlight, red, green, blue (night-sky.ts `nightSkyOnGround`). */
   starSky?: [number, number, number];
+  /** True look: what the air itself glows with of that light, per unit sunlight and steradian, at night-air.ts `NIGHT_KNOTS` up the sky. */
+  nightGlow?: readonly (readonly [number, number, number])[];
   /** True look: the ground's mean reflectance round the site, for the light it bounces into shadows (LT2); absent: 0.18. */
   groundAlbedo?: number;
   /**
@@ -432,6 +434,12 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uStarSky = uniform(new Vector3(0, 0, 0));
   // The aurora's light where the eye is, the mean over every way it comes: what thick air before a look sends on in place of what it stops.
   const uAurora = uniform(new Vector3(0, 0, 0));
+  // The starlight the air scatters (GpuDraw.nightGlow, night-air.ts), at four heights up the sky from the horizon.
+  const uNightGlow = [0, 1, 2, 3].map(() => uniform(new Vector3(0, 0, 0)));
+  const nightGlow = (up: Node<"float">): Node<"vec3"> => {
+    const u = sqrt(clamp(up, 0, 1)).mul(3).toVar();
+    return uNightGlow.slice(1).reduce<Node<"vec3">>((a, k, i) => mix(a, k, clamp(u.sub(i), 0, 1)), uNightGlow[0]!);
+  };
   // An eclipse (GpuDraw.eclipse, ground-worlds.ts): the star's colour as it lights the air, before what stands in front
   // takes its share (uSunRgb has it taken); the sky's share left on level ground, and along a look: each row's logarithm
   // and how it leans east and north. And the corona round the hidden star, as logarithms: distance, brightness.
@@ -613,7 +621,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const left = skyLeft(d).toVar();
     const own = clamp(uEclipsed.div(max(left.y, 1e-9)), 0, 1).toVar();
     const even = float(1 / (4 * Math.PI));
-    return uSkyRgb.mul(left).mul(read("gas", sky).mul(uPeak.x).mul(mix(min(ray, even), ray, own)).add(read("grain", sky).mul(uPeak.y).mul(mix(min(ph, vec3(even)), ph, own))).add(read("multi", sky).mul(uPeak.z)).mul(uSkyK));
+    return uSkyRgb.mul(left).mul(read("gas", sky).mul(uPeak.x).mul(mix(min(ray, even), ray, own)).add(read("grain", sky).mul(uPeak.y).mul(mix(min(ph, vec3(even)), ph, own))).add(read("multi", sky).mul(uPeak.z)).mul(uSkyK)).add(nightGlow(d.z));
   };
   /** Sunlight at a point (camera-relative position p; the eye when absent), through the air. */
   const sunT = (p?: Node<"vec3">) => transAt(p ? max(uEyeZ.add(p.z), 0) : uEyeZ, uSun.z);
@@ -625,7 +633,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
    */
   const skyLightOn = (n: Node<"vec3">, p?: Node<"vec3">) => {
     const h = p ? max(uEyeZ.add(p.z), 0) : uEyeZ;
-    const sky = tableAt("sky", uSun.z.sub(IRR_MU_LO).div(1 - IRR_MU_LO), h.div(uIrrTop));
+    const sky = exp(tableAt("sky", min(uSun.z, 0).add(sqrt(max(uSun.z, 0)).mul(0.5)).add(0.5), h.div(uIrrTop)));
     // The clear sky is brighter toward the sun, so ground tilted that way takes more of it (ground-sky.ts skyLean).
     const lean = max(float(1).add(uSkyLean.mul(dot(vec2(n.x, n.y), uSunFlat))), float(0));
     return weather.skyUnder(uSkyRgb.mul(uSkyLeft).mul(sky).mul(lean).add(uStarSky), h).mul(n.z.mul(0.5).add(0.5));
@@ -653,7 +661,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     // Near air stands in the same shade as the ground.
     const light = uSkyRgb.mul(uSkyLeft).mul(pick("gas").mul(uPeak.x).mul(ray).add(pick("grain").mul(uPeak.y).mul(ph)).add(pick("multi").mul(uPeak.z)));
     const trans = exp(pick("depth").negate()).toVar();
-    return { light: light.add(uAurora.mul(float(1).sub(trans))), trans };
+    return { light: light.add(uAurora.add(uNightGlow[0]!).mul(float(1).sub(trans))), trans };
   };
   /**
    * What the eye sees of light `lit` leaving the point at camera-relative position p: dimmed by the air between and
@@ -1900,6 +1908,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       }
       const sg = isTrue && f.starSky ? f.starSky : [0, 0, 0];
       uStarSky.value.set(sg[0]!, sg[1]!, sg[2]!);
+      uNightGlow.forEach((u, i) => u.value.set(...((isTrue && f.nightGlow?.[i]) || ([0, 0, 0] as const))));
       stars.visible = isTrue && !!f.stars;
       // The aurora (VP-AU7): shells seen from inside, over the site, in the sky's units.
       if (isTrue && f.aurora && !auroraSky) {
