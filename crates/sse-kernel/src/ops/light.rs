@@ -72,6 +72,13 @@ impl Kernel {
         systems::read_scattering(items)
     }
 
+    pub(crate) fn read_eclipse(
+        &mut self,
+        args::ReadEclipse { items }: args::ReadEclipse,
+    ) -> Result<Response, Response> {
+        systems::read_eclipse(items)
+    }
+
     pub(crate) fn read_shadow_light(
         &mut self,
         args::ReadShadowLight { items }: args::ReadShadowLight,

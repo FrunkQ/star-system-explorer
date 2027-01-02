@@ -111,7 +111,7 @@ function lightOf(s: SceneSubject): { luminosity_w?: number; bond_albedo?: number
     return typeof f?.value === "number" && f.value >= 0 ? f.value : null;
   };
   const l = v("luminosity_sun");
-  const a = v("albedo");
+  const a = v("albedo") ?? s.bond_albedo ?? null;
   return { ...(l !== null && l > 0 ? { luminosity_w: l * constant("L_sun") } : {}), ...(a !== null && a <= 1 ? { bond_albedo: a } : {}) };
 }
 
@@ -402,4 +402,17 @@ export function placedBodies(bodies: readonly Body3D[]): Map<string, { id: strin
     if (q && b.radius_m && b.radius_m > 0) res.set(b.id, { id: b.id, at_m: q.p, radius_m: b.radius_m, ...(q.v ? { v_m_s: q.v } : {}) });
   }
   return res;
+}
+
+/** A world's own frame is come to, and gone from, as the camera is this far off in it, its display units (fudge UR6-into-a-world). */
+export const COME_IN = 20;
+export const GO_OUT = 30;
+
+/** The same camera told in a world's own frame (`into`) or in the one round it: `at` is where the world is drawn there and
+ * `size` how many of its units that world's own unit is. What is looked at, and how large the world looks, stay as they are. */
+export function acrossFrames(cam: { pan: readonly [number, number, number?]; dist: number }, at: readonly [number, number, number], size: number, into: boolean): { pan: [number, number, number]; dist: number } {
+  const z = cam.pan[2] ?? 0;
+  return into
+    ? { pan: [(cam.pan[0] - at[0]) / size, (cam.pan[1] - at[1]) / size, (z - at[2]) / size], dist: cam.dist / size }
+    : { pan: [at[0] + cam.pan[0] * size, at[1] + cam.pan[1] * size, at[2] + z * size], dist: cam.dist * size };
 }

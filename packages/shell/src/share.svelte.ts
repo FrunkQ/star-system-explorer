@@ -3,9 +3,10 @@
 // shares. A room is a random id; the players' link opens players.html with it.
 // The GM serves both at once: BroadcastChannel for other windows and screens
 // of this computer, and the site's relay (worker/index.js) for other devices.
-import { BoardHistory, CardDeck, GROUND_TURN_MS, campaignGrounds, groundCandidates, groundTurns, holdGround, pickGround, stampFor, forAudience, partyFor, knowsAllPlaced, playersGet, type PartyShip, type PlayerScene, type Groundwork, type Card, type GroundSet, type HoldCard, boardWire, holdingCardsOn, driveTo, emptyBoard, hold, rejoin, release, screenHello, send as boardSend, withReach, type Board, type PlayersReach } from "../../ui-contract/src/index.ts";
-import { GmHost, SealedHost, sealedLink, observeOf, addSeat, checkSeats, updateSeat, oneLayoutPerRole, type SeatChange, broadcastHub, gmRoomKey, defaultPlan, discoverIntent, joinLink, multiHub, relayHub, removeSeat, startIntents, type Audience, type HostState, type Hub, type Json, type PlayerRequest, type SeatPlan, type Session, type ViewSession, type Shown, type PackDoc, type HoldingCard } from "../../ui-contract/src/index.ts";
-import { audiencesOf, emptyConsoles, itemFor, onConsole, type ConsoleEntry, type Consoles, type TagsRead, type Waiting } from "../../ui-contract/src/index.ts";
+import { BoardHistory, CardDeck, GROUND_TURN_MS, campaignGrounds, groundCandidates, groundTurns, holdGround, pickGround, stampFor, forAudience, partyFor, knowsAllPlaced, playersGet, sendFix, type SendFix, type PartyShip, type PlayerScene, type Groundwork, type Card, type GroundSet, type HoldCard, boardWire, holdingCardsOn, driveTo, emptyBoard, hold, rejoin, release, screenHello, send as boardSend, withReach, type Board, type PlayersReach } from "../../ui-contract/src/index.ts";
+import { GmHost, SealedHost, sealedLink, observeOf, addSeat, checkSeats, updateSeat, oneLayoutPerRole, alsoPlays, asPlayed, type SeatChange, broadcastHub, gmRoomKey, defaultPlan, discoverIntent, joinLink, multiHub, relayHub, removeSeat, startIntents, type Audience, type HostState, type Hub, type Json, type PlayerRequest, type SeatPlan, type Session, type ViewSession, type Shown, type PackDoc, type HoldingCard } from "../../ui-contract/src/index.ts";
+import { audiencesOf, emptyConsoles, itemFor, onConsole, type ConsoleEntry, type Consoles, type Seat, type SeatPart, type TagsRead, type Waiting } from "../../ui-contract/src/index.ts";
+import { tagPictures } from "../../chart-grammar/src/tag-pictures.ts";
 import { playTravel, readyLights, travelKey, waitingTravel, type ReadyLight, type ScreenReady } from "../../ui-contract/src/index.ts";
 
 declare const __SSE_APP__: string;
@@ -15,7 +16,7 @@ export interface Share {
   readonly host: GmHost;
   /** The holding cards on the stack (PB5), for the line card's choices. */
   readonly cards: readonly HoldingCard[];
-  readonly state: HostState & { room: string | null; link: string | null; waiting: PlayerRequest[]; plan: SeatPlan; shown: Shown; board: Board; can_undo: boolean; can_redo: boolean; gets: Record<string, string> };
+  readonly state: HostState & { room: string | null; link: string | null; waiting: PlayerRequest[]; plan: SeatPlan; shown: Shown; board: Board; can_undo: boolean; can_redo: boolean; gets: Record<string, string>; fixes: Record<string, SendFix> };
   /** Change the Switchboard's board (PB1): `f` gets the board and returns the next; it goes on the board's undo history and out to every screen. */
   act(f: (b: Board) => Board): void;
   /** The travelogue on air that waits for Play (TL5), with a light per screen; null when there is none. */
@@ -71,8 +72,10 @@ export async function createShare(session: Session, opening: { universe: { id: s
   const run = roomId();
   const id = await session.kernelIdentity();
   const host = new GmHost(session, null, { run, kernel: id.build, ...(id.epoch !== null ? { epoch: id.epoch } : {}), app: APP_VERSION, universe: opening.universe, packs: opening.packs, ...(opening.opening_export !== undefined ? { opening_export: opening.opening_export } : {}), opening_hash: await session.stateHash(), clock_yr: opening.clock_yr, seats: defaultPlan().seats });
+  // A tag's own picture goes to the screens that know the tag (TG16).
+  host.pictureOf = async (ref) => (await tagPictures([ref]))[ref]?.src ?? null;
   const hist = new BoardHistory(emptyBoard({ scope: opening.scope }));
-  const st = $state({ ...host.state(), room: null as string | null, link: null as string | null, waiting: [] as PlayerRequest[], plan: defaultPlan(), shown: { scope: opening.scope } as Shown, board: hist.board, can_undo: false, can_redo: false, gets: {} as Record<string, string> });
+  const st = $state({ ...host.state(), room: null as string | null, link: null as string | null, waiting: [] as PlayerRequest[], plan: defaultPlan(), shown: { scope: opening.scope } as Shown, board: hist.board, can_undo: false, can_redo: false, gets: {} as Record<string, string>, fixes: {} as Record<string, SendFix> });
   const root = `u:${opening.universe.id}`;
   const failed = (r: Awaited<ReturnType<Session["send"]>>) => (r.status === "applied" ? null : r.status === "refused" ? r.reason : r.status === "error" ? r.message : "not applied");
   // Consoles (CN1): what each role keeps on its screen. Each entry goes as its role may have it; what it has not been told
@@ -80,32 +83,33 @@ export async function createShare(session: Session, opening: { universe: { id: s
   let desk: Parameters<Share["setConsoles"]>[0] = { consoles: emptyConsoles(), bookmarks: [], tags: null };
   let waits = $state.raw<Record<string, Waiting[]>>({});
   const entries = new Map<string, ConsoleEntry | null>();
-  function consolesOut(plan: SeatPlan, dress: (s: Shown) => Shown): Record<string, ConsoleEntry[]> {
+  function consolesOut(plan: SeatPlan, dress: (s: Shown) => Shown): (role: string, seat: Seat) => ConsoleEntry[] {
     const src = { bookmarks: desk.bookmarks, tags: desk.tags, look, works, formerly: opening.formerly, dress };
-    const out: Record<string, ConsoleEntry[]> = {};
     const live = new Set<string>();
+    // One role's console as a seat's screen may have it: its own role's, or that of another it plays (CN2).
+    const out: Record<string, ConsoleEntry[]> = {};
     for (const seat of plan.seats) {
       if (seat.sealed) continue;
       const audience = audienceFor(seat.id);
-      const list = onConsole(desk.consoles, seat.id).flatMap((i) => {
-        const k = JSON.stringify([i, audience]);
-        live.add(k);
-        const r = itemFor(i, audience, src);
-        if (r) entries.set(k, r.entry);
-        const e = r ? r.entry : entries.get(k);
-        return e ? [e] : [];
-      });
-      if (list.length) out[seat.id] = list;
+      for (const role of [seat, ...alsoPlays(plan, seat)])
+        out[`${seat.id}|${role.id}`] = onConsole(desk.consoles, role.id).flatMap((i) => {
+          const k = JSON.stringify([i, audience]);
+          live.add(k);
+          const r = itemFor(i, audience, src);
+          if (r) entries.set(k, r.entry);
+          const e = r ? r.entry : entries.get(k);
+          return e ? [e] : [];
+        });
     }
     for (const k of entries.keys()) if (!live.has(k)) entries.delete(k);
     const next: Record<string, Waiting[]> = {};
     for (const i of desk.consoles.items) {
-      const all = audiencesOf(i, plan.seats).map((a) => itemFor(i, a, src));
+      const all = audiencesOf(i, plan.seats.map((s) => asPlayed(plan, s))).map((a) => itemFor(i, a, src));
       const list = all.includes(null) ? (waits[i.id] ?? []) : [...new Map(all.flatMap((r) => r!.waiting).map((w) => [w.address, w])).values()];
       if (list.length) next[i.id] = list;
     }
     if (JSON.stringify(next) !== JSON.stringify(waits)) waits = next;
-    return out;
+    return (role, seat) => out[`${seat.id}|${role}`] ?? [];
   }
   let logged = host.state().seq;
   let recheck: ReturnType<typeof setTimeout> | undefined;
@@ -135,7 +139,7 @@ export async function createShare(session: Session, opening: { universe: { id: s
     for (const seat of st.plan.seats) {
       if (!seat.sealed || sealed.has(seat.id)) continue;
       const room = roomId();
-      sealed.set(seat.id, { room, host: new SealedHost(session, host, hubFor(room, "gm"), { seat: $state.snapshot(seat) as typeof seat, scope: "scope" in st.shown ? st.shown.scope : opening.scope, app: APP_VERSION, clock_yr: clock, data_views: opening.views() }) });
+      sealed.set(seat.id, { room, host: new SealedHost(session, host, hubFor(room, "gm"), { seat: asPlayed(st.plan, $state.snapshot(seat) as typeof seat), scope: "scope" in st.shown ? st.shown.scope : opening.scope, app: APP_VERSION, clock_yr: clock, data_views: opening.views() }) });
     }
   }
   // Grounds on held screens (PC5): which postcard each role's held screens show. A campaign postcard goes only to a
@@ -146,7 +150,10 @@ export async function createShare(session: Session, opening: { universe: { id: s
   let turn = 0;
   // What each role knows, read from the kernel as its own screens would be told it, kept until the record changes.
   const looks = new Map<string, PlayerScene | "asking">();
-  const audienceFor = (role: string) => (role === "" ? "everyone" : (st.plan.seats.find((x) => x.id === role)?.audience ?? "everyone"));
+  const audienceFor = (role: string) => {
+    const seat = role === "" ? undefined : st.plan.seats.find((x) => x.id === role);
+    return seat ? asPlayed(st.plan, seat).audience : "everyone";
+  };
   // These reads take a tenth of a second and the table waits on them, so they go ahead of the game master's own sums: in
   // their turn behind a voyage's, the players' header said the ship had arrived 13 s late (30 Dec 2026).
   const first = <T>(f: (s: ViewSession) => Promise<T>): Promise<T> => session.urgently(f);
@@ -237,15 +244,19 @@ export async function createShare(session: Session, opening: { universe: { id: s
     st.board = b;
     st.can_undo = hist.canUndo;
     st.can_redo = hist.canRedo;
-    const consoles = desk.consoles.items.length ? consolesOut(plan, drawn) : {};
+    const consoles = desk.consoles.items.length ? consolesOut(plan, drawn) : () => [];
     if (!desk.consoles.items.length && Object.keys(waits).length) waits = {};
     if (!st.link) return;
     // What leaves this machine: each line as its role may have it, never a thing only the game master knows of.
     const out = { shown: safe("", wire.shown, "everyone"), roles: {} as Record<string, Shown>, screens: {} as Record<string, Shown> };
     const gets: Record<string, string> = {};
+    const fixes: Record<string, SendFix> = {};
     const tell = (dest: string, x: Shown, audience: string) => {
       const g = playersGet(x, audience, look, works, opening.formerly);
-      if (g) gets[dest] = g;
+      if (!g) return;
+      gets[dest] = g;
+      const fix = sendFix(x, audience, look);
+      if (fix) fixes[dest] = fix;
     };
     tell("everyone", wire.shown, "everyone");
     for (const [id, x] of Object.entries(wire.roles)) {
@@ -258,8 +269,19 @@ export async function createShare(session: Session, opening: { universe: { id: s
       tell(`screen:${id}`, x, audience);
     }
     st.gets = gets;
+    st.fixes = fixes;
     const all = JSON.stringify(out.shown);
-    const told = plan.seats.map(({ shown: _old, ...rest }) => ({ ...rest, ...(out.roles[rest.id] && JSON.stringify(out.roles[rest.id]) !== all ? { shown: out.roles[rest.id]! } : {}), ...(consoles[rest.id] ? { console: consoles[rest.id]!, turn: `${b.sent?.everyone ?? 0}.${b.sent?.[`role:${rest.id}`] ?? 0}` } : {}) }));
+    const turnOf = (role: string) => `${b.sent?.everyone ?? 0}.${b.sent?.[`role:${role}`] ?? 0}`;
+    const told = plan.seats.map((seat): Seat => {
+      const { shown: _old, ...rest } = asPlayed(plan, seat);
+      const keeps = consoles(seat.id, seat);
+      // The other roles it plays (CN2): each as it is sent, and as this screen may have it.
+      const parts = alsoPlays(plan, seat).map((p): SeatPart => {
+        const kept = consoles(p.id, seat);
+        return { id: p.id, label: p.label, turn: turnOf(p.id), shown: safe(`part:${seat.id}:${p.id}`, wire.roles[p.id]!, rest.audience), ...(kept.length ? { console: kept } : {}), ...(p.screens ? { screens: p.screens } : {}), ...(p.kit ? { kit: p.kit } : {}), ...(p.palette ? { palette: p.palette } : {}), ...(p.brand ? { brand: p.brand } : {}) };
+      });
+      return { ...rest, ...(out.roles[seat.id] && JSON.stringify(out.roles[seat.id]) !== all ? { shown: out.roles[seat.id]! } : {}), ...(keeps.length || parts.length ? { turn: turnOf(seat.id) } : {}), ...(keeps.length ? { console: keeps } : {}), ...(parts.length ? { parts } : {}) };
+    });
     host.setState({ shown: out.shown, seats: told, screens: out.screens });
     sealed.forEach((x, id) => void x.host.setShown(out.roles[id] ?? out.shown));
   }
@@ -272,7 +294,7 @@ export async function createShare(session: Session, opening: { universe: { id: s
     push();
   };
   // The roles changed. On air they go out with what each is shown, checked as every send is; before that no screen hears.
-  const seatsOut = () => (st.link ? push() : host.setState({ seats: ($state.snapshot(st.plan) as SeatPlan).seats }));
+  const seatsOut = () => (st.link ? push() : host.setState({ seats: ($state.snapshot(st.plan) as SeatPlan).seats.map((s, _, seats) => asPlayed({ seats }, s)) }));
   const act = (f: (b: Board) => Board) => {
     hist.do(f(hist.board));
     push();

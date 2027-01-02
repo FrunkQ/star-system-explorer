@@ -865,17 +865,38 @@ fn campaign_tags(u: &Universe, stack: &tags::TagSet) -> Result<tags::TagSet, Res
     }
     let mut errs = vec![];
     set.add("campaign", block, &mut errs);
+    // What the GM gave a group, or a pack's tag, to carry.
+    for (f, v) in rec.facts.get(&u.root).into_iter().flatten() {
+        let Value::Text(t) = v else { continue };
+        let read = || -> Result<tags::Look, Response> {
+            sse_core::json::from_text(t).map_err(|e| err("bad_record", format!("{f}: {e}")))
+        };
+        if let Some(id) = f.strip_prefix(tags::LOOK_GROUP) {
+            if let Some((_, g)) = set.groups.get_mut(id) {
+                g.wear(read()?.over(&g.look()));
+            }
+        } else if let Some(id) = f.strip_prefix(tags::LOOK_TAG) {
+            if let Some((_, d)) = set.tags.get_mut(id) {
+                d.wear(read()?.over(&d.look()));
+            }
+        }
+    }
     Ok(set)
 }
 
 /// Add a freely typed tag to the campaign's own declarations.
 fn declare_campaign_tag(u: &mut Universe, tag: &str) -> Result<(), Response> {
-    declare_campaign_tag_as(u, tag, tag)
+    declare_campaign_tag_as(u, tag, tag, None)
 }
 
 /// Add a tag to the campaign's own declarations under the label the GM
-/// knew it by (a V3 import keeps V3's label).
-fn declare_campaign_tag_as(u: &mut Universe, tag: &str, label: &str) -> Result<(), Response> {
+/// knew it by (a V3 import keeps V3's label and colour).
+fn declare_campaign_tag_as(
+    u: &mut Universe,
+    tag: &str,
+    label: &str,
+    colour: Option<&String>,
+) -> Result<(), Response> {
     let d = tags::TagDecl {
         id: tag.to_string(),
         label: label.to_string(),
@@ -884,7 +905,8 @@ fn declare_campaign_tag_as(u: &mut Universe, tag: &str, label: &str) -> Result<(
         group: None,
         source: tags::Source::Authored,
         tier: None,
-        colour: None,
+        colour: colour.cloned(),
+        carries: BTreeMap::new(),
         gone: false,
     };
     keep_campaign_tag(

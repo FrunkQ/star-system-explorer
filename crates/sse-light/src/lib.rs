@@ -25,6 +25,7 @@ pub mod column;
 pub mod descent;
 pub mod disc_image;
 pub mod disc_table;
+pub mod eclipse;
 pub mod emit;
 pub mod feed;
 pub mod gas;
