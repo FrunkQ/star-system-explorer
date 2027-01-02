@@ -118,7 +118,7 @@ export const CAUGHT_FILM: readonly FilmShot[] = LANDING_FILM.filter((s) => s.id 
 /** The same for a craft that comes in on wings: followed down to its wheels' touch, then watched from where it stops as it rolls up. */
 export const RUNWAY_FILM: readonly FilmShot[] = [
   ...LANDING_FILM.map((s): FilmShot => (s.id === "down" ? { ...s, camera: "chase", until: { at: "height", m: 0 } } : s)),
-  { id: "roll", camera: "ground", seconds: 9, until: { at: "touchdown" } },
+  { id: "roll", leg: "ground", camera: "ground", seconds: 9, until: { at: "touchdown" } },
 ];
 
 /** One shot as cut into this flight: from when to when, seconds of the flight. */

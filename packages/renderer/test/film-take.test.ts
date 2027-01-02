@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { DescentSample } from "../../ui-contract/src/index.ts";
-import { CAUGHT_FILM, cutFilm, dealFilm, FILM_ANGLES, FILM_KINDS, glowOnWay, filmClock, filmStart, filmView, LANDING_FILM, TAKE_LENGTHS, telemetryAt, type FilmShot } from "../src/index.ts";
+import { CAUGHT_FILM, cutFilm, dealFilm, FILM_ANGLES, FILM_KINDS, glowOnWay, filmClock, filmStart, filmView, LANDING_FILM, RUNWAY_FILM, TAKE_LENGTHS, telemetryAt, type FilmShot } from "../src/index.ts";
 
 const R = 6.37e6;
 /** An invented way in: 130 km to the ground, hottest near 55 km. */
@@ -34,6 +34,15 @@ test("an aurora is filmed only where the way in goes through it, and only where 
   assert.equal(glowOnWay(track, R, 94e3, between(0.45, 0.55, 0.01)), 94e3);
   assert.equal(glowOnWay(track, R, 94e3, between(0.1, 0.3, 0.01)), null, "over ground it crosses only when it is far lower");
   assert.equal(glowOnWay(track, R, 94e3, between(0.45, 0.55, 1e-4)), null, "too faint");
+});
+
+test("a craft that comes in on wings is followed to its wheels' touch and watched as it rolls up, in every take", () => {
+  const shots = RUNWAY_FILM.filter((s) => s.low_cloud !== false && !s.glow);
+  for (let take = 0; take < 30; take++) {
+    const [down, roll] = dealFilm(shots, take).slice(-2);
+    assert.ok(down!.camera !== "ground" && roll!.camera === "ground", `take ${take}: ${down!.camera}, ${roll!.camera}`);
+  }
+  assert.equal(dealFilm(shots, 0).at(-2)!.camera, "chase");
 });
 
 test("take 0 is the hand-cut film, a number is always the same take, and other numbers differ", () => {
