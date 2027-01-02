@@ -84,8 +84,8 @@ export const LOW_CLOUD_M = 3000;
  */
 export const LANDING_FILM: readonly FilmShot[] = [
   // An aurora on the way in (Alex, 2 Jan 2027: "the whole night appraoch above the planet showing it as we dive right into it"): over it, in it, under it.
-  { id: "over-glow", leg: "night", camera: "chase", angle: 2, seconds: 9, until: { at: "glow", times: 1.06 }, glow: true, looks: [{ camera: "window" }, { camera: "above", angle: 1 }] },
-  { id: "in-glow", leg: "night", camera: "outside", angle: 2, seconds: 8, until: { at: "glow", times: 0.88 }, glow: true, looks: [{ camera: "window" }, { camera: "outside", angle: 1 }] },
+  { id: "over-glow", leg: "night", camera: "chase", angle: 2, seconds: 9, until: { at: "glow", times: 1.1 }, glow: true, looks: [{ camera: "window" }, { camera: "above", angle: 1 }] },
+  { id: "in-glow", leg: "night", camera: "outside", angle: 2, seconds: 8, until: { at: "glow", times: 0.97 }, glow: true, looks: [{ camera: "window" }, { camera: "outside", angle: 1 }] },
   { id: "under-glow", leg: "night", camera: "below", seconds: 7, until: { at: "heat-rises", share: FILM_HEAT }, glow: true, looks: [{ camera: "below", angle: 1 }] },
   { id: "edge", leg: "fire", camera: "outside", seconds: 7, until: { at: "heat-rises", share: 0.72 }, looks: [{ camera: "outside", angle: 1 }, { camera: "chase" }] },
   { id: "fire", camera: "window", seconds: 5, until: { at: "heat-rises", share: 0.88 }, looks: [{ camera: "outside", angle: 2 }] },
@@ -564,10 +564,10 @@ export interface FilmPlace {
 const WINDOW_DOWN_DEG = 9;
 /** Chase, outside, above and below stand off by these many of the craft's heights: along its heading, to its right, up. The first of each is the one a held camera has. */
 export const FILM_ANGLES: Record<"chase" | "outside" | "above" | "below", readonly V3[]> = {
-  chase: [[-3.1, 0.9, 1.5], [-3.1, -1.1, 0.7], [-4.2, 0.8, 2.3]],
+  chase: [[-3.1, 0.9, 1.5], [-3.1, -1.1, 0.7], [-4.6, 1.1, 1.2]],
   outside: [[2.4, 1.7, 0.15], [2.4, -1.7, 0.35], [0.5, 3, 0.1]],
   above: [[-1.4, 0.5, 5.2], [-2.8, -0.7, 4.6]],
-  below: [[-3, 1.1, -1.7], [-2.6, -1.3, -2.1]],
+  below: [[-3.2, 1.2, -0.85], [-2.7, -1.4, -1.2]],
 };
 /** How far the outside camera drifts round over its shot, radians. */
 const DRIFT = 0.35;
