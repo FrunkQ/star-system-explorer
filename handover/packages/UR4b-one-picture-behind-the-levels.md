@@ -52,7 +52,7 @@ our galaxy, and gone among its stars. Looked at in software from the web to 65 l
 - A web read comes rough first. The crossing waits for the fine one (`reading`), or a sharp picture gives way to a blurred one.
 - Escape goes up a level: a test that presses it to close a list has left the level.
 
-**Not done.** Chart (a flip at the join, 18.2) and Wireframe do not cross yet: the wheel ends at the level's limits there. Players'
+**Not done.** Chart and Wireframe crossed next, in UR4e. Players'
 screens have no live Web, Galaxies nearby or Galaxy to put this in; they have the Grand Zoom. Galaxy to Local stars is UR5.
 **Not looked at:** a real graphics card, WebGPU, a phone.
 
