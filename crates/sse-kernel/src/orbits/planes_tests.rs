@@ -261,3 +261,53 @@ fn a_locked_moon_faces_where_its_measured_orbit_is() {
         }
     }
 }
+
+/// A moon's seasons come from its tilt to its planet's orbit, not to its own
+/// (MP3): Titan leans with Saturn, Uranus's moons lie on their sides, the
+/// Galileans stand nearly upright and ours, whose own obliquity is 6.7
+/// degrees, leans 1.5. All against the worlds' published poles.
+#[test]
+fn a_moons_seasons_are_its_planets() {
+    let mut k = open_sol(&[]);
+    let names = names(&mut k);
+    let u = k.universe().ok().unwrap();
+    let sys: sse_core::Address = SOL.parse().unwrap();
+    let set = sse_surface::scenario::settings();
+    let w = crate::adopt::worlds_at(&u.chronicle, &u.seed, &sys, None, None, &set).unwrap();
+    let tilt = |n: &str| {
+        let b = w.bodies.iter().find(|b| b.address.to_string() == names[n]);
+        b.and_then(|b| b.obliquity_deg).expect(n)
+    };
+    for (name, want, near) in [
+        ("moon", 1.54, 0.1),
+        ("phobos", 25.2, 2.0),
+        ("io", 3.1, 0.2),
+        ("europa", 3.1, 0.6),
+        ("titan", 26.7, 0.7),
+        ("enceladus", 26.7, 0.1),
+        ("titania", 97.8, 0.5),
+        ("charon", 119.6, 3.5),
+        ("triton", 129.0, 2.0),
+    ] {
+        let got = tilt(name);
+        assert!((got - want).abs() < near, "{name}: {got:.2}");
+    }
+    assert!(
+        (tilt("saturn") - 26.73).abs() < 0.01,
+        "a planet keeps its own"
+    );
+}
+
+/// With its true 1.5 degrees to the Sun, the Moon's polar craters keep ice in
+/// the dark; read at 6.7 degrees none could.
+#[test]
+fn the_moons_dark_craters_hold_ice() {
+    let mut k = open_sol(&[]);
+    let moon = names(&mut k)["moon"].clone();
+    let s = send(
+        &mut k,
+        json!({"op": "survey_surface", "system": SOL, "body": moon, "limit": 0}),
+    );
+    let text = s["survey"].to_string();
+    assert!(text.contains("ice-shadowed@"), "{text:.600}");
+}
