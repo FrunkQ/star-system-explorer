@@ -372,6 +372,8 @@ export interface ViewSession {
   /** A descent planned to any site (SL1, kernel `plan_descent` on the quick survey): the site judged, a lander flown down; GM only. */
   /** A rocket flown up from a site, from its own numbers (LP1). */
   planAscent(ask: import("./launching.ts").AscentAsk): Promise<{ ok: true; plan: import("./launching.ts").AscentPlan } | { ok: false; code: string; message: string }>;
+  /** How anything floats in the liquid at a place, and how the waves going by carry it (FL1, kernel `float_craft`); as `planAscent`, who may land there may ask. */
+  floatCraft(ask: import("./floating.ts").FloatAsk): Promise<{ ok: true; plan: import("./floating.ts").FloatPlan } | { ok: false; code: string; message: string }>;
   planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown>; deck?: import("./landing.ts").LandingDeck; rough?: import("./landing.ts").RoughAir[]; blast?: import("./landing.ts").LandingBlast; branch?: string }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }>;
   /** A hop from one place on a world to another, or how far the craft could go when no place is given (HP1, kernel `plan_hop`); GM only. */
   planHop?(ask: import("./hop.ts").HopAsk): Promise<{ ok: true; plan: import("./hop.ts").HopPlan } | { ok: false; code: string; message: string }>;
@@ -452,6 +454,10 @@ export interface ViewSession {
   /** V8 flight log: a construct's log as written, and with `where_at` and a system, where the craft was then (GM only). */
   flightLog(ask: { construct: string; at_s?: number; where_at?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; log: Json; entries: Json[]; at?: Json } | { ok: false; code: string; message: string }>;
   shipAtWorld(ask: import("./ship-at-world.ts").ShipAtWorldAsk): Promise<{ ok: true; report: import("./ship-at-world.ts").ShipAtWorldReport } | { ok: false; code: string; message: string }>;
+  /** DK2: the doors of a craft or a building that another can go through, as they stand; with `visitor`, how that one goes behind each (`fit` null: not known yet). */
+  doorsOf?(ask: { address: string; visitor?: string; at_s: number }): Promise<{ ok: true; doors: import("./ships.ts").DoorThere[] } | { ok: false; code: string; message: string }>;
+  /** DK2: ask one door to open or shut, nothing else of the craft moving. By hand it stays as it is left; for a `visitor` it shuts by itself from `through_s`, or with none stays open until that one asks again. `granted: false` says why not. GM only. */
+  askDoor?(ask: { address: string; door: string; open: boolean; visitor?: string; through_s?: number; at_s: number }): Promise<{ ok: true; granted: boolean; there_s?: number; why?: string } | { ok: false; code: string; message: string }>;
   /** AT1: `address` held by `on` at the place its berth says (renderer berth.ts), and let go again; both in the flight logs. GM only. */
   attachCraft(ask: { address: string; on: string; place: "front" | "behind" | "inside" | "hull" | "outside"; port?: string; own_port?: string; /** Where the builds meet; none at a structure's dock. */ berth?: NonNullable<NonNullable<import("./ships.ts").ShipNow["held"]>["berth"]> & { come?: { at_m: [number, number, number]; x: [number, number, number]; y: [number, number, number]; clear_m: number; over_s: number } }; heading?: import("./ships.ts").HeadingSaid; ends?: import("./ships.ts").LineEnds; made?: import("./ships.ts").LineMade; system: string; at_s: number }): Promise<{ ok: true; notes: string[] } | { ok: false; code: string; message: string }>;
   /** AT3: which way a free craft points and how fast it turns, from an exact second (kernel `point_construct`). GM only. */
@@ -2174,6 +2180,12 @@ export class Session implements ViewSession {
     return r.type === "ascent_planned" ? { ok: true, plan: (r as unknown as { ascent: import("./launching.ts").AscentPlan }).ascent } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
+  async floatCraft(ask: import("./floating.ts").FloatAsk): Promise<{ ok: true; plan: import("./floating.ts").FloatPlan } | { ok: false; code: string; message: string }> {
+    if (!this.#mayLand(ask.system, ask.body)) return { ok: false, code: "not_gm", message: "only the game master floats a craft against a world's full record" };
+    const r = await this.#call({ op: "float_craft", quick: true, ...(ask as unknown as Record<string, Json>) });
+    return r.type === "craft_floated" ? { ok: true, plan: (r as unknown as { float: import("./floating.ts").FloatPlan }).float } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
   async planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown>; deck?: import("./landing.ts").LandingDeck; rough?: import("./landing.ts").RoughAir[]; blast?: import("./landing.ts").LandingBlast; branch?: string }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }> {
     if (!this.#mayLand(ask.system, ask.body)) return { ok: false, code: "not_gm", message: "only the game master plans a descent against a world's full record" };
     const r = await this.#call({ op: "plan_descent", system: ask.system, body: ask.body, quick: true, lander: ask.lander as Json, lat_deg: ask.lat_deg, lon_deg: ask.lon_deg, ...(ask.deck ? { deck: ask.deck as unknown as Json } : {}), ...(ask.rough ? { rough: ask.rough as unknown as Json } : {}), ...(ask.blast ? { blast: ask.blast as unknown as Json } : {}), ...(ask.branch ? { branch: ask.branch } : {}) });
@@ -2305,6 +2317,19 @@ export class Session implements ViewSession {
     if (!w.ok) return w;
     const left = (x: unknown) => Number((x as { t?: number } | undefined)?.t);
     return w.reply.type === "propellant_transferred" ? { ok: true, from_t: left(w.reply.from), to_t: left(w.reply.to) } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
+  async doorsOf(ask: { address: string; visitor?: string; at_s: number }): ReturnType<NonNullable<ViewSession["doorsOf"]>> {
+    const r = await this.#call({ op: "doors_of", ...ask, at_s: Math.round(ask.at_s) } as Json);
+    return r.type === "doors_are" ? { ok: true, doors: r.doors as unknown as import("./ships.ts").DoorThere[] } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async askDoor(ask: { address: string; door: string; open: boolean; visitor?: string; through_s?: number; at_s: number }): ReturnType<NonNullable<ViewSession["askDoor"]>> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the game master opens and shuts doors" };
+    const w = await this.#write("ask_door", { ...ask, ...(ask.through_s === undefined ? {} : { through_s: Math.ceil(ask.through_s) }), at_s: Math.round(ask.at_s) });
+    if (!w.ok) return w;
+    const r = w.reply as { granted?: boolean; there_s?: number; why?: string };
+    return { ok: true, granted: !!r.granted, ...(r.there_s === undefined ? {} : { there_s: Number(r.there_s) }), ...(r.why ? { why: r.why } : {}) };
   }
 
   async craftLimits(ask: Parameters<ViewSession["craftLimits"]>[0]): ReturnType<ViewSession["craftLimits"]> {

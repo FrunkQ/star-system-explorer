@@ -4,7 +4,7 @@
 // falling away), read from the kernel's plan, so the same list cuts any rocket on any world: a shot whose mark never comes
 // is not in that film. Near the pad it plays at life's own speed, because a rocket that heavy is slow and that is the
 // picture. Pure: positions in the site's frame in metres (east, north, up), seconds from the letting go; nothing here draws.
-import { constant, type AscentPlan, type AscentSample, type StageHome } from "../../ui-contract/src/index.ts";
+import { constant, stayed, type AscentPlan, type AscentSample, type StageHome } from "../../ui-contract/src/index.ts";
 import type { FilmClock, FilmView } from "./landing-film.ts";
 import type { StagedRocket } from "./rocket-stages.ts";
 import { clearedTo } from "./ground-built.ts";
@@ -62,6 +62,12 @@ export const TAKEOFF_FILM: readonly TakeoffShot[] = [
   { id: "last-burn", camera: "behind", until: { on: "orbit", plus_s: -5 }, seconds: 8 },
   { id: "orbit", camera: "beside", until: { on: "end" }, seconds: 12 },
 ];
+/** From a liquid it goes as its engines light: low beside the hull until they are out, with no tower to look from. */
+export const AFLOAT_FILM: readonly TakeoffShot[] = [
+  { id: "waiting", camera: "pad", until: { on: "ignition", plus_s: 0.6 } },
+  { id: "leaves", camera: "mount", until: { on: "clear-of-liquid", plus_s: 1 } },
+  ...TAKEOFF_FILM.slice(TAKEOFF_FILM.findIndex((s) => s.id === "clear")),
+];
 /** After the parting, where a stage of it flies home to be caught: the rocket goes its way in one shot between. */
 export const HOME_FILM: readonly TakeoffShot[] = [
   ...TAKEOFF_FILM.slice(0, TAKEOFF_FILM.findIndex((s) => s.id === "staging") + 1),
@@ -100,7 +106,7 @@ export function takeoffSpan(p: AscentPlan, home: StageHome | null = null): [numb
   const orbit = eventAt(p, "orbit");
   if (orbit !== null) return [lit - OPENS_S, orbit + GLIDES_S];
   // One that cannot lift holds, shuts down and stands there.
-  return [lit - OPENS_S, p.verdict === "stays-on-the-pad" ? last + 5 : Math.min(last, staged === null ? Math.max(200, 0.4 * last) : staged + RUNS_ON_S)];
+  return [lit - OPENS_S, stayed(p) ? last + 5 : Math.min(last, staged === null ? Math.max(200, 0.4 * last) : staged + RUNS_ON_S)];
 }
 export function takeoffMarkAt(m: TakeoffMark, p: AscentPlan, home: StageHome | null = null): number | null {
   if ("height_m" in m) {
@@ -172,7 +178,9 @@ export function ascentAt(tel: readonly AscentSample[], t_s: number): AscentSampl
     return (2 * f3 - 3 * f2 + 1) * p + (f3 - 2 * f2 + f) * dt * u + (3 * f2 - 2 * f3) * q + (f3 - f2) * dt * v;
   };
   const level = (s: AscentSample) => Math.sqrt(Math.max(0, s.speed_m_s ** 2 - s.vertical_m_s ** 2)) / 1000;
-  out.altitude_m = t_s <= 0 ? 0 : Math.max(0, curve(a.altitude_m, b.altitude_m, a.vertical_m_s, b.vertical_m_s));
+  // Never under where it stood to leave: the pad, or as deep as it floats.
+  const stood = tel[0]!.altitude_m;
+  out.altitude_m = t_s <= 0 ? stood : Math.max(stood, curve(a.altitude_m, b.altitude_m, a.vertical_m_s, b.vertical_m_s));
   out.downrange_km = curve(a.downrange_km, b.downrange_km, level(a), level(b));
   return out;
 }
@@ -341,6 +349,13 @@ export function takeoffView(camera: TakeoffCamera, p: TakeoffPlace, t_s: number,
     const forward = onto(eye, aim);
     return { eye, forward, up: upright(forward), fov_deg: ((2 * Math.atan((0.72 * (p.clear_m + base)) / far) * 180) / Math.PI) * (1 - 0.06 * share) };
   }
+  if (camera === "mount" && p.plan.afloat) {
+    // On the liquid beside it, far enough off to see it come up out of there, and looking up after it as it goes.
+    const eye: V3 = [-2.9 * D, -1.4 * D, p.ground_z + 0.2 * D];
+    const out = Math.max(p.ground_z, r.at[2]);
+    const forward = onto(eye, [0.5 * r.at[0], 0.5 * r.at[1], 0.45 * out + 0.55 * (r.at[2] + L)]);
+    return { eye, forward, up: upright(forward), fov_deg: 66 };
+  }
   if (camera === "mount") {
     // Beside the mount, across the way the flame goes, looking a little up at the engines.
     const out = 1.75 * D + 1;
@@ -411,7 +426,7 @@ export const ARM_BACK_DEG = 90;
 /** The arms and clamps at a second: each arm's swing back in degrees, and how far each clamp has fallen open (0 to 1).
  * The last two arms leave as the engines light and the rest as it goes, as Apollo's did; clamps let go at the release. */
 export function padMoves(n: number, p: AscentPlan, t_s: number): { arms: number[]; clamps: number } {
-  if (p.verdict === "stays-on-the-pad") return { arms: Array<number>(n).fill(0), clamps: 0 };
+  if (stayed(p)) return { arms: Array<number>(n).fill(0), clamps: 0 };
   const lit = p.ascent.events.find((e) => e.kind === "ignition")?.t_s ?? -6;
   return { arms: Array.from({ length: n }, (_, i) => ARM_BACK_DEG * smooth(0, 4.5, t_s - (i === n - 1 ? lit - 60 : i === 0 ? lit - 1 : -0.2))), clamps: smooth(0, 0.9, t_s) };
 }

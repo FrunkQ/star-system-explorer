@@ -1,8 +1,10 @@
 // The campaign's own craft in orbit, each with what it is built as, for the True picture to draw beside its world (UR8).
 // Where each is comes from the kernel (`ships_at` `near`); its build from the design kept with it or the one it names.
-import { buildOf, changeProgress, craftStateOf, designById, designRefOf, DESIGN_FIELD, facesHere, factOf, STATE_FIELD, readPartsFile, readShipsFile, type Json, type PlayerSubject, type ShipsAt, type ShipState, type ViewSession, constant, heldFiles, withFlown } from "../../../ui-contract/src/index.ts";
+import { buildOf, changeProgress, craftStateOf, doorsStand, DOORS_FIELD, withDoorsAs, designById, designRefOf, DESIGN_FIELD, facesHere, factOf, STATE_FIELD, readPartsFile, readShipsFile, type Json, type PlayerSubject, type ShipsAt, type ShipState, type ViewSession, constant, heldFiles, withFlown } from "../../../ui-contract/src/index.ts";
 import { faceWorn, type FaceWear, readLooks, placeBuild, spaceModel, turnsSummed, withFloors, type BuildRecipe, type Looks, type SkinSpec, type SpaceModel, asDesigned, craftModel, dayAt, everyPart } from "../../../renderer/src/index.ts";
 import type { CraftHere } from "../../system-3d/src/index.ts";
+
+type DoorPoses = ReturnType<typeof doorsStand>["poses"];
 
 /** The most of them read and placed; only those near enough to have a shape are built. */
 export const CRAFTS_MOST = 96;
@@ -113,36 +115,41 @@ export class CraftModels {
     return held;
   }
 
-  #model(session: ViewSession, subject: PlayerSubject | undefined, now_s: number): Promise<SpaceModel | null> {
+  async #model(session: ViewSession, subject: PlayerSubject | undefined, now_s: number): Promise<SpaceModel | null> {
     const fact = subject ? factOf(subject, DESIGN_FIELD) : undefined;
     const [own, ref] = [buildOf(fact), designRefOf(fact)];
-    if (!own && !ref) return Promise.resolve(null);
+    if (!own && !ref) return null;
     // On its way from one state to the next it is drawn in the one it is leaving until it is there.
     const kept = craftStateOf(subject ? factOf(subject, STATE_FIELD) : undefined);
     const under = changeProgress(kept, now_s) < 1;
     if (under && kept) this.due_s = Math.min(this.due_s, kept.since_s! + kept.s!);
     const state = (under ? kept?.from : kept?.state) ?? null;
+    // A door asked to open by itself stands as it was asked, and nothing else of the craft moves (DK2).
+    const asked = subject ? factOf(subject, DOORS_FIELD) : undefined;
+    const in_state = asked && ref ? ((await designById(session as Parameters<typeof designById>[0], ref))?.design.states ?? []) : [];
+    const doors = doorsStand(asked, (in_state.find((s) => s.id === state) ?? in_state[0])?.id ?? null, now_s);
+    this.due_s = Math.min(this.due_s, doors.due_s);
     // A pack may give its design a face (SF1).
     const wears = facesHere(session.stack().base)?.wears as Record<string, FaceWear> | undefined;
-    const key = JSON.stringify([own ?? ref, state, ref ? (wears?.[ref] ?? null) : null]);
+    const key = JSON.stringify([own ?? ref, state, ref ? (wears?.[ref] ?? null) : null, doors.poses]);
     let m = this.#held.get(key);
-    if (!m) this.#held.set(key, (m = this.#make(session, own, ref, state, wears)));
+    if (!m) this.#held.set(key, (m = this.#make(session, own, ref, state, wears, doors.poses)));
     return m;
   }
 
-  async #make(session: ViewSession, own: unknown, ref: string | null, state: string | null, wears?: Record<string, FaceWear>): Promise<SpaceModel | null> {
+  async #make(session: ViewSession, own: unknown, ref: string | null, state: string | null, wears?: Record<string, FaceWear>, doors: DoorPoses = {}): Promise<SpaceModel | null> {
     const [w, file, named] = await Promise.all([(this.#wear ??= readWear()), readPartsFile(), own || !ref ? null : designById(session as Parameters<typeof designById>[0], ref)]);
     const build = (own ?? (named?.design.made as { build?: Json } | undefined)?.build) as BuildRecipe | undefined;
     if (!w || !file || !build?.parts) return null;
     const st = session.stack();
     const palette = everyPart(file.palette, [...st.base, ...(st.campaign ? [st.campaign] : [])]);
-    const plain = JSON.parse(JSON.stringify(build)) as BuildRecipe;
+    const plain = withDoorsAs(JSON.parse(JSON.stringify(build)) as BuildRecipe, null, doors).build;
     const { face: chosen, ...looks } = plain.looks ?? {};
     const face = faceWorn(chosen, wears, ref);
     if (face || chosen) plain.looks = { ...looks, ...(face ? { face } : {}) };
     // A craft never put in a state is in its design's first; the point a spin turns about is the kernel's sum.
     const states = withFloors(JSON.parse(JSON.stringify(named?.design.states ?? [])) as ShipState[], placeBuild(plain, palette).placed);
-    const now = states.find((s) => s.id === state) ?? states[0];
+    const now = withDoorsAs(plain, states.find((s) => s.id === state) ?? states[0] ?? null, doors).state;
     // Its engines' light is the kernel's too, from what each throws out, and so is what keeps its tanks cold and its cabins warm.
     const warm = plain.parts.some((p) => ["engine", "habitat", "radiator", "store", "tank"].includes(palette.parts.find((q) => q.id === p.part)?.kind ?? ""));
     const sums = now?.spin || now?.sections?.length || warm ? await session.shipSums({ build: plain, ...(states.length ? { states } : {}) }).catch(() => null) : null;

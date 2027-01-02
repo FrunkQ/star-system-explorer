@@ -46,9 +46,16 @@ pub struct Parachute {
     /// (Knacke 1992, Parachute Recovery Systems Design Manual, ch. 5).
     #[serde(default = "fill_s")]
     pub fill_s: f64,
+    /// How far from straight up the craft hangs under it, so that an edge and not a flat face meets a liquid, degrees.
+    #[serde(default, skip_serializing_if = "level_hung")]
+    pub hangs_deg: f64,
     /// Not above this height over the ground, m. Absent: as soon as the air allows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub opens_below_m: Option<f64>,
+}
+
+fn level_hung(v: &f64) -> bool {
+    *v == 0.0
 }
 
 fn fill_s() -> f64 {
@@ -331,6 +338,19 @@ pub struct Deck {
     /// It takes hold of what comes down (a tower's arms): the craft needs nothing of its own to stand on.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub catches: bool,
+    /// It floats (a barge): what holds it up. Its `height_m` is then above that hull's own line, and what the liquid
+    /// here and the waves do to it is worked out (FL5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub afloat: Option<DeckAfloat>,
+}
+
+/// What a floating deck lies on, and the waves going by.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeckAfloat {
+    pub hull: crate::float::Hull,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waves: Vec<crate::float::Passing>,
 }
 
 impl Deck {

@@ -100,6 +100,53 @@ fn a_ship_with_no_legs_lands_only_in_arms() {
     assert!(!craft(&held));
 }
 
+/// Over open sea a craft comes down on its own hull, worked out from its parts: nobody has to say what it is.
+#[test]
+fn craft_come_down_on_the_sea_on_their_own_hulls() {
+    let mut k = crate::Kernel::new();
+    with_spaceflight(&mut k);
+    let mut on = |lander: J, deck: Option<J>| {
+        let mut q = json!({"op":"plan_descent","fixture":"Earth","quick":true,"lander":lander,"lat_deg":10.0,"lon_deg":-150.0});
+        if let Some(d) = deck {
+            q["deck"] = d;
+        }
+        let r = send(&mut k, q);
+        assert_eq!(r["type"], "descent_planned", "{r}");
+        r["descent"].clone()
+    };
+    // Apollo's own cone, on its shield, under its three parachutes.
+    let cm = on(json!({"design":"apollo-cm"}), None);
+    assert_eq!(
+        cm["verdict"], "splashed-down",
+        "{} {}",
+        cm["hazards"], cm["splash"]
+    );
+    let v = cm["descent"]["outcome"]["touchdown_m_s"].as_f64().unwrap();
+    assert!((9.0..10.0).contains(&v), "{v} m/s");
+    // Soyuz leaves all but its capsule behind in the air: that alone, of about 3 t, is what floats.
+    let soyuz = on(json!({"design":"soyuz-ms"}), None);
+    let kg = soyuz["splash"]["hull"]["mass_kg"].as_f64();
+    println!("soyuz on the sea: {} {}", soyuz["verdict"], soyuz["splash"]);
+    assert_eq!(soyuz["verdict"], "splashed-down", "{}", soyuz["hazards"]);
+    assert!(kg.is_none_or(|kg| (2000.0..3500.0).contains(&kg)), "{kg:?}");
+    let deep = cm["splash"]["rest"]["under_m"].as_f64().unwrap();
+    assert!((0.3..1.8).contains(&deep), "{}", cm["splash"]["rest"]);
+    // Starship sets down on its engines, then falls over and lies on the water, as the first ones did.
+    let ship = on(json!({"design":"starship-v3"}), None);
+    assert_eq!(
+        ship["verdict"], "splashed-down",
+        "{} {}",
+        ship["hazards"], ship["splash"]
+    );
+    let rests = ship["splash"]["afloat"]["rests"].as_array().unwrap();
+    assert!(rests.iter().all(|r| r["way"] != "upright"), "{rests:?}");
+    // A barge under it is a deck, and it needs legs again.
+    let barge = json!({"name":"barge","rated_kg":5.0e5,"radius_m":26.0,"height_m":6.0});
+    let aboard = on(json!({"design":"starship-v3"}), Some(barge));
+    assert!(aboard["splash"].is_null());
+    assert_eq!(aboard["can_land"]["can"], "no");
+}
+
 /// A yes beside a crash, or a no beside a soft landing, teaches nothing: what is said is what is flown.
 #[test]
 fn what_it_says_is_what_it_flies() {
@@ -145,7 +192,7 @@ fn what_it_says_is_what_it_flies() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-    assert_eq!(asked, 42);
+    assert_eq!(asked, 45);
 }
 
 /// Nobody tells the sums how fast these two fell or hit: only what they are made of.

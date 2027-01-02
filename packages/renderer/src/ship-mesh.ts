@@ -150,7 +150,7 @@ function prismBody(b: Builder, p: Piece, o: NonNullable<Piece["prism"]>, panel: 
       return [(q[0] - a[0]) * side - out * w[0]!, run + (z * w[1]! - y * w[2]!) / side];
     };
     const [ua, uc, ue, ud]: [Lie, Lie, Lie, Lie] = round ? [[0, run], [0, run + wide], [p.x1 - p.x0, run + wide], [p.x1 - p.x0, run]] : [lie(a), lie(c), lie(e), lie(d)];
-    const v = [vert(a, o.skin?.foot[i] ?? m0, ...ua), vert(c, o.skin?.foot[k] ?? m1, ...uc), vert(e, o.skin?.head[k] ?? m1, ...ue), vert(d, o.skin?.head[i] ?? m0, ...ud)];
+    const v = [vert(a, o.skin?.foot.from[i] ?? m0, ...ua), vert(c, o.skin?.foot.to[k] ?? m1, ...uc), vert(e, o.skin?.head.to[k] ?? m1, ...ue), vert(d, o.skin?.head.from[i] ?? m0, ...ud)];
     b.i.push(v[0]!, v[1]!, v[2]!, v[0]!, v[2]!, v[3]!);
     if (p.hollow) {
       const within = (q: [number, number, number]): [number, number, number] => [q[0], p.y + (q[1] - p.y) * INSIDE, p.z + (q[2] - p.z) * INSIDE];

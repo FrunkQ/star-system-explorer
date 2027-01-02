@@ -2,7 +2,7 @@
 // ground under it for the detail ladder.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CLOSE_FLOOR_M, CLOSE_REACH, STAR_CLOSE_SHARE, closeMin, nearOut, globeAxes, grazeLook, intoAxes, fromAxes, outlineRadius, groundUnder, orbitEye, orbitOf, standOver, zoomNear, type Axes } from "../src/close-up.ts";
+import { starHour, CLOSE_FLOOR_M, CLOSE_REACH, STAR_CLOSE_SHARE, closeMin, nearOut, globeAxes, grazeLook, intoAxes, fromAxes, outlineRadius, groundUnder, orbitEye, orbitOf, standOver, zoomNear, type Axes } from "../src/close-up.ts";
 
 test("the camera comes down to a few km over a big world, a small share of the radius over a small one", () => {
   const earth = 6.371e6;
@@ -71,6 +71,9 @@ test("DN5: the ground under the camera and where it stands are on the globe's ow
   // Looking east (the globe's own y, which is the drawing's -x) and 45 degrees down.
   const east = standOver([0, 2, 0], [-1, 1, 0], [0, 0, 0], 1, 1e6, turned)!;
   assert.ok(Math.abs(east.heading_deg - 90) < 1e-9 && Math.abs(east.pitch_deg + 45) < 1e-9, `${east.heading_deg} ${east.pitch_deg}`);
+  // The star over the globe's own y (90 E): noon there, six hours before it at 0 E, and midnight at 90 W.
+  assert.ok(Math.abs(starHour(90, [-3, 0, 0], turned)) < 1e-9 && Math.abs(starHour(0, [-3, 0, 0], turned) + 90) < 1e-9);
+  assert.ok(Math.abs(Math.abs(starHour(-90, [-3, 0, 0], turned)) - 180) < 1e-9);
   // A pole drawn along x by the shortest turn from z: the globe's own z is the pole, and 30 N lies 30 degrees up from
   // the equator toward it.
   const a = globeAxes(null, [1, 0, 0]);

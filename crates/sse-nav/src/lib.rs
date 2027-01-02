@@ -27,6 +27,7 @@ pub mod courses;
 pub mod descent;
 pub mod design;
 pub mod docks;
+pub mod doors;
 pub mod drift;
 pub mod endurance;
 pub mod entry;

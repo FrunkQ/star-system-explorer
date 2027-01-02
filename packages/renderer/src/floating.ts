@@ -1,6 +1,7 @@
 // What floats (WC1): a boat or a dock, on a sea, a lake or a river of any liquid. A build floats where one of its parts says
 // how much of the surface it covers (`waterplane_m2`). How deep it sits is its mass over that and what the liquid weighs.
 // Pure numbers.
+import type { Hull as KernelHull } from "../../ui-contract/src/index.ts";
 import type { PlacedPart } from "./ship-build.ts";
 
 /** The liquid over a point: where its top stands and how deep it is, m. */
@@ -34,3 +35,17 @@ export const floats = (h: Hull, density: number): boolean => draughtOf(h, densit
 
 /** Where a floating thing's own frame comes to: its line at the top of the liquid less how deep it sits, or resting on the floor where that is higher. Where nobody can say what the liquid weighs, at the line it is drawn to. */
 export const lineOf = (h: Hull, density: number | undefined, l: Liquid): number => l.level_m - Math.min(density ? draughtOf(h, density) : h.keel_m, l.depth_m) + h.keel_m;
+
+/** The same hull as the kernel floats it (`float_craft`), for what the waves do to it: flat sided and as deep as its parts say, full amidships and drawn in to each end until it covers just as much of the surface. `bounds`: its model's, bow along x. */
+export function kernelHullOf(name: string, h: Hull, bounds: readonly (readonly [number, number, number])[]): KernelHull {
+  const [lo, hi] = [bounds[0]!, bounds[1]!];
+  const long = hi[0] - lo[0];
+  const beam = Math.max(hi[1] - lo[1], h.waterplane_m2 / long);
+  // Straight for this share of its length, then narrowing evenly to nothing at both ends; one leaner than that is narrowed all along.
+  const full = h.waterplane_m2 / (long * beam);
+  const straight = Math.max(0, 2 * full - 1);
+  const wide = beam * Math.min(1, 2 * full);
+  const ends = straight >= 0.999 ? [[0, 1], [1, 1]] : [[0, 0], [(1 - straight) / 2, 1], ...(straight > 0 ? [[(1 + straight) / 2, 1]] : []), [1, 0]];
+  const up_m = h.deep_m / 2 - h.keel_m;
+  return { name, mass_kg: h.mass_kg, mass_at_m: long / 2, mass_up_m: up_m, square: true, stations: ends.map(([at, w]) => ({ at_m: at! * long, width_m: Math.max(0.01, w! * wide), depth_m: h.deep_m, up_m })) };
+}

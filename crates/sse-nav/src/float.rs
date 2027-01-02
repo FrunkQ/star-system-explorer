@@ -60,6 +60,41 @@ pub struct Hull {
     pub square: bool,
 }
 
+impl Hull {
+    /// A craft's hull off its own parts (figures.rs), with so much propellant left aboard. None: they shut nothing in.
+    // plumbing: the round that covers what a slice shuts in (geometry), and a middle shared between full and empty by weight.
+    pub fn of_parts(f: &crate::figures::Figures, propellant_kg: f64) -> Option<Self> {
+        let first = f.outline.iter().position(|s| s.closed_m2 > 0.0)?;
+        let last = f.outline.iter().rposition(|s| s.closed_m2 > 0.0)?;
+        let left = propellant_kg.clamp(0.0, f.propellant_kg);
+        let full = if f.propellant_kg > 0.0 {
+            let (all, now) = (f.dry_kg + f.propellant_kg, f.dry_kg + left);
+            (left / f.propellant_kg) * all / now
+        } else {
+            0.0
+        };
+        let mid = |i: usize| f.middle_dry_m[i] + full * (f.middle_full_m[i] - f.middle_dry_m[i]);
+        let stations: Vec<Station> = f.outline[first..=last]
+            .iter()
+            .map(|s| Station {
+                at_m: s.x_m,
+                width_m: 2.0 * m::sqrt(s.closed_m2 / m::PI),
+                depth_m: None,
+                up_m: 0.0,
+            })
+            .collect();
+        let h = Self {
+            name: f.name.clone(),
+            mass_kg: f.dry_kg + left,
+            mass_at_m: mid(0),
+            mass_up_m: mid(2),
+            stations,
+            ..Self::default()
+        };
+        h.check().is_ok().then_some(h)
+    }
+}
+
 /// What it floats in.
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct Liquid {
@@ -92,6 +127,15 @@ pub struct Ride {
     /// Over to its side, where it runs across the hull.
     pub roll_deg: f64,
     pub roll_lag: f64,
+}
+
+/// One wave train going by, and how far its way is from the hull's own heading.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Passing {
+    #[serde(flatten)]
+    pub wave: Wave,
+    #[serde(default)]
+    pub along_deg: f64,
 }
 
 /// A way it can lie at rest.
@@ -388,7 +432,7 @@ impl Hull {
 
     /// It and something hung on it, as one.
     // plumbing: two masses taken together: their middle, and how far they spread about it.
-    pub fn with(&self, extra_kg: f64, at_m: f64) -> Hull {
+    pub fn with(&self, extra_kg: f64, at_m: f64, up_m: f64) -> Hull {
         let all = self.mass_kg + extra_kg;
         let at = (self.mass_kg * self.mass_at_m + extra_kg * at_m) / all;
         let k = self.spread();
@@ -396,7 +440,7 @@ impl Hull {
         Hull {
             mass_kg: all,
             mass_at_m: at,
-            mass_up_m: self.mass_up_m * self.mass_kg / all,
+            mass_up_m: (self.mass_up_m * self.mass_kg + up_m * extra_kg) / all,
             spread_m: Some(m::sqrt(
                 (self.mass_kg * (k * k + d * d) + extra_kg * e * e) / all,
             )),
@@ -1008,7 +1052,7 @@ pub fn ballast(p: &FloatPack, h: &Hull, q: &Liquid) -> Result<Option<Ballast>, S
     let at_m = h.foot() - p.ballast_hangs * foot;
     let want = p.firm * h.widest_m();
     let firm = |kg: f64| {
-        let b = h.with(kg, at_m);
+        let b = h.with(kg, at_m, 0.0);
         let s = b.cut(p.slices, 0);
         let c = Cut {
             l: &l,

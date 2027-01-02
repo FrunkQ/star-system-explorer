@@ -50,8 +50,8 @@ import { castShadows, createSunShadow } from "./gpu-shadow.ts";
 import { GROUND_MARCH, type GroundClipmap } from "./ground-clipmap.ts";
 import type { Library } from "./materials/library.ts";
 import { createLaunch, type LaunchFrame, type LaunchOnGround } from "./gpu-launch.ts";
-import { frothToDraw, MAX_TRAINS, SHOAL, trainsToDraw, type SeaOptics, type TrainDraw } from "./sea.ts";
-import { Discard, Fn, If, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fract, fwidth, length, log, max, min, mix, normalize, normalWorld, modelWorldMatrix, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, uniformArray, vec2, vec3, vec4, acos, atan, clamp, sign, texture, uv, varying, cubeTexture, cameraProjectionMatrix, positionView } from "three/tsl";
+import { frothToDraw, MAX_TRAINS, SHOAL, type SeaOptics, trainsOf } from "./sea.ts";
+import { neutralToneMapping, Discard, Fn, If, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fract, fwidth, length, log, max, min, mix, normalize, normalWorld, modelWorldMatrix, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, uniformArray, vec2, vec3, vec4, acos, atan, clamp, sign, texture, uv, varying, cubeTexture, cameraProjectionMatrix, positionView } from "three/tsl";
 import { createLampNodes } from "./gpu-lights.ts";
 import { airHere, NO_AIR, type StageLight } from "./lights.ts";
 import { createWeather, type WeatherFrame } from "./gpu-weather.ts";
@@ -61,7 +61,7 @@ import type { LandingDust } from "./landing-dust.ts";
 import { makeLightClouds, type LightClouds } from "./gpu-light-cloud.ts";
 import { SHELL_CUBE, type ShellSky } from "./star-nebula.ts";
 import { airUnderDeck, lightAt, pastDrops, type GroundWeather } from "./ground-weather.ts";
-import { discRadiance, trueDisc, faceDim, groundAir, IRR_MU_LO, IRR_TOP_H, sunThrough, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir, skyFromTables, skyRow, viewTableRows, type ViewTables } from "./ground-air.ts";
+import { discRadiance, trueDisc, faceDim, fewColours, groundAir, IRR_MU_LO, IRR_TOP_H, sunThrough, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir, skyFromTables, skyRow, viewTableRows, type ViewTables } from "./ground-air.ts";
 
 /** Time a frame gives to the view tables of a view that moved a little, ms, and the share of the last frame's time where
  * frames are slow anyway. */
@@ -258,35 +258,6 @@ export const RIVER_RIPPLES = [
 ] as const;
 /** Froth on a river where no sea sends the liquid's own froth reflectance (sea foam's, about 0.6; a stand-in). */
 const RIVER_FOAM_ALBEDO = 0.6;
-
-/**
- * The wind-sea drawn on the water (V10k): a few long-crested deep-water wave trains round the wind's direction, each
- * with its own wavelength and the deep-water dispersion ω² = g k, scaled so their combined variance is the kernel's
- * significant height (Hs = 4σ). Wavelength ratio to the peak, angle from the wind (radians), share of amplitude and
- * phase. A stand-in for a full spectrum (fudge register).
- */
-export const WAVE_TRAINS: readonly (readonly [number, number, number, number])[] = [
-  [1, 0, 0.6, 0],
-  [0.62, 0.45, 0.4, 1.7],
-  [1.5, -0.35, 0.45, 4.1],
-  [0.4, -0.8, 0.25, 2.9],
-];
-/** The peak train's amplitude for a significant height: Σ (A·share)²/2 = (Hs/4)². */
-export function waveAmplitude(wave_m: number): number {
-  const sum = WAVE_TRAINS.reduce((t, w) => t + w[2] * w[2], 0);
-  return (Math.max(0, wave_m) / 4) * Math.sqrt(2 / sum);
-}
-
-/** The stand-in trains for a significant height and peak period (V10k), in the form the shader draws. */
-export function standInTrains(wave_m: number, period_s: number, dir_rad: number, gravity_m_s2: number): TrainDraw[] {
-  if (!(wave_m > 0 && period_s > 0)) return [];
-  const kPeak = (4 * Math.PI * Math.PI) / (gravity_m_s2 * period_s * period_s);
-  const a = waveAmplitude(wave_m);
-  return WAVE_TRAINS.map(([len, ang, share, ph]) => {
-    const k = kPeak / len;
-    return { k, a: a * share, w: Math.sqrt(gravity_m_s2 * k), dir: dir_rad + ang, phase: ph };
-  });
-}
 
 /**
  * The mean share of a foam cell its soft streak covers: an ellipse fading from 0.35 to 0.95 of the cell's half-size,
@@ -1147,11 +1118,17 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     return float(FLAT_LIT_AMBIENT).add(float(1 - FLAT_LIT_AMBIENT).mul(max(dot(out, uSun), float(0))));
   });
   const flatShade = shadeOf(false);
-  // What stands on an empty canvas while True's shaders are built: the ground's own colour, darker with the sun down.
+  // What stands on an empty canvas while True's shaders are built: the ground in its own colour under the light and the air of
+  // the world it is on, in a few numbers worked out by the processor (ground-air.ts `fewColours`), at True's own exposure.
+  const [uFewLow, uFewHigh, uFewGround, uFewPer] = [uniform(new Vector3()), uniform(new Vector3()), uniform(new Vector3()), uniform(new Vector3())];
+  const printed = (light: Node<"vec3">) => neutralToneMapping(light, float(1)) as Node<"vec3">;
   const plainNode = Fn(() => {
-    const day = clamp(uSun.z.mul(4).add(0.4), float(0.12), float(1));
-    return vec4(attribute("albedo", "vec3").mul(2).mul(flatShade()).mul(day), 1);
+    const keeps = exp(uFewPer.mul(length(positionWorld)).negate());
+    const own = attribute("albedo", "vec3").mul(uFewGround).mul(flatShade()).div(Math.PI);
+    return vec4(printed(own.mul(keeps).add(uFewLow.mul(vec3(1, 1, 1).sub(keeps)))), 1);
   })();
+  const plainSkyMat = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false });
+  plainSkyMat.colorNode = Fn(() => vec4(printed(mix(uFewLow, uFewHigh, pow(clamp(normalize(positionWorld).z, 0, 1), 0.5))), 1))();
   // How far the waves lift the cut water at a corner of it: the very trains the surface's slopes are drawn from, as
   // `swellAt` and `swellShare` have it for whatever floats there.
   const swellRise = Fn(() => {
@@ -1204,13 +1181,14 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     }
     return e;
   };
-  const plainSky = new Color();
   /**
    * Plain ground on a canvas with nothing on it: no last picture to keep, and in WebGL2 True's shaders were 19 s in the
    * building over an empty page (RTX 4070, 30 Dec 2026). The tiles' own ground, which every look has, in a small shader.
    */
   const drawPlain = (f: SurfaceFrame) => {
-    const day = Math.min(1, Math.max(0.03, f.sun[2] * 4 + 0.4));
+    const few = f.air ? fewColours(f.air, f.eye[2], f.forward, f.sun) : { low: [0, 0, 0], high: [0, 0, 0], ground: [1, 1, 1].map(() => Math.max(0, f.sun[2])), per_m: [0, 0, 0] };
+    for (const [u, v] of [[uFewLow, few.low], [uFewHigh, few.high], [uFewGround, few.ground]] as const) u.value.set(...(v.map((x, c) => x * f.sunRgb[c]! * f.exposure) as [number, number, number]));
+    uFewPer.value.set(...(few.per_m as [number, number, number]));
     const shown: Object3D[] = [];
     for (const x of [...scene.children, ...site.children]) if (x !== site && x.visible) ((x.visible = false), shown.push(x));
     const worn = order.filter((s) => !s.looks || s.looks.includes("3d")).map((s) => {
@@ -1220,16 +1198,16 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       m.visible = true;
       return { m, was };
     });
-    // The sky one colour: the sunlight its air takes out of a straight look up, so none where there is no air.
-    const air = f.tau.map((t, c) => (1 - Math.exp(-t)) * f.sunRgb[c]!);
-    const most = Math.max(...air);
-    renderer.setClearColor(plainSky.setRGB(...(air.map((v) => (most > 1e-3 ? (0.5 * day * v) / most : 0)) as [number, number, number]), LinearSRGBColorSpace), 1);
+    dome.material = plainSkyMat;
+    dome.visible = true;
     renderer.render(scene, camera);
+    dome.material = skyMat;
+    dome.visible = false;
     for (const { m, was } of worn) ((m.material = was), (m.visible = false));
     for (const x of shown) x.visible = true;
     return worn.length > 0;
   };
-  const allMats = () => [skyMat, ...worlds.materials(), ...[...layers.values()].flatMap((e) => [e.true, e.plain, e.chart, e.wire, e.line, e.lineAdd, e.fill, e.fillLit])];
+  const allMats = () => [skyMat, plainSkyMat, ...worlds.materials(), ...[...layers.values()].flatMap((e) => [e.true, e.plain, e.chart, e.wire, e.line, e.lineAdd, e.fill, e.fillLit])];
 
   // The sun's shadows from what stands on the ground (LT2, gpu-shadow.ts): the rocks and the lander cast onto the
   // ground, the rocks and the lander; sunlight bounced once off the ground lights what faces it (cliffs, a rock's flank,
@@ -1508,7 +1486,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       // The shadow pass's key: where it stands and how it is set (it re-settles as the drawn ground under it sharpens);
       // the ship's model only by its identity, never its mesh's numbers.
       if (l?.ship && l.ship !== keyShip) (keyShip = l.ship), shipN++;
-      landerKey = l ? `${l.at_m}|${Math.round(l.ground_m * 1000)}|${l.slope?.map((v) => Math.round(v * 1e4)) ?? ""}|${l.legs_m?.map((v) => Math.round(v * 1000)) ?? ""}|${l.height_m}|${l.ship ? shipN : 0}|${l.heading_deg}|${l.flight ? `${l.flight.up.map((v) => Math.round(v * 1e3))}|${l.flight.legs_out}|${l.flight.chute_m > 0}` : ""}` : "";
+      landerKey = l ? `${l.at_m}|${Math.round(l.ground_m * 1000)}|${l.slope?.map((v) => Math.round(v * 1e4)) ?? ""}|${l.up?.map((v) => Math.round(v * 500)) ?? ""}|${l.legs_m?.map((v) => Math.round(v * 1000)) ?? ""}|${l.height_m}|${l.ship ? shipN : 0}|${l.heading_deg}|${Math.round((l.next ?? 0) * 200)}|${l.flight ? `${l.flight.up.map((v) => Math.round(v * 1e3))}|${l.flight.legs_out}|${l.flight.chute_m > 0}` : ""}` : "";
     },
     setBuilt(things, lamp, soil, library) {
       builtHere.set(things, lamp, soil, library);
@@ -1740,7 +1718,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       uLow.value = 0;
       const sea = f.sea;
       uEyeXY.value.set(f.eye[0], f.eye[1], 0);
-      const { trains } = trainsToDraw(sea?.optics ?? {}, sea ? standInTrains(sea.wave_m, sea.period_s, sea.dir_rad, sea.gravity_m_s2) : []);
+      const trains = trainsOf(sea);
       trains.forEach((t, i) => (uTrain[i]!.value.set(t.k, t.a, t.w, t.dir), (uTrainPh[i]!.value = t.phase)));
       const froth = sea?.optics ? frothToDraw(sea.optics, sea.dir_rad) : null;
       uFoamCover.value = froth?.cover ?? 0;

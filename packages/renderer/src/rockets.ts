@@ -43,6 +43,8 @@ export interface Rocket {
   /** False for a rocket designed but never flown (Sea Dragon): `year` is then the design's year. */
   flown?: boolean;
   about?: string;
+  /** What it was made to lift, tonnes: it stands and flies with that aboard. */
+  payload_t?: number;
   /** It flew with no fairing, and why (a capsule in the open, the Shuttle): none is worked out for it. */
   no_fairing?: string;
   /** The design that is this rocket whole, with what it carried. */
@@ -161,7 +163,7 @@ export function rocketRecipe(rk: Rocket, palette: PartsPalette): { build: BuildR
     const R = top.shape.radius_m;
     parts.push({ key: "fairing", part: "lv-fairing", on: below, place: "front", radius_m: R, length_m: Math.max(1.5, 4 * R) });
   }
-  return { build: { format: "sse.build/1", name: rk.name, parts, running_lights: 0 }, notes };
+  return { build: { format: "sse.build/1", name: rk.name, parts, running_lights: 0, ...(rk.payload_t ? { cargo_t: rk.payload_t } : {}) }, notes };
 }
 
 /** Falcon 9's fairing, 13.1 m long and 5.2 m across (SpaceX user's guide): how long one is for its width, and how wide

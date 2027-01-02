@@ -6,6 +6,7 @@ mod breaking;
 mod chronicle;
 mod constructs;
 mod door;
+mod doors;
 mod flight;
 mod fly;
 mod ground;

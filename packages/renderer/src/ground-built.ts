@@ -51,7 +51,7 @@ export interface BuiltDeck {
   name: string;
   rated_kg: number;
   radius_m: number;
-  /** Its top above the design's stern, metres. */
+  /** Its top above the design's stern, metres; above the line its hull is drawn from on what floats. */
   height_m: number;
 }
 
@@ -220,7 +220,7 @@ export function deckOf(placed: readonly PlacedPart[]): BuiltDeck | undefined {
     const R = q.part.shape.radius_m;
     // What stands on it at its edge (a mast, a fence) leaves it a deck; what stands within half its reach does not.
     const covered = placed.some((o) => o !== q && o.built.on === q.key && o.built.place === "front" && o.part.shape.look !== "marking" && Math.hypot(o.y - q.y, o.z - q.z) - o.part.shape.radius_m < R / 2);
-    if (!covered) return { name: q.part.name, rated_kg: rated, radius_m: R, height_m: q.x0 + q.part.shape.length_m };
+    if (!covered) return { name: q.part.name, rated_kg: rated, radius_m: R, height_m: q.part.figures.waterplane_m2 ? (q.part.figures.hull_deep_m?.v ?? 0) - (q.part.figures.hull_keel_m?.v ?? 0) : q.x0 + q.part.shape.length_m };
   }
   return undefined;
 }

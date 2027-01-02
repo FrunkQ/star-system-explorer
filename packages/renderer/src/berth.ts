@@ -239,13 +239,25 @@ export function berthOf(carrier: SpaceModel, at: DockPlace, held: SpaceModel, by
   };
 }
 
+/** Which way round to hold one so that its door meets the carrier's: as it comes if they meet so, else nose to tail or across, if the hulls then let them. */
+export function meetingWay(carrier: SpaceModel, at: DockPlace, held: SpaceModel, by: DockPlace): number {
+  if (!at.door_m || !by.door_m) return 0;
+  const gap = (w: number) => berthOf(carrier, at, held, by, w).gap_m;
+  const as = gap(0);
+  // A hand's breadth is the seal between two doors, not hulls in the way.
+  return as < 0.1 ? 0 : ([180, 90, 270].find((w) => gap(w) < 0.1) ?? 0);
+}
+
 const usual = new WeakMap<SpaceModel, WeakMap<SpaceModel, Berth>>();
 /** Where a craft whose berth was never measured is drawn: at the usual places. */
 export function usualBerth(carrier: SpaceModel, held: SpaceModel): Berth {
   const by = usual.get(carrier) ?? new WeakMap<SpaceModel, Berth>();
   usual.set(carrier, by);
   let b = by.get(held);
-  if (!b) by.set(held, (b = berthOf(carrier, usualPlace(dockPlaces(carrier)), held, usualPlace(dockPlaces(held))).berth));
+  if (!b) {
+    const [at, own] = [usualPlace(dockPlaces(carrier)), usualPlace(dockPlaces(held))];
+    by.set(held, (b = berthOf(carrier, at, held, own, meetingWay(carrier, at, held, own)).berth));
+  }
   return b;
 }
 

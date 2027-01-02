@@ -265,6 +265,14 @@ test("a rocket can leave from a pad of any look, a catch tower's arms standing o
   }
 });
 
+test("a rocket lit under a liquid climbs from as deep as it floats, with no jump at the start or at the surface", () => {
+  const at = (t: number) => ({ ...plan.ascent.telemetry[0]!, t_s: t, altitude_m: t < 0 ? -90 : 5 * t * t - 90, vertical_m_s: Math.max(0, 10 * t), speed_m_s: Math.max(0, 10 * t) });
+  const tel = Array.from({ length: 12 }, (_, i) => at(i - 2));
+  assert.equal(ascentAt(tel, -1.5).altitude_m, -90);
+  assert.equal(ascentAt(tel, 0).altitude_m, -90);
+  for (let t = 0.1; t < 9; t += 0.1) assert.ok(Math.abs(ascentAt(tel, t).altitude_m - (5 * t * t - 90)) < 0.01, `${t.toFixed(1)} s: ${ascentAt(tel, t).altitude_m}`);
+});
+
 test("once its engines are out in orbit it goes on as it went", () => {
   const tel = plan.ascent.telemetry;
   const [end, on] = [tel.at(-1)!, ascentAt(tel, tel.at(-1)!.t_s + 5)];

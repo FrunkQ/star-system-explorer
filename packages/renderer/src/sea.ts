@@ -180,6 +180,39 @@ export function trainsToDraw(o: SeaOptics, fallback: TrainDraw[]): { trains: Tra
   };
 }
 
+/**
+ * The wind-sea drawn on the water (V10k): a few long-crested deep-water wave trains round the wind's direction, each
+ * with its own wavelength and the deep-water dispersion ω² = g k, scaled so their combined variance is the kernel's
+ * significant height (Hs = 4σ). Wavelength ratio to the peak, angle from the wind (radians), share of amplitude and
+ * phase. A stand-in for a full spectrum (fudge register).
+ */
+export const WAVE_TRAINS: readonly (readonly [number, number, number, number])[] = [
+  [1, 0, 0.6, 0],
+  [0.62, 0.45, 0.4, 1.7],
+  [1.5, -0.35, 0.45, 4.1],
+  [0.4, -0.8, 0.25, 2.9],
+];
+/** The peak train's amplitude for a significant height: Σ (A·share)²/2 = (Hs/4)². */
+export function waveAmplitude(wave_m: number): number {
+  const sum = WAVE_TRAINS.reduce((t, w) => t + w[2] * w[2], 0);
+  return (Math.max(0, wave_m) / 4) * Math.sqrt(2 / sum);
+}
+
+/** The stand-in trains for a significant height and peak period (V10k), in the form the shader draws. */
+export function standInTrains(wave_m: number, period_s: number, dir_rad: number, gravity_m_s2: number): TrainDraw[] {
+  if (!(wave_m > 0 && period_s > 0)) return [];
+  const kPeak = (4 * Math.PI * Math.PI) / (gravity_m_s2 * period_s * period_s);
+  const a = waveAmplitude(wave_m);
+  return WAVE_TRAINS.map(([len, ang, share, ph]) => {
+    const k = kPeak / len;
+    return { k, a: a * share, w: Math.sqrt(gravity_m_s2 * k), dir: dir_rad + ang, phase: ph };
+  });
+}
+
+/** The trains a sea is drawn with, for the shader and for whatever floats on it: the kernel's own, or the stand-in. */
+export const trainsOf = (sea: { wave_m: number; period_s: number; dir_rad: number; gravity_m_s2: number; optics?: SeaOptics } | null | undefined): TrainDraw[] =>
+  trainsToDraw(sea?.optics ?? {}, sea ? standInTrains(sea.wave_m, sea.period_s, sea.dir_rad, sea.gravity_m_s2) : []).trains;
+
 /** Where water is too shallow for its waves they stand no higher than this share of its depth (fudge register, FL3). */
 export const SHOAL = 0.4;
 

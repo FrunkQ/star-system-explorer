@@ -5,7 +5,7 @@
 // state, and Accept keeps it through the one logged door (`keep_design`), so it opens, changes and flies like any other
 // design. Orac never states a mass, a push or a spin gravity: those come back to him as figures.
 import { SHIP_DESIGN_FORMAT, comfortWords, constant, designIdOf, flownBy, gapWords, navFromScene, packShipDesigns, readPartsFile, sayNumber, seenFromPresent, type Part, type PartsFile, type PartsPalette, type ShipDesign, type ShipState, type ShipSums, type SystemScene, type ViewSession, type Workspace } from "../../ui-contract/src/index.ts";
-import { addCrewWheel, brokerDoors, brokerDrives, buildSize, crewWheelOf, drawUp, everyPart, legsFor, movingHits, PARTS_YEAR, placeBuild, readFuelRecipes, setCrewWheel, spinCrewWheel, stance, standOnLegs, withFloors, type BrokerCourse, type BrokerJob, type BuildRecipe, type BuiltPart, type PlacedPart, type WheelSettings } from "../../renderer/src/index.ts";
+import { withSizes, addCrewWheel, brokerDoors, brokerDrives, buildSize, crewWheelOf, drawUp, everyPart, legsFor, movingHits, PARTS_YEAR, placeBuild, readFuelRecipes, setCrewWheel, spinCrewWheel, stance, standOnLegs, withFloors, type BrokerCourse, type BrokerJob, type BuildRecipe, type BuiltPart, type PlacedPart, type WheelSettings } from "../../renderer/src/index.ts";
 import type { Entry, LiveLookup, OracTarget } from "./orac.ts";
 
 /** What Orac writes for one part: a built part's own fields, and how many copies go round. */
@@ -563,7 +563,7 @@ export function shipTarget(session: ViewSession, ws: Workspace, o: { chart: () =
       let newId = doc.replace ? id! : designIdOf(name);
       for (let n = 2; !doc.replace && taken.has(newId); n++) newId = `${designIdOf(name)}-${n}`;
       const { states: _, made: __, ...was } = start?.design ?? ({} as Partial<ShipDesign>);
-      const design: ShipDesign = { class: "ship", ...was, ...(doc.class ? { class: doc.class } : {}), ...(doc.about ? { about: doc.about } : {}), format: SHIP_DESIGN_FORMAT, id: newId, name, year, made: { build: recipe }, ...(states.length ? { states } : {}) };
+      const design: ShipDesign = withSizes({ class: "ship", ...was, ...(doc.class ? { class: doc.class } : {}), ...(doc.about ? { about: doc.about } : {}), format: SHIP_DESIGN_FORMAT, id: newId, name, year, made: { build: recipe }, ...(states.length ? { states } : {}) }, palette);
       return { problems: [], value: { design, warns, was: doc.replace ? start!.design : null, lines: sayShip(design, recipe, placed, palette, sums, courses, placeName) } };
     },
     warns: (v) => v.warns,

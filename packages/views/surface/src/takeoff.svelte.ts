@@ -2,11 +2,12 @@
 // (`plan_ascent`) from the rocket's own build; the renderer cuts the film (takeoff-film.ts) and draws it (gpu-launch.ts).
 // The Surface view keeps one of these and asks it for the camera and the picture each frame; a seat's is set from what the
 // game master's screen sent, and plans the same climb on its own kernel.
-import { NO_SPEED, speedShown, HOP_VERDICT_WORDS, packDesigns, pictureFrame, pictureNow, type AscentAsk, type AscentPlan, type LaunchShow, type Part, type PartsPalette, type StageHome, type ViewSession } from "../../../ui-contract/src/index.ts";
-import { ascentAt, asDesigned, BIG_FLAME_K, flameBright, cutAt, cutTakeoff, filmTime, flameAt, FLAMES, heldBuilds, homeAsk, homeBurn, homeFrom, homeView, HOME_FILM, inner, lampOf, launchCloud, launchScene, launchStands, padFor, PAD_LOOKS, playOn, playRate, rocketAt, stagedRocket, takeoffClock, takeoffSpan, takeoffView, TAKEOFF_FILM, withTop, type BuildRecipe, type RocketFlame, type LampLight, type LaunchScene, type PadLook, type PlacedFlame, type StagedRocket, type SurfaceGpu, type TakeoffCamera, type TakeoffCut, type TakeoffShot } from "../../../renderer/src/index.ts";
+import { NO_SPEED, speedShown, HOP_VERDICT_WORDS, packDesigns, pictureFrame, pictureNow, type AscentAsk, type AscentPlan, type LaunchShow, type Part, type PartsPalette, type StageHome, type ViewSession, stayed } from "../../../ui-contract/src/index.ts";
+import { ascentAt, asDesigned, BIG_FLAME_K, flameBright, cutAt, cutTakeoff, filmTime, flameAt, FLAMES, heldBuilds, homeAsk, homeBurn, homeFrom, homeView, HOME_FILM, inner, lampOf, launchCloud, launchScene, launchStands, padFor, playOn, playRate, rocketAt, stagedRocket, takeoffClock, takeoffSpan, takeoffView, TAKEOFF_FILM, withTop, type BuildRecipe, type RocketFlame, type LampLight, type LaunchScene, type PlacedFlame, type StagedRocket, type SurfaceGpu, type TakeoffCamera, type TakeoffCut, type TakeoffShot, eased, AFLOAT_FILM, type Ridden, LAUNCH_LOOKS, type LaunchLook } from "../../../renderer/src/index.ts";
 import { climbLens, climbOf } from "../../ship-display/src/index.ts";
 import { packParts } from "./held-here.ts";
 import { OneAsk } from "./one-ask.ts";
+import { Riding, type DrawnSea } from "./riding.ts";
 
 type V3 = [number, number, number];
 type Star = Parameters<typeof flameBright>[2];
@@ -38,7 +39,7 @@ export function rocketsIn(packs: readonly { id: string }[], palette: PartsPalett
 }
 
 /** The pad a rocket is stood on until another is chosen: one with a stage that comes home stands where arms can take it. */
-export const padOf = (c: RocketChoice | null): PadLook => (c?.build()?.parts.some((p) => p.comes_home) ? "catch" : "apollo");
+export const padOf = (c: RocketChoice | null): LaunchLook => (c?.build()?.parts.some((p) => p.comes_home) ? "catch" : "apollo");
 
 /** What the view lends it each frame. */
 export interface TakeoffGround {
@@ -53,6 +54,8 @@ export interface TakeoffGround {
   star: Star;
   lux_unit: number;
   wind: readonly [number, number];
+  /** What anything afloat here rides. */
+  sea?: DrawnSea | null;
 }
 
 export class Takeoff {
@@ -86,6 +89,9 @@ export class Takeoff {
   private readonly climb = new OneAsk();
   private readonly homeward = new OneAsk();
   private lamps_now: LampLight[] = [];
+  private readonly riding = new Riding();
+  private at: { system: string; body: string; lat_deg: number; lon_deg: number } | null = null;
+  private floats: ViewSession["floatCraft"] | undefined;
 
   /** This screen's own view of it, where it holds one (RG1's `landing_view`): the ship's own screen, whatever the game master watches. */
   own = $state<string | null>(null);
@@ -96,7 +102,7 @@ export class Takeoff {
   readonly onScreen = $derived(!!this.standing && !!this.climb_of && (this.own === "screen" || (this.own === null && this.flying && this.camera === "screen")));
   /** A stage of it on its way back to the arms. */
   home = $state.raw<StageHome | null>(null);
-  readonly cuts = $derived<TakeoffCut[]>(!this.plan ? [] : this.camera === "screen" ? toOrbit(this.plan) : cutTakeoff(this.home ? HOME_FILM : TAKEOFF_FILM, this.plan, this.home));
+  readonly cuts = $derived<TakeoffCut[]>(!this.plan ? [] : this.camera === "screen" ? toOrbit(this.plan) : cutTakeoff(this.home ? HOME_FILM : this.plan.afloat ? AFLOAT_FILM : TAKEOFF_FILM, this.plan, this.home));
   readonly clock = $derived(takeoffClock(this.cuts));
   /** The figures of what is watched: the rocket's, or the stage's that flies home. */
   readonly now = $derived(!this.plan ? null : this.home && this.shot.home ? homeBurn(this.plan, this.home, this.t_s) : ascentAt(this.plan.ascent.telemetry, this.t_s));
@@ -114,7 +120,7 @@ export class Takeoff {
   }
 
   /** Stand a rocket on a pad here. */
-  async stand(c: RocketChoice, look: PadLook, packs: readonly unknown[], heading_deg?: number): Promise<boolean> {
+  async stand(c: RocketChoice, look: LaunchLook, packs: readonly unknown[], heading_deg?: number): Promise<boolean> {
     const build = c.build();
     if (!build) return false;
     const parts = (await packParts(packs))?.(build) ?? [];
@@ -126,6 +132,7 @@ export class Takeoff {
   leave() {
     this.climb.drop();
     this.homeward.drop();
+    this.riding.drop();
     this.standing = null;
     this.plan = null;
     this.home = null;
@@ -141,11 +148,13 @@ export class Takeoff {
     this.flames = [];
   }
   /** Fly it on paper: the kernel's climb from this pad. Somebody waits on the first, so it goes before the page's other reads. */
-  async fly(session: { planAscent?: ViewSession["planAscent"]; planHop?: ViewSession["planHop"]; urgently?: ViewSession["urgently"] }, p: PartsPalette, at: { system: string; body: string; lat_deg: number; lon_deg: number }) {
+  async fly(session: { planAscent?: ViewSession["planAscent"]; planHop?: ViewSession["planHop"]; floatCraft?: ViewSession["floatCraft"]; urgently?: ViewSession["urgently"] }, p: PartsPalette, at: { system: string; body: string; lat_deg: number; lon_deg: number }) {
     const r = this.rocket(p);
     const s = this.standing;
     if (!r || !s || !session.planAscent) return void (this.failed = "Nothing here says how this one is pushed.");
-    const ask: AscentAsk = { ...at, rocket: r.flown, ...(s.heading_deg !== undefined ? { heading_deg: s.heading_deg } : {}) };
+    const ask: AscentAsk = { ...at, rocket: r.flown, ...(s.heading_deg !== undefined ? { heading_deg: s.heading_deg } : {}), ...(padLook(s.look) === "afloat" ? { afloat: true } : {}) };
+    this.at = at;
+    this.floats = session.floatCraft?.bind(session);
     if (!this.plan) this.planning = true;
     this.failed = null;
     await this.climb.ask(
@@ -170,6 +179,14 @@ export class Takeoff {
         this.settled = true;
       },
     );
+  }
+  /** How the waves drawn here carry it, asked of the kernel once for each set of waves. Null: it is on a pad, or has left. */
+  private ride(p: AscentPlan, t: number, sea: TakeoffGround["sea"]): Ridden | null {
+    const clear = p.ascent.events.find((e) => e.kind === "clear-of-liquid")?.t_s ?? Infinity;
+    const share = Math.max(0, Math.min(1, 1 - t / LEAVES_WAVES_S));
+    if (!p.afloat || !sea || t >= clear || share <= 0) return null;
+    const r = this.at && this.riding.at(this.floats, this.at, p.afloat.ballasted, p.afloat.rest.lean_deg, sea);
+    return r ? eased(r, share) : null;
   }
   /** Another view of it, at the moment it is at: the ship's own screen runs on to orbit, so its clock is another one. */
   choose(c: TakeoffChoice) {
@@ -227,13 +244,13 @@ export class Takeoff {
     const rate = playRate(this.clock, this.u, this.clock.length_s, this.pace);
     if (Math.abs(rate - this.rate) > 0.05 * this.rate || (rate === 0) !== (this.rate === 0)) this.rate = rate;
     this.speed = speedShown(this.speed, rate, now / 1000, id);
-    if (this.u >= 1) (this.flying = false), (this.gone = p.verdict !== "stays-on-the-pad");
+    if (this.u >= 1) (this.flying = false), (this.gone = !stayed(p));
     // The ship's own screen looks out past its nose; the ground is the picture's, as every other view's.
     if (this.onScreen && this.climb_of) {
       const { fwd, ...look } = climbLens(this.climb_of, t, s.foot_z + p.rocket.length_m * 1.02);
       return { ...look, forward: fwd };
     }
-    const place = { plan: p, rocket: s.rocket, foot_z: s.foot_z, ground_z: s.ground_z, clear_m: s.pad.clear_m - s.pad.stand_m, pad_m: s.pad.radius_m, ways: s.pad.flame, ground: height, tops_m };
+    const place = { plan: p, rocket: s.rocket, foot_z: s.foot_z, ground_z: s.ground_z, clear_m: s.pad.clear_m - s.pad.stand_m, pad_m: s.pad.radius_m, ways: s.pad.flame, ground: s.afloat ? (x: number, y: number) => Math.max(s.ground_z, height(x, y)) : height, tops_m };
     const share = this.camera === "film" ? (cut?.share ?? 0) : 0.5;
     const v = home && this.home ? homeView(camera, { ...place, home: this.home, end_z: s.end_z }, t, share) : takeoffView(camera === "home" ? "beside" : camera, place, t, cut?.share ?? 0);
     // Framed for a wide picture: a tall one sees as much across.
@@ -252,8 +269,14 @@ export class Takeoff {
     const rocket = this.rocket(g.palette);
     if (!rocket) return;
     const look = padLook(s.look);
+    // How deep it stands is the kernel's to say.
+    if (look === "afloat" && !this.plan) return;
     // Laid once on the ground as it is first drawn there, and again only where that ground has come out higher.
-    const over = () => layPad(rocket, g.height);
+    const over = () => {
+      if (look !== "afloat") return layPad(rocket, g.height);
+      const z = g.height(0, 0) + (g.sea?.tide_m ?? 0);
+      return { hi: z, lo: z };
+    };
     const ground = this.flying && this.scene ? null : over();
     if (ground && !Number.isFinite(ground.hi)) return;
     const key = `${look}|${s.name}|${ground ? Math.round(ground.hi * 2) : ""}`;
@@ -268,7 +291,7 @@ export class Takeoff {
     if (!scene) return;
     const p = this.plan;
     const t = this.flying || this.gone ? this.t_s : -1e4;
-    const stands = p ? launchStands(scene, p, t, this.home) : launchStands(scene, STILL, -1e4);
+    const stands = p ? launchStands(scene, p, t, this.home, this.ride(p, t, g.sea)) : launchStands(scene, STILL, -1e4);
     if (this.drawn !== lit) {
       g.gpu.setLaunch(scene.things.map((thing, i) => ({ thing, stand: stands[i]! })), g.lamp, g.soil, g.library);
       this.drawn = lit;
@@ -316,6 +339,8 @@ export class Takeoff {
     const bright = flameBright(flame.exhaust, flame.thrust, g.star);
     // Down the trench it is turned aside: what goes on past the deck is led out of the trench's ends.
     const over = at[2] - scene.ground_z;
+    // Its engines still under the surface: nothing of the fire is seen.
+    if (scene.afloat && over <= 0) return;
     const straight = r.nose[2] > 0.9;
     const cut = straight ? Math.max(1, over / Math.max(0.1, r.nose[2])) : undefined;
     this.flames.push({ flame, at, along, east: axes[1], north: axes[2], bright, ...(cut !== undefined ? { cut_m: cut } : {}) });
@@ -380,7 +405,7 @@ export function layPad(rocket: StagedRocket, height: (x: number, y: number) => n
     }
   return { hi, lo };
 }
-export const padLook = (look: string): PadLook => ((PAD_LOOKS as readonly string[]).includes(look) ? (look as PadLook) : "apollo");
+export const padLook = (look: string): LaunchLook => ((LAUNCH_LOOKS as readonly string[]).includes(look) ? (look as LaunchLook) : "apollo");
 /** The whole climb as one shot, to a few seconds after it is in orbit (or its end, for one that never is). */
 function toOrbit(p: AscentPlan): TakeoffCut[] {
   const [from, film_end] = takeoffSpan(p);
@@ -388,6 +413,8 @@ function toOrbit(p: AscentPlan): TakeoffCut[] {
   const last = p.ascent.telemetry[p.ascent.telemetry.length - 1]?.t_s ?? film_end;
   return [{ shot: SCREEN_SHOT[0]!, from_s: from, to_s: orbit !== undefined ? orbit + 6 : Math.max(film_end, last) }];
 }
+/** How long the waves still sway it once its engines have let it go, seconds (a picture value; fudge register, FL4). */
+const LEAVES_WAVES_S = 2;
 /** Seconds after the parting that a camera on the ground turns back to what comes home. */
 const LOOKS_BACK_S = 60;
 /** How many seconds of the climb go by in each second watched, once the film has left it. */

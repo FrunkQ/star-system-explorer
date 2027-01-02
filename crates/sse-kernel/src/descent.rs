@@ -219,7 +219,16 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
     });
     let g = sv.envelope.gravity_m_s2;
     // Over a sea the craft meets its surface, or its ice: never the air worked out down at its floor.
-    let ground_m = rep.surface_m + a.deck.map_or(0.0, |k| k.height_m);
+    let under = crate::afloat::liquid_here(&sv, &rep);
+    // A floating deck is as high over the liquid as its hull holds it.
+    let line_m = match (a.deck.and_then(|k| k.afloat.as_ref()), &under) {
+        (Some(f), Some(q)) => crate::afloat::deck_line(&f.hull, q).map(|(_, m)| m),
+        (Some(_), None) => Err("no open liquid here to float on".into()),
+        (None, _) => Ok(0.0),
+    };
+    let ground_m = rep.surface_m
+        + a.deck.map_or(0.0, |k| k.height_m)
+        + line_m.as_ref().copied().unwrap_or(0.0);
     let radius = sv.atlas.radius_m;
     let air = &layers.air;
     let has_air = air.pressure_bar > 0.0;
@@ -298,10 +307,15 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
     } else {
         0.0
     };
-    // A tower's arms, or a liquid to a craft whose hull is known to meet it: it needs nothing to stand on.
+    // Nothing built there to stand on, and open liquid: a craft comes down on that, on its own hull.
+    let liquid = match a.deck {
+        None => under.clone(),
+        Some(_) => None,
+    };
+    // A tower's arms, or a liquid to a craft whose hull is given: it needs nothing to stand on.
     let held = match a.deck {
         Some(k) => k.catches,
-        None => a.splash.is_some() && rep.under_liquid.is_some(),
+        None => a.splash.is_some() && liquid.is_some(),
     };
     let judged = flies.parts.as_ref().map(|(c, rules)| {
         comes_down(
@@ -311,10 +325,14 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
             d,
             &w,
             &way,
-            There { pressure_pa, held },
+            There {
+                pressure_pa,
+                held,
+                wet: liquid.is_some() && c.figures.closed_m3 > 0.0,
+            },
         )
     });
-    let (can, lander, entry, out) = match (&flies.given, judged) {
+    let (mut can, lander, entry, out) = match (&flies.given, judged) {
         (Some(l), judged) => {
             // Stated figures, but how long its turn takes is worked out where its parts say.
             let mut l = l.clone();
@@ -469,9 +487,43 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         out.outcome.result.as_str(),
         "landed" | "hard-landing" | "crash"
     );
+    // The hull that meets it: as it was given, or off the craft's own parts.
+    let hull = a.splash.cloned().or_else(|| {
+        let (c, _) = a.lander.parts.as_ref()?;
+        // Through air, only its capsule where it has one: the rest was left behind to burn.
+        let alone = c
+            .figures
+            .alone()
+            .filter(|_| air_fn(ground_m).0 > d.run.top_density);
+        let f = alone.as_ref().unwrap_or(&c.figures);
+        crate::afloat::Splash::of(f, &lander, down_kg - f.dry_kg)
+    });
+    if let Some((k, f)) = a.deck.and_then(|k| Some((k, k.afloat.as_ref()?))) {
+        match (&line_m, &under) {
+            (Ok(_), Some(q)) => {
+                let middle_m = a.lander.parts.as_ref().map_or(0.0, |(c, _)| {
+                    let of = &c.figures.middle_dry_m;
+                    of[if lander.belly_down { 2 } else { 0 }].max(0.0)
+                });
+                hz.extend(
+                    crate::afloat::on_deck(
+                        k,
+                        f,
+                        q,
+                        (down_kg, middle_m),
+                        (out.outcome.touchdown_m_s, lander.touchdown_m_s),
+                        d.slope_limit_deg,
+                    )
+                    .map_err(bad)?,
+                );
+            }
+            (Err(why), _) => hz.push(site_h("floating", "danger", format!("{}: {why}", k.name))),
+            _ => {}
+        }
+    }
     let mut splash = None;
     if let Some(l) = &rep.under_liquid {
-        match (a.deck, a.splash, crate::afloat::liquid_here(&sv, &rep)) {
+        match (a.deck, &hull, &liquid) {
             // The deck keeps it out of the liquid.
             (Some(k), _, _) => hz.push(site_h(
                 "liquid",
@@ -483,11 +535,14 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
                 ),
             )),
             (None, Some(s), Some(q)) if reached => {
-                let s =
-                    crate::afloat::come_down(s, &lander, down_kg, &q, out.outcome.touchdown_m_s)
-                        .map_err(bad)?;
+                let s = crate::afloat::come_down(s, &lander, down_kg, q, out.outcome.touchdown_m_s)
+                    .map_err(bad)?;
                 // Nothing here stands on the ground under it.
                 hz = s.hazards.clone();
+                if let (Some(c), Some(h)) = (can.as_mut(), hz.iter().find(|h| h.level == "danger"))
+                {
+                    c.undone(l, h.why.clone());
+                }
                 splash = Some(s);
             }
             _ => hz.push(site_h(
@@ -523,7 +578,8 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
             }),
     );
     // What it stands on, and which way it faces: no flight says that.
-    for f in can.iter().flat_map(|v| v.on_the_ground()) {
+    let on_ground = can.iter().filter(|_| splash.is_none());
+    for f in on_ground.flat_map(|v| v.on_the_ground()) {
         hz.push(Hazard {
             kind: "craft".into(),
             level: "danger".into(),

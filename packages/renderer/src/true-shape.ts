@@ -123,6 +123,17 @@ export function towardBasis(pole: readonly [number, number, number], toward: rea
 }
 
 /**
+ * How far a drawn world's surface is from its middle that way, over its mean radius: a world its spin flattens stands out
+ * at its equator (Jupiter by 2.3%), a moon stretched toward its host at the near and far ends. `way` is on its own axes.
+ */
+export function surfaceToward(way: readonly [number, number, number], shape: { flatten?: number; stretch?: readonly [number, number, number] } | undefined): number {
+  const f = shape?.flatten ? flattenScale(shape.flatten) : null;
+  const s = shape?.stretch ?? (f ? [f.equator, f.equator, f.pole] : null);
+  const n = Math.hypot(...way);
+  return s && n > 0 ? n / Math.hypot(way[0] / s[0]!, way[1] / s[1]!, way[2] / s[2]!) : 1;
+}
+
+/**
  * The scale along the equator and along the pole that keeps the drawn volume: a sphere of radius 1 becomes an
  * ellipsoid with a (1 - f) = c, a² c = 1.
  */
