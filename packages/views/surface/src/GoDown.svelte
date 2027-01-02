@@ -14,7 +14,7 @@
   import { fallingName, pictureNow, readPartsFile, say, sayNumber, shipChoices, type PartsPalette, type LineHangs, type ViewSession, stackPalette } from "../../../ui-contract/src/index.ts";
   import { afloatIn, type Afloat } from "./built-here.ts";
   import { heldEye, paintHeld, rideEye, RIDE_S, type HeldAir, type HeldSeat, type HeldThing } from "./held-view.ts";
-  import { AIR_FOV, heldPose, poseLook, readHeld, sunHeight } from "./held-read.ts";
+  import { AIR_FOV, heldPose, poseLook, readHeld, sunHeight, type InTheAir } from "./held-read.ts";
   import HeldPanel from "./HeldPanel.svelte";
   import { hearHere } from "../../../sound/src/here.ts";
   import { landerSound } from "../../../sound/src/craft-sound.ts";
@@ -22,12 +22,13 @@
 
   // `depth`: the one HUD's Depth element (design 21.5, UF4), the station's pressure, temperature and height from the one
   // bar level over the picture, by its own tick.
-  let { session, system, body, label, day, since_present_s, first, sunRadius = 0.001, depth = true, startAt = null, startFrom = null, onseat, flashing = false, picture, tier = "auto", onground }: { session: ViewSession; system: string; body: string; label: string; day: number; /** The same moment on the flight logs' axis, for what floats there. */ since_present_s?: number; first?: unknown; sunRadius?: number; depth?: boolean; /** The clock runs, so lamps that flash do; else they burn steady. */ flashing?: boolean; /** The one picture every level is drawn in (UR7); none on a players' screen. */ picture?: LevelPicture; /** The tier asked for ("canvas": the processor draws). */ tier?: string; /** UR8: something afloat to start beside. */ startAt?: string | null; /** And how a card watched it. */ startFrom?: { seat: AirSeat; pose: Pose } | null; /** Told how a held craft is watched, for a card; null when none is. */ onseat?: (at: { pose: Pose; seat: () => AirSeat } | null) => void; /** Back to the ground, on a world that has one. */ onground?: () => void } = $props();
+  let { session, system, body, label, day, since_present_s, first, sunRadius = 0.001, depth = true, startAt = null, startFrom = null, onseat, flashing = false, picture, tier = "auto", from, onup, onground }: { session: ViewSession; system: string; body: string; label: string; day: number; /** The same moment on the flight logs' axis, for what floats there. */ since_present_s?: number; first?: unknown; sunRadius?: number; depth?: boolean; /** The clock runs, so lamps that flash do; else they burn steady. */ flashing?: boolean; /** The one picture every level is drawn in (UR7); none on a players' screen. */ picture?: LevelPicture; /** The tier asked for ("canvas": the processor draws). */ tier?: string; /** Where the wheel came down to it from, and how the camera there stood (UR7c). */ from?: InTheAir; /** Back up to there, past the top of the air. */ onup?: () => void; /** UR8: something afloat to start beside. */ startAt?: string | null; /** And how a card watched it. */ startFrom?: { seat: AirSeat; pose: Pose } | null; /** Told how a held craft is watched, for a card; null when none is. */ onseat?: (at: { pose: Pose; seat: () => AirSeat } | null) => void; /** Back to the ground, on a world that has one. */ onground?: () => void } = $props();
 
   let fh = $state<FromHere | null>(null);
   let failed = $state<string | null>(null);
-  let lat = $state(5);
-  let readLat = $state(5);
+  let lat = $state(untrack(() => (from ? Math.max(-80, Math.min(80, Math.round(from.lat_deg))) : 5)));
+  let readLat = $state(untrack(() => lat));
+  const lon = untrack(() => from?.lon_deg ?? 0);
   let gen = 0;
   $effect(() => {
     const sys = system;
@@ -39,7 +40,7 @@
     failed = null;
     // The column the Surface view read to learn there is no ground (latitude 5°) is used as it is.
     const given = untrack(() => first);
-    const ask = given !== undefined && la === 5 && gen === 1 ? Promise.resolve({ ok: true as const, data: given }) : session.weather({ want: "from_here", system: sys, body: b, day: d, lat: la, lon: 0 });
+    const ask = given !== undefined && la === 5 && lon === 0 && gen === 1 ? Promise.resolve({ ok: true as const, data: given }) : session.weather({ want: "from_here", system: sys, body: b, day: d, lat: la, lon });
     void ask.then((r) => {
       if (g !== gen) return;
       if (!r.ok) return void (failed = r.message);
@@ -49,7 +50,7 @@
       // Start just above the top deck, where the view first means something.
       untrack(() => {
         const top = f.named.find((n) => n.id === "deck-top");
-        if (station === null) station = top ? top.p_bar * 0.6 : 0.3;
+        if (station === null) station = from ? f.levels[0]!.p_bar : top ? top.p_bar * 0.6 : 0.3;
       });
     });
   });
@@ -159,12 +160,32 @@
     if (next !== undefined) flyTo(next);
   }
 
+  /**
+   * The wheel goes on down, a step a fixed share of the air's weight overhead, and up again; past the top of the air, back to
+   * where it came down from. Where it has nothing left to do, and beside a craft held there, it is the page's.
+   */
+  function wheel(e: WheelEvent) {
+    if (!fh || station === null || held || e.ctrlKey || !e.deltaY) return;
+    const at = target ?? station;
+    const top = fh.levels[0]!.p_bar;
+    const up = e.deltaY > 0;
+    if (up ? at <= top * 1.001 && !onup : at >= fh.ends_bar * 0.999) return;
+    e.preventDefault();
+    if (up && at <= top * 1.001) return void (station <= top * 1.01 && onup!());
+    flyTo(at * Math.exp(Math.max(-1, Math.min(1, -e.deltaY / 400))));
+  }
+  $effect(() => {
+    const el = viewEl;
+    el?.addEventListener("wheel", wheel, { passive: false });
+    return () => el?.removeEventListener("wheel", wheel);
+  });
+
   // ── Sun, exposure, looking about ──────────────────────────────────────────────────────────
   /** Hour angle of the star, degrees (0 local noon). */
-  let hour = $state(-30);
+  let hour = $state(untrack(() => Math.round(from?.hour_deg ?? -30)));
   let exposure = $state<"long" | "as-lit">("long");
-  let yaw = $state(0);
-  let pitch = $state(0.25);
+  let yaw = $state(untrack(() => ((from?.heading_deg ?? 0) * Math.PI) / 180));
+  let pitch = $state(untrack(() => (from ? Math.max(-1.4, ((from.pitch_deg ?? 0) * Math.PI) / 180) : 0.25)));
   const sun = $derived(sunDirection(readLat, hour, 0));
   const mu0 = $derived(Math.max(0, sun[2]));
 
@@ -330,6 +351,8 @@
     paint(canvas.getContext("2d")!, { now: f.now, width: w, height: h });
     if (!table || !airView) return false;
     air.draw(fh, table, airView, f.width, f.height);
+    // The picture the wheel came down from stands over this one until now.
+    if (picture?.held === "ground") picture.reached();
     return true;
   }
   /** A frame by the processor: as many points as it keeps pace with, spread over the page's own. */
@@ -345,6 +368,7 @@
     if (few.height !== h) few.height = h;
     paint(few.getContext("2d")!, { now: f.now, width: w, height: h });
     g.drawImage(few, 0, 0, f.width, f.height);
+    if (fh && station !== null && picture?.held === "ground") picture.reached();
   }
   function paint(g: CanvasRenderingContext2D, f: Pick<StageFrame, "now" | "width" | "height">) {
     if (flying) step(f.now);
@@ -408,8 +432,8 @@
       animate: () => flying || shaking || rode !== null || falling,
       paintPlain: drawPlain,
       // The one camera controller on the canvas: looking about from where the line hangs is the controller's look
-      // around (the picture follows the hand, the field across the height), its arrows too; no zoom, so the wheel stays
-      // the page's. The depth is the line's, not the camera's, so the port reports no pose yet and says why.
+      // around (the picture follows the hand, the field across the height), its arrows too; the wheel is the
+      // depth's (`wheel`). The depth is the line's, not the camera's, so the port reports no pose yet and says why.
       camera: {
         target: canvas,
         get: camNow,

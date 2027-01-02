@@ -17,7 +17,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { pressSky, firstLook, darkLight, darkLux, starlight, linear255, closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeFor, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, infraredSoft, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, type EyeAt, type LevelFrame, type LevelPicture, type WayPlace, closingIn, orbitIn, outEnd, placeFrame, skyUpIn, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, shellCloud, shellNote, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow, type HullTables } from "../../../renderer/src/index.ts";
+  import { pressSky, firstLook, darkLight, darkLux, starlight, linear255, closeMin, outlineRadius, starHour, surfaceToward, intoAxes, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeFor, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, infraredSoft, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, type EyeAt, type LevelFrame, type LevelPicture, type WayPlace, closingIn, orbitIn, outEnd, placeFrame, skyUpIn, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, shellCloud, shellNote, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow, type HullTables } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import type { Grade, Pose, ShedShell, SkyLight, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
   import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, orbitLoop, phaseAt, pictureSpan, SEEN_ELEVATION, heatRgb, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
@@ -209,7 +209,7 @@
     /** DN5: Zoom in at the nearest the camera comes over the world at the centre goes on down to its ground (Land). */
     groundDown?: boolean;
     /** DN5: where the camera stands over the world at the centre when a zoom goes on down: the chart opens Land there. */
-    ondown?: (at: { body: string; lat_deg: number; lon_deg: number; height_m: number; heading_deg: number; pitch_deg: number }) => void;
+    ondown?: (at: { body: string; lat_deg: number; lon_deg: number; height_m: number; heading_deg: number; pitch_deg: number; hour_deg?: number }) => void;
     /** The camera's port (step E): handed up once the stage is made, null when it goes. */
     onport?: (p: ViewPort | null) => void;
     /** Still reading what the picture shows (a world in view without its surface yet): the port's "proper" waits. */
@@ -482,7 +482,10 @@
   // FC5: Follow (design 4.4): the camera keeps a body framed as the clock runs; null when it follows nothing.
   let following = $state<string | null>(null);
   const closeUp = $derived((isTrue || !!wire) && centreR > 0 && pan[0] === 0 && pan[1] === 0 && !pan[2] && !lookingAround && !visitAt);
-  const MIN = $derived(visitedForm ? visitR * (visitedForm.near ?? (visitedForm.from ? 0.05 : HULL_NEAR)) : visitAt ? visitR * VISIT_NEAR : closeUp ? closeMin(centreR, centreBody?.radius_m, centreStar) : realScale ? 0.3 : 4);
+  /** The drawn surface of the world at the centre on the way to `eye`, from its middle: it is not round where its spin flattens it. */
+  const surfaceR = (eye: Vec3): number => (centreBody && !centreStar && figures.has(centreBody.id) ? centreR * surfaceToward(intoAxes(eye, ownAxes(centreBody)), figures.get(centreBody.id)) : centreR);
+  const underR = $derived(closeUp ? surfaceR([Math.cos(pitch) * Math.cos(yaw), Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch)]) : centreR);
+  const MIN = $derived(visitedForm ? visitR * (visitedForm.near ?? (visitedForm.from ? 0.05 : HULL_NEAR)) : visitAt ? visitR * VISIT_NEAR : closeUp ? closeMin(underR, centreBody?.radius_m, centreStar) : realScale ? 0.3 : 4);
   const MAX = $derived(visitAt ? visitR * VISIT_FAR : 60);
   let w = $state(0);
   let h = $state(0);
@@ -493,7 +496,9 @@
   const LENS_DEG = 45;
   let fovDeg = $state(LENS_DEG);
   const FOV = $derived((fovDeg * Math.PI) / 180);
-  const orbitEyeAt = $derived<Vec3>([pivot[0] + dist * Math.cos(pitch) * Math.cos(yaw), pivot[1] + dist * Math.cos(pitch) * Math.sin(yaw), pivot[2] + dist * Math.sin(pitch)]);
+  // Low over a flattened world and turned toward its equator, the eye rises with the ground: it never goes under it.
+  const eyeDist = $derived(closeUp && !centreStar ? Math.max(dist, underR + 0.1 * (MIN - underR)) : dist);
+  const orbitEyeAt = $derived<Vec3>([pivot[0] + eyeDist * Math.cos(pitch) * Math.cos(yaw), pivot[1] + eyeDist * Math.cos(pitch) * Math.sin(yaw), pivot[2] + eyeDist * Math.sin(pitch)]);
   const eyeAt = $derived<Vec3>(lookingAround ? heldEye! : orbitEyeAt);
 
   // ── Out among the stars (UR6): one turn of the wheel goes on between this system and the stars round it. ──
@@ -549,7 +554,7 @@
     eye: eyeAt,
     // Near the world the view tips toward its horizon; from three radii out it looks at the centre. Looking around,
     // along the head.
-    look: headDir ? [eyeAt[0] + headDir[0] * Math.max(1, dist), eyeAt[1] + headDir[1] * Math.max(1, dist), eyeAt[2] + headDir[2] * Math.max(1, dist)] : closeUp ? grazeLook(eyeAt, [0, 0, 0], centreR, FOV, Math.cos(roll) < 0 ? [0, 0, -1] : [0, 0, 1]) : pivot,
+    look: headDir ? [eyeAt[0] + headDir[0] * Math.max(1, dist), eyeAt[1] + headDir[1] * Math.max(1, dist), eyeAt[2] + headDir[2] * Math.max(1, dist)] : closeUp ? grazeLook(eyeAt, [0, 0, 0], underR, FOV, Math.cos(roll) < 0 ? [0, 0, -1] : [0, 0, 1]) : pivot,
     fovY: FOV,
     width: Math.max(1, w),
     height: Math.max(1, h),
@@ -557,7 +562,7 @@
     centre,
   });
   // The near plane comes down under the camera's height, so the ground is never clipped.
-  const nearIn = $derived(closeUp ? Math.min(1e-3, Math.max(1e-9, (dist - centreR) * 0.2)) : visitedForm ? Math.min(1e-3, Math.max(1e-9, visitedForm.gap(eyeAt) * 0.2)) : visitAt ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.05)) : lookingAround && centreR > 0 ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.2)) : 1e-3);
+  const nearIn = $derived(closeUp ? Math.min(1e-3, Math.max(1e-9, (eyeDist - underR) * 0.2)) : visitedForm ? Math.min(1e-3, Math.max(1e-9, visitedForm.gap(eyeAt) * 0.2)) : visitAt ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.05)) : lookingAround && centreR > 0 ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.2)) : 1e-3);
   // The ground under the camera, for the detail ladder's deep tiles (VP3 part 4), at most five times a second.
   let groundAt = 0;
   let groundSent: string | null = null;
@@ -568,7 +573,7 @@
     // Any camera near the world at the centre has ground under it: orbiting close in, and held there too (Look around,
     // Fly, Stand over; 10 Dec 2026, an Earthrise stood 110 km over the Moon drew no ground). groundUnder says null
     // beyond its reach.
-    const g = (closeUp || visitAt || (isTrue && lookingAround && centreR > 0)) && centreBody && !centreStar && !between ? groundUnder(centreBody.id, cam.eye, [0, 0, 0], centreR, centreBody.radius_m, cam.fovY, cam.height, ownAxes(centreBody)) : null;
+    const g = (closeUp || visitAt || (isTrue && lookingAround && centreR > 0)) && centreBody && !centreStar && !between ? groundUnder(centreBody.id, cam.eye, [0, 0, 0], surfaceR(cam.eye), centreBody.radius_m, cam.fovY, cam.height, ownAxes(centreBody)) : null;
     // OB2: where the ground under the camera is out of the picture (a world's edge behind a ship), the ground in it.
     const ahead = g && centreBody?.radius_m ? groundAhead(cam, [0, 0, 0], centreR, centreBody.radius_m, ownAxes(centreBody)) : undefined;
     if (g && ahead) g.ahead = ahead;
@@ -862,10 +867,12 @@
   function goDown(): boolean {
     const b = centreBody;
     if (!canGoDown() || !b?.radius_m) return false;
-    const at = standOver(cam.eye, cam.look, [0, 0, 0], centreR, b.radius_m, ownAxes(b));
+    const at = standOver(cam.eye, cam.look, [0, 0, 0], underR, b.radius_m, ownAxes(b));
     if (!at) return false;
     wentDown++;
-    ondown!({ body: b.id, ...at });
+    const [here, star] = [localOf(b.id), localOf(root)];
+    const hour = here && star ? { hour_deg: starHour(at.lon_deg, [star[0] - here[0], star[1] - here[1], star[2] - here[2]], ownAxes(b)) } : {};
+    ondown!({ body: b.id, ...at, ...hour });
     return true;
   }
   function canEnterNow(): boolean {
@@ -951,7 +958,7 @@
     if (lookingAround) return setZoomFov(fovDeg * f);
     if (f < 1 && wheelIn(f)) return;
     wheelAt = null;
-    const next = closeUp ? zoomNear(dist, centreR, f) : dist * f;
+    const next = closeUp ? zoomNear(dist, underR, f) : dist * f;
     if (f > 1 && wheelOut(next)) return;
     if (next < MIN && dist <= MIN * (1 + 1e-9) && goDown()) return;
     const sel = byId(selection);
@@ -1198,7 +1205,7 @@
     const b = centreBody;
     if (!b?.radius_m || !(centreR > 0) || centreStar) return null;
     const p = overPlace(eyeAt, ownAxes(b));
-    return { name: b.name, lat: p.lat, lon: p.lon, h_m: (p.d / centreR - 1) * b.radius_m };
+    return { name: b.name, lat: p.lat, lon: p.lon, h_m: ((p.d - surfaceR(eyeAt)) / centreR) * b.radius_m };
   });
   let overTyped = $state<{ lat?: string; lon?: string; h?: string }>({});
   let overWhy = $state<string | null>(null);
@@ -1219,7 +1226,8 @@
     if (!(h_m > 0)) return void (overWhy = `Above the ground of ${b.name}, please`);
     overWhy = null;
     overTyped = {};
-    const eye = eyeAtPlace(lat, lon, centreR * (1 + h_m / b.radius_m), ownAxes(b));
+    const way = eyeAtPlace(lat, lon, 1, ownAxes(b));
+    const eye = eyeAtPlace(lat, lon, surfaceR(way) + (centreR * h_m) / b.radius_m, ownAxes(b));
     const v = unitOf(eye);
     // Ahead: the way the camera looked, laid on the new horizon (north where it looked straight up or down).
     const f0 = unitOf([cam.look[0] - eyeAt[0], cam.look[1] - eyeAt[1], cam.look[2] - eyeAt[2]]);

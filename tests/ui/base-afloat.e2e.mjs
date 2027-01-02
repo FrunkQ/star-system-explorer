@@ -1,9 +1,11 @@
 // Bases afloat (BM4) in a real browser, against the built shell (scripts/build-shell.sh first).
 // Usage: node tests/ui/base-afloat.e2e.mjs [--screens <dir>]. At Saturn the game master lays out a gas station held up in its
 // air, takes it deeper, gives it another look, puts it there, and finds it from inside the air. Then a ship with a line to let
-// down is held over a world by the form on her card, seen from her three places, and kept on a postcard (HL1).
+// down is held over a world by the form on her card, seen from her three places, and kept on a postcard (HL1). Last, the
+// wheel goes from orbit down into Jupiter's clouds and back up, in Wireframe (UR7c; True is wheel-to-ground.e2e.mjs).
 import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
+import { airTrip } from "./ground-trip.mjs";
 import { desk, go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 keepGlobe();
@@ -186,6 +188,13 @@ try {
   await gm.locator('[data-held-seat="end"][aria-pressed="true"]').waitFor({ timeout: 90000 });
 
   assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
+  await gm.close();
+
+  const into = await browser.newPage({ viewport: { width: 560, height: 620 } });
+  const its = collectErrors(into);
+  await startAt(into, server.base, "sol");
+  await airTrip(into, "Wireframe", "5-wheel-into-the-air", shot);
+  assert.deepEqual(its, [], "no page errors on the way into the air");
   await browser.close();
   console.log("base-afloat.e2e: ok");
 } finally {
