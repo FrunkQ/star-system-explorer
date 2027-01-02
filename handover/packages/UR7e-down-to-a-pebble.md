@@ -22,3 +22,16 @@ river's gravel is denser than it says. Players' screens stay at a standing perso
 **Checks.** `ground-clipmap-close.test.ts` (the close levels come only from close to). `ground-rocks.test.ts` (the pebbles' share against the law, placing them from low down and not from standing, the top of a stone),
 `frame.test.ts`, and the trip in `ground-trip.mjs` (True and Wireframe). Looked at in software with the High tier's rocks switched on by hand for the
 look: 1.7 m, 38 cm, 8.5 cm, 1.9 cm and 4 mm, looking down and along the ground; then as it ships on Basic, in True and Wireframe. Not seen on a real card.
+
+**What the real card showed of UR7 to UR7d (RTX 4070, 2 Jan, main 83e0856e4), mended here.** The Mars trip passed in WebGPU and WebGL2, the Jupiter trip in
+WebGPU: no cut and no blank frame.
+- **A sky-coloured triangle in Mars's ground.** The middle ground's hole was worked out from the kernel's spacing, as a square along north. The baked ground that
+  fills it is a square of the cube face: turned by up to 45 degrees, its cells 72 and 76 m there and not 81. So the hole's corners stuck out past it.
+  `GroundClipmap.coverage` measures what the baked ground always covers, and the hole, the sunk sheet under it and the near water go by that.
+  Any world shows it between a cube face's middle and its corner, on Ultra alone. Seen in software with Ultra's size forced on
+  (Mars, 44 N 45 W, 3 km up, looking north-west): the triangle before, none after. `ground-coverage.test.ts` holds it.
+- **A band of sky round the plain ground** shown first in WebGPU: that ground ends at 6 km and the hole was wider. The hole is now never wider than the
+  plain ground. Not seen again on the card yet.
+- Coming up out of a giant the line said "Sinking, sped up"; it says "Rising".
+- Left: the first way up waits up to 4 s for a shader (3.6 s on this card), so a slower card may still cut once. Leaving the ground logs Svelte's
+  `derived_inert` about 850 times, as the ground is still drawn while it fades; harmless so far as seen.

@@ -556,7 +556,7 @@
           {#if depth}<p data-godown-depth><strong>{fmtP(station)} bar</strong> · {here ? fmtT(here.t_k) : ""} · {here ? fmtZ(here.z_m) : ""} {overGround ? "above the ground" : "from the 1 bar level"}</p>{/if}
           <p data-godown-light>{mu0 > 0 ? lightWords(light) : "Night: only the air's own glow"}{inDeck ? ` · inside the ${inDeck.condensate.replace(/ cloud$/, "")} cloud` : ""}</p>
           {#if past}<p data-godown-falls>{fallingName(past.kind, past.of)}, from about {sayNumber(past.deck.falls!.share * 100, 1)}% of the cloud above{past.deck.falls!.way.dries_m !== undefined ? `; all dried up ${fmtZ(past.deck.base_z_m - past.deck.falls!.way.dries_m)} below it` : ""}</p>{/if}
-          {#if flying}<p class="sped" data-godown-sped>Sinking, sped up</p>{/if}
+          {#if flying}<p class="sped" data-godown-sped>{target !== null && station !== null && target < station ? "Rising" : "Sinking"}, sped up</p>{/if}
           {#if beyondMeasured}<p class="mark" title={fh.stretched_why.join("; ")} data-godown-stretched>Below measured data</p>{/if}
         </div>
       </div>
