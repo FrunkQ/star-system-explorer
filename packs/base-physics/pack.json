@@ -2600,6 +2600,243 @@
       },
       {
         "format": "sse.flow/1",
+        "hook": "surface.eruption-great",
+        "id": "sse.base.eruption-great",
+        "inputs": [
+          {
+            "kind": "interior.mantle_temperature",
+            "name": "mantle_temperature"
+          },
+          {
+            "kind": "surface.vent_power",
+            "name": "power"
+          },
+          {
+            "kind": "climate.surface_temperature",
+            "name": "ground_temperature"
+          },
+          {
+            "kind": "eruption.wet",
+            "name": "wet"
+          },
+          {
+            "kind": "atmosphere.surface_pressure",
+            "name": "pressure"
+          },
+          {
+            "kind": "surface.vent_draw",
+            "name": "rank_draw"
+          },
+          {
+            "kind": "surface.vent_draw",
+            "name": "sulphur_draw"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.eruption.lava_temperature",
+            "id": "melt"
+          },
+          {
+            "atom": "sse.eruption.lava_out",
+            "id": "lava"
+          },
+          {
+            "atom": "sse.eruption.bursts",
+            "id": "bursts"
+          },
+          {
+            "atom": "sse.eruption.great_sizes",
+            "id": "sizes"
+          },
+          {
+            "atom": "sse.eruption.great_burst",
+            "id": "one"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "sizes.how_often",
+            "kind": "eruption.great_often"
+          },
+          {
+            "from": "sizes.mass",
+            "kind": "eruption.great_mass"
+          },
+          {
+            "from": "one.sulphur",
+            "kind": "eruption.great_sulphur"
+          },
+          {
+            "from": "one.rate",
+            "kind": "eruption.great_rate"
+          },
+          {
+            "from": "one.duration",
+            "kind": "eruption.great_duration"
+          }
+        ],
+        "starts": [
+          {
+            "at": "vent.worked",
+            "when": {
+              "above": 0,
+              "field": "surface.vent_power",
+              "if": "range"
+            }
+          }
+        ],
+        "tests": [
+          {
+            "expect": {
+              "eruption.great_duration": {
+                "tol": 4000.0,
+                "unit": "s",
+                "value": 33000.0
+              },
+              "eruption.great_mass": {
+                "tol": 1500000000000.0,
+                "unit": "kg",
+                "value": 10000000000000.0
+              },
+              "eruption.great_often": {
+                "tol": 2e-10,
+                "unit": "hz",
+                "value": 1.58e-9
+              },
+              "eruption.great_sulphur": {
+                "tol": 4000000000.0,
+                "unit": "kg",
+                "value": 19000000000.0
+              }
+            },
+            "inputs": {
+              "ground_temperature": {
+                "unit": "k",
+                "value": 288.0
+              },
+              "mantle_temperature": {
+                "unit": "k",
+                "value": 1625.0
+              },
+              "power": {
+                "unit": "w",
+                "value": 1777000000000.0
+              },
+              "pressure": {
+                "unit": "pa",
+                "value": 101400.0
+              },
+              "rank_draw": {
+                "unit": "one",
+                "value": 0.187
+              },
+              "sulphur_draw": {
+                "unit": "one",
+                "value": 0.5
+              },
+              "wet": {
+                "unit": "one",
+                "value": 1.0
+              }
+            },
+            "name": "Earth: a great eruption about every 20 years, one of Pinatubo's size in about 110 (Rougier et al. 2018), with about 20 million tonnes of sulphur dioxide in about nine hours"
+          },
+          {
+            "expect": {
+              "eruption.great_often": {
+                "tol": 1e-14,
+                "unit": "hz",
+                "value": 0.0
+              }
+            },
+            "inputs": {
+              "ground_temperature": {
+                "unit": "k",
+                "value": 288.0
+              },
+              "mantle_temperature": {
+                "unit": "k",
+                "value": 1625.0
+              },
+              "power": {
+                "unit": "w",
+                "value": 1777000000000.0
+              },
+              "pressure": {
+                "unit": "pa",
+                "value": 9200000.0
+              },
+              "rank_draw": {
+                "unit": "one",
+                "value": 0.187
+              },
+              "sulphur_draw": {
+                "unit": "one",
+                "value": 0.5
+              },
+              "wet": {
+                "unit": "one",
+                "value": 0.0
+              }
+            },
+            "name": "The same world under Venus's air, and dry: its lava wells up and nothing bursts"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.mantle_temperature",
+            "to": "melt.mantle_temperature"
+          },
+          {
+            "from": "in.power",
+            "to": "lava.power"
+          },
+          {
+            "from": "melt.lava_temperature",
+            "to": "lava.lava_temperature"
+          },
+          {
+            "from": "in.ground_temperature",
+            "to": "lava.ground_temperature"
+          },
+          {
+            "from": "lava.lava_flow",
+            "to": "bursts.lava_flow"
+          },
+          {
+            "from": "in.wet",
+            "to": "bursts.wet"
+          },
+          {
+            "from": "in.pressure",
+            "to": "bursts.pressure"
+          },
+          {
+            "from": "melt.lava_temperature",
+            "to": "bursts.lava_temperature"
+          },
+          {
+            "from": "bursts.burst_flow",
+            "to": "sizes.burst_flow"
+          },
+          {
+            "from": "in.rank_draw",
+            "to": "sizes.rank_draw"
+          },
+          {
+            "from": "sizes.mass",
+            "to": "one.mass"
+          },
+          {
+            "from": "in.sulphur_draw",
+            "to": "one.sulphur_draw"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
         "hook": "surface.eruption-lava",
         "id": "sse.base.eruption-lava",
         "inputs": [
@@ -137322,6 +137559,777 @@
             ],
             "shown": "on where |ψ| < π/(1 + r), ψ = 2π (t/C + u) wrapped, C = L (1 + r)",
             "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "R": "sheet/R_gas"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "E": 33480.0,
+                  "F": 930000.0,
+                  "T": 1550.0,
+                  "f": 0.9986422314720214,
+                  "n": 0.04,
+                  "p": 101400.0,
+                  "tolerance": 1e-6,
+                  "w": 1.0
+                },
+                {
+                  "E": 0.0,
+                  "F": 2300000.0,
+                  "T": 1800.0,
+                  "f": 0.4047083992319355,
+                  "n": 0.003,
+                  "p": 9200000.0,
+                  "tolerance": 1e-6,
+                  "w": 0.0
+                },
+                {
+                  "E": 108000.0,
+                  "F": 40000000.0,
+                  "T": 1800.0,
+                  "f": 0.9999998401179749,
+                  "n": 0.003,
+                  "p": 0.0001,
+                  "tolerance": 1e-6,
+                  "w": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "Magma bursts for the reason a shaken bottle does. Gas that was squeezed into it comes out as bubbles, and when three parts in four are bubbles the froth flies apart. Under air as thick as Venus's the bubbles stay small, and the lava just wells up.",
+                "science": "The bubbles are worked out at the ground's own air pressure, for gas that has all come out of the melt. Water is what makes Earth's magma burst, and it gets there where sea floor sinks. A dry world's magma holds less than a tenth as much gas."
+              },
+              "formula": "n = g + w * (G - g)\nv = n * R * T / (M * max(p, o))\nf = v / (v + (1 - n) / D)\nE = F * a * n / G * min(1, max(0, (f - c) / (b - c)))",
+              "inputs": {
+                "D": {
+                  "kind": "model.magma_density",
+                  "name": "density of magma with no bubbles",
+                  "unit": "kg m-3"
+                },
+                "F": {
+                  "kind": "eruption.lava_flow",
+                  "name": "lava the whole world lets out each second",
+                  "unit": "kg s-1"
+                },
+                "G": {
+                  "kind": "eruption.gas_share",
+                  "name": "gas in wet magma, by mass",
+                  "unit": "1"
+                },
+                "M": {
+                  "kind": "model.magma_gas_molar_mass",
+                  "name": "what a mole of the gas weighs: steam",
+                  "unit": "kg mol-1"
+                },
+                "R": {
+                  "kind": "constant.R_gas",
+                  "name": "gas constant",
+                  "unit": "J mol-1 K-1"
+                },
+                "T": {
+                  "kind": "eruption.lava_temperature",
+                  "name": "how hot the lava is when it comes out",
+                  "unit": "K"
+                },
+                "a": {
+                  "kind": "eruption.burst_share",
+                  "name": "share of a wet world's lava that bursts out",
+                  "unit": "1"
+                },
+                "b": {
+                  "kind": "model.froth_all_breaks",
+                  "name": "bubbles by volume at which all of it does",
+                  "unit": "1"
+                },
+                "c": {
+                  "kind": "eruption.froth",
+                  "name": "bubbles by volume at which froth flies apart",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "eruption.gas_share",
+                  "name": "gas in dry magma, by mass",
+                  "unit": "1"
+                },
+                "o": {
+                  "kind": "model.one_pascal",
+                  "name": "the least air that is told from none",
+                  "unit": "Pa"
+                },
+                "p": {
+                  "kind": "atmosphere.surface_pressure",
+                  "name": "how hard the air presses on the ground",
+                  "unit": "Pa"
+                },
+                "w": {
+                  "kind": "eruption.wet",
+                  "name": "1 where a sea feeds water to its magma, 0 on a dry world",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of a world's lava bursts out",
+              "outputs": {
+                "E": {
+                  "kind": "eruption.burst_flow",
+                  "name": "magma thrown out in bursts, averaged over a long time",
+                  "unit": "kg s-1"
+                },
+                "f": {
+                  "kind": "eruption.froth",
+                  "name": "bubbles in the magma at the ground, by volume",
+                  "unit": "1"
+                },
+                "n": {
+                  "kind": "eruption.gas_share",
+                  "name": "gas in the magma, by mass",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.epsl.2017.11.015",
+                "text": "Rougier, J. et al. 2018, Earth Planet. Sci. Lett. 482, 621: the global magnitude-frequency relationship for large explosive volcanic eruptions",
+                "where": "table 2, for the share"
+              }
+            },
+            "id": "sse.eruption.bursts",
+            "inputs": [
+              {
+                "letter": "F",
+                "port": "lava_flow"
+              },
+              {
+                "letter": "w",
+                "port": "wet"
+              },
+              {
+                "letter": "p",
+                "port": "pressure"
+              },
+              {
+                "letter": "T",
+                "port": "lava_temperature"
+              }
+            ],
+            "models": {
+              "D": {
+                "grade": "measured",
+                "source": "density of magma as solid rock, as weather's ash reads it",
+                "value": 2500.0
+              },
+              "M": {
+                "grade": "measured",
+                "source": "steam, 18 g/mol",
+                "value": 0.018
+              },
+              "b": {
+                "grade": "assumed",
+                "source": "froth is ash well before it is all gas",
+                "value": 0.95
+              },
+              "o": {
+                "grade": "assumed",
+                "source": "one pascal",
+                "value": 1.0
+              }
+            },
+            "outputs": [
+              {
+                "letter": "n",
+                "port": "magma_gas_share"
+              },
+              {
+                "letter": "f",
+                "port": "froth"
+              },
+              {
+                "letter": "E",
+                "port": "burst_flow"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.036,
+                "description": "Share of a wet world's lava that bursts out of the ground rather than wells up, most of it under the sea. Set so that Earth has an eruption of Pinatubo's size in 110 years (Rougier et al. 2018).",
+                "letter": "a",
+                "param": "burst_share",
+                "range": [
+                  0.0,
+                  1.0
+                ]
+              },
+              {
+                "default": 0.04,
+                "description": "Gas in magma that sea water has got into, by mass.",
+                "letter": "G",
+                "param": "wet_gas",
+                "range": [
+                  0.001,
+                  0.2
+                ]
+              },
+              {
+                "default": 0.003,
+                "description": "Gas in magma on a world with no sea to feed it, by mass.",
+                "letter": "g",
+                "param": "dry_gas",
+                "range": [
+                  0.0,
+                  0.2
+                ]
+              },
+              {
+                "default": 0.75,
+                "description": "Share of bubbles, by volume, at which froth flies apart into ash.",
+                "letter": "c",
+                "param": "froth_breaks",
+                "range": [
+                  0.3,
+                  0.94
+                ]
+              }
+            ],
+            "references": [
+              "Rougier, J. et al. 2018, Earth Planet. Sci. Lett. 482, 621: the global magnitude-frequency relationship for large explosive volcanic eruptions: how often Earth has great eruptions. doi:10.1016/j.epsl.2017.11.015",
+              "Galetto, F. et al. 2023, Rev. Geophys. 61, e2022RG000783: spatial and temporal quantification of subaerial volcanism from 1980 to 2019: about 43 parts in a hundred of what volcanoes on land put out is thrown out, the rest is lava. doi:10.1029/2022rg000783"
+            ],
+            "shown": "E = a (n/n_w) F clamp((φ − φ_c)/(0.95 − φ_c)), φ = bubbles by volume at the ground's pressure",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "E": 32000.0,
+                  "N": 1.4789962836305126e-9,
+                  "q": 2000000000000.0,
+                  "tolerance": 1e-6,
+                  "v": 1.0
+                },
+                {
+                  "E": 32000.0,
+                  "N": 1.4789962836305126e-9,
+                  "q": 18282439931591.695,
+                  "tolerance": 1e-6,
+                  "v": 0.1
+                },
+                {
+                  "E": 320000.0,
+                  "N": 1.4789962836305126e-8,
+                  "q": 1349446095538686.2,
+                  "tolerance": 1e-6,
+                  "v": 0.001
+                }
+              ],
+              "explain": {
+                "curious": "Earth has an eruption like Pinatubo's about once a century, one like Tambora's about once in twelve centuries, and one ten times that about every seventeen thousand years.",
+                "science": "The sizes follow one power law, and the count follows from it: all the eruptions together must throw out what the world's magma supplies. A world with ten times the lava has each size ten times as often."
+              },
+              "formula": "X = h / m\nY = l / m\nt = X ^ (-b)\nI = (if abs(b - 1) * 32 ^ 2 < 1 then ln(X / Y) else b / (1 - b) * (X ^ (1 - b) - Y ^ (1 - b))) / (1 - t)\nN = E / (m * I)\nq = m * (t + v * (1 - t)) ^ (-1 / b)",
+              "inputs": {
+                "E": {
+                  "kind": "eruption.burst_flow",
+                  "name": "magma thrown out in bursts, averaged over a long time",
+                  "unit": "kg s-1"
+                },
+                "b": {
+                  "kind": "eruption.steepness",
+                  "name": "how fast they get rarer with size",
+                  "unit": "1"
+                },
+                "h": {
+                  "kind": "eruption.great_mass",
+                  "name": "the largest",
+                  "unit": "kg"
+                },
+                "l": {
+                  "kind": "eruption.great_mass",
+                  "name": "the smallest that shares in the flow",
+                  "unit": "kg"
+                },
+                "m": {
+                  "kind": "eruption.great_mass",
+                  "name": "the smallest counted",
+                  "unit": "kg"
+                },
+                "v": {
+                  "kind": "surface.vent_draw",
+                  "name": "this eruption's own draw, 0 to 1: the share of great eruptions that are bigger than it",
+                  "unit": "1"
+                }
+              },
+              "name": "How often a great eruption comes, and how big one is",
+              "outputs": {
+                "N": {
+                  "kind": "eruption.great_often",
+                  "name": "great eruptions in a second, on average",
+                  "unit": "s-1"
+                },
+                "q": {
+                  "kind": "eruption.great_mass",
+                  "name": "magma this one throws out",
+                  "unit": "kg"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.epsl.2017.11.015",
+                "text": "Rougier, J. et al. 2018, Earth Planet. Sci. Lett. 482, 621: the global magnitude-frequency relationship for large explosive volcanic eruptions",
+                "where": "table 2, the authors' own estimates"
+              }
+            },
+            "id": "sse.eruption.great_sizes",
+            "inputs": [
+              {
+                "letter": "E",
+                "port": "burst_flow"
+              },
+              {
+                "letter": "v",
+                "port": "rank_draw"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "N",
+                "port": "how_often"
+              },
+              {
+                "letter": "q",
+                "port": "mass"
+              }
+            ],
+            "params": [
+              {
+                "default": 2000000000000.0,
+                "description": "The smallest eruption counted as great, kg: about a sixth of Pinatubo. Smaller ones leave no cooling that could be measured.",
+                "letter": "m",
+                "param": "least",
+                "range": [
+                  100000000000.0,
+                  100000000000000.0
+                ]
+              },
+              {
+                "default": 100000000000.0,
+                "description": "The smallest burst that shares in what is thrown out, kg.",
+                "letter": "l",
+                "param": "smallest_burst",
+                "range": [
+                  100000000.0,
+                  1000000000000.0
+                ]
+              },
+              {
+                "default": 1e+16,
+                "description": "The largest a world can have, kg: the Fish Canyon Tuff, Earth's greatest known.",
+                "letter": "h",
+                "param": "largest",
+                "range": [
+                  100000000000000.0,
+                  1e+18
+                ]
+              },
+              {
+                "default": 1.04,
+                "description": "How fast eruptions get rarer with size: ten times the mass, about eleven times as rare.",
+                "letter": "b",
+                "param": "steepness",
+                "range": [
+                  0.5,
+                  2.0
+                ]
+              }
+            ],
+            "references": [
+              "Rougier, J. et al. 2018, Earth Planet. Sci. Lett. 482, 621: the global magnitude-frequency relationship for large explosive volcanic eruptions: return times of 14, 110, 1,200 and 17,000 years for 10^12, 10^13, 10^14 and 10^15 kg and over. doi:10.1016/j.epsl.2017.11.015"
+            ],
+            "shown": "N(>m) ∝ m^(−b) up to the largest, with ∫ m dN = E",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 37416.57386773942,
+                  "S": 22858621528.024315,
+                  "g": 0.5,
+                  "q": 12600000000000.0,
+                  "tolerance": 1e-6,
+                  "z": 336749164.8096547
+                },
+                {
+                  "D": 94280.90415820634,
+                  "S": 38126381618.80833,
+                  "g": 0.2,
+                  "q": 80000000000000.0,
+                  "tolerance": 1e-6,
+                  "z": 848528137.4238571
+                },
+                {
+                  "D": 374165.73867739417,
+                  "S": 910018113927.5022,
+                  "g": 0.5,
+                  "q": 1260000000000000.0,
+                  "tolerance": 1e-6,
+                  "z": 3367491648.096547
+                }
+              ],
+              "explain": {
+                "curious": "The sulphur matters more than the ash. Ash falls in days; sulphur turns to a fine haze of acid drops that hangs above the weather for years. El Chichon threw out a tenth of Pinatubo's rock and nearly half its sulphur.",
+                "science": "A line through the ice-core and satellite figures, with their scatter drawn for each eruption. It comes from Earth's magmas; a world whose rock holds more sulphur would give more."
+              },
+              "formula": "z = r * (q / m) ^ k\nD = q / z\nS = s * m * (q / m) ^ e * 10 ^ (w * (2 * g - 1))",
+              "inputs": {
+                "e": {
+                  "kind": "eruption.steepness",
+                  "name": "how sulphur grows with size",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "surface.vent_draw",
+                  "name": "its own draw, 0 to 1, for how sulphurous it is",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "eruption.steepness",
+                  "name": "how the rate grows with size",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "model.great_reference",
+                  "name": "the size the figures are given at",
+                  "unit": "kg"
+                },
+                "q": {
+                  "kind": "eruption.great_mass",
+                  "name": "magma it throws out",
+                  "unit": "kg"
+                },
+                "r": {
+                  "kind": "eruption.great_rate",
+                  "name": "magma a second at the reference size",
+                  "unit": "kg s-1"
+                },
+                "s": {
+                  "kind": "eruption.sulphur_share",
+                  "name": "sulphur dioxide over magma, by mass",
+                  "unit": "1"
+                },
+                "w": {
+                  "kind": "eruption.sulphur_spread",
+                  "name": "the spread, in powers of ten",
+                  "unit": "1"
+                }
+              },
+              "name": "What one great eruption lets go, and how fast",
+              "outputs": {
+                "D": {
+                  "kind": "eruption.great_duration",
+                  "name": "how long it goes on",
+                  "unit": "s"
+                },
+                "S": {
+                  "kind": "eruption.great_sulphur",
+                  "name": "sulphur dioxide it puts into the air",
+                  "unit": "kg"
+                },
+                "z": {
+                  "kind": "eruption.great_rate",
+                  "name": "magma it throws out each second",
+                  "unit": "kg s-1"
+                }
+              },
+              "source": {
+                "doi": "10.5194/essd-16-1063-2024",
+                "text": "Schindlbeck-Belo, J. C. et al. 2024, Earth Syst. Sci. Data 16, 1063: PalVol v1, volcanic stratospheric sulfur injection for the last glacial cycle",
+                "where": "table 1"
+              }
+            },
+            "id": "sse.eruption.great_burst",
+            "inputs": [
+              {
+                "letter": "q",
+                "port": "mass"
+              },
+              {
+                "letter": "g",
+                "port": "sulphur_draw"
+              }
+            ],
+            "models": {
+              "m": {
+                "grade": "assumed",
+                "source": "magnitude 6, near Pinatubo's",
+                "value": 10000000000000.0
+              }
+            },
+            "outputs": [
+              {
+                "letter": "S",
+                "port": "sulphur"
+              },
+              {
+                "letter": "z",
+                "port": "rate"
+              },
+              {
+                "letter": "D",
+                "port": "duration"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.0019,
+                "description": "Sulphur dioxide from an eruption of 10^13 kg, as a share of its mass.",
+                "letter": "s",
+                "param": "sulphur_share",
+                "range": [
+                  0.0,
+                  0.1
+                ]
+              },
+              {
+                "default": 0.8,
+                "description": "How the sulphur grows with the mass.",
+                "letter": "e",
+                "param": "sulphur_power",
+                "range": [
+                  0.3,
+                  1.5
+                ]
+              },
+              {
+                "default": 0.7,
+                "description": "How far one eruption may be from the next, in powers of ten each way.",
+                "letter": "w",
+                "param": "sulphur_spread",
+                "range": [
+                  0.0,
+                  2.0
+                ]
+              },
+              {
+                "default": 300000000.0,
+                "description": "Magma a second from an eruption of 10^13 kg, kg/s: Pinatubo's nine hours.",
+                "letter": "r",
+                "param": "rate_at",
+                "range": [
+                  1000000.0,
+                  100000000000.0
+                ]
+              },
+              {
+                "default": 0.5,
+                "description": "How the rate grows with the mass.",
+                "letter": "k",
+                "param": "rate_power",
+                "range": [
+                  0.0,
+                  1.0
+                ]
+              }
+            ],
+            "references": [
+              "Schindlbeck-Belo, J. C. et al. 2024, Earth Syst. Sci. Data 16, 1063: PalVol v1, volcanic stratospheric sulfur injection for the last glacial cycle: sulphur against size for eruptions since the last ice age, table 1 and figure 4. doi:10.5194/essd-16-1063-2024",
+              "Self, S. et al. 2004, Geophys. Res. Lett. 31, L20608: magma volume, volatile emissions, and stratospheric aerosols from the 1815 eruption of Tambora: Tambora's 30 to 33 cubic kilometres of magma and 53 to 58 million tonnes of sulphur dioxide in about a day. doi:10.1029/2004gl020925"
+            ],
+            "shown": "S = s m₀ (m/m₀)^0.8 · 10^(w(2g − 1)), ṁ = r (m/m₀)^½, D = m/ṁ",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "C": 10.0,
+                  "tolerance": 1e-6,
+                  "x": 0.36,
+                  "y": 0.3535970651687692
+                },
+                {
+                  "C": 10.0,
+                  "tolerance": 1e-6,
+                  "x": 1.1,
+                  "y": 1.0416586470347178
+                },
+                {
+                  "C": 10.0,
+                  "tolerance": 1e-6,
+                  "x": 60.0,
+                  "y": 9.975212478233336
+                }
+              ],
+              "explain": {
+                "curious": "Twice the haze does not cool twice as much. With more sulphur in the air the drops grow bigger, fall sooner and turn back less light for their weight.",
+                "science": "A small haze cools in proportion. A great one runs up against a limit that several climate models agree on."
+              },
+              "formula": "y = C * (1 - exp(-x / C))",
+              "inputs": {
+                "C": {
+                  "kind": "eruption.veil_cooling",
+                  "name": "the most it can come to",
+                  "unit": "K"
+                },
+                "x": {
+                  "kind": "eruption.veil_cooling",
+                  "name": "cooling if each part of the haze did as much as the first",
+                  "unit": "K"
+                }
+              },
+              "name": "How much haze can cool a world at most",
+              "outputs": {
+                "y": {
+                  "kind": "eruption.veil_cooling",
+                  "name": "the cooling there is",
+                  "unit": "K"
+                }
+              },
+              "source": {
+                "doi": "10.1029/2024jd041098",
+                "text": "Enger, E. R. et al. 2025, J. Geophys. Res. Atmos. 130, e2024JD041098: saturation in forcing efficiency and temperature response of large volcanic eruptions",
+                "where": "abstract: about 10 K at most"
+              }
+            },
+            "id": "sse.eruption.veil_cools",
+            "inputs": [
+              {
+                "letter": "x",
+                "port": "alone"
+              },
+              {
+                "letter": "C",
+                "port": "most"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "y",
+                "port": "cooling"
+              }
+            ],
+            "positive": [
+              {
+                "port": "most",
+                "says": "the most it can come to"
+              }
+            ],
+            "references": [
+              "Enger, E. R. et al. 2025, J. Geophys. Res. Atmos. 130, e2024JD041098: saturation in forcing efficiency and temperature response of large volcanic eruptions: however much sulphur goes up, the forcing stops at about 65 W/m2 and the cooling at about 10 K. doi:10.1029/2024jd041098"
+            ],
+            "shown": "ΔT = C (1 − e^(−x/C))",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "E": "sheet/R_earth_mean"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "R": 3390000.0,
+                  "T": 214.0,
+                  "c": 2.624442725268276,
+                  "h": 3.5319603031647824,
+                  "tolerance": 1e-6
+                },
+                {
+                  "R": 7000000.0,
+                  "T": 300.0,
+                  "c": 0.8628750212585035,
+                  "h": 0.8283600204081633,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "An eruption like Pinatubo's on a world half as wide as Earth would spread the same haze over a quarter of the ground, so it would be four times as thick.",
+                "science": "The haze spreads over the whole world, so its depth goes with the area. It turns back a share of the sunlight, and a world that loses a share of its sunlight cools by a quarter of that share of its own temperature."
+              },
+              "formula": "h = (E / R) ^ 2\nc = h * T / K",
+              "inputs": {
+                "E": {
+                  "kind": "constant.R_earth_mean",
+                  "name": "radius of the Earth, where the sulphur's effect was measured",
+                  "unit": "m"
+                },
+                "K": {
+                  "kind": "model.earth_warmth",
+                  "name": "how warm the Earth's ground is",
+                  "unit": "K"
+                },
+                "R": {
+                  "kind": "body.radius",
+                  "name": "the world's radius",
+                  "unit": "m"
+                },
+                "T": {
+                  "kind": "climate.surface_temperature",
+                  "name": "how warm its ground is",
+                  "unit": "K"
+                }
+              },
+              "name": "How far the same sulphur goes on another world",
+              "outputs": {
+                "c": {
+                  "kind": "eruption.haze_stronger",
+                  "name": "how much more it cools than it would on Earth",
+                  "unit": "1"
+                },
+                "h": {
+                  "kind": "eruption.haze_thicker",
+                  "name": "how much thicker the haze lies than it would on Earth",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1029/2024jd041098",
+                "text": "Enger, E. R. et al. 2025, J. Geophys. Res. Atmos. 130, e2024JD041098: saturation in forcing efficiency and temperature response of large volcanic eruptions",
+                "where": "the forcing against the haze's depth"
+              }
+            },
+            "id": "sse.eruption.haze_over",
+            "inputs": [
+              {
+                "letter": "R",
+                "port": "radius"
+              },
+              {
+                "letter": "T",
+                "port": "ground_temperature"
+              }
+            ],
+            "models": {
+              "K": {
+                "grade": "measured",
+                "source": "Earth's mean ground temperature",
+                "value": 288.0
+              }
+            },
+            "outputs": [
+              {
+                "letter": "h",
+                "port": "thicker"
+              },
+              {
+                "letter": "c",
+                "port": "stronger"
+              }
+            ],
+            "positive": [
+              {
+                "port": "radius",
+                "says": "the world's radius"
+              }
+            ],
+            "references": [
+              "Enger, E. R. et al. 2025, J. Geophys. Res. Atmos. 130, e2024JD041098: saturation in forcing efficiency and temperature response of large volcanic eruptions: haze dims sunlight by a share that goes with how thick it is. doi:10.1029/2024jd041098"
+            ],
+            "shown": "h = (R⊕/R)², c = h T/T⊕",
+            "version": "1.0.0"
           }
         ],
         "family": "eruption",
@@ -147957,6 +148965,20 @@
         "range": null
       },
       {
+        "description": "magma a world throws out in bursts, averaged over a long time",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.burst_flow",
+        "range": null
+      },
+      {
         "description": "how far from straight up a vent throws its grains",
         "dim": [
           0,
@@ -148083,6 +149105,20 @@
         "range": null
       },
       {
+        "description": "bubbles in the magma at the ground, by volume",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.froth",
+        "range": null
+      },
+      {
         "description": "gas in a volcano's jet, by mass; the rest is lava drops",
         "dim": [
           0,
@@ -148094,6 +149130,20 @@
           0
         ],
         "id": "eruption.gas_in_jet",
+        "range": null
+      },
+      {
+        "description": "gas in the magma, by mass",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.gas_share",
         "range": null
       },
       {
@@ -148164,6 +149214,104 @@
           0
         ],
         "id": "eruption.grain_radius",
+        "range": null
+      },
+      {
+        "description": "how long a great eruption goes on",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.great_duration",
+        "range": null
+      },
+      {
+        "description": "magma a great eruption throws out",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.great_mass",
+        "range": null
+      },
+      {
+        "description": "great eruptions in a second, on average",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.great_often",
+        "range": null
+      },
+      {
+        "description": "magma a great eruption throws out each second",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.great_rate",
+        "range": null
+      },
+      {
+        "description": "sulphur dioxide a great eruption puts into the air",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.great_sulphur",
+        "range": null
+      },
+      {
+        "description": "how much more an eruption's haze cools than on Earth",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.haze_stronger",
+        "range": null
+      },
+      {
+        "description": "how much thicker an eruption's haze lies than on Earth",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.haze_thicker",
         "range": null
       },
       {
@@ -148419,6 +149567,20 @@
         "range": null
       },
       {
+        "description": "how much haze high in the air cools a world",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "eruption.veil_cooling",
+        "range": null
+      },
+      {
         "description": "share of green light a volcano's dust turns aside",
         "dim": [
           0,
@@ -148458,6 +149620,20 @@
           0
         ],
         "id": "eruption.warming",
+        "range": null
+      },
+      {
+        "description": "1 where a sea feeds water to a world's magma, 0 on a dry world",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "eruption.wet",
         "range": null
       },
       {

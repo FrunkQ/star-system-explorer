@@ -560,27 +560,45 @@ fn veils(
     out
 }
 
-/// Cooling of the climate at a latitude from large veils (sulphate after
-/// eruptions that reach the stratosphere, soot and dust after big impacts),
-/// K, negative. Add it to the cell's `temp_offset_k`.
-pub fn veil_cooling_k(
-    a: &AerosolSettings,
-    w: &WeatherSettings,
-    c: &Conditions,
-    date: Date,
-    sources: &Sources,
-    lat_deg: f64,
-) -> f64 {
-    let v = &a.veil;
-    let (sulphate, winter) = (std::cell::OnceCell::new(), std::cell::OnceCell::new());
-    let mut k = 0.0;
-    for (src_lat, tg, t) in veils(a, w, c, date, sources) {
-        let cool = sulphate.get_or_init(|| sulphate_veil(a)).cooling(t);
-        let peak_k = (v.cooling_k_per_tg_so2 * tg).min(v.max_cooling_k);
-        k -= peak_k * cool * hemi(a, src_lat, lat_deg);
-    }
-    let im = &a.impact;
-    if !thin(a, c) {
+/// How much thicker an eruption's haze lies on this world than on Earth, and
+/// how much more it cools (`sse.eruption.haze_over`).
+fn haze_over(c: &Conditions) -> [f64; 2] {
+    sse_physics::run("sse.eruption.haze_over", &[c.radius_m, c.t_surface_k])
+        .map_or([0.0; 2], |v| [v[0], v[1]])
+}
+
+/// What the veils of one date cool the ground by, worked out once.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct Coolings {
+    /// Each eruption's latitude and the cooling its sulphate would do under
+    /// the whole of it, alone, K.
+    sulphate: Vec<(f64, f64)>,
+    /// Soot and dust after impacts, the whole world over, K.
+    winter: f64,
+}
+
+impl Coolings {
+    pub fn of(
+        a: &AerosolSettings,
+        w: &WeatherSettings,
+        c: &Conditions,
+        date: Date,
+        sources: &Sources,
+    ) -> Self {
+        let mut out = Coolings::default();
+        if thin(a, c) {
+            return out;
+        }
+        let high = veils(a, w, c, date, sources);
+        if !high.is_empty() {
+            let curve = sulphate_veil(a);
+            let k_per_tg = a.veil.cooling_k_per_tg_so2 * haze_over(c)[1];
+            out.sulphate = (high.iter())
+                .map(|(lat, tg, t)| (*lat, k_per_tg * tg * curve.cooling(*t)))
+                .collect();
+        }
+        let im = &a.impact;
+        let winter = std::cell::OnceCell::new();
         for i in &sources.impacts {
             let e = impact_energy_j(a, i);
             if e < im.winter_j || date.day < i.day {
@@ -598,10 +616,40 @@ pub fn veil_cooling_k(
                 ],
             )
             .map_or(0.0, |v| v[0]);
-            k -= peak_k * cool;
+            out.winter += peak_k * cool;
         }
+        out
     }
-    k
+
+    /// At a latitude, K, negative: what a cell's `temp_offset_k` takes. All the
+    /// sulphate together comes to no more than haze can do
+    /// (`sse.eruption.veil_cools`).
+    pub fn at(&self, a: &AerosolSettings, lat_deg: f64) -> f64 {
+        let alone: f64 = (self.sulphate.iter())
+            .map(|(src, k)| k * hemi(a, *src, lat_deg))
+            .sum();
+        let sulphate = if alone > 0.0 {
+            sse_physics::run("sse.eruption.veil_cools", &[alone, a.veil.max_cooling_k])
+                .map_or(0.0, |v| v[0])
+        } else {
+            0.0
+        };
+        0.0 - (sulphate + self.winter)
+    }
+}
+
+/// Cooling of the climate at a latitude from large veils (sulphate after
+/// eruptions that reach the stratosphere, soot and dust after big impacts),
+/// K, negative.
+pub fn veil_cooling_k(
+    a: &AerosolSettings,
+    w: &WeatherSettings,
+    c: &Conditions,
+    date: Date,
+    sources: &Sources,
+    lat_deg: f64,
+) -> f64 {
+    Coolings::of(a, w, c, date, sources).at(a, lat_deg)
 }
 
 // ------------------------------------------------------------------ plumes
@@ -701,6 +749,8 @@ pub struct Prepared {
     /// Industry with its smog depth at the centre and radius, km.
     pub smog: Vec<(f64, f64, f64, f64)>,
     pub haze: Vec<Aerosol>,
+    /// What the veils cool the ground by (VE4).
+    pub coolings: Coolings,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -996,11 +1046,12 @@ pub fn prepare(
     // Sulphate veils.
     let vs = &a.veil;
     let sulphate = std::cell::OnceCell::new();
+    let thicker = haze_over(c)[0];
     let veils = veils(a, w, c, date, src)
         .into_iter()
         .map(|(lat, tg, t)| {
             let share = sulphate.get_or_init(|| sulphate_veil(a)).load(t);
-            (lat, vs.tau_per_tg_so2 * tg * share)
+            (lat, vs.tau_per_tg_so2 * thicker * tg * share)
         })
         .collect();
     // Smog over industry, deeper under subsiding air and in basins.
@@ -1049,6 +1100,7 @@ pub fn prepare(
     }
     let haze = crate::rules::haze_from(&a.photochemical, &c2);
     Prepared {
+        coolings: Coolings::of(a, w, c, date, src),
         circ,
         plumes,
         veils,
@@ -1102,8 +1154,8 @@ fn add(list: &mut Vec<Aerosol>, kind: &str, tau: f64, colour: [f64; 3]) {
 /// Add this date's aerosols to a cell (ash, smoke, dust, haze, smog, spray)
 /// and return the ground facts the cell cannot hold. `sea` is whether the
 /// cell is over open liquid when the ground is known; with `None` spray is
-/// weighted by the world's ocean fraction. Leaves `temp_offset_k` alone: add
-/// [`veil_cooling_k`] there.
+/// weighted by the world's ocean fraction. Leaves `temp_offset_k` alone: the
+/// caller adds [`Coolings::at`] there.
 pub fn imprint(
     p: &Prepared,
     a: &AerosolSettings,

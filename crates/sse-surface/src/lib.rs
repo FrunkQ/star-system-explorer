@@ -33,6 +33,7 @@ pub mod frames;
 pub mod fresh_ice;
 pub mod frozen_air;
 pub mod giant_field;
+pub mod great_eruptions;
 pub mod ground;
 pub mod ice_ground;
 pub mod ice_hops;

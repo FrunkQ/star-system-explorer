@@ -16,6 +16,7 @@ Python standard library only; deterministic.
   scripts/build-base-sol.py --check  exit 1 if the pack is stale or disagrees
                                      with packs/base-reference
 """
+import datetime
 import json
 import math
 import os
@@ -296,6 +297,44 @@ SWARMS = {"saturn": (150.0, 2800.0, "ashton2021")}
 ERUPTING = {
     "enceladus": {"surface.jets_pole": dict(v=-1.0, unit="1", src="howett2011", note="its warm cracks and their jets are round the south pole")},
 }
+# Earth's great eruptions since 1257 that reached the high air and whose volcano is known (VE4): when (the day, in the
+# calendar of today run back), where (degrees), magma (kg) and sulphur dioxide (kg). Nothing is drawn on Earth before
+# RECORDED_UNTIL, so its past holds these alone. Left out: 1458, 1809 and others that only ice remembers, with no known
+# volcano; Parker 1640, Novarupta 1912 and others whose size or sulphur was not found; and Laki 1783, months of lava.
+GREAT_ERUPTIONS = {
+    "samalas-1257": ("1257-08-01", -8.42, 116.47, 1.0e14, 1.19e11, "toohey-sigl2017", "59.4 million tonnes of sulphur in ice cores; 40 cubic km of magma (Vidal et al. 2016); between May and October, the day is not known (Lavigne et al. 2013)", None),
+    "huaynaputina-1600": ("1600-02-19", -16.61, -70.85, 2.75e13, 3.8e10, "adams2001", "11 cubic km of magma; the ice says 16 to 55 million tonnes of sulphur (Dietterich and de Silva 2010)", "unverified"),
+    "tambora-1815": ("1815-04-10", -8.25, 118.0, 8.0e13, 5.6e10, "self2004", "30 to 33 cubic km of magma, 53 to 58 million tonnes of sulphur dioxide", None),
+    "krakatau-1883": ("1883-08-27", -6.10, 105.42, 3.1e13, 1.87e10, "mandeville1996", "12.5 cubic km of magma; sulphur from ice cores (Toohey and Sigl 2017)", "unverified"),
+    "agung-1963": ("1963-03-17", -8.34, 115.51, 1.0e12, 8.0e9, "dhomse2020", "7 to 9 million tonnes of sulphur dioxide, over two eruptions", "unverified"),
+    "el-chichon-1982": ("1982-04-04", 17.36, -93.23, 1.26e12, 8.0e9, "schindlbeck-belo2024", "magnitude 5.1; 4.0 million tonnes of sulphur seen from space", None),
+    "pinatubo-1991": ("1991-06-15", 15.13, 120.35, 1.26e13, 1.8e10, "toohey-sigl2017", "18 +/- 4 million tonnes of sulphur dioxide seen from space (Guo et al. 2004, as quoted there); magnitude 6.1", None),
+}
+RECORDED_UNTIL = "2027-01-01"
+ERUPTION_SOURCES = [
+    {"id": "toohey-sigl2017", "text": "Toohey, M. and Sigl, M. 2017, Earth Syst. Sci. Data 9, 809: Volcanic stratospheric sulfur injections and aerosol optical depth from 500 BCE to 1900 CE (eVolv2k)", "status": "verified", "doi": "10.5194/essd-9-809-2017"},
+    {"id": "self2004", "text": "Self, S. et al. 2004, Geophys. Res. Lett. 31, L20608: Magma volume, volatile emissions, and stratospheric aerosols from the 1815 eruption of Tambora", "status": "verified", "doi": "10.1029/2004GL020925"},
+    {"id": "schindlbeck-belo2024", "text": "Schindlbeck-Belo, J. C. et al. 2024, Earth Syst. Sci. Data 16, 1063: PalVol v1, volcanic stratospheric sulfur injection for the last glacial cycle", "status": "verified", "doi": "10.5194/essd-16-1063-2024"},
+    {"id": "mandeville1996", "text": "Mandeville, C. W., Carey, S. and Sigurdsson, H. 1996, J. Volcanol. Geotherm. Res. 74, 243: Magma mixing, fractional crystallization and volatile degassing during the 1883 eruption of Krakatau volcano, Indonesia", "status": "verified", "doi": "10.1016/S0377-0273(96)00060-1"},
+    {"id": "adams2001", "text": "Adams, N. K. et al. 2001, Bull. Volcanol. 62, 493: The physical volcanology of the 1600 eruption of Huaynaputina, southern Peru", "status": "verified", "doi": "10.1007/s004450000105"},
+    {"id": "dhomse2020", "text": "Dhomse, S. S. et al. 2020, Atmos. Chem. Phys. 20, 13627: Evaluating the simulated radiative forcings, aerosol properties, and stratospheric warmings from the 1963 Mt Agung, 1982 El Chichon, and 1991 Mt Pinatubo volcanic aerosol clouds", "status": "verified", "doi": "10.5194/acp-20-13627-2020"},
+]
+
+
+def since_j2000(day):
+    """Seconds from J2000.0, the universe's present, to noon of a day."""
+    return (datetime.date.fromisoformat(day) - datetime.date(2000, 1, 1)).days * 86400
+
+
+def eruption_facts():
+    out = {"great_eruptions.recorded_until": val(since_j2000(RECORDED_UNTIL), "s", "toohey-sigl2017", note="Earth's great eruptions are all known up to %s, in seconds after the universe's present (J2000.0): none is drawn before it" % RECORDED_UNTIL)}
+    for name, (day, lat, lon, mass, so2, src, note, check) in GREAT_ERUPTIONS.items():
+        kw = {"check": check} if check else {}
+        for k, v, unit in (("from_present", since_j2000(day), "s"), ("latitude", lat, "deg"), ("longitude", lon, "deg"), ("mass", mass, "kg"), ("so2_mass", so2, "kg")):
+            out["great_eruption.%s.%s" % (name, k)] = val(v, unit, src, note=note, **kw)
+    return out
+
+
 J2_NOTE = "second zonal gravity harmonic; the sheet states no reference radius"
 
 
@@ -868,6 +907,8 @@ def build():
         if b["kind"] == "moon":
             b["values"].update(moon_turn(b["id"], b["values"]))
         b["values"].update(ERUPTING.get(b["id"], {}))
+        if b["id"] == "earth":
+            b["values"].update(eruption_facts())
         if b["id"] in MOON_MODELS:
             b["values"].update(motion_facts(b["id"]))
         b["values"].update(charted_facts(b["id"]))
@@ -875,7 +916,7 @@ def build():
         b["values"].update(pigment_facts(b["id"]))
     spin_sources = [{k: x[k] for k in ("id", "text", "doi")} | {"status": "unverified"}
                     for x in json.load(open(SPIN_ELEMENTS, encoding="utf-8"))["sources"] if x["id"].startswith("archinal")]
-    sources = sorted(SOURCES + TRACE_SOURCES + DEEP_SOURCES + INTERIOR_SOURCES + GIANT_HEAT_SOURCES + MOON_SURFACE_SOURCES + CHARTED_SOURCES + HEIGHTS_SOURCES + MOTION_SOURCES + [x for x in SOL_MOONS["sources"] if x["id"] not in {y["id"] for y in HORIZONS_SOURCES}] + HORIZONS_SOURCES + PIGMENT_SOURCES + spin_sources + sol_extra.SOURCES, key=lambda s: s["id"])
+    sources = sorted(SOURCES + TRACE_SOURCES + DEEP_SOURCES + INTERIOR_SOURCES + GIANT_HEAT_SOURCES + MOON_SURFACE_SOURCES + CHARTED_SOURCES + HEIGHTS_SOURCES + MOTION_SOURCES + [x for x in SOL_MOONS["sources"] if x["id"] not in {y["id"] for y in HORIZONS_SOURCES}] + HORIZONS_SOURCES + PIGMENT_SOURCES + ERUPTION_SOURCES + spin_sources + sol_extra.SOURCES, key=lambda s: s["id"])
     regions = sol_extra.regions({b["id"]: b for b in bodies})
     return {
         "format": "sse.pack/2", "id": "sse.base-sol", "version": "0.1.0", "kind": ["base-physics"],

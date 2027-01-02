@@ -202,7 +202,8 @@ fn a_large_eruption_cools_for_years_peaking_after_a_year() {
         ..Default::default()
     };
     let kn = |lat: f64| veil_cooling_k(&a, &w, &e, Date { day: 465.0 }, &north, lat);
-    assert!((kn(-45.0) / kn(45.0) - 0.3).abs() < 1e-9);
+    // (A strong veil cools a little less than its share, so not quite 0.3.)
+    assert!((kn(-45.0) / kn(45.0) - 0.3).abs() < 0.02);
     // A small eruption under the tropopause leaves no veil.
     let small = Sources {
         eruptions: vec![eruption("s", 15.0, 0.0, 10.0, 1.0)],

@@ -73,6 +73,24 @@ fn titans_sea() -> (Option<String>, f64) {
     (c.liquid, c.ocean_fraction)
 }
 
+/// VE4: how many great eruptions a thousand years of a world like Earth have.
+fn great_eruptions() -> usize {
+    let world = sse_surface::vents::VentInputs {
+        radius_m: 6.4e6,
+        gravity_m_s2: 9.8,
+        erupted_w_m2: 3.5e-3,
+        mantle_k: 1625.0,
+        sulphurous: false,
+        t_surface_k: 288.0,
+        pressure_pa: 1e5,
+        air_molar_kg: 0.029,
+    };
+    let s = sse_surface::scenario::settings();
+    let none = Default::default();
+    sse_surface::great_eruptions::before(&s.vents, Some(&world), &none, 1, 0.0, 3e10, &|_| true)
+        .len()
+}
+
 /// TX2a: whether Miranda's ice cracks when the sea under it, freezing, has
 /// pulled it apart by a hundredth.
 fn mirandas_ice_cracks() -> bool {
@@ -265,6 +283,8 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
         sse_surface::frozen_air::chain(cold, 1.1, "").unwrap();
         // TS2: the climate of a world with lakes and no ocean.
         titans_sea();
+        // VE4: a warm wet world's great eruptions.
+        great_eruptions();
         // TX2a: ice a freezing ocean has pulled apart.
         assert!(mirandas_ice_cracks());
         // ND2: the colour of a star whose air is known.
@@ -317,6 +337,7 @@ fn every_kernel_start_point_runs_the_flows_that_declare_it() {
             pair("ship.summed", "base.ship-tank-wall"),
             pair("system.formed", "base.planet-heat"),
             pair("vent.worked", "base.eruption"),
+            pair("vent.worked", "base.eruption-great"),
             pair("vent.worked", "base.eruption-lava"),
             pair("vent.worked", "base.eruption-ocean"),
             pair("vent.worked", "base.eruption-spell"),
