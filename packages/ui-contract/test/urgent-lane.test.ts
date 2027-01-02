@@ -158,6 +158,34 @@ test("a world's quick ground goes ahead of queued sky reads, and comes coarse", 
   }
 });
 
+test("a search of a whole world waits until the sky behind it is read too, however long before it was asked", async () => {
+  const k = nodeKernel();
+  try {
+    const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
+    const a = await s.adopt({ import_v3: text("tests/fixtures/v3/synthetic-sol.json") });
+    assert.ok(a.ok);
+    const sys = a.result.systems[0]!;
+    const sent: string[] = [];
+    const raw = k.client.callRaw.bind(k.client);
+    k.client.callRaw = async (req: string) => {
+      const { op } = JSON.parse(req) as { op: string };
+      if (op !== "sky_glow" && op !== "record_caves") return raw(req);
+      sent.push(op);
+      return JSON.stringify(op === "sky_glow" ? { type: "error", code: "stub", message: "not asked here" } : { type: "record_caves_found", found: { caves: [] } });
+    };
+    const caves = s.recordCaves({ system: sys, body: "earth" });
+    for (let i = 0; i < 2; i++) {
+      await new Promise((r) => setTimeout(r, 400));
+      await s.skyGlow({ system: sys, behind: true } as Parameters<typeof s.skyGlow>[0]);
+    }
+    assert.deepEqual(sent, ["sky_glow", "sky_glow"]);
+    assert.ok((await caves).ok);
+    assert.deepEqual(sent, ["sky_glow", "sky_glow", "record_caves"]);
+  } finally {
+    await k.close();
+  }
+});
+
 test("a neighbour's face read ahead waits behind a screen's own ask", async () => {
   // The galaxies nearby read their neighbours' faces ahead (a chart, then its light, each about a second on CI). Asked
   // in the normal lane, the Grand Zoom opened again waited behind every one of them for its first answer and was not

@@ -254,7 +254,7 @@ struct Place {
     top_m: f64,
     spring_m: f64,
     material: u8,
-    precip_m_yr: f64,
+    rain_m_s: f64,
     beds: Option<Beds>,
     caves: f64,
 }
@@ -370,7 +370,7 @@ fn deepest(world: &GroundWorld, rule: &RecordRule, row: &Row) -> Option<Place> {
                 2.0 * (tile as f64 + (k as f64 + 0.5) / c as f64) / side - 1.0
             };
             let q = direction(f, at(tx, k % c), at(ty, k / c));
-            let Some((material, precip_m_yr, ch)) = suits(&mut fine, world, row, q) else {
+            let Some((material, rain_m_s, ch)) = suits(&mut fine, world, row, q) else {
                 continue;
             };
             best = Some(Place {
@@ -378,7 +378,7 @@ fn deepest(world: &GroundWorld, rule: &RecordRule, row: &Row) -> Option<Place> {
                 top_m: h[k],
                 spring_m: low[k],
                 material,
-                precip_m_yr,
+                rain_m_s,
                 beds: (ch.layer_m > 0.0).then(|| Beds {
                     seed: atlas.place_seed(),
                     bed_m: ch.layer_m,
@@ -420,10 +420,13 @@ fn suits(rd: &mut Reader, w: &GroundWorld, row: &Row, d: [f64; 3]) -> Option<(u8
         w,
         slope_deg: s.slope_deg,
     };
-    (c.roughness_m.is_finite() && here.live(&row.where_)).then_some((s.material, b.precip_m_yr, c))
+    let fits = c.roughness_m.is_finite() && here.live(&row.where_);
+    let rain_m_s = w.rain_m_s(b.lat_deg);
+    fits.then_some((s.material, rain_m_s, c))
 }
 
 /// The lowest ground within `reach` of a place, read on two rings.
+// plumbing: where on the two rings the land is read; its heights are the atlas's.
 fn lowest(land: &mut Heights, d: [f64; 3], reach: f64, r: f64) -> f64 {
     let (e, n) = frame(d);
     let mut low = f64::INFINITY;
@@ -524,6 +527,7 @@ impl Building<'_, '_> {
     /// A way on from `(x, y)` about heading `az` that keeps rock over a
     /// passage of height `high` with its floor at `z`: the drawn heading, or
     /// the one nearest it with the most rock where that one comes out.
+    // plumbing: tries headings round the drawn one until the land has room over the passage.
     fn heading(&mut self, [x, y, z]: [f64; 3], az: f64, len: f64, high: f64) -> f64 {
         let drawn = az + 1.6 * (self.u() - 0.5);
         let need = z + high + self.rule.roof_m;
@@ -721,8 +725,7 @@ fn shape(world: &GroundWorld, rule: &RecordRule, row: &Row, p: &Place) -> Option
         .and_then(|r| r.rock.clone())
         .or_else(|| MATERIALS.get(p.material as usize).map(|x| (*x).to_string()))
         .unwrap_or_else(|| "rock".into());
-    let year_s = sse_core::sheet::YR_JULIAN;
-    let stream = p.precip_m_yr.max(0.0) * rule.catchment_km2 * 1.0e6 / year_s;
+    let stream = p.rain_m_s * rule.catchment_km2 * 1.0e6;
     let liquid = world.liquid.clone();
     let cause = format!(
         "{}. Here it sinks at {:.0} m, and the lowest ground within {:.0} km is at {:.0} m: the greatest drop found in ground where such caves form. The cave goes {:.0} m down by {} pits, the deepest {:.0} m; its widest hall is {:.0} m across. It is the one deepest of about {} caves of its kind, so nothing about it is usual.",
@@ -761,6 +764,7 @@ fn shape(world: &GroundWorld, rule: &RecordRule, row: &Row, p: &Place) -> Option
 }
 
 /// A count as words say it: two figures, with its thousands marked.
+// plumbing: rounds a number for a sentence.
 fn about(n: f64) -> String {
     let step = m::pow(10.0, (m::floor(m::log10(n.max(1.0))) - 1.0).max(0.0));
     let whole = ((n / step).round() * step).max(1.0) as u64;

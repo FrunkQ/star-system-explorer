@@ -498,6 +498,12 @@ pub struct GroundWorld<'a> {
 }
 
 impl<'a> GroundWorld<'a> {
+    /// The rain that falls in a year at a latitude, as depth a second.
+    pub fn rain_m_s(&self, lat_deg: f64) -> f64 {
+        let a_year = self.climate.map_or(0.0, |c| c.precip_at(lat_deg).max(0.0));
+        a_year / sse_core::sheet::YR_JULIAN
+    }
+
     /// The ground of a surveyed world; None where it has no ground.
     pub fn of(sv: &'a Survey, gs: &'a GroundSettings) -> Option<Self> {
         Self::new(&sv.atlas, &sv.settings, sv.envelope.gravity_m_s2, gs)
