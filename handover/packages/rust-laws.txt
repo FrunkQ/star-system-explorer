@@ -657,7 +657,7 @@ crates/sse-surface/src/ground.rs plumbing 1 grew 2026-12-27: a smooth random dir
 crates/sse-surface/src/ice_ground.rs plumbing 1
 crates/sse-surface/src/impacts.rs plumbing 8 grew 2026-12-28: edges and bearings on the sphere, a flood's level by halving, a root search played back as halvings, crater sizes added up; the laws are blocks
 crates/sse-surface/src/landforms.rs plumbing 6 grew 2026-12-27: the grid of size classes, headings and cells round a site; the laws are blocks
-crates/sse-surface/src/measured.rs plumbing 4 grew 2027-01-02: a smoothing read of the height map (quadratic B-spline), for the slopes the dust winds run down
+crates/sse-surface/src/measured.rs plumbing 4 grew 2027-01-02: a smoothing read of the height map (quadratic B-spline), for the slopes the dust winds run down; 2026-12-27: statistics and edges of measured heights read from files, and the edges of a finer patch's area on the sphere (LS1)
 crates/sse-surface/src/named.rs plumbing 2 grew 2026-12-27: the middle of a group of cells, and features named by counting them
 crates/sse-surface/src/ocean_cover.rs plumbing 2 grew 2026-12-30: draws each gyre, and each ring current right round a world, as lines on the map; the warmth, speed and steering are blocks (OC1, OC3)
 crates/sse-surface/src/plates.rs plumbing 5 grew 2026-12-27: the grid of cells, a random first pattern, plates turned about their poles and their edges found; the laws are blocks
