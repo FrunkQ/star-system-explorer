@@ -4,7 +4,8 @@
   tags are put on and taken off on the Edit and Play desks, where a change is kept.
 -->
 <script lang="ts">
-  import { deskTries, groupOf, packName, knownWords, litMarks, offers, plainTag, sameLit, setTag, setTagKnown, tagColour, tagCounts, tagLabel, typeTag, tagRoles, tagImage, tagWhyWords, tellRole, declOf, type TagKnown, type TagOn, type TagRole, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { dateWords, defaultCalendarAt, fromPackCalendar } from "../../../chart-grammar/src/index.ts";
+  import { deskTries, groupOf, packName, knownWords, litMarks, offers, plainTag, sameLit, setTag, setTagKnown, tagColour, tagCounts, tagLabel, typeTag, tagRoles, tagImage, tagWhyWords, tellRole, declOf, type TagKnown, type TagOn, type TagRole, type ViewContext, ageYears, PRESENT_S } from "../../../ui-contract/src/index.ts";
 
   import TagLook from "../../../chart-grammar/src/TagLook.svelte";
   import TagMark from "../../../chart-grammar/src/TagMark.svelte";
@@ -71,6 +72,8 @@
   const off = (t: TagOn) => run(() => setTag(ctx.session, ws, read!, address, t.tag, t.by === "gm" ? null : false)).then((ok) => ok && (open = null));
   const know = (t: TagOn, k: TagKnown) => run(() => setTagKnown(ctx.session, ws, read!, address, t, k));
   const knownAs = (t: TagOn): TagKnown => (!t.set_tier ? "pack" : t.tier === read!.tiers[0] ? "all" : "gm");
+  const flowName = (id: string) => id.replace(/^(?:sse\.base|local)\./, "").replace(/[-_]/g, " ");
+  const calendar = $derived(ws.pack_calendar ? fromPackCalendar(ws.pack_calendar, ws.birth_s ?? null) : ws.time ? defaultCalendarAt(ws.time.epoch_s, ws.birth_s ?? null) : null);
   /** Everything else that carries the open tag, those of this system first. */
   const sysOf = (a: string) => a.split("/").slice(0, 2).join("/");
   const MOST = 12;
@@ -92,7 +95,7 @@
     <h3>Tags</h3>
     <div class="chips" role="toolbar" tabindex="-1" aria-label="Tags on {label}" onkeydown={along}>
       {#each on as t, i (t.tag)}
-        <button type="button" class="chip" tabindex={i === Math.min(stop, last) ? 0 : -1} onfocus={() => (stop = i)} class:auto={t.by === "rule"} aria-expanded={open === t.tag} aria-controls="{uid}-slip" style:--c={tagColour(read, t.tag)} data-tag={t.tag} data-by={t.by} onclick={() => ((open = open === t.tag ? null : t.tag), (why = null))}>
+        <button type="button" class="chip" tabindex={i === Math.min(stop, last) ? 0 : -1} onfocus={() => (stop = i)} class:auto={t.by !== "gm"} aria-expanded={open === t.tag} aria-controls="{uid}-slip" style:--c={tagColour(read, t.tag)} data-tag={t.tag} data-by={t.by} onclick={() => ((open = open === t.tag ? null : t.tag), (why = null))}>
           <TagMark colour={tagColour(read, t.tag)} picture={tagImage(read, t.tag)} />{tagLabel(read, t.tag)}{#if knownWords(read, t) === "only you"}{" "}<span class="quiet">{some(t) ? "some players" : "only you"}</span>{/if}
         </button>
       {/each}
@@ -108,6 +111,8 @@
         {#if d?.about}<p>{d.about}</p>{/if}
         {#if front.by === "rule"}
           <p class="quiet" data-tag-why>{pack(front) === "an automatic tag of yours" ? "An automatic tag of yours" : `From ${pack(front)}`}{d?.why ? `: ${d.why}` : ""}.{#if tagWhyWords(front.why, cls)}{" "}Here, {tagWhyWords(front.why, cls)}.{/if}</p>
+        {:else if front.by === "flow"}
+          <p class="quiet" data-tag-why>Found by the flow {flowName(front.flow!)}{front.at_s !== undefined && calendar ? `, for ${dateWords(ageYears(BigInt(Math.trunc(front.at_s)), ws.birth_s ?? PRESENT_S), calendar)}` : ""}.{#if tagWhyWords(front.why, cls, front.dim)}{" "}Here, {tagWhyWords(front.why, cls, front.dim)}.{/if}{#if edits}{" "}<button type="button" class="link" data-tag-flow={front.flow} onclick={() => ws.openFlow(front!.flow!, { thing: address, label })}>Open the flow</button>{/if}</p>
         {:else}<p class="quiet" data-tag-why>You put this on.</p>{/if}
         {#if edits}{#key front.tag}<TagLook {read} of={{ tag: front.tag }} session={ctx.session} disabled={busy} />{/key}{/if}
         {#if edits}
@@ -115,7 +120,7 @@
             <span class="quiet">Who knows</span>
             <button type="button" aria-pressed={!front.told && (knownAs(front) === "gm" || (knownAs(front) === "pack" && knownWords(read, front) === "only you"))} disabled={busy} data-tag-known="gm" onclick={() => know(front, "gm")}>Only you</button>
             <button type="button" aria-pressed={!front.told && knownWords(read, front) === "everyone"} disabled={busy} data-tag-known="all" onclick={() => know(front, "all")}>Everyone</button>
-            {#if front.by === "rule"}<button type="button" aria-pressed={!front.told && !front.set_tier} disabled={busy} data-tag-known="pack" onclick={() => know(front, "pack")}>As the pack says</button>{/if}
+            {#if front.by !== "gm"}<button type="button" aria-pressed={!front.told && !front.set_tier} disabled={busy} data-tag-known="pack" onclick={() => know(front, "pack")}>As the pack says</button>{/if}
           </div>
           {#if roles.length}
             <div class="row" role="group" aria-label="Or by role">

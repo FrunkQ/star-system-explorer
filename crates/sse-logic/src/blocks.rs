@@ -18,7 +18,7 @@ use sse_core::order::Order as _;
 use sse_core::quantity::parse_unit;
 use sse_core::{Address, Dimension};
 use sse_flow::{
-    Atom, AtomDecl, AtomError, BlockClass, Call, CostClass, DimRule, Out, Port, Shape, Val,
+    Atom, AtomDecl, AtomError, BlockClass, Call, CostClass, DimRule, Out, Param, Port, Shape, Val,
 };
 use sse_sift::predicate::{Predicate, Subject};
 use std::collections::{BTreeMap, BTreeSet};
@@ -71,6 +71,8 @@ pub enum Op {
     ReadKept,
     HasFact,
     HasTag,
+    AddTag,
+    RemoveTag,
     Children,
     Now,
     Staying,
@@ -132,6 +134,8 @@ const OPS: &[(Op, &str, &str, &str, &str)] = &[
     (Op::ReadKept, "world.read_kept", "Reads a value the campaign record keeps.", "A kept value (track J1) on the GM's machine. Physics never reads the record.", "kept(kind)"),
     (Op::HasFact, "world.has_fact", "True when the subject has a fact.", "The fact exists, whatever its value.", "has(field)"),
     (Op::HasTag, "world.has_tag", "True when the subject carries a tag.", "A tag from the rules (K8) or the record.", "tag(t)"),
+    (Op::AddTag, sse_flow::tags::ADD, "Puts a tag on the thing the flow runs for.", "The tag is on while the value is above the limit (or the flag is true). A tag is a label that says what was found: no physics that ships reads it, and the GM's own word on a thing always wins.", "tag on while value > above"),
+    (Op::RemoveTag, sse_flow::tags::REMOVE, "Takes a tag off the thing the flow runs for.", "The tag is off while the value is above the limit (or the flag is true), whatever other flow or rule puts it on. The GM's own word on a thing always wins.", "tag off while value > above"),
     (Op::Children, "world.children", "The things directly inside a place.", "Child addresses in address order.", "children(of)"),
     (Op::Now, "world.now", "The time of the reading.", "Universe time, seconds.", "now"),
     (Op::Staying, "world.staying", "True when the condition already held (hysteresis).", "Lets a block use a wider limit for staying in a state once entered.", "staying"),
@@ -204,6 +208,7 @@ impl Op {
             ReadKept => &["kind", "shape", "address"],
             HasFact => &["field", "address"],
             HasTag => &["tag", "address"],
+            AddTag | RemoveTag => &["tag", "shape", "unit"],
             Const => &["shape", "value", "unit"],
             Power => &["exponent"],
             _ => &[],
@@ -220,7 +225,7 @@ impl Op {
             Take => &["n"],
             Read | HasFact => &["field"],
             ReadKept => &["kind"],
-            HasTag => &["tag"],
+            HasTag | AddTag | RemoveTag => &["tag"],
             Const => &["value"],
             _ => &[],
         }
@@ -248,6 +253,19 @@ fn flag(name: &str) -> Port {
 }
 fn list(of: Shape) -> Shape {
     Shape::List(Box::new(of))
+}
+
+/// The limit of a tag block: a node's setting, so the flow editor offers it
+/// for changing as it does any number of a flow.
+fn above() -> Param {
+    Param {
+        name: sse_flow::tags::ABOVE.into(),
+        dim: Dimension::NONE,
+        default: 0.0,
+        range: None,
+        description: "The value must be above this, in the block's unit (SI where it has none)."
+            .into(),
+    }
 }
 
 pub struct Block {
@@ -284,7 +302,10 @@ impl Block {
                 version: "1.0.0".into(),
                 inputs,
                 outputs,
-                params: vec![],
+                params: match op {
+                    Op::AddTag | Op::RemoveTag => vec![above()],
+                    _ => vec![],
+                },
                 cost_class: cost,
                 references: vec![],
                 explain: sse_flow::decl::ExplainText {
@@ -394,6 +415,13 @@ fn ports(op: Op, c: &Cfg) -> (Vec<Port>, Vec<Port>) {
             vec![port("of", Shape::Ref)],
             vec![port("children", list(Shape::Ref))],
         ),
+        AddTag | RemoveTag => {
+            let mut p = any(sse_flow::tags::VALUE, &shape);
+            if let Some(d) = c.unit.as_deref().and_then(|u| parse_unit(u).ok()) {
+                (p.dim, p.any_dim) = (d.1, false);
+            }
+            (vec![p], vec![flag(sse_flow::tags::HOLDS)])
+        }
         Now => (vec![], vec![port("now", num)]),
         Staying => (vec![], vec![flag("staying")]),
         Const => {
@@ -543,6 +571,15 @@ fn check(op: Op, c: &Cfg) -> Result<(), String> {
     if let Some(e) = &c.exponent {
         exponent(e).map_err(|e| format!("{id}: {e}"))?;
     }
+    if matches!(op, Op::AddTag | Op::RemoveTag) {
+        if !matches!(shape, Shape::Number | Shape::Flag) {
+            return Err(format!("{id}: a tag follows a number or a flag"));
+        }
+        let tag = c.tag.as_deref().unwrap_or_default();
+        if tag.is_empty() || tag.contains(char::is_whitespace) {
+            return Err(format!("{id}: tag {tag:?} needs a name with no spaces"));
+        }
+    }
     if c.n.is_some_and(|n| n > MAX_LIST) {
         return Err(format!("{id}: n is at most {MAX_LIST}"));
     }
@@ -639,7 +676,7 @@ impl Atom for Block {
         let (p, q) = exponent(c.exponent.as_deref()?).ok()?;
         Some(DimRule::Power(p, q))
     }
-    fn eval_typed(&self, v: &[Val], _params: &[f64], cx: &mut Call) -> Result<Out, AtomError> {
+    fn eval_typed(&self, v: &[Val], params: &[f64], cx: &mut Call) -> Result<Out, AtomError> {
         use Op::*;
         let op = self.op;
         let c = parse(op, cx.config).map_err(AtomError)?;
@@ -873,6 +910,19 @@ impl Atom for Block {
                     },
                     ..Default::default()
                 })
+            }
+            AddTag | RemoveTag => {
+                let unit = match c.unit.as_deref() {
+                    Some(u) => parse_unit(u).map_err(|e| err(op, e))?.0,
+                    None => 1.0,
+                };
+                one(Val::Flag(match &v[0] {
+                    Val::Flag(b) => *b,
+                    x => {
+                        let x = x.num().ok_or_else(|| err(op, "expected a number"))?;
+                        x > params.first().copied().unwrap_or(0.0) * unit
+                    }
+                }))
             }
             Children => {
                 let a: Address = v[0]

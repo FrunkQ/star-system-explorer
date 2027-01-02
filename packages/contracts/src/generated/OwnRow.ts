@@ -21,4 +21,8 @@ held?: string,
 /**
  * CT3: the facts of the thing it sets, by name.
  */
-sets?: { [key in string]: SetFact }, };
+sets?: { [key in string]: SetFact }, 
+/**
+ * The tags its tag blocks put on the thing (true) or take off (false).
+ */
+tags?: { [key in string]: boolean }, };
