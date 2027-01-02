@@ -39,6 +39,9 @@ sheet) does three things.
 - A kept copy answers a plain reload with itself. So a player's Reload to match fetches the newest build first (`reloadToMatch`), and a
   game master on an older kept copy sees "Update before players join".
 - `pruneKeptPacks` clears packs no campaign names out of `sse-packs`; the shelf is a database of its own for that reason.
+- In a test, no `page.route` may stand while the kept app is meant to answer: with one, Playwright's Firefox passes the worker by.
+- To run Firefox and WebKit in a cloud session: their folders are layers of `mcr.microsoft.com/playwright:v1.63.0-noble`; unpack them
+  and set `PLAYWRIGHT_BROWSERS_PATH`.
 - A new request to anywhere outside needs its line in `outside.ts`. `tests/ui/outside.test.ts` fails until it has one.
 - A pack is suggested only if it is ours (`sse.`) or its licence is an open one as written. A maker's own words go under Others, unticked.
 
@@ -50,7 +53,7 @@ sheet) does three things.
 
 ## Checked
 
-- `tests/ui/offline.e2e.mjs` in Chromium here (Firefox in CI): the site's server is stopped, then the app opens, makes the Solar
+- `tests/ui/offline.e2e.mjs` in Chromium, Firefox and WebKit, Safari's engine (CI runs the first two): the site's server is stopped, then the app opens, makes the Solar
   System, adds a kept pack and the one it needs, and all its files answer byte for byte. Also: an update offered and not fetched,
   two windows, a damaged build refused, a player's reload,
   `?live`, our own switch, Clear all data.
@@ -59,6 +62,6 @@ sheet) does three things.
 
 ## Not seen
 
-- Safari, a phone, and the browsers' own Install step.
+- Safari itself, a phone, and the browsers' own Install step.
 - The live store's list read by the app (a bot check stops cloud sessions); the test's store answers as its code does.
 - Whether Cloudflare adds anything of its own to the live site. The page's security policy blocks its analytics script.

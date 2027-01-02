@@ -71,12 +71,11 @@ for (const name of engines) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: screens ? 2 : 1 });
     const errors = [];
     const outside = [];
-    let plugged = true;
     context.on("request", (r) => /^(https?|wss?):/.test(r.url()) && !r.url().startsWith(base) && outside.push(r.url()));
     const cors = { "access-control-allow-origin": "*", "access-control-expose-headers": "x-sse-sha256" };
     await context.route(/^https:/, (r) => {
       const url = new URL(r.request().url());
-      if (!plugged || url.origin !== E) return r.abort();
+      if (url.origin !== E) return r.abort();
       if (url.pathname === "/api/v4") return r.fulfill({ json: shelf(), headers: cors });
       const p = store.find((s) => url.pathname.startsWith(`/api/v4/${s.slug}`));
       if (!p) return r.fulfill({ status: 404, headers: cors, body: "no" });
@@ -125,7 +124,9 @@ for (const name of engines) {
 
     // 4. The plug: the site is gone, and so is everything else.
     await server.stop();
-    plugged = false;
+    // No page route may stand from here on: with one, Playwright's Firefox passes the kept app's worker by, and the page is
+    // refused. (Found 2 Jan 2027: the same build opens in that Firefox once the route is gone.)
+    await context.unrouteAll();
     outside.length = 0;
     const off = await context.newPage();
     collectErrors(off, errors);
@@ -157,6 +158,7 @@ for (const name of engines) {
     await camp.getByText(/^Added\./).waitFor({ timeout: 120000 });
     await shot(off, `offline-plug-pulled-${name}`);
     await off.close();
+    assert.deepEqual(outside, [], "the kept app asked nobody for anything");
     // The app's other pages, by the names the live site gives them.
     for (const path of ["players", "acknowledgements.html", "use-it"]) {
       const p = await context.newPage();
@@ -199,6 +201,8 @@ for (const name of engines) {
     // 6. A build that arrives damaged is refused, and the kept one carries on.
     newer(dir, "third");
     appendFileSync(join(dir, "index.html"), "damaged");
+    // A reload while the page still brings in its code is an error in Safari's engine, whoever serves it.
+    for (let was = -1, now = 0; was !== now; was = now, now = await two.evaluate(() => performance.getEntriesByType("resource").length)) await two.waitForTimeout(1500);
     await two.reload();
     await two.locator("[data-start-device]", { hasText: "A newer version is out" }).click({ timeout: 60000 });
     await td.locator("[data-app-newer]").click();
