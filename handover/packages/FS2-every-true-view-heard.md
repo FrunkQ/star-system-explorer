@@ -19,6 +19,28 @@ right - not manually manipulated and added"; "we want general reuasble systems".
 - **Players' screens** work out their own sound from the same figures. Where several windows are open on one computer,
   one plays.
 
+## Mended after the jungle landing (1 Jan 2027)
+
+"Build the jungle drop" measured its landing against the mix Alex approved. Five faults, all general:
+
+- **Wind drowned the ground** in a storm of 21 m/s. It now plays at a quarter of its true range, about 11 dB under the
+  engines there, and a breeze is still heard.
+- **No trees were ever heard.** The view asked the map of plants in metres where it counts in its own steps, so it
+  always missed. `GroundClipmap.woodsRound` asks for what grows round the ear, a ring to each doubling of distance.
+- **Thunder came late to a falling ship.** A flash now waits and is heard when its sound has come the way to where the
+  ear is by then: she falls kilometres meanwhile, and a cut moves the ear at once. Through a hull it is louder.
+- **Creaks rang on after a cut outside.** A made sound may say it is heard only aboard or only outside (`only`).
+- **The close strike** stands about 7 dB over the rain and trees.
+- **The last hard blast was held down** by the cap on a layer's height. An engine opened past its rated push now stands
+  out; within it nothing changed, so the Saturn V's engines are as Alex approved them.
+- **Nobody could pick out the cooling ticks** 10 m from her. The rain and leaves were as in the approved mix; the ticks were
+  about 13 dB under it. They are now level with it, and fade with distance as before.
+- **Alex, on hearing it** (1 Jan 2027): "Sound is okay - not really hearing any thunder or the tink-tink at the end - the
+  storm is a bit too loud". Rain, wind and leaves are halved, on the ground and on the hull, and thunder is doubled.
+- **The app's own master is 0.85**, as a close strike's wave stood 1.2 dB over its samples.
+
+Checked: `flight-sound.test.ts` and `woods-round.test.ts`; the woods in the running app at the film's own place.
+
 ## Not in it
 
 - Cameras in space are all outside the craft, so they are silent, as they should be. A view from inside a ship between

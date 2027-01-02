@@ -92,7 +92,7 @@ import { carriedOp, checkIntent, factOfSceneField, intentSeconds, secondsNotAfte
 import { doorFor, type WriteOp } from "./writes.ts";
 import { packExport, unpackExport } from "./chronicle-pack.ts";
 import { audienceOf, type Decision, type Seat } from "./seat.ts";
-import { providerOf, type FlowDoc, type PackDoc } from "./physics.ts";
+import { kindDims, providerOf, type FlowDoc, type PackDoc } from "./physics.ts";
 import type { PlayerScene } from "./player-scene.ts";
 import type { WorldStackRead } from "./world.ts";
 import { unpackTile, type SurfaceTile } from "./globe.ts";
@@ -162,6 +162,8 @@ export interface Derived {
 
 /** The kernel's explanation bundle (H6.5), as shown by a "why?". */
 export interface Explanation {
+  /** A value that is not a number (a flag, a choice), where the thing explained is one. */
+  shown?: Json;
   subject: string;
   value: { value: number; dim: number[] };
   formula_display: string;
@@ -647,6 +649,8 @@ export interface ViewSession {
   lightThroughGas(passages: Json[]): Promise<{ ok: true; passages: Json[] } | { ok: false; code: string; message: string }>;
   /** The light inside a world's shadow (kernel `read_shadow_light`, VP-L3): starlight bent through its air, its colour and brightness. Read only; any seat. */
   readShadowLight(items: Json[]): Promise<{ ok: true; items: Json[] } | { ok: false; code: string; message: string }>;
+  /** An eclipse seen from a place on the ground (kernel `read_eclipse`): the star's light left there and the sky's each way. Read only; any seat. */
+  readEclipse(items: Json[]): Promise<{ ok: true; items: Json[] } | { ok: false; code: string; message: string }>;
   /** Stellar activity (kernel `read_activity`, light track O10): regime, spin, X-rays, spots, cycle, and flares in a window. Read only; any seat. */
   /** Time-lapse keyframes of a world's surface (surface_frames): a fixture, or a body of an adopted system. Read only. */
   surfaceFrames(ask: { fixture?: string; system?: string; body?: string; at_s?: number; detail?: "orbit" | "survey"; frames_max?: number; branch?: string }): Promise<{ ok: true; frames: Json; label: string; source: string } | { ok: false; code: string; message: string }>;
@@ -656,7 +660,7 @@ export interface ViewSession {
    * `behind: true`: a picture read (the sky store's stars, glow and galaxies), run behind every click and edit like a
    * world's ground (`#picture`), so a press made meanwhile waits for one read at most, never for a whole sky.
    */
-  skyFromHere(ask: SkyAsk & { behind?: boolean; cone?: { l_deg: number; b_deg: number; half_angle_deg: number }; max_stars?: number; galaxies?: boolean; stars?: boolean; satellite_paths?: boolean; galaxy_light?: boolean; min_halo_msun?: number; galaxy_reach_mpc?: number; points?: boolean }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }>;
+  skyFromHere(ask: SkyAsk & { behind?: boolean | "first"; cone?: { l_deg: number; b_deg: number; half_angle_deg: number }; max_stars?: number; galaxies?: boolean; stars?: boolean; satellite_paths?: boolean; galaxy_light?: boolean; min_halo_msun?: number; galaxy_reach_mpc?: number; points?: boolean }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }>;
   /** GZ7: one part of the stars seen from any place in our galaxy (parsecs from its centre), in the drawing form, kept by
    * the node store: the Grand Zoom's stars on the way in to a system. */
   skyAt?(ask: { position_pc: readonly [number, number, number]; limit_mag: number; part: number }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }>;
@@ -695,11 +699,15 @@ export interface ViewSession {
   /** SV2: who knows a thing, or one fact on it (kernel `known_to`): per audience its landmark, rung and exceptions. GM only. */
   knownTo(address: string, field?: string, at_s?: bigint): Promise<{ ok: true; value: import("./known.ts").KnownTo } | { ok: false; code: string; message: string }>;
   /** TG10: every tag on everything in the campaign, why, and who knows it (kernel `tags_in`). GM only. */
-  tagsIn?(scope?: string): Promise<{ ok: true; tags: import("./tags.ts").TagsRead } | { ok: false; message: string }>;
+  tagsIn?(scope?: string, at_s?: bigint): Promise<{ ok: true; tags: import("./tags.ts").TagsRead } | { ok: false; message: string }>;
   /** TG10: the words for every tag this seat's packs and its copy of the campaign name, by tag id: what a player reads. */
   tagWords?(): Promise<Record<string, string>>;
+  /** TG16: what this screen knows its tags wear, by tag: a colour, and the name of a picture. */
+  tagLooks?(): Promise<Record<string, { colour?: string; image?: string; mute?: string; off?: true }>>;
+  /** TG16: the colour a tag group gives its tags, and what else they carry; an empty text takes one away. GM only. */
+  editTagGroup(g: { id: string; colour?: string; carries?: Record<string, string> }): Promise<{ ok: true } | { ok: false; message: string }>;
   /** TG10: name, colour, group or take off the list one of the campaign's own tags (kernel `edit_tag`); what is left out stays. */
-  editTag(t: { id: string; label?: string; about?: string; colour?: string; group?: string; group_label?: string; gone?: boolean }): Promise<{ ok: true } | { ok: false; message: string }>;
+  editTag(t: { id: string; label?: string; about?: string; colour?: string; carries?: Record<string, string>; group?: string; group_label?: string; gone?: boolean }): Promise<{ ok: true } | { ok: false; message: string }>;
   /** NM6: every name a thing has, by layer (kernel `read_names`); a player seat sees only the layers its view discloses. */
   readNames(address: string): Promise<{ ok: true; value: import("./names.ts").NamesRead } | { ok: false; code: string; message: string }>;
   /** GZM1: every name given to a galaxy, by its address (`read_names` with `kinds`). Empty for a player's seat. */
@@ -746,7 +754,8 @@ export interface ViewSession {
   /** The packs in force, bottom to top, and the hash the kernel gave the stack. */
   stack(): StackInfo;
   /** The flow document the stack uses for `flow` and the pack that provides it. */
-  flowDoc(flow: string): { doc: FlowDoc; pack: string } | undefined;
+  /** A flow in force, the pack it comes from, and the SI units of each kind of value it takes and publishes. */
+  flowDoc(flow: string): { doc: FlowDoc; pack: string; dims: Record<string, string> } | undefined;
   /** A shipped block as a form a person can change (kernel `form_of_block`). Read only. */
   formOfBlock?(ask: Omit<Ask<"form_of_block">, "op">): Promise<{ ok: true; result: BlockFormAnswer } | { ok: false; message: string }>;
   /** Draft one block from a form (or check a box) against the stack in force (kernel `check_block`). Read only. */
@@ -997,6 +1006,10 @@ export class Session implements ViewSession {
    * one of them 16 s, on the trailer checks of 9 Dec). Each lane keeps its own order.
    */
   readonly #lanes: [Turn[], Turn[], Turn[], Turn[]] = [[], [], [], []];
+  /** The sky's brightest stars (`behind: "first"`): ahead of the picture reads, behind everything a person waits on. */
+  readonly #firstSky: Turn[] = [];
+  /** When the last ask that is no picture or backdrop finished. */
+  #asksDone = -Infinity;
   #running = false;
   /** Open `urgently` calls: while any is open, other lanes wait a moment between its asks. */
   #urgent = 0;
@@ -1235,8 +1248,8 @@ export class Session implements ViewSession {
   }
 
   /** The sky behind everything (stars, glow, galaxies): after every world picture read. */
-  #backdrop<T>(f: (kernel: KernelClient) => Promise<T>): Promise<T> {
-    return this.#enqueue(this.#urgentCall > 0 ? 0 : 3, f);
+  #backdrop<T>(f: (kernel: KernelClient) => Promise<T>, first = false): Promise<T> {
+    return this.#enqueue(this.#urgentCall > 0 ? 0 : 3, f, false, first);
   }
 
   /** Run a write in its turn, and on the picture kernel after it. */
@@ -1282,9 +1295,9 @@ export class Session implements ViewSession {
     });
   }
 
-  #enqueue<T>(lane: 0 | 1 | 2 | 3, f: (kernel: KernelClient) => Promise<T>, front = false): Promise<T> {
+  #enqueue<T>(lane: 0 | 1 | 2 | 3, f: (kernel: KernelClient) => Promise<T>, front = false, firstSky = false): Promise<T> {
     return new Promise<T>((resolve, reject) => {
-      this.#lanes[lane][front ? "unshift" : "push"]((kernel) =>
+      (firstSky && lane === 3 ? this.#firstSky : this.#lanes[lane])[front ? "unshift" : "push"]((kernel) =>
         Promise.resolve(kernel)
           .then((k) => {
             const r = this.#orFirst(k, lane, f);
@@ -1296,6 +1309,7 @@ export class Session implements ViewSession {
           })
           .finally(() => {
             if (lane < 3) this.#aboveDone = performance.now();
+            if (lane < 2) this.#asksDone = performance.now();
           }),
       );
       this.#pump();
@@ -1352,19 +1366,30 @@ export class Session implements ViewSession {
     return normal.shift() ?? (this.#pictures ? undefined : this.#nextPicture());
   }
 
-  /** The next world picture read, else the backdrop's once every other lane is quiet. */
+  /** The sky's brightest stars once what the page waits on is answered, then the next world picture read, else the backdrop's once every other lane is quiet. */
   #nextPicture(): Turn | undefined {
     const [urgent, normal, pictures, backdrop] = this.#lanes;
+    const quiet = !this.#running && !urgent.length && !normal.length;
+    const sky = this.#firstSky.length > 0 && quiet;
+    // The same moment's wait as the backdrop's below, after the page's own asks; the pictures do not hold it up.
+    const hold = this.#asksDone + BACKDROP_GAP_MS - performance.now();
+    if (sky && hold <= 0) return this.#firstSky.shift();
     const next = pictures.shift();
+    if (sky && !next) this.#again(hold);
     if (next || !backdrop.length || this.#running || urgent.length || normal.length) return next;
     // The backdrop waits a moment after another ask, so a chain of asks (a world's picture) keeps its place.
     const wait = this.#aboveDone + BACKDROP_GAP_MS - performance.now();
     if (wait <= 0) return backdrop.shift();
+    this.#again(wait);
+    return undefined;
+  }
+
+  /** Look for the next ask again in `wait` ms. */
+  #again(wait: number): void {
     this.#gap ??= setTimeout(() => {
       this.#gap = undefined;
       this.#pump();
     }, wait);
-    return undefined;
   }
 
   async urgently<T>(f: (session: ViewSession) => Promise<T>): Promise<T> {
@@ -1454,8 +1479,8 @@ export class Session implements ViewSession {
   }
 
   /** A sky read: behind every click, edit and world picture when it only feeds the backdrop (`#backdrop`), else in its turn. */
-  #read(request: Json, behind: boolean, lane = false): Promise<Raw> {
-    return behind ? this.#track(() => this.#backdrop((k) => call(k, request, lane)), true) : this.#call(request, false, { lane });
+  #read(request: Json, behind: boolean | "first", lane = false): Promise<Raw> {
+    return behind ? this.#track(() => this.#backdrop((k) => call(k, request, lane), behind === "first"), true) : this.#call(request, false, { lane });
   }
 
   flows(): readonly string[] {
@@ -1480,8 +1505,9 @@ export class Session implements ViewSession {
   }
 
   flowDoc(flow: string) {
-    const p = providerOf(this.#packs(), flow);
-    return p ? { doc: structuredClone(p.doc), pack: p.pack.id } : undefined;
+    const packs = this.#packs();
+    const p = providerOf(packs, flow);
+    return p ? { doc: structuredClone(p.doc), pack: p.pack.id, dims: kindDims(packs, p.doc) } : undefined;
   }
 
   trial<T>(candidate: StackCandidate, probe: (s: Probe) => Promise<T>): Promise<TrialResult<T>> {
@@ -1622,13 +1648,13 @@ export class Session implements ViewSession {
     return () => void this.#reopened.splice(this.#reopened.indexOf(listener) >>> 0, 1);
   }
 
-  async [MAKE_COPY](whose: Whose, since?: string): Promise<{ head: string; copy: Json }> {
+  async [MAKE_COPY](whose: Whose, since?: string): Promise<{ head: string; copy: Json; images: string[] }> {
     // Counted with the background's reads: no view of the GM's waits on it, and a press goes ahead of it. It goes ahead
     // of the GM's own queued sums: what a screen is told waits for its copy, and in its turn behind a voyage's sums the
     // players' header said the ship had arrived over 15 s late (31 Dec 2026).
     const r = await this.#track(() => this.#ahead(() => call(this.#client, { op: "audience_copy", ...whose, ...(since ? { since } : {}) } as Json)), true);
     if (r.type !== "copy_made") throw new Error(String(r.message ?? JSON.stringify(r)));
-    return { head: String(r.head), copy: r.copy as Json };
+    return { head: String(r.head), copy: r.copy as Json, images: (r.images as string[] | undefined) ?? [] };
   }
 
   async [TAKE_COPY](copy: Json, stack?: { added: unknown[]; campaign: unknown }): Promise<{ ok: true; head: string } | { ok: false; message: string }> {
@@ -2393,6 +2419,11 @@ export class Session implements ViewSession {
     return r.type === "air_optics_read" ? { ok: true, airs: (r as unknown as { airs: Json[] }).airs } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
+  async readEclipse(items: Json[]): Promise<{ ok: true; items: Json[] } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "read_eclipse", items });
+    return r.type === "eclipse_read" ? { ok: true, items: (r as unknown as { items: Json[] }).items } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
   async readShadowLight(items: Json[]): Promise<{ ok: true; items: Json[] } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "read_shadow_light", items });
     return r.type === "shadow_light_read" ? { ok: true, items: (r as unknown as { items: Json[] }).items } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
@@ -2410,9 +2441,9 @@ export class Session implements ViewSession {
     return { ok: true, frames: f.frames, label: f.label, source: f.source };
   }
 
-  async skyFromHere(ask: SkyAsk & { behind?: boolean; cone?: { l_deg: number; b_deg: number; half_angle_deg: number }; max_stars?: number; galaxies?: boolean; stars?: boolean; satellite_paths?: boolean; galaxy_light?: boolean; min_halo_msun?: number; galaxy_reach_mpc?: number; points?: boolean }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }> {
+  async skyFromHere(ask: SkyAsk & { behind?: boolean | "first"; cone?: { l_deg: number; b_deg: number; half_angle_deg: number }; max_stars?: number; galaxies?: boolean; stars?: boolean; satellite_paths?: boolean; galaxy_light?: boolean; min_halo_msun?: number; galaxy_reach_mpc?: number; points?: boolean }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }> {
     const { behind, ...rest } = ask;
-    const r = await this.#read({ op: "sky_from_here", ...rest } as Json, !!behind);
+    const r = await this.#read({ op: "sky_from_here", ...rest } as Json, behind ?? false);
     return r.type === "sky" ? { ok: true, sky: (r as unknown as { sky: Json }).sky } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
@@ -2530,9 +2561,9 @@ export class Session implements ViewSession {
     return r.type === "known_to" ? { ok: true, value: (r as unknown as { value: import("./known.ts").KnownTo }).value } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async tagsIn(scope?: string): Promise<{ ok: true; tags: import("./tags.ts").TagsRead } | { ok: false; message: string }> {
+  async tagsIn(scope?: string, at_s?: bigint): Promise<{ ok: true; tags: import("./tags.ts").TagsRead } | { ok: false; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, message: "only the game master reads every tag" };
-    const r = await this.#call({ op: "tags_in", ...(scope ? { scope } : {}) } as Json);
+    const r = await this.#call({ op: "tags_in", ...(scope ? { scope } : {}), ...(at_s !== undefined ? { at_s } : {}) } as unknown as Json);
     return r.type === "tags_read" ? { ok: true, tags: (r as unknown as { tags: import("./tags.ts").TagsRead }).tags } : { ok: false, message: String(r.message ?? JSON.stringify(r)) };
   }
 
@@ -2543,7 +2574,31 @@ export class Session implements ViewSession {
     return Object.fromEntries([...packs, ...(r.type === "campaign_tags_listed" ? of((r.pack as { tags?: unknown } | undefined)?.tags) : [])]);
   }
 
-  async editTag(t: { id: string; label?: string; about?: string; colour?: string; group?: string; group_label?: string; gone?: boolean }): Promise<{ ok: true } | { ok: false; message: string }> {
+  async tagLooks(): Promise<Record<string, { colour?: string; image?: string; mute?: string; off?: true }>> {
+    type Look = { colour?: string; carries?: Record<string, string> };
+    type Block = { groups?: (Look & { id: string })[]; tags?: (Look & { id: string; group?: string })[] };
+    const r = await this.#call({ op: "campaign_tags" });
+    const own = r.type === "campaign_tags_listed" ? (r.pack as { tags?: Block; worn?: Record<string, Look> } | undefined) : undefined;
+    const blocks = [...this.stack().base.flatMap((p) => (p.provides as { other?: { tags?: Block } } | undefined)?.other?.tags ?? []), ...(own?.tags ? [own.tags] : [])];
+    const groups = new Map(blocks.flatMap((b) => b.groups ?? []).map((g) => [g.id, g]));
+    const out: Record<string, { colour?: string; image?: string; mute?: string; off?: true }> = {};
+    const put = (id: string, t: Look, g?: Look) => {
+      const [colour, image, mute] = [t.colour ?? g?.colour, t.carries?.image ?? g?.carries?.image, t.carries?.mute ?? g?.carries?.mute];
+      const off = (t.carries?.off ?? g?.carries?.off) === "yes";
+      if (colour || image || mute || off) out[id] = { ...(off ? { off: true as const } : {}), ...(colour ? { colour } : {}), ...(image ? { image } : {}), ...(mute ? { mute } : {}) };
+    };
+    for (const t of blocks.flatMap((b) => b.tags ?? [])) put(t.id, t, groups.get(t.group ?? t.id.split(".")[0]!));
+    for (const [id, l] of Object.entries(own?.worn ?? {})) put(id, l);
+    return out;
+  }
+
+  async editTagGroup(g: { id: string; colour?: string; carries?: Record<string, string> }): Promise<{ ok: true } | { ok: false; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, message: "the game master keeps the tags" };
+    const w = await this.#write("edit_tag_group", g as unknown as Record<string, Json>);
+    return !w.ok ? { ok: false, message: w.message } : w.reply.type === "tag_group_edited" ? { ok: true } : { ok: false, message: JSON.stringify(w.reply) };
+  }
+
+  async editTag(t: { id: string; label?: string; about?: string; colour?: string; carries?: Record<string, string>; group?: string; group_label?: string; gone?: boolean }): Promise<{ ok: true } | { ok: false; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, message: "the game master keeps the tags" };
     const w = await this.#write("edit_tag", t as unknown as Record<string, Json>);
     return !w.ok ? { ok: false, message: w.message } : w.reply.type === "tag_edited" ? { ok: true } : { ok: false, message: JSON.stringify(w.reply) };

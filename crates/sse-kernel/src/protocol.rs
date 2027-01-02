@@ -484,6 +484,14 @@ pub struct OwnRow {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     #[ts(as = "Option<BTreeMap<String, SetFact>>", optional)]
     pub sets: BTreeMap<String, SetFact>,
+    /// The tags its tag blocks put on the thing (true) or take off (false).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[ts(as = "Option<BTreeMap<String, bool>>", optional)]
+    pub tags: BTreeMap<String, bool>,
+    /// The same, with why: what is noted once the chains have settled.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub said: Vec<sse_flow::tags::TagSaid>,
 }
 
 /// CT3: one fact a chain of the campaign's own sets.
@@ -1941,6 +1949,22 @@ pub enum Request {
         #[arg(code = "bad_shadow")]
         items: Vec<sse_light::shadow::ShadowAsk>,
     },
+    /// An eclipse seen from a place on the ground: each of `items` is
+    /// `sse_light::eclipse::EclipseAsk` `{id, star {at_m, radius_m}, bodies
+    /// [{at_m, radius_m, umbra?}], world_radius_m, air? {scale_height_m,
+    /// tau}}`, places in metres east, north and up. It says how much of the
+    /// star is hidden, the light left, and the sky's light left each way.
+    #[op(
+        light,
+        reads,
+        answers = "eclipse_read",
+        edge = "per item: 96 looks of 12 pieces of air each, one flow run a piece and body"
+    )]
+    ReadEclipse {
+        #[ts(type = "unknown[]")]
+        #[arg(code = "bad_eclipse")]
+        items: Vec<sse_light::eclipse::EclipseAsk>,
+    },
     /// How a system in the open universe was made (the Formation screen, F10):
     /// a grown system's formation request, re-run through the same pure
     /// pipeline as `run_formation`. Read-only; an imported or authored system
@@ -2636,9 +2660,10 @@ pub enum Request {
         at_s: Option<i64>,
     },
     /// K17 (editing design 10B, F4): orbital elements typed in another
-    /// convention, converted to the kernel's (the system's own plane, about
-    /// the host, with the orbit's own epoch). `measured_from` is `system`
-    /// (the default) or a plane `{pole_lon_rad, pole_lat_rad, zero_lon_rad?}`
+    /// convention, converted to the kernel's (the system's own plane, or for
+    /// a moon the plane its orbit keeps to, about the host, with the orbit's
+    /// own epoch). `measured_from` is `system` (the default), `host` (that
+    /// plane already) or a plane `{pole_lon_rad, pole_lat_rad, zero_lon_rad?}`
     /// in the system's frame (Earth's equator in an ecliptic frame: pole at
     /// longitude 90°, latitude 90° less the obliquity, zero 0). `centred_on`
     /// is `parent` (the default) or `shared`, the pair's shared centre,
@@ -7172,7 +7197,8 @@ pub enum Request {
     CampaignTags,
     /// TG10: every tag on every thing at or under `scope` (all of the
     /// universe without one), as the last word on it: what put it there (a
-    /// pack's rule with the facts it read, or the GM), what the GM holds off,
+    /// pack's rule with the facts it read, a flow's tag block with the value
+    /// it went by, or the GM), what the GM holds off,
     /// who knows it, and every tag the stack or the campaign declares, with
     /// its label, group and colour. GM only.
     #[op(
@@ -7186,12 +7212,19 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         scope: Option<String>,
+        /// The date the tags that flows put on are read at; the campaign's
+        /// now where left out.
+        #[serde(default)]
+        #[ts(optional, type = "number | bigint")]
+        at_s: Option<i64>,
     },
     /// TG10: name, describe, colour or group one of the campaign's own tags;
     /// what is left out stays as it is. `group` is a group's id, and with
     /// `group_label` a new one is made (an empty id takes the tag out of its
     /// group). `gone` takes the tag off the list of tags on offer: a thing
-    /// still carrying it keeps it. A pack's own tag is the pack's to change.
+    /// still carrying it keeps it. `carries` is what it carries besides a
+    /// colour (`image`); an empty text, or colour, goes back to its group's.
+    /// A pack's own tag is the pack's to change, all but what it wears.
     #[op(
         trivial,
         writes,
@@ -7213,6 +7246,9 @@ pub enum Request {
         colour: Option<String>,
         #[serde(default)]
         #[ts(optional)]
+        carries: Option<BTreeMap<String, String>>,
+        #[serde(default)]
+        #[ts(optional)]
         group: Option<String>,
         #[serde(default)]
         #[ts(optional)]
@@ -7220,6 +7256,27 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         gone: Option<bool>,
+    },
+    /// TG16: the colour a tag group gives its tags, and whatever else it
+    /// gives them to carry (`image`: `asset:<id>` or `builtin:<id>`), where a
+    /// tag has none of its own. Any group, a pack's too; what is left out
+    /// stays, and an empty text takes one away.
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        touches = "record",
+        answers = "tag_group_edited",
+        edge = "one record event"
+    )]
+    EditTagGroup {
+        id: String,
+        #[serde(default)]
+        #[ts(optional)]
+        colour: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        carries: Option<BTreeMap<String, String>>,
     },
     /// The master data sheet (MP1, `provides.reference`): with `table` and
     /// `id`, one row with its sources, the packs that set it and its
@@ -8247,6 +8304,11 @@ pub enum Response {
         #[ts(type = "unknown[]")]
         items: Vec<serde_json::Value>,
     },
+    /// `read_eclipse`: each of `items` is `sse_light::eclipse::Eclipse`.
+    EclipseRead {
+        #[ts(type = "unknown[]")]
+        items: Vec<serde_json::Value>,
+    },
     /// `describe_star`: `sse_formation::describe::Description` (the phase
     /// now with teff_k, luminosity_w and radius_m; each phase's ages in
     /// years; the remnant; the mass walls; notes and sources).
@@ -8411,6 +8473,11 @@ pub enum Response {
         parts: u32,
         #[ts(type = "unknown")]
         copy: serde_json::Value,
+        /// The campaign's own pictures its tags carry (`asset:<id>`), only
+        /// for the tags in the copy: the bytes go beside it (TG16).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(optional, as = "Option<Vec<String>>")]
+        images: Vec<String>,
     },
     /// `take_copy`: the copy now held, and the worlds on it whose faces may
     /// be drawn (nothing a face shows is kept from this audience). `touched`
@@ -9722,7 +9789,8 @@ pub enum Response {
         #[ts(type = "unknown")]
         pack: serde_json::Value,
     },
-    /// `tags_in`: `{things: {address: {on: [{tag, by: "gm" | "rule", rule?,
+    /// `tags_in`: `{things: {address: {on: [{tag, by: "gm" | "rule" | "flow", rule?,
+    /// flow?, at_s? (the date the flow was run for),
     /// why?: [{field, value}], tier, set_tier?: true}], held?: [tag],
     /// name?}}, tags: [{id, label, about?, why?, group?, colour?, pack, gone?}],
     /// groups: [{id, label, about?, colour?, pack}], tiers: [lowest..GM only]}`.
@@ -9734,6 +9802,12 @@ pub enum Response {
     TagEdited {
         #[ts(type = "unknown")]
         tag: serde_json::Value,
+        state_hash: String,
+    },
+    /// `edit_tag_group`: the group as it now stands.
+    TagGroupEdited {
+        #[ts(type = "unknown")]
+        group: serde_json::Value,
         state_hash: String,
     },
     /// `dressing`: candidates `[{id, world, rule, pack, template, label,

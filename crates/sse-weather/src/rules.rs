@@ -85,9 +85,30 @@ pub fn patch_dir(a_m: f64, lat_deg: f64, lon_deg: f64, x_km: f64, y_km: f64) -> 
     [0, 1, 2].map(|k| cd * c[k] + sd * (sx * e[k] + sy * nn[k]))
 }
 
+// plumbing: counts years from the world's own spring, in step with the seasons its orbit gives.
+/// Years since the northern spring that began nearest the universe's origin: the whole part numbers the year (the
+/// keyed draws' counter) and the rest is how far through it the day is.
+pub fn years(c: &Conditions, day: f64) -> f64 {
+    let year = c.year_days.max(1e-9);
+    match c.spring_day {
+        Some(spring) => (day - spring) / year + m::round(spring / year),
+        None => day / year,
+    }
+}
+
+// plumbing: the inverse of `years`.
+/// The day on which that many years ([`years`]) have gone by.
+pub fn day_of(c: &Conditions, years: f64) -> f64 {
+    match c.spring_day {
+        Some(spring) => spring + (years - m::round(spring / c.year_days.max(1e-9))) * c.year_days,
+        None => years * c.year_days,
+    }
+}
+
 /// Fraction of the year since northern spring.
 pub fn year_phase(c: &Conditions, date: Date) -> f64 {
-    let f = date.day / c.year_days.max(1e-9);
+    // The day first, so a date far from the origin keeps its full precision.
+    let f = (date.day - c.spring_day.unwrap_or(0.0)) / c.year_days.max(1e-9);
     f - m::floor(f)
 }
 
@@ -280,14 +301,29 @@ impl RuleBlock {
         offset_k: f64,
         l: &Layer,
     ) -> f64 {
+        self.cloud_base_over(c, p, lat, offset_k, 1.0, l)
+            .unwrap_or(l.base_m)
+    }
+
+    /// [`Self::cloud_base_m`] where the air by the ground holds `damp` of what it would over a sea; none where air rising
+    /// from there is still dry at the layer's top.
+    pub fn cloud_base_over(
+        &self,
+        c: &Conditions,
+        p: &Prepared,
+        lat: f64,
+        offset_k: f64,
+        damp: f64,
+        l: &Layer,
+    ) -> Option<f64> {
         if p.cond.as_ref().is_none_or(|x| x.substance != l.condensate) {
-            return l.base_m;
+            return Some(l.base_m);
         }
         const STEPS: usize = 64;
         let step = (l.top_m - l.base_m) / STEPS as f64;
         let wet = |i: usize| {
             let z = l.base_m + step * i as f64;
-            formations::lifted_saturates(&self.settings, c, p, lat, offset_k, z)
+            formations::lifted_saturates(&self.settings, c, p, lat, offset_k, damp, z)
         };
         // Rising air only cools, so once its vapour drops it stays so: the first wet step is found by halving.
         let (mut lo, mut hi) = (0, STEPS);
@@ -299,11 +335,7 @@ impl RuleBlock {
                 lo = mid + 1;
             }
         }
-        if lo == STEPS {
-            l.base_m
-        } else {
-            l.base_m + step * lo as f64
-        }
+        (lo < STEPS).then_some(l.base_m + step * lo as f64)
     }
 
     /// A cell as a picture of the world reads it: its clouds from their own bases, as a place's card gives them, and

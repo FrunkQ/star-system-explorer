@@ -33,6 +33,8 @@ pub(crate) struct Ask {
     pub epoch_myr: f64,
     /// The body and its moons, when asked by system and body (tides).
     pub raisers: Option<(sse_surface::Body, Vec<sse_climate::forcing::MoonPull>)>,
+    /// A day the world's northern spring began on (`Conditions::spring_day`), when asked by system, body and date.
+    pub spring_day: Option<f64>,
     /// The data sheet (the sea's optics, a giant's colours).
     pub sheet: std::sync::Arc<sse_reference::Reference>,
     /// `field` and `patch`: each cell's colour seen from above (P2).
@@ -116,7 +118,7 @@ pub(crate) fn weather(a: Ask) -> Out {
             }
         }
     };
-    let c: Conditions = match (a.conditions, a.world.as_deref()) {
+    let mut c: Conditions = match (a.conditions, a.world.as_deref()) {
         (Some(v), _) => serde_json::from_value(v)
             .map_err(|e| err("bad_conditions", format!("not weather conditions: {e}")))?,
         (None, Some(w)) => fixture(w)?,
@@ -127,6 +129,7 @@ pub(crate) fn weather(a: Ask) -> Out {
             ))
         }
     };
+    c.spring_day = a.spring_day;
     let pins: Vec<Pin> = a
         .pins
         .into_iter()
@@ -315,6 +318,8 @@ pub(crate) fn weather(a: Ask) -> Out {
                 sse_weather::place::place(&block, &c, date, a.lat, a.lon, a.ground, &pins, map);
             let mut out = to_json(&p);
             if let Some(f) = crate::falling::falls(&a.sheet, &block.settings, &c, &p.now) {
+                // What it is by the time it is down here: a flake may have melted on the way, or all of it dried.
+                out["now"]["falling"] = f.kind.clone().into();
                 out["now"]["falls"] = to_json(&f);
             }
             // Dry land has no sea state; ground nobody named might be either.

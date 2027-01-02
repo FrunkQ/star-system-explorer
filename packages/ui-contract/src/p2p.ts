@@ -21,6 +21,7 @@ import type { Json } from "./json.ts";
 import { readOldScreens, type OldScreens } from "./tube.ts";
 import { publicExport } from "./campaign.ts";
 import { EVERYONE } from "./access.ts";
+import { isPicture } from "./brand.ts";
 import { groundGrant } from "./landing.ts";
 import { stackForPlayers, type PlayersStack } from "./players-packs.ts";
 import { gunzipText, gzipText } from "./zip.ts";
@@ -119,6 +120,8 @@ export type Wire =
   | { t: "copy"; run: string; to: string; seq: number; copy: Json; stack?: StackOver }
   /** Session state for one screen: the clock, the data views granted, what it is shown, and its own seat when that changes. */
   | { t: "state"; run: string; to?: string; clock_yr: number; clock_words?: string; clock?: import("./clock.ts").TableClock; data_views: string[]; seats?: Seat[]; shown?: Shown; party?: Json | null; layouts?: Json[]; old_screens?: OldScreens; speed_marks?: boolean }
+  /** The campaign's own pictures the tags in that screen's copy carry (TG16), by name; each goes to a screen once. */
+  | { t: "pictures"; run: string; to: string; pictures: Record<string, string> }
   | { t: "beat"; run: string; to?: string; seq: number; state_hash: string }
   | { t: "snapshot"; from: string; to?: string }
   | { t: "bye"; run: string }
@@ -461,6 +464,8 @@ interface Peer {
   told: { seats: string; party: string; layouts: string; old_screens: string; speed_marks: boolean };
   /** What it is shown waits for the copy that goes with it. */
   waits: boolean;
+  /** The pictures it has been sent. */
+  pictures: Set<string>;
 }
 
 const same = (a: Whose, b: Whose) => JSON.stringify(a) === JSON.stringify(b);
@@ -512,6 +517,8 @@ export class GmHost {
   #problem: string | undefined;
   /** The stack as players may hold it, kept until the stack changes (packs are large). */
   #stack: { packs: PlayersStack; over: string } | null = null;
+  /** One of the campaign's own pictures by name (`asset:<id>`), as a data URI; null when it is not held. */
+  pictureOf: (ref: string) => Promise<string | null> = async () => null;
   /** The party's ship as one audience is told of it; undefined while that is being asked (it keeps what it had). */
   partyAs: (party: Json, audience: string) => Json | null | undefined = () => null;
   onChange: (s: HostState) => void = () => {};
@@ -569,7 +576,7 @@ export class GmHost {
           const had = this.#players.get(m.from);
           const seat = m.t === "hello" ? this.#joinAs(m.seat, m.key) : (had?.seat ?? "table");
           const screen = m.t === "hello" && m.screen && typeof m.screen.id === "string" ? m.screen.id : had?.screen;
-          this.#players.set(m.from, { seat, ...(screen !== undefined ? { screen } : {}), copy: had?.copy ?? null, seq: had?.seq ?? 0, told: had?.told ?? { seats: "", party: "", layouts: "", old_screens: "", speed_marks: true }, waits: had?.waits ?? false });
+          this.#players.set(m.from, { seat, ...(screen !== undefined ? { screen } : {}), copy: had?.copy ?? null, seq: had?.seq ?? 0, told: had?.told ?? { seats: "", party: "", layouts: "", old_screens: "", speed_marks: true }, waits: had?.waits ?? false, pictures: new Set() });
           if (m.t === "hello" && m.screen && typeof m.screen.id === "string") this.onScreen({ id: m.screen.id, name: String(m.screen.name ?? ""), role: String(m.screen.role ?? m.seat ?? "table"), ...(m.screen.output === true ? { output: true } : {}), ...(m.screen.local === true ? { local: true } : {}) });
           this.#sendManifest(hub, m.from);
           this.#changed();
@@ -739,9 +746,11 @@ export class GmHost {
   /** Whose copy a screen has: its audience, through its lens, with the ground of the world it is shown a landing on. */
   #whose(p: Peer): Whose {
     const shown = this.#shownTo(p);
-    const ground = shown && "scope" in shown ? groundGrant(shown, () => true) : null;
-    const lens = this.#seatOf(p)?.lens;
-    return { audience: this.#audience(p), ...(lens ? { lens } : {}), ...(ground ? { grounds: [ground.body] } : {}) };
+    const seat = this.#seatOf(p);
+    // A tab of its console is opened on the screen itself, so the ground it shows goes with the copy too (CN1).
+    const grounds = [...new Set([shown, ...(seat?.console ?? []).map((e) => e.shown), ...(seat?.parts ?? []).flatMap((x) => [x.shown, ...(x.console ?? []).map((e) => e.shown)])].flatMap((s) => (s && "scope" in s ? (groundGrant(s, () => true)?.body ?? []) : [])))];
+    const lens = seat?.lens;
+    return { audience: this.#audience(p), ...(lens ? { lens } : {}), ...(grounds.length ? { grounds } : {}) };
   }
 
   /** What a screen is told besides its copy: its own seat, the party's ship and the layouts it may be asked to wear. */
@@ -749,7 +758,7 @@ export class GmHost {
     const seat = this.#seatOf(p);
     const shown = this.#shownTo(p);
     const { shown: _own, ...bare } = seat ?? {};
-    const wears = new Set([...(seat?.screens ?? []), ...(shown && "scope" in shown && shown.screen ? [shown.screen] : [])]);
+    const wears = new Set([seat, ...(seat?.parts ?? [])].flatMap((x) => [...(x?.screens ?? []), ...[x === seat ? shown : x?.shown].flatMap((s) => (s && "scope" in s && s.screen ? [s.screen] : []))]));
     return {
       seats: seat ? [structuredClone(bare) as Seat] : [],
       party: this.#party === undefined ? null : this.#full(p) ? this.#party : this.partyAs(this.#party, this.#audience(p)),
@@ -841,6 +850,7 @@ export class GmHost {
         const restack = p.copy.stack !== stack.over;
         if (made.head !== p.copy.head || restack) this.#hub?.send({ t: "copy", run, to: peer, seq: ++p.seq, copy: made.copy, ...(restack ? { stack: { added: stack.packs.added, campaign: stack.packs.campaign } } : {}) });
         p.copy = { whose: g.whose, head: made.head, stack: stack.over };
+        await this.#sendPictures(peer, p, made.images);
         // What it is shown may have moved on again while this was made: then it waits for the next.
         const again = p.waits && !same(g.whose, this.#whose(p));
         if (again) this.#copySoon();
@@ -850,6 +860,20 @@ export class GmHost {
         }
       }
     }
+  }
+
+  /** The pictures the tags in a screen's copy carry, which only the kernel names (copy.rs): none is sent for a tag it has not been told of. */
+  async #sendPictures(peer: string, p: Peer, refs: readonly string[]) {
+    const run = this.#base.run;
+    const pictures: Record<string, string> = {};
+    for (const ref of refs) {
+      if (p.pictures.has(ref)) continue;
+      const src = await this.pictureOf(ref).catch(() => null);
+      if (isPicture(src)) pictures[ref] = src;
+    }
+    if (!Object.keys(pictures).length || run !== this.#base.run || this.#players.get(peer) !== p) return;
+    for (const ref of Object.keys(pictures)) p.pictures.add(ref);
+    this.#hub?.send({ t: "pictures", run, to: peer, pictures });
   }
 
   /** Give one screen all it starts from. */
@@ -874,7 +898,9 @@ export class GmHost {
       const { opening_export: _campaign, ...base } = this.#base;
       const { packs, over } = this.#playersStack();
       p.copy = { whose, head: made.head, stack: over };
+      p.pictures = new Set();
       this.#hub?.send({ t: "manifest", to: peer, manifest: { ...base, packs: packs.opening, log: [], copy: made.copy, seq: ++p.seq, ...(over ? { stack: { added: packs.added, campaign: packs.campaign } } : {}), state_hash: made.head, ...common } });
+      await this.#sendPictures(peer, p, made.images);
       if (!same(whose, this.#whose(p))) {
         p.waits = true;
         this.#copySoon();
@@ -1071,6 +1097,11 @@ export class PlayerReplica {
   get speedMarks(): boolean {
     return this.#speedMarks;
   }
+  /** The campaign's own pictures this screen has been sent for the tags it knows of (TG16), by name. */
+  get pictures(): Readonly<Record<string, string>> {
+    return this.#pictures;
+  }
+  #pictures: Record<string, string> = {};
   /** The layouts the GM made (PB13) that this screen may be asked to wear, as screen documents named by id. */
   get layouts(): readonly Json[] {
     return this.#layouts;
@@ -1151,6 +1182,10 @@ export class PlayerReplica {
     if (m.t === "request") return;
     if (m.t === "bye") return this.#set({ state: "offline", seq: this.#seq, state_hash: this.#hash, since: this.#now() });
     this.#heard();
+    if (m.t === "pictures") {
+      for (const [ref, src] of Object.entries(m.pictures ?? {})) if (isPicture(src)) this.#pictures = { ...this.#pictures, [ref]: src };
+      return this.onUpdate();
+    }
     if (this.#status.state === "resync") return;
     if (m.t === "event") {
       const e = m.entry;
@@ -1242,6 +1277,7 @@ export class PlayerReplica {
     }
     if (hash !== man.state_hash) return this.#set({ state: "reload", reason: "This screen's kernel opened the universe differently from the game master's. Reload to match." });
     this.#session = s;
+    if (this.#run !== man.run) this.#pictures = {};
     this.#run = man.run;
     this.#as = who;
     this.#hash = hash;

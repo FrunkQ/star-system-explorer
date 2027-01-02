@@ -6,6 +6,7 @@ import { cameraDome, domeFor, domeSample, nebulaVeil, DOME_LONG_WHITE, DOME_SKY_
 import { drawSky, pix2angRing, skyCamera } from "../src/sky.ts";
 import { siteSkyTurn, starsOverSite } from "../src/night-sky.ts";
 import { holeSky } from "../src/hole-sky.ts";
+import { toeTakes } from "../src/star-light.ts";
 import { paintSpaceBehind } from "../src/space-behind.ts";
 import { adaptingWeights, galaxiesBehind } from "../src/stars-behind.ts";
 import { EYE_FADE_MS, readGalaxies, readNebulae, readPoints, SKY_PARTS, SkyStore, type KeptSky, type SkyReader } from "../../ui-contract/src/index.ts";
@@ -355,13 +356,37 @@ test("a sky wanted now does not wait for one that waits for a quiet moment, and 
   stop();
 });
 
-test("a long exposure lifts the band's core to its share of white, never below the stars' gain", () => {
+test("a long exposure lifts the band's core to its share of white, the same whatever the stars' gain", () => {
   const d = skyDome(sky(glowOf((b) => 20 + 6 * Math.abs(b))), null, 128)!;
   assert.ok(d.bright > 0);
   const g = domeGain(d, 1);
   assert.ok(Math.abs(d.bright * g - DOME_LONG_WHITE) < 1e-12);
-  assert.equal(domeGain(d, 10 * g), 10 * g);
+  // The stars' gain grows as a picture shrinks: a small globe's sky is no brighter than the same sky filling the screen.
+  assert.equal(domeGain(d, 10 * g), g);
   assert.equal(domeGain({ bright: 0 }, 3), 3);
+});
+
+test("the lifted band reaches the screen in its own faint colour, not as a brown fill (behind Saturn, 1 Jan 2027)", () => {
+  // PBR Neutral below its shoulder, written out as Khronos gives it (the finish draws it through three.js).
+  const neutral = (c: number[]) => {
+    const x = Math.min(...c);
+    const off = x < 0.08 ? x - 6.25 * x * x : 0.04;
+    return c.map((v) => v - off);
+  };
+  const level = (v: number) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+  // The glow behind Saturn in 2017 as the dome held it, lifted so that its mean is the band's core.
+  const glow = [0.0489, 0.0342, 0.0209].map((v) => (v * DOME_LONG_WHITE) / ((0.0489 + 0.0342 + 0.0209) / 3));
+  const shown = neutral(glow.map((v) => v + toeTakes(Math.min(...glow))));
+  for (let c = 0; c < 3; c++) assert.ok(Math.abs(shown[c]! - glow[c]!) < 1e-9, "shown as it was asked for");
+  // On the screen: dark, and a warm grey. It was 49, 34, 9 of 255.
+  const px = shown.map(level);
+  assert.ok(Math.max(...px) < 40, `faint (${px.map(Math.round)})`);
+  assert.ok(Math.max(...px) < 2 * Math.min(...px), `its own colour, not brown (${px.map(Math.round)})`);
+  assert.ok(Math.min(...px) > 10, "and still there");
+  for (const m of [0, 1e-4, 0.01, 0.039, 0.04, 0.3]) assert.ok(Math.abs(neutral([m + toeTakes(m), 0.5, 0.5])[0]! - m) < 1e-9, `any level (${m})`);
+  const d = skyDome(sky(glowOf((b) => 20 + 6 * Math.abs(b))), null, 128)!;
+  assert.equal(domeFor(d, "lifted", 1).dome_shown, true);
+  assert.equal(domeFor(d, "eye", 1).dome_shown, undefined, "the eye's own sky is left as it is");
 });
 
 test("a long exposure takes the sky's even level off, so the darkest tenth is black and the band stands on it", () => {

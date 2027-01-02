@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAP_TURNS, compassGrid, dragTurn, hexAt, hexCentres, mapHexCentre, niceRings, hexGrid, mapDistance, projectPoint, readLocalStars, squareGrid, starOnMap, subsectorLines, travellerHex } from "../src/local-map.ts";
+import { MAP_TURNS, compassGrid, hexAt, hexCentres, mapHexCentre, niceRings, hexGrid, mapDistance, projectPoint, readLocalStars, squareGrid, starOnMap, subsectorLines, travellerHex } from "../src/local-map.ts";
 import { bearingTo } from "../src/by-hand.ts";
 
 const close = (a: number, b: number, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} vs ${b}`);
@@ -19,12 +19,12 @@ test("seen from above a map point keeps its place and its height is invisible; e
   close(projectPoint(p, MAP_TURNS.above, 3).y, 4);
 });
 
-test("turning keeps lengths on the plane; a drag turns and tilts, the tilt held between edge-on and from above", () => {
+test("turning keeps lengths on the plane, and from underneath what was nearer is farther", () => {
   const p = projectPoint({ x: 3, y: 4, z: 0 }, { yaw_deg: 37, tilt_deg: 90 });
   close(Math.hypot(p.x, p.y), 5);
-  const t = dragTurn({ yaw_deg: 170, tilt_deg: 80 }, 50, 100);
-  assert.ok(t.yaw_deg >= -180 && t.yaw_deg < 180, String(t.yaw_deg));
-  close(t.tilt_deg, 90);
+  const up = { x: 0, y: 0, z: 2 };
+  close(projectPoint(up, { yaw_deg: 37, tilt_deg: 30 }).depth, -projectPoint(up, { yaw_deg: 37, tilt_deg: -30 }).depth);
+  close(projectPoint(up, { yaw_deg: 37, tilt_deg: 30 }).y, projectPoint(up, { yaw_deg: 37, tilt_deg: -30 }).y);
 });
 
 test("a hex's centre and the hex at a point agree, and hexes a parsec across sit a parsec apart in a column", () => {

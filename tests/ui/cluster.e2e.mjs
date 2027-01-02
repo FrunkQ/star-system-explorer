@@ -206,6 +206,17 @@ try {
     await shot(gm, "gz5-nearby-edge-real");
     await view(gm, "Scale", "Readable");
     await view(gm, "Seen from", "Tilted");
+    // The wheel goes on past a level's ends until `there` is on the page, and nothing of the last level is left over it.
+    const wheel = async (way, there) => {
+      const pic = await gm.locator("[data-level-page], [data-level-picture]").first().boundingBox();
+      await gm.mouse.move(pic.x + pic.width * 0.35, pic.y + pic.height * 0.5);
+      for (let i = 0; i < 90 && !(await gm.locator(there).count()); i++) {
+        await gm.mouse.wheel(0, way === "in" ? -120 : 120);
+        await gm.waitForTimeout(120);
+      }
+      await gm.locator(there).first().waitFor({ timeout: 60000 });
+      await gm.waitForFunction(() => document.querySelector("[data-between-levels]")?.hidden, null, { timeout: 60000 });
+    };
     let trueNote = "";
     if (TRUE) {
       // UR4b: True, the galaxies in 3D in the one picture behind the levels, ours among them; each marked one is where the
@@ -223,20 +234,10 @@ try {
       await shot(gm, "ur4b-nearby-neighbourhood-true");
       // The wheel goes on past the level's ends (Alex, 31 Dec 2026: "the mouse wheel to zoom from gaactic thread to pebble"):
       // in to our galaxy, out again through here to the web, in the one picture.
-      const wheel = async (way, there) => {
-        const pic = await gm.locator("[data-level-picture]").boundingBox();
-        await gm.mouse.move(pic.x + pic.width * 0.35, pic.y + pic.height * 0.5);
-        for (let i = 0; i < 90 && !(await gm.locator(there).count()); i++) {
-          await gm.mouse.wheel(0, way === "in" ? -120 : 120);
-          await gm.waitForTimeout(120);
-        }
-        await gm.locator(there).first().waitFor({ timeout: 60000 });
-        await gm.waitForFunction(() => document.querySelector("[data-between-levels]")?.hidden, null, { timeout: 60000 });
-        assert.equal(await gm.locator("[data-level-picture]").count(), 1, `one picture at ${there}`);
-      };
       await wheel("in", "[data-galaxy-3d]");
       await wheel("out", "[data-galaxies-3d]");
       await wheel("out", "[data-web-dist]");
+      assert.equal(await gm.locator("[data-level-picture]").count(), 1, "one picture still");
       await shot(gm, "ur4b-wheel-to-the-web");
       await wheel("in", "[data-galaxies-3d]");
       await gm.waitForFunction(() => Number(document.querySelector(".clu [data-nearby]")?.getAttribute("data-nearby")) > 0, null, { timeout: 120000 });
@@ -267,7 +268,19 @@ try {
     assert.equal(await styleSeen(), "chart tilted", "Chart turned in space");
     await view(gm, "Seen from", "Above");
     await gm.waitForFunction(() => document.querySelector(".clu[data-cluster-seen]")?.getAttribute("data-cluster-seen") === "above", null, { timeout: 10000 });
-    const nearbyNote = `galaxies nearby: ${inGroup} in the group, ${inHood} in the neighbourhood (${morphs.join(", ")}), ${pairsSeen} bound pairs, the group's edge at ${edgeMpc} Mpc, ${streamsNow} streams, Run and a typed date with ${midGhosts} satellites halfway, web threads${trueNote}, Free turned to ${turned}`;
+    // UR4e: the chart's wheel turns the page to the next level's: in to our galaxy, out to the whole web, and back.
+    const pageOf = { galaxy: ".gal [data-level-page='galaxy']", nearby: ".clu [data-level-page='nearby']", filament: ".foam [data-level-page='filament']", web: ".foam [data-level-page='web']" };
+    await wheel("in", pageOf.galaxy);
+    await wheel("out", pageOf.nearby);
+    await wheel("out", pageOf.filament);
+    await wheel("out", pageOf.web);
+    await shot(gm, "ur4e-chart-wheel-to-the-web");
+    await wheel("in", pageOf.filament);
+    await wheel("in", pageOf.nearby);
+    assert.equal(await gm.locator("[data-level-page]").count(), 1, "one page at a time");
+    assert.equal(await styleSeen(), "chart above", "still the chart, from Above");
+    await gm.waitForFunction(() => Number(document.querySelector(".clu [data-nearby]")?.getAttribute("data-nearby")) > 0, null, { timeout: 120000 });
+    const nearbyNote = `galaxies nearby: ${inGroup} in the group, ${inHood} in the neighbourhood (${morphs.join(", ")}), ${pairsSeen} bound pairs, the group's edge at ${edgeMpc} Mpc, ${streamsNow} streams, Run and a typed date with ${midGhosts} satellites halfway, web threads${trueNote}, Free turned to ${turned}, the chart's wheel in to our galaxy, out to the whole web and back`;
 
     // Make this home (GZ12 set_home), on the Edit desk only, from Halo cells: another halo becomes home, and its cell takes the name.
     await desk(gm, "Edit");

@@ -14,13 +14,13 @@
   HUD in those two, the web's threads through the neighbourhood lie on our disc's plane, from the kernel's web slice.
 -->
 <script lang="ts">
-  import { onDestroy, untrack } from "svelte";
+  import { onDestroy, tick, untrack } from "svelte";
   import { InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
   import { camAxes, closingIn, farLonger, LEVEL_WIDTHS, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, SPACE_CSS, SPACE_MARK_CSS, zoomCam, type EyeAt, type LevelPicture, type OrbitCam, type StageCamera, type StageCameraSpec, type Vec3 } from "../../../renderer/src/index.ts";
   import NearbyGalaxies from "./NearbyGalaxies.svelte";
   import GalaxyName from "../../galaxy-chart/src/GalaxyName.svelte";
   import { wireInk, wireSvg, type WireLook } from "../../galaxy-chart/src/wire.ts";
-  import { constant, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyLabel, type GalaxyNames, galaxyDistanceWords, colourOutside, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, projectNearby, readableFactor, readableAt, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type FrameMark, type FrameTime, type HomeGalaxy, type ViewPort, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { constant, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyLabel, type GalaxyNames, type Grade, galaxyDistanceWords, colourOutside, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, projectNearby, readableFactor, readableAt, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type FrameMark, type FrameTime, type HomeGalaxy, type ViewPort, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -42,6 +42,7 @@
     onname,
     picture = null,
     exposure = 1,
+    grade = null,
     reframe = 0,
     onturned,
     onport,
@@ -64,7 +65,7 @@
      * In the one frame (UF2): the picture fills the frame; the reach, the chips and the galaxy's card are in the info
      * panel; the words, the scale and the satellites' time go to the frame through `onframe`, whose time bar plays them.
      */
-    onframe?: (f: { words: string; m_per_px: number | null; time: FrameTime | null; refining: boolean }) => void;
+    onframe?: (f: { words: string; m_per_px: number | null; time: FrameTime | null; refining: boolean; dark: boolean }) => void;
     /** The frame's time bar only shows where now sits (Play, 17.5). */
     readOnly?: boolean;
     /** Bumped by the frame's Home: back to the group, nothing picked, the campaign's date. */
@@ -79,6 +80,8 @@
     picture?: LevelPicture | null;
     /** The camera's own brightness over auto's. */
     exposure?: number;
+    /** True: the camera's contrast and filter (renderer grade.ts). */
+    grade?: Grade | null;
     /** Bumped when a way of seeing it is asked for again: framed anew. */
     reframe?: number;
     /** A hand turned True: the way of seeing it is Free. */
@@ -102,26 +105,19 @@
   let pan = $state.raw<[number, number]>([0, 0]);
   let byHand = false;
   const free = $derived<NearbyTurn>({ yaw_deg: (-Math.PI / 2 - yaw) / RAD, tilt_deg: Math.max(0, Math.min(90, 90 - pitch / RAD)) });
-  const turn = $derived(turnOf(isTrue ? "free" : seen, free));
+  // The wheel brought the camera here from a picture that was turned: it stays turned so until a framing is asked for.
+  let carried = $state(false);
+  const way = $derived<NearbySeen>(isTrue || carried ? "free" : seen);
+  const turn = $derived(turnOf(way, free));
   const cosTilt = $derived(Math.cos((turn.tilt_deg * Math.PI) / 180));
   let saw = untrack(() => `${seen} ${reframe}`);
   $effect(() => {
     const now = `${seen} ${reframe}`;
     if (now === saw) return;
     saw = now;
+    carried = false;
     if (seen !== "free") untrack(() => (({ yaw, pitch } = ofTurn(turnOf(seen))), (pan = [0, 0]), (byHand = false)));
   });
-  let drag: { x: number; y: number; at: NearbyTurn } | null = null;
-  const down = (e: PointerEvent) => {
-    if (seen !== "free" || isTrue) return;
-    drag = { x: e.clientX, y: e.clientY, at: { ...free } };
-    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
-  };
-  const moveDrag = (e: PointerEvent) => {
-    if (!drag) return;
-    ({ yaw, pitch } = ofTurn({ yaw_deg: drag.at.yaw_deg + (e.clientX - drag.x) * 0.4, tilt_deg: Math.max(0, Math.min(90, drag.at.tilt_deg + (e.clientY - drag.y) * 0.3)) }));
-  };
-  const up = () => (drag = null);
 
   let read = $state.raw<NearbyRead | null>(null);
   let failed = $state<string | null>(null);
@@ -151,6 +147,8 @@
   const widthOf = (reach_mpc: number) => (reach_mpc * S) / (S / 2 - 24);
   let dist = $state(untrack(() => offFor(widthOf(1.5))));
   const width = $derived(2 * dist * Math.tan(FOV / 2));
+  /** How far out the page is drawn to, middle to edge: a chart by its width, whatever the wheel has made it. */
+  const D = $derived(isTrue ? R : (width * (S / 2 - 24)) / S);
   function goReach(id: NearbyReach) {
     reach = id;
     dist = offFor(widthOf(R));
@@ -159,7 +157,9 @@
   function put(o: OrbitCam) {
     ({ yaw, pitch, dist } = o);
     pan = [o.pan[0], o.pan[1]];
-    // How far out the page is about follows the hand: the reach nearest what the picture shows.
+    // How far out the page is about follows the hand: the reach nearest what the picture shows; on a chart the least that
+    // holds all of it, so its corners are not empty.
+    if (!isTrue) return void (reach = (NEARBY_REACHES.find((x) => x.mpc >= 0.98 * D) ?? NEARBY_REACHES.at(-1)!).id);
     const off = (x: { mpc: number }) => Math.abs(Math.log((2 * dist * Math.tan(FOV / 2)) / widthOf(x.mpc)));
     reach = NEARBY_REACHES.reduce((a, b) => (off(b) < off(a) ? b : a)).id;
   }
@@ -175,7 +175,7 @@
    * null where True's camera has it behind. */
   type On = { x: number; y: number; fx: number; fy: number; depth: number; k: number };
   function proj(p: readonly [number, number, number]): On | null {
-    if (!at3) return { ...projectNearby(p, seen, S, R, 24, free), k: (S / 2 - 24) / R };
+    if (!at3) return { ...projectNearby([p[0] - pan[0], p[1] - pan[1], p[2]], way, S, D, 24, free), k: (S / 2 - 24) / D };
     const a = on3(p);
     if (!a) return null;
     const foot = on3([p[0], p[1], 0]) ?? a;
@@ -194,7 +194,7 @@
     return ps.map((q) => { const m = proj(q); const d = m ? `${pen ? "L" : "M"}${px(m.x)} ${px(m.y)}` : ""; pen = !!m; return d; }).join(" ");
   };
   // A chart draws its galaxies by its reach's one factor; True by the picture's width, so nothing jumps as the wheel turns.
-  const factor = $derived(isTrue ? readableAt(width) : readableFactor(R));
+  const factor = $derived(isTrue ? readableAt(width) : readableFactor(D));
   const inReach = $derived(read ? withinReach(read.galaxies, R) : []);
   const home = $derived(read && read.home_r200_mpc && read.home_halo_msun ? { r200_mpc: read.home_r200_mpc, mass_msun: read.home_halo_msun } : null);
   // Drawn far side first, so nearer galaxies sit over farther ones.
@@ -202,7 +202,7 @@
   const MARKED = 40;
   const placedAt = (g: NearGalaxy) => {
     const m = proj(nearbyAt(g));
-    return m && { g, ...m, r: at3 ? (g.half_light_kpc / 1e3) * m.k * (scale === "readable" ? factor : 1) : nearbyRadius(g, S, R, scale, factor), colour: galaxyColour(colourOutside(g)) };
+    return m && { g, ...m, r: at3 ? (g.half_light_kpc / 1e3) * m.k * (scale === "readable" ? factor : 1) : nearbyRadius(g, S, D, scale, factor), colour: galaxyColour(colourOutside(g)) };
   };
   const marks = $derived(
     (isTrue ? inReach.filter((g, i) => i < MARKED || g.address === picked) : inReach)
@@ -399,8 +399,9 @@
           },
           limits: () => limits,
           fovY: () => FOV,
-          touchTurns: () => seen === "free",
-          onturned: () => seen !== "free" && onturned?.(),
+          touchTurns: () => way === "free" || way === "above",
+          onturned: () => way !== "free" && way !== "above" && onturned?.(),
+          flat: () => way === "above",
           onpress: pressed,
           zoom: zoomed,
           toPose: (c) => poseOfOrbit(c, camFrame()),
@@ -415,8 +416,20 @@
   function arrive({ eye, look }: EyeAt) {
     const d = [eye[0] - look[0], eye[1] - look[1], eye[2] - look[2]] as const;
     const r = Math.hypot(...d) || 1;
-    put({ yaw: Math.atan2(d[1], d[0]), pitch: Math.asin(Math.max(-1, Math.min(1, d[2] / r))), dist: Math.max(limits.near, Math.min(limits.far, r)), pan: [look[0], look[1]] });
+    const high = Math.asin(Math.max(-1, Math.min(1, d[2] / r)));
+    // From above on both sides, the page keeps north up; else it is seen from where the last level was.
+    carried = !isTrue && !(seen === "above" && high > 1.45);
+    put({ ...(isTrue || carried ? { yaw: Math.atan2(d[1], d[0]), pitch: high } : { yaw, pitch }), dist: Math.max(limits.near, Math.min(limits.far, r)), pan: [look[0], look[1]] });
   }
+  // Drawn on the page, its hand is the same and the wheel goes on from it the same.
+  $effect(() => {
+    const [el, front, hand] = [mapEl, picture, spec];
+    if (isTrue || !el || !front || !hand || !read) return;
+    return untrack(() => {
+      const p = front.page(el, { level: "nearby", frame: () => ({ home: [0, 0, 0], m_per_unit: MPC_M }), arrive, hand, drawn: () => tick() });
+      return () => p.dispose();
+    });
+  });
   const seat = $derived(picture ? (el: HTMLElement) => picture!.sit(el, { level: "nearby", frame: () => ({ home: [0, 0, 0], m_per_unit: MPC_M }), arrive }) : null);
 
   // Under HUD: the web's threads on our disc's plane, from a web slice through home (the web's axes are the
@@ -505,7 +518,7 @@
     };
   });
   $effect(() => {
-    onframe?.({ words: frameWords, m_per_px: mPerPx, time: frameTime, refining: !read && !failed });
+    onframe?.({ words: frameWords, m_per_px: mPerPx, time: frameTime, refining: !read && !failed, dark: !!read });
   });
 </script>
 
@@ -517,14 +530,14 @@
   {/if}
   {#if !failed && (read || isTrue)}
     <div class="split">
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex (True's camera takes the arrows and + and − here) -->
-      <figure class="map" class:hand={isTrue} style:background={isTrue ? SPACE_CSS : undefined} tabindex={isTrue ? 0 : undefined} bind:this={mapEl} bind:clientWidth={mapW} bind:clientHeight={mapH}>
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex (the camera takes the arrows and + and − here) -->
+      <figure class="map" class:hand={isTrue || !!picture} style:background={isTrue ? SPACE_CSS : undefined} tabindex={isTrue || picture ? 0 : undefined} bind:this={mapEl} bind:clientWidth={mapW} bind:clientHeight={mapH}>
         {#if isTrue && spec}
-          <NearbyGalaxies {read} home={ourGalaxy} at={at3} {seat} camera={spec} exposure={farLonger((width / Math.max(1, mapH)) / (scale === "readable" ? factor : 1))} ev={exposure} size={scale === "readable" ? factor : 1} satellites={playT === null} onstage={(s) => onport?.(s?.port ?? null)} />
+          <NearbyGalaxies {read} home={ourGalaxy} at={at3} {seat} camera={spec} exposure={farLonger((width / Math.max(1, mapH)) / (scale === "readable" ? factor : 1))} ev={exposure} {grade} size={scale === "readable" ? factor : 1} satellites={playT === null} onstage={(s) => onport?.(s?.port ?? null)} />
         {/if}
         {#if read}
-        <svg bind:this={wireEl} class:wire={isWire} style={isWire ? `--wire-line: ${ink.line.stroke}; --wire-op: ${ink.line.strokeOpacity}` : undefined} class:over={isTrue} data-nearby-look={look} viewBox="0 0 {S} {S}" role="img" aria-label="Galaxies within {R} megaparsecs of home, {seen === 'above' ? 'seen from above our disc' : seen === 'edge' ? 'seen edge-on along our disc' : seen === 'free' ? 'turned freely: drag to turn' : 'seen tilted'}{isTrue ? ', each in its own light' : ''}" onpointerleave={() => (hover = null)} onpointerdown={down} onpointermove={moveDrag} onpointerup={up} onpointercancel={up} class:turning={seen === "free" && !isTrue} data-nearby-turn={seen === "free" ? `${Math.round(turn.yaw_deg)} ${Math.round(turn.tilt_deg)}` : ""}>
-          {#if !isTrue}<rect class="ground" x="0" y="0" width={S} height={S} />{/if}
+        <svg bind:this={wireEl} class:wire={isWire} style={isWire ? `--wire-line: ${ink.line.stroke}; --wire-op: ${ink.line.strokeOpacity}` : undefined} class:over={isTrue} data-nearby-look={look} viewBox="0 0 {S} {S}" role="img" aria-label="Galaxies within {R} megaparsecs of home, {seen === 'above' ? 'seen from above our disc' : seen === 'edge' ? 'seen edge-on along our disc' : seen === 'free' ? 'turned freely: drag to turn' : 'seen tilted'}{isTrue ? ', each in its own light' : ''}" onpointerleave={() => (hover = null)} class:turning={way === "free" && !isTrue} data-nearby-turn={seen === "free" ? `${Math.round(turn.yaw_deg)} ${Math.round(turn.tilt_deg)}` : ""}>
+          {#if !isTrue}<rect class="ground" x={-4 * S} y={-4 * S} width={9 * S} height={9 * S} />{/if}
           {#if !isTrue || L}
             {#if isTrue}
               <path class="plane" d={rim} />
@@ -578,7 +591,6 @@
               role="button"
               tabindex="0"
               aria-label="{nameOf(m.g.address)}: {galaxyTypeWords(m.g.morphology)}, {galaxyDistanceWords(m.g.distance_mpc)} away"
-              onclick={() => !isTrue && choose(m.g)}
               onkeydown={(e) => (e.key === "Enter" || e.key === " ") && choose(m.g)}
               onpointerenter={() => (hover = m.g.address)}
               data-galaxy={m.g.address}
@@ -647,7 +659,7 @@
         <p class="chips">
           <span class="chip" data-nearby-scale={scale}>{scale === "readable" ? `galaxies drawn ${Math.round(factor)} times size` : "true sizes: most are points of light"}</span>
           {#if isTrue}<span class="chip" data-true-chip>True: each galaxy in 3D in its own light, made by rule from its type, size, tilt, colour and star formation; visible light only</span>{/if}
-          {#if isTrue}<span class="chip">drag to turn it; the wheel goes on out to the web and in to our galaxy</span>{:else if seen === "free"}<span class="chip">drag the map to turn it</span>{/if}
+          {#if isTrue}<span class="chip">drag to turn it; the wheel goes on out to the web and in to our galaxy</span>{:else if seen === "free"}<span class="chip">drag the map to turn it; the wheel goes on out to the web and in to our galaxy</span>{:else}<span class="chip">the wheel goes on out to the web and in to our galaxy</span>{/if}
         </p>
         <div class="card" data-galaxy-card={one?.address ?? ""}>{@render galaxyCard()}</div>
       </InfoPanel>
@@ -723,8 +735,12 @@
     width: 100%;
     height: 100%;
     display: block;
+    overflow: visible;
   }
-  /* Space is drawn as an inverted panel (ink ground), so the galaxies read as lights in the chart room. */
+  .map {
+    overflow: hidden;
+  }
+  /* Space is drawn as an inverted panel (ink ground) over the whole frame, so the galaxies read as lights in the chart room. */
   .ground {
     fill: var(--sse-ink);
   }
@@ -793,6 +809,7 @@
   .map.hand {
     overflow: hidden;
     cursor: grab;
+    touch-action: none;
     outline-offset: -2px;
   }
   svg.turning {

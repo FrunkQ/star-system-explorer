@@ -193,6 +193,8 @@ export interface Workspace {
   aim?: import("./pose.ts").Pose | null;
   /** The Playbook (PB3): the GM's presets in chapters, pages and sections, kept with the campaign. */
   playbook?: import("./playbook.ts").Playbook;
+  /** What is on each role's console (CN1), kept with the campaign. */
+  consoles?: import("./console.ts").Consoles;
   /** Whose work is in the campaign (credits.ts), saved with it. */
   credits?: import("./credits.ts").Credit[];
   /** Where each of the campaign's things was published (push to the store, PS3: one home), saved with it. */

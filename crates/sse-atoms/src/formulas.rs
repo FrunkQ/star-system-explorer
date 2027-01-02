@@ -104,6 +104,8 @@ pub const FAMILIES: &[&str] = &[
     "float",
     // A small craft in any world's air, or with none (GV3).
     "fly",
+    // Which plane a moon's orbit keeps to (MP1).
+    "plane",
 ];
 
 /// The base pack's formulas, by family, as the built-in base pack carries

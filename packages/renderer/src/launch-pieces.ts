@@ -36,7 +36,7 @@ export const CATCHER = { half: 0.043, deep: 0.25 } as const;
 /** A mast's own half-width at a share of its height, from its half-width at the foot. */
 export const mastWidth = (w: number, share: number): number => w * Math.max(0.14, 1 - (0.86 * share) / (1 - ROD));
 /** How much of a mast's height is its lightning rod. */
-const ROD = 0.16;
+export const ROD = 0.16;
 
 /** Half an arm's width over its rails, from half its length and its depth. */
 export const armHalf = (h: number, T: number): number => Math.min(1.5, 0.16 * h) + armRail(T);

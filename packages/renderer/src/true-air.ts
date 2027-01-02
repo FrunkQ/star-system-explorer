@@ -20,6 +20,7 @@ import type { CarryTable, FlowTable } from "./stirred-carry.ts";
 import { flowRows } from "./deck-folds.ts";
 import { coverFrequency, coverOffsets, coverThreshold, type CloudDecks } from "./cloud-cover.ts";
 import type { MixingProfile } from "./mixed-face.ts";
+import { noneWaited } from "./stand-aside.ts";
 import { DIFFUSIVITY, addAbsorbing, addLayers, albedoOfColour, CLOUD_G, HAZE_G, liveSystems, slabReflectance, stormAt, type WeatherCell, type WeatherMap, type WeatherSystem, type WeatherTile } from "./weather.ts";
 export { albedoOfColour };
 
@@ -49,6 +50,8 @@ export interface AirLook {
    * ground. `tex` is the two laid together.
    */
   clouds?: TrueTexture;
+  /** With `clouds`: the kernel's date the weather is for, seconds. */
+  sky_at_s?: number;
   /** The world's air in its own radius, from the kernel's optics (VP-A3), for the rim and terminator. */
   air?: AirShape;
   /**
@@ -617,7 +620,7 @@ export function withAir(ground: TrueTexture, tiles: readonly WeatherTile[], colo
   const tex = paint(st, g, ground.width, ground.height, tint, null, c, DEEP_AIR, f, n ? layers : null, inShell);
   const decks: CloudDecks | undefined = n ? { width: ground.width, height: ground.height, layers, freq: coverFrequency(spacing(st.n)), offsets: coverOffsets(seed, at_s), ...(at_s !== undefined ? { banks: { seed, at_s } } : {}), zonal: new Float32Array(ground.height * 4), ...deckHeights(cells, n) } : undefined;
   const clear = (!st.cover || st.cover.every((v) => v === 0)) && c.every((v) => v === 0) && f.every((v) => v === 255);
-  return { tex, said: words(st, false), ground, clouds: { width: ground.width, height: ground.height, data: c, mean: [0, 0, 0], filter: f, ...(decks ? { decks } : {}), ...(clear ? { clear } : {}) } };
+  return { tex, said: words(st, false), ground, clouds: { width: ground.width, height: ground.height, data: c, mean: [0, 0, 0], filter: f, ...(decks ? { decks } : {}), ...(clear ? { clear } : {}) }, ...(at_s !== undefined ? { sky_at_s: at_s } : {}) };
 }
 
 // ------------------------------------------------------------------ the picture carried by its winds (VP-A1)
@@ -1138,11 +1141,13 @@ export function stirMode(asked?: boolean): StirMode {
  * Let the page take a press and draw a frame between the long steps of reading a world's face (each a tenth of a
  * second or more of work on the page's thread on a laptop): without it a press made while "Reading surfaces" ran was
  * taken only when the whole world was done, seconds later (7 Dec 2026). Nothing waits in node.
+ * It also stands aside while a photograph is drawn (stand-aside.ts).
  */
-export const breathe = (): Promise<void> => {
-  if (typeof document === "undefined") return Promise.resolve();
+export const breathe = async (): Promise<void> => {
+  if (typeof document === "undefined") return;
   const s = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
-  return s?.yield ? s.yield() : new Promise((r) => setTimeout(r, 0));
+  await (s?.yield ? s.yield() : new Promise<void>((r) => setTimeout(r, 0)));
+  await noneWaited();
 };
 
 /**
@@ -1216,6 +1221,7 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const early = opts.rough && opts.sky ? await readAirTiles(k, system, body, { ...date, n: AIR_N_GROUND }) : null;
   if (early?.ok) {
     const { shell } = await gasOver(k, system, body, early.tiles);
+    await breathe();
     const l = withAir(opts.rough!, early.tiles, sheetColours(await readSheetSubstances(k), await readCloudRows(k)), null, `${system}|${body}`, at_s, !!shell?.haze);
     opts.sky!(shell ? { ...l, air: shell } : l);
     await breathe();

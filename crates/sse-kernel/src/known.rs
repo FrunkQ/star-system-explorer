@@ -215,8 +215,10 @@ impl Kernel {
         let u = self.universe()?;
         let mut out = vec![(EVERYONE.to_string(), "The table".to_string())];
         for s in sse_trigger::intents::seats(&reg, &u.record) {
+            // A seat playing several roles is told through each of them.
             if s.authority == sse_trigger::intents::Authority::Gm
                 || s.audience == GM
+                || s.audience.contains(sse_core::access::JOIN)
                 || out.iter().any(|(a, _)| *a == s.audience)
             {
                 continue;

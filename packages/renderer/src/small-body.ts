@@ -288,3 +288,27 @@ export function smallBodyShape(f: SmallFigure, seed: string): { key: string; at:
   // `at` fits the unit globe; `mean` is the same lump in its mean radius (Land lays the ground on it).
   return { key: m.key, at: (d) => mean(d) / top, mean };
 }
+
+const outlines = new Map<string, readonly (readonly [number, number])[]>();
+/**
+ * The lump's outline seen from over its pole, its long axis across: a closed polygon about its middle, in mean radii,
+ * y up. What the flat charts draw it as (CF1, issue 1564). Every radius from the middle meets the surface once, so the
+ * farthest reach at each bearing is the true silhouette. The same figure and seed as `smallBodyMesh`.
+ */
+export function smallBodyOutline(f: SmallFigure, seed: string, sides = 48): readonly (readonly [number, number])[] {
+  const key = `${seed}|${JSON.stringify([f.axes_m, f.lobes, f.relief])}|${sides}`;
+  const hit = outlines.get(key);
+  if (hit) return hit;
+  const at = lumpRadius(f, seed);
+  const out = Array.from({ length: sides }, (_, i): readonly [number, number] => {
+    const t = (2 * Math.PI * i) / sides;
+    let far = 0;
+    for (let j = 1; j < 24; j++) {
+      const th = (Math.PI * j) / 24;
+      far = Math.max(far, Math.sin(th) * at([Math.sin(th) * Math.cos(t), Math.sin(th) * Math.sin(t), Math.cos(th)]));
+    }
+    return [far * Math.cos(t), far * Math.sin(t)];
+  });
+  outlines.set(key, out);
+  return out;
+}

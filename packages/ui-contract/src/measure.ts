@@ -1,29 +1,32 @@
 // Measuring on the chart (V14): the distance between two bodies at the
-// ruler's time, from the scene's own orbits (semi-major axis and phase,
-// circular and in one plane, as the chart draws them), with the closest and
+// ruler's time, from the scene's own orbits (semi-major axis and the way
+// round each orbit's own plane, circular), with the closest and
 // farthest they can be when both circle the same parent, and light time.
 // Presentation arithmetic on the scene's numbers only; no physics.
 import { KM_PER_AU, type SceneSubject, type SystemScene } from "./scene.ts";
 import { constant } from "./sheet.ts";
 import { sayNumber } from "./figures.ts";
+import { orbitWay } from "./orbit-way.ts";
 
 export const C_KM_S = constant("c") / 1000;
 
 /** A body's position in AU relative to the system's root, summing its parents' orbits. */
-function position(scene: SystemScene, s: SceneSubject): [number, number] {
+function position(scene: SystemScene, s: SceneSubject): [number, number, number] {
   let x = 0;
   let y = 0;
+  let z = 0;
   let cur: SceneSubject | undefined = s;
   for (let guard = 0; cur && guard < 8; guard++) {
     if (cur.orbit) {
-      const ph = (cur.orbit.phase_deg * Math.PI) / 180;
-      x += cur.orbit.a_au * Math.cos(ph);
-      y += cur.orbit.a_au * Math.sin(ph);
+      const w = orbitWay(cur.orbit);
+      x += cur.orbit.a_au * w[0];
+      y += cur.orbit.a_au * w[1];
+      z += cur.orbit.a_au * w[2];
     }
     const p: string | undefined = cur.parent;
     cur = p ? scene.subjects.find((q) => q.address === p) : undefined;
   }
-  return [x, y];
+  return [x, y, z];
 }
 
 export interface Separation {
@@ -40,9 +43,9 @@ export function separation(scene: SystemScene, a: string, b: string): Separation
   const B = scene.subjects.find((s) => s.address === b);
   if (!A || !B || A === B) return null;
   if (A.band_au || B.band_au) return null;
-  const [ax, ay] = position(scene, A);
-  const [bx, by] = position(scene, B);
-  const now = Math.hypot(ax - bx, ay - by);
+  const [ax, ay, az] = position(scene, A);
+  const [bx, by, bz] = position(scene, B);
+  const now = Math.hypot(ax - bx, ay - by, az - bz);
   let range: [number, number] | undefined;
   if (A.orbit && B.orbit && A.parent === B.parent) range = [Math.abs(A.orbit.a_au - B.orbit.a_au), A.orbit.a_au + B.orbit.a_au];
   else if (B.orbit && B.parent === A.address) range = [B.orbit.a_au, B.orbit.a_au];

@@ -13,10 +13,13 @@
   import OnThisComputer from "./OnThisComputer.svelte";
   import { kept, openKept } from "./displays.svelte.ts";
   import GroundPick from "./GroundPick.svelte";
-  import { SHIPPED_LAYOUTS, SYSTEM_INSTRUMENT, cardLabel, outputLink, addCard, addPreset, makeCard, back, drive, setFreedom, freedomOf, FREEDOMS, FREEDOM_WORDS, FREEDOM_GIVES, type Freedom, emptyPlaybook, findPage, findPreset, fire, hold, holdAll, lift, moveScreen, presetsInView, rejoin, release, releaseAll, resolve, send, swapScreens, type Board, type Dest, type HoldCard, type HoldKind, holdKind, holdText, withWords, type Playbook as PlaybookDoc, type Preset, type Shown, type TablePort, type ViewSession, type Workspace, revealsOf, knownAt, readyWords } from "../../../ui-contract/src/index.ts";
+  import { SHIPPED_LAYOUTS, SYSTEM_INSTRUMENT, cardLabel, outputLink, addCard, addPreset, makeCard, back, drive, setFreedom, freedomOf, FREEDOMS, FREEDOM_WORDS, FREEDOM_GIVES, type Freedom, emptyPlaybook, findPage, findPreset, hold, holdAll, lift, moveScreen, presetsInView, rejoin, release, releaseAll, resolve, send, swapScreens, type Board, type Dest, type HoldCard, type HoldKind, holdKind, holdText, withWords, type Playbook as PlaybookDoc, type Preset, type Shown, type TablePort, AXIS, type SendFix, type ViewSession, type Workspace, knownAt, readyWords, emptyConsoles, putOn, takeOff, keepFrom, audiencesOf, itemTitle, keepTable, updatePreset, showOf, wholeTable, EVERY_ROLE, type ConsoleItem, type Waiting } from "../../../ui-contract/src/index.ts";
   import Playbook from "./Playbook.svelte";
   import PresetMonitor from "./PresetMonitor.svelte";
-  import { justSent, noteFired, noteSent, type JustSent } from "./fired.svelte.ts";
+  import ConsoleRow from "./ConsoleRow.svelte";
+  import { clearExample, setUpExample } from "./example-table.ts";
+  import { firePreset as fireAt } from "./fire.ts";
+  import { justSent, noteSent, type JustSent } from "./fired.svelte.ts";
 
   let { table, ws, session, onopenseats }: { table: TablePort; ws?: Workspace; session?: ViewSession; onopenseats?: () => void } = $props();
 
@@ -70,26 +73,97 @@
     if (select) ((selected = select), (editing = true));
     if (selected && !findPreset(next, selected)) ((selected = null), (editing = false));
   }
+  const FIX_WORDS = { share: "Share what everyone knows", tell: "Tell them", orbits: "Tell them the orbits" } as const;
+  const FIX_SAYS = { share: "This role will also know whatever everyone has been shown, now and later. Its card turns it off again.", tell: "They now know of the place and the thing in this send", orbits: "They now know where the worlds they have heard of are" } as const;
   let revealNote = $state<string | null>(null);
   function firePreset(p: Preset, at?: Dest) {
-    noteFired(p.id);
-    act((b) => fire(b, p, bookmarks, st.roles.map((r) => r.id), at));
-    void reveal(p, at);
+    void fireAt(table, ws, session, p, destName, at).then((said) => said && (revealNote = said));
   }
-  // A Reveal step is not a send (4.2, 5.3): it tells the role's audience, at the campaign's now, and every screen of
-  // that role redraws where it stands. The kernel's set_known; never on the board's undo.
-  async function reveal(p: Preset, at?: Dest) {
-    const rs = revealsOf(p);
-    if (!rs.length || !session || !ws) return;
-    const dest = at ?? (p.to === "everyone" ? "everyone" : `role:${p.to}`);
-    const role = dest.startsWith("role:") ? dest.slice(5) : dest.startsWith("screen:") ? (board.screens[dest.slice(7)]?.role ?? "") : "";
-    const audience = role ? (st.roles.find((r) => r.id === role)?.audience ?? "everyone") : "everyone";
+  // Consoles (CN1): what each role keeps on its screen. Kept with the campaign; putting a thing there tells nobody of it.
+  const consoles = $derived(ws?.consoles ?? emptyConsoles());
+  const waits = $derived(table.waits?.() ?? {});
+  function putConsole(of: string, what: { here: true } | { postcard: string } | { tag: string }): string | null {
+    if (!ws) return null;
+    let it: { postcard: string } | { tag: string };
+    if ("here" in what) {
+      if (!ws.markHere) return null;
+      const b = ws.markHere();
+      ws.bookmarks = addCard(bookmarks, b);
+      it = { postcard: b.id };
+    } else it = what;
+    const next = putOn(consoles, of, it);
+    ws.consoles = next;
+    return next.items.find((i) => i.to === of && ("tag" in it ? i.tag === it.tag : i.postcard === it.postcard))?.id ?? null;
+  }
+  /** Tell whoever the entry is for about what waits on it: the same words the eye says, at the campaign's now. */
+  async function tellWaiting(item: ConsoleItem, list: readonly Waiting[]) {
+    if (!session || !ws) return;
     const now = knownAt(ws);
-    for (const r of rs) {
-      const res = await session.send({ kind: "set_known", address: r.address, audience, landmark: r.landmark, scope: "this", ...now });
-      revealNote = res.status === "applied" ? `${p.title}: told ${audience === "everyone" ? "the table" : destName(dest)}.` : `${p.title}: not told (${res.status === "refused" ? res.reason : res.status === "error" ? res.message : res.status}).`;
-    }
+    const who = audiencesOf(item, st.roles.map((r) => ({ id: r.id, audience: r.audience ?? "everyone" })));
+    let bad: string | null = null;
+    for (const audience of who)
+      for (const w of list) {
+        const res = await session.send({ kind: "set_known", address: w.address, audience, landmark: "known", scope: "this", ...now });
+        if (res.status !== "applied") bad ??= res.status === "refused" ? res.reason : res.status === "error" ? res.message : res.status;
+      }
+    const what = list.length === 1 ? list[0]!.name : `${list.length} things`;
+    revealNote = bad ? `${what}: not told (${bad}).` : `Told ${item.to === "everyone" ? "the table" : destName(`role:${item.to}`)} of ${what}.`;
     ws.notePhysics();
+  }
+  /** The press beside "they do not know…": what they lack, put right for that line's role (players-see.ts `sendFix`). */
+  const roleOf = (d: Dest) => (d === "everyone" ? "table" : d.startsWith("role:") ? d.slice(5) : (board.screens[d.slice(7)]?.role ?? "table"));
+  const canFix = (d: Dest) => {
+    const f = st.fixes?.[d];
+    // A screen of a role whose own line already has the press needs no second one.
+    if (d.startsWith("screen:") && st.fixes?.[`role:${roleOf(d)}`]) return null;
+    return f && session && ws && (f.do !== "share" || table.seats) ? f : null;
+  };
+  async function putRight(dest: Dest, f: SendFix) {
+    if (!session || !ws) return;
+    const role = roleOf(dest);
+    if (f.do === "share") return void table.seats?.update(role, { withTable: true });
+    const audience = dest === "everyone" ? "everyone" : (st.roles.find((r) => r.id === role)?.audience ?? "everyone");
+    const res = await session.send({ kind: "set_known", address: f.things[0]!, audience, landmark: "known", ...(f.do === "orbits" ? { field: AXIS } : {}), scope: { list: [...f.things] }, ...knownAt(ws) });
+    const bad = res.status === "applied" ? null : res.status === "refused" ? res.reason : res.status === "error" ? res.message : res.status;
+    revealNote = bad ? `Not told (${bad}).` : `Told ${audience === "everyone" ? "the table" : destName(`role:${role}`)}${f.do === "orbits" ? " the orbits" : ""}.`;
+    ws.notePhysics();
+  }
+  function showItem(item: ConsoleItem) {
+    const dest: Dest = item.to === "everyone" ? "everyone" : `role:${item.to}`;
+    const title = itemTitle(item, { bookmarks, tags: ws?.tags ?? null });
+    let s: Shown | null;
+    if (item.postcard) s = showOf({ id: "", title, to: item.to, steps: [] }, { show: { bookmark: item.postcard } }, bookmarks);
+    else {
+      // A tag's list opens over whatever that screen shows now.
+      const now = resolve(board, item.to === "everyone" ? "" : item.to).shown;
+      s = { ...("scope" in now ? now : table.live()), title, console: item.id } as Shown;
+    }
+    if (!s) return;
+    noteSent(s, dest);
+    act((b) => send(b, dest, s, "live"));
+  }
+  // The example table: offered only on a board with nothing of the GM's own on it, and cleared at a press.
+  let exampleBusy = $state(false);
+  let exampleSaid = $state<string | null>(null);
+  const bare = $derived(st.roles.length <= 1 && !consoles.items.length && pb.chapters.every((c) => c.pages.every((p) => p.sections.every((s) => !s.presets.length))));
+  async function example(f: typeof setUpExample) {
+    if (!session || !ws || exampleBusy) return;
+    exampleBusy = true;
+    exampleSaid = await f(session, ws, table).catch((e: unknown) => String((e as Error).message ?? e));
+    if (ws.consoles?.example) pageId = ws.consoles.example.pages[0] ?? pageId;
+    exampleBusy = false;
+  }
+  /** One preset that sets every screen as it is now (CN1), on the open page, named ready to change. */
+  function keepSetup(into?: string) {
+    if (!ws) return;
+    const k = keepTable(board, st.roles.map((r) => r.id), bookmarks);
+    if (!k) return;
+    ws.bookmarks = k.bookmarks;
+    if (into) return setPlaybook(updatePreset(pb, into, { steps: [k.step] }));
+    const page = findPage(pb, pageId)?.page;
+    const section = page?.sections.find((x) => !folded.has(x.id)) ?? page?.sections[0];
+    const r = addPreset(pb, section?.id ?? "", { title: "Every screen", to: "everyone", steps: [k.step] });
+    setPlaybook(r.pb, r.id);
   }
   // Keep on Live (4.4): bookmark where the GM is and put it on the open page as a preset for Everyone, named ready to change.
   function keepLive() {
@@ -154,6 +228,10 @@
   }
   // The role card (PB7): undefined closed, null adding a role, else the role open.
   let card = $state<string | null | undefined>(undefined);
+  // A game for one (CN2): the table's own screen plays every role there is.
+  const solo = $derived(table.seats?.plan().seats.find((s) => s.id === "table")?.plays === EVERY_ROLE);
+  const labelOf = (id: string) => st.roles.find((r) => r.id === id)?.label ?? id;
+  const playedOn = (id: string) => st.roles.find((r) => r.also?.includes(id) && Object.values(board.screens).some((s) => s.role === r.id))?.label;
   // A role's layout (PB13): its name on the heading opens the list and the editor.
   let layoutOf = $state<string | null>(null);
   const layoutWords = (role: string) => {
@@ -192,12 +270,19 @@
   let armed = $state<{ kind: "source"; id: string } | { kind: "screen"; id: string } | null>(null);
   let dragging = $state(false);
   function destAt(x: number, y: number): HTMLElement | null {
-    return (document.elementFromPoint(x, y) as HTMLElement | null)?.closest<HTMLElement>("[data-dest]") ?? null;
+    return (document.elementFromPoint(x, y) as HTMLElement | null)?.closest<HTMLElement>("[data-dest], [data-console]") ?? null;
   }
   function drop(el: HTMLElement | null) {
     const a = armed;
     armed = null;
     if (!a || !el) return;
+    // Onto a console: kept there. A preset's postcards go; the rest of it is not a thing to keep.
+    if (el.dataset.console) {
+      if (a.kind !== "source") return;
+      if (a.id === "live") return void putConsole(el.dataset.console, { here: true });
+      for (const x of findPreset(pb, a.id)?.preset.steps ?? []) if ("show" in x) putConsole(el.dataset.console, { postcard: x.show.bookmark });
+      return;
+    }
     const dest = el.dataset.dest as Dest;
     if (a.kind === "source") {
       if (a.id === "live") return sendLive(dest);
@@ -325,8 +410,14 @@
   <GroundPick card={held} {bookmarks} {label} onpick={(c) => chooseCard(dest, c)} />
 {/snippet}
 
+{#snippet consoleOf(of: string, label: string)}
+  {#if ws}
+    <ConsoleRow {of} {label} items={consoles.items.filter((i) => i.to === of)} {waits} {bookmarks} tags={ws.tags ?? null} roles={st.roles} armed={armed?.kind === "source"} ondrop={drop} onput={(w) => putConsole(of, w)} ontake={(id) => ws && (ws.consoles = takeOff(consoles, id))} ontell={tellWaiting} onshow={showItem} onexcept={(id, roles) => ws && (ws.consoles = keepFrom(consoles, id, roles))} />
+  {/if}
+{/snippet}
+
 <!-- A send that shows its screens little or nothing says so beside its name. -->
-{#snippet less(dest: Dest)}{#if st.gets?.[dest]}<span class="less" data-dest-gets={dest}>: {st.gets[dest]}</span>{/if}{/snippet}
+{#snippet less(dest: Dest)}{#if st.gets?.[dest]}{@const fix = canFix(dest)}<span class="less" data-dest-gets={dest}>: {st.gets[dest]}</span>{#if fix}&nbsp;<button type="button" class="quiet" data-dest-fix={fix.do} title={FIX_SAYS[fix.do]} onclick={(e) => (e.stopPropagation(), void putRight(dest, fix))} onkeydown={(e) => e.stopPropagation()}>{FIX_WORDS[fix.do]}</button>{/if}{/if}{/snippet}
 
 {#snippet dialCtl(dest: Dest, stop: Freedom, label: string)}
   <select class="quiet dial" class:watch={stop === "watch"} aria-label="How much of {label} is theirs" data-freedom={dest} value={stop} title={FREEDOM_GIVES[stop]} onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()} onchange={(e) => act((b) => setFreedom(b, dest, (e.currentTarget as HTMLSelectElement).value as Freedom))}>
@@ -382,6 +473,7 @@
           onchange={(next) => setPlaybook(next)}
           onbookmarks={(next) => ws && (ws.bookmarks = next)}
           onfire={firePreset}
+          onretable={keepSetup}
           onclose={() => ((selected = null), (editing = false))}
         />
         <!-- Live stays a source while a preset is in the monitor: its dot is still here to drag. -->
@@ -431,11 +523,12 @@
           <button type="button" data-otc-toggle aria-expanded={otc} onclick={() => (otc = !otc)}>On this computer…</button>
           {#if kept.length && !otc}<button type="button" data-open-my-screens title={kept.map((k) => k.name).join(", ")} onclick={async () => (myScreens = await openKept((r) => table.links(r)[0]?.href, (id) => st.roles.find((r) => r.id === id)?.label))}>Open my screens ({kept.length})</button>{/if}
         {/if}
-        {#if table.seats}<button type="button" data-add-role aria-expanded={card === null} onclick={() => (card = card === null ? undefined : null)}>+ Add a role</button>{:else if onopenseats}<button type="button" data-open-seats onclick={onopenseats}>Roles…</button>{/if}
+        {#if ws && st.roles.length > 1}<button type="button" data-keep-setup onclick={() => keepSetup()} title="One preset that puts every screen back as it is now">Keep this set-up</button>{/if}
+        {#if table.seats}<button type="button" data-add-role aria-expanded={card === null} onclick={() => (card = card === null ? undefined : null)}>+ Add a role</button>{#if solo || st.roles.some((r) => r.id !== "table" && !r.sealed)}<button type="button" data-solo aria-pressed={solo} title="A game for one: the players' own link gets a tab for each role, and knows what any of them knows" onclick={() => table.seats?.update("table", { plays: solo ? null : EVERY_ROLE })}>One player, every role</button>{/if}{:else if onopenseats}<button type="button" data-open-seats onclick={onopenseats}>Roles…</button>{/if}
       </header>
       {#if myScreens && !otc}<p class="sub" data-my-screens-said>{myScreens}</p>{/if}
       {#if otc && st.link}<OnThisComputer roles={st.roles} linkOf={(r) => table.links(r)[0]?.href} onclose={() => (otc = false)} />{/if}
-      {#if card === null && table.seats}<RoleCard {table} seats={table.seats} role={null} onclose={() => (card = undefined)} />{/if}
+      {#if card === null && table.seats}<RoleCard {table} {ws} seats={table.seats} role={null} onclose={() => (card = undefined)} />{/if}
 
       <div class="everyone" class:layer={board.over.length > 0} data-dest="everyone" data-role="" role="button" tabindex="0" onclick={pressDest} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && pressDest(e)}>
         <span><b>Everyone</b> · <span data-dest-shows>{board.over.length ? `${words(board.over[board.over.length - 1]!)}, over the set-up` : evText}{@render less("everyone")}</span></span>
@@ -446,6 +539,7 @@
           {#if board.lines.everyone?.held}{@render cardCtl("everyone", "Everyone", board.lines.everyone.held)}{/if}
         </span>
       </div>
+      {@render consoleOf("everyone", "Everyone")}
 
       {#each roles as r (r.id)}
         {@const own = board.lines[`role:${r.id}`]}
@@ -453,7 +547,7 @@
         <section class="role" data-role-id={r.id}>
           <div class="rhead" class:held={sh.held} data-dest={`role:${r.id}`} data-role={r.id} role="button" tabindex="0" onclick={pressDest} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && pressDest(e)}>
             <span
-              >{#if table.seats}<button type="button" class="rname" data-role-open={r.id} aria-expanded={card === r.id} title="The role card: name, what it knows, layout, links and more" onclick={(e) => armed || (e.stopPropagation(), (card = card === r.id ? undefined : r.id))}><b>{r.label}</b></button>{:else}<b>{r.label}</b>{/if}{#if r.sealed}<span class="sub"> · sealed</span>{/if}{#if board.redirects[r.id]}<span class="sub" data-redirected> · to {roles.find((x) => x.id === board.redirects[r.id])?.label ?? board.redirects[r.id]}'s screens</span>{/if}{#if asks(r.id)}<span class="asks" data-role-asks={r.id} title="Requests waiting: open the role card">{asks(r.id)} asking</span>{/if}{#if table.seats && !r.sealed}<button type="button" class="lchip" data-role-layout-chip={r.id} aria-expanded={layoutOf === r.id} title="The layout this role's screens open" onclick={(e) => armed || (e.stopPropagation(), (layoutOf = layoutOf === r.id ? null : r.id))}>{layoutWords(r.id)} ▾</button>{/if}</span
+              >{#if table.seats}<button type="button" class="rname" data-role-open={r.id} aria-expanded={card === r.id} title="The role card: name, what it knows, layout, links and more" onclick={(e) => armed || (e.stopPropagation(), (card = card === r.id ? undefined : r.id))}><b>{r.label}</b></button>{:else}<b>{r.label}</b>{/if}{#if r.sealed}<span class="sub"> · sealed</span>{/if}{#if r.also?.length}<span class="sub" data-also-plays>&nbsp;· also plays {r.id === "table" && solo ? "every role" : r.also.map(labelOf).join(", ")}</span>{/if}{#if board.redirects[r.id]}<span class="sub" data-redirected> · to {roles.find((x) => x.id === board.redirects[r.id])?.label ?? board.redirects[r.id]}'s screens</span>{/if}{#if asks(r.id)}<span class="asks" data-role-asks={r.id} title="Requests waiting: open the role card">{asks(r.id)} asking</span>{/if}{#if table.seats && !r.sealed}<button type="button" class="lchip" data-role-layout-chip={r.id} aria-expanded={layoutOf === r.id} title="The layout this role's screens open" onclick={(e) => armed || (e.stopPropagation(), (layoutOf = layoutOf === r.id ? null : r.id))}>{layoutWords(r.id)} ▾</button>{/if}</span
             >
             <span class="sub" data-dest-shows>{own ? sh.text : sh.held ? sh.text : `with Everyone`}{#if own}{@render less(`role:${r.id}`)}{/if}</span>
             <span class="acts">
@@ -464,7 +558,9 @@
               {#if own?.held}{@render cardCtl(`role:${r.id}`, r.label, own.held)}{/if}
             </span>
           </div>
-          {#if card === r.id && table.seats}<RoleCard {table} seats={table.seats} role={r.id} onclose={() => (card = undefined)} />{/if}
+          <!-- One role alone has Everyone's; a sealed role's players are sent nothing by name. -->
+          {#if roles.length > 1 && !r.sealed}{@render consoleOf(r.id, r.label)}{/if}
+          {#if card === r.id && table.seats}<RoleCard {table} {ws} seats={table.seats} role={r.id} onclose={() => (card = undefined)} />{/if}
           {#if layoutOf === r.id && table.seats}<LayoutPicker seats={table.seats} role={r.id} {ws} {session} {live} onclose={() => (layoutOf = null)} />{/if}
           {#each r.screens as [id, s] (id)}
             {@const mineLine = board.lines[`screen:${id}`]}
@@ -481,7 +577,7 @@
               </span>
             </div>
           {:else}
-            <p class="sub none">No screen tonight.{#if st.link} {#each table.links(r.id).slice(0, 1) as l (l.href)}<a href={l.href} target="_blank" rel="noopener" data-role-link={r.id}>Open one</a>{/each}{/if}</p>
+            <p class="sub none">{#if playedOn(r.id)}<span data-played-on>On {playedOn(r.id)}'s screen.&nbsp;</span>{:else}No screen tonight.&nbsp;{/if}{#if st.link} {#each table.links(r.id).slice(0, 1) as l (l.href)}<a href={l.href} target="_blank" rel="noopener" data-role-link={r.id}>Open one</a>{/each}{/if}</p>
           {/each}
           {#if st.link}
             {@const join = table.links(r.id)[0]?.href}
@@ -496,6 +592,14 @@
           {/if}
         </section>
       {/each}
+      {#if ws && session && table.seats && (bare || consoles.example || exampleBusy)}
+        <p class="sub example" data-example-table>
+          {#if exampleBusy}Setting the table…
+          {:else if consoles.example}This is the example table. Press 1, 2 and 3, and open a tab. For a game for one, press One player, every role. <button type="button" data-example-clear onclick={() => example(clearExample)}>Clear the example</button>
+          {:else}See what a full table can do: three players, each with their own. <button type="button" data-example-set onclick={() => example(setUpExample)}>Show me an example</button>{/if}
+          {#if exampleSaid}<span role="status">{exampleSaid}</span>{/if}
+        </p>
+      {/if}
     </div>
   </div>
 
@@ -513,6 +617,9 @@
 </section>
 
 <style>
+  .example {
+    margin-top: 18px;
+  }
   .less {
     color: var(--sse-accent);
   }

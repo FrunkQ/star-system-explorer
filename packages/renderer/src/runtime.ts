@@ -2,11 +2,11 @@
 // recipe, draws it, measures every frame, lets the governor walk the degrade
 // order, and reports what it did so the view can show the quality badge.
 // Presentation only: nothing here reaches the kernel or the state hash.
-import { constant, cubeDirection, perf, pictureTime, type Globe, type Tier, type ZoneMap } from "../../ui-contract/src/index.ts";
+import { constant, cubeDirection, inSlices, perf, pictureTime, whileSo, type Globe, type Grade, type Tier, type ZoneMap } from "../../ui-contract/src/index.ts";
 import { iceAges, iceAgeWords, layersFor, narrateFrame, pickAt, recolour, type LayerSpec, type TimeLapse } from "./timelapse.ts";
 import { narrateWeather, weatherAt, withWeather, type WeatherMap } from "./weather.ts";
 import { withFace } from "./globe-face.ts";
-import { withZones } from "./globe-zones.ts";
+import { wearing, zoneColoursSteps } from "./globe-zones.ts";
 import { flowFace, type AirFlow } from "./true-air.ts";
 import type { TrueTexture } from "./true-look.ts";
 import { badge, FrameTimes, Governor, sureOf, type Badge } from "./governor.ts";
@@ -76,6 +76,8 @@ export interface GlobeRunOptions {
   /** The camera's brightness over its own exposure (ui-contract camera.ts `exposureScale`): 1 in auto at no
    * compensation. Presentation only. */
   exposure_scale?: number;
+  /** The camera's contrast and filter (grade.ts), on the GPU. */
+  grade?: Grade | null;
   /** A small body's lump (small-body.ts `smallBodyShape`, RW16a): the GPU tiers draw the globe as it. */
   shape?: { key: string; at: (d: [number, number, number]) => number } | null;
   /** Wireframe (WF2): the globe in the viewer's look with its coasts and contours (globe-scene.ts); the canvas tier keeps
@@ -283,6 +285,27 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
     return { ...r, plan: withGrid(plan(r.doc, o.library, startTier, level, o.knobs, chosen), o.grid), budget };
   }
 
+  /**
+   * The zones' colours over the land, or null while they are worked out between the page's frames: the plain globe
+   * shows meanwhile, and the page is never held (9 s in one go on an emulated phone, 1 Jan 2027). Kept for the world
+   * and its colouring, so another relief wears the same ones.
+   */
+  let zoned: { zones: ZoneMap; globe: Globe; colour?: string; colours: (Uint8ClampedArray | null)[] | null } | null = null;
+  function zoneColours(p: Prepared, z: ZoneMap): (Uint8ClampedArray | null)[] | null {
+    if (zoned && zoned.zones === z && zoned.globe === p.globe && zoned.colour === p.colour) return zoned.colours;
+    // Zones read again for the same world: the last ones stay on until the new ones are ready.
+    const last = zoned && zoned.globe === p.globe && zoned.colour === p.colour ? zoned.colours : null;
+    const mine: NonNullable<typeof zoned> = (zoned = { zones: z, globe: p.globe, colour: p.colour, colours: last });
+    const wanted = () => !disposed && zoned === mine;
+    void inSlices(whileSo(zoneColoursSteps(p.faces, z, cubeDirection), wanted)).then((c) => {
+      if (!c || !wanted()) return;
+      mine.colours = c;
+      shown = null;
+      kick();
+    });
+    return last;
+  }
+
   /** The surface to show now: the prepared tiles, recoloured by a time lapse, a face or the weather. */
   function surfaceNow(pl: Plan): Prepared | null {
     if (!globe) return null;
@@ -309,7 +332,9 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
       }
     } else if (zones) {
       const k = `${preparedKey}|zones`;
-      if (!shown || shownKey !== k || shown.globe !== globe) ((shown = withZones(prepared, zones, cubeDirection)), (shownKey = k));
+      const colours = zoneColours(prepared, zones);
+      if (!colours) ((shown = prepared), (shownKey = ""));
+      else if (!shown || shownKey !== k || shown.globe !== globe) ((shown = wearing(prepared, colours)), (shownKey = k));
     } else if (wx) {
       const k = `${preparedKey}|weather|${wx.day}`;
       if (!shown || shownKey !== k || shown.globe !== globe) ((shown = withWeather(prepared, wx, cubeDirection)), (shownKey = k));
@@ -344,7 +369,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
     const l = look(pl);
     if (!l) return null;
     drawn = l;
-    const sc = globeScene({ shown: l.surface, plan: pl, lon, lat, air: airPhys, aurora: l.auNow, shape: o.shape ?? null, stored: lapse || wx || face ? underWorn(stored) : stored, wire: o.wire ?? null, exposure_scale: o.exposure_scale ?? 1 });
+    const sc = globeScene({ shown: l.surface, plan: pl, lon, lat, air: airPhys, aurora: l.auNow, shape: o.shape ?? null, stored: lapse || wx || face ? underWorn(stored) : stored, wire: o.wire ?? null, exposure_scale: o.exposure_scale ?? 1, grade: o.grade ?? null });
     halfWidth = (sc.camera.ortho?.width ?? 2) / 2;
     return sc;
   }

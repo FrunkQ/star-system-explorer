@@ -189,6 +189,25 @@ try {
       await view(gm, "View style", "Chart");
     }
 
+    // Bodies too small to be round are drawn in their own outline, flat (issue 1564): Mars's moons on the chart round
+    // it and in Sizes, where Earth stays a circle.
+    const sol = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+    collectErrors(sol, errors);
+    await startAt(sol, base, "sol", { timeout: 60000 });
+    const mars = sol.locator('.area-chart .body[aria-label^="Mars"]').first();
+    await mars.waitFor({ timeout: 30000 });
+    await mars.dblclick();
+    for (const moon of ["Phobos", "Deimos"]) await sol.locator(`.area-chart .body[aria-label^="${moon}"] [data-form="own"]`).first().waitFor({ state: "attached", timeout: 20000 });
+    assert.equal(await sol.locator('.area-chart .body[aria-label^="Mars"] [data-form="own"]').count(), 0, "Mars is round");
+    await shot(sol, `compare-lumps-chart-${name}`);
+    await go(sol, "compare");
+    await sol.getByRole("button", { name: "Clear", exact: true }).click();
+    await sol.getByRole("button", { name: /^From The/ }).click();
+    for (const b of ["Phobos", "Prometheus", "Earth"]) await sol.locator("ul.picks").getByRole("button", { name: b, exact: true }).click();
+    await sol.waitForFunction(() => document.querySelectorAll('.compare [data-item] [data-form="own"]').length === 2, null, { timeout: 20000 });
+    await shot(sol, `compare-lumps-sizes-${name}`);
+    await sol.close();
+
     // Phone.
     const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage();
     collectErrors(phone, errors);

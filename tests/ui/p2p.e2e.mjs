@@ -102,7 +102,8 @@ try {
     await gm.locator("[data-role-card-close]").click();
     await gm.locator("[data-add-role]").click();
     const add = gm.locator("[data-role-card='new']");
-    assert.equal(await add.locator("[data-role-knows]").inputValue(), "fog", "fog of war is the first choice when the campaign has it");
+    assert.equal(await add.locator("[data-role-knows]").inputValue(), "crew", "a new role starts with what the table has");
+    await add.locator("[data-role-knows]").selectOption("fog");
     await add.locator("[data-role-name]").fill("Empire: Vesh");
     await add.locator("[data-role-add]").click();
     await gm.locator("[data-role-open^='empire-vesh-']").click();
@@ -142,6 +143,7 @@ try {
     await gm.locator("[data-role-card-close]").click();
     await gm.locator("[data-add-role]").click();
     await add.locator("[data-role-name]").fill("Empire: Orun");
+    await add.locator("[data-role-knows]").selectOption("fog");
     await add.locator("[data-role-sealed]").check();
     await add.locator("[data-role-add]").click();
     await gm.locator("[data-role-open^='empire-orun-']").click();

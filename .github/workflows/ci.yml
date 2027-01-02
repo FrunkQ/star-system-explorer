@@ -345,6 +345,8 @@ jobs:
       - run: node tests/ui/heat.e2e.mjs --screens ui-screens
       # A chain of the GM's own on a threshold, a shipped chain's start changed, and Redo this world (track CT).
       - run: node tests/ui/chains.e2e.mjs --screens ui-screens
+      # A flow's own block that tags worlds: added by hand, seen on the card with its flow, its limit changed (TG17).
+      - run: node tests/ui/flow-tags.e2e.mjs --screens ui-screens
       # Travelogues (TL4, GZ3): a postcard's Arrive by row, and its zoom in from the system on the chart room's own screens.
       - run: node tests/ui/travelogue.e2e.mjs --screens ui-screens/travelogue
       # Routes and the ride (TL2, TL3): the shutter keeps a followed ship's route, the back lists its events, the ride sweeps the screen's date.
@@ -374,6 +376,11 @@ jobs:
       - run: node tests/ui/pack-pages.e2e.mjs --screens ui-screens/pack-pages
       # Tags (TG10): put on, told, held off, found, lit on the map in their colours, kept in Your tags, automatic ones.
       - run: node tests/ui/tags.e2e.mjs --screens ui-screens/tags
+      # Consoles (CN1): what stays on each player's screen, secrets waiting for the GM; the big screen from any view.
+      - run: node tests/ui/consoles.e2e.mjs --screens ui-screens/consoles
+      - run: node tests/ui/big-screen.e2e.mjs --screens ui-screens/big-screen
+      # Roles (CN2): ready-made ones, and one screen that plays several and knows what any of them knows.
+      - run: node tests/ui/roles.e2e.mjs --screens ui-screens/roles
       # Mission plans: a pack's plan changed by its figures and flown (MS1 to MS4), and a plan made by hand (MS5).
       - run: node tests/ui/scenarios.e2e.mjs --screens ui-screens/scenarios
       - run: node tests/ui/plan-maker.e2e.mjs --screens ui-screens/plan-maker

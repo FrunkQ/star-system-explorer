@@ -20,7 +20,7 @@ export interface FlowDoc {
   /** CT2: a chain of the campaign's own: the kind of thing it runs for, and the fact each input reads where that is not its kind. */
   attach?: { to: string; reads?: Record<string, string>; sets?: Record<string, string> };
   inputs: { name: string; kind: string }[];
-  nodes: { id: string; atom: string; params?: Record<string, number> }[];
+  nodes: { id: string; atom: string; params?: Record<string, number>; config?: Record<string, Json> }[];
   wires: { from: string; to: string }[];
   publishes: { from: string; kind: string }[];
   [other: string]: unknown;
@@ -110,6 +110,18 @@ export function providerOf(packs: readonly PackDoc[], flow: string): { pack: Pac
     if (doc) return { pack: packs[i]!, doc };
   }
   return undefined;
+}
+
+const SI_BASE = ["m", "kg", "s", "A", "K", "mol", "cd"];
+
+/** The SI units of every kind of value a flow takes and publishes, as the packs declare them ("m s^-1"; "1" for none). */
+export function kindDims(packs: readonly PackDoc[], doc: FlowDoc): Record<string, string> {
+  const want = new Set([...doc.inputs, ...doc.publishes].map((p) => p.kind));
+  const out: Record<string, string> = {};
+  for (const p of packs)
+    for (const k of (p.provides?.quantity_kinds ?? []) as { id: string; dim?: number[] }[])
+      if (want.has(k.id)) out[k.id] = (k.dim ?? []).flatMap((e, i) => (e ? [e === 1 ? SI_BASE[i]! : `${SI_BASE[i]}^${e}`] : [])).join(" ") || "1";
+  return out;
 }
 
 /** Why a request cannot be shown for acceptance, or null. Schema checks only; the kernel validates the rest. */
