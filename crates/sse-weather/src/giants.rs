@@ -762,6 +762,9 @@ pub struct Deck {
     /// the heat limit); only the drawn layer is this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seen: Option<SeenAs>,
+    /// What falls out of it, kg/m²/s over the whole world (`sse.weather.cloud_held`); 0 where that is not worked out.
+    #[serde(skip)]
+    pub snow_kg_m2_s: f64,
     pub why: String,
 }
 
@@ -1036,6 +1039,7 @@ pub fn mix_decks(gs: &GiantSettings, c: &Conditions) -> Vec<Deck> {
                 particle_um: sz[3] * 1e6,
                 optical_depth: kv[1],
                 from_mix: true,
+                snow_kg_m2_s: kv.get(2).copied().unwrap_or(0.0),
                 observed: false,
                 seen: None,
                 why,
@@ -1195,6 +1199,7 @@ pub fn main_layer_deck(gs: &GiantSettings, c: &Conditions) -> Option<Deck> {
         particle_um: ml.particle_um,
         optical_depth: v[1],
         from_mix: false,
+        snow_kg_m2_s: 0.0,
         observed: true,
         seen: None,
         why: format!(
@@ -1270,6 +1275,7 @@ fn table_deck(name: &str, base: f64, top: f64, t: f64) -> Deck {
         particle_um: 0.0,
         optical_depth: 0.0,
         from_mix: false,
+        snow_kg_m2_s: 0.0,
         observed: false,
         seen: None,
         why: String::new(),

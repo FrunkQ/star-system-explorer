@@ -3,7 +3,7 @@
 // (`weather { want: "place" }`, falling.rs); this file turns that into the few numbers the shaders in gpu-weather.ts
 // run on. No drop is simulated: how fast, how thick, how slanted and how high it splashes is the kernel's, where each
 // streak is drawn is the shader's.
-import type { FlashAsk, PlaceWeather } from "../../ui-contract/src/index.ts";
+import type { FallsRow, FlashAsk, PlaceWeather, WayDown } from "../../ui-contract/src/index.ts";
 import { meanG, scatterAlong, skyOnGround, sunThrough, type GroundAir } from "./ground-air.ts";
 import type { CloudDecks } from "./cloud-cover.ts";
 import { patchAt, patchMean, type CloudPatch, type Shower, type SiteCloud } from "./ground-cloud-patch.ts";
@@ -25,9 +25,27 @@ export interface CloudDeck {
 /** What falls, as the kernel's `falls` sends it (metres, seconds). */
 export type FallsHere = NonNullable<PlaceWeather["now"]["falls"]>;
 
+/**
+ * What falls in the air round the site, on its way down: what its murk, and its shafts seen from outside them, are
+ * drawn from. Heights in the site's frame, metres.
+ */
+export interface FallingAir {
+  falls: FallsHere;
+  /** The light it takes out each metre: as it leaves the cloud, at `mid_m`, and at `foot_m` and all the way under it. */
+  per_m: [number, number, number];
+  /** Where its snow has melted, else half way down. */
+  mid_m: number;
+  /** The ground, or where the last of it dries up. */
+  foot_m: number;
+  /** The share of the cloud round here it falls from, in shafts under its thickest; null where the site stands in it and it falls all round. */
+  shafts: number | null;
+}
+
 export interface GroundWeather {
   deck: CloudDeck | null;
+  /** What comes down on the site. */
   falls: FallsHere | null;
+  air?: FallingAir;
   /** Where the wind carries things, m/s east and north. */
   wind: [number, number];
   /** Where in the deck's pattern this place stands on this day, in repeats (`standsAt`); absent, under its thickest lump. */
@@ -50,6 +68,12 @@ const UNDER_CLOUD = 0.5;
 export const SOAK_PER_DEPTH = 0.75 * (1 - CLOUD_G);
 /** The share of the light on a cloud's top that comes out below it: the two-stream answer for a cloud that absorbs nothing. */
 export const cloudLetsThrough = (optical_depth: number): number => 1 / (1 + SOAK_PER_DEPTH * Math.max(0, optical_depth));
+
+/**
+ * How many times deeper than the whole of a cloud its deepest `share` is, which is what rains: with the depths of a
+ * cloud's parts spread as they are seen to be, most of them thin (an exponential spread; fudge register, WX7-shafts).
+ */
+export const deepest = (share: number): number => 1 - Math.log(Math.min(1, Math.max(1e-3, share)));
 
 /** The light on the ground under the deck over the same with a clear sky, on average. */
 export const underDeck = (d: CloudDeck | null): number => (d ? 1 - d.cover * (1 - cloudLetsThrough(d.optical_depth)) : 1);
@@ -100,7 +124,10 @@ export function groundWeather(p: PlaceWeather | null, site_z: number, patch: Clo
   }
   // What falls comes out of a cloud: a day's trace of rain under a sky that is clear now is not falling now, and with no
   // cloud's base to start from it was drawn as rain all the way up.
-  let falls = deck && n.falls && n.falls.fall_m_s > 0 && n.falls.width_m > 0 ? n.falls : null;
+  const drops = deck && n.falls && n.falls.fall_m_s > 0 && n.falls.width_m > 0 ? n.falls : null;
+  const from_share = Math.min(1, (drops?.share ?? 1) / Math.max(deck?.cover ?? 1, 1e-6));
+  // And what dries up on its way comes down on nothing.
+  let falls = drops?.kind === "virga" ? null : drops;
   if (patch) {
     // A clear site under a sky with cloud elsewhere in it: that cloud at the world's usual heights.
     if (!deck && patch.heights) {
@@ -116,7 +143,48 @@ export function groundWeather(p: PlaceWeather | null, site_z: number, patch: Clo
   if (!deck) return null;
   // The bearing is where the wind comes from, clockwise from north.
   const to = ((n.wind_from_deg + 180) * Math.PI) / 180;
-  return { deck, falls, wind: [n.wind_m_s * Math.sin(to), n.wind_m_s * Math.cos(to)], ...(falls ? {} : { from: standsAt(p) }) };
+  return { deck, falls, wind: [n.wind_m_s * Math.sin(to), n.wind_m_s * Math.cos(to)], ...(falls ? {} : { from: standsAt(p) }), ...(drops ? { air: fallingAir(drops, deck, falls ? null : from_share) } : {}) };
+}
+
+function fallingAir(falls: FallsHere, deck: CloudDeck, shafts: number | null): FallingAir {
+  const ground = deck.base_m - deck.lift_m;
+  const way = falls.way;
+  if (!way?.rows.length) return { falls, shafts, per_m: [falls.extinction_m, falls.extinction_m, falls.extinction_m], mid_m: (deck.base_m + ground) / 2, foot_m: ground };
+  const foot = way.dries_m ?? 0;
+  const mid = way.melts_m !== undefined && way.melts_m < way.base_m && way.melts_m > foot ? way.melts_m : (way.base_m + foot) / 2;
+  return { falls, shafts, per_m: [rowAt(way, way.base_m).extinction_m, rowAt(way, mid).extinction_m, way.dries_m === undefined ? way.rows.at(-1)!.extinction_m : 0], mid_m: ground + mid, foot_m: ground + foot };
+}
+
+/** What falls at a height over the ground: between the kernel's rows, and as at the ends of them beyond. */
+export function rowAt(way: WayDown, height_m: number): FallsRow {
+  const rows = way.rows;
+  const i = rows.findIndex((r) => r.height_m <= height_m);
+  if (i <= 0) return i === 0 ? rows[0]! : rows.at(-1)!;
+  const [a, b] = [rows[i - 1]!, rows[i]!];
+  const f = (a.height_m - height_m) / Math.max(1e-9, a.height_m - b.height_m);
+  const mix = (k: keyof FallsRow) => a[k] + (b[k] - a[k]) * f;
+  return { height_m, width_m: mix("width_m"), fall_m_s: mix("fall_m_s"), extinction_m: mix("extinction_m"), flake: mix("flake"), left: mix("left") };
+}
+
+/** The drops or flakes round an eye at a place and height of the site's frame, and how much of them is ice; null where none fall there. */
+export function fallsRound(w: GroundWeather | null, eye: readonly number[], time_s: number): (FallsHere & { flake: number }) | null {
+  const [deck, air] = [w?.deck, w?.air];
+  if (!deck || !air || eye[2]! >= deck.base_m) return null;
+  const f = air.falls;
+  let thick = 1;
+  if (air.shafts !== null) {
+    if (eye[2]! <= air.foot_m && !(air.per_m[2] > 0)) return null;
+    const per = deckRepeats(deck);
+    const [du, dv] = deckDrift(w!.wind, time_s, per, w!.from);
+    const { from, to } = lumpEdge((deck.patch ? patchAt(deck.patch, eye[0]!, eye[1]!)[0] : deck.cover) * air.shafts);
+    thick = smooth(from, to, deckAt(eye[0]! * per + du, eye[1]! * per + dv));
+    if (!(thick > 0.01)) return null;
+  }
+  if (!f.way?.rows.length) return { ...f, count_m3: f.count_m3 * thick, extinction_m: f.extinction_m * thick, flake: f.kind === "snow" ? 1 : 0 };
+  const r = rowAt(f.way, eye[2]! - (deck.base_m - deck.lift_m));
+  if (!(r.left > 0) || !(r.fall_m_s > 0)) return null;
+  // As many pass each level as left the cloud, so where they fall slower they stand closer.
+  return { ...f, width_m: r.width_m, fall_m_s: r.fall_m_s, count_m3: (thick * f.count_m3 * f.fall_m_s) / r.fall_m_s, extinction_m: r.extinction_m * thick, flake: r.flake };
 }
 /**
  * A place in a half-covered sky stands under a bank on one day and under a gap on another, as often as the share says.
@@ -358,7 +426,7 @@ const DULL = 0.75;
  * How wet the ground is, 0 to 1, from how hard it falls: a millimetre an hour keeps most of it wet. Snow wets nothing.
  * (Fudge register, WX1-falling: the kernel does not yet say how long the ground takes to dry.)
  */
-export const wetness = (f: FallsHere | null): number => (f && f.kind !== "snow" ? 1 - Math.exp(-f.rate_mm_h / WET_RATE_MM_H) : 0);
+export const wetness = (f: FallsHere | null): number => (f && f.kind !== "snow" && f.kind !== "virga" ? 1 - Math.exp(-f.rate_mm_h / WET_RATE_MM_H) : 0);
 const WET_RATE_MM_H = 0.5;
 
 // ------------------------------------------------------------------------------------------------ the streaks

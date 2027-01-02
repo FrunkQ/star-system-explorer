@@ -12,8 +12,9 @@ export const LINES_MAX = 4;
 export const CURTAINS_MAX = 4;
 /** Steps a look takes through the glowing air, on each side of its lowest point. */
 export const MARCH_STEPS = 24;
-/** From the ground a curtain fills much of the sky and its rays stand over the eye, so each look takes more. */
-export const SKY_STEPS = 48;
+/** From the ground a look cuts across a curtain's finest rays, so it takes more: at 48 the sum moved by a fifth with where
+ * the steps fell, and the picture was hatched. */
+export const SKY_STEPS = 96;
 
 /**
  * A line's light by height is Chapman's layer, exp(−y − e^(−y)) with y heights over the layer's depth: sharp below,
@@ -89,15 +90,18 @@ export const STRETCHES: readonly { k: number; a: number; dir: readonly [number, 
 ];
 /** Rays, by wave number over one curtain's width; each wave is itself drawn out and bunched up (`SWAY`), so no two gaps match. */
 export const RAYS: readonly { k: number; a: number; dir: readonly [number, number, number] }[] = [
-  { k: 1.9, a: 0.4, dir: [-0.55, 0.68, 0.48] },
-  { k: 5.3, a: 0.45, dir: [0.62, -0.74, 0.26] },
+  { k: 2.3, a: 0.22, dir: [0.31, 0.84, 0.44] },
+  { k: 3.7, a: 0.3, dir: [-0.55, 0.68, 0.48] },
+  { k: 6.1, a: 0.5, dir: [0.62, -0.74, 0.26] },
   { k: 12.1, a: 0.35, dir: [0.81, 0.53, -0.25] },
 ];
 /** How far a ray wanders, radians of its own wave, and over how many of its waves. */
-export const SWAY = { by: 2.2, over: 4.3 };
+export const SWAY = { by: 2.8, over: 2.7 };
 /** Curtains' places across the oval: spread over this share of its width, each wandering by this share. */
 export const SPREAD = 0.85;
 export const WANDER = 0.1;
+/** The farthest from its oval's middle a curtain's own middle can lie, over the oval's width: its place, its wander and every fold at once. */
+export const REACH = SPREAD * (0.5 - 0.5 / CURTAINS_MAX) + WANDER + FOLDS.reduce((a, w) => a + w.a * Math.hypot(...w.to), 0);
 /** Full width at half height over a bell curve's own width. */
 export const FWHM = 2 * Math.sqrt(2 * Math.log(2));
 
@@ -188,14 +192,14 @@ export const nightShare = (sunUp: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-/** The aurora's light along a look, in the layers' own units: `p` the eye, `d` the look, `axis` and `toSun` in one frame (the globe's or a site's). */
-export function auroraAlong(layers: readonly AuroraDrawLayer[], axis: V, toSun: V, p: V, d: V, steps = MARCH_STEPS): [number, number, number] {
+/** The aurora's light along a look, in the layers' own units (`grain`: where in each step it is read, 0 to 1): `p` the eye, `d` the look, `axis` and `toSun` in one frame (the globe's or a site's). */
+export function auroraAlong(layers: readonly AuroraDrawLayer[], axis: V, toSun: V, p: V, d: V, steps = MARCH_STEPS, grain = 0.5): [number, number, number] {
   const { ovals, low, high } = ovalsOf(layers);
   const out: [number, number, number] = [0, 0, 0];
   const mid = midnightOf(axis, toSun);
   for (const [a, z] of ovals.length ? stretches(p, d, low, high) : [])
     for (let i = 0; i < steps; i++) {
-      const u = (i + 0.5) / steps;
+      const u = (i + grain) / steps;
       const s = a + (z - a) * u * u;
       const ds = Math.abs(z - a) * 2 * u / steps;
       const q = [0, 1, 2].map((j) => p[j]! + d[j]! * s);
