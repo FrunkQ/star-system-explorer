@@ -5,7 +5,7 @@
   "audience": "gm",
   "layout": "chart-room",
   "theme": "chart-room",
-  "symbology": "sse.symbology.diagrammatic",
+  "symbology": "sse.symbology.colour-coded",
   "vocab": "physics",
   "players": {"seat": "gm", "why": "The pack stack is a tool for making the world.", "instead": "sse.workspace.gm"},
   "items": [

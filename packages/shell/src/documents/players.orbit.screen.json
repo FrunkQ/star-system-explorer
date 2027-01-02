@@ -6,7 +6,7 @@
   "audience": "players",
   "layout": "grid",
   "theme": "chart-room",
-  "symbology": "sse.symbology.diagrammatic",
+  "symbology": "sse.symbology.colour-coded",
   "vocab": "plain",
   "items": [
     { "view": "sse.view.body", "area": "a", "params": { "tier": "auto", "spin": true } },

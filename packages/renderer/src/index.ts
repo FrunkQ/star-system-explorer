@@ -71,14 +71,15 @@ export type { GlobeRun, GlobeRunOptions, GlobeStatus } from "./runtime.ts";
 // stills (stage/stage.ts). three.js loads only when a stage starts its GPU.
 export { createStage, type RestStep, type Stage, type StageBackend, type StageCameraSpec, type StageDevice, type StageFrame, type Insets, type StageOptions, type StageScene, type StageStatus } from "./stage/stage.ts";
 export { createSharedPicture, sharedFinish, togetherAs, type Share, type SharedPicture, type SharedSeat } from "./stage/shared.ts";
+export { ABOVE, between as betweenCameras, overTip, PAGE_YAW, tipCamera, TIP_MS } from "./stage/chart-tip.ts";
 export { closingIn, createLevelPicture, CROSS_MS, starMapFrame, placeFrame, skyUpIn, outEnd, orbitIn, LEVEL_WIDTHS, levelOfWidth, pageHand, type EyeAt, type LevelFrame, type LevelPicture, type PageAt, type SitAt } from "./stage/level-picture.ts";
 import type { StageDevice } from "./stage/stage.ts";
 export { cameraAxes, clearCentre, coverOf, sameCover, discPx, pickItem, pixelScale, projectPoint, type StageCamera } from "./stage/project.ts";
 export { drawStill, withStills, STILL_IDLE_MS, type Still, type StillOptions, type StillScene } from "./stage/stills.ts";
-export { paintScene } from "./stage/paint2d.ts";
+export { paintScene, paintWashes } from "./stage/paint2d.ts";
 export { modelOfPose, orbitOfPose, poseOfModel, poseOfOrbit, type ModelFrame, type OrbitAsk, type OrbitFrame } from "./stage/port.ts";
 export { betweenCams, bindCam, camAxes, DRAG_SLOP_PX, FLY_KEYS, WALK_KEYS, WALK_TURN_PER_PX, flyCam, fovCam, holdCam, KEY_LOOK_SHARE, KEY_TILT, KEY_TURN, KEY_ZOOM, keyCam, lookCam, orbitCamEye, orbitCamLook, orbitCamSight, releaseCam, screenSlideCam, slideCam, turnCam, turnHead, TURN_PER_PX, wheelCam, wheelNotches, WHEEL_MAX_NOTCHES, WHEEL_NOTCH_PX, WHEEL_STEP, zoomCam, zoomOf, type CamControl, type CamInput, type CamLimits, type Head, type OrbitCam } from "./stage/control.ts";
-export type { GpuDraw } from "./gpu.ts";
+export type { GpuDraw, GpuWash } from "./gpu.ts";
 // R3: the still tier, "take photograph", and photographs kept on this device.
 export { photograph, stillSide } from "./photograph.ts";
 export { photographCraft, type CraftPhotoAsk } from "./photograph-craft.ts";

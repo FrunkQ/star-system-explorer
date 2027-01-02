@@ -5,7 +5,7 @@
   "audience": "gm",
   "layout": "chart-room",
   "theme": "chart-room",
-  "symbology": "sse.symbology.diagrammatic",
+  "symbology": "sse.symbology.colour-coded",
   "vocab": "physics",
   "description": "One cell of the cosmic web as a catalogue (V9): its galaxies' dark haloes seen from above, the mass function they came from, which one to chart, and on the Edit desk which one is home.",
   "players": {"seat": "still"},

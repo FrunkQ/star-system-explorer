@@ -3,7 +3,7 @@
   "audience": "gm",
   "layout": "chart-room",
   "theme": "chart-room",
-  "symbology": "sse.symbology.diagrammatic",
+  "symbology": "sse.symbology.colour-coded",
   "vocab": "physics",
   "id": "sse.workspace.gm.rollcall",
   "label": "Roll call",

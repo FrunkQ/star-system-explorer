@@ -20,7 +20,13 @@ export async function faces(cards, looks, keep) {
     if (r.status !== "done") throw new Error(JSON.stringify(r));
     // A second world behind the first gets its detail later, and the view counts itself settled before then.
     await page.waitForTimeout(c.bookmark.pose?.look ? 30000 : 4000);
-    await settled(page, "rest", { timeout: 150000 });
+    // Rain never lets a view come to rest: after its time it is photographed as it is.
+    await settled(page, "rest", { timeout: c.bookmark.site ? 90000 : 150000 }).catch((e) => {
+      if (!c.bookmark.site) throw e;
+      console.log(`${c.name}: still moving, drawn as it is`);
+    });
+    // A fresh page comes to rest before its stars are all in.
+    await page.waitForFunction(() => document.querySelector("[data-true-sky]")?.getAttribute("data-true-sky") !== "filling", null, { timeout: 120000 }).catch(() => console.log(`${c.name}: the stars are not all in`));
     // The picture alone, over the whole square: no panels and no inset globe.
     const box = await page.evaluate((onGround) => {
       const area = (x) => x.getBoundingClientRect().width * x.getBoundingClientRect().height;

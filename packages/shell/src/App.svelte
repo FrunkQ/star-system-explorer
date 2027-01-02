@@ -224,11 +224,22 @@
     if (c.wire) savePref("wire", c.wire);
     if (c.wireDetail !== undefined) savePref("wire-detail", String(c.wireDetail));
   }
+  /** A view pressed for: the chart's two faces are one camera, so Chart tips over, or up to lie flat, before it is changed (CF1). */
+  let laying: ViewChoice | null = null;
+  function pressView(c: ViewChoice) {
+    const face = (v: ViewChoice | undefined) => (v && viewSpec && !("length" in viewSpec) ? viewOptions(viewSpec, v).chartFace : null);
+    const [from, to] = [face(ws.view), face(c)];
+    laying = null;
+    if (!levelPicture || !from || !to || from === to) return setView(c);
+    if (to === "turned") return levelPicture.turn(), setView(c);
+    laying = c;
+    levelPicture.lay(() => laying === c && ((laying = null), setView(c)));
+  }
   ws.turned = () => {
     if (ws.view?.seen !== "free") setView({ ...ws.view!, seen: "free" });
   };
   // A view's own press may set the choice for the viewer (the size comparison's Gallery opens in True).
-  ws.pickView = (c) => setView(c);
+  ws.pickView = (c) => pressView(c);
   // Orac is not connected yet (A2): its sample requests come from a fixture document.
   for (const r of (oracDoc as unknown as { requests: ChangeRequest[] }).requests) ws.fileRequest(r);
   let scene = $state<SystemScene>(base);
@@ -4037,7 +4048,7 @@
         lensId={lens.id}
         ahead={!!ahead}
         {viewSpec}
-        {setView}
+        setView={pressView}
         {chartMount}
         cardMount={mountFor("card")}
         {openings}

@@ -8,12 +8,29 @@ import { discPx, projectPoint, type StageCamera } from "./project.ts";
 
 const css = (rgb: readonly number[]) => `rgb(${Math.round(rgb[0]!)}, ${Math.round(rgb[1]!)}, ${Math.round(rgb[2]!)})`;
 
+/** A chart's tints (gpu.ts GpuWash), as the page mixes them. A strip with any of it behind the eye is left out. */
+export function paintWashes(g: CanvasRenderingContext2D, washes: GpuDraw["washes"], at: (q: GpuDraw["forward"]) => { x: number; y: number } | null): void {
+  for (const wash of washes ?? []) {
+    const loops = [wash.inner, wash.outer].map((l) => l.map((q) => at(q)));
+    if (loops.some((l) => l.some((p) => !p))) continue;
+    g.beginPath();
+    for (const l of loops) l.forEach((p, i) => (i ? g.lineTo(p!.x, p!.y) : g.moveTo(p!.x, p!.y)));
+    for (const [colour, share] of wash.tints) {
+      g.fillStyle = colour;
+      g.globalAlpha = share;
+      g.fill("evenodd");
+    }
+  }
+  g.globalAlpha = 1;
+}
+
 /** Draw `scene` seen by `cam` onto `g`, `w` by `h` drawing pixels. */
 export function paintScene(g: CanvasRenderingContext2D, scene: Omit<GpuDraw, "forward" | "up" | "fovY" | "width" | "height">, cam: StageCamera, w: number, h: number): void {
   g.setTransform(1, 0, 0, 1, 0, 0);
   // Space is black in True (a physical choice); the chart's styles keep their ground.
   g.fillStyle = (scene.light && !scene.light.ground) || scene.space ? "#000" : scene.ground;
   g.fillRect(0, 0, w, h);
+  paintWashes(g, scene.washes, (q) => projectPoint(cam, w, h, q));
   g.lineWidth = Math.max(1, Math.round(w / 900));
   for (const line of scene.rings) {
     g.strokeStyle = line.colour;

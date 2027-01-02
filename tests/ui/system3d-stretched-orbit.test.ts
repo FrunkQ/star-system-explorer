@@ -1,7 +1,7 @@
 // SB5: a long, stretched orbit is drawn through where the body stands, and comes as near its star as it does.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { stretchedPath } from "../../packages/views/system-3d/src/bodies.ts";
+import { sameMetres, stretchedPath } from "../../packages/views/system-3d/src/bodies.ts";
 
 const AU = 1.495978707e11;
 type V3 = [number, number, number];
@@ -24,4 +24,16 @@ test("Halley's path goes through Halley, and reaches in to 0.59 AU and out to 35
     }),
   );
   assert.ok(off / AU < 0.005, `${off / AU} AU off its own path`);
+});
+
+test("a camera stood in metres by a comet stays there when its light arrives and the frame grows to fit it", () => {
+  // Halley, 14 March 1986: a drawn unit is the body's own size until the kernel has said how it looks, then a tenth of its light's reach.
+  const [before, after] = [1 / 1.1e4, 1 / 2.2e9];
+  const was = { dist: 2e9 * before, pan: [3e8 * before, -2e8 * before, 1e8 * before] as [number, number, number?], heldEye: [2e9 * before, 0, 1e9 * before] as V3 };
+  const now = sameMetres(was, after / before);
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) <= 1e-9 * Math.abs(b), `${a} for ${b}`);
+  near(now.dist / after, 2e9);
+  [3e8, -2e8, 1e8].forEach((m, i) => near(now.pan[i]! / after, m));
+  near(now.heldEye![2] / after, 1e9);
+  assert.deepEqual(sameMetres({ dist: 1, pan: [0, 0] as [number, number, number?], heldEye: null }, 2), { dist: 2, pan: [0, 0], heldEye: null });
 });

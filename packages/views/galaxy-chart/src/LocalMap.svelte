@@ -58,7 +58,7 @@
   import { tick, untrack } from "svelte";
   import { Pencilled, penStyle, type Pen } from "../../../chart-grammar/src/index.ts";
   import { arrowHead, pictureFrame, pictureNow, compassGrid, fitProjected, hexAt, hexCentres, hexGrid, projectPoint, squareGrid, starDot, subsectorLines, travellerHex, mapScaleBar, starColour, sayNumber, type LocalStar, type MapGrid, type MapPoint, type MapSegment, type MapFade, type MapTurn, type ViewStyle, type SystemRoute } from "../../../ui-contract/src/index.ts";
-  import { bindCam, type EyeAt, starMapFrame, LEVEL_WIDTHS, type LevelPicture, orbitIn, type PageAt, zoomCam, type WayPlace, cameraAxes, orbitCamEye, camAxes, clearCentre, pixelScale, projectPoint as project, type OrbitCam, type StageCamera } from "../../../renderer/src/index.ts";
+  import { bindCam, overTip, type EyeAt, starMapFrame, LEVEL_WIDTHS, type LevelPicture, orbitIn, type PageAt, zoomCam, type WayPlace, cameraAxes, orbitCamEye, camAxes, clearCentre, pixelScale, projectPoint as project, type OrbitCam, type StageCamera } from "../../../renderer/src/index.ts";
   import LocalSky from "./LocalSky.svelte";
   import { wireInk, wireSvg, type WireLook } from "./wire.ts";
 
@@ -433,7 +433,8 @@
     if (reframe !== lastFrame) {
       lastFrame = reframe;
       backToFrame();
-      page = null;
+      // Chart's two faces are one camera (CF1): the other one opens where this one was.
+      page = page && tips() ? { ...page, yaw: wholePage.yaw, pitch: wholePage.pitch } : null;
     }
     if (lastTurn && !free && (lastTurn.yaw_deg !== turn.yaw_deg || lastTurn.tilt_deg !== turn.tilt_deg)) backToFrame();
     if (lastTurn && (lastTurn.yaw_deg !== turn.yaw_deg || lastTurn.tilt_deg !== turn.tilt_deg) && page && !free) page = { ...page, yaw: wholePage.yaw, pitch: wholePage.pitch };
@@ -445,8 +446,50 @@
     return fitProjected([{ x: -r, y: -r, depth: 0 }, { x: r, y: r, depth: 0 }], S, MARGIN, MIN_SPAN);
   });
   const upp = $derived(frame.unitsPerPx);
-  /** A map point on the drawing: x, y in drawing units, and its depth (farther is bigger). */
+  /** The chart's two faces. Each puts the map on the page by straight lines alone, so one goes over to the other by what lies
+   * between the two places each point has: a tip from above, with no jump (CF1). */
+  const face = $derived<"flat" | "turned" | null>(lit || isTrue || isWire ? null : flat ? "flat" : "turned");
+  type Lie = { face: "flat" | "turned"; o: number[]; x: number[]; y: number[]; z: number[] };
+  /** Where the face shown puts the map's corner and its three ways, as shares of the picture. */
+  function lieNow(): Lie | null {
+    if (!face || !w || !h) return null;
+    const on = (p: MapPoint) => {
+      const q = atNow(p);
+      return [(q.x - box4[0]) / box4[2], (q.y - box4[1]) / box4[3]];
+    };
+    const o = on({ x: 0, y: 0, z: 0 });
+    const way = (p: MapPoint) => on(p).map((v, i) => v - o[i]!);
+    return { face, o, x: way({ x: 1, y: 0, z: 0 }), y: way({ x: 0, y: 1, z: 0 }), z: way({ x: 0, y: 0, z: 1 }) };
+  }
+  let lay: Lie | null = null;
+  let tip = $state.raw<{ from: Lie; u: number } | null>(null);
+  /** Whether the map is going from one face of the chart to the other. */
+  const tips = () => !!lay && !!face && lay.face !== face;
+  let stopTip = () => {};
+  $effect.pre(() => {
+    void face;
+    untrack(() => {
+      stopTip();
+      tip = null;
+      if (!tips() || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const from = lay!;
+      tip = { from, u: 0 };
+      stopTip = overTip((u) => (tip = { from, u: u * u * (3 - 2 * u) }), () => (tip = null));
+    });
+  });
+  $effect(() => {
+    lay = lieNow();
+  });
+  $effect(() => () => stopTip());
   function at(p: MapPoint): { x: number; y: number; d: number } {
+    const q = atNow(p);
+    if (!tip) return q;
+    const { from: a, u } = tip;
+    const was = (i: number) => box4[i]! + box4[i + 2]! * (a.o[i]! + a.x[i]! * p.x + a.y[i]! * p.y + a.z[i]! * p.z);
+    return { x: was(0) * (1 - u) + q.x * u, y: was(1) * (1 - u) + q.y * u, d: q.d };
+  }
+  /** A map point on the drawing: x, y in drawing units, and its depth (farther is bigger). */
+  function atNow(p: MapPoint): { x: number; y: number; d: number } {
     if (lit) return onSky(inPc(p)) ?? { x: -1e4, y: -1e4, d: -1 };
     if (flat) {
       // The chart: seen from above, a system lifted up the page by its height, on its stalk.
@@ -516,7 +559,7 @@
   const pageCam = $derived(page ?? wholePage);
   const zoom = $derived(wholePage.dist / pageCam.dist);
   const pan = $derived.by<[number, number]>(() => {
-    const q = at({ x: pageCam.pan[0], y: pageCam.pan[1], z: middle.z });
+    const q = atNow({ x: pageCam.pan[0], y: pageCam.pan[1], z: middle.z });
     return [S / 2 - q.x, S / 2 - q.y];
   });
   /** The map's own frame in space: where the centre system stands in our galaxy, in map units. */
@@ -688,16 +731,20 @@
   const ringUnit = $derived(unitWords === "parsecs" ? "pc" : unitWords === "light years" ? "ly" : unitWords);
   // A hex's number grows with the hex, a fifth of its width, so it always sits inside it.
   const hexFont = $derived(lit ? Math.min(18, (hexSize ?? 1) / pxNow / 5) : Math.min((18 * Math.min(Math.sqrt(zoom), LARGER)) / zoom, (hexSize ?? 1) / upp / 5));
+  /** How clearly the picture shows each star, 0 to 1 (True, drawn as light). */
+  let shown = $state.raw<ReadonlyMap<string, number> | null>(null);
   // Arrows in the drawing's own space, with a head: two short strokes back from the tip. Too short to see: left out.
   const arrows = $derived.by(() => {
-    const out: { id: string; p: { x: number; y: number }; q: { x: number; y: number }; head: string; ours: boolean }[] = [];
+    const out: { id: string; p: { x: number; y: number }; q: { x: number; y: number }; head: string; ours: boolean; seen: number }[] = [];
     const add = (id: string, from: MapPoint, d: MapPoint | null | undefined, ours: boolean) => {
-      if (!d || (lit && at(from).d < 0)) return;
+      // An arrow is as clear as its star: from one too faint to see it hung in empty space. The chosen star's always shows.
+      const seen = !lit || ours || chosen === id ? 1 : (shown?.get(id) ?? 1);
+      if (!d || seen <= 0 || (lit && at(from).d < 0)) return;
       const s = seg(from, { x: from.x + d.x, y: from.y + d.y, z: from.z + d.z });
       if (!s) return;
       const len = Math.hypot(s.q.x - s.p.x, s.q.y - s.p.y);
       if (len < 2 * k) return;
-      out.push({ id, ...s, head: arrowHead(s.p, s.q, Math.min(7 * k, len * 0.35)), ours });
+      out.push({ id, ...s, head: arrowHead(s.p, s.q, Math.min(7 * k, len * 0.35)), ours, seen });
     };
     for (const m of stars) add(m.star.address, m.at, m.motion, false);
     for (const s of systems) add(s.system, s.position, s.motion, true);
@@ -807,7 +854,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <figure class="map" class:true-look={isTrue} class:wire-look={isWire} class:armed={!!armed} bind:this={host} bind:clientWidth={w} bind:clientHeight={h} tabindex="0" onwheelcapture={onwheelfirst} data-map-light={style === "true" ? (gpu === true && lit ? "gpu" : gpu === false || !sky ? "dots" : "starting") : undefined}>
   {#if style === "true" && sky && gpu !== false && host}
-    <LocalSky session={sky.session} centre={sky.centre} near={sky.near} known={sky.known} {cam} from={flown} {limits} onzoom={flying} fov={FOV} width={w} height={h} middle={centreAt} target={host} camera={sky.camera} skyLight={sky.skyLight} grade={sky.grade} sky={sky.on} {free} oncam={(c, at) => ((own = c), at && (flown = at))} onpress={onlit} onturned={() => onturned?.()} ongpu={(on) => (gpu = on)} onmetered={sky.onmetered} ontimes={sky.ontimes} onport={sky.onport} picture={sky.picture} place={place} {closing} onarrive={arrive} {onmet} />
+    <LocalSky session={sky.session} centre={sky.centre} near={sky.near} known={sky.known} {cam} from={flown} {limits} onzoom={flying} fov={FOV} width={w} height={h} middle={centreAt} target={host} camera={sky.camera} skyLight={sky.skyLight} grade={sky.grade} sky={sky.on} {free} oncam={(c, at) => ((own = c), at && (flown = at))} onpress={onlit} onturned={() => onturned?.()} ongpu={(on) => (gpu = on)} onmetered={sky.onmetered} ontimes={sky.ontimes} onshown={(s) => (shown = s)} onport={sky.onport} picture={sky.picture} place={place} {closing} onarrive={arrive} {onmet} />
     {#if picture && laidPicture}<img class="laid" src={picture.url} alt="" style="width: {PICTURE_PX}px; height: {PICTURE_PX * picture.aspect}px; opacity: {picture.opacity}; transform: {laidPicture}" data-map-picture />{/if}
   {/if}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -823,6 +870,7 @@
     ondblclick={() => ((page = null), backToFrame())}
     data-zoom={lit ? fitted.dist / cam.dist : zoom}
     data-map-style={style}
+    data-tipping={tip ? "" : undefined}
     data-map-turn="{Math.round(shownTurn.yaw_deg)},{Math.round(shownTurn.tilt_deg)}"
     data-map-grid={showGrid ? grid : "none"}
     data-placing={armed?.what === "place" ? "new" : undefined}
@@ -883,7 +931,7 @@
     {#if arrows.length}
       <g class="arrows" data-motion-arrows={arrows.length} style={isWire ? `stroke: ${ink.line.stroke}` : undefined}>
         {#each arrows as a (a.id)}
-          <path d="M{a.p.x} {a.p.y} L{a.q.x} {a.q.y} {a.head}" class:ours={a.ours} data-arrow={a.id} />
+          <path d="M{a.p.x} {a.p.y} L{a.q.x} {a.q.y} {a.head}" class:ours={a.ours} style:stroke-opacity={a.seen < 1 ? a.seen : undefined} data-arrow={a.id} />
         {/each}
       </g>
     {/if}
