@@ -27,7 +27,6 @@ import { BAKE_BUDGET, faceSize, levelFor } from "./texture-ladder.ts";
 import { noteGroundWant } from "./ground-wants.ts";
 import { createTextureBaker } from "./texture-ladder-gpu.ts";
 import { makeShade, type ShadeState } from "./gpu-shade.ts";
-import { worldMap } from "./world-map.ts";
 import type { Shade } from "./eclipse.ts";
 import { makeAurora, type AuroraGpu } from "./gpu-aurora.ts";
 import { turnAuroraGrain } from "./gpu-aurora-march.ts";
@@ -35,6 +34,7 @@ import { makeDeckMaterial, overGround, type DeckMaterial, type DeckTime } from "
 import { makeFaceRoll, type FaceRoll } from "./gpu-face-roll.ts";
 import type { FlowStorm } from "./true-air.ts";
 import type { CloudDecks } from "./cloud-cover.ts";
+import { worldMap } from "./world-map.ts";
 import { STAR_LIGHT, toneChoice } from "./star-light.ts";
 import type { AuroraDraw } from "./aurora.ts";
 import { disposeWireEdges, VECTOR_SPOTS_FROM_PX, type WireSpots, wireDots, wireGround, wireLights, wireLines, wireMesh, WIRE_KEEP, type WireLook } from "./wire-look.ts";
