@@ -1,6 +1,17 @@
 {
   "about": "What's new, newest first (V3 gap 31). One entry per stage end or notable release, in plain words for a keen amateur. The Help door in More shows these; a dot on Help marks an entry the device has not seen. The chart room thread adds an entry as each stage of handover/design/SSE4-coming-together.md lands.",
   "entries": [
+  {
+   "id": "2027-01-02-this-device",
+   "date": "2027-01-02",
+   "title": "The whole app on your own device",
+   "items": [
+    "More has This device. It can keep the whole app here, so it opens with no connection, and give it its own window and icon where your browser allows that.",
+    "It can keep packs from Explorers here too. You see each one's size, maker and licence, and choose. You can then add them to any campaign with no connection.",
+    "A newer version is offered with its size and fetched when you say so, or by itself if you tick that.",
+    "The same page lists everything the app asks of anyone else, and when. Looking for replies to your reports as the app opens is now your choice, under Report a problem. It starts off."
+   ]
+  },
     {
       "id": "2026-12-24-chain-starts",
       "date": "2026-12-24",
