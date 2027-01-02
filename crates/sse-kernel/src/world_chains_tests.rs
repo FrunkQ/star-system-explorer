@@ -66,7 +66,7 @@ fn base() -> Vec<J> {
 }
 
 /// Put `items` in force over the open system; none: the packs alone.
-fn load(k: &mut Kernel, items: Vec<J>) {
+pub(crate) fn load(k: &mut Kernel, items: Vec<J>) {
     let mut packs = base();
     if !items.is_empty() {
         let r = send(k, json!({"op": "try_changes", "draft": set(items)}));
@@ -77,7 +77,7 @@ fn load(k: &mut Kernel, items: Vec<J>) {
     assert_eq!(r["type"], "stack_loaded", "{r}");
 }
 
-fn read(k: &mut Kernel) -> J {
+pub(crate) fn read(k: &mut Kernel) -> J {
     let r = send(k, json!({"op": "resolved_system", "system": SOL}));
     assert_eq!(r["type"], "system_resolved", "{r}");
     r
@@ -94,7 +94,7 @@ fn rows(k: &mut Kernel) -> Vec<J> {
         .clone()
 }
 
-fn named(r: &J, name: &str) -> String {
+pub(crate) fn named(r: &J, name: &str) -> String {
     r["facts"]
         .as_object()
         .unwrap()
