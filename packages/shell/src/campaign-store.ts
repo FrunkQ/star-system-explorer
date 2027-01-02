@@ -116,6 +116,22 @@ export async function recordOf<R extends { ok: boolean }>(s: { stateHash(): Prom
   return null;
 }
 
+/**
+ * Read the campaign to keep it, asking again while it can't be read: after 0.6 s, then twice as long each time up to 10 s.
+ * `stuck` is told at the third failure, so the person knows; a moment's trouble says nothing. Null once it is no longer
+ * `wanted` (a newer change has its own save due, or the campaign is closed).
+ */
+export async function readToKeep<T>(read: () => Promise<T | null>, wanted: () => boolean, stuck: () => void, wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))): Promise<T | null> {
+  for (let i = 0; ; i++) {
+    const got = await read().catch(() => null);
+    if (got) return got;
+    if (!wanted()) return null;
+    if (i === 2) stuck();
+    await wait(Math.min(10_000, 600 * 2 ** i));
+    if (!wanted()) return null;
+  }
+}
+
 /** Keep the open campaign (the autosave): slimmed, in its turn. Null when kept, else why not. */
 export function keepSave(full: CampaignSave): Promise<string | null> {
   return inTurn(async () => leaving ?? writeStored(await slimSave(full)));

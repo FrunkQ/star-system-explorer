@@ -34,6 +34,8 @@ const STEEP_LOW = 1.7;
 /** The share of the low cover's ground that bushes take where a world is not set thicker, and how often a fungus stands on a tuft-sized patch of good ground (fudge register, VG5-storeys). */
 const BUSH_SHARE = 0.16;
 const FUNGAL_SHARE = 0.03;
+/** The moisture at which bushes stand full size and full thick, where tall plants close their canopy (sse-life cover.rs `alpha_closed`); drier, they are lower and fewer in step (fudge register, VG5-storeys). */
+const BUSH_WET = 0.65;
 /** Set to grow thicker, a low plant or a bush is made bigger only up to this width, m, so the eye still stands over the first and among the second (fudge register, VG7-thick-growth). */
 const LEAF_TO_M = { ground: 1.3, bush: 3 } as const;
 /** And those whose crowns would hold the eye part round it, this much clear, m: a jungle is walked through, not worn. */
@@ -188,8 +190,11 @@ export function plantOfCell(life: PlantLife, seed: number, face: number, storey:
     h = g.canopy_m * k.height * (0.55 + 0.6 * Math.sqrt(size));
     share = g.closure;
   } else if (storey === "bush") {
-    h = k.height_m * bigger(life, storey, k) * (0.5 + 0.7 * size);
-    share = life.growth.bushes * g.low;
+    // Wood needs water: on dry ground bushes are low and far apart. A world set to grow thicker keeps what it was set to.
+    const fed = life.look.growth ? 1 : Math.min(1, g.moist / BUSH_WET);
+    h = k.height_m * bigger(life, storey, k) * (0.5 + 0.7 * size) * fed;
+    // Each crown covers `fed` squared as much, and `fed` as many stand.
+    share = life.growth.bushes * g.low * fed ** 3;
   } else if (storey === "ground") {
     h = k.height_m * bigger(life, storey, k) * (0.6 + 0.6 * size) * (0.45 + 0.55 * Math.sqrt(g.low));
     share = g.low;

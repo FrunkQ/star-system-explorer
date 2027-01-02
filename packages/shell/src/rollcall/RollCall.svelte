@@ -146,6 +146,10 @@
       <h2><button class="date" onclick={startTyping} title="Type a date" data-rollcall-date>{title}</button></h2>
     {/if}
     <p class="sentence" data-rollcall-sentence>{sentence}</p>
+    {#if feed.span && dayFrom > feed.span.to_s}
+      <!-- Past the last flight event the pack records, its count is what it knew then: say so, never imply it is today's. -->
+      <p class="muted" data-rollcall-ends>{feed.from}'s records end on {dateOfS(feed.span.to_s)}: flights after that are not in it.</p>
+    {/if}
     {#if feed.span && steps.length}
       <CountStrip {steps} from_s={Math.min(feed.span.from_s, ...lossTimes)} to_s={feed.span.to_s} at_s={t} losses={lossTimes} dateText={dateOfS} ongo={go} />
     {/if}
