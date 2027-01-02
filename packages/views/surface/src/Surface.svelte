@@ -37,7 +37,7 @@
   import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, landerOverhead, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow, DEFAULT_LANDERS } from "../../../ui-contract/src/index.ts";
   import { bodyWidth, onlyPart, wayDown, wayDownAt, rollGear, wheelsOut, RUNWAY_FILM, gliderNose, liquidDensity, liquidOfPatch, liquidOfRivers, type LiquidAt, type AfloatOver, columnsHit, columnsOf, farthestFrom, madeRound, mustSlow, airDensity, nextMiddle, stainTilesSteps, withGroundSteps, onPatch, together, lightsSetting, litRooms, ROOM_NITS, padCleared, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckMeter, groundWeather, hullSeen, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, groundMarch, isPhone, levelCount, seedOf, siteFrame, localToDir, nearSea, swellSea, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, FILM_S, FORWARD_PAST, filmClock, filmShake, filmStart, filmTime, filmView, handAt, RESTS_S, windsDown, WINDS_DOWN_S, bellNow, heatSeen, blastKick, flownAt, gatesAhead, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, seenAt, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow, blastOf, dustNow, stoneRoom, feetAt, nozzlesAft, scarShapes, flipUp, flipTurn, tailFeet, tailSole, caveLooks, siteCloud, COVER_ICE, inTheWay, vehicleEdge, cellsHit, groundBack, CAUGHT_FILM, rockColour, airlessCaveExposure, cabinNits, dealCuts, FILM_KINDS, FILM_KIND_WORDS, type FilmKind, filmPlace, glowOnWay, recordHollows, dripsMesh, fallsMesh, caveRiver, caveLamps, caveClear, caveSealed } from "../../../renderer/src/index.ts";
   import { siteLaunchOf, type SiteLaunch } from "../../../ui-contract/src/index.ts";
-  import { auroraAlong, auroraOnGround, ovalsOf, readSeaGlint, type AuroraSky, type GlintReader } from "../../../renderer/src/index.ts";
+  import { auroraAlong, auroraOnGround, nightAir, nightGlowAt, type NightAir, ovalsOf, readSeaGlint, type AuroraSky, type GlintReader } from "../../../renderer/src/index.ts";
   import { carriedStar, discRadiance, holdDisc, sunThrough, findShore, hotGlow, keepStar, keptStar, liveFace, readLiveStar, readPlaceAndStar, STAR_SETTLE_MS, starGiven, starKey, type LiveStar, type StarReader } from "../../../renderer/src/index.ts";
   import { cavesWithin, spotClear } from "../../../renderer/src/index.ts";
   // This world at another date of its star's life (GD2).
@@ -4082,7 +4082,16 @@
     const m = others.onGround((z, c) => (airNow ? (sunThrough(airNow, 0, z, T), T[c]!) : 1));
     // An aurora is light from all over the sky too: a strong one lights the cloud tops and the ground (AU4).
     const g = auroraOnGround(auroraOver(lux, level), sun);
-    return [n[0] + s[0] + m[0] + g[0], n[1] + s[1] + m[1] + g[1], n[2] + s[2] + m[2] + g[2]];
+    // Starlight comes from all over the sky, and haze takes its share of it on the way down.
+    const a = airNow ? nightAir(airNow).ground : [1, 1, 1];
+    return [0, 1, 2].map((c) => (n[c]! + s[c]!) * a[c]! + m[c]! + g[c]!) as [number, number, number];
+  };
+  /** What the air over an eye at `eye_z` glows with of the stars' light (night-air.ts); null with no air. */
+  const nightGlow = (lux: number, eye_z: number): NightAir["sky"] | null => {
+    if (!airNow) return null;
+    const n = nightSkyOnGround(starsAlone, lux);
+    const s = siteShell?.sky.on_ground ?? [0, 0, 0];
+    return nightAir(airNow, eye_z).sky.map((k) => k.map((v, c) => v * (n[c]! + s[c]!))) as NightAir["sky"];
   };
   // The exposure last drawn at, for the page's marks (tests read the eye opening up at night).
   let seenExposure = $state(6);
@@ -4193,13 +4202,14 @@
     const shade = deck ? { sun: (l: ViewSample) => deck.ground.sun(eye[0]! + l.d[0]! * l.hit!.dist_m, eye[1]! + l.d[1]! * l.hit!.dist_m, l.hit!.z_m), sky: deck.ground.sky } : undefined;
     // The aurora overhead is light the meter reads too: its even mean, as a meter averages (AU3).
     const night = skyLightAlong(lux);
+    const starlit = nightGlow(lux, eye[2]!);
     const au = auroraOver(lux, level);
     const even = au?.layers.map(({ curtains: _c, ...l }) => l);
     const from = [0, 0, 1 + Math.max(0, eye[2]!) / world!.radius_m];
     const behind = au && even ? (d: readonly number[]) => night(d) + (d[2]! > 0 ? auroraAlong(even, au.axis, sun, from, d, 6)[1] : 0) : night;
     // From over it, a look down goes through it before it meets the ground.
     const before = au && even && from[2]! > ovalsOf(even).low ? (d: readonly number[]) => (d[2]! > 0 ? 0 : auroraAlong(even, au.axis, sun, from, d, 6)[1]) : undefined;
-    return seen(adaptedExposureView(ga, 6, sun, eye[2]!, looks, lux, lampAt, stars, pools, glowAt, behind, deck?.seen, glow * opened, shade, others.eclipse, before));
+    return seen(adaptedExposureView(ga, 6, sun, eye[2]!, looks, lux, lampAt, stars, pools, glowAt, behind, deck?.seen, glow * opened, shade, others.eclipse, before, starlit ? (up) => nightGlowAt({ ground: [1, 1, 1], sky: starlit }, up, 1) : undefined));
   };
   /** How far the last reading was held down for a hidden star's corona. Auto draws the stars as if it were not: the planets beside an eclipsed Sun are seen with its corona. */
   let coronaHeld = 1;
@@ -4971,6 +4981,7 @@
     const [seaTime, flashTime] = timesAt(now);
     skyAt_s = flashTime;
     const starLight = nightLight(sunLux(world.host_lsun ?? 0, world.orbit_m ?? 0, world.star_k), sunL, over);
+    const starlit = nightGlow(sunLux(world.host_lsun ?? 0, world.orbit_m ?? 0, world.star_k), eyeL[2]);
     const flowing = look === "true" && !!clip?.s.rivers?.some((r) => r.state === "flowing");
     const liquidHere = flowing ? liquidSeaOptics(liquidOf(undefined, subject!.address)) : undefined;
     // True through the stage's quality controller: its tier's glare and drawing size, and at rest the running mean.
@@ -5011,7 +5022,7 @@
       ...(lookNow === "true" ? { worlds: others.drawn(f.height / (2 * Math.tan(((lens?.fov_deg ?? 60) * Math.PI) / 360)), linear(thermalColour(world.star_k, world.star_left))), eclipse: others.eclipse, ...(others.eclipse && starLive ? { corona_round: cycleActivity(starLive) } : {}), sky_lights: others.lights, ...(waveSlopes !== null ? { wave_slopes: waveSlopes } : {}) } : {}),
       ...(lookNow === "true" && siteDome ? { skyDome: siteDome } : {}),
       ...(lookNow === "true" && siteShell ? { shell: siteShell } : {}),
-      ...(lookNow === "true" ? { starSky: starLight, ...(nearAlbedo !== null ? { groundAlbedo: nearAlbedo } : {}) } : {}),
+      ...(lookNow === "true" ? { starSky: starLight, ...(starlit ? { nightGlow: starlit } : {}), ...(nearAlbedo !== null ? { groundAlbedo: nearAlbedo } : {}) } : {}),
       ...(lookNow === "true" && auroraPlan?.layers.length && world.air && world.host_lsun && world.orbit_m ? { aurora: skyAurora(auroraPlan, world.host_lsun, world.orbit_m) } : {}),
       ...(lookNow === "true" && site && eruptions?.plumes.length ? { eruptions: { draw: { ...eruptions, at_s: eruptions.at_s + flashTime }, site: { lat_deg: site.lat, lon_deg: site.lon } } } : {}),
       ...(screen ? { tube: { glass: screenGlass, rim: SHIP_SCREEN.rim, vector: oldScreens.vector } } : {}),

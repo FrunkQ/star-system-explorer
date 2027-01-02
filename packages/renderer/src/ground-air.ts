@@ -115,10 +115,14 @@ export function hazeAt(tiles: readonly WeatherTile[], lat_deg: number, lon_deg: 
 }
 
 /** Sun heights (zenith cosine −0.5 to 1: below that no light of the star reaches the air over the site) and ground heights (0 to IRR_TOP_H scale heights) in the sky-light table. */
-export const IRR_MU = 40;
+export const IRR_MU = 41;
 export const IRR_H = 8;
 export const IRR_TOP_H = 3;
-export const IRR_MU_LO = -0.5;
+const IRR_MU_LO = -0.5;
+/** How far across the sky-light table a sun cosine sits, 0 to 1: half of it is for the sun below the horizon, and the day's half is closest together at sunrise, where the light changes fastest (the shader's own copy: gpu-surface.ts `skyLightOn`). */
+export const irrAcross = (muS: number): number => Math.min(1, Math.max(0, 0.5 + (muS < 0 ? muS : Math.sqrt(muS) / 2)));
+/** What the sky-light table holds for no light at all: a logarithm has no zero. */
+const IRR_DARK = Math.log(1e-30);
 
 /** Everything the ground's shader needs for one world's air on one day, worked out on the processor. */
 export interface GroundAir {
@@ -127,7 +131,11 @@ export interface GroundAir {
   shape: AirShape;
   radius_m: number;
   luts: AirLuts;
-  /** RGBA float rows, IRR_MU × IRR_H: the sky's light on level ground per unit sunlight (u sun cosine, v height). */
+  /**
+   * RGBA float rows, IRR_MU × IRR_H: the natural logarithm of the sky's light on level ground per unit sunlight (u sun
+   * cosine, v height). Twilight falls by powers of ten from one column to the next: a straight line between two of
+   * them lit Titan's ground some 67,000 times too much with the Sun 21° down, and Earth's twice too much at 6°.
+   */
   irradiance: Float32Array;
   /** The aerosols' phase: the grey lobe, or two lobes per colour. */
   phase: GrainPhase;
@@ -141,7 +149,7 @@ function airless(radius_m: number): GroundAir {
   const transmittance = new Float32Array(TRANS_W * TRANS_H * 4).fill(1);
   const multiple = new Float32Array(MS_N * MS_N * 4);
   for (let i = 3; i < multiple.length; i += 4) multiple[i] = 1;
-  const irradiance = new Float32Array(IRR_MU * IRR_H * 4);
+  const irradiance = new Float32Array(IRR_MU * IRR_H * 4).fill(IRR_DARK);
   return { key: "airless", shape: { beta: [0, 0, 0], scale_height: 1e-3 }, radius_m, luts: { top: 1.01, transmittance, multiple, beam: transmittance, stream: new Float32Array(MS_N * MS_N * 4) }, irradiance, phase: greyPhase(HAZE_G) };
 }
 
@@ -170,7 +178,8 @@ export function groundAir(shape: AirShape | null, radius_m: number): GroundAir {
   for (let j = 0; j < IRR_H; j++) {
     const z_m = (j / (IRR_H - 1)) * IRR_TOP_H * shape.scale_height * radius_m;
     for (let i = 0; i < IRR_MU; i++) {
-      const muS = IRR_MU_LO + (i / (IRR_MU - 1)) * (1 - IRR_MU_LO);
+      const u = i / (IRR_MU - 1);
+      const muS = u < 0.5 ? u + IRR_MU_LO : (2 * u - 1) ** 2;
       const sun: Rgb = [Math.sqrt(Math.max(0, 1 - muS * muS)), 0, muS];
       const E = [0, 0, 0];
       for (const d of D) {
@@ -178,7 +187,7 @@ export function groundAir(shape: AirShape | null, radius_m: number): GroundAir {
         for (let c = 0; c < 3; c++) E[c]! += out[c]! * d[2] * ((2 * Math.PI) / dirs);
       }
       const o = (j * IRR_MU + i) * 4;
-      for (let c = 0; c < 3; c++) ga.irradiance[o + c] = E[c]!;
+      for (let c = 0; c < 3; c++) ga.irradiance[o + c] = Math.max(IRR_DARK, Math.log(E[c]!));
       ga.irradiance[o + 3] = 1;
     }
   }
@@ -187,10 +196,10 @@ export function groundAir(shape: AirShape | null, radius_m: number): GroundAir {
 
 /** Table coordinates of the sky-light table for a sun cosine and a height in metres (0..1 each). */
 export function irradianceUv(ga: Pick<GroundAir, "shape" | "radius_m">, muS: number, z_m: number): [number, number] {
-  return [Math.min(1, Math.max(0, (muS - IRR_MU_LO) / (1 - IRR_MU_LO))), Math.min(1, Math.max(0, z_m / (IRR_TOP_H * ga.shape.scale_height * ga.radius_m)))];
+  return [irrAcross(muS), Math.min(1, Math.max(0, z_m / (IRR_TOP_H * ga.shape.scale_height * ga.radius_m)))];
 }
 
-/** The sky's light on level ground per unit sunlight at a sun cosine and height (bilinear, for tests and words). */
+/** The sky's light on level ground per unit sunlight at a sun cosine and height (the meter, the words and the tests; the shader reads the same table). */
 export function skyOnGround(ga: GroundAir, muS: number, z_m: number, out: number[]): void {
   const [u, v] = irradianceUv(ga, muS, z_m);
   const x = u * (IRR_MU - 1);
@@ -203,7 +212,8 @@ export function skyOnGround(ga: GroundAir, muS: number, z_m: number, out: number
   for (let c = 0; c < 3; c++) {
     const a = t[(j * IRR_MU + i) * 4 + c]! * (1 - fx) + t[(j * IRR_MU + i + 1) * 4 + c]! * fx;
     const b = t[((j + 1) * IRR_MU + i) * 4 + c]! * (1 - fx) + t[((j + 1) * IRR_MU + i + 1) * 4 + c]! * fx;
-    out[c] = a * (1 - fy) + b * fy;
+    const l = a * (1 - fy) + b * fy;
+    out[c] = l > IRR_DARK ? Math.exp(l) : 0;
   }
 }
 
@@ -671,9 +681,9 @@ const METER_WHITE = 0.76;
  * sunlight), and seen through the air) and maps it to the adapted key above, against grey
  * level ground (0.18) under a 45° sun mapped to `day` (`dayCard`). Without the star's illuminance (`lux`, per unit sunlight) the
  * key stays at day. `skyAt` is the night sky's own light along a look, before the air, per unit sunlight; `before`, light that
- * hangs before the ground and the cloud (an aurora seen from over it). Capped at a camera's range (camera.ts AUTO_RANGE).
+ * hangs before the ground and the cloud (an aurora seen from over it); `airGlow`, the starlight the air scatters, by the height up the sky (night-air.ts). Capped at a camera's range (camera.ts AUTO_RANGE).
  */
-export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly number[], z0: number, looks: readonly ViewSample[], lux = 0, lampAt?: (l: ViewSample) => number, starSky = 0, pools: readonly { L: number; share: number }[] = [], glowAt?: (l: ViewSample) => number, skyAt?: (d: readonly number[]) => number, cloudAt?: (d: readonly number[]) => { hides: number; L: number }, groundGlow = 0, shadeAt?: { sun(l: ViewSample): number; sky(clear: number, z: number): number }, eclipse?: EclipseLight | null, before?: (d: readonly number[]) => number): number {
+export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly number[], z0: number, looks: readonly ViewSample[], lux = 0, lampAt?: (l: ViewSample) => number, starSky = 0, pools: readonly { L: number; share: number }[] = [], glowAt?: (l: ViewSample) => number, skyAt?: (d: readonly number[]) => number, cloudAt?: (d: readonly number[]) => { hides: number; L: number }, groundGlow = 0, shadeAt?: { sun(l: ViewSample): number; sky(clear: number, z: number): number }, eclipse?: EclipseLight | null, before?: (d: readonly number[]) => number, airGlow?: (up: number) => number): number {
   const T = [0, 0, 0];
   const E = [0, 0, 0];
   const S = [0, 0, 0];
@@ -693,6 +703,7 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
         sunThrough(ga, z0, l.d[2]!, T);
         L += skyAt(l.d) * T[1]!;
       }
+      if (airGlow) L += airGlow(l.d[2]!);
     } else {
       const h = l.hit;
       const muS = sun[2]!;
@@ -722,7 +733,7 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
       if (eclipse) S[1] = S[1]! * eclipse.ground[1];
       // A lamp's light on the ground here (one light system), in the same units, reflected as the sun's is.
       const lamp = lampAt ? (h.albedo * lampAt(l)) / Math.PI : 0;
-      L = (lit + mirror * wet + lamp + groundGlow * (1 - wet)) * tr[1]! + S[1]! * (h.share ?? 1);
+      L = (lit + mirror * wet + lamp + groundGlow * (1 - wet)) * tr[1]! + (S[1]! + (airGlow ? airGlow(0) * (1 - tr[1]!) : 0)) * (h.share ?? 1);
     }
     // A lamp's beam lit in the air along the look (lights.ts `lampGlow`), as the picture draws it: in dusty or thick
     // air at night it can be the brightest thing in view (Mars at night, 11 Dec).

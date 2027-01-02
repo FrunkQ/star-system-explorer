@@ -389,3 +389,4 @@ export { linear255, linearCss } from "./srgb.ts";
 export { nameInk, nameLines, type NameInk } from "./name-paint.ts";
 export { drawWisps, wispsAbout, type Wisp } from "./wisps.ts";
 export { contourSheet, patchReader, WET_M, type ContourSheet } from "./contour-map.ts";
+export { NIGHT_KNOTS, nightAir, nightGlowAt, type NightAir } from "./night-air.ts";
