@@ -147,7 +147,7 @@ test("what is fixed to a drop ship's frame is in its hold's weight, not weighed 
     const hold = parts.find((q) => q.key === "hold")!;
     assert.ok(known.find((q) => q.id === hold.part)!.figures.mass_t!.v > 0, `${d.id}: the hold says what it weighs`);
     const fixed = parts.filter((q) => /^(armour-plates|armour-works|engine-arms|docking-port)/.test(q.part));
-    assert.equal(fixed.length, 6, d.id);
+    assert.equal(fixed.length, d.id.endsWith("avocet") ? 2 : 6, d.id);
     for (const q of fixed) assert.equal(q.mass_in, "hold", `${d.id}: ${q.key}`);
   }
 });

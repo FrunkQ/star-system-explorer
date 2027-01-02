@@ -41,7 +41,7 @@ test("a drop ship meets the air on its belly, a pod on its tail", () => {
 
 test("every ship of the pack opens in its own livery, whose plate and tiles the library holds", () => {
   const looks = readLooks(pack("packs/base-ships").provides.other);
-  assert.equal(DESIGNS.length, 18);
+  assert.equal(DESIGNS.length, 19);
   for (const d of DESIGNS) {
     const own = d.build.looks!;
     const lib = new Library(looks, own);
