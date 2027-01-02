@@ -55,6 +55,7 @@ node scripts/build-hail-mary-postcards.mjs --check
 python3 -I scripts/build-blakes-7-pack.py --check
 # So is Ships with faces, from its expressions (SF1).
 python3 -I scripts/build-ships-with-faces-pack.py --check
+python3 -I scripts/build-base-film.py --check
 # The Solar System highlights pack: its cards, and a picture for each (SHL1).
 node scripts/build-sol-highlights.mjs --check
 # The Another Bug Hunt fan pack is written by its script.

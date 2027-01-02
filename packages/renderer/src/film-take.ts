@@ -15,13 +15,13 @@ export interface FilmLook {
   /** Which of its places that camera stands in (`FILM_ANGLES`); left out, its first. */
   angle?: number;
 }
-const kindOf = (l: FilmLook): FilmKind | null => (l.camera === "window" ? (l.screen ? "screen" : "window") : l.camera === "ground" ? "ground" : null);
+export const kindOf = (l: FilmLook): FilmKind | null => (l.camera === "window" ? (l.screen ? "screen" : "window") : l.camera === "ground" ? "ground" : null);
 const same = (a: FilmLook | undefined, b: FilmLook) => !!a && a.camera === b.camera && !!a.screen === !!b.screen;
 /** What stands in for a moment whose every picture is left out: these show the craft and need nothing else. */
 const STAND_INS: readonly FilmLook[] = [{ camera: "outside" }, { camera: "chase" }, { camera: "outside", angle: 1 }];
 
 /** An even number from 0 to 1 for a take and a place in it: the same for the same two (mulberry32). */
-function dealt(take: number, n: number): number {
+export function dealt(take: number, n: number): number {
   let a = (Math.imul(take, 0x9e3779b1) + Math.imul(n + 1, 0x85ebca6b)) >>> 0;
   a = (a + 0x6d2b79f5) >>> 0;
   let t = Math.imul(a ^ (a >>> 15), 1 | a);

@@ -98,8 +98,14 @@ try {
     }
     return seen.join("|");
   };
+  // TV23: it opens as the campaign's rules cut it.
+  assert.equal(await film.locator("[data-film-take]").inputValue(), "1");
+  await film.locator("[data-film-take]").fill("0");
+  await film.locator("[data-film-take]").blur();
   const byHand = await walkThrough();
   await film.locator("[data-film-new-take]").click();
+  // TV23: cut by the campaign's rules, which say what each shot was chosen for.
+  await gm.waitForSelector("[data-shot-why]");
   const other = await walkThrough();
   assert.notEqual(other, byHand, "a new take is another film");
   assert.match(other, /down ground$/);
@@ -113,6 +119,9 @@ try {
   await film.locator("[data-film-take]").blur();
   assert.equal(await walkThrough(), byHand, "take 0 is the one cut by hand, and comes back as it was");
   await shot(gm, "drop-takes");
+  await film.locator("[data-film-new-take]").click();
+  await gm.waitForSelector("[data-shot-why]");
+  await shot(gm, "drop-by-the-rules");
   await gm.locator("[data-skip]").click();
   for (const p of [gm, pl]) await p.waitForSelector(`${S}[data-phase='down']`);
   await gm.locator("[data-let-go]").waitFor();
@@ -157,6 +166,18 @@ try {
   await shot(pl, "drop-gone-player");
   assert.equal(await gm.locator("[data-send-up]").count(), 0);
   assert.equal(Number(await at(gm, "data-built")), built, "what she brought is still there");
+
+  // TV23: down once more, to ask why a shot was chosen: the rule behind it opens with that moment's readings in it.
+  await gm.locator("[data-take-off]").click();
+  await gm.locator("[data-land]").click();
+  await gm.waitForSelector(`${S}[data-phase='flying']`);
+  await slide("data-film-pace", 0);
+  const why = gm.locator("[data-shot-why]");
+  await why.waitFor();
+  assert.match(await why.getAttribute("title"), /^Chosen for: /);
+  await why.click();
+  await gm.getByText(/your ship, .* into its landing/).waitFor();
+  await shot(gm, "drop-why-this-shot");
   assert.deepEqual(errors, []);
   await browser.close();
   console.log("drop-ship e2e: ok");

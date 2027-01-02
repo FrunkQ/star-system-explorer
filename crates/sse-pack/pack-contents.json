@@ -170,6 +170,7 @@
         "atlas",
         "ship_styles",
         "faces",
+        "film",
         "station_skin",
         "built_materials",
         "built_textures",
@@ -499,6 +500,14 @@
       "read_by": "screens",
       "floor": null,
       "about": "Files a pack carries."
+    },
+    {
+      "key": "film",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "How a landing is filmed (TV23): how long each camera bears the screen and where it may stand. Its rules are a flow. Looks only."
     },
     {
       "key": "flies",

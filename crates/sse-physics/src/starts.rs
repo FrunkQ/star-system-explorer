@@ -50,6 +50,8 @@ pub const GALAXY_DRAWN: &str = "galaxy.drawn";
 pub const PAGE_BUILT: &str = "page.built";
 pub const PICTURE_DRAWN: &str = "picture.drawn";
 pub const CRAFT_DRAWN: &str = "craft.drawn";
+/// A landing is cut into a film (TV23): a moment of it, for how much each view has to show.
+pub const CRAFT_FILMED: &str = "craft.filmed";
 /// An icy body's ice worked out in its star's light (SB5).
 pub const ICE_SUNLIT: &str = "ice.sunlit";
 /// A flow that declares no start point: it runs only when somebody asks.
@@ -77,7 +79,7 @@ impl StartPoint {
 }
 
 /// Every start point, in the order things happen to a world, then the galaxy's, then the screen's.
-pub const TABLE: [StartPoint; 15] = [
+pub const TABLE: [StartPoint; 16] = [
     row(
         SYSTEM_FORMED,
         "When a system is formed",
@@ -172,6 +174,13 @@ pub const TABLE: [StartPoint; 15] = [
         true,
     )
     // A chain of one's own reads a star's or a world's facts, not a craft's readings.
+    .not_own(),
+    row(
+        CRAFT_FILMED,
+        "When a landing is cut into a film",
+        "each moment of the way down",
+        true,
+    )
     .not_own(),
     row(ASKED, "Runs only here", "the world on the bench", true).not_own(),
 ];

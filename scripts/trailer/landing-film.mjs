@@ -16,6 +16,7 @@
 // `--tubes green-red,amber-ice:vector,#6FA8FF:tube:0.8`: with --at, each look in turn of the campaign's old screens (a pair, #one colour
 // or #first/#second, then tube, vector or colour-vector, then the CRT level), as DIR/look/TAKE-U-LOOK.jpg.
 // Without --at, the one look the whole film is made in: `--tubes green-red:colour-vector`.
+// `--take N`: which cut of the film (TV23): 0 by hand, as the films were made, if left out; 1 by the campaign's rules.
 // `--every N` takes one picture in N, 100 at most (a quick look). Writes DIR/<take>/00000.jpg..., DIR/<take>.json (each picture's
 // `data-film-now`: height, speed, heat, face temperature, camera and craft), DIR/<take>.mp4 and DIR/report.json.
 import { execFileSync, spawn } from "node:child_process";
@@ -141,7 +142,8 @@ try {
     return last;
   };
   // A camera held all the way down follows her at true speed (13 minutes): every take runs at the film's own speeds, so they cut together.
-  const pick = (id) => page.evaluate((v) => { document.querySelector(`[data-film-view="${v}"]`).click(); const e = document.querySelector("[data-film-pace]"); e.value = 1; e.dispatchEvent(new Event("input", { bubbles: true })); }, id);
+  // --take N: 0, the cut made by hand, unless another is asked for (TV23).
+  const pick = (id) => page.evaluate(async ([v, take]) => { document.querySelector(`[data-film-view="${v}"]`).click(); await new Promise((r) => setTimeout(r, 0)); const n = document.querySelector("[data-film-take]"); if (n && n.value !== take) (n.value = take), n.dispatchEvent(new Event("change", { bubbles: true })); const e = document.querySelector("[data-film-pace]"); e.value = 1; e.dispatchEvent(new Event("input", { bubbles: true })); }, [id, arg("--take") ?? "0"]);
   // --alert U,U: called and called off as the game master does it, by the button beside the ship's screen.
   const [alertFrom, alertTo] = (arg("--alert") ?? "-1").split(",").map(Number);
   const alertAt = (u) => (alertFrom >= 0 ? page.evaluate((want) => { const b = document.querySelector("[data-call-alert]"); if (b && (b.getAttribute("aria-pressed") === "true") !== want) b.click(); }, u >= alertFrom && u < (alertTo || 1)) : null);

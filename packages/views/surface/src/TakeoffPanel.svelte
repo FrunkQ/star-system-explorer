@@ -3,20 +3,30 @@
   watch it go. The bar under the film is the landing's: who is looking, the moment, and how fast.
 -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import { ASCENT_WORDS, say, stayed, sayNumber, type PartsPalette } from "../../../ui-contract/src/index.ts";
   import { LAUNCH_LOOKS, LAUNCH_WORDS, TAKEOFF_CAMERAS, TAKEOFF_CAMERA_WORDS, type LaunchLook } from "../../../renderer/src/index.ts";
   import { padOf, rocketsIn, type Takeoff, type TakeoffChoice } from "./takeoff.svelte.ts";
 
+  import type { Rules } from "./directing.svelte.ts";
   import { FuelLoads } from "../../../chart-grammar/src/index.ts";
   import type { FuelReader } from "../../../ui-contract/src/index.ts";
 
-  let { takeoff, reads, packs, palette, liquid = false, onstand, onchange, onclose }: { takeoff: Takeoff; /** Who flies it at other fuel loads. */ reads?: FuelReader; packs: readonly { id: string }[]; palette: PartsPalette | null; /** The place is open liquid: a rocket may stand in it. */ liquid?: boolean; onstand: () => void; onchange: () => void; onclose: () => void } = $props();
+  let { takeoff, reads, packs, palette, liquid = false, rules = null, cloud = null, onwhy, onstand, onchange, onclose }: { takeoff: Takeoff; /** Who flies it at other fuel loads. */ reads?: FuelReader; packs: readonly { id: string }[]; palette: PartsPalette | null; /** The place is open liquid: a rocket may stand in it. */ liquid?: boolean; /** The campaign's rules for how a way home is filmed (TV23). */ rules?: Rules | null; /** The cloud over the place. */ cloud?: { top_m: number; base_m: number } | null; onwhy?: (why: NonNullable<ReturnType<Takeoff["directing"]["why"]>>, label: string) => void; onstand: () => void; onchange: () => void; onclose: () => void } = $props();
 
   const held = $derived(palette ? rocketsIn(packs, palette) : null);
   let find = $state("");
   const shown = $derived((held?.rockets ?? []).filter((r) => r.name.toLowerCase().includes(find.trim().toLowerCase())).slice(0, 200));
   let picked = $state("");
   let weighing = $state(false);
+  $effect(() => {
+    void [takeoff.take, takeoff.home, takeoff.plan, rules, cloud];
+    untrack(() => void takeoff.direct(rules, cloud).then(onchange));
+  });
+  function whyShot() {
+    const why = takeoff.directing.why(takeoff.shot.camera, false, takeoff.t_s);
+    if (why) onwhy?.(why, `its first stage, ${Math.round(takeoff.t_s)} seconds after launch`);
+  }
   const choice = $derived(shown.find((r) => r.id === picked) ?? shown.find((r) => /saturn v/i.test(r.name)) ?? shown[0] ?? null);
   let picks = $state<LaunchLook | null>(null);
   const looks = $derived(LAUNCH_LOOKS.filter((l) => l !== "afloat" || liquid));
@@ -47,6 +57,12 @@
   <div class="views" role="group" aria-label="Seen from">
     {#each VIEWS as c (c.id)}<button aria-pressed={takeoff.camera === c.id} class:on-air={takeoff.camera === "film" && c.id === takeoff.shot.camera} title={c.says} onclick={() => (takeoff.choose(c.id), onchange())} data-takeoff-view={c.id}>{c.label}</button>{/each}
   </div>
+  {#if takeoff.home && rules && takeoff.camera === "film"}
+    <div class="views" role="group" aria-label="The cut of its way home">
+      <label title="How its first stage's way home is cut. 0 is the cut made by hand; 1 is by your rules as they stand, and each one after sees things a little differently.">Take <input type="number" min="0" max="9999" step="1" value={takeoff.take} onchange={(e) => (takeoff.retake(Number(e.currentTarget.value)), onchange())} data-takeoff-take /></label>
+      {#if takeoff.directed && takeoff.shot.home && onwhy}<button onclick={whyShot} title="Chosen for: {takeoff.directing.words(takeoff.shot.id)}. Open the rule that chose it, to change it or add your own" data-takeoff-why={takeoff.shot.id}>Why this shot?</button>{/if}
+    </div>
+  {/if}
   <label>Moment <input type="range" min="0" max="1" step="0.001" value={takeoff.u} oninput={(e) => ((takeoff.u = Math.min(0.999, Number(e.currentTarget.value))), onchange())} aria-valuetext="{Math.round(takeoff.t_s)} s" data-takeoff-at /></label>
   <label>Play speed <input type="range" min="0" max="1" step="0.02" value={paceAt} oninput={(e) => ((paceAt = Number(e.currentTarget.value)), (takeoff.pace = paceAt < REAL_AT / 2 ? 0 : Math.max(1e-6, (paceAt - REAL_AT) / (1 - REAL_AT))), onchange())} aria-valuetext={paceSays} data-takeoff-pace /> <span class="says">{paceSays}</span></label>
   <button onclick={() => ((takeoff.u = 1), onchange())} data-takeoff-skip>Skip to the end</button>

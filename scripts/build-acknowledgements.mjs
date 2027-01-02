@@ -118,7 +118,7 @@ const PARTS = {
   "crates/sse-weather": "Weather", "crates/sse-codes": "World codes", "crates/sse-core": "The kernel", "crates/sse-logic": "Logic blocks",
   "crates/sse-resolve": "Working out worlds", "packages/renderer": "Drawing", "packages/shell": "The app", "packages/ui-contract": "The app",
   "packages/skins": "Colours", "packages/agents": "The agents", "packages/views": "The screens",
-  "packs/base-atlas": "World classes", "packs/base-climate": "Climate", "packs/base-formation": "How systems form", "packs/base-cosmology": "Galaxies and the cosmic web", "packs/base-cosmos": "The home galaxy",
+  "packs/base-atlas": "World classes", "packs/base-climate": "Climate", "packs/base-film": "How a landing is filmed", "packs/base-formation": "How systems form", "packs/base-cosmology": "Galaxies and the cosmic web", "packs/base-cosmos": "The home galaxy",
   "packs/base-life": "Life", "packs/base-light": "Light", "packs/base-manifest": "Crew and cargo", "packs/base-names": "Names", "packs/base-nav": "Navigation",
   "packs/base-parts": "Ship parts", "packs/base-physics": "Physics", "packs/base-place": "Placing worlds", "packs/base-reference": "The data sheet",
   "packs/base-ships": "Ships", "packs/base-small-bodies": "Small bodies", "packs/base-sol": "The Solar System", "packs/base-starters": "Measured star pairs",

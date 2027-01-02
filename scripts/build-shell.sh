@@ -58,6 +58,8 @@ cp packs/base-parts/pack.json packages/shell/public/packs/base-parts.json
 cp packs/base-tech/pack.json packages/shell/public/packs/base-tech.json
 # The manifest and crew kinds (track MC): everything aboard a ship, on the base stack so any setting has it.
 cp packs/base-manifest/pack.json packages/shell/public/packs/base-manifest.json
+# How a landing is filmed (TV23): the rules that pick the shots, a flow anyone may change.
+cp packs/base-film/pack.json packages/shell/public/packs/base-film.json
 # The holding cards a held screen shows (PB5), read by the share; not on the stack, so no state hash changes.
 cp packs/base-presentation/pack.json packages/shell/public/packs/base-presentation.json
 # The base postcard set (PC6): one recorded world per card, kept beside the pack.

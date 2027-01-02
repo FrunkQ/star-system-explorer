@@ -196,6 +196,8 @@ try {
     // Its card has done its part, and takes room from the picture.
     if (craft) await page.evaluate(() => document.querySelector("[data-info-panel] button.close")?.click());
     await press(`[${of.view}="${camera}"]`);
+    // --take N: 0, the cut made by hand, unless another is asked for (TV23).
+    await page.evaluate((take) => { const n = document.querySelector("[data-film-take], [data-takeoff-take]"); if (n && n.value !== take) (n.value = take), n.dispatchEvent(new Event("change", { bubbles: true })); }, arg("--take") ?? "0");
   };
 
   await settled();

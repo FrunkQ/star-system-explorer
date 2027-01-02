@@ -1,0 +1,5162 @@
+{
+ "format": "sse.pack/2",
+ "id": "sse.base-film",
+ "version": "0.1.0",
+ "kind": [
+  "presentation",
+  "physics"
+ ],
+ "kernel_range": "^0.1",
+ "licence": "Apache-2.0",
+ "provides": {
+  "quantity_kinds": [
+   {
+    "id": "craft.burning_for",
+    "dim": [
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how long its engines have burned this time; 0 with them off",
+    "range": null
+   },
+   {
+    "id": "craft.crewed",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "1 with somebody aboard to look out, else 0",
+    "range": null
+   },
+   {
+    "id": "craft.falling_speed",
+    "dim": [
+     1,
+     0,
+     -1,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how fast a craft is coming down, below zero when it climbs",
+    "range": null
+   },
+   {
+    "id": "craft.felt_g",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "weight felt aboard a craft, in Earth gravities",
+    "range": null
+   },
+   {
+    "id": "craft.heating",
+    "dim": [
+     0,
+     1,
+     -3,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "heat reaching each square metre of a craft's nose from the air it meets",
+    "range": null
+   },
+   {
+    "id": "craft.height",
+    "dim": [
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "a craft's height over the ground under it",
+    "range": null
+   },
+   {
+    "id": "craft.of_glow",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "height as a share of the height of an aurora in the way; 0 with none",
+    "range": null
+   },
+   {
+    "id": "craft.of_hardest_push",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "the air's push now as a share of its hardest on this way down",
+    "range": null
+   },
+   {
+    "id": "craft.of_hottest",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "heating now as a share of the hottest moment of this way down; 0 all the way where nothing glows",
+    "range": null
+   },
+   {
+    "id": "craft.over_cloud",
+    "dim": [
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "height over the top of the cloud, below zero under it; far below zero with no cloud",
+    "range": null
+   },
+   {
+    "id": "craft.over_cloud_base",
+    "dim": [
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "height over the bottom of the cloud, below zero under it; far below zero with no cloud",
+    "range": null
+   },
+   {
+    "id": "craft.past_hottest",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "1 once the hottest moment is over, or where nothing glows; else 0",
+    "range": null
+   },
+   {
+    "id": "craft.reaching",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how far its legs are out, or the arms that take it are closed",
+    "range": null
+   },
+   {
+    "id": "craft.sizes_away",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how far it is from its landing place, in its own sizes",
+    "range": null
+   },
+   {
+    "id": "craft.thrust",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how hard its engines push, as a share of full",
+    "range": null
+   },
+   {
+    "id": "craft.to_touchdown",
+    "dim": [
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how long until it is down",
+    "range": null
+   },
+   {
+    "id": "film.above",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how much there is to see from over it, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "film.arms",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how much there is to see of it from beside the arms that take it, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "film.below",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how much there is to see from under it, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "film.chase",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how much there is to see from just behind it, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "film.far",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how much there is to see of a stage that flies home, through a long lens from the ground, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "film.ground",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how much there is to see from beside its landing place, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "film.outside",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how much there is to see from ahead and beside the craft, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "film.pad",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how much there is to see of it from across the pad it flew from, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "film.screen",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how much there is to see on the ship's own screen, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "film.window",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how much there is to see out of its window, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "model.film_counts",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how much a view makes of something happening, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "model.film_height",
+    "dim": [
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "a height a picture rule turns on",
+    "range": null
+   },
+   {
+    "id": "model.film_share",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "a share a picture rule turns on",
+    "range": null
+   },
+   {
+    "id": "model.film_sizes",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "a distance a picture rule turns on, in the craft's own sizes",
+    "range": null
+   },
+   {
+    "id": "model.film_time",
+    "dim": [
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "a length of time a picture rule turns on",
+    "range": null
+   },
+   {
+    "id": "moment.blind",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how near the ground is, with only cloud to see, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "moment.cloud_ahead",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how near the cloud's top is, and until the craft is lost in it, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "moment.engine_lights",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how lately its engines lit, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "moment.fades",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how much of the fire is left after its hottest, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "moment.glow_in",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how nearly it is level with an aurora, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "moment.glow_over",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how much an aurora lies just below, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "moment.glow_under",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how much an aurora hangs overhead, before the fire outshines it, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "moment.hardest_push",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how near the air's hardest push it is, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "moment.hottest",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how near the hottest moment it is, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "moment.in_cloud",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how deep in cloud it is, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "moment.kindles",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how much the fire has begun and is not yet fierce, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "moment.long_fall",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how much it is only falling, with nothing near, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "moment.low_clear",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how near the ground is, in clear air, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "moment.mounts",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how close it is to its hottest, on the way up, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "moment.nearly_down",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how well it can be made out from beside its landing place, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "moment.reaching",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how much its legs or the arms that take it are moving, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "moment.taken",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how nearly its weight is taken, by the ground or by arms, 0 to 1",
+    "range": null
+   }
+  ],
+  "formulas": [
+   {
+    "format": "sse.formulas/1",
+    "family": "sse.film",
+    "about": "How a landing is filmed: what is happening, and how much each camera makes of it. Read by the picture and by nothing else.",
+    "atoms": [
+     {
+      "id": "sse.film.glow_over",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "of_glow",
+        "letter": "g"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "from_share",
+        "letter": "a",
+        "default": 1.05,
+        "range": [
+         0.0,
+         2.0
+        ],
+        "description": "height, in the aurora's own, from which it lies below"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "over it = (height / the aurora's height − from) / 0.1",
+      "equation": {
+       "name": "Over the aurora",
+       "formula": "Y = clamp((g - a) * 10, 0, 1)",
+       "logic": true,
+       "inputs": {
+        "g": {
+         "kind": "craft.of_glow",
+         "unit": "1",
+         "name": "height as a share of the height of an aurora in the way; 0 with none"
+        },
+        "a": {
+         "kind": "model.film_share",
+         "unit": "1",
+         "name": "height, in the aurora's own, from which it lies below"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "moment.glow_over",
+         "unit": "1",
+         "name": "how much an aurora lies just below, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "An aurora is a sheet of light with a top. Before diving into it you can look down on it.",
+        "science": "Nothing below the setting, all of it a tenth of the aurora's height above."
+       },
+       "examples": [
+        {
+         "g": 1.1,
+         "a": 1.05,
+         "Y": 0.5,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.glow_in",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "of_glow",
+        "letter": "g"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "middle",
+        "letter": "a",
+        "default": 1.03,
+        "range": [
+         0.0,
+         2.0
+        ],
+        "description": "height, in the aurora's own, where it is level with it"
+       },
+       {
+        "param": "wide",
+        "letter": "w",
+        "default": 0.08,
+        "range": [
+         0.001,
+         1.0
+        ],
+        "description": "how far either side that holds"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "in it = 1.5 − |height / the aurora's height − middle| / wide",
+      "equation": {
+       "name": "Through the aurora",
+       "formula": "Y = if g <= 0 then 0 else clamp(3 / 2 - abs(g - a) / w, 0, 1)",
+       "logic": true,
+       "inputs": {
+        "g": {
+         "kind": "craft.of_glow",
+         "unit": "1",
+         "name": "height as a share of the height of an aurora in the way; 0 with none"
+        },
+        "a": {
+         "kind": "model.film_share",
+         "unit": "1",
+         "name": "height, in the aurora's own, where it is level with it"
+        },
+        "w": {
+         "kind": "model.film_share",
+         "unit": "1",
+         "name": "how far either side that holds"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "moment.glow_in",
+         "unit": "1",
+         "name": "how nearly it is level with an aurora, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "For a few seconds the light is all round.",
+        "science": "All of it within half a width of the brightest height, then less, gone at one and a half."
+       },
+       "examples": [
+        {
+         "g": 1.0,
+         "a": 1.08,
+         "w": 0.08,
+         "Y": 0.5,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.glow_under",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "of_glow",
+        "letter": "g"
+       },
+       {
+        "port": "of_hottest",
+        "letter": "h"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "until_heat",
+        "letter": "a",
+        "default": 0.15,
+        "range": [
+         0.001,
+         1.0
+        ],
+        "description": "share of the hottest heating at which the fire outshines it"
+       },
+       {
+        "param": "until_share",
+        "letter": "b",
+        "default": 0.5,
+        "range": [
+         0.0,
+         2.0
+        ],
+        "description": "height, in the aurora's own, at which it is too far overhead"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "under it, less the fire",
+      "equation": {
+       "name": "Under the aurora",
+       "formula": "Y = if g <= 0 then 0 else clamp((1 - g) * 20, 0, 1) * clamp((g - b) * 10, 0, 1) * clamp(1 - h / a, 0, 1)",
+       "logic": true,
+       "inputs": {
+        "g": {
+         "kind": "craft.of_glow",
+         "unit": "1",
+         "name": "height as a share of the height of an aurora in the way; 0 with none"
+        },
+        "h": {
+         "kind": "craft.of_hottest",
+         "unit": "1",
+         "name": "heating now as a share of the hottest moment of this way down; 0 all the way where nothing glows"
+        },
+        "a": {
+         "kind": "model.film_share",
+         "unit": "1",
+         "name": "share of the hottest heating at which the fire outshines it"
+        },
+        "b": {
+         "kind": "model.film_share",
+         "unit": "1",
+         "name": "height, in the aurora's own, at which it is too far overhead"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "moment.glow_under",
+         "unit": "1",
+         "name": "how much an aurora hangs overhead, before the fire outshines it, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "Once through, look back up at it, until the craft's own fire drowns it out.",
+        "science": "From a twentieth below its height, and less as the heating nears the setting."
+       },
+       "examples": [
+        {
+         "g": 0.9,
+         "h": 0.05,
+         "a": 0.1,
+         "b": 0.5,
+         "Y": 0.5,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.kindles",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "of_hottest",
+        "letter": "h"
+       },
+       {
+        "port": "past_hottest",
+        "letter": "p"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "until_share",
+        "letter": "a",
+        "default": 0.75,
+        "range": [
+         0.01,
+         1.0
+        ],
+        "description": "share of the hottest heating at which it is no longer the beginning"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "begun, and not yet fierce",
+      "equation": {
+       "name": "The first glow",
+       "formula": "Y = (1 - clamp(p, 0, 1)) * clamp(h * 10, 0, 1) * clamp((a - h) * 10, 0, 1)",
+       "logic": true,
+       "inputs": {
+        "h": {
+         "kind": "craft.of_hottest",
+         "unit": "1",
+         "name": "heating now as a share of the hottest moment of this way down; 0 all the way where nothing glows"
+        },
+        "p": {
+         "kind": "craft.past_hottest",
+         "unit": "1",
+         "name": "1 once the hottest moment is over, or where nothing glows; else 0"
+        },
+        "a": {
+         "kind": "model.film_share",
+         "unit": "1",
+         "name": "share of the hottest heating at which it is no longer the beginning"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "moment.kindles",
+         "unit": "1",
+         "name": "how much the fire has begun and is not yet fierce, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "The air begins to glow. It is a fine sight from outside, and will be a finer one.",
+        "science": "From a tenth of the hottest heating to the setting, on the way up only."
+       },
+       "examples": [
+        {
+         "h": 0.5,
+         "p": 0.0,
+         "a": 0.55,
+         "Y": 0.5,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.mounts",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "of_hottest",
+        "letter": "h"
+       },
+       {
+        "port": "past_hottest",
+        "letter": "p"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "from_share",
+        "letter": "a",
+        "default": 0.68,
+        "range": [
+         0.0,
+         2.0
+        ],
+        "description": "share of the hottest heating from which it is fierce"
+       },
+       {
+        "param": "until_share",
+        "letter": "b",
+        "default": 0.99,
+        "range": [
+         0.0,
+         2.0
+        ],
+        "description": "share at which the worst has come"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "fierce, and still rising",
+      "equation": {
+       "name": "The heat building",
+       "formula": "Y = (1 - clamp(p, 0, 1)) * clamp((h - a) * 10, 0, 1) * clamp((b - h) * 32, 0, 1)",
+       "logic": true,
+       "inputs": {
+        "h": {
+         "kind": "craft.of_hottest",
+         "unit": "1",
+         "name": "heating now as a share of the hottest moment of this way down; 0 all the way where nothing glows"
+        },
+        "p": {
+         "kind": "craft.past_hottest",
+         "unit": "1",
+         "name": "1 once the hottest moment is over, or where nothing glows; else 0"
+        },
+        "a": {
+         "kind": "model.film_share",
+         "unit": "1",
+         "name": "share of the hottest heating from which it is fierce"
+        },
+        "b": {
+         "kind": "model.film_share",
+         "unit": "1",
+         "name": "share at which the worst has come"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "moment.mounts",
+         "unit": "1",
+         "name": "how close it is to its hottest, on the way up, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "The heat climbs and climbs. Aboard, this is the long minute.",
+        "science": "Between the two settings, on the way up only."
+       },
+       "examples": [
+        {
+         "h": 0.8,
+         "p": 0.0,
+         "a": 0.75,
+         "b": 0.97,
+         "Y": 0.5,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.hottest",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "of_hottest",
+        "letter": "h"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "from_share",
+        "letter": "a",
+        "default": 0.9,
+        "range": [
+         0.0,
+         0.999
+        ],
+        "description": "share of the hottest heating from which it counts"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "near its hottest",
+      "equation": {
+       "name": "The hottest moment",
+       "formula": "Y = clamp((h - a) / (1 - a) * 2, 0, 1)",
+       "logic": true,
+       "inputs": {
+        "h": {
+         "kind": "craft.of_hottest",
+         "unit": "1",
+         "name": "heating now as a share of the hottest moment of this way down; 0 all the way where nothing glows"
+        },
+        "a": {
+         "kind": "model.film_share",
+         "unit": "1",
+         "name": "share of the hottest heating from which it counts"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "moment.hottest",
+         "unit": "1",
+         "name": "how near the hottest moment it is, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "The moment a landing is remembered for.",
+        "science": "Nothing below the setting, all of it half way from there to the peak."
+       },
+       "examples": [
+        {
+         "h": 0.9,
+         "a": 0.8,
+         "Y": 1.0,
+         "tolerance": 1e-09
+        },
+        {
+         "h": 0.85,
+         "a": 0.8,
+         "Y": 0.5,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.fades",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "of_hottest",
+        "letter": "h"
+       },
+       {
+        "port": "past_hottest",
+        "letter": "p"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "until_share",
+        "letter": "a",
+        "default": 0.5,
+        "range": [
+         0.0,
+         2.0
+        ],
+        "description": "share of the hottest heating at which it is all but out"
+       },
+       {
+        "param": "from_share",
+        "letter": "b",
+        "default": 0.94,
+        "range": [
+         0.0,
+         2.0
+        ],
+        "description": "share at which it begins to be seen to die"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "past its hottest, still burning",
+      "equation": {
+       "name": "The fire dying down",
+       "formula": "Y = clamp(p, 0, 1) * clamp((h - a) * 7, 0, 1) * clamp((b - h) * 20, 0, 1)",
+       "logic": true,
+       "inputs": {
+        "h": {
+         "kind": "craft.of_hottest",
+         "unit": "1",
+         "name": "heating now as a share of the hottest moment of this way down; 0 all the way where nothing glows"
+        },
+        "p": {
+         "kind": "craft.past_hottest",
+         "unit": "1",
+         "name": "1 once the hottest moment is over, or where nothing glows; else 0"
+        },
+        "a": {
+         "kind": "model.film_share",
+         "unit": "1",
+         "name": "share of the hottest heating at which it is all but out"
+        },
+        "b": {
+         "kind": "model.film_share",
+         "unit": "1",
+         "name": "share at which it begins to be seen to die"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "moment.fades",
+         "unit": "1",
+         "name": "how much of the fire is left after its hottest, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "The worst is over, and the fire goes out round the window.",
+        "science": "Between the two settings, on the way down only."
+       },
+       "examples": [
+        {
+         "h": 0.6,
+         "p": 1.0,
+         "a": 0.5285714285714286,
+         "b": 0.9,
+         "Y": 0.5,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.long_fall",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "of_hottest",
+        "letter": "h"
+       },
+       {
+        "port": "past_hottest",
+        "letter": "p"
+       },
+       {
+        "port": "height",
+        "letter": "z"
+       },
+       {
+        "port": "over_cloud",
+        "letter": "c"
+       },
+       {
+        "port": "falling_speed",
+        "letter": "v"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "warning",
+        "letter": "T",
+        "default": 50.0,
+        "range": [
+         1.0,
+         3600.0
+        ],
+        "description": "time before the next thing at which it is no longer only falling, seconds"
+       },
+       {
+        "param": "until_heat",
+        "letter": "a",
+        "default": 0.6,
+        "range": [
+         0.001,
+         1.0
+        ],
+        "description": "share of the hottest heating above which there is still fire to see"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "past the fire, with time in hand",
+      "equation": {
+       "name": "The long fall",
+       "formula": "d = if c > 0 then c else z\nr = max(v, 0) * T\nahead = if d >= 2 * r then 1 else clamp(d / r - 1, 0, 1)\nY = clamp(p, 0, 1) * clamp(1 - h / a, 0, 1) * ahead",
+       "logic": true,
+       "inputs": {
+        "h": {
+         "kind": "craft.of_hottest",
+         "unit": "1",
+         "name": "heating now as a share of the hottest moment of this way down; 0 all the way where nothing glows"
+        },
+        "p": {
+         "kind": "craft.past_hottest",
+         "unit": "1",
+         "name": "1 once the hottest moment is over, or where nothing glows; else 0"
+        },
+        "z": {
+         "kind": "craft.height",
+         "unit": "m",
+         "name": "a craft's height over the ground under it"
+        },
+        "c": {
+         "kind": "craft.over_cloud",
+         "unit": "m",
+         "name": "height over the top of the cloud, below zero under it; far below zero with no cloud"
+        },
+        "v": {
+         "kind": "craft.falling_speed",
+         "unit": "m/s",
+         "name": "how fast a craft is coming down, below zero when it climbs"
+        },
+        "T": {
+         "kind": "model.film_time",
+         "unit": "s",
+         "name": "time before the next thing at which it is no longer only falling, seconds"
+        },
+        "a": {
+         "kind": "model.film_share",
+         "unit": "1",
+         "name": "share of the hottest heating above which there is still fire to see"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "moment.long_fall",
+         "unit": "1",
+         "name": "how much it is only falling, with nothing near, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "No fire, no cloud yet, the ground far away. Somebody checks the instruments.",
+        "science": "How many times the setting it has before the cloud's top, or the ground, comes up at the speed it is falling now: nothing at once, all of it from twice."
+       },
+       "examples": [
+        {
+         "h": 0.0,
+         "p": 1.0,
+         "z": 30000.0,
+         "c": -1000000.0,
+         "v": 200.0,
+         "T": 100.0,
+         "a": 0.5,
+         "Y": 0.5,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.hardest_push",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "of_hardest_push",
+        "letter": "q"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "from_share",
+        "letter": "a",
+        "default": 0.9,
+        "range": [
+         0.0,
+         0.999
+        ],
+        "description": "share of the hardest push from which it counts"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "near the air's hardest push",
+      "equation": {
+       "name": "The air's hardest push",
+       "formula": "Y = clamp((q - a) / (1 - a) * 2, 0, 1)",
+       "logic": true,
+       "inputs": {
+        "q": {
+         "kind": "craft.of_hardest_push",
+         "unit": "1",
+         "name": "the air's push now as a share of its hardest on this way down"
+        },
+        "a": {
+         "kind": "model.film_share",
+         "unit": "1",
+         "name": "share of the hardest push from which it counts"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "moment.hardest_push",
+         "unit": "1",
+         "name": "how near the air's hardest push it is, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "The air leans on it with all its weight. Engineers hold their breath here.",
+        "science": "Nothing below the setting, all of it half way from there to the hardest."
+       },
+       "examples": [
+        {
+         "q": 0.85,
+         "a": 0.8,
+         "Y": 0.5,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.cloud_ahead",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "over_cloud",
+        "letter": "c"
+       },
+       {
+        "port": "over_cloud_base",
+        "letter": "b"
+       },
+       {
+        "port": "falling_speed",
+        "letter": "v"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "warning",
+        "letter": "T",
+        "default": 75.0,
+        "range": [
+         1.0,
+         3600.0
+        ],
+        "description": "time before it meets the cloud at which the cloud fills the picture, seconds"
+       },
+       {
+        "param": "deep_share",
+        "letter": "a",
+        "default": 0.35,
+        "range": [
+         0.01,
+         1.0
+        ],
+        "description": "share of the way down through the cloud at which it is lost to sight"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "the cloud's top is near, and it is not yet lost in it",
+      "equation": {
+       "name": "Into the cloud",
+       "formula": "r = max(v, 0) * T\ndeep = b - c\nnear = if 2 * c >= 3 * r then 0 else clamp(3 / 2 - c / r, 0, 1)\nlost = if deep <= 0 then 0 else clamp((1 + c / (a * deep)) * 3, 0, 1)\nY = if c > 0 then near else lost",
+       "logic": true,
+       "inputs": {
+        "c": {
+         "kind": "craft.over_cloud",
+         "unit": "m",
+         "name": "height over the top of the cloud, below zero under it; far below zero with no cloud"
+        },
+        "b": {
+         "kind": "craft.over_cloud_base",
+         "unit": "m",
+         "name": "height over the bottom of the cloud, below zero under it; far below zero with no cloud"
+        },
+        "v": {
+         "kind": "craft.falling_speed",
+         "unit": "m/s",
+         "name": "how fast a craft is coming down, below zero when it climbs"
+        },
+        "T": {
+         "kind": "model.film_time",
+         "unit": "s",
+         "name": "time before it meets the cloud at which the cloud fills the picture, seconds"
+        },
+        "a": {
+         "kind": "model.film_share",
+         "unit": "1",
+         "name": "share of the way down through the cloud at which it is lost to sight"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "moment.cloud_ahead",
+         "unit": "1",
+         "name": "how near the cloud's top is, and until the craft is lost in it, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "A white floor rushes up, and swallows it.",
+        "science": "From one and a half times the warning away, all of it at half of that, until it is the setting's share of the way down into the cloud."
+       },
+       "examples": [
+        {
+         "c": 10000.0,
+         "b": 2000.0,
+         "v": 100.0,
+         "T": 100.0,
+         "a": 0.5,
+         "Y": 0.5,
+         "tolerance": 1e-09
+        },
+        {
+         "c": -3500.0,
+         "b": 4500.0,
+         "v": 100.0,
+         "T": 100.0,
+         "a": 0.5,
+         "Y": 0.375,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.in_cloud",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "over_cloud",
+        "letter": "c"
+       },
+       {
+        "port": "over_cloud_base",
+        "letter": "b"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "deep_share",
+        "letter": "a",
+        "default": 0.35,
+        "range": [
+         0.01,
+         1.0
+        ],
+        "description": "share of the way down through the cloud at which there is nothing but cloud"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "how deep into the cloud",
+      "equation": {
+       "name": "Inside the cloud",
+       "formula": "deep = b - c\nlost = if b <= 0 then 0 else clamp(-c / (a * deep), 0, 1)\nY = if c >= 0 then 0 else lost",
+       "logic": true,
+       "inputs": {
+        "c": {
+         "kind": "craft.over_cloud",
+         "unit": "m",
+         "name": "height over the top of the cloud, below zero under it; far below zero with no cloud"
+        },
+        "b": {
+         "kind": "craft.over_cloud_base",
+         "unit": "m",
+         "name": "height over the bottom of the cloud, below zero under it; far below zero with no cloud"
+        },
+        "a": {
+         "kind": "model.film_share",
+         "unit": "1",
+         "name": "share of the way down through the cloud at which there is nothing but cloud"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "moment.in_cloud",
+         "unit": "1",
+         "name": "how deep in cloud it is, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "Grey, and nothing else. Only the ship's own screen still sees the ground.",
+        "science": "From nothing at the top to all of it at the setting's share of the way down, and nothing under the cloud."
+       },
+       "examples": [
+        {
+         "c": -1000.0,
+         "b": 7000.0,
+         "a": 0.25,
+         "Y": 0.5,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.blind",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "height",
+        "letter": "z"
+       },
+       {
+        "port": "over_cloud",
+        "letter": "c"
+       },
+       {
+        "port": "over_cloud_base",
+        "letter": "b"
+       },
+       {
+        "port": "falling_speed",
+        "letter": "v"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "warning",
+        "letter": "T",
+        "default": 50.0,
+        "range": [
+         1.0,
+         3600.0
+        ],
+        "description": "time before it would reach the ground at which that is all that matters, seconds"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "only cloud to see, and the ground close",
+      "equation": {
+       "name": "Blind, with the ground near",
+       "formula": "r = max(v, 0) * T\nnear = if z >= 2 * r then 0 else clamp(2 - z / r, 0, 1)\nlost = if c >= 0 then 0 else near\nY = if b <= 0 then 0 else lost",
+       "logic": true,
+       "inputs": {
+        "z": {
+         "kind": "craft.height",
+         "unit": "m",
+         "name": "a craft's height over the ground under it"
+        },
+        "c": {
+         "kind": "craft.over_cloud",
+         "unit": "m",
+         "name": "height over the top of the cloud, below zero under it; far below zero with no cloud"
+        },
+        "b": {
+         "kind": "craft.over_cloud_base",
+         "unit": "m",
+         "name": "height over the bottom of the cloud, below zero under it; far below zero with no cloud"
+        },
+        "v": {
+         "kind": "craft.falling_speed",
+         "unit": "m/s",
+         "name": "how fast a craft is coming down, below zero when it climbs"
+        },
+        "T": {
+         "kind": "model.film_time",
+         "unit": "s",
+         "name": "time before it would reach the ground at which that is all that matters, seconds"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "moment.blind",
+         "unit": "1",
+         "name": "how near the ground is, with only cloud to see, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "The ground is coming and nobody can see it. Fly by the screen.",
+        "science": "In the cloud: from twice the setting before it would reach the ground, all of it at the setting."
+       },
+       "examples": [
+        {
+         "z": 6000.0,
+         "c": -1000.0,
+         "b": 3000.0,
+         "v": 100.0,
+         "T": 40.0,
+         "Y": 0.5,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.low_clear",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "height",
+        "letter": "z"
+       },
+       {
+        "port": "over_cloud_base",
+        "letter": "b"
+       },
+       {
+        "port": "falling_speed",
+        "letter": "v"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "warning",
+        "letter": "T",
+        "default": 40.0,
+        "range": [
+         1.0,
+         3600.0
+        ],
+        "description": "time before it would reach the ground at which the ground fills the picture, seconds"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "clear air, and the ground close",
+      "equation": {
+       "name": "Clear air, the ground below",
+       "formula": "r = max(v, 0) * T\nnear = if z >= 2 * r then 0 else clamp(2 - z / r, 0, 1)\nY = if b > 0 then 0 else near",
+       "logic": true,
+       "inputs": {
+        "z": {
+         "kind": "craft.height",
+         "unit": "m",
+         "name": "a craft's height over the ground under it"
+        },
+        "b": {
+         "kind": "craft.over_cloud_base",
+         "unit": "m",
+         "name": "height over the bottom of the cloud, below zero under it; far below zero with no cloud"
+        },
+        "v": {
+         "kind": "craft.falling_speed",
+         "unit": "m/s",
+         "name": "how fast a craft is coming down, below zero when it climbs"
+        },
+        "T": {
+         "kind": "model.film_time",
+         "unit": "s",
+         "name": "time before it would reach the ground at which the ground fills the picture, seconds"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "moment.low_clear",
+         "unit": "1",
+         "name": "how near the ground is, in clear air, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "Out of the cloud, and there is the ground.",
+        "science": "In clear air under any cloud: from twice the setting before it would reach the ground, all of it at the setting."
+       },
+       "examples": [
+        {
+         "z": 6000.0,
+         "b": -1000000.0,
+         "v": 100.0,
+         "T": 40.0,
+         "Y": 0.5,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.engine_lights",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "burning_for",
+        "letter": "t"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "holds",
+        "letter": "T",
+        "default": 5.0,
+        "range": [
+         0.1,
+         600.0
+        ],
+        "description": "how long the lighting holds the eye, seconds of the flight"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "just lit",
+      "equation": {
+       "name": "The engines light",
+       "formula": "Y = if t <= 0 then 0 else clamp(2 - t / T, 0, 1)",
+       "logic": true,
+       "inputs": {
+        "t": {
+         "kind": "craft.burning_for",
+         "unit": "s",
+         "name": "how long its engines have burned this time; 0 with them off"
+        },
+        "T": {
+         "kind": "model.film_time",
+         "unit": "s",
+         "name": "how long the lighting holds the eye, seconds of the flight"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "moment.engine_lights",
+         "unit": "1",
+         "name": "how lately its engines lit, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "A spark, a flame, and it starts to slow.",
+        "science": "All of it as they light, and until the setting; gone at twice that."
+       },
+       "examples": [
+        {
+         "t": 6.0,
+         "T": 4.0,
+         "Y": 0.5,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.nearly_down",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "sizes_away",
+        "letter": "s"
+       },
+       {
+        "port": "over_cloud_base",
+        "letter": "b"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "speck",
+        "letter": "a",
+        "default": 90.0,
+        "range": [
+         1.0,
+         10000.0
+        ],
+        "description": "how far off it is only a speck, in its own sizes"
+       },
+       {
+        "param": "fills",
+        "letter": "f",
+        "default": 25.0,
+        "range": [
+         0.0,
+         9999.0
+        ],
+        "description": "how far off it is the picture, in its own sizes"
+       },
+       {
+        "param": "mist",
+        "letter": "m",
+        "default": 250.0,
+        "range": [
+         0.0,
+         20000.0
+        ],
+        "description": "how far up inside the cloud it can first be made out, metres"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "near enough to make out, with no cloud between",
+      "equation": {
+       "name": "Nearly down",
+       "formula": "Y = if b > m then 0 else clamp((a - s) / (a - f), 0, 1)",
+       "logic": true,
+       "inputs": {
+        "s": {
+         "kind": "craft.sizes_away",
+         "unit": "1",
+         "name": "how far it is from its landing place, in its own sizes"
+        },
+        "b": {
+         "kind": "craft.over_cloud_base",
+         "unit": "m",
+         "name": "height over the bottom of the cloud, below zero under it; far below zero with no cloud"
+        },
+        "a": {
+         "kind": "model.film_sizes",
+         "unit": "1",
+         "name": "how far off it is only a speck, in its own sizes"
+        },
+        "f": {
+         "kind": "model.film_sizes",
+         "unit": "1",
+         "name": "how far off it is the picture, in its own sizes"
+        },
+        "m": {
+         "kind": "model.film_height",
+         "unit": "m",
+         "name": "how far up inside the cloud it can first be made out, metres"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "moment.nearly_down",
+         "unit": "1",
+         "name": "how well it can be made out from beside its landing place, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "From beside the landing place a speck turns into a ship.",
+        "science": "Nothing while cloud is between, or farther than the first setting; all of it nearer than the second."
+       },
+       "examples": [
+        {
+         "s": 50.0,
+         "b": -100.0,
+         "a": 80.0,
+         "f": 20.0,
+         "m": 50.0,
+         "Y": 0.5,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.reaching",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "reaching",
+        "letter": "r"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "counts",
+        "letter": "a",
+        "default": 1.5,
+        "range": [
+         0.0,
+         100.0
+        ],
+        "description": "how soon in the movement it is all there, 1 half way"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "legs or arms on the move",
+      "equation": {
+       "name": "Legs out, arms closing",
+       "formula": "x = clamp(r, 0, 1)\nY = min(1, 4 * x * (1 - x) * a)",
+       "logic": true,
+       "inputs": {
+        "r": {
+         "kind": "craft.reaching",
+         "unit": "1",
+         "name": "how far its legs are out, or the arms that take it are closed"
+        },
+        "a": {
+         "kind": "model.film_share",
+         "unit": "1",
+         "name": "how soon in the movement it is all there, 1 half way"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "moment.reaching",
+         "unit": "1",
+         "name": "how much its legs or the arms that take it are moving, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "Legs swing out, or great arms close in. Either way it is about to be held.",
+        "science": "Nothing before and after, the most half way through."
+       },
+       "examples": [
+        {
+         "r": 0.5,
+         "a": 0.5,
+         "Y": 0.5,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.taken",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "to_touchdown",
+        "letter": "t"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "warning",
+        "letter": "T",
+        "default": 2.0,
+        "range": [
+         0.1,
+         600.0
+        ],
+        "description": "how long before it is down this is all that matters, seconds"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "down in a moment, or just down",
+      "equation": {
+       "name": "The moment it is down",
+       "formula": "Y = clamp(2 - t / T, 0, 1)",
+       "logic": true,
+       "inputs": {
+        "t": {
+         "kind": "craft.to_touchdown",
+         "unit": "s",
+         "name": "how long until it is down"
+        },
+        "T": {
+         "kind": "model.film_time",
+         "unit": "s",
+         "name": "how long before it is down this is all that matters, seconds"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "moment.taken",
+         "unit": "1",
+         "name": "how nearly its weight is taken, by the ground or by arms, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "All that weight, and then it is still.",
+        "science": "From twice the setting before it is down, all of it at the setting and after."
+       },
+       "examples": [
+        {
+         "t": 3.0,
+         "T": 2.0,
+         "Y": 0.5,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.outside",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "kindles",
+        "letter": "a"
+       },
+       {
+        "port": "hottest",
+        "letter": "b"
+       },
+       {
+        "port": "glow_in",
+        "letter": "c"
+       },
+       {
+        "port": "cloud_ahead",
+        "letter": "d"
+       },
+       {
+        "port": "engine_lights",
+        "letter": "e"
+       },
+       {
+        "port": "low_clear",
+        "letter": "f"
+       },
+       {
+        "port": "reaching",
+        "letter": "g"
+       },
+       {
+        "port": "hardest_push",
+        "letter": "h"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "kindles_counts",
+        "letter": "w1",
+        "default": 1.0,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: the first glow"
+       },
+       {
+        "param": "hottest_counts",
+        "letter": "w2",
+        "default": 1.0,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: the hottest moment"
+       },
+       {
+        "param": "glow_in_counts",
+        "letter": "w3",
+        "default": 1.0,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: through the aurora"
+       },
+       {
+        "param": "cloud_ahead_counts",
+        "letter": "w4",
+        "default": 1.0,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: into the cloud"
+       },
+       {
+        "param": "engine_lights_counts",
+        "letter": "w5",
+        "default": 0.85,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: the engines light"
+       },
+       {
+        "param": "low_clear_counts",
+        "letter": "w6",
+        "default": 0.55,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: clear air, the ground below"
+       },
+       {
+        "param": "reaching_counts",
+        "letter": "w7",
+        "default": 0.9,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: legs out, arms closing"
+       },
+       {
+        "param": "hardest_push_counts",
+        "letter": "w8",
+        "default": 0.7,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: the air's hardest push"
+       },
+       {
+        "param": "otherwise",
+        "letter": "w0",
+        "default": 0.2,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much there is to see with nothing happening"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "the most it makes of anything happening",
+      "equation": {
+       "name": "Seen from outside",
+       "formula": "m1 = max(w0, w1 * a)\nm2 = max(m1, w2 * b)\nm3 = max(m2, w3 * c)\nm4 = max(m3, w4 * d)\nm5 = max(m4, w5 * e)\nm6 = max(m5, w6 * f)\nm7 = max(m6, w7 * g)\nm8 = max(m7, w8 * h)\nY = m8",
+       "logic": true,
+       "inputs": {
+        "a": {
+         "kind": "moment.kindles",
+         "unit": "1",
+         "name": "how much the fire has begun and is not yet fierce"
+        },
+        "b": {
+         "kind": "moment.hottest",
+         "unit": "1",
+         "name": "how near the hottest moment it is"
+        },
+        "c": {
+         "kind": "moment.glow_in",
+         "unit": "1",
+         "name": "how nearly it is level with an aurora"
+        },
+        "d": {
+         "kind": "moment.cloud_ahead",
+         "unit": "1",
+         "name": "how near the cloud's top is, and until the craft is lost in it"
+        },
+        "e": {
+         "kind": "moment.engine_lights",
+         "unit": "1",
+         "name": "how lately its engines lit"
+        },
+        "f": {
+         "kind": "moment.low_clear",
+         "unit": "1",
+         "name": "how near the ground is, in clear air"
+        },
+        "g": {
+         "kind": "moment.reaching",
+         "unit": "1",
+         "name": "how much its legs or the arms that take it are moving"
+        },
+        "h": {
+         "kind": "moment.hardest_push",
+         "unit": "1",
+         "name": "how near the air's hardest push it is"
+        },
+        "w1": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: the first glow"
+        },
+        "w2": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: the hottest moment"
+        },
+        "w3": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: through the aurora"
+        },
+        "w4": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: into the cloud"
+        },
+        "w5": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: the engines light"
+        },
+        "w6": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: clear air, the ground below"
+        },
+        "w7": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: legs out, arms closing"
+        },
+        "w8": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: the air's hardest push"
+        },
+        "w0": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much there is to see with nothing happening"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "film.outside",
+         "unit": "1",
+         "name": "how much there is to see from ahead and beside the craft, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "The craft itself, and what the air is doing to it.",
+        "science": "The greatest of what is happening, each by how much it counts here."
+       },
+       "examples": [
+        {
+         "a": 0.0,
+         "b": 0.0,
+         "c": 0.0,
+         "d": 0.0,
+         "e": 0.0,
+         "f": 0.0,
+         "g": 0.0,
+         "h": 1.0,
+         "w1": 1.0,
+         "w2": 1.0,
+         "w3": 1.0,
+         "w4": 1.0,
+         "w5": 0.85,
+         "w6": 0.55,
+         "w7": 0.9,
+         "w8": 0.7,
+         "w0": 0.2,
+         "Y": 0.7,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.window",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "mounts",
+        "letter": "a"
+       },
+       {
+        "port": "fades",
+        "letter": "b"
+       },
+       {
+        "port": "in_cloud",
+        "letter": "c"
+       },
+       {
+        "port": "glow_over",
+        "letter": "d"
+       },
+       {
+        "port": "cloud_ahead",
+        "letter": "e"
+       },
+       {
+        "port": "low_clear",
+        "letter": "f"
+       },
+       {
+        "port": "crewed",
+        "letter": "n"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "mounts_counts",
+        "letter": "w1",
+        "default": 1.0,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: the heat building"
+       },
+       {
+        "param": "fades_counts",
+        "letter": "w2",
+        "default": 1.0,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: the fire dying down"
+       },
+       {
+        "param": "in_cloud_counts",
+        "letter": "w3",
+        "default": 0.9,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: inside the cloud"
+       },
+       {
+        "param": "glow_over_counts",
+        "letter": "w4",
+        "default": 0.6,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: over the aurora"
+       },
+       {
+        "param": "cloud_ahead_counts",
+        "letter": "w5",
+        "default": 0.5,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: into the cloud"
+       },
+       {
+        "param": "low_clear_counts",
+        "letter": "w6",
+        "default": 0.4,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: clear air, the ground below"
+       },
+       {
+        "param": "otherwise",
+        "letter": "w0",
+        "default": 0.0,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much there is to see with nothing happening"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "the most it makes of anything happening",
+      "equation": {
+       "name": "Out of the window",
+       "formula": "m1 = max(w0, w1 * a)\nm2 = max(m1, w2 * b)\nm3 = max(m2, w3 * c)\nm4 = max(m3, w4 * d)\nm5 = max(m4, w5 * e)\nm6 = max(m5, w6 * f)\nY = clamp(n, 0, 1) * m6",
+       "logic": true,
+       "inputs": {
+        "a": {
+         "kind": "moment.mounts",
+         "unit": "1",
+         "name": "how close it is to its hottest, on the way up"
+        },
+        "b": {
+         "kind": "moment.fades",
+         "unit": "1",
+         "name": "how much of the fire is left after its hottest"
+        },
+        "c": {
+         "kind": "moment.in_cloud",
+         "unit": "1",
+         "name": "how deep in cloud it is"
+        },
+        "d": {
+         "kind": "moment.glow_over",
+         "unit": "1",
+         "name": "how much an aurora lies just below"
+        },
+        "e": {
+         "kind": "moment.cloud_ahead",
+         "unit": "1",
+         "name": "how near the cloud's top is, and until the craft is lost in it"
+        },
+        "f": {
+         "kind": "moment.low_clear",
+         "unit": "1",
+         "name": "how near the ground is, in clear air"
+        },
+        "n": {
+         "kind": "craft.crewed",
+         "unit": "1",
+         "name": "1 with somebody aboard to look out, else 0"
+        },
+        "w1": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: the heat building"
+        },
+        "w2": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: the fire dying down"
+        },
+        "w3": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: inside the cloud"
+        },
+        "w4": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: over the aurora"
+        },
+        "w5": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: into the cloud"
+        },
+        "w6": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: clear air, the ground below"
+        },
+        "w0": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much there is to see with nothing happening"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "film.window",
+         "unit": "1",
+         "name": "how much there is to see out of its window, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "What the people aboard see.",
+        "science": "The greatest of what is happening, each by how much it counts here. Nothing with nobody aboard."
+       },
+       "examples": [
+        {
+         "a": 0.0,
+         "b": 0.0,
+         "c": 0.0,
+         "d": 0.0,
+         "e": 0.0,
+         "f": 1.0,
+         "w1": 1.0,
+         "w2": 1.0,
+         "w3": 0.9,
+         "w4": 0.6,
+         "w5": 0.5,
+         "w6": 0.4,
+         "w0": 0.0,
+         "n": 1.0,
+         "Y": 0.4,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.screen",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "mounts",
+        "letter": "a"
+       },
+       {
+        "port": "long_fall",
+        "letter": "b"
+       },
+       {
+        "port": "blind",
+        "letter": "c"
+       },
+       {
+        "port": "in_cloud",
+        "letter": "d"
+       },
+       {
+        "port": "low_clear",
+        "letter": "e"
+       },
+       {
+        "port": "crewed",
+        "letter": "n"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "mounts_counts",
+        "letter": "w1",
+        "default": 0.95,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: the heat building"
+       },
+       {
+        "param": "long_fall_counts",
+        "letter": "w2",
+        "default": 0.95,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: the long fall"
+       },
+       {
+        "param": "blind_counts",
+        "letter": "w3",
+        "default": 1.0,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: blind, with the ground near"
+       },
+       {
+        "param": "in_cloud_counts",
+        "letter": "w4",
+        "default": 0.7,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: inside the cloud"
+       },
+       {
+        "param": "low_clear_counts",
+        "letter": "w5",
+        "default": 0.3,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: clear air, the ground below"
+       },
+       {
+        "param": "otherwise",
+        "letter": "w0",
+        "default": 0.0,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much there is to see with nothing happening"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "the most it makes of anything happening",
+      "equation": {
+       "name": "On the ship's screen",
+       "formula": "m1 = max(w0, w1 * a)\nm2 = max(m1, w2 * b)\nm3 = max(m2, w3 * c)\nm4 = max(m3, w4 * d)\nm5 = max(m4, w5 * e)\nY = clamp(n, 0, 1) * m5",
+       "logic": true,
+       "inputs": {
+        "a": {
+         "kind": "moment.mounts",
+         "unit": "1",
+         "name": "how close it is to its hottest, on the way up"
+        },
+        "b": {
+         "kind": "moment.long_fall",
+         "unit": "1",
+         "name": "how much it is only falling, with nothing near"
+        },
+        "c": {
+         "kind": "moment.blind",
+         "unit": "1",
+         "name": "how near the ground is, with only cloud to see"
+        },
+        "d": {
+         "kind": "moment.in_cloud",
+         "unit": "1",
+         "name": "how deep in cloud it is"
+        },
+        "e": {
+         "kind": "moment.low_clear",
+         "unit": "1",
+         "name": "how near the ground is, in clear air"
+        },
+        "n": {
+         "kind": "craft.crewed",
+         "unit": "1",
+         "name": "1 with somebody aboard to look out, else 0"
+        },
+        "w1": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: the heat building"
+        },
+        "w2": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: the long fall"
+        },
+        "w3": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: blind, with the ground near"
+        },
+        "w4": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: inside the cloud"
+        },
+        "w5": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: clear air, the ground below"
+        },
+        "w0": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much there is to see with nothing happening"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "film.screen",
+         "unit": "1",
+         "name": "how much there is to see on the ship's own screen, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "Her own instruments: best when there is nothing to see outside, or too much.",
+        "science": "The greatest of what is happening, each by how much it counts here. Nothing with nobody aboard."
+       },
+       "examples": [
+        {
+         "a": 0.0,
+         "b": 0.0,
+         "c": 0.0,
+         "d": 0.0,
+         "e": 1.0,
+         "w1": 0.95,
+         "w2": 0.95,
+         "w3": 1.0,
+         "w4": 0.7,
+         "w5": 0.3,
+         "w0": 0.0,
+         "n": 1.0,
+         "Y": 0.3,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.chase",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "long_fall",
+        "letter": "a"
+       },
+       {
+        "port": "glow_over",
+        "letter": "b"
+       },
+       {
+        "port": "fades",
+        "letter": "c"
+       },
+       {
+        "port": "low_clear",
+        "letter": "d"
+       },
+       {
+        "port": "engine_lights",
+        "letter": "e"
+       },
+       {
+        "port": "hardest_push",
+        "letter": "f"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "long_fall_counts",
+        "letter": "w1",
+        "default": 1.0,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: the long fall"
+       },
+       {
+        "param": "glow_over_counts",
+        "letter": "w2",
+        "default": 1.0,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: over the aurora"
+       },
+       {
+        "param": "fades_counts",
+        "letter": "w3",
+        "default": 0.5,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: the fire dying down"
+       },
+       {
+        "param": "low_clear_counts",
+        "letter": "w4",
+        "default": 0.8,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: clear air, the ground below"
+       },
+       {
+        "param": "engine_lights_counts",
+        "letter": "w5",
+        "default": 0.7,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: the engines light"
+       },
+       {
+        "param": "hardest_push_counts",
+        "letter": "w6",
+        "default": 0.8,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: the air's hardest push"
+       },
+       {
+        "param": "otherwise",
+        "letter": "w0",
+        "default": 0.2,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much there is to see with nothing happening"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "the most it makes of anything happening",
+      "equation": {
+       "name": "From behind",
+       "formula": "m1 = max(w0, w1 * a)\nm2 = max(m1, w2 * b)\nm3 = max(m2, w3 * c)\nm4 = max(m3, w4 * d)\nm5 = max(m4, w5 * e)\nm6 = max(m5, w6 * f)\nY = m6",
+       "logic": true,
+       "inputs": {
+        "a": {
+         "kind": "moment.long_fall",
+         "unit": "1",
+         "name": "how much it is only falling, with nothing near"
+        },
+        "b": {
+         "kind": "moment.glow_over",
+         "unit": "1",
+         "name": "how much an aurora lies just below"
+        },
+        "c": {
+         "kind": "moment.fades",
+         "unit": "1",
+         "name": "how much of the fire is left after its hottest"
+        },
+        "d": {
+         "kind": "moment.low_clear",
+         "unit": "1",
+         "name": "how near the ground is, in clear air"
+        },
+        "e": {
+         "kind": "moment.engine_lights",
+         "unit": "1",
+         "name": "how lately its engines lit"
+        },
+        "f": {
+         "kind": "moment.hardest_push",
+         "unit": "1",
+         "name": "how near the air's hardest push it is"
+        },
+        "w1": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: the long fall"
+        },
+        "w2": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: over the aurora"
+        },
+        "w3": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: the fire dying down"
+        },
+        "w4": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: clear air, the ground below"
+        },
+        "w5": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: the engines light"
+        },
+        "w6": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: the air's hardest push"
+        },
+        "w0": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much there is to see with nothing happening"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "film.chase",
+         "unit": "1",
+         "name": "how much there is to see from just behind it, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "Falling along with it, the world ahead.",
+        "science": "The greatest of what is happening, each by how much it counts here."
+       },
+       "examples": [
+        {
+         "a": 0.0,
+         "b": 0.0,
+         "c": 0.0,
+         "d": 0.0,
+         "e": 0.0,
+         "f": 1.0,
+         "w1": 1.0,
+         "w2": 1.0,
+         "w3": 0.5,
+         "w4": 0.8,
+         "w5": 0.7,
+         "w6": 0.8,
+         "w0": 0.2,
+         "Y": 0.8,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.above",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "long_fall",
+        "letter": "a"
+       },
+       {
+        "port": "cloud_ahead",
+        "letter": "b"
+       },
+       {
+        "port": "low_clear",
+        "letter": "c"
+       },
+       {
+        "port": "reaching",
+        "letter": "d"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "long_fall_counts",
+        "letter": "w1",
+        "default": 0.7,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: the long fall"
+       },
+       {
+        "param": "cloud_ahead_counts",
+        "letter": "w2",
+        "default": 0.8,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: into the cloud"
+       },
+       {
+        "param": "low_clear_counts",
+        "letter": "w3",
+        "default": 0.5,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: clear air, the ground below"
+       },
+       {
+        "param": "reaching_counts",
+        "letter": "w4",
+        "default": 0.5,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: legs out, arms closing"
+       },
+       {
+        "param": "otherwise",
+        "letter": "w0",
+        "default": 0.1,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much there is to see with nothing happening"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "the most it makes of anything happening",
+      "equation": {
+       "name": "From above",
+       "formula": "m1 = max(w0, w1 * a)\nm2 = max(m1, w2 * b)\nm3 = max(m2, w3 * c)\nm4 = max(m3, w4 * d)\nY = m4",
+       "logic": true,
+       "inputs": {
+        "a": {
+         "kind": "moment.long_fall",
+         "unit": "1",
+         "name": "how much it is only falling, with nothing near"
+        },
+        "b": {
+         "kind": "moment.cloud_ahead",
+         "unit": "1",
+         "name": "how near the cloud's top is, and until the craft is lost in it"
+        },
+        "c": {
+         "kind": "moment.low_clear",
+         "unit": "1",
+         "name": "how near the ground is, in clear air"
+        },
+        "d": {
+         "kind": "moment.reaching",
+         "unit": "1",
+         "name": "how much its legs or the arms that take it are moving"
+        },
+        "w1": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: the long fall"
+        },
+        "w2": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: into the cloud"
+        },
+        "w3": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: clear air, the ground below"
+        },
+        "w4": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: legs out, arms closing"
+        },
+        "w0": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much there is to see with nothing happening"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "film.above",
+         "unit": "1",
+         "name": "how much there is to see from over it, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "The craft small against what it is falling into.",
+        "science": "The greatest of what is happening, each by how much it counts here."
+       },
+       "examples": [
+        {
+         "a": 0.0,
+         "b": 0.0,
+         "c": 0.0,
+         "d": 1.0,
+         "w1": 0.7,
+         "w2": 0.8,
+         "w3": 0.5,
+         "w4": 0.5,
+         "w0": 0.1,
+         "Y": 0.5,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.below",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "glow_under",
+        "letter": "a"
+       },
+       {
+        "port": "hardest_push",
+        "letter": "b"
+       },
+       {
+        "port": "kindles",
+        "letter": "c"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "glow_under_counts",
+        "letter": "w1",
+        "default": 1.0,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: under the aurora"
+       },
+       {
+        "param": "hardest_push_counts",
+        "letter": "w2",
+        "default": 0.5,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: the air's hardest push"
+       },
+       {
+        "param": "kindles_counts",
+        "letter": "w3",
+        "default": 0.5,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: the first glow"
+       },
+       {
+        "param": "otherwise",
+        "letter": "w0",
+        "default": 0.0,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much there is to see with nothing happening"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "the most it makes of anything happening",
+      "equation": {
+       "name": "From below",
+       "formula": "m1 = max(w0, w1 * a)\nm2 = max(m1, w2 * b)\nm3 = max(m2, w3 * c)\nY = m3",
+       "logic": true,
+       "inputs": {
+        "a": {
+         "kind": "moment.glow_under",
+         "unit": "1",
+         "name": "how much an aurora hangs overhead, before the fire outshines it"
+        },
+        "b": {
+         "kind": "moment.hardest_push",
+         "unit": "1",
+         "name": "how near the air's hardest push it is"
+        },
+        "c": {
+         "kind": "moment.kindles",
+         "unit": "1",
+         "name": "how much the fire has begun and is not yet fierce"
+        },
+        "w1": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: under the aurora"
+        },
+        "w2": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: the air's hardest push"
+        },
+        "w3": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: the first glow"
+        },
+        "w0": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much there is to see with nothing happening"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "film.below",
+         "unit": "1",
+         "name": "how much there is to see from under it, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "Looking up past it at the sky.",
+        "science": "The greatest of what is happening, each by how much it counts here."
+       },
+       "examples": [
+        {
+         "a": 0.0,
+         "b": 0.0,
+         "c": 1.0,
+         "w1": 1.0,
+         "w2": 0.5,
+         "w3": 0.5,
+         "w0": 0.0,
+         "Y": 0.5,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.ground",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "nearly_down",
+        "letter": "a"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "nearly_down_counts",
+        "letter": "w1",
+        "default": 1.0,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: nearly down"
+       },
+       {
+        "param": "otherwise",
+        "letter": "w0",
+        "default": 0.0,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much there is to see with nothing happening"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "the most it makes of anything happening",
+      "equation": {
+       "name": "From the ground",
+       "formula": "m1 = max(w0, w1 * a)\nY = m1",
+       "logic": true,
+       "inputs": {
+        "a": {
+         "kind": "moment.nearly_down",
+         "unit": "1",
+         "name": "how well it can be made out from beside its landing place"
+        },
+        "w1": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: nearly down"
+        },
+        "w0": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much there is to see with nothing happening"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "film.ground",
+         "unit": "1",
+         "name": "how much there is to see from beside its landing place, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "Standing where it will land.",
+        "science": "The greatest of what is happening, each by how much it counts here."
+       },
+       "examples": [
+        {
+         "a": 1.0,
+         "w1": 1.0,
+         "w0": 0.0,
+         "Y": 1.0,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.far",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "engine_lights",
+        "letter": "a"
+       },
+       {
+        "port": "hardest_push",
+        "letter": "b"
+       },
+       {
+        "port": "low_clear",
+        "letter": "c"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "engine_lights_counts",
+        "letter": "w1",
+        "default": 1.0,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: the engines light"
+       },
+       {
+        "param": "hardest_push_counts",
+        "letter": "w2",
+        "default": 0.9,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: the air's hardest push"
+       },
+       {
+        "param": "low_clear_counts",
+        "letter": "w3",
+        "default": 0.7,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: clear air, the ground below"
+       },
+       {
+        "param": "otherwise",
+        "letter": "w0",
+        "default": 0.1,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much there is to see with nothing happening"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "the most it makes of anything happening",
+      "equation": {
+       "name": "Through a long lens",
+       "formula": "m1 = max(w0, w1 * a)\nm2 = max(m1, w2 * b)\nm3 = max(m2, w3 * c)\nY = m3",
+       "logic": true,
+       "inputs": {
+        "a": {
+         "kind": "moment.engine_lights",
+         "unit": "1",
+         "name": "how lately its engines lit"
+        },
+        "b": {
+         "kind": "moment.hardest_push",
+         "unit": "1",
+         "name": "how near the air's hardest push it is"
+        },
+        "c": {
+         "kind": "moment.low_clear",
+         "unit": "1",
+         "name": "how near the ground is, in clear air"
+        },
+        "w1": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: the engines light"
+        },
+        "w2": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: the air's hardest push"
+        },
+        "w3": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: clear air, the ground below"
+        },
+        "w0": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much there is to see with nothing happening"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "film.far",
+         "unit": "1",
+         "name": "how much there is to see of a stage that flies home, through a long lens from the ground, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "A spark over the sea, and the land it is coming back to.",
+        "science": "The greatest of what is happening, each by how much it counts here."
+       },
+       "examples": [
+        {
+         "a": 0.0,
+         "b": 0.0,
+         "c": 1.0,
+         "w1": 1.0,
+         "w2": 0.9,
+         "w3": 0.7,
+         "w0": 0.1,
+         "Y": 0.7,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.pad",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "nearly_down",
+        "letter": "a"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "nearly_down_counts",
+        "letter": "w1",
+        "default": 0.85,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: nearly down"
+       },
+       {
+        "param": "otherwise",
+        "letter": "w0",
+        "default": 0.0,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much there is to see with nothing happening"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "the most it makes of anything happening",
+      "equation": {
+       "name": "From across the pad",
+       "formula": "m1 = max(w0, w1 * a)\nY = m1",
+       "logic": true,
+       "inputs": {
+        "a": {
+         "kind": "moment.nearly_down",
+         "unit": "1",
+         "name": "how well it can be made out from beside its landing place"
+        },
+        "w1": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: nearly down"
+        },
+        "w0": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much there is to see with nothing happening"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "film.pad",
+         "unit": "1",
+         "name": "how much there is to see of it from across the pad it flew from, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "The tower stands with its arms open, and something very large comes down to it.",
+        "science": "The greatest of what is happening, each by how much it counts here."
+       },
+       "examples": [
+        {
+         "a": 1.0,
+         "w1": 0.85,
+         "w0": 0.0,
+         "Y": 0.85,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "sse.film.arms",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "reaching",
+        "letter": "a"
+       },
+       {
+        "port": "taken",
+        "letter": "b"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "much",
+        "letter": "Y"
+       }
+      ],
+      "params": [
+       {
+        "param": "reaching_counts",
+        "letter": "w1",
+        "default": 1.0,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: legs out, arms closing"
+       },
+       {
+        "param": "taken_counts",
+        "letter": "w2",
+        "default": 1.0,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much it makes of this: the moment it is down"
+       },
+       {
+        "param": "otherwise",
+        "letter": "w0",
+        "default": 0.0,
+        "range": [
+         0.0,
+         1.0
+        ],
+        "description": "how much there is to see with nothing happening"
+       }
+      ],
+      "references": [
+       "How a landing is filmed (TV23): a rule about pictures, ours, set beside the landing cut by hand (LANDING_FILM). No flight or world is worked out from it."
+      ],
+      "shown": "the most it makes of anything happening",
+      "equation": {
+       "name": "From beside the arms",
+       "formula": "m1 = max(w0, w1 * a)\nm2 = max(m1, w2 * b)\nY = m2",
+       "logic": true,
+       "inputs": {
+        "a": {
+         "kind": "moment.reaching",
+         "unit": "1",
+         "name": "how much its legs or the arms that take it are moving"
+        },
+        "b": {
+         "kind": "moment.taken",
+         "unit": "1",
+         "name": "how nearly its weight is taken, by the ground or by arms"
+        },
+        "w1": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: legs out, arms closing"
+        },
+        "w2": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much it makes of this: the moment it is down"
+        },
+        "w0": {
+         "kind": "model.film_counts",
+         "unit": "1",
+         "name": "how much there is to see with nothing happening"
+        }
+       },
+       "outputs": {
+        "Y": {
+         "kind": "film.arms",
+         "unit": "1",
+         "name": "how much there is to see of it from beside the arms that take it, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "Level with the arms as they close.",
+        "science": "The greatest of what is happening, each by how much it counts here."
+       },
+       "examples": [
+        {
+         "a": 0.0,
+         "b": 1.0,
+         "w1": 1.0,
+         "w2": 1.0,
+         "w0": 0.0,
+         "Y": 1.0,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "flows": [
+   {
+    "format": "sse.flow/1",
+    "id": "sse.base-film.landing",
+    "version": "0.1.0",
+    "hook": "craft.film",
+    "starts": [
+     "craft.filmed"
+    ],
+    "inputs": [
+     {
+      "name": "height",
+      "kind": "craft.height"
+     },
+     {
+      "name": "falling_speed",
+      "kind": "craft.falling_speed"
+     },
+     {
+      "name": "of_hottest",
+      "kind": "craft.of_hottest"
+     },
+     {
+      "name": "past_hottest",
+      "kind": "craft.past_hottest"
+     },
+     {
+      "name": "of_hardest_push",
+      "kind": "craft.of_hardest_push"
+     },
+     {
+      "name": "over_cloud",
+      "kind": "craft.over_cloud"
+     },
+     {
+      "name": "over_cloud_base",
+      "kind": "craft.over_cloud_base"
+     },
+     {
+      "name": "of_glow",
+      "kind": "craft.of_glow"
+     },
+     {
+      "name": "burning_for",
+      "kind": "craft.burning_for"
+     },
+     {
+      "name": "to_touchdown",
+      "kind": "craft.to_touchdown"
+     },
+     {
+      "name": "sizes_away",
+      "kind": "craft.sizes_away"
+     },
+     {
+      "name": "reaching",
+      "kind": "craft.reaching"
+     },
+     {
+      "name": "crewed",
+      "kind": "craft.crewed"
+     }
+    ],
+    "nodes": [
+     {
+      "id": "glow_over",
+      "atom": "sse.film.glow_over",
+      "params": {
+       "from_share": 1.05
+      }
+     },
+     {
+      "id": "glow_in",
+      "atom": "sse.film.glow_in",
+      "params": {
+       "middle": 1.03,
+       "wide": 0.08
+      }
+     },
+     {
+      "id": "glow_under",
+      "atom": "sse.film.glow_under",
+      "params": {
+       "until_heat": 0.15,
+       "until_share": 0.5
+      }
+     },
+     {
+      "id": "kindles",
+      "atom": "sse.film.kindles",
+      "params": {
+       "until_share": 0.75
+      }
+     },
+     {
+      "id": "mounts",
+      "atom": "sse.film.mounts",
+      "params": {
+       "from_share": 0.68,
+       "until_share": 0.99
+      }
+     },
+     {
+      "id": "hottest",
+      "atom": "sse.film.hottest",
+      "params": {
+       "from_share": 0.9
+      }
+     },
+     {
+      "id": "fades",
+      "atom": "sse.film.fades",
+      "params": {
+       "until_share": 0.5,
+       "from_share": 0.94
+      }
+     },
+     {
+      "id": "long_fall",
+      "atom": "sse.film.long_fall",
+      "params": {
+       "warning": 50.0,
+       "until_heat": 0.6
+      }
+     },
+     {
+      "id": "hardest_push",
+      "atom": "sse.film.hardest_push",
+      "params": {
+       "from_share": 0.9
+      }
+     },
+     {
+      "id": "cloud_ahead",
+      "atom": "sse.film.cloud_ahead",
+      "params": {
+       "warning": 75.0,
+       "deep_share": 0.35
+      }
+     },
+     {
+      "id": "in_cloud",
+      "atom": "sse.film.in_cloud",
+      "params": {
+       "deep_share": 0.35
+      }
+     },
+     {
+      "id": "blind",
+      "atom": "sse.film.blind",
+      "params": {
+       "warning": 50.0
+      }
+     },
+     {
+      "id": "low_clear",
+      "atom": "sse.film.low_clear",
+      "params": {
+       "warning": 40.0
+      }
+     },
+     {
+      "id": "engine_lights",
+      "atom": "sse.film.engine_lights",
+      "params": {
+       "holds": 5.0
+      }
+     },
+     {
+      "id": "nearly_down",
+      "atom": "sse.film.nearly_down",
+      "params": {
+       "speck": 90.0,
+       "fills": 25.0,
+       "mist": 250.0
+      }
+     },
+     {
+      "id": "reaching",
+      "atom": "sse.film.reaching",
+      "params": {
+       "counts": 1.5
+      }
+     },
+     {
+      "id": "taken",
+      "atom": "sse.film.taken",
+      "params": {
+       "warning": 2.0
+      }
+     },
+     {
+      "id": "outside",
+      "atom": "sse.film.outside",
+      "params": {
+       "kindles_counts": 1.0,
+       "hottest_counts": 1.0,
+       "glow_in_counts": 1.0,
+       "cloud_ahead_counts": 1.0,
+       "engine_lights_counts": 0.85,
+       "low_clear_counts": 0.55,
+       "reaching_counts": 0.9,
+       "hardest_push_counts": 0.7,
+       "otherwise": 0.2
+      }
+     },
+     {
+      "id": "window",
+      "atom": "sse.film.window",
+      "params": {
+       "mounts_counts": 1.0,
+       "fades_counts": 1.0,
+       "in_cloud_counts": 0.9,
+       "glow_over_counts": 0.6,
+       "cloud_ahead_counts": 0.5,
+       "low_clear_counts": 0.4,
+       "otherwise": 0.0
+      }
+     },
+     {
+      "id": "screen",
+      "atom": "sse.film.screen",
+      "params": {
+       "mounts_counts": 0.95,
+       "long_fall_counts": 0.95,
+       "blind_counts": 1.0,
+       "in_cloud_counts": 0.7,
+       "low_clear_counts": 0.3,
+       "otherwise": 0.0
+      }
+     },
+     {
+      "id": "chase",
+      "atom": "sse.film.chase",
+      "params": {
+       "long_fall_counts": 1.0,
+       "glow_over_counts": 1.0,
+       "fades_counts": 0.5,
+       "low_clear_counts": 0.8,
+       "engine_lights_counts": 0.7,
+       "hardest_push_counts": 0.8,
+       "otherwise": 0.2
+      }
+     },
+     {
+      "id": "above",
+      "atom": "sse.film.above",
+      "params": {
+       "long_fall_counts": 0.7,
+       "cloud_ahead_counts": 0.8,
+       "low_clear_counts": 0.5,
+       "reaching_counts": 0.5,
+       "otherwise": 0.1
+      }
+     },
+     {
+      "id": "below",
+      "atom": "sse.film.below",
+      "params": {
+       "glow_under_counts": 1.0,
+       "hardest_push_counts": 0.5,
+       "kindles_counts": 0.5,
+       "otherwise": 0.0
+      }
+     },
+     {
+      "id": "ground",
+      "atom": "sse.film.ground",
+      "params": {
+       "nearly_down_counts": 1.0,
+       "otherwise": 0.0
+      }
+     },
+     {
+      "id": "far",
+      "atom": "sse.film.far",
+      "params": {
+       "engine_lights_counts": 1.0,
+       "hardest_push_counts": 0.9,
+       "low_clear_counts": 0.7,
+       "otherwise": 0.1
+      }
+     },
+     {
+      "id": "pad",
+      "atom": "sse.film.pad",
+      "params": {
+       "nearly_down_counts": 0.85,
+       "otherwise": 0.0
+      }
+     },
+     {
+      "id": "arms",
+      "atom": "sse.film.arms",
+      "params": {
+       "reaching_counts": 1.0,
+       "taken_counts": 1.0,
+       "otherwise": 0.0
+      }
+     }
+    ],
+    "wires": [
+     {
+      "from": "in.of_glow",
+      "to": "glow_over.of_glow"
+     },
+     {
+      "from": "in.of_glow",
+      "to": "glow_in.of_glow"
+     },
+     {
+      "from": "in.of_glow",
+      "to": "glow_under.of_glow"
+     },
+     {
+      "from": "in.of_hottest",
+      "to": "glow_under.of_hottest"
+     },
+     {
+      "from": "in.of_hottest",
+      "to": "kindles.of_hottest"
+     },
+     {
+      "from": "in.past_hottest",
+      "to": "kindles.past_hottest"
+     },
+     {
+      "from": "in.of_hottest",
+      "to": "mounts.of_hottest"
+     },
+     {
+      "from": "in.past_hottest",
+      "to": "mounts.past_hottest"
+     },
+     {
+      "from": "in.of_hottest",
+      "to": "hottest.of_hottest"
+     },
+     {
+      "from": "in.of_hottest",
+      "to": "fades.of_hottest"
+     },
+     {
+      "from": "in.past_hottest",
+      "to": "fades.past_hottest"
+     },
+     {
+      "from": "in.of_hottest",
+      "to": "long_fall.of_hottest"
+     },
+     {
+      "from": "in.past_hottest",
+      "to": "long_fall.past_hottest"
+     },
+     {
+      "from": "in.height",
+      "to": "long_fall.height"
+     },
+     {
+      "from": "in.over_cloud",
+      "to": "long_fall.over_cloud"
+     },
+     {
+      "from": "in.falling_speed",
+      "to": "long_fall.falling_speed"
+     },
+     {
+      "from": "in.of_hardest_push",
+      "to": "hardest_push.of_hardest_push"
+     },
+     {
+      "from": "in.over_cloud",
+      "to": "cloud_ahead.over_cloud"
+     },
+     {
+      "from": "in.over_cloud_base",
+      "to": "cloud_ahead.over_cloud_base"
+     },
+     {
+      "from": "in.falling_speed",
+      "to": "cloud_ahead.falling_speed"
+     },
+     {
+      "from": "in.over_cloud",
+      "to": "in_cloud.over_cloud"
+     },
+     {
+      "from": "in.over_cloud_base",
+      "to": "in_cloud.over_cloud_base"
+     },
+     {
+      "from": "in.height",
+      "to": "blind.height"
+     },
+     {
+      "from": "in.over_cloud",
+      "to": "blind.over_cloud"
+     },
+     {
+      "from": "in.over_cloud_base",
+      "to": "blind.over_cloud_base"
+     },
+     {
+      "from": "in.falling_speed",
+      "to": "blind.falling_speed"
+     },
+     {
+      "from": "in.height",
+      "to": "low_clear.height"
+     },
+     {
+      "from": "in.over_cloud_base",
+      "to": "low_clear.over_cloud_base"
+     },
+     {
+      "from": "in.falling_speed",
+      "to": "low_clear.falling_speed"
+     },
+     {
+      "from": "in.burning_for",
+      "to": "engine_lights.burning_for"
+     },
+     {
+      "from": "in.sizes_away",
+      "to": "nearly_down.sizes_away"
+     },
+     {
+      "from": "in.over_cloud_base",
+      "to": "nearly_down.over_cloud_base"
+     },
+     {
+      "from": "in.reaching",
+      "to": "reaching.reaching"
+     },
+     {
+      "from": "in.to_touchdown",
+      "to": "taken.to_touchdown"
+     },
+     {
+      "from": "kindles.much",
+      "to": "outside.kindles"
+     },
+     {
+      "from": "hottest.much",
+      "to": "outside.hottest"
+     },
+     {
+      "from": "glow_in.much",
+      "to": "outside.glow_in"
+     },
+     {
+      "from": "cloud_ahead.much",
+      "to": "outside.cloud_ahead"
+     },
+     {
+      "from": "engine_lights.much",
+      "to": "outside.engine_lights"
+     },
+     {
+      "from": "low_clear.much",
+      "to": "outside.low_clear"
+     },
+     {
+      "from": "reaching.much",
+      "to": "outside.reaching"
+     },
+     {
+      "from": "hardest_push.much",
+      "to": "outside.hardest_push"
+     },
+     {
+      "from": "mounts.much",
+      "to": "window.mounts"
+     },
+     {
+      "from": "fades.much",
+      "to": "window.fades"
+     },
+     {
+      "from": "in_cloud.much",
+      "to": "window.in_cloud"
+     },
+     {
+      "from": "glow_over.much",
+      "to": "window.glow_over"
+     },
+     {
+      "from": "cloud_ahead.much",
+      "to": "window.cloud_ahead"
+     },
+     {
+      "from": "low_clear.much",
+      "to": "window.low_clear"
+     },
+     {
+      "from": "in.crewed",
+      "to": "window.crewed"
+     },
+     {
+      "from": "mounts.much",
+      "to": "screen.mounts"
+     },
+     {
+      "from": "long_fall.much",
+      "to": "screen.long_fall"
+     },
+     {
+      "from": "blind.much",
+      "to": "screen.blind"
+     },
+     {
+      "from": "in_cloud.much",
+      "to": "screen.in_cloud"
+     },
+     {
+      "from": "low_clear.much",
+      "to": "screen.low_clear"
+     },
+     {
+      "from": "in.crewed",
+      "to": "screen.crewed"
+     },
+     {
+      "from": "long_fall.much",
+      "to": "chase.long_fall"
+     },
+     {
+      "from": "glow_over.much",
+      "to": "chase.glow_over"
+     },
+     {
+      "from": "fades.much",
+      "to": "chase.fades"
+     },
+     {
+      "from": "low_clear.much",
+      "to": "chase.low_clear"
+     },
+     {
+      "from": "engine_lights.much",
+      "to": "chase.engine_lights"
+     },
+     {
+      "from": "hardest_push.much",
+      "to": "chase.hardest_push"
+     },
+     {
+      "from": "long_fall.much",
+      "to": "above.long_fall"
+     },
+     {
+      "from": "cloud_ahead.much",
+      "to": "above.cloud_ahead"
+     },
+     {
+      "from": "low_clear.much",
+      "to": "above.low_clear"
+     },
+     {
+      "from": "reaching.much",
+      "to": "above.reaching"
+     },
+     {
+      "from": "glow_under.much",
+      "to": "below.glow_under"
+     },
+     {
+      "from": "hardest_push.much",
+      "to": "below.hardest_push"
+     },
+     {
+      "from": "kindles.much",
+      "to": "below.kindles"
+     },
+     {
+      "from": "nearly_down.much",
+      "to": "ground.nearly_down"
+     },
+     {
+      "from": "engine_lights.much",
+      "to": "far.engine_lights"
+     },
+     {
+      "from": "hardest_push.much",
+      "to": "far.hardest_push"
+     },
+     {
+      "from": "low_clear.much",
+      "to": "far.low_clear"
+     },
+     {
+      "from": "nearly_down.much",
+      "to": "pad.nearly_down"
+     },
+     {
+      "from": "reaching.much",
+      "to": "arms.reaching"
+     },
+     {
+      "from": "taken.much",
+      "to": "arms.taken"
+     }
+    ],
+    "publishes": [
+     {
+      "kind": "moment.glow_over",
+      "from": "glow_over.much"
+     },
+     {
+      "kind": "moment.glow_in",
+      "from": "glow_in.much"
+     },
+     {
+      "kind": "moment.glow_under",
+      "from": "glow_under.much"
+     },
+     {
+      "kind": "moment.kindles",
+      "from": "kindles.much"
+     },
+     {
+      "kind": "moment.mounts",
+      "from": "mounts.much"
+     },
+     {
+      "kind": "moment.hottest",
+      "from": "hottest.much"
+     },
+     {
+      "kind": "moment.fades",
+      "from": "fades.much"
+     },
+     {
+      "kind": "moment.long_fall",
+      "from": "long_fall.much"
+     },
+     {
+      "kind": "moment.hardest_push",
+      "from": "hardest_push.much"
+     },
+     {
+      "kind": "moment.cloud_ahead",
+      "from": "cloud_ahead.much"
+     },
+     {
+      "kind": "moment.in_cloud",
+      "from": "in_cloud.much"
+     },
+     {
+      "kind": "moment.blind",
+      "from": "blind.much"
+     },
+     {
+      "kind": "moment.low_clear",
+      "from": "low_clear.much"
+     },
+     {
+      "kind": "moment.engine_lights",
+      "from": "engine_lights.much"
+     },
+     {
+      "kind": "moment.nearly_down",
+      "from": "nearly_down.much"
+     },
+     {
+      "kind": "moment.reaching",
+      "from": "reaching.much"
+     },
+     {
+      "kind": "moment.taken",
+      "from": "taken.much"
+     },
+     {
+      "kind": "film.outside",
+      "from": "outside.much"
+     },
+     {
+      "kind": "film.window",
+      "from": "window.much"
+     },
+     {
+      "kind": "film.screen",
+      "from": "screen.much"
+     },
+     {
+      "kind": "film.chase",
+      "from": "chase.much"
+     },
+     {
+      "kind": "film.above",
+      "from": "above.much"
+     },
+     {
+      "kind": "film.below",
+      "from": "below.much"
+     },
+     {
+      "kind": "film.ground",
+      "from": "ground.much"
+     },
+     {
+      "kind": "film.far",
+      "from": "far.much"
+     },
+     {
+      "kind": "film.pad",
+      "from": "pad.much"
+     },
+     {
+      "kind": "film.arms",
+      "from": "arms.much"
+     }
+    ],
+    "tests": [
+     {
+      "name": "the hottest moment: look at it from outside",
+      "inputs": {
+       "height": {
+        "value": 60000.0,
+        "unit": "m"
+       },
+       "falling_speed": {
+        "value": 60.0,
+        "unit": "m_s"
+       },
+       "of_hottest": {
+        "value": 1.0,
+        "unit": "one"
+       },
+       "past_hottest": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "of_hardest_push": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "over_cloud": {
+        "value": -1000000.0,
+        "unit": "m"
+       },
+       "over_cloud_base": {
+        "value": -1000000.0,
+        "unit": "m"
+       },
+       "of_glow": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "burning_for": {
+        "value": 0.0,
+        "unit": "s"
+       },
+       "to_touchdown": {
+        "value": 600.0,
+        "unit": "s"
+       },
+       "sizes_away": {
+        "value": 30000.0,
+        "unit": "one"
+       },
+       "reaching": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "crewed": {
+        "value": 1.0,
+        "unit": "one"
+       }
+      },
+      "expect": {
+       "film.outside": {
+        "value": 1,
+        "unit": "one",
+        "tol": 0.01
+       },
+       "film.window": {
+        "value": 0,
+        "unit": "one",
+        "tol": 0.01
+       },
+       "film.ground": {
+        "value": 0,
+        "unit": "one",
+        "tol": 0.01
+       }
+      }
+     },
+     {
+      "name": "the heat building: be aboard",
+      "inputs": {
+       "height": {
+        "value": 70000.0,
+        "unit": "m"
+       },
+       "falling_speed": {
+        "value": 100.0,
+        "unit": "m_s"
+       },
+       "of_hottest": {
+        "value": 0.8,
+        "unit": "one"
+       },
+       "past_hottest": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "of_hardest_push": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "over_cloud": {
+        "value": -1000000.0,
+        "unit": "m"
+       },
+       "over_cloud_base": {
+        "value": -1000000.0,
+        "unit": "m"
+       },
+       "of_glow": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "burning_for": {
+        "value": 0.0,
+        "unit": "s"
+       },
+       "to_touchdown": {
+        "value": 600.0,
+        "unit": "s"
+       },
+       "sizes_away": {
+        "value": 40000.0,
+        "unit": "one"
+       },
+       "reaching": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "crewed": {
+        "value": 1.0,
+        "unit": "one"
+       }
+      },
+      "expect": {
+       "film.window": {
+        "value": 1,
+        "unit": "one",
+        "tol": 0.01
+       },
+       "film.screen": {
+        "value": 0.95,
+        "unit": "one",
+        "tol": 0.01
+       },
+       "film.outside": {
+        "value": 0.2,
+        "unit": "one",
+        "tol": 0.01
+       }
+      }
+     },
+     {
+      "name": "the long fall",
+      "inputs": {
+       "height": {
+        "value": 40000.0,
+        "unit": "m"
+       },
+       "falling_speed": {
+        "value": 100.0,
+        "unit": "m_s"
+       },
+       "of_hottest": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "past_hottest": {
+        "value": 1.0,
+        "unit": "one"
+       },
+       "of_hardest_push": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "over_cloud": {
+        "value": -1000000.0,
+        "unit": "m"
+       },
+       "over_cloud_base": {
+        "value": -1000000.0,
+        "unit": "m"
+       },
+       "of_glow": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "burning_for": {
+        "value": 0.0,
+        "unit": "s"
+       },
+       "to_touchdown": {
+        "value": 600.0,
+        "unit": "s"
+       },
+       "sizes_away": {
+        "value": 5000.0,
+        "unit": "one"
+       },
+       "reaching": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "crewed": {
+        "value": 1.0,
+        "unit": "one"
+       }
+      },
+      "expect": {
+       "film.chase": {
+        "value": 1,
+        "unit": "one",
+        "tol": 0.01
+       },
+       "film.screen": {
+        "value": 0.95,
+        "unit": "one",
+        "tol": 0.01
+       },
+       "film.outside": {
+        "value": 0.2,
+        "unit": "one",
+        "tol": 0.01
+       }
+      }
+     },
+     {
+      "name": "deep in cloud: fly by the screen",
+      "inputs": {
+       "height": {
+        "value": 3000.0,
+        "unit": "m"
+       },
+       "falling_speed": {
+        "value": 60.0,
+        "unit": "m_s"
+       },
+       "of_hottest": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "past_hottest": {
+        "value": 1.0,
+        "unit": "one"
+       },
+       "of_hardest_push": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "over_cloud": {
+        "value": -5000.0,
+        "unit": "m"
+       },
+       "over_cloud_base": {
+        "value": 2000.0,
+        "unit": "m"
+       },
+       "of_glow": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "burning_for": {
+        "value": 0.0,
+        "unit": "s"
+       },
+       "to_touchdown": {
+        "value": 600.0,
+        "unit": "s"
+       },
+       "sizes_away": {
+        "value": 180.0,
+        "unit": "one"
+       },
+       "reaching": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "crewed": {
+        "value": 1.0,
+        "unit": "one"
+       }
+      },
+      "expect": {
+       "film.window": {
+        "value": 0.9,
+        "unit": "one",
+        "tol": 0.01
+       },
+       "film.screen": {
+        "value": 1,
+        "unit": "one",
+        "tol": 0.01
+       },
+       "film.outside": {
+        "value": 0.2,
+        "unit": "one",
+        "tol": 0.01
+       }
+      }
+     },
+     {
+      "name": "out of the cloud and nearly down",
+      "inputs": {
+       "height": {
+        "value": 300.0,
+        "unit": "m"
+       },
+       "falling_speed": {
+        "value": 20.0,
+        "unit": "m_s"
+       },
+       "of_hottest": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "past_hottest": {
+        "value": 1.0,
+        "unit": "one"
+       },
+       "of_hardest_push": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "over_cloud": {
+        "value": -8000.0,
+        "unit": "m"
+       },
+       "over_cloud_base": {
+        "value": -600.0,
+        "unit": "m"
+       },
+       "of_glow": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "burning_for": {
+        "value": 0.0,
+        "unit": "s"
+       },
+       "to_touchdown": {
+        "value": 600.0,
+        "unit": "s"
+       },
+       "sizes_away": {
+        "value": 20.0,
+        "unit": "one"
+       },
+       "reaching": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "crewed": {
+        "value": 1.0,
+        "unit": "one"
+       }
+      },
+      "expect": {
+       "film.ground": {
+        "value": 1,
+        "unit": "one",
+        "tol": 0.01
+       },
+       "film.window": {
+        "value": 0.4,
+        "unit": "one",
+        "tol": 0.01
+       }
+      }
+     },
+     {
+      "name": "a rocket stage's landing burn, nobody aboard",
+      "inputs": {
+       "height": {
+        "value": 3000.0,
+        "unit": "m"
+       },
+       "falling_speed": {
+        "value": 250.0,
+        "unit": "m_s"
+       },
+       "of_hottest": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "past_hottest": {
+        "value": 1.0,
+        "unit": "one"
+       },
+       "of_hardest_push": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "over_cloud": {
+        "value": -1000000.0,
+        "unit": "m"
+       },
+       "over_cloud_base": {
+        "value": -1000000.0,
+        "unit": "m"
+       },
+       "of_glow": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "burning_for": {
+        "value": 1.0,
+        "unit": "s"
+       },
+       "to_touchdown": {
+        "value": 600.0,
+        "unit": "s"
+       },
+       "sizes_away": {
+        "value": 70000.0,
+        "unit": "one"
+       },
+       "reaching": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "crewed": {
+        "value": 0.0,
+        "unit": "one"
+       }
+      },
+      "expect": {
+       "film.outside": {
+        "value": 0.85,
+        "unit": "one",
+        "tol": 0.01
+       },
+       "film.chase": {
+        "value": 0.8,
+        "unit": "one",
+        "tol": 0.01
+       },
+       "film.window": {
+        "value": 0,
+        "unit": "one",
+        "tol": 0.01
+       },
+       "film.screen": {
+        "value": 0,
+        "unit": "one",
+        "tol": 0.01
+       }
+      }
+     },
+     {
+      "name": "the tower's arms half closed",
+      "inputs": {
+       "height": {
+        "value": 100.0,
+        "unit": "m"
+       },
+       "falling_speed": {
+        "value": 5.0,
+        "unit": "m_s"
+       },
+       "of_hottest": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "past_hottest": {
+        "value": 1.0,
+        "unit": "one"
+       },
+       "of_hardest_push": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "over_cloud": {
+        "value": -1000000.0,
+        "unit": "m"
+       },
+       "over_cloud_base": {
+        "value": -1000000.0,
+        "unit": "m"
+       },
+       "of_glow": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "burning_for": {
+        "value": 20.0,
+        "unit": "s"
+       },
+       "to_touchdown": {
+        "value": 600.0,
+        "unit": "s"
+       },
+       "sizes_away": {
+        "value": 2.0,
+        "unit": "one"
+       },
+       "reaching": {
+        "value": 0.5,
+        "unit": "one"
+       },
+       "crewed": {
+        "value": 1.0,
+        "unit": "one"
+       }
+      },
+      "expect": {
+       "film.ground": {
+        "value": 1,
+        "unit": "one",
+        "tol": 0.01
+       },
+       "film.outside": {
+        "value": 0.9,
+        "unit": "one",
+        "tol": 0.01
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "other": {
+   "film": {
+    "format": "sse.film/1",
+    "moments": {
+     "moment.glow_over": "Over the aurora",
+     "moment.glow_in": "Through the aurora",
+     "moment.glow_under": "Under the aurora",
+     "moment.kindles": "The first glow",
+     "moment.mounts": "The heat building",
+     "moment.hottest": "The hottest moment",
+     "moment.fades": "The fire dying down",
+     "moment.long_fall": "The long fall",
+     "moment.hardest_push": "The air's hardest push",
+     "moment.cloud_ahead": "Into the cloud",
+     "moment.in_cloud": "Inside the cloud",
+     "moment.blind": "Blind, with the ground near",
+     "moment.low_clear": "Clear air, the ground below",
+     "moment.engine_lights": "The engines light",
+     "moment.nearly_down": "Nearly down",
+     "moment.reaching": "Legs out, arms closing",
+     "moment.taken": "The moment it is down"
+    },
+    "cameras": [
+     {
+      "shows": "film.outside",
+      "camera": "outside",
+      "angles": [
+       0,
+       1,
+       2
+      ],
+      "least_s": 4,
+      "tires_s": 9,
+      "most_s": 14
+     },
+     {
+      "shows": "film.window",
+      "camera": "window",
+      "least_s": 4,
+      "tires_s": 6,
+      "most_s": 8
+     },
+     {
+      "shows": "film.screen",
+      "camera": "window",
+      "screen": true,
+      "least_s": 4,
+      "tires_s": 6,
+      "most_s": 9
+     },
+     {
+      "shows": "film.chase",
+      "camera": "chase",
+      "angles": [
+       0,
+       1,
+       2
+      ],
+      "least_s": 3,
+      "tires_s": 6,
+      "most_s": 12
+     },
+     {
+      "shows": "film.above",
+      "camera": "above",
+      "angles": [
+       0,
+       1
+      ],
+      "least_s": 3,
+      "tires_s": 5,
+      "most_s": 9
+     },
+     {
+      "shows": "film.below",
+      "camera": "below",
+      "angles": [
+       0,
+       1
+      ],
+      "least_s": 3,
+      "tires_s": 6,
+      "most_s": 9
+     },
+     {
+      "shows": "film.ground",
+      "camera": "ground",
+      "least_s": 5,
+      "tires_s": 25,
+      "most_s": 40
+     },
+     {
+      "film": "home",
+      "shows": "film.outside",
+      "camera": "home",
+      "least_s": 4,
+      "tires_s": 9,
+      "most_s": 14
+     },
+     {
+      "film": "home",
+      "shows": "film.far",
+      "camera": "track",
+      "least_s": 4,
+      "tires_s": 8,
+      "most_s": 12
+     },
+     {
+      "film": "home",
+      "shows": "film.pad",
+      "camera": "pad",
+      "least_s": 4,
+      "tires_s": 15,
+      "most_s": 30
+     },
+     {
+      "film": "home",
+      "shows": "film.arms",
+      "camera": "tower",
+      "least_s": 4,
+      "tires_s": 9,
+      "most_s": 12
+     }
+    ]
+   }
+  }
+ }
+}

@@ -306,7 +306,8 @@ export type { Desk, ActionGroup, ActionTarget, ActionState, ActionDef, MenuItem,
 export { CLASS_FIELD, TAG_FIELD, conditionFields, conditionIn, conditionOps, conditionOut, conditionUnit, conditionWords, isConditionField, takesValue, type ConditionField, type ConditionForm, type ConditionOp, type ConditionRow } from "./conditions.ts";
 export { CraftMoods, spaceReadings, facesHere, faceFor, feelingsOf, heldSpells, landingReadings, landingSpells, moodFlows, spellAt, spellOn, stirred, strongest, whyFace, LANDING_HOLD_S, type CraftReadings, type FaceLadder, type FacesHere, type FaceSpell, type MoodReader } from "./craft-mood.ts";
 export { CHAIN_THINGS, chainId, chainItems, draftChain, inputsToFeed, numberFacts, ownChains, ownRowsOf, ownValues, reachStart, chainWords, draftStarts, setValues, startsItem, type ChainAsk, type SetValue, type StartsAsk, type OwnFrom, type OwnRow, type OwnThing } from "./own-chains.ts";
-export { ASKED, CRAFT_DRAWN, LIGHT_ASKED, PAGE_BUILT, PICTURE_DRAWN, SYSTEM_FORMED, WORLD_RESOLVED, lastRan, runFlowNow, startsWhen, type FlowRunNow } from "./flow-starts.ts";
+export { mostOf, NO_CLOUD_M, SHOT_READ_IN, shotFlows, shotRulesHere, shotsSay, whyShot, type ShotCamera, type ShotReading, type ShotReadings, type ShotRules } from "./shot-rules.ts";
+export { ASKED, CRAFT_DRAWN, CRAFT_FILMED, LIGHT_ASKED, PAGE_BUILT, PICTURE_DRAWN, SYSTEM_FORMED, WORLD_RESOLVED, lastRan, runFlowNow, startsWhen, type FlowRunNow } from "./flow-starts.ts";
 export { SCREEN_COMMANDS, STARTER_IDS, PUBLISH_FIELDS, CAMERA_MOVES, GM_CALLER, checkArgs, commandById, commandForKey, describeCommands, driveCommand, keyName } from "./screen-commands.ts";
 export type { ArgKind, ArgSpec, CameraMove, CommandArgs, CommandKey, HelpPage, DriveCaller, DriveResult, Ran, ScreenCommand, ScreenSeat, SeatState, StarterId } from "./screen-commands.ts";
 // One units engine (ED1a): every figure said and read back the same way.
@@ -404,7 +405,7 @@ export type { PartSkin, ShipSums, ShipSumsAsk, ShipStateSums, ShipSpinSums, Ship
 export { SAMPLE_UNIVERSE, universeIdOf, freshSeed, mintUniverse, checkUniverse, reroot, universeOfSave, type UniverseIdentity } from "./universe-id.ts";
 export { missionOf, type Mission, type MissionFact, type HeldRead } from "./mission.ts";
 export { PARTS_PACK, readPartsFile, readShipsFile, type DesignGroup, type PartsFile } from "./built-in-designs.ts";
-export type { BuiltFrom, LandingBuilt, LandingDeck, LaunchShow } from "./landing.ts";
+export type { BuiltFrom, LandingBuilt, LandingDeck, LaunchShow, SentShot } from "./landing.ts";
 export { addressSlug, isAuthored, isWithin, keyOf, kindOf, lastOf, parentAddress, readAddress, rootOf, systemOf } from "./address.ts";
 export { canPlaceWorlds, forAudience, partyFor, knowsAllPlaced, maySee, playersGet, sendFix, AXIS, type SendFix, type Look, type WorksOf } from "./players-see.ts";
 export { newestOnly } from "./newest.ts";

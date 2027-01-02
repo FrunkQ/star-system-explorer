@@ -53,6 +53,19 @@ try {
   assert.deepEqual(at.site.launch, { rocket: "design:starship-v3-stack", pad: "catch", heading_deg: 106.5 }, "its place says what is launched");
   await page.locator('[data-takeoff-view="home"]').waitFor({ timeout: 30000 });
   await shot(page, "flight-16-1-launch");
+  // TV23: its way home cut by the campaign's rules, and the rule behind a shot.
+  const put = (what, to, kind) => page.evaluate(([q, v, k]) => { const e = document.querySelector(q); e.value = v; e.dispatchEvent(new Event(k, { bubbles: true })); }, [what, to, kind]);
+  await put("[data-takeoff-pace]", 0, "input");
+  const seen = [];
+  for (const u of [0.72, 0.8, 0.86, 0.9, 0.93]) {
+    await put("[data-takeoff-at]", u, "input");
+    await page.waitForFunction((v) => Math.abs(JSON.parse(document.querySelector("[data-surface]").getAttribute("data-film-now") ?? "{}").u - v) < 0.002, u, { timeout: 60000 });
+    seen.push(await page.evaluate(() => document.querySelector("[data-takeoff-why]")?.dataset.takeoffWhy ?? "-"));
+    await shot(page, `flight-16-1b-rules-${u}`);
+  }
+  log("by the rules", seen.join(" "));
+  assert.ok(seen.includes("nearly_down") || seen.includes("taken"), `the rules cut its way home: ${seen}`);
+  await put("[data-takeoff-pace]", 1, "input");
   // A postcard taken as it leaves is of the launch.
   assert.equal((await page.evaluate(() => window.sse.drive("take_postcard", { then: "stay" }))).status, "done");
   await tap("[data-takeoff-skip]");

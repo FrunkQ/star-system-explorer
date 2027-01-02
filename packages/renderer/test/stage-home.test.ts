@@ -11,6 +11,7 @@ import { catchStands, launchScene, launchStands, padFor } from "../src/launch-sc
 import { stagedRocket } from "../src/rocket-stages.ts";
 import type { BuildRecipe } from "../src/ship-build.ts";
 import { armsShut, bodiesWithHome, hangsAt, homeAsk, homeEnds, homeFrom, homeView } from "../src/stage-home.ts";
+import { cutsSent, directFilm, homeMoments, sentCuts, withHome } from "../src/film-director.ts";
 import { ascentAt, cutTakeoff, HOME_FILM, TAKEOFF_CAMERAS, takeoffClock } from "../src/takeoff-film.ts";
 
 const read = (p: string) => JSON.parse(readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8"));
@@ -119,4 +120,27 @@ test("the ship comes down into the same arms: held by its fittings, with everyth
   assert.equal(catchStands(s, end, end).length, s.things.length);
   const arm = s.things.findIndex((t) => t.id === `pad/${waits.moves.catch!.arms[1]!.key}`);
   assert.ok(dist(catchStands(s, end, end - 30)[arm]!.axes[1], catchStands(s, end, Infinity)[arm]!.axes[1]) > 0.3);
+});
+
+test("the rules cut its way home too: beside it, then a spark through a long lens, and the arms as they close", async () => {
+  const { shotFlows, shotRulesHere, shotsSay } = await import("../../ui-contract/src/index.ts");
+  const { Session } = await import("../../ui-contract/src/session.ts");
+  const { gmSeat } = await import("../../ui-contract/src/seat.ts");
+  const film = read("packs/base-film/pack.json");
+  const session = (await Session.open(kernel.client, gmSeat(), { id: "kestrel", seed: "k" }, [read("packs/base-physics/pack.json"), read("packs/base-time/pack.json"), film], kernel.scratch)) as never;
+  const hand = cutTakeoff(HOME_FILM, up, home);
+  const way = homeMoments(hand, up, home, { cloud: null, glow_m: null, size_m: 72, empty: true, reach: (t) => armsShut(home, t) })!;
+  const flows = shotFlows(session);
+  const by = directFilm(way.at, (await shotsSay(session, flows, way.told))!, shotRulesHere([film])!, flows, 1, [], "home")!;
+  assert.deepEqual(by.map((c) => `${c.shot.camera} ${c.shot.id}`), ["home low_clear", "track low_clear", "pad nearly_down", "tower taken"]);
+  const cuts = withHome(hand, way, by);
+  // The climb before it and the hanging there after it are as they were, and no moment is lost between.
+  assert.deepEqual(cuts.slice(0, way.from), hand.slice(0, way.from));
+  assert.deepEqual(cuts.at(-1), hand.at(-1));
+  for (let i = 1; i < cuts.length; i++) assert.ok(Math.abs(cuts[i]!.from_s - cuts[i - 1]!.to_s) < 1e-6, `${i}`);
+  assert.ok(Math.abs(takeoffClock(cuts).length_s - takeoffClock(hand).length_s) < 5);
+  // A seat cuts the same film from what it is sent.
+  const sent = cutsSent(sentCuts(by), by[0]!.from_s, TAKEOFF_CAMERAS)!;
+  assert.deepEqual(sent.map((c) => c.shot.camera), by.map((c) => c.shot.camera));
+  assert.equal(cutsSent(sentCuts(by), by[0]!.from_s), null);
 });

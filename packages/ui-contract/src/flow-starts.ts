@@ -11,6 +11,8 @@ export const PAGE_BUILT = "page.built";
 export const PICTURE_DRAWN = "picture.drawn";
 /** A craft wearing a face is drawn (SF1, craft-mood.ts): its readings go in, how it feels comes out. */
 export const CRAFT_DRAWN = "craft.drawn";
+/** A landing is cut into a film (TV23, shot-rules.ts): a moment's readings go in, what each camera has to show comes out. */
+export const CRAFT_FILMED = "craft.filmed";
 /** The kernel's own points where the screen, once the kernel has answered, runs the campaign's own chains (CT2). */
 export const SYSTEM_FORMED = "system.formed";
 export const WORLD_RESOLVED = "world.resolved";

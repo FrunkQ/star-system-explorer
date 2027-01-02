@@ -3,8 +3,9 @@
 // The Surface view keeps one of these and asks it for the camera and the picture each frame; a seat's is set from what the
 // game master's screen sent, and plans the same climb on its own kernel.
 import { NO_SPEED, speedShown, HOP_VERDICT_WORDS, packDesigns, pictureFrame, pictureNow, type AscentAsk, type AscentPlan, type LaunchShow, type Part, type PartsPalette, type StageHome, type ViewSession, stayed } from "../../../ui-contract/src/index.ts";
-import { ascentAt, asDesigned, BIG_FLAME_K, flameBright, cutAt, cutTakeoff, filmTime, flameAt, FLAMES, heldBuilds, homeAsk, homeBurn, homeFrom, homeView, HOME_FILM, inner, lampOf, launchCloud, launchScene, launchStands, padFor, playOn, playRate, rocketAt, stagedRocket, takeoffClock, takeoffSpan, takeoffView, TAKEOFF_FILM, withTop, type BuildRecipe, type RocketFlame, type LampLight, type LaunchScene, type PlacedFlame, type StagedRocket, type SurfaceGpu, type TakeoffCamera, type TakeoffCut, type TakeoffShot, eased, AFLOAT_FILM, type Ridden, LAUNCH_LOOKS, type LaunchLook } from "../../../renderer/src/index.ts";
+import { armsShut, cutsSent, homeMoments, sentCuts, TAKEOFF_CAMERAS, wayHome, withHome, type FilmCut, type FilmedCraft, ascentAt, asDesigned, BIG_FLAME_K, flameBright, cutAt, cutTakeoff, filmTime, flameAt, FLAMES, heldBuilds, homeAsk, homeBurn, homeFrom, homeView, HOME_FILM, inner, lampOf, launchCloud, launchScene, launchStands, padFor, playOn, playRate, rocketAt, stagedRocket, takeoffClock, takeoffSpan, takeoffView, TAKEOFF_FILM, withTop, type BuildRecipe, type RocketFlame, type LampLight, type LaunchScene, type PlacedFlame, type StagedRocket, type SurfaceGpu, type TakeoffCamera, type TakeoffCut, type TakeoffShot, eased, AFLOAT_FILM, type Ridden, LAUNCH_LOOKS, type LaunchLook } from "../../../renderer/src/index.ts";
 import { climbLens, climbOf } from "../../ship-display/src/index.ts";
+import { Directing, type Rules } from "./directing.svelte.ts";
 import { packParts } from "./held-here.ts";
 import { OneAsk } from "./one-ask.ts";
 import { Riding, type DrawnSea } from "./riding.ts";
@@ -104,8 +105,37 @@ export class Takeoff {
   readonly onScreen = $derived(!!this.standing && !!this.climb_of && (this.own === "screen" || (this.own === null && this.flying && this.camera === "screen")));
   /** A stage of it on its way back to the arms. */
   home = $state.raw<StageHome | null>(null);
-  readonly cuts = $derived<TakeoffCut[]>(!this.plan ? [] : this.camera === "screen" ? toOrbit(this.plan) : cutTakeoff(this.home ? HOME_FILM : this.plan.afloat ? AFLOAT_FILM : TAKEOFF_FILM, this.plan, this.home));
+  private readonly handCuts = $derived<TakeoffCut[]>(!this.plan ? [] : this.camera === "screen" ? toOrbit(this.plan) : cutTakeoff(this.home ? HOME_FILM : this.plan.afloat ? AFLOAT_FILM : TAKEOFF_FILM, this.plan, this.home));
+  /** Which take of the way home is shown (TV23): 0 is the one cut by hand, 1 the campaign's rules as they stand, and what shows first. */
+  take = $state(1);
+  readonly directing = new Directing("home");
+  /** On a seat: the way home as it was sent. */
+  private sent = $state.raw<LaunchShow["fly"] | null>(null);
+  readonly directed = $derived.by<FilmCut[] | null>(() => {
+    const way = wayHome(this.handCuts);
+    return !way || this.camera === "screen" ? null : this.sent?.cut ? cutsSent(this.sent.cut, this.handCuts[way.from]!.from_s, TAKEOFF_CAMERAS) : this.directing.cut(this.take);
+  });
+  readonly cuts = $derived(this.directed ? withHome(this.handCuts, wayHome(this.handCuts)!, this.directed) : this.handCuts);
   readonly clock = $derived(takeoffClock(this.cuts));
+  /** Have the rules cut the way home, when a take asks for them. */
+  async direct(by: Rules | null, cloud: FilmedCraft["cloud"] = null) {
+    const [p, h] = [this.plan, this.home];
+    const body = this.kept?.rocket?.bodies.find((b) => b.kind === "stage" && b.stage === h?.stage);
+    const way = by && p && h && this.take > 0 ? homeMoments(this.handCuts, p, h, { cloud, glow_m: null, size_m: body ? body.to_m - body.from_m : p.rocket.length_m, empty: true, reach: (t) => armsShut(h, t) }) : null;
+    await this.directing.about(by, way);
+    this.stay();
+  }
+  /** Another cut has another length: go on from the same moment of the climb. */
+  private stay(t = this.t_s) {
+    const { t_s, u } = this.clock;
+    const i = t_s.findIndex((x) => x >= t);
+    if (this.flying) this.u = i < 0 ? 0.999 : i === 0 ? 0 : u[i - 1]! + (u[i]! - u[i - 1]!) * ((t - t_s[i - 1]!) / Math.max(1e-6, t_s[i]! - t_s[i - 1]!));
+  }
+  retake(take: number) {
+    const t = this.t_s;
+    this.take = Number.isFinite(take) ? Math.min(9999, Math.max(0, Math.round(take))) : 0;
+    this.stay(t);
+  }
   /** The figures of what is watched: the rocket's, or the stage's that flies home. */
   readonly now = $derived(!this.plan ? null : this.home && this.shot.home ? homeBurn(this.plan, this.home, this.t_s) : ascentAt(this.plan.ascent.telemetry, this.t_s));
   readonly events = $derived(this.plan ? [...this.plan.ascent.events, ...(this.home?.events ?? [])].filter((e) => e.t_s <= this.t_s && (!this.home || e.t_s < this.home.from_s || e.kind.startsWith("home-") === !!this.shot.home)).sort((a, b) => a.t_s - b.t_s) : []);
@@ -140,6 +170,8 @@ export class Takeoff {
     this.asked = null;
     this.home = null;
     this.homeSays = null;
+    this.directing.drop();
+    this.sent = null;
     this.failed = null;
     this.settled = false;
     this.planning = this.flying = this.gone = false;
@@ -196,9 +228,7 @@ export class Takeoff {
   choose(c: TakeoffChoice) {
     const t = this.t_s;
     this.camera = c;
-    const { t_s, u } = this.clock;
-    const i = t_s.findIndex((x) => x >= t);
-    if (this.flying) this.u = i < 0 ? 0.999 : i === 0 ? 0 : u[i - 1]! + (u[i]! - u[i - 1]!) * ((t - t_s[i - 1]!) / Math.max(1e-6, t_s[i]! - t_s[i - 1]!));
+    this.stay(t);
   }
   launch() {
     if (!this.plan) return;
@@ -210,7 +240,7 @@ export class Takeoff {
   /** What every seat is told of it. */
   show(): LaunchShow | null {
     const s = this.standing;
-    return s ? { ...s, ...(this.home ? { home: this.home } : {}), ...(this.flying ? { fly: { u: Math.round(this.u * 1000) / 1000, camera: this.camera, pace: this.pace } } : {}), ...(this.gone ? { gone: true } : {}) } : null;
+    return s ? { ...s, ...(this.home ? { home: this.home } : {}), ...(this.flying ? { fly: { u: Math.round(this.u * 1000) / 1000, camera: this.camera, pace: this.pace, ...(this.directed ? { cut: sentCuts(this.directed) } : {}) } } : {}), ...(this.gone ? { gone: true } : {}) } : null;
   }
   /** A seat: follow what the game master's screen sent. */
   follow(s: LaunchShow | null) {
@@ -222,6 +252,7 @@ export class Takeoff {
     if (JSON.stringify(s.home ?? null) !== JSON.stringify(this.home)) this.home = s.home ?? null;
     this.gone = !!s.gone;
     if (!s.fly) return void (this.flying = false);
+    if (JSON.stringify(s.fly.cut) !== JSON.stringify(this.sent?.cut)) this.sent = s.fly;
     (this.camera = s.fly.camera as TakeoffChoice), (this.pace = s.fly.pace);
     // A second or more apart: jump to where the game master is.
     if (!this.flying || Math.abs(this.u - s.fly.u) * this.clock.length_s > (this.pace > 0 ? 1.5 : 0.05)) this.u = s.fly.u;

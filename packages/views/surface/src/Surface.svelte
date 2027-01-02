@@ -65,7 +65,7 @@
   import { filterLayers } from "../../../skins/player/src/filters.ts";
   import { crtGlass, curvedGlass, DAY_S, FilterChain, GlassSlider, FuelLoads, InfoPanel, oldScreens, SpeedMark, onPhone, opensFrom, reducedMotion, WeatherCard } from "../../../chart-grammar/src/index.ts";
   import { hearHere, NO_AIR, type HeardNow } from "../../../sound/src/here.ts";
-  import { homePose, rocketAt } from "../../../renderer/src/index.ts";
+  import { cutsSent, homePose, rocketAt, sentCuts } from "../../../renderer/src/index.ts";
   import { climbKnocks, landerSound, rocketSound, stageBurns } from "../../../sound/src/craft-sound.ts";
   import ListenPanel from "../../../sound/src/ListenPanel.svelte";
   import { fallingName, groundUnder, latLonWords, outsideFigures, placeWeatherForPlayers, placeWeatherOf, readPlaceWeather, weatherWords, type PlaceWeather, type SoundAir } from "../../../ui-contract/src/index.ts";
@@ -83,6 +83,7 @@
   import { Catching } from "./catching.svelte.ts";
   import { Riding } from "./riding.ts";
   import { padOf, rocketsIn, runOn, Takeoff, type TakeoffGround } from "./takeoff.svelte.ts";
+  import { Directing, filmedHere, rulesIn } from "./directing.svelte.ts";
   import { ABOARD, DropCargo } from "./drop-cargo.svelte.ts";
   import { easeInOut } from "../../../renderer/src/index.ts";
   import { NextThing } from "./next-thing.svelte.ts";
@@ -3984,21 +3985,37 @@
   // chosen; then that one is flown from end to end, and Film goes back to the cuts.
   const cloudOver = $derived(skyHere?.deck && skyHere.deck.cover > 0.5 ? { top_m: skyHere.deck.lift_m + skyHere.deck.top_m - skyHere.deck.base_m, base_m: skyHere.deck.lift_m } : null);
   /** Which take of the film (film-take.ts), and what is left out of it. */
-  let takePick = $state(0);
+  let takeChosen = $state<number | null>(null);
   let withoutPick = $state.raw<FilmKind[]>([]);
-  const filmTake = $derived(watching ? (show?.film?.take ?? 0) : takePick);
+  /** The campaign's own rules for how a landing is filmed (TV23): null on a seat, and where no pack brings any. */
+  const filmRules = $derived.by(() => (void ctx?.workspace.revision, watching || !ctx ? null : rulesIn(ctx.session, ctx.session.stack().base)));
+  const filmTake = $derived(watching ? (show?.film?.take ?? 0) : (takeChosen ?? (filmRules ? 1 : 0)));
   const filmWithout = $derived(watching ? FILM_KINDS.filter((k) => show?.film?.without?.includes(k)) : withoutPick);
-  const cuts = $derived(track.length ? dealCuts(cutFilm(armsHeld ? CAUGHT_FILM : plan?.descent.outcome.roll ? RUNWAY_FILM : LANDING_FILM, flightTel, filmFrom, cloudOver, glowHere), filmTake, filmWithout) : []);
+  /** Cut by the campaign's own rules past take 0 (TV23, directing.svelte.ts). The legs and their speeds stay the hand-cut film's. */
+  const directing = new Directing();
+  const handCuts = $derived(track.length ? dealCuts(cutFilm(armsHeld ? CAUGHT_FILM : plan?.descent.outcome.roll ? RUNWAY_FILM : LANDING_FILM, flightTel, filmFrom, cloudOver, glowHere), filmRules || show?.film?.cut ? 0 : filmTake, filmWithout) : []);
+  const directed = $derived(!track.length ? null : watching ? cutsSent(show?.film?.cut, track[0]!.t_s) : directing.cut(filmTake, filmWithout));
+  const cuts = $derived(directed ?? handCuts);
+  $effect(() => {
+    const way = filmTake > 0 && filmRules && track.length ? filmedHere(flightTel, clockOfFilm, { cloud: cloudOver, glow_m: glowHere, size_m: landerSize || 3 }, !!armsHeld) : null;
+    const by = filmRules;
+    untrack(() => void directing.about(by, way));
+  });
+  /** From the shot on the screen to the rule behind it, with that moment's readings. */
+  function openShot() {
+    const why = directing.why(shotOn.camera, !!shotOn.screen, flyT);
+    if (why) ctx!.workspace.openFlow(why.flow, { node: why.node, ref: why.ref, label: `your ship, ${fmtT(flyT)} into its landing` });
+  }
   /** Another take from the same moment of the flight: a take has its own length. */
   function retake(take: number, without: FilmKind[] = withoutPick) {
-    takePick = Number.isFinite(take) ? Math.min(9999, Math.max(0, Math.round(take))) : 0;
+    takeChosen = Number.isFinite(take) ? Math.min(9999, Math.max(0, Math.round(take))) : 0;
     withoutPick = without;
     flyU = Math.min(0.999, filmPlace(clockOfFilm, flyT));
     groundStage?.invalidate();
   }
   /** When its last hard burn begins, on the flight's own clock (LA8). */
   const blastAt = $derived(plan?.descent.events.find((e) => e.kind === "last-blast")?.t_s ?? null);
-  const clockOfFilm = $derived(filmClock(track, cuts, wantS / FILM_S));
+  const clockOfFilm = $derived(filmClock(track, handCuts, wantS / FILM_S));
   /** How long that comes to. */
   const flightS = $derived(clockOfFilm.length_s);
   type FilmChoice = "film" | "screen" | FilmCamera;
@@ -4412,7 +4429,7 @@
       ...(flownPick ? { design: flownPick.id } : {}),
       phase: p,
       flight_s: wantS,
-      ...(p === "flying" ? { fly_u: Math.round(flyU * 1000) / 1000, film: { camera: filmPick, pace: pacePick, ...(alertPick === undefined ? {} : { alert: alertPick }), ...(takePick ? { take: takePick } : {}), ...(withoutPick.length ? { without: withoutPick } : {}) } } : {}),
+      ...(p === "flying" ? { fly_u: Math.round(flyU * 1000) / 1000, film: { camera: filmPick, pace: pacePick, ...(alertPick === undefined ? {} : { alert: alertPick }), ...(filmTake ? { take: filmTake } : {}), ...(withoutPick.length ? { without: withoutPick } : {}), ...(directed ? { cut: sentCuts(directed) } : {}) } } : {}),
       ...(p === "down" ? { pose: roundPose({ x_m: walk.x, y_m: walk.y, yaw: walk.yaw, pitch: walk.pitch, drone, lamps, ...(below > 1 && caveForPlayers() ? { below_m: below } : {}), ...toldDrive(driven, standHere) }) } : {}),
       ...(p === "down" && takeoff.standing && !watching ? { launch: takeoff.show()! } : {}),
       ...(catching.show && !watching ? { arms: catching.show } : {}),
@@ -4457,7 +4474,7 @@
   // The choosing moments (a site, a lander, landing, taking off) go at once; the pose goes from the frame loop.
   $effect(() => {
     if (watching) return;
-    void [cargo.has, cargo.letAt, cargo.leftAt, site, landerKey, phase, filmPick, pacePick, alertPick, takePick, withoutPick, world, sunHour, sunDecl, drone, look, seaRead, seaHere, hazeRead, roughHere, ownModel, ownFace, standHere, worksForPlayers, damsForPlayers, siteWeather, soundAir, weatherAll, plantsKey, takeoff.standing, takeoff.flying, takeoff.gone, takeoff.camera, takeoff.pace, catching.show];
+    void [cargo.has, cargo.letAt, cargo.leftAt, site, landerKey, phase, filmPick, pacePick, alertPick, filmTake, withoutPick, directed, world, sunHour, sunDecl, drone, look, seaRead, seaHere, hazeRead, roughHere, ownModel, ownFace, standHere, worksForPlayers, damsForPlayers, siteWeather, soundAir, weatherAll, plantsKey, takeoff.standing, takeoff.flying, takeoff.gone, takeoff.camera, takeoff.pace, catching.show];
     untrack(() => publish(pictureNow(), true));
   });
 
@@ -5806,10 +5823,11 @@
             </div>
             {#if filmPick === "film"}
               <div class="views" role="group" aria-label="The cinematic cut">
-                <label title="Each number is one cut of this landing, the same every time. 0 is the one cut by hand.">Take <input type="number" min="0" max="9999" step="1" value={takePick} onchange={(e) => retake(Number(e.currentTarget.value))} data-film-take /></label>
-                <button onclick={() => retake(takePick + 1)} title="Cut this landing again from other angles" data-film-new-take>New take</button>
+                <label title="Each number is one cut of this landing, the same every time. 0 is the one cut by hand; 1 is cut by your rules as they stand, and each one after sees things a little differently.">Take <input type="number" min="0" max="9999" step="1" value={filmTake} onchange={(e) => retake(Number(e.currentTarget.value))} data-film-take /></label>
+                <button onclick={() => retake(filmTake + 1)} title="Cut this landing again from other angles" data-film-new-take>New take</button>
+                {#if directed}<button onclick={openShot} title="Chosen for: {directing.words(shotOn.id)}. Open the rule that chose it, to change it or add your own" data-shot-why={shotOn.id}>Why this shot?</button>{/if}
                 <span class="says">Show:</span>
-                {#each FILM_KINDS as k (k)}<button aria-pressed={!withoutPick.includes(k)} onclick={() => retake(takePick, withoutPick.includes(k) ? withoutPick.filter((x) => x !== k) : [...withoutPick, k])} data-film-kind={k}>{FILM_KIND_WORDS[k]}</button>{/each}
+                {#each FILM_KINDS as k (k)}<button aria-pressed={!withoutPick.includes(k)} onclick={() => retake(filmTake, withoutPick.includes(k) ? withoutPick.filter((x) => x !== k) : [...withoutPick, k])} data-film-kind={k}>{FILM_KIND_WORDS[k]}</button>{/each}
               </div>
             {/if}
             <label>Moment <input type="range" min="0" max="1" step="0.001" value={flyU} oninput={(e) => ((flyU = Math.min(0.999, Number(e.currentTarget.value))), groundStage?.invalidate())} aria-valuetext="T+{fmtT(flyT)}" data-film-at /></label>
@@ -5824,7 +5842,7 @@
             {#each takeoff.events.slice(-1) as e (e.t_s + e.kind)}<p>T{e.t_s < 0 ? "-" : "+"}{fmtT(Math.abs(e.t_s))} {e.text}</p>{/each}
           </div>
         {/if}
-        {#if !watching}<div class="walk film"><TakeoffPanel {takeoff} {reads} liquid={afloatHere} packs={ctx!.session.stack().base} palette={shipsPack?.palette ?? null} onstand={viewPad} onchange={() => groundStage?.invalidate()} onclose={() => (rocketsOut = false)} /></div>{/if}
+        {#if !watching}<div class="walk film"><TakeoffPanel {takeoff} {reads} liquid={afloatHere} packs={ctx!.session.stack().base} palette={shipsPack?.palette ?? null} rules={filmRules} cloud={cloudOver} onwhy={(why, label) => ctx!.workspace.openFlow(why.flow, { node: why.node, ref: why.ref, label })} onstand={viewPad} onchange={() => groundStage?.invalidate()} onclose={() => (rocketsOut = false)} /></div>{/if}
       {:else if watching}
         <p class="walk quiet" data-following>Following the game master on the ground{drone ? " (drone)" : ""}.</p>
       {:else}

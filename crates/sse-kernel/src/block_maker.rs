@@ -2254,6 +2254,12 @@ impl Kernel {
                 {
                     // SF1: the picture reads this flow itself, each time.
                     "Follows: every craft with a face is drawn from it".into()
+                } else if after_doc
+                    .starts
+                    .iter()
+                    .any(|s| s.at == sse_physics::starts::CRAFT_FILMED)
+                {
+                    "Follows: the next film of a landing is cut by it".into()
                 } else if edited || through.is_empty() {
                     reach_of(k)
                 } else {

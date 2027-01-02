@@ -336,7 +336,7 @@ export interface LaunchShow {
   /** A stage of it that flies back to the pad's arms: worked out on the game master's screen. */
   home?: import("./launching.ts").StageHome;
   /** Leaving: how far through the film, how it is watched and how fast. Absent: it stands on the pad. */
-  fly?: { u: number; camera: string; pace: number };
+  fly?: { u: number; camera: string; pace: number; /** Its stage's way home as the game master's screen cut it by the rules (TV23). */ cut?: SentShot[] };
   /** It has gone. */
   gone?: boolean;
 }
@@ -389,7 +389,7 @@ export interface LandingShow {
   flight_s: number;
   fly_u?: number;
   /** TV13: the camera the game master has on the way down (the film's own cuts, or one held) and the Play speed, 0 still to 1 the film's own. */
-  film?: { camera: string; pace: number; /** The game master called a red alert on the ship's own screen, or called it off; absent: its instruments decide. */ alert?: boolean; /** TV22: which take of the film it is (absent: the one cut by hand) and the kinds of picture left out of it. */ take?: number; without?: string[] };
+  film?: { camera: string; pace: number; /** The game master called a red alert on the ship's own screen, or called it off; absent: its instruments decide. */ alert?: boolean; /** TV22: which take of the film it is (absent: the one cut by hand) and the kinds of picture left out of it. */ take?: number; without?: string[]; /** TV23: the shots as the game master's screen cut them by its rules, for seats that hold no rules (renderer film-director.ts `sentCuts`). */ cut?: SentShot[] };
   pose?: LandingPose;
   launch?: LaunchShow;
   /** Arms wait for it here. */
@@ -455,6 +455,9 @@ export interface LandingShow {
   /** The face its craft wears and what it does on the way down (SF1), worked out once by the GM's screen: how it is worn, each expression's numbers, and from when each is on. */
   face?: LandingFace | null;
 }
+
+/** One shot of a film cut by the rules, as it is sent: what it is called, its camera, where that stands, and when it ends, seconds of the flight. */
+export type SentShot = [id: string, camera: string, angle: number, to_s: number];
 
 /** A lander's face for one descent (craft-mood.ts), whole in itself, so a seat that holds no pack draws the same. */
 export interface LandingFace {
