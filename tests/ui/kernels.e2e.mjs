@@ -11,7 +11,10 @@ import { collectErrors, launch, serve, startAt } from "./harness.mjs";
 
 const SOL = "u:kestrel/sys:sol";
 const globe = (body) => ({ op: "resolved_system", system: SOL, tiles_only: true, packed: true, tiles: [0, 1, 2, 3, 4, 5].map((face) => ({ body: `${SOL}/body:${body}`, face, level: 0, x: 0, y: 0 })) });
-const asks = [globe("mars"), globe("jupiter/body:io"), { op: "sky_glow", nside: 4, bands: ["V"], strands_apart: true, part: 1 }, { op: "sky_from_here", points: true, galaxies: false, limit_mag: 3.5, part: 6 }];
+// The sky is asked for at one date. Asked without, it is read at the campaign's now, which is the page's clock as it opened:
+// a page that took 40 s longer saw another sky, and two pages differed with one kernel each (2 Jan 2027).
+const T_MYR = 13800;
+const asks = [globe("mars"), globe("jupiter/body:io"), { op: "sky_glow", nside: 4, bands: ["V"], strands_apart: true, part: 1, t_myr: T_MYR }, { op: "sky_from_here", points: true, galaxies: false, limit_mag: 3.5, part: 6, t_myr: T_MYR }];
 const edit = { op: "set_authored", edit: { address: `${SOL}/body:mars`, field: "body.mass", value: 7.5e23, occurred_at_s: 0 } };
 
 const server = await serve();
