@@ -44,6 +44,9 @@ like we usually do by not allowing that option to be selected on the click-throu
 - **Galaxies nearby** is on the theme's paper in Chart; True keeps the black sky.
 - **Greyed, never hidden.** A view a level lacks stays in the list, greyed, and a press says why (`Segmented.svelte`).
 
+Carried in the same pull request for other packages, each its own commit: a postcard of a comet keeps its place (SB5), a
+True star arrow as clear as its star, and the system picture's reads stop when it closes (LO1).
+
 ## Tests
 
 `view(page, "View style", "Chart" | "3D")` in `tests/ui/nav.mjs` presses the one button until that face shows.
