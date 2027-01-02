@@ -135,7 +135,10 @@ export const RIPPLES = {
   askew: 0.37,
   /** The share of the ripples' slopes in them; the rest are finer still. */
   drawn: 0.85,
-  bend: { over: 0.23, by: 1.6 },
+  /** No crest runs straight, or even, for long: each is bent by two longer waves, one within the other, and comes in groups. */
+  bend: { over: 0.23, by: 1.6, again: 0.137, more: 2.3 },
+  /** How far a group rises and falls about its mean, and how long it is in waves. */
+  groups: { by: 0.8, over: 0.19 },
   /** The share of the slopes too fine to draw that is dealt out patch by patch as glitter. */
   glitter: 0.8,
 } as const;
