@@ -60,3 +60,7 @@ opens a renderer of its own; a postcard of a held craft does (`inside-picture.ts
   fine screen gets its own dots. Only moving pictures are timed: one at rest can be four times the size.
 - `tests/ui/inside-air/check.mjs` holds it: flat first, 8 looks, the same picture again at no cost, and WebGL2 always flat.
 - The cloud lab takes `looks: 8` for a picture as it rests.
+- Seen on the PC the same day: deep clouds on both cards on Full, but on Auto both fell to flat decks about 18 s into the
+  way down and stayed. The judge counted the page's own work as the card's. It now starts its clock when the page is free
+  (`inside-layer.ts` `time`). The page's work was mostly the sky's table, 150 ms a level, which the card never reads: it
+  is worked out only when something reads it (`from-here.ts` `skyTableWhenRead`).

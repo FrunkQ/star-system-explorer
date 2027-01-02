@@ -22,6 +22,10 @@ Alex, 2 Jan 2027: "our oceans reflect and refact - we would see moon light in it
 - On the PC (RTX 4070, WebGPU, 1920 by 1080, Full, the jungle landing at 12.9 km, 2 Jan 2027) the joined version draws 61 pictures a second, as the clouds alone do; the card takes 0.4 to 2 ms more a picture. The first run of the day was slow (45 a second, a pause of 1.9 s while some 38 shaders were built); it was the clouds alone.
 - Made once, not for every picture: the water's sky is drawn again only when it has changed, or while a resting picture is averaged; an aurora's brightest place is looked for only for a long exposure; its ovals are sorted once; a star's colour is worked out once. About 0.5 ms a picture.
 - Cloud before a light dims the light and its path together. Off Florida on 29 August 2026 the Moon still looks white behind cloud that leaves its path nearly black; the evening before, in a clearer sky, the path is broad and bright.
+- On the PC's two cards at 1920 by 1080 (2 Jan 2027), a picture of open sea by day, by moonlight and under an aurora: RTX 4070 4.0, 4.0 and 7.6 to 8.6 ms; Radeon 890M 8.3 to 9.2, 7.8 to 9.9 and 14.1 to 17.2 ms.
+- Two faults the PC showed, mended the same day:
+  - **Near waves wove a regular pattern by day.** Twelve even waves crossed in a lattice. Each is now bent over and over and comes in groups, with the same slope as a whole.
+  - **Glare sat beside the Moon's glints.** Three's blur works once a page frame, so a second picture drawn within one wore the first one's glare. `glare-blur.ts` blurs for every picture; `grey-card.e2e.mjs` draws an empty picture after a bright one.
 - Looked at in the app (WebGL2): the Moon off Florida, the aurora of 4 August 2026 on Hudson Bay, and Titan's methane sea by day.
 
 ## Not done
