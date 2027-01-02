@@ -6,6 +6,7 @@
 // the reply.
 import type { SceneSubject, SystemScene } from "./scene.ts";
 import { constant } from "./sheet.ts";
+import { notKept } from "./small-bodies.ts";
 
 export const M_SUN = constant("M_sun");
 export const M_EARTH = constant("M_earth");
@@ -29,7 +30,7 @@ export interface OrbitPlaced {
   at?: { at_s: number; r_m: [number, number, number]; sys_m?: [number, number, number]; phase_deg: number; motion?: "measured" | "plausible"; past_closest_rad?: number; axes?: [[number, number, number], [number, number, number]] }[];
 }
 
-const factValue = (s: SceneSubject, field: string): number | undefined => {
+export const factValue = (s: Pick<SceneSubject, "facts">, field: string): number | undefined => {
   const v = s.facts.find((f) => f.field === field)?.value;
   return typeof v === "number" && Number.isFinite(v) ? v : undefined;
 };
@@ -42,6 +43,13 @@ export function massKg(s: SceneSubject): number | undefined {
   if (earth !== undefined) return earth * M_EARTH;
   return undefined;
 }
+
+/**
+ * From how stretched an orbit is drawn as it is, its eccentricity. The frames lay orbits out as circles, flat, one
+ * ring to each distance, which every planet's nearly is; a comet on such a circle would stand seventeen times the
+ * Earth's distance from the Sun on the day it is inside Venus's. A drawing's choice (fudge register, ORBIT-stretched).
+ */
+export const STRETCHED_E = 0.25;
 
 /** Mean anomaly (radians) for a true anomaly (degrees) on an orbit of eccentricity e. */
 export function meanFromTrue(true_deg: number, e: number): number {
@@ -126,7 +134,7 @@ export function axesFrom(bodies: readonly OrbitPlaced[]): Map<string, [[number, 
  * kernel that cannot say leaves the scene as it is.
  */
 export async function placedAt(session: Pick<import("./session.ts").ViewSession, "orbitsAt">, scene: SystemScene, at: bigint, epoch: bigint): Promise<SystemScene> {
-  const r = await session.orbitsAt(scene.system, [at, at - BigInt(MOTION_STEP_S)], orbitBodies(scene, epoch));
+  const r = await session.orbitsAt(scene.system, [at, at - BigInt(MOTION_STEP_S)], orbitBodies(scene, epoch), notKept(scene));
   if (!r.ok) return scene;
   const b = r.bodies;
   return withPhases(scene, phasesFrom(b), placesFrom(b), motionsFrom(b), { at_s: Number(at - epoch), periods: periodsFrom(b) }, axesFrom(b));
@@ -137,14 +145,15 @@ export const MOTION_STEP_S = 60;
 
 /**
  * Each placed body's velocity from its host (m/s): its move from the reply's second time to its first, over the time
- * between (the shell asks for now and MOTION_STEP_S earlier). Shadows read a caster where it was when the light went by.
+ * between: MOTION_STEP_S, as every asker asks (the reply's own clock times are past what a number holds to the second, so
+ * their difference came out as 64). Shadows read a caster where it was when the light went by.
  */
 export function motionsFrom(bodies: readonly OrbitPlaced[]): Map<string, [number, number, number]> {
   const out = new Map<string, [number, number, number]>();
   for (const b of bodies) {
     const [a, z] = [b.placed ? b.at?.[0] : undefined, b.placed ? b.at?.[1] : undefined];
-    const dt = a && z ? a.at_s - z.at_s : 0;
-    if (!a || !z || !(dt !== 0) || a.r_m.length !== 3 || z.r_m.length !== 3) continue;
+    const dt = MOTION_STEP_S;
+    if (!a || !z || a.r_m.length !== 3 || z.r_m.length !== 3) continue;
     const v: [number, number, number] = [(a.r_m[0] - z.r_m[0]) / dt, (a.r_m[1] - z.r_m[1]) / dt, (a.r_m[2] - z.r_m[2]) / dt];
     if (v.every((x) => Number.isFinite(x))) out.set(b.address, v);
   }

@@ -203,3 +203,14 @@ A craft that leaves its orbit with one burn against its motion, and falls to the
 
 Past 1,000 km the screen said "SITE 1.00,520 km": the step that keeps a running figure's places stopped at the thousands' comma.
 It is `keptPlaces` in `landing-display.ts` now, counts the comma in, and has its own test.
+
+## Steady speeds (1 January 2027)
+
+Alex, on the whole film with sound: "i am never hearing sounds as the film never really runs at 1x - it changes speed far too often - it is confusing and disorientating, SLOW it down a bit"; then "not real stretches at true speed - we want an interesting journey - just not changing speed 3 times a second"; "this will be the cinematic cut. the non cinematic will just follow the ship down inside or outside"; "the players/gm can always scrub the clock to fast forward".
+
+- It changed speed 26 times: every shot had its share of a minute, and the ground's apparent motion set the speed inside it (`playbackKeys`, gone).
+- Now the shots fall into four legs (`FilmLeg`), and a leg runs at one round speed from `speedStep`, the nearest to what its shots ask for together. The Dunlin on Samsa VI: fire ×4, 33 s; fall ×60, 8 s, silent; cloud ×8, 23 s; from the mist to the pad true speed, 19 s. 82 s in all.
+- Past ×10 (`FORWARD_PAST`) a leg is a fast forward and is silent; slower than that she is still heard.
+- The ground's camera comes on nearer the cloud's base, so true speed doesn't hold on grey.
+- "Cinematic" is the cut. "Follow" is one camera held all the way down: choosing it goes to true speed (a stopped flight stays stopped), and Moment and Play speed move on from there.
+- `flight_s` is now about how long the cut is meant to be (80); the film script reads the real length from the page.

@@ -82,6 +82,10 @@ rm -rf packages/shell/public/samples && mkdir -p packages/shell/public/samples
 # The sample save the Make a system dialog offers: the importer fixture with names that say "(sample)", so nobody takes it for the real Sol (Alex, 21 Nov).
 cp packages/shell/src/documents/sample-sol.v3.json packages/shell/public/samples/synthetic-sol.json
 rm -rf packages/shell/public/scenes
+# What makes it installable: the web app manifest and its icons (OF1). app/sw.js is written in at the end.
+rm -rf packages/shell/public/app && mkdir -p packages/shell/public/app
+cp packages/shell/app/*.png packages/shell/public/app/
+cp packages/shell/app/manifest.webmanifest packages/shell/public/
 # Documents the screens composer edits and previews (U5).
 rm -rf packages/shell/public/documents && mkdir -p packages/shell/public/documents
 cp packages/shell/src/documents/players.screen.json packages/shell/src/documents/players.survey.screen.json packages/shell/src/documents/players.bridge-3d.screen.json packages/shell/src/documents/players.land.screen.json packages/shell/src/documents/players.orbit.screen.json packages/shell/src/documents/players.ship.screen.json packages/shell/src/documents/vocab.plain.json packages/shell/src/documents/orac.screen-request.json packages/shell/src/documents/reference-objects.json packages/shell/public/documents/
@@ -89,4 +93,6 @@ cp packages/shell/src/documents/players.screen.json packages/shell/src/documents
 node scripts/build-acknowledgements.mjs packages/shell/public/acknowledgements.json
 # SSE_SOURCEMAP: only for recording which source files each browser test uses (tests/ui/used.mjs); never deployed.
 npx vite build --config packages/shell/vite.config.ts --logLevel warn ${SSE_SOURCEMAP:+--sourcemap}
+# The list of the app's files and the worker that can keep them on a device (OF1).
+node scripts/build-offline.mjs packages/shell/dist
 echo "shell ready in packages/shell/dist/ (serve it over http, e.g. npm run shell)"

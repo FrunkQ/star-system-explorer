@@ -299,6 +299,9 @@ pub struct SketchModel {
     index: BumpIndex,
     norms: Norms,
     relief: f64,
+    /// Lumps left from how the world formed, metres, where they stand higher
+    /// than the relief its kind of ground makes: how much higher.
+    lumps: f64,
     locked: bool,
     molten_all: bool,
     bands: f64,
@@ -362,14 +365,23 @@ impl SketchModel {
         } else {
             0.0
         };
+        let relief = def.relief_m * gscale;
+        // Measured ground already holds what is left of a world's first
+        // lumps, so only what stands above it is added.
+        let firm = matches!(
+            def.style.as_str(),
+            "lumpy" | "plates" | "lid" | "plains" | "ice" | "dunes"
+        );
+        let lumps = if firm {
+            (env.lumps_m - relief).max(0.0)
+        } else {
+            0.0
+        };
         let mut model = SketchModel {
             regime: regime.to_string(),
             style: def.style.clone(),
-            relief: if def.style == "lumpy" {
-                0.12 * env.reference_radius_m
-            } else {
-                def.relief_m * gscale
-            },
+            relief,
+            lumps,
             def,
             index: BumpIndex::new(&bs),
             blobs: bs,
@@ -528,7 +540,7 @@ impl SketchModel {
                 (r * 0.45 * f.full, a, liq)
             }
             "lumpy" => (
-                r * f.full,
+                0.0,
                 lerp(a_lo, a_hi, (0.5 + 0.15 * f.fine).clamp(0.0, 1.0)),
                 false,
             ),
@@ -537,6 +549,12 @@ impl SketchModel {
                 (p.height_m, p.albedo, p.liquid)
             }
             _ => (0.0, 0.5 * (a_lo + a_hi), false),
+        };
+        // A liquid lies level whatever shape the ground under it has.
+        let h = if self.lumps > 0.0 && !liquid {
+            h + self.lumps * f.full
+        } else {
+            h
         };
         Point {
             height_m: h,
@@ -566,7 +584,7 @@ impl SketchModel {
 
     /// Relief scale of this world's sketch, metres.
     pub fn relief_m(&self) -> f64 {
-        self.relief
+        self.relief + self.lumps
     }
 
     pub fn def(&self) -> &RegimeDef {

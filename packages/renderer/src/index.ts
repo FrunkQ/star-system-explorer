@@ -26,7 +26,7 @@ export type { LightCloud } from "./gpu-light-cloud.ts";
 export { NEAR, nearVolumes, widths, type NearVolumes, type VolumeKind } from "./near-volumes.ts";
 export { GIVEN, keptShare, softVolumes, splitVolume, widest, type LiveVolume, type SoftVolume, type Looking, type SplitLook, type VolumeRoots, type VolumeSource } from "./soft-volumes.ts";
 export { VOLUME_TILE, volumeTile } from "./volume-tile.ts";
-export { inverseRadius, spotCloud, type GlowSpot } from "./glow-spots.ts";
+export { spotCloud, type GlowSpot } from "./glow-spots.ts";
 // V10a: True in the system view, each world wrapped in its own surface.
 export { equirect, infraredSoft, starCss, thermalGrey, THERMAL_DECADES, THERMAL_IR_M, trueSurface } from "./true-look.ts";
 export type { TrueTexture } from "./true-look.ts";
@@ -71,7 +71,7 @@ export type { GlobeRun, GlobeRunOptions, GlobeStatus } from "./runtime.ts";
 // stills (stage/stage.ts). three.js loads only when a stage starts its GPU.
 export { createStage, type RestStep, type Stage, type StageBackend, type StageCameraSpec, type StageDevice, type StageFrame, type Insets, type StageOptions, type StageScene, type StageStatus } from "./stage/stage.ts";
 export { createSharedPicture, sharedFinish, togetherAs, type Share, type SharedPicture, type SharedSeat } from "./stage/shared.ts";
-export { closingIn, createLevelPicture, CROSS_MS, LEVEL_WIDTHS, levelOfWidth, type EyeAt, type LevelPicture, type SitAt } from "./stage/level-picture.ts";
+export { closingIn, createLevelPicture, CROSS_MS, starMapFrame, placeFrame, skyUpIn, outEnd, orbitIn, LEVEL_WIDTHS, levelOfWidth, pageHand, type EyeAt, type LevelFrame, type LevelPicture, type PageAt, type SitAt } from "./stage/level-picture.ts";
 import type { StageDevice } from "./stage/stage.ts";
 export { cameraAxes, clearCentre, coverOf, sameCover, discPx, pickItem, pixelScale, projectPoint, type StageCamera } from "./stage/project.ts";
 export { drawStill, withStills, STILL_IDLE_MS, type Still, type StillOptions, type StillScene } from "./stage/stills.ts";
@@ -149,11 +149,12 @@ export { addCrewWheel, crewWheelOf, setCrewWheel, spinCrewWheel, wheelLimits, wh
 export { movingHits, type MovingHit } from "./moving-hits.ts";
 export type { Fleet, Budget, BuildPlace, BuildRecipe, BuildTotals, BuiltPart, BuiltWay, FreePoint, PlacedPart } from "./ship-build.ts";
 export { beatAt, indoorLights, lightsSetting, partLamps, runningLights, SIMPLE_LIGHTS, type ShipLamp } from "./running-lights.ts";
+export { warningLights, type WarningLight } from "./warning-lights.ts";
 export { windowed } from "./hull-windows.ts";
 export { litRooms, ROOM_NITS } from "./lit-rooms.ts";
 export { asDesigned, lookOf, assemblyAt, assemblySteps, craftModel, dayAt, dayOf, dressed, everyPart, heldBuilds, packDesigns } from "./assembly.ts";
 export type { Assembly, AssemblyElement, CraftDesign, Placement as AssemblyPlacement } from "./assembly.ts";
-export { engineRing, rocketLine, rocketRecipe } from "./rockets.ts";
+export { engineRing, rocketLine, rocketRecipe, withTop } from "./rockets.ts";
 export type { Rocket, RocketStage } from "./rockets.ts";
 export type { ShipMesh, SkinSpec, Surface, SurfaceBuffers, SurfaceLook } from "./ship-mesh.ts";
 // GH9: every collision leaves its mark: warps, ripples, rings, lopsided discs, drawn from the kernel's dated marks.
@@ -167,7 +168,7 @@ export { TAKEOFF_CAMERAS, TAKEOFF_CAMERA_WORDS, TAKEOFF_FILM, HOME_FILM, ascentA
 export { BIG_FLAME_K, exhaustOf, flameAt, flameBright, type RocketFlame, type Puff } from "./launch-fire.ts";
 export { catchStands, padFor, launchCloud, launchScene, launchStands, type LaunchScene } from "./launch-scene.ts";
 export type { LaunchFrame, PlacedFlame } from "./gpu-launch.ts";
-export { FILM_CAMERAS, FILM_CAMERA_WORDS, CAUGHT_FILM, LANDING_FILM, RUNWAY_FILM, gliderNose, SHIP_SCREEN, SHEATH_SEEN, FLAMES, FLAME_K, FLAME_SIZE, chuteRadius, bellNow, heatSeen, craftLight, flameLumens, craftUp, cutAt, shotShare, cutFilm, filmClock, filmPlace, filmShake, rideAt, rockNow, rocked, loadNow, SHAKE_A_G, filmStart, filmTime, filmView, handAt, RESTS_S, WINDS_DOWN_S, windsDown, flownAt, gatesAhead, onCraft, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type Exhaust, type FilmCamera, type FilmCut, type FilmShot, flipUp, flipTurn } from "./landing-film.ts";
+export { FILM_CAMERAS, FILM_CAMERA_WORDS, CAUGHT_FILM, FILM_S, FORWARD_PAST, LANDING_FILM, RUNWAY_FILM, gliderNose, SHIP_SCREEN, SHEATH_SEEN, FLAMES, FLAME_K, FLAME_SIZE, chuteRadius, bellNow, heatSeen, craftLight, flameLumens, craftUp, cutAt, shotShare, cutFilm, filmClock, filmPlace, filmShake, rideAt, rockNow, rocked, loadNow, SHAKE_A_G, filmStart, filmTime, filmView, handAt, RESTS_S, WINDS_DOWN_S, windsDown, flownAt, gatesAhead, onCraft, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type Exhaust, type FilmCamera, type FilmCut, type FilmShot, flipUp, flipTurn } from "./landing-film.ts";
 export { blastKick, type Hand } from "./ground-hand.ts";
 export { RELIEF_WITHIN_M, reliefRange, SCREEN_RED, diamondsAhead, displayView, flashOn, keptPlaces, landingAlarms, landingCraft, landingFigures, SKIN_HOT_K, skinAt, onTape, pastHorizon, pathLeft, redAlert, siteRing, tapeMarks, type Alarm, type LandingCraft, type LandingFigures } from "./landing-display.ts";
 export { fitAbilities, fittedChecks, outlineOf, passGlow } from "./ship-abilities.ts";
@@ -191,7 +192,7 @@ export function stationLayer(...a: Parameters<typeof import("./gpu-station.ts").
   return async (d: StageDevice) => (await import("./gpu-station.ts")).stationLayer(...a)(d);
 }
 
-export { onPatch, curveDrop, eyeLevel, nearSea, swellSea, swellShare, descentTrack, floorFromRefusal, flownEyeZ, groundBack, groundColours, groundMesh, heightAt as groundHeightAt, horizonDistance, levelFor, localToDir, patchHasSea, patchKeys, patchPoint, seenAt, wetCover, COVER_ICE, playbackKeys, readPatch, siteFrame, sunSeenFrom, tileSpot, wetOnly } from "./surface-patch.ts";
+export { onPatch, curveDrop, eyeLevel, nearSea, swellSea, swellShare, descentTrack, floorFromRefusal, flownEyeZ, groundBack, groundColours, groundMesh, heightAt as groundHeightAt, horizonDistance, levelFor, localToDir, patchHasSea, patchKeys, patchPoint, seenAt, wetCover, COVER_ICE, readPatch, siteFrame, sunSeenFrom, tileSpot, wetOnly } from "./surface-patch.ts";
 export type { GroundPoint, Patch, TileKey as SurfaceTileKey } from "./surface-patch.ts";
 // The baked ground below the fact floor (GU2).
 export { finestLevel, levelCentre, levelSpacing, stackPlan, stackSignature, STACK_HALF_TILES, STACK_LEVELS, STACK_N, STACK_PX_PER_SAMPLE, STACK_TILES, STACK_TOP, type GroundStack, type StackLevel, type StackView } from "./ground-stack.ts";
@@ -279,14 +280,14 @@ export { DIFFERENTIAL_ROTATION, rateShare, spotsAt } from "./live-star.ts";
 export { meanColour, ringsAssumed, trueLook } from "./true-body.ts";
 export { trueStill, trueTurn, type TrueStill, type TrueTurn } from "./true-still.ts";
 export type { TrueBody, TrueLook } from "./true-body.ts";
-// Hot things glow in Visible and plumes above the limb (third audit R10 to R12, track TRUE).
+// Hot things glow in Visible (third audit R11 and R12, track TRUE), and eruptions stand over the ground (VE1 to VE3).
 export { PLANT_FIRE_K, flamesOver, type Flame } from "./gpu-fire.ts";
 export { groundThen, readerThen } from "./face-then.ts";
 export { airFactsThen, CHAR, FIRE_SMOKE, hazeUnder, readAirThen, seaStandsAt, steamSky, withSeaAt, type ThenAir } from "./ground-then.ts";
 export { daylightDilution, daylightFlux, drawnGlow, GLOW_FLOOR, hotGlow } from "./hot-glow.ts";
 export type { Daylight, HotGlow } from "./hot-glow.ts";
-export { plumeBrightness, plumeFacts, plumeGrains, plumeNote } from "./plumes.ts";
-export type { PlumeFacts } from "./plumes.ts";
+export { eruptionDraw, eruptionNote, eruptionsHold, plumesSeen, plumesSeenNote } from "./eruptions.ts";
+export type { EruptionDraw, EruptionFacts, PlumeSeen } from "./eruptions.ts";
 // Lava tube openings cut into the ground at a landing site (third audit, TRUE6).
 export { caveCut, caveOpenings, nearestOpening, openingLine } from "./cave-mouths.ts";
 export type { CaveOpening } from "./cave-mouths.ts";
@@ -306,9 +307,9 @@ export { putSet, type PutSet } from "./put-set.ts";
 export { readStains, stainFacts, stainHue, stainNote, stainPrepared, stainTiles, stainTilesSteps, STAIN_GRAIN_UM } from "./stain-look.ts";
 export type { StainFact, StainHue, StainReader } from "./stain-look.ts";
 // Small bodies' own shapes in True (SB3, small-body.ts).
-export { figureRadius, meanRadius, smallBodyColour, smallBodyMesh, smallBodyShape } from "./small-body.ts";
-export { COMET_REFERENCES, comaSpot, cometNote, cometTails, hexLinear, ionColour, isActive, linearCss, showing, tailGrains } from "./comet.ts";
-export type { CometActivity } from "./comet.ts";
+export { figureRadius, meanRadius, smallBodyColour, smallBodyMesh, smallBodyShape, smallBodyOutline } from "./small-body.ts";
+export { COMET_NIT, cometCloud, cometDrawn, cometNote, cometReach_m, hasLight, hexLight } from "./comet.ts";
+export type { CometActivity, CometDrawn, CometLight, CometPuff } from "./comet.ts";
 export { loadSystemAurorae, type AuroraSystemReader } from "./true-aurora.ts";
 export type { SmallFigure, SmallLobe, SmallMesh } from "./small-body.ts";
 // The other worlds over a landing site, and an eclipse's light there (ground-worlds.ts).
@@ -324,8 +325,8 @@ export { cloudOverhead, pastDrops, wetness, deckExposure, deckMeter, glowOver, g
 export { CHANNEL_K } from "./gpu-flash.ts";
 export type { CloudDeck, GroundWeather } from "./ground-weather.ts";
 // Aurorae (VP-AU5): the plan from read_field and the air, and its exposure.
-export { auroraAlong } from "./aurora-curtains.ts";
-export { AURORA_REFERENCES, auroraSky, lineName, cieXyz, COLOUR_VISION_CD_M2, exposeAurora, loadAurora, skyGlowAlong, starFluxAt, toSite, kiloRayleighRadiance, lineRgb, oxygenShare, OXYGEN_STAND_IN, planAurora, RAYLEIGH_PH_M2_S_SR } from "./aurora.ts";
+export { auroraAlong, ovalsOf } from "./aurora-curtains.ts";
+export { AURORA_REFERENCES, auroraInAir, auroraOnGround, auroraSky, lineName, cieXyz, COLOUR_VISION_CD_M2, exposeAurora, loadAurora, skyGlowAlong, starFluxAt, toSite, kiloRayleighRadiance, lineRgb, oxygenShare, OXYGEN_STAND_IN, planAurora, RAYLEIGH_PH_M2_S_SR } from "./aurora.ts";
 export type { AuroraDraw, AuroraDrawLayer, AuroraSession, AuroraSky, AuroraEmissionJson, AuroraExposure, AuroraJson, AuroraLayer, AuroraOvalJson, AuroraPlan, AuroraWorld } from "./aurora.ts";
 // Close-up: the camera down to a grazing orbit over a world in True, and the ground under it.
 export { CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, CLOSE_REACH, STAR_CLOSE_SHARE, closeMin, outlineRadius, grazeLook, groundUnder, groundAhead, globeAxes, intoAxes, fromAxes, standOver, type Axes, orbitEye, orbitOf, zoomNear, type GroundView, type Orbit } from "./close-up.ts";
@@ -377,7 +378,7 @@ export { checkDress, MAX_DOCKS, farLook, readHullTables, wear, type HullDress, t
 export { dressOf, formMiddle, hasHull, hullsOf, nextPort, portedHull, type FormDress, type FormMiddle, type OpenPort } from "./form-hull.ts";
 export { hullOf, usualFeatures, type Hull, type HullShape } from "./hull-sheets.ts";
 export { HullTiles, type HullPort } from "./hull-tiles.ts";
-export { linear255 } from "./srgb.ts";
+export { linear255, linearCss } from "./srgb.ts";
 export { nameInk, nameLines, type NameInk } from "./name-paint.ts";
 export { drawWisps, wispsAbout, type Wisp } from "./wisps.ts";
 export { contourSheet, patchReader, WET_M, type ContourSheet } from "./contour-map.ts";

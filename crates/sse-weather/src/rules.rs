@@ -85,9 +85,30 @@ pub fn patch_dir(a_m: f64, lat_deg: f64, lon_deg: f64, x_km: f64, y_km: f64) -> 
     [0, 1, 2].map(|k| cd * c[k] + sd * (sx * e[k] + sy * nn[k]))
 }
 
+// plumbing: counts years from the world's own spring, in step with the seasons its orbit gives.
+/// Years since the northern spring that began nearest the universe's origin: the whole part numbers the year (the
+/// keyed draws' counter) and the rest is how far through it the day is.
+pub fn years(c: &Conditions, day: f64) -> f64 {
+    let year = c.year_days.max(1e-9);
+    match c.spring_day {
+        Some(spring) => (day - spring) / year + m::round(spring / year),
+        None => day / year,
+    }
+}
+
+// plumbing: the inverse of `years`.
+/// The day on which that many years ([`years`]) have gone by.
+pub fn day_of(c: &Conditions, years: f64) -> f64 {
+    match c.spring_day {
+        Some(spring) => spring + (years - m::round(spring / c.year_days.max(1e-9))) * c.year_days,
+        None => years * c.year_days,
+    }
+}
+
 /// Fraction of the year since northern spring.
 pub fn year_phase(c: &Conditions, date: Date) -> f64 {
-    let f = date.day / c.year_days.max(1e-9);
+    // The day first, so a date far from the origin keeps its full precision.
+    let f = (date.day - c.spring_day.unwrap_or(0.0)) / c.year_days.max(1e-9);
     f - m::floor(f)
 }
 
@@ -132,6 +153,8 @@ pub struct Prepared {
     pub(crate) flashes_per_min: std::cell::OnceCell<[f64; 2]>,
     /// The laws of lifted air, held.
     pub(crate) lift: std::cell::OnceCell<formations::Lift>,
+    /// Whether its wind ever lifts dust ([`formations::dust_rises`]).
+    pub(crate) dust_rises: std::cell::OnceCell<bool>,
     /// Where the chemical deck sits ([`circulation::deck_place`]).
     deck: std::cell::OnceCell<(usize, Option<(f64, f64)>)>,
 }
@@ -561,6 +584,7 @@ impl RuleBlock {
             eddies: Default::default(),
             flashes_per_min: Default::default(),
             lift: Default::default(),
+            dust_rises: Default::default(),
             deck: Default::default(),
         }
     }

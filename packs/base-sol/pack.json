@@ -993,6 +993,18 @@
          "unit": "1",
          "src": "nssdca-saturn"
         },
+        "moons.swarm_count": {
+         "v": 150.0,
+         "unit": "1",
+         "src": "ashton2021",
+         "note": "small outer moons at least as wide as moons.swarm_width, seen or not"
+        },
+        "moons.swarm_width": {
+         "v": 2800.0,
+         "unit": "m",
+         "src": "ashton2021",
+         "note": "the width they are counted down to"
+        },
         "body.j2": {
          "v": 0.016298,
          "unit": "1",
@@ -1420,6 +1432,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "surface.heights": {
+         "v": "pluto",
+         "unit": "heights",
+         "src": "schenk2018-pluto",
+         "note": "measured heights (New Horizons elevation, 300 m, the 45% of Pluto its one pass saw) come from packs/base-sol/ground/ground.json; finer than the map, generated ground fills in"
         }
        }
       },
@@ -1464,6 +1482,12 @@
          "unit": "model",
          "src": "archinal2011",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 27553.837,
+         "unit": "s",
+         "src": "archinal2011",
+         "note": "sidereal, from the rate of its published spin model"
         },
         "orbit.motion": {
          "v": "jpl-moons.phobos",
@@ -1515,6 +1539,12 @@
          "unit": "model",
          "src": "archinal2011",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 109074.881,
+         "unit": "s",
+         "src": "archinal2011",
+         "note": "sidereal, from the rate of its published spin model"
         },
         "orbit.motion": {
          "v": "jpl-moons.deimos",
@@ -1574,6 +1604,12 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
+        "body.rotation_period": {
+         "v": 152853.506,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
+        },
         "orbit.motion": {
          "v": "jpl-moons.io",
          "unit": "model",
@@ -1630,6 +1666,12 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
+        "body.rotation_period": {
+         "v": 306822.045,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
+        },
         "orbit.motion": {
          "v": "jpl-moons.europa",
          "unit": "model",
@@ -1680,6 +1722,12 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
+        "body.rotation_period": {
+         "v": 618153.39,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
+        },
         "orbit.motion": {
          "v": "jpl-moons.ganymede",
          "unit": "model",
@@ -1729,6 +1777,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 1441931.153,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         },
         "orbit.motion": {
          "v": "jpl-moons.callisto",
@@ -1785,6 +1839,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 81425.244,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         },
         "orbit.motion": {
          "v": "jpl-moons.mimas",
@@ -1850,6 +1910,18 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
+        "body.rotation_period": {
+         "v": 118386.842,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
+        },
+        "surface.jets_pole": {
+         "v": -1.0,
+         "unit": "1",
+         "src": "howett2011",
+         "note": "its warm cracks and their jets are round the south pole"
+        },
         "orbit.motion": {
          "v": "jpl-moons.enceladus",
          "unit": "model",
@@ -1899,6 +1971,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 163106.141,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         },
         "orbit.motion": {
          "v": "jpl-moons.tethys",
@@ -1950,6 +2028,12 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
+        "body.rotation_period": {
+         "v": 236469.504,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
+        },
         "orbit.motion": {
          "v": "jpl-moons.dione",
          "unit": "model",
@@ -2000,6 +2084,12 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
+        "body.rotation_period": {
+         "v": 390312.227,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
+        },
         "orbit.motion": {
          "v": "jpl-moons.rhea",
          "unit": "model",
@@ -2046,6 +2136,12 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
+        "body.rotation_period": {
+         "v": 6854185.403,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
+        },
         "orbit.motion": {
          "v": "jpl-moons.iapetus",
          "unit": "model",
@@ -2090,11 +2186,38 @@
          "unit": "1",
          "src": "nssdca-uranian-sats"
         },
+        "interior.past_heat_flow": {
+         "v": 0.07,
+         "unit": "W/m2",
+         "src": "beddingfield2022",
+         "note": "35 to 140 mW/m2 from the crust's bend by Inverness Corona, of pure ice, perhaps while Ariel and Umbriel moved in step 5 to 3; the dates it is given are assumed",
+         "check": "unverified"
+        },
+        "interior.past_heat_start": {
+         "v": 1.3782150648e+17,
+         "unit": "s",
+         "src": "beddingfield2022",
+         "check": "unverified",
+         "note": "200 million years ago, counted from the first solids"
+        },
+        "interior.past_heat_end": {
+         "v": 1.4097726648e+17,
+         "unit": "s",
+         "src": "beddingfield2022",
+         "check": "unverified",
+         "note": "100 million years ago, counted from the first solids"
+        },
         "spin.model": {
          "v": "iau-wgccre:miranda",
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 122124.606,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         },
         "orbit.motion": {
          "v": "jpl-moons.miranda",
@@ -2146,6 +2269,12 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
+        "body.rotation_period": {
+         "v": 217760.735,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
+        },
         "orbit.motion": {
          "v": "jpl-moons.ariel",
          "unit": "model",
@@ -2195,6 +2324,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 358056.828,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         },
         "orbit.motion": {
          "v": "jpl-moons.umbriel",
@@ -2246,6 +2381,12 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
+        "body.rotation_period": {
+         "v": 752186.776,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
+        },
         "orbit.motion": {
          "v": "jpl-moons.titania",
          "unit": "model",
@@ -2295,6 +2436,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 1163223.243,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         },
         "orbit.motion": {
          "v": "jpl-moons.oberon",
@@ -2377,6 +2524,12 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 1377686.671,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         },
         "orbit.motion": {
          "v": "jpl-moons.titan",
@@ -2762,11 +2915,23 @@
          "src": "tyler1989",
          "note": "about 1e-4 by volume, at the vapour-pressure equilibrium with the ice"
         },
+        "surface.ground_age": {
+         "v": 315576000000000.0,
+         "unit": "s",
+         "src": "schenkzahnle2007",
+         "note": "under 50 million years everywhere and probably under 10 million: it has hardly any craters"
+        },
         "spin.model": {
          "v": "iau-wgccre:triton",
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        },
+        "body.rotation_period": {
+         "v": 507760.192,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
         },
         "orbit.motion": {
          "v": "jpl-moons.triton",
@@ -2825,6 +2990,12 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
+        "body.rotation_period": {
+         "v": 551856.067,
+         "unit": "s",
+         "src": "archinal2018",
+         "note": "sidereal, from the rate of its published spin model"
+        },
         "orbit.motion": {
          "v": "jpl-moons.charon",
          "unit": "model",
@@ -2854,6 +3025,18 @@
          "v": 0.65,
          "unit": "1",
          "src": "nssdca-pluto"
+        },
+        "body.rotation_period": {
+         "v": 279936.0,
+         "unit": "s",
+         "src": "weaver2016",
+         "note": "sidereal, from its changing brightness"
+        },
+        "body.obliquity": {
+         "v": 82.8,
+         "unit": "deg",
+         "src": "weaver2016",
+         "note": "to its orbit, from the spin pole printed in the paper's table and the pole of Pluto's equator (RA 132.993, Dec -6.163); good to 10 degrees"
         },
         "orbit.motion": {
          "v": "jpl-moons.styx",
@@ -2885,6 +3068,18 @@
          "unit": "1",
          "src": "nssdca-pluto"
         },
+        "body.rotation_period": {
+         "v": 158025.6,
+         "unit": "s",
+         "src": "weaver2016",
+         "note": "sidereal, from its changing brightness"
+        },
+        "body.obliquity": {
+         "v": 131.4,
+         "unit": "deg",
+         "src": "weaver2016",
+         "note": "to its orbit, from the spin pole printed in the paper's table and the pole of Pluto's equator (RA 132.993, Dec -6.163); good to 10 degrees"
+        },
         "orbit.motion": {
          "v": "jpl-moons.nix",
          "unit": "model",
@@ -2914,6 +3109,18 @@
          "v": 0.56,
          "unit": "1",
          "src": "nssdca-pluto"
+        },
+        "body.rotation_period": {
+         "v": 458784.0,
+         "unit": "s",
+         "src": "weaver2016",
+         "note": "sidereal, from its changing brightness"
+        },
+        "body.obliquity": {
+         "v": 95.6,
+         "unit": "deg",
+         "src": "weaver2016",
+         "note": "to its orbit, from the spin pole printed in the paper's table and the pole of Pluto's equator (RA 132.993, Dec -6.163); good to 10 degrees"
         },
         "orbit.motion": {
          "v": "jpl-moons.kerberos",
@@ -2945,6 +3152,18 @@
          "unit": "1",
          "src": "nssdca-pluto"
         },
+        "body.rotation_period": {
+         "v": 37108.8,
+         "unit": "s",
+         "src": "weaver2016",
+         "note": "sidereal, from its changing brightness"
+        },
+        "body.obliquity": {
+         "v": 117.7,
+         "unit": "deg",
+         "src": "weaver2016",
+         "note": "to its orbit, from the spin pole printed in the paper's table and the pole of Pluto's equator (RA 132.993, Dec -6.163); good to 10 degrees"
+        },
         "orbit.motion": {
          "v": "jpl-moons.hydra",
          "unit": "model",
@@ -2953,6 +3172,59 @@
         }
        },
        "note": "a is barycentric (round Pluto and Charon); no mass printed"
+      },
+      {
+       "id": "phoebe",
+       "name": "Phoebe",
+       "kind": "moon",
+       "host": "saturn",
+       "values": {
+        "body.mass": {
+         "v": 8.3123e+18,
+         "unit": "kg",
+         "src": "jacobson2022"
+        },
+        "body.radius": {
+         "v": 106400.0,
+         "unit": "m",
+         "src": "rambaux2020",
+         "note": "mean radius, 106.4 +/- 0.5 km"
+        },
+        "orbit.semi_major_axis": {
+         "v": 12929400000.0,
+         "unit": "m",
+         "src": "jacobson2022"
+        },
+        "orbit.eccentricity": {
+         "v": 0.164,
+         "unit": "1",
+         "src": "jacobson2022"
+        },
+        "orbit.inclination": {
+         "v": 151.64,
+         "unit": "deg",
+         "src": "cottereau2010",
+         "note": "to Saturn's equator; over 90 means retrograde"
+        },
+        "body.albedo_geometric": {
+         "v": 0.0856,
+         "unit": "1",
+         "src": "miller2011"
+        },
+        "body.albedo": {
+         "v": 0.023,
+         "unit": "1",
+         "src": "buratti2008",
+         "note": "Bond albedo"
+        },
+        "body.rotation_period": {
+         "v": 33385.1,
+         "unit": "s",
+         "src": "gomesjunior2020",
+         "note": "sidereal, 9.27365 h: it does not keep one face to Saturn"
+        }
+       },
+       "note": "retrograde orbit (inclination over 90 degrees, to Saturn's equator); the radius is the mean of a shape 219 by 219 by 202 km"
       },
       {
        "id": "ceres",
@@ -3042,6 +3314,110 @@
          "unit": "model",
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
+        }
+       }
+      },
+      {
+       "id": "halley",
+       "name": "Halley's Comet",
+       "kind": "comet",
+       "host": "sun",
+       "values": {
+        "body.mass": {
+         "v": 220000000000000.0,
+         "unit": "kg",
+         "src": "rickman1989",
+         "note": "2.2e14 kg, give or take 0.9e14"
+        },
+        "body.radius": {
+         "v": 5500.0,
+         "unit": "m",
+         "src": "lamy2004",
+         "note": "the sphere of the same volume; it is 15 km long and 7 to 8 km across"
+        },
+        "body.albedo_geometric": {
+         "v": 0.04,
+         "unit": "1",
+         "src": "lamy2004"
+        },
+        "body.rotation_period": {
+         "v": 190080.0,
+         "unit": "s",
+         "src": "jpl-halley",
+         "check": "unverified",
+         "note": "about 2.2 days; it tumbles, which one period leaves out"
+        },
+        "makeup.ice": {
+         "v": 0.25,
+         "unit": "1",
+         "src": "lis2019",
+         "check": "unverified",
+         "grade": "estimate",
+         "note": "an estimate: comets carry more dust than ice, two to four times by mass; no one has weighed Halley's"
+        },
+        "makeup.ices.h2o": {
+         "v": 0.797,
+         "unit": "1",
+         "src": "krankowsky1986",
+         "note": "of its ice, by mass: 100 water to 3.5 carbon dioxide to 11 carbon monoxide, by molecules"
+        },
+        "makeup.ices.co2": {
+         "v": 0.068,
+         "unit": "1",
+         "src": "krankowsky1986",
+         "note": "of its ice, by mass"
+        },
+        "makeup.ices.co": {
+         "v": 0.135,
+         "unit": "1",
+         "src": "eberhardt1987",
+         "note": "of its ice, by mass; part of it is let go by grains in the coma"
+        },
+        "body.active_fraction": {
+         "v": 0.33,
+         "unit": "1",
+         "src": "lis2019",
+         "note": "0.33 +/- 0.10: the water it gives off over what its whole surface could, grains in the coma included"
+        },
+        "orbit.semi_major_axis": {
+         "v": 2671436496131.715,
+         "unit": "m",
+         "src": "jpl-halley",
+         "note": "one ellipse through both perihelia, 9 February 1986 and 28 July 2061"
+        },
+        "orbit.eccentricity": {
+         "v": 0.966805,
+         "unit": "1",
+         "src": "jpl-halley",
+         "note": "from its closest distance, 0.59278 au"
+        },
+        "orbit.inclination": {
+         "v": 161.96,
+         "unit": "deg",
+         "src": "jpl-halley",
+         "note": "above 90 degrees: it goes round the other way from the planets"
+        },
+        "orbit.ascending_node": {
+         "v": 59.396,
+         "unit": "deg",
+         "src": "jpl-halley"
+        },
+        "orbit.argument_of_periapsis": {
+         "v": 112.05,
+         "unit": "deg",
+         "src": "jpl-halley"
+        },
+        "orbit.mean_anomaly_at_epoch": {
+         "v": 0.0,
+         "unit": "deg",
+         "src": "jpl-halley",
+         "note": "at its closest to the Sun at the epoch"
+        },
+        "orbit.epoch_from_present": {
+         "v": -438397056,
+         "unit": "s",
+         "src": "jpl-halley",
+         "note": "its perihelion of 9.46 February 1986, in seconds after J2000.0 (the universe's present for the real Sol)"
         }
        }
       }
@@ -3249,10 +3625,22 @@
        "status": "unverified"
       },
       {
+       "id": "ashton2021",
+       "text": "Ashton, E., Gladman, B. and Beaudoin, M. 2021, PSJ 2, 158: evidence for a recent collision in Saturn's irregular moon population (150 +/- 30 moons at least 2.8 km across; abstract read 1 Jan 2027)",
+       "status": "verified",
+       "doi": "10.3847/PSJ/ac0979"
+      },
+      {
        "id": "becker2016-messenger-dem",
        "text": "Becker, K. J. et al. 2016, 47th LPSC, abstract 2959: First global digital elevation model of Mercury; map: USGS Astrogeology Mercury MESSENGER Global DEM 665m v2 (public domain)",
        "status": "unverified",
        "url": "https://astrogeology.usgs.gov/search/map/mercury_messenger_global_dem_665m"
+      },
+      {
+       "id": "beddingfield2022",
+       "text": "Beddingfield, C. B., Leonard, E. J., Cartwright, R. J., Elder, C. and Nordheim, T. A. 2022, The Planetary Science Journal 3, 174: High heat flux near Miranda's Inverness Corona consistent with a geologically recent heating event",
+       "status": "unverified",
+       "doi": "10.3847/PSJ/ac7be5"
       },
       {
        "id": "bretagnon-francou1988",
@@ -3271,6 +3659,12 @@
        "text": "Brozovic, M. et al. 2015, Icarus 246, 317: The orbits and masses of satellites of Pluto",
        "doi": "10.1016/j.icarus.2014.03.015",
        "status": "unverified"
+      },
+      {
+       "id": "buratti2008",
+       "text": "Buratti, B. J. et al. 2008, Icarus 193, 309: infrared photometry of Phoebe from the Cassini Visual Infrared Mapping Spectrometer (Bond albedo; read through Wikipedia's table, 1 Jan 2027)",
+       "status": "unverified",
+       "doi": "10.1016/j.icarus.2007.09.014"
       },
       {
        "id": "bussmann2025",
@@ -3315,10 +3709,22 @@
        "doi": "10.1126/science.1226919"
       },
       {
+       "id": "cottereau2010",
+       "text": "Cottereau, L. et al. 2010, A&A 523, A87: a precise modeling of Phoebe's rotation (orbit to Saturn's equator; read through Wikipedia's table, 1 Jan 2027)",
+       "status": "unverified",
+       "doi": "10.1051/0004-6361/201015296"
+      },
+      {
        "id": "dickson2024",
        "text": "Dickson, J. L. et al. 2024, Earth and Space Science 11: The global Context Camera (CTX) mosaic of Mars, about 5 m/pixel over 99.5% of the planet",
        "status": "unverified",
        "url": "https://murray-lab.caltech.edu/CTX/"
+      },
+      {
+       "id": "eberhardt1987",
+       "text": "Eberhardt, P. et al. 1987, A&A 187, 481: the CO and N2 abundance in comet P/Halley (carbon monoxide up to about 15 percent of the water, much of it let go by grains in the coma)",
+       "status": "unverified",
+       "url": "https://ui.adsabs.harvard.edu/abs/1987A&A...187..481E"
       },
       {
        "id": "ford-pettengill1992",
@@ -3332,6 +3738,12 @@
        "text": "Fulchignoni, M. et al. 2005, Nature 438, 785: in situ measurements of the physical characteristics of Titan's environment (surface 93.65 +/- 0.25 K, 1467 +/- 1 hPa)",
        "status": "verified",
        "doi": "10.1038/nature04314"
+      },
+      {
+       "id": "gomesjunior2020",
+       "text": "Gomes-Junior, A. R. et al. 2020, MNRAS 492, 770: the first observed stellar occultations by the irregular satellite Phoebe and improved rotational period (read through Wikipedia's table, 1 Jan 2027)",
+       "status": "unverified",
+       "doi": "10.1093/mnras/stz3463"
       },
       {
        "id": "hanel1981",
@@ -3412,10 +3824,22 @@
        "status": "unverified"
       },
       {
+       "id": "jacobson2022",
+       "text": "Jacobson, R. A. 2022, AJ 164, 199: the orbits of the main Saturnian satellites, the Saturnian system gravity field, and the orientation of Saturn's pole (Phoebe's orbit and mass; figures read through Wikipedia's table, 1 Jan 2027)",
+       "status": "unverified",
+       "doi": "10.3847/1538-3881/ac90c9"
+      },
+      {
        "id": "jpl-cassini-rocks",
        "text": "Cassini navigation team 2007, Rocks ephemeris 070815AP_RE_90165_14363 (Saturn's small moons, Pan and Daphnis), NAIF, NASA/JPL",
        "url": "https://naif.jpl.nasa.gov/pub/naif/CASSINI/kernels/spk/",
        "status": "unverified"
+      },
+      {
+       "id": "jpl-halley",
+       "text": "JPL Small-Body Database and Horizons, 1P/Halley, as quoted by Wikipedia's article on the comet (read 1 Jan 2027): epoch JD 2474040.5, q 0.59278 au, i 161.96, node 59.396, argument of perihelion 112.05 degrees; perihelion on 9 February 1986 and 28 July 2061",
+       "status": "unverified",
+       "url": "https://en.wikipedia.org/wiki/Halley%27s_Comet"
       },
       {
        "id": "jpl-horizons",
@@ -3466,6 +3890,12 @@
        "doi": "10.1016/j.icarus.2010.10.004"
       },
       {
+       "id": "krankowsky1986",
+       "text": "Krankowsky, D. et al. 1986, Nature 321, 326: in situ gas and ion measurements at comet Halley (Giotto: water at least 80 percent of the gas by volume, carbon dioxide about 3.5 percent of the water)",
+       "status": "unverified",
+       "doi": "10.1038/321326a0"
+      },
+      {
        "id": "lainey2009",
        "text": "Lainey, V., Arlot, J.-E., Karatekin, O. and Van Hoolst, T. 2009, Nature 459, 957: Strong tidal dissipation in Io and Jupiter from astrometric observations (Jupiter's k2/Q = (1.102 +/- 0.203) x 10^-5; Io's heat flow 2.24 +/- 0.45 W/m2 from its dissipation)",
        "status": "unverified",
@@ -3478,6 +3908,12 @@
        "doi": "10.1016/j.icarus.2016.07.014"
       },
       {
+       "id": "lamy2004",
+       "text": "Lamy, P. L., Toth, I., Fernandez, Y. R. and Weaver, H. A. 2004, in Comets II, 223: the sizes, shapes, albedos, and colors of cometary nuclei (1P/Halley: effective radius about 5.5 km, geometric albedo 0.04)",
+       "status": "unverified",
+       "url": "https://arxiv.org/abs/astro-ph/0409402"
+      },
+      {
        "id": "li2016",
        "text": "Li, J.-Y. et al. 2016, ApJL 817, L22: surface albedo and spectral variability of Ceres (0.034 ± 0.001 for the Ceres average, Dawn FC clear filter)",
        "status": "verified",
@@ -3488,6 +3924,12 @@
        "text": "Li, C. et al. 2020, Nature Astronomy 4, 609: The water abundance in Jupiter's equatorial zone (2.5 +2.2/-1.6 e3 ppm)",
        "status": "verified",
        "doi": "10.1038/s41550-020-1009-3"
+      },
+      {
+       "id": "lis2019",
+       "text": "Lis, D. C. et al. 2019, A&A 625, L5: terrestrial deuterium-to-hydrogen ratio in water in hyperactive comets (the table of active fractions: 1P/Halley 0.33 +/- 0.10)",
+       "status": "verified",
+       "doi": "10.1051/0004-6361/201935554"
       },
       {
        "id": "lroc-wac-100m",
@@ -3530,6 +3972,12 @@
        "text": "USGS Astrogeology: Mercury MESSENGER MDIS Global Basemap BDR 166m",
        "status": "verified",
        "url": "https://astrogeology.usgs.gov/search/map/mercury_messenger_mdis_global_basemap_bdr_166m"
+      },
+      {
+       "id": "miller2011",
+       "text": "Miller, C. et al. 2011, Icarus 212, 819: comparing Phoebe's 2005 opposition surge in four visible light filters (read through Wikipedia's table, 1 Jan 2027)",
+       "status": "unverified",
+       "doi": "10.1016/j.icarus.2010.12.024"
       },
       {
        "id": "molter2021",
@@ -3688,6 +4136,18 @@
        "doi": "10.1016/0019-1035(90)90155-3"
       },
       {
+       "id": "rambaux2020",
+       "text": "Rambaux, N. and Castillo-Rogez, J. C. 2020, A&A 643, L10: Phoebe's differentiated interior from refined shape analysis (mean radius; read through Wikipedia's table, 1 Jan 2027)",
+       "status": "unverified",
+       "doi": "10.1051/0004-6361/202039189"
+      },
+      {
+       "id": "rickman1989",
+       "text": "Rickman, H. 1989, Advances in Space Research 9, 59: the nucleus of comet Halley, surface structure, mean density, gas and dust production (mass about 2.2e14 kg, from the push of its own gas)",
+       "status": "unverified",
+       "doi": "10.1016/0273-1177(89)90241-X"
+      },
+      {
        "id": "russell2016",
        "text": "Russell, C. T. et al. 2016, Science 353, 1008: Dawn arrives at Ceres, exploration of a small, volatile-rich world (mean radius 469.7 km, mass 9.384e20 kg, obliquity 4°)",
        "status": "verified",
@@ -3698,6 +4158,19 @@
        "text": "Saunders, R. S. et al. 1992, J. Geophys. Res. 97(E8), 13067: Magellan mission summary (radar images of 98% of Venus)",
        "status": "unverified",
        "doi": "10.1029/92JE01397"
+      },
+      {
+       "id": "schenk2018-pluto",
+       "text": "Schenk, P. M. et al. 2018, Icarus 314, 400: Basins, fractures and volcanoes: global cartography and topography of Pluto from New Horizons; map: USGS Astrogeology Pluto New Horizons Global DEM 300m (public domain)",
+       "status": "exists",
+       "doi": "10.1016/j.icarus.2018.06.008",
+       "url": "https://astrogeology.usgs.gov/search/map/pluto_new_horizons_lorri_mvic_global_dem_300m"
+      },
+      {
+       "id": "schenkzahnle2007",
+       "text": "Schenk, P. M. and Zahnle, K. 2007, Icarus 192, 135: on the negligible surface age of Triton",
+       "status": "exists",
+       "doi": "10.1016/j.icarus.2007.07.004"
       },
       {
        "id": "sentinel2",
@@ -3778,6 +4251,12 @@
        "text": "USGS Astrogeology: Io Voyager - Galileo SSI Global Mosaic 1km",
        "status": "verified",
        "url": "https://astrogeology.usgs.gov/search/map/io_voyager_galileo_ssi_global_mosaic_1km"
+      },
+      {
+       "id": "weaver2016",
+       "text": "Weaver, H. A. et al. 2016, Science 351, aae0030: The small satellites of Pluto as observed by New Horizons (table 1: rotation periods and poles)",
+       "status": "verified",
+       "doi": "10.1126/science.aae0030"
       },
       {
        "id": "weber2011",

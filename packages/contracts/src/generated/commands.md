@@ -1048,6 +1048,51 @@ SB2: one member of a system's belt, ring or cloud resolved into a definite body 
 | `rank` | integer | optional |  |
 | `r_au` | number (AU) | optional | SB4: distance from the star for an icy body's activity, AU (where its orbit puts it, the answer's `place`, when left out). |
 
+## `comet_light`
+
+SB5: what an icy body looks like at a date: whether its ice is awake and what it gives off, and its coma, dust tail and gas tail as soft clouds of light. Any body with ice, a size, a mass and an orbit, round any star: a world of the record or a belt member by its address, or a body not in the record by giving its `facts`. Nothing is stored.
+
+- light, reads; needs seat; settling
+- Answers: `comet_lit`
+- Edge: one body: the comet chain at fourteen moments of its past and a few hundred steps of falling dust
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | required | The system it is in. |
+| `body` | text | required | The body: a world's address, or a belt member's (`<cloud>/obj:<k>`). |
+| `at_s` | date (universe seconds) | optional | The date (the campaign's now when left out). |
+| `facts` | map | optional | Facts of a body that is not in the record, by name. With no date for its orbit it is at its closest to the star. |
+
+## `belt_members`
+
+R4: some of the bodies of a belt, disc or far cloud, the largest first, each worked out from its address alone (as `small_body`), and how much of the cloud's matter is still nobody's in particular. Name one (`rename`) or keep it (`keep_thing`) and it is a body of its system from then on, its mass out of the cloud. Nothing is stored here.
+
+- light, reads; needs seat; settling
+- Answers: `belt_members`
+- Edge: up to a hundred members, a few dozen draws each (the system's formation run is made once if missing)
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | required | The system it is in. |
+| `cloud` | text | required | The belt's or cloud's address. |
+| `from` | integer | optional | The first member wanted, counted from the largest (1 when left out). |
+| `count` | integer | optional | How many (12 when left out, 100 at most). |
+
+## `comets_near`
+
+R4: the comets near their star at a date, and those due soon, without anyone having picked them; how many come, and from where; and the passing stars that send them. From the system's own far cloud, disc and planets, the galaxy's pull where it is, and the stars that go by (flow `sse.base.comet-supply`). Each is an address in its cloud, the same on every device: name it and it is real. Nothing is stored here.
+
+- light, reads; needs seat; settling
+- Answers: `comets_near`
+- Edge: draws every comet alive at the date, a few thousand at most (the system's formation run and the home galaxy are made once if missing)
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | required | The system. |
+| `at_s` | date (universe seconds) | optional | The date (the campaign's now when left out). |
+| `ahead_s` | integer (seconds) | optional | How far ahead one still to come counts, seconds (a year when left out, a century at most). |
+| `most` | integer | optional | Most listed of each kind, near the star and still to come (3 when left out, 20 at most). |
+
 ## `ring_structure`
 
 VP-R3: one ring, whole (sse-small ring.rs): its zones, the marks its moons leave (edges, gaps, density-wave trains), optical depth across it and its grains' colour from what they are made of. Give `ask` (sse-small `RingAsk` {key, variant, host {mass_kg, radius_m, j2?, flattening?, rotation_period_s?}, sculptors [{id, name, a_m, mass_kg}], ring {inner_m, outer_m, mass_kg?, makeup?, grain_radius_m?, contaminant?, zones [{name?, inner_m, outer_m, tau?, tau_range?, albedo?, share?, makeup?, contaminant?, contaminant_grain_m?, source?}]}, samples?, window?}); or `system` and `cloud` for a ring formation made (the kernel builds the ask from the run). `variant` 0 is the generator's pick; others are other plausible rings from the same inputs. Nothing is stored.
@@ -1529,6 +1574,21 @@ Time-lapse frames: a world's surface (a `fixture`, or a `body` of an adopted `sy
 | `detail` | text | optional |  |
 | `frames_max` | integer | optional | At most this many frames, evenly spaced, always ending on the epoch. |
 | `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
+
+## `read_eruptions`
+
+VE1: what a world's volcanoes are doing at a date: the plumes standing over it then, each with where it is, how high and wide, how long its grains fly and how much light its dust turns aside, and every lava floor with the bare lava that glows on it. All of it is the flows `sse.base.eruption` and `sse.base.eruption-spell` on the heat its inside erupts. A world that erupts nothing says why.
+
+- medium, reads; needs seat; settling
+- Answers: `eruptions_read`
+- Edge: the world's one ground, as `survey_surface` with quick: free when its globe was drawn first
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | optional |  |
+| `body` | text | optional |  |
+| `fixture` | text | optional |  |
+| `at_s` | date (universe seconds) | optional | The date. Left out: the universe's present, as the ground is then. |
 
 ## `survey_caves`
 
@@ -2275,6 +2335,7 @@ Bodies at or under `system` placed on their orbits at each time (universe second
 | `system` | address | required |  |
 | `at_s` | list of date (universe seconds) | required |  |
 | `bodies` | list of any JSON | optional |  |
+| `also` | list of any JSON | optional | Bodies to place among those on record, for this reading only (a comet of `comets_near`): as `bodies`. One on record stands as recorded. |
 | `audience` | text | optional |  |
 
 ## `ship_power`
@@ -3414,7 +3475,7 @@ G5 through the kernel (night sky design, Y7a): one 10 pc star cell of the campai
 
 ## `local_stars`
 
-LG1 (the Local galaxy map, parity F1): every star system within `radius_pc` (default 15, at most 50) of a centre at `t_myr` (default the campaign's now), where it is from the centre and its velocity against the centre (km/s), from each star's own orbit in closed form. The centre is a campaign system (at its star slot), a star's address, a galactic position, or (none) the Sun's radius. The campaign systems in `systems` are placed at their star slots. Nearest first, at most `limit` (default 5,000). Read only.
+LG1 (the Local galaxy map, parity F1): every star system within `radius_pc` (default 15, at most 50) of a centre at `t_myr` (default the campaign's now), where it is from the centre and its velocity against the centre (km/s), from each star's own orbit in closed form. The centre is a campaign system (at its star slot), a star's address, a galactic position, or (none) the Sun's radius. The campaign systems in `systems` are placed at their star slots. Nearest first, at most `limit` (default 5,000). With `stream_s`, also who enters the reach, who leaves and how close each comes in the time from then on, and the close passes among them. Read only.
 
 - medium, reads; needs seat; settling
 - Answers: `local_stars_read`
@@ -3428,6 +3489,7 @@ LG1 (the Local galaxy map, parity F1): every star system within `radius_pc` (def
 | `t_myr` | number (million years) | optional |  |
 | `systems` | list of text | optional |  |
 | `limit` | integer | optional |  |
+| `stream_s` | number (seconds) | optional | How long to follow the stars through the reach, seconds from the date (at most a million years). |
 
 ## `star_engines`
 
@@ -3536,7 +3598,7 @@ Make a fill star permanent: its whole drawn description (address, cell, frame an
 
 ## `keep_thing`
 
-Keep a stub through the one collapse engine (R0): it is written to the record once, as one record shape at every level, and read back from then on, never redrawn. The address says the level: a system's star, or a world's feature by the kind in its key (`feature:crater@12`, a landform, a cave, a vent, a rock). `reason` is why: `look` (only where the level keeps on a look, as stars do), `name`, `visit`, `scan`, `edit`. Keeping again for a reason already held writes nothing.
+Keep a stub through the one collapse engine (R0): it is written to the record once, as one record shape at every level, and read back from then on, never redrawn. The address says the level: a system's star, or a world's feature by the kind in its key (`feature:crater@12`, a landform, a cave, a vent, a rock), or a body of a belt or cloud (`<cloud>/obj:<k>`, or a comet of `comets_near`). `reason` is why: `look` (only where the level keeps on a look, as stars do), `name`, `visit`, `scan`, `edit`. Keeping again for a reason already held writes nothing.
 
 - medium, writes (shared); touches sky, system, record; needs gm; settling
 - Answers: `thing_kept`
@@ -3604,7 +3666,7 @@ The campaign's own tag declarations (TG1), in the shape of a pack's `provides.ot
 
 ## `tags_in`
 
-TG10: every tag on every thing at or under `scope` (all of the universe without one), as the last word on it: what put it there (a pack's rule with the facts it read, or the GM), what the GM holds off, who knows it, and every tag the stack or the campaign declares, with its label, group and colour. GM only.
+TG10: every tag on every thing at or under `scope` (all of the universe without one), as the last word on it: what put it there (a pack's rule with the facts it read, a flow's tag block with the value it went by, or the GM), what the GM holds off, who knows it, and every tag the stack or the campaign declares, with its label, group and colour. GM only.
 
 - light, reads; needs gm; settling
 - Answers: `tags_read`
@@ -3613,6 +3675,7 @@ TG10: every tag on every thing at or under `scope` (all of the universe without 
 | argument | type | | what |
 |---|---|---|---|
 | `scope` | address | optional |  |
+| `at_s` | date (universe seconds) | optional | The date the tags that flows put on are read at; the campaign's now where left out. |
 
 ## `edit_tag`
 

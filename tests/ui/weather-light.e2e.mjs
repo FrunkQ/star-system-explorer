@@ -30,7 +30,7 @@ try {
   await p.goto(`http://127.0.0.1:${server.address().port}/`);
   const r = await p.evaluate(async () => (await import("/page.js")).run());
   const edge = { darkest: Math.min(...r.edge), brightest: Math.max(...r.edge) };
-  console.log(`  ${r.backend}`, JSON.stringify({ edge, lamp: r.lamp, far: r.far, written: r.written, air: r.air, strike: r.strike, rain: r.rain }));
+  console.log(`  ${r.backend}`, JSON.stringify({ edge, lamp: r.lamp, aurora: r.aurora, far: r.far, written: r.written, air: r.air, strike: r.strike, rain: r.rain }));
   // Each row's darkest against its middle look: where shafts hang, some looks are dark and others are not.
   const { side, gray } = r.virga;
   const row = (elevation) => gray.slice(Math.round((elevation / 0.8) * side) * side, (Math.round((elevation / 0.8) * side) + 1) * side);
@@ -42,6 +42,9 @@ try {
   ok(edge.brightest < 1.35, "nor brighter than what lights it");
   ok(r.lamp.clear > 0.99 && r.lamp.under > 0.99, "a lamp in clear air is all there");
   ok(r.lamp.over < 1e-3, "a lamp under a thick deck is lost from above");
+  ok(r.aurora.clear > 0.99 && r.aurora.under < 0.5, "an aurora shows whole in a clear sky and is hidden by a thick deck");
+  ok(r.aurora.litAt > 0.5 && r.aurora.darkAt < 0.02 * r.aurora.litAt, "a cloud's top under an aurora is lit by it, and one far from it is not");
+  for (const v of r.aurora.views) ok(v.apart < 0.1 * v.light + 0.01, `an aurora seen from ${v.h_km} km up, looking ${v.pitch} degrees, is the same drawn from space and as the sky: ${v.apart.toFixed(4)} apart of ${v.light.toFixed(4)}`);
   ok(r.far.below > 0.7, "cloud straight below is white");
   ok(Math.abs(r.far.horizon - 0.4) < 0.1, "by the horizon it goes into the haze of the air before it, no hard white line");
   ok(r.written === 1, "a surface's colour is written once in its shader, not in each branch of the choice under it (WebGL2 took 32 s to build the land's)");

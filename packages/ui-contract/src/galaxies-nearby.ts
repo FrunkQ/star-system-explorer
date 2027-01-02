@@ -5,6 +5,7 @@
 import { skyToGalaxy, turnBy } from "./sky-axes.ts";
 import { starColour, tempFromBV } from "./compare.ts";
 import type { Json } from "./json.ts";
+import { KMS_IN_PC_PER_MYR } from "./local-map.ts";
 
 /** One galaxy as the kernel's sky gives it, cut to what this view draws and says. */
 export interface NearGalaxy {
@@ -33,6 +34,9 @@ export interface NearGalaxy {
   /** One of home's own satellites (from its assembly tree), with what its orbit has done to it. */
   satellite: boolean;
   orbit_words: string[];
+  /** GZ15: its drift against ours (peculiar velocity, km/s) in the same frame as `dir`; none for satellites, whose
+   * paths are their motion. */
+  drift_kms?: [number, number, number] | null;
 }
 
 export interface NearbyRead {
@@ -139,6 +143,7 @@ export function readNearby(sky: Json): NearbyRead | null {
       seen_at_gyr: num(g.seen_at_gyr),
       satellite: g.satellite === true,
       orbit_words: Array.isArray(orbit?.labels) ? (orbit!.labels as unknown[]).filter((x): x is string => typeof x === "string") : [],
+      drift_kms: vec(g.drift_kms),
     });
   }
   const r200 = num(sats.r200_kpc);
@@ -232,6 +237,23 @@ function readEdge(v: unknown): GroupEdge | null {
   return { radius_mpc: r, mass_msun: typeof e!.mass_msun === "number" ? e!.mass_msun : 0, members: typeof e!.members === "number" ? e!.members : 0, block: typeof e!.block === "string" ? e!.block : "" };
 }
 
+/** LG2: how far ahead a galaxy's drift arrow reaches, in Gyr (0: no arrows). */
+export const DRIFT_SPANS_GYR = [0, 0.1, 1, 5] as const;
+export const DRIFT_SPAN_WORDS: Readonly<Record<number, string>> = { 0: "no arrows", 0.1: "100 million years", 1: "a billion years", 5: "five billion years" };
+/** 1 km/s held for 1 Gyr, in Mpc. */
+export const KMS_IN_MPC_PER_GYR = KMS_IN_PC_PER_MYR / 1000;
+/**
+ * LG2: where a galaxy's drift carries it in `span_gyr`, in the map's comoving Mpc (the expansion is taken out, as the
+ * map's positions are). A straight line from its drift today: a picture of where it is heading, not its orbit. Null
+ * when it has no drift (a satellite) or the span is 0.
+ */
+export function driftEnd(g: Pick<NearGalaxy, "dir" | "distance_mpc" | "drift_kms">, span_gyr: number): [number, number, number] | null {
+  if (!g.drift_kms || !(span_gyr > 0)) return null;
+  const at = nearbyAt(g);
+  const k = KMS_IN_MPC_PER_GYR * span_gyr;
+  return [at[0] + g.drift_kms[0] * k, at[1] + g.drift_kms[1] * k, at[2] + g.drift_kms[2] * k];
+}
+
 /** A galaxy's place relative to home, Mpc, in the galactic frame (x to our centre, z out of our disc). */
 export const nearbyAt = (g: Pick<NearGalaxy, "dir" | "distance_mpc">): [number, number, number] => [g.dir[0] * g.distance_mpc, g.dir[1] * g.distance_mpc, g.dir[2] * g.distance_mpc];
 
@@ -303,11 +325,18 @@ export function nearbyRadius(g: Pick<NearGalaxy, "half_light_kpc">, size: number
 }
 
 /**
- * The Readable factor for a reach, a round number so the chip can say it: big enough that a disc in the group shows
+ * The Readable factor for a reach, a round number at each reach offered so the chip can say it, evenly between as the
+ * wheel zooms: big enough that a disc in the group shows
  * its shape, and the neighbourhood's biggest, half their light within about 2 kpc, their real faces;
  * at our satellites' reach only 2, so our own disc does not cover the satellites' orbits.
  */
-export const readableFactor = (reach_mpc: number): number => (reach_mpc <= 0.5 ? 2 : reach_mpc <= 2 ? 8 : 30);
+const READABLE: readonly (readonly [reach_mpc: number, factor: number])[] = [[0.1, 1], [0.4, 2], [1.5, 8], [12, 30]];
+export function readableFactor(reach_mpc: number): number {
+  const i = READABLE.findIndex(([r]) => reach_mpc <= r);
+  if (i <= 0) return READABLE.at(i)![1];
+  const [[a, x], [b, y]] = [READABLE[i - 1]!, READABLE[i]!];
+  return reach_mpc === b ? y : x * (y / x) ** (Math.log(reach_mpc / a) / Math.log(b / a));
+}
 
 /** The same for a picture any width across (True, under the wheel): their own size where the galaxy level takes over, and
  * `readableFactor`'s for the neighbourhood by the width that shows it, evenly between (fudge UR4b-readable-by-width). */

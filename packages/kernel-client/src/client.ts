@@ -100,8 +100,12 @@ export class KernelClient {
   /** Ends the kernel's worker and gives its memory back, where whoever started it says how. */
   stop?: () => void;
 
-  constructor(port: Port, init: { jsUrl: string; wasmBytes?: Uint8Array; compiled?: CompiledKernel }) {
+  /** How many more kernels may work for this one (pool.ts): so many reads are worth having in flight. */
+  readonly workers: number;
+
+  constructor(port: Port, init: { jsUrl: string; wasmBytes?: Uint8Array; compiled?: CompiledKernel; pool?: number }) {
     this.port = port;
+    this.workers = init.pool ?? 0;
     this.ready = new Promise((resolve, reject) => {
       port.onMessage((raw) => {
         const m = raw as FromWorker;
@@ -111,6 +115,7 @@ export class KernelClient {
         }
         if (m.kind === "init_failed") return reject(new Error(m.message));
         if (m.kind === "crashed") return this.onCrash?.(m.message);
+        if (m.kind === "made") return;
         const p = this.pending.get(m.id);
         if (!p) return;
         if (m.kind === "progress") p.progress?.(m.done, m.total);

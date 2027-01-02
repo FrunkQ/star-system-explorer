@@ -10,10 +10,18 @@
  {"op": "make_small_body", "system": "u:small/sys:1", "address": "u:small/sys:1/small:gm-3", "kind": "contact-binary", "diameter_km": 2.0, "a_au": 2.5, "makeup": [0.0, 0.7, 0.2, 0.1], "structure": "rubble-pile", "spin_hours": 1.2, "battered": 0.8, "size_ratio": 0.7},
  {"op": "make_small_body", "system": "u:small/sys:1", "address": "u:small/sys:1/small:gm-4", "kind": "asteroid", "diameter_km": 1500.0, "a_au": 2.5, "pair": "single", "structure": "monolith"},
  {"op": "make_small_body", "system": "u:small/sys:2", "address": "u:small/sys:2/small:gm-1", "kind": "comet-nucleus", "diameter_km": 5.0, "a_au": 3.0, "e": 0.6},
+ {"op": "comet_light", "system": "u:small/sys:2", "body": "u:small/sys:2/small:gm-1", "at_s": 0, "facts": {"body.radius": 2500.0, "body.mass": 3e13, "body.albedo_geometric": 0.04, "body.active_fraction": 0.1, "makeup.ice": 0.3, "orbit.semi_major_axis": 4.5e11, "orbit.eccentricity": 0.6}},
  {"op": "small_shape", "system": "u:small/sys:2", "address": "u:small/sys:2/body:phobos", "diameter_km": 22.5, "mass_kg": 1.07e16, "spin_hours": 7.65, "a_au": 1.52},
  {"op": "small_shape", "system": "u:small/sys:2", "address": "u:small/sys:2/body:dwarf", "diameter_km": 1200.0, "ice": 0.5},
  {"op": "small_shape", "system": "u:small/sys:2", "address": "u:small/sys:2/body:none"},
  {"op": "ring_structure", "ask": {"key": "saturn", "host": {"mass_kg": 5.683e26, "radius_m": 6.0268e7, "j2": 0.01629}, "sculptors": [{"name": "Pan", "a_m": 1.33584e8, "mass_kg": 4.95e15}, {"name": "Janus", "a_m": 1.5146e8, "mass_kg": 1.898e18}, {"name": "Mimas", "a_m": 1.8552e8, "mass_kg": 3.79e19}], "ring": {"inner_m": 9.1975e7, "outer_m": 1.3678e8, "zones": [{"name": "B", "inner_m": 9.1975e7, "outer_m": 1.17507e8, "tau": 1.45, "tau_range": [0.4, 2.5], "albedo": 0.5}, {"name": "A", "inner_m": 1.2234e8, "outer_m": 1.3678e8, "tau": 0.7, "tau_range": [0.4, 1.0], "albedo": 0.5}]}}, "samples": 32},
  {"op": "adopt", "formation": {"seed": "kernel-form-371", "system": "u:small/sys:2", "star_pins": {"primary_mass": 1.0}}},
- {"op": "ring_structure", "system": "u:small/sys:2", "cloud": "u:small/sys:2/cloud:0", "samples": 32}
+ {"op": "ring_structure", "system": "u:small/sys:2", "cloud": "u:small/sys:2/cloud:0", "samples": 32},
+ {"op": "belt_members", "system": "u:small/sys:1", "cloud": "u:small/sys:1/cloud:4", "count": 2},
+ {"op": "comets_near", "system": "u:small/sys:1", "most": 2},
+ {"op": "make_thing", "address": "u:small/sys:1/pass:@visitor", "level": "passing-star", "facts": {"passing.at": 435485000000000000, "passing.distance": 6e14, "passing.speed": 15000.0, "passing.mass": 2e30}},
+ {"op": "comets_near", "system": "u:small/sys:1", "most": 2},
+ {"op": "rename", "address": "u:small/sys:1/cloud:4/obj:3", "text": "Tully", "at_s": 0},
+ {"op": "belt_members", "system": "u:small/sys:1", "cloud": "u:small/sys:1/cloud:4", "count": 3},
+ {"op": "keep_thing", "address": "u:small/sys:1/cloud:4/obj:none", "reason": "name"}
 ]

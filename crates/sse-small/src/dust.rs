@@ -34,6 +34,13 @@ use sse_flow::Atom;
 use sse_formation::leftovers::{Cloud, Spread, Tilt};
 use std::sync::Arc;
 
+impl Host {
+    /// How long the star has shone, seconds.
+    pub fn age_s(&self) -> f64 {
+        self.age_myr * 1.0e6 * sse_core::sheet::YR_JULIAN
+    }
+}
+
 /// The pack's dust numbers (`small_bodies.dust`).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct DustSettings {
@@ -249,6 +256,12 @@ pub fn sol_reservoirs(s: &Settings) -> Vec<Reservoir> {
         .collect()
 }
 
+/// Whether a planet flings about what it meets (Safronov number).
+// plumbing: one comparison, shared with arrivals.rs
+pub(crate) fn throws(p: &Planet, star_kg: f64, au: f64, least: f64) -> bool {
+    p.a_au > 0.0 && p.radius_m > 0.0 && p.mass_kg / star_kg * (p.a_au * au / p.radius_m) >= least
+}
+
 fn water_onset_au(host: &Host, c: &CometSettings) -> f64 {
     c.volatiles
         .iter()
@@ -413,7 +426,7 @@ pub fn dust(
     let m_kg = host.mass_msun * sheet("M_sun");
     let l_w = host.luminosity_lsun * sheet("L_sun");
     let gm = g * m_kg;
-    let age_s = host.age_myr * 1.0e6 * sse_core::sheet::YR_JULIAN;
+    let age_s = host.age_s();
     if gm <= 0.0 || l_w <= 0.0 || age_s <= 0.0 {
         return None;
     }
@@ -485,8 +498,7 @@ pub fn dust(
     // Comets handed inward by a planet able to fling them.
     let scatterer = planets
         .iter()
-        .filter(|p| p.a_au > 0.0 && p.radius_m > 0.0)
-        .filter(|p| p.mass_kg / m_kg * (p.a_au * au / p.radius_m) >= ds.scatterer_safronov)
+        .filter(|p| throws(p, m_kg, au, ds.scatterer_safronov))
         .map(|p| (p.a_au, p.name.clone()))
         .fold(None::<(f64, String)>, |acc, x| match acc {
             Some(a) if a.0 <= x.0 => Some(a),

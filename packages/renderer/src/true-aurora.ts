@@ -3,7 +3,7 @@
 // once for the system (the Solar System's own worlds from read_field's measured fixture, by name), its resolved facts
 // once (each world's MF3 field tilt and its air), and each world with an aurora asks the kernel for its air's optics
 // (the scale height that sets a stand-in line's height). Worlds the kernel finds no aurora for are left out.
-import { auroraFields, planAurora, stormInto, type AuroraPlan, type AuroraSession } from "./aurora.ts";
+import { auroraFields, fieldLean, planAurora, stormInto, type AuroraPlan, type AuroraSession } from "./aurora.ts";
 import { airFactsOf, airFromOptics, airRequest } from "./atmosphere.ts";
 import type { Json } from "../../ui-contract/src/index.ts";
 
@@ -34,10 +34,9 @@ export async function loadSystemAurorae(k: AuroraSystemReader, system: string, w
       const ao = await k.readAirOptics([req.air]);
       if (ao.ok && ao.airs[0]) scale_height_m = airFromOptics(ao.airs[0] as Parameters<typeof airFromOptics>[0], req).scale_height_m;
     }
-    const tilt = !sol && typeof f?.["field.tilt"] === "number" ? (f["field.tilt"] as number) : undefined;
     const radius_m = w.radius_m > 0 ? w.radius_m : (read.field?.reference_radius_m ?? 0);
     if (!(radius_m > 0)) continue;
-    const plan = stormInto(planAurora(read, { radius_m, ...(scale_height_m ? { scale_height_m } : {}), ...(air ? { composition: air.composition } : {}), ...(tilt !== undefined ? { tilt_deg: tilt } : {}) }), read, day);
+    const plan = stormInto(planAurora(read, { radius_m, ...(scale_height_m ? { scale_height_m } : {}), ...(air ? { composition: air.composition } : {}), ...(sol ? {} : fieldLean(f)) }), read, day);
     if (plan.layers.length) out.set(w.address, { plan, radius_m });
   }
   return done;

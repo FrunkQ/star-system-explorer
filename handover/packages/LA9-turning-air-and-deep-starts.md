@@ -39,5 +39,19 @@ so a hopeless rocket costs no more than it did, and a climb that worked before i
 
 At 3 times its weight Saturn's 10 bar works too (24.4 km/s).
 
+## Strong ships in thick air
+
+A ship with far more push than weight flew flat out through thick air and spent itself on drag. Now its engines ease off once the air holds it back
+as hard as its own weight does (block `sse.launch.ease_off`, after Goddard's climb; it begins at 80% of that, `nav.ascent.ease_from` in the base-nav
+pack). A rocket whose drag never comes near its weight, which is every historic one in the tests, flies as before to the last bit.
+
+| A 111 t ship off Titan (83 t of propellant), push over weight | Before | Now |
+|---|---|---|
+| 1.6 | orbit, 50.5 t left | the same |
+| 3 | orbit, 48.9 t left | orbit, 50.7 t left |
+| 10 | fell short, 11.4 km/s lost to the air | orbit, 48.6 t left |
+
+How far a real engine can be throttled is not counted.
+
 Not done: a booster's hop and the quick skim check still meet still air in their last stretch; wings on a giant carry a few per cent less weight
 than they are reckoned to; a start that gets there by tipping at once is not tried straight up, though that might save some propellant.

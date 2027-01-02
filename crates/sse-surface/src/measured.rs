@@ -242,6 +242,8 @@ pub struct Measured {
     coast: Vec<Level>,
     /// L7m: the level the sea's water stands or would stand at (`water_files`); empty without one.
     water: Vec<Level>,
+    /// IF3: how much of each sample was measured, per mille (`seen_files`); empty where the whole world was.
+    seen: Vec<Level>,
 }
 
 /// L7b: finer measured ground round one place. Where it lies and how fine it is are known from the table; its heights are
@@ -418,7 +420,27 @@ impl Measured {
             shelf: vec![],
             coast: vec![],
             water: vec![],
+            seen: vec![],
         })
+    }
+
+    /// IF3: how far the map answers for a direction, 0 to 1: 1 on a world measured whole, 0 where a part map never
+    /// reached (the atlas keeps its generated ground there), rising across the map's edge.
+    pub fn seen(&self, d: [f64; 3]) -> f64 {
+        self.seen
+            .last()
+            .map_or(1.0, |l| (sample(l, d) / 1000.0).clamp(0.0, 1.0))
+    }
+
+    /// The total of every decoded share measured, per level (the packing script's `seen_sums`).
+    #[cfg(test)]
+    pub(crate) fn seen_sums(&self) -> Vec<i64> {
+        self.seen.iter().map(Level::sum).collect()
+    }
+
+    /// IF3: whether part of the world was never measured.
+    pub fn has_unseen(&self) -> bool {
+        !self.seen.is_empty()
     }
 
     /// The finest level held over the whole world (a patch is finer: [`Measured::top_at`]).
@@ -666,6 +688,28 @@ fn sample(lv: &Level, d: [f64; 3]) -> f64 {
 }
 
 impl Measured {
+    /// IF3: the roughest ground (`rough_slope`) of the part that was measured.
+    // plumbing: the 90th percentile of the measured blocks' slopes.
+    fn rough_slope_seen(&self) -> f64 {
+        let Some(l) = self.levels.last() else {
+            return 0.0;
+        };
+        let nb = l.samples.div_ceil(BLOCK) as usize;
+        let n = (1u64 << l.level) as f64 * nb as f64;
+        let mut all: Vec<f32> = vec![];
+        for ((f, tx, ty), blocks) in &l.slope {
+            for (k, x) in blocks.iter().enumerate() {
+                let at = |t: u32, i: usize| 2.0 * ((t as usize * nb + i) as f64 + 0.5) / n - 1.0;
+                let d = crate::atlas::direction(*f, at(*tx, k % nb), at(*ty, k / nb));
+                if self.seen(d) >= 1.0 {
+                    all.push(*x);
+                }
+            }
+        }
+        all.order_by(f32::total_cmp);
+        all.get(all.len() * 9 / 10).copied().unwrap_or(0.0) as f64
+    }
+
     /// L7: how rough the measured ground is here against the world's roughest ground, 0 to 1: it stands in for the
     /// surface age the real world's map does not carry, and so for which generated craters too small for the map a place
     /// keeps (`Atlas::keeps_crater`, fudge L7-craters). Read on the globe's own map inside a patch too: the world's roughest ground is measured there,
@@ -820,6 +864,13 @@ pub struct GroundEntry {
     /// The packing script's total of every decoded water level, per level.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub water_sums: Vec<i64>,
+    /// IF3: how much of each sample was measured, per mille, for a map that leaves part of its world out (Pluto's
+    /// one pass), level files level 0 first. Empty: all of it was.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub seen_files: Vec<String>,
+    /// The packing script's total of every decoded share, per level.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub seen_sums: Vec<i64>,
     /// Where the coast's and the water's levels come from.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub coast_made_from: String,
@@ -974,8 +1025,12 @@ pub fn load(id: &str) -> Result<std::sync::Arc<Measured>, Need> {
             None => missing.push(p.clone()),
         }
     }
-    let (mut coast, mut water) = (vec![], vec![]);
-    for (paths, held) in [(&e.coast_files, &mut coast), (&e.water_files, &mut water)] {
+    let (mut coast, mut water, mut seen) = (vec![], vec![], vec![]);
+    for (paths, held) in [
+        (&e.coast_files, &mut coast),
+        (&e.water_files, &mut water),
+        (&e.seen_files, &mut seen),
+    ] {
         for p in paths {
             match sse_builtin::bytes(p) {
                 Some(b) => held.push(b),
@@ -1015,6 +1070,13 @@ pub fn load(id: &str) -> Result<std::sync::Arc<Measured>, Need> {
     for b in &water {
         let l = decode_level(b, mw.water.last()).map_err(Need::Bad)?;
         mw.water.push(l);
+    }
+    for b in &seen {
+        let l = decode_level(b, mw.seen.last()).map_err(Need::Bad)?;
+        mw.seen.push(l);
+    }
+    if mw.has_unseen() {
+        mw.rough_slope = mw.rough_slope_seen();
     }
     if let (Some(rule), Some(units)) = (&e.lava_plains, units) {
         // A unit's circle on the sphere: its centre and the cosine of its angular radius (the Gazetteer's diameter

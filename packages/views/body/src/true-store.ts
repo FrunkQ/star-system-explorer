@@ -1,11 +1,11 @@
 // One store of every world's True look for the page (world pictures, "one picture, drawn once"): the face, its clouds
-// and air, its shape and plumes, each read once from the kernel (renderer true-air.ts `readTrueFace`) and kept by
+// and air, and its shape, each read once from the kernel (renderer true-air.ts `readTrueFace`) and kept by
 // system and world. The system chart's True and the body card's globe both draw from it, so the card shows the very
 // faces the main view wears, finer ground and all, and a world either reads is never read again by the other. Before
 // this the card built its own picture from the level-0 tiles with a renderer of its own (Alex, 2 Dec: Callisto's card
 // globe "should be identical" to the main view).
-import { plumeFacts, readRoughAir, readRoughFace, readSeaGlint, readTrueFace, readTrueShape, withFinerSteps, laidBytes, type AnyTile, type Composite, type LaidTile, type AirFlow, type AirShape, type CloudDecks, type FaceReader, type GlintReader, type PlumeFacts, type SeaGlint, type ShapeReader, type TrueShape, type TrueTexture } from "../../../renderer/src/index.ts";
-import { countPictures, inSlices, PICTURE_DRAWN, reachStart, type SurfaceTile, type ViewContext } from "../../../ui-contract/src/index.ts";
+import { eruptionsHold, readRoughAir, readRoughFace, readSeaGlint, readTrueFace, readTrueShape, withFinerSteps, laidBytes, type AnyTile, type Composite, type LaidTile, type AirFlow, type AirShape, type CloudDecks, type EruptionFacts, type FaceReader, type GlintReader, type SeaGlint, type ShapeReader, type TrueShape, type TrueTexture } from "../../../renderer/src/index.ts";
+import { countPictures, inSlices, PICTURE_DRAWN, reachStart, type SurfaceTile, type ViewContext, constant } from "../../../ui-contract/src/index.ts";
 import { dropFiner, finerTiles } from "./finer-tiles.ts";
 import { campaignAt, seasonKey } from "./ground-season.ts";
 
@@ -15,7 +15,9 @@ type StoreContext = Pick<ViewContext, "session"> & Partial<Pick<ViewContext, "wo
 /** Its clouds alone, its ground under them, and its air (VP-A3, VP-A4), its spin's flattening, its seas' glint and a giant's winds. */
 export type TrueAir = {
   /** A giant's face: the kernel's date it is for, seconds (JB7). */
-  faceAt_s?: number; quick?: boolean; flow?: AirFlow; ground?: TrueTexture; clouds?: TrueTexture; cloudsNext?: CloudDecks | null; air?: AirShape; flatten?: number; stretch?: [number, number, number]; sea?: SeaGlint };
+  faceAt_s?: number;
+  /** A world's ground under clouds: the kernel's date its weather is for, seconds (Y5s). */
+  skyAt_s?: number; quick?: boolean; flow?: AirFlow; ground?: TrueTexture; clouds?: TrueTexture; cloudsNext?: CloudDecks | null; air?: AirShape; flatten?: number; stretch?: [number, number, number]; sea?: SeaGlint };
 
 const watchers = new Map<string, Set<() => void>>();
 const note = (key: string) => {
@@ -40,8 +42,8 @@ class Watched<V> extends Map<string, V> {
 
 /** Faces read for True, by `system|world` (a string: why the world has none to show). */
 export const trueSurfaces = new Watched<TrueTexture | string>();
-/** Plume facts from the same reads (the world's surface record). */
-export const truePlumes = new Watched<PlumeFacts>();
+/** VE1: its volcanoes at work, at the date last read for (`readEruptions`). */
+export const trueEruptions = new Watched<EruptionFacts>();
 /** What a world's True face could not show as it is (renderer true-air.ts). */
 export const trueSaid = new Watched<string[]>();
 /** Its clouds, ground under them, air and shape. */
@@ -56,6 +58,22 @@ export const trueRoughAirs = new Watched<TrueAir>();
 const roughAirReading = new Map<string, Promise<TrueAir | null>>();
 /** The air to wear with a world's quick first face, once read (`readRoughWorld` asks for it); null for none. */
 export const roughAir = (key: string): Promise<TrueAir | null> => roughAirReading.get(key) ?? Promise.resolve(null);
+
+const FACE_RUNNING_S = 2 * constant("day");
+const FACE_REST_S = constant("day") / 4;
+/**
+ * Whether a kept look is for too different a date to be worn at `at_s` (the kernel's date in view). A giant's face is one
+ * date's stirred picture: read again a couple of days on while the clock runs, and a quarter of a day once it rests (or
+ * after a quick read). Clouds over a ground are one day's weather: kept while the clock runs, read again once it rests.
+ * Kept for a whole month of the world's year, they were whatever day another card had first asked for (1 Jan 2027).
+ */
+export function faceStale(a: Pick<TrueAir, "faceAt_s" | "skyAt_s" | "quick"> | undefined, at_s: number, running: boolean): boolean {
+  if (a?.faceAt_s !== undefined) {
+    const off = Math.abs(at_s - a.faceAt_s);
+    return running ? off >= FACE_RUNNING_S : off >= FACE_REST_S || !!a.quick;
+  }
+  return !running && a?.skyAt_s !== undefined && Math.abs(at_s - a.skyAt_s) >= FACE_REST_S;
+}
 
 /** Call `f` whenever `system|world`'s look changes; returns the way to stop. */
 export function onTrue(key: string, f: () => void): () => void {
@@ -227,7 +245,7 @@ export async function readRoughWorld(ctx: StoreContext, system: string, address:
 }
 
 /**
- * Read one world's True look into the store, once: its face (ground, clouds and air, or a giant's decks), plumes,
+ * Read one world's True look into the store, once: its face (ground, clouds and air, or a giant's decks),
  * shape and seas' glint, with any finer ground already read laid over it. Concurrent asks share the read; a world
  * already in the store is not read again.
  */
@@ -246,18 +264,15 @@ export async function readTrueWorld(ctx: StoreContext, system: string, address: 
   if (on && on.picture === picture) return on.read;
   wanted.set(key, picture);
   const p = (async () => {
-    // Ground, then today's clouds and haze; a giant is its cloud decks (renderer true-air.ts). The surface record
-    // read on the way carries the world's plume facts (renderer plumes.ts).
-    let record: unknown = null;
+    // Ground, then today's clouds and haze; a giant is its cloud decks (renderer true-air.ts).
     const k = ctx.session as unknown as FaceReader;
     const season = seasonKey(await campaignAt(ctx.session), hooks.year_s);
-    // The session's own methods, bound to it (they use its private state), with its tile read noting the record.
+    // The session's own methods, bound to it (they use its private state).
     const reader = new Proxy(k, {
       get: (t, p) =>
         p === "surfaceTiles"
           ? async (a: string, b: string) => {
               const r = await ctx.session.surfaceTiles(a, b, undefined, season);
-              if (r.ok) record = r.record ?? null;
               if (r.ok) hooks.tiles?.(r);
               return r;
             }
@@ -326,8 +341,6 @@ export async function readTrueWorld(ctx: StoreContext, system: string, address: 
         if (p) put(p.still, p.final);
       };
     }
-    const pf = plumeFacts(record);
-    if (pf) truePlumes.set(key, pf);
     // How much its spin flattens it (TA6), or a locked moon's three axes (P10b).
     const shape = await readTrueShape(ctx.session as unknown as ShapeReader, system, address);
     // The campaign's own chains that start when True draws a world, after the kernel's (CT2).
@@ -341,7 +354,9 @@ export async function readTrueWorld(ctx: StoreContext, system: string, address: 
     // A giant's winds, read with its face: a view that turns it may carry its bands and storms by them (VP-A1).
     // With the kernel's date it was read for (JB7: the view rolls it from there, the chart reads it again away from it).
     const flowOf = typeof f !== "string" && f.flow ? { flow: f.flow, ...(f.at_s !== undefined ? { faceAt_s: f.at_s } : {}), ...(quick ? { quick: true } : {}) } : {};
-    if (typeof f !== "string" && (f.clouds || f.air || f.flow || "flatten" in flat || "stretch" in flat || sea)) trueAirs.set(key, { ...flowOf, ...(f.ground ? { ground: f.ground } : {}), ...(f.clouds ? { clouds: f.clouds } : {}), ...(f.air ? { air: f.air } : {}), ...flat, ...seaOf });
+    // Clouds over a ground are one day's weather: the date goes with them, so a view at another date reads them again.
+    const skyOf = typeof f !== "string" && !f.flow && f.clouds && !f.clouds.clear && f.sky_at_s !== undefined ? { skyAt_s: f.sky_at_s } : {};
+    if (typeof f !== "string" && (f.clouds || f.air || f.flow || "flatten" in flat || "stretch" in flat || sea)) trueAirs.set(key, { ...flowOf, ...skyOf, ...(f.ground ? { ground: f.ground } : {}), ...(f.clouds ? { clouds: f.clouds } : {}), ...(f.air ? { air: f.air } : {}), ...flat, ...seaOf });
     // The face last, with finer tiles already read on this page (VP3 part 2) laid over it, so a watcher that sees the
     // face sees its air and shape with it.
     // Read while the clock runs (JB7), a giant's face waits for its folds rather than showing its mixed face between
@@ -359,5 +374,31 @@ export async function readTrueWorld(ctx: StoreContext, system: string, address: 
     if (reading.get(key)?.read === p) reading.delete(key);
   });
   reading.set(key, { picture, read: p });
+  return p;
+}
+
+const eruptionsOf = new Map<string, { picture: string | undefined; said: EruptionFacts | null }>();
+const eruptionsReading = new Map<string, Promise<void>>();
+/**
+ * VE1: a world's volcanoes at a date, into `trueEruptions`: read again only once the date leaves the time the kernel
+ * says the same plumes stand, or the world is edited. Asked after its ground is read, which the answer is free on. A
+ * second asker while one read is under way waits for that one.
+ */
+export function readEruptions(ctx: StoreContext, system: string, address: string, at_s: number): Promise<void> {
+  const key = `${system}|${address}`;
+  const under = eruptionsReading.get(key);
+  if (under) return under;
+  const p = (async () => {
+    if (!ctx.session.readEruptions) return;
+    const picture = await ctx.session.pictureKey?.(system, address);
+    // A quiet world's answer runs out too: its vents may wake.
+    const had = eruptionsOf.get(key);
+    if (had && had.picture === picture && (!had.said || eruptionsHold(had.said, at_s))) return;
+    const r = await ctx.session.readEruptions(system, address, at_s);
+    eruptionsOf.set(key, { picture, said: r.ok ? r.read : null });
+    if (r.ok && (r.read.floors.length || r.read.plumes.length)) trueEruptions.set(key, r.read);
+    else trueEruptions.delete(key);
+  })().finally(() => eruptionsReading.delete(key));
+  eruptionsReading.set(key, p);
   return p;
 }

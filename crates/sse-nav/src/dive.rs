@@ -148,8 +148,6 @@ const SLANTS: [f64; 6] = [1.0, 0.8, 0.65, 0.55, 0.45, 0.35];
 /// How much of its speed it tries burning off before the air, least first. The burn is taken as done at once
 /// (fudge register DV1-braked-entry).
 const BRAKED: [f64; 6] = [0.0, 0.1, 0.2, 0.3, 0.45, 0.6];
-/// Most push over its weight a climb out of thick air is flown at, where more would be lost to drag.
-const THROTTLED: f64 = 2.0;
 /// A climb starting with less push than this over its weight isn't flown.
 const LEAST_PUSH: f64 = 1.02;
 /// Less than this either way is as much as before, kg: what the words round off.
@@ -452,28 +450,24 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
         let Ok(full) = (v.rocket)(kg) else {
             continue;
         };
-        for throttle in [1.0, THROTTLED / spare(kg)] {
-            if throttle > 1.0 {
-                continue;
+        // The climb eases its engines off by itself in thick air.
+        let Ok(a) = ascend(climb, &site, &full, None) else {
+            continue;
+        };
+        if a.outcome.result != "orbit" {
+            fell.get_or_insert(a);
+            continue;
+        }
+        let r_orbit = w.radius_m + a.outcome.target_m;
+        let (one, two) = hohmann_dv(w.gm, r_orbit, w.parking_m);
+        let fare = burns(a.outcome.mass_in_orbit_kg, one + two, exhaust);
+        let back = a.outcome.propellant_left_kg - fare;
+        if back >= 0.0 {
+            if best.as_ref().is_none_or(|b| back > b.1) {
+                best = Some((kg, back, a));
             }
-            let Ok(a) = ascend(climb, &site, &held_back(&full, throttle), None) else {
-                continue;
-            };
-            if a.outcome.result != "orbit" {
-                fell.get_or_insert(a);
-                continue;
-            }
-            let r_orbit = w.radius_m + a.outcome.target_m;
-            let (one, two) = hohmann_dv(w.gm, r_orbit, w.parking_m);
-            let fare = burns(a.outcome.mass_in_orbit_kg, one + two, exhaust);
-            let back = a.outcome.propellant_left_kg - fare;
-            if back >= 0.0 {
-                if best.as_ref().is_none_or(|b| back > b.1) {
-                    best = Some((kg, back, a));
-                }
-            } else if low.as_ref().is_none_or(|b| back + fare > b.1) {
-                low = Some((kg, back + fare, a));
-            }
+        } else if low.as_ref().is_none_or(|b| back + fare > b.1) {
+            low = Some((kg, back + fare, a));
         }
     }
     let home = best.is_some();
@@ -546,17 +540,6 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
         )
     };
     out
-}
-
-/// The same craft with its engines held back to a share of their push.
-// plumbing: one share laid on each engine's push
-fn held_back(r: &Rocket, share: f64) -> Rocket {
-    let mut r = r.clone();
-    for e in r.stages.iter_mut().flat_map(|s| &mut s.engines) {
-        e.thrust_n = e.thrust_n.map(|n| n * share);
-        e.vacuum_thrust_n = e.vacuum_thrust_n.map(|n| n * share);
-    }
-    r
 }
 
 /// The heat a skin gives off when it is as warm as this, W/m²: what the air round it must

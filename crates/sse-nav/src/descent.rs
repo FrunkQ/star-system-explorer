@@ -736,10 +736,10 @@ pub fn with_last_blast(
         d
     };
     if v.let_go_m.is_some() {
-        return keeps("no last blast: its engines let it go before the ground".into());
+        return keeps("no hoverslam: its engines let it go before the ground".into());
     }
     if e.over_push.unwrap_or(s.last_blast.push) < 1.0 {
-        return keeps("no last blast: its engines may not push that hard".into());
+        return keeps("no hoverslam: its engines may not push that hard".into());
     }
     v.last_blast = true;
     let d = if steady.outcome.method == "engines-from-orbit" {
@@ -756,11 +756,11 @@ pub fn with_last_blast(
     v.last_blast = false;
     keeps(if fired {
         format!(
-            "no last blast: it would end in a {}, so it slows evenly",
+            "no hoverslam: it would end in a {}, so it slows evenly",
             d.outcome.result.replace('-', " ")
         )
     } else {
-        "no last blast: its engines cannot hold it up here with any push to spare".into()
+        "no hoverslam: its engines cannot hold it up here with any push to spare".into()
     })
 }
 
@@ -931,14 +931,14 @@ fn fly(
             .filter(|k| !burning && crate::glide::takes_over(k, w, mass, speed, a_snd))
         {
             let from = crate::glide::State {
-                t_s: t,
+                flown_s: t,
                 h_m: h,
                 speed_m_s: speed,
                 gamma,
                 x_m: x,
             };
             let mut d = crate::glide::bring_in(s, w, k, mass, v.touchdown_m_s, from);
-            (t, h, x) = (d.at.t_s, d.at.h_m, d.at.x_m);
+            (t, h, x) = (d.at.flown_s, d.at.h_m, d.at.x_m);
             speed = d.sink_m_s;
             peak_g = peak_g.max(d.peak_g);
             events.append(&mut d.events);
@@ -1207,7 +1207,7 @@ fn fly(
                         t_s: t,
                         kind: "last-blast".into(),
                         text: format!(
-                            "last blast at {:.0} m, {:.0} m/s: up to {:.0}% of full push",
+                            "hoverslam at {:.0} m, {:.0} m/s: up to {:.0}% of full push",
                             h - ground,
                             speed,
                             100.0 * k.most / a_max

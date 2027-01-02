@@ -25,11 +25,16 @@ export function cieXyz(nm: number): [number, number, number] {
 /** The eye's range, nm (the light table's `eye.from_nm`, `to_nm`): lines outside add nothing. */
 const EYE_NM: readonly [number, number] = [380, 780];
 
+/** XYZ to linear sRGB, negatives clipped. */
+const toLinear = (X: number, Y: number, Z: number): [number, number, number] => [
+  Math.max(0, 3.2406 * X - 1.5372 * Y - 0.4986 * Z),
+  Math.max(0, -0.9689 * X + 1.8758 * Y + 0.0415 * Z),
+  Math.max(0, 0.0557 * X - 0.204 * Y + 1.057 * Z),
+];
+
 /** Summed XYZ to linear sRGB, negatives clipped, brightest channel 1 (`colour_of_lines`' `from_xyz`). */
 function toRgb(X: number, Y: number, Z: number): [number, number, number] {
-  const r = Math.max(0, 3.2406 * X - 1.5372 * Y - 0.4986 * Z);
-  const g = Math.max(0, -0.9689 * X + 1.8758 * Y + 0.0415 * Z);
-  const b = Math.max(0, 0.0557 * X - 0.204 * Y + 1.057 * Z);
+  const [r, g, b] = toLinear(X, Y, Z);
   const hi = Math.max(r, g, b);
   return hi > 0 ? [r / hi, g / hi, b / hi] : [0, 0, 0];
 }
@@ -38,6 +43,12 @@ function toRgb(X: number, Y: number, Z: number): [number, number, number] {
 export function lineRgb(lambda_m: number): [number, number, number] {
   return linesRgb([{ at_m: lambda_m, power_w: 1 }]);
 }
+
+/**
+ * One line's light, linear sRGB, for each watt where a watt of the eye's best green would be 1. Not by its luminance
+ * alone: violet light is almost none of that and still fills a screen's blue, so lines of unlike colours are added so.
+ */
+export const lineLight = (nm: number): [number, number, number] => (nm < EYE_NM[0] || nm > EYE_NM[1] ? [0, 0, 0] : toLinear(...cieXyz(nm)));
 
 /** The colour of light that is all in lines, each a wavelength and a power: their XYZ summed, then as `lineRgb`. */
 export function linesRgb(lines: readonly { at_m: number; power_w: number }[]): [number, number, number] {

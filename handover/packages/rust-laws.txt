@@ -213,6 +213,7 @@ crates/sse-hazard/src/lib.rs::edge
 crates/sse-hazard/src/lib.rs::on_shell
 crates/sse-hazard/src/lib.rs::pick
 crates/sse-kernel/src/adopt.rs::drawn_tilt_deg
+crates/sse-kernel/src/clock.rs plumbing 1 grew 2027-01-01: W-season, a date as the weather counts days, the whole days as integers so none are lost to rounding
 crates/sse-kernel/src/conventions.rs::angles
 crates/sse-kernel/src/conventions.rs::axes
 crates/sse-kernel/src/conventions.rs::norm
@@ -248,9 +249,9 @@ crates/sse-kernel/src/orbits.rs::from_elements
 crates/sse-kernel/src/orbits.rs::norm
 crates/sse-kernel/src/orbits.rs::orbits_at
 crates/sse-kernel/src/orbits.rs::perifocal
-crates/sse-kernel/src/orbits.rs::perihelion_seasons
 crates/sse-kernel/src/orbits.rs::rehost
 crates/sse-kernel/src/orbits.rs::rotation
+crates/sse-kernel/src/orbits.rs::seasons
 crates/sse-kernel/src/orbits.rs::unit
 crates/sse-kernel/src/place_chain.rs::chain_at
 crates/sse-kernel/src/place_chain.rs::len
@@ -468,9 +469,6 @@ crates/sse-sky/src/healpix.rs::isqrt
 crates/sse-sky/src/healpix.rs::pixel
 crates/sse-sky/src/healpix.rs::pixel_vec
 crates/sse-sky/src/healpix.rs::pixel_z_phi
-crates/sse-small/src/comet.rs::activity
-crates/sse-small/src/comet.rs::flux
-crates/sse-small/src/comet.rs::onset_au
 crates/sse-small/src/dust.rs::at
 crates/sse-small/src/dust.rs::drift_eccentricity
 crates/sse-small/src/dust.rs::dust
@@ -501,6 +499,9 @@ crates/sse-small/src/ring.rs::omega
 crates/sse-small/src/ring.rs::reflectance_of_w
 crates/sse-small/src/ring.rs::slab_w
 crates/sse-small/src/ring.rs::structure
+crates/sse-surface/src/eruption.rs plumbing 2 grew 2027-01-01: VE3, one plume shared out over jets laid along lines round a pole, and places laid evenly over a world with the blocks asked of each; what starts, feeds, lifts and darkens a plume are blocks
+crates/sse-surface/src/ice_hops.rs plumbing 5 grew 2027-01-01: IF1, a worked-out table and the settled map read between their cells, its edge moved by noise, and a relaxation that smooths a map; how much leaves, hops and lands are blocks
+crates/sse-surface/src/tide_cracks.rs plumbing 6 grew 2027-01-01: IF2, geometry: directions on a sphere, the most of an answer over a grid, a walk along a given direction, how far a point is from a line; the pull, the crack and the stain are blocks
 crates/sse-survey/src/lib.rs::cos_inclination
 crates/sse-survey/src/lib.rs::photometric_noise_ppm
 crates/sse-survey/src/lib.rs::position_wobble
@@ -600,6 +601,7 @@ crates/sse-formation/src/secular.rs plumbing 4 grew 2026-12-27: RB6b, reading a 
 crates/sse-formation/src/spectral.rs plumbing 3 grew 2026-12-27: reading the class table, and an even grid of samples
 crates/sse-formation/src/violent.rs plumbing 8 grew 2026-12-27: the books of an impact and a near miss (momentum and energy kept), even draws turned into angles, a solver for a pair of orbits
 crates/sse-kernel/src/built_ground.rs plumbing 1 grew 2026-12-30: MG16, hands each zone of a planned ground to the life laws and its farms to the flow built.farm, and adds up the shares
+crates/sse-kernel/src/comet.rs plumbing 3 grew 2027-01-01: SB5, a comet's facts looked up and its answer written down and rounded
 crates/sse-kernel/src/cosmos.rs plumbing 7 grew 2026-12-27: clock to whole seconds; the laws are blocks
 crates/sse-kernel/src/dams.rs plumbing 3 grew 2026-12-27: a direction as a latitude and longitude, which rivers lie near a place, and handing the lake's and storm's numbers to the blocks
 crates/sse-kernel/src/descent.rs plumbing 1 grew 2027-01-01: LA1, the share of their push engines keep in thick air, which a block gives for the craft's own parts, laid on the figure its maker states
@@ -611,8 +613,10 @@ crates/sse-kernel/src/galaxy_spin.rs plumbing 1 grew 2026-12-27: reads the kept 
 crates/sse-kernel/src/hang_line.rs plumbing 3 grew 2026-12-31: HL1, a world, its air and a design gathered for the blocks; how a craft stands and what a tow is told by, gathered the same way
 crates/sse-kernel/src/hop.rs plumbing 1 grew 2026-12-28: the flown path held against the height map, a comparison of two heights
 crates/sse-kernel/src/living.rs plumbing 1
-crates/sse-kernel/src/nav.rs plumbing 1 grew 2026-12-28: MG1, a world's turn timed by counting turns of its own drawn axes between two dates
+crates/sse-kernel/src/local_stars.rs plumbing 2 grew 2027-01-01: LG2, the nearest point of two straight paths and the window split at the star field's frames
 crates/sse-kernel/src/motion.rs plumbing 1 grew 2027-01-01: MP1, the arrow square to a place and its motion, read off a published table
+crates/sse-kernel/src/nav.rs plumbing 1 grew 2026-12-28: MG1, a world's turn timed by counting turns of its own drawn axes between two dates
+crates/sse-kernel/src/ops/ground.rs plumbing 1 grew 2027-01-01: W-season, the day a world's northern spring falls nearest the date asked, from the orbit's own phase
 crates/sse-kernel/src/orbits.rs plumbing 2 grew 2027-01-01: the direction of a place on an ellipse, read off its two axes, and a spin axis leant from its orbit's pole (geometry)
 crates/sse-kernel/src/orbits/planes.rs plumbing 2 grew 2027-01-01: MP1, the angle between a planet's spin and its orbit, and one leant toward the other by the flow's angle; the laws are blocks
 crates/sse-kernel/src/sightings.rs plumbing 2 grew 2026-12-27: VS3, a star's direction and motion turned from the catalogue's axes to the sky's, and from those to the galaxy's
@@ -647,9 +651,11 @@ crates/sse-nav/src/star_burns.rs plumbing 2 grew 2026-12-27: a speed written as 
 crates/sse-nav/src/tow.rs plumbing 1 grew 2026-12-31: HL1, two craft and the line's weights between them stepped by Newton's laws, on hang.rs's own springs
 crates/sse-record/src/groundlay.rs plumbing 6 grew 2026-12-28: geometry of a dug or filled shape: a unit vector, a place as a direction, the cap round a line, the distance to it, the fade at its side, the distance to a pair of ruts beside it
 crates/sse-sky/src/glow.rs plumbing 1
+crates/sse-small/src/comet.rs plumbing 2 grew 2027-01-01: SB5, a search by halves for where an ice wakes, and the ices added up through their blocks
+crates/sse-small/src/comet_light.rs plumbing 11 grew 2027-01-01: SB5, vectors and covariances, a grain stepped along its path, and the past, the sizes and the orbit cut into pieces for the blocks
 crates/sse-surface/src/air_above.rs plumbing 2 grew 2027-01-01: reads between two levels of an air, and the straight line of sse.surface.air_column read backward (HA1)
 crates/sse-surface/src/air_mass.rs plumbing 1 grew 2026-12-30: solves the balance of land and sea air over the grid, a row at a time; how far air is carried is sse.surface.air_mass_reach (SE1)
-crates/sse-surface/src/atlas.rs plumbing 29 grew 2026-12-30: a tile's heights and covers alone, for a reader of nothing else; the cube-face grid, which features touch a tile, slopes between samples, rounding for storing, and the scattered drawn form of worn pits with its scaling (how tall they stand is sse.crater.pit_height), where a lake or a kind of rock ends between two plate cells (L7i), how a coast wanders between them, its sizes and the bound on coarser ground (L7k, a fudge row), and whether finished ground stands below the sea (L7n); the laws are blocks
+crates/sse-surface/src/atlas.rs plumbing 31 grew 2027-01-01: IF3, two means over a lattice of places so a part map and made ground meet level, and the land's heights gathered at a coarse step
 crates/sse-surface/src/caves.rs plumbing 3 grew 2026-12-27: walks the cells round a site and reads a key back to a place; the laws are blocks
 crates/sse-surface/src/climate.rs plumbing 3 grew 2026-12-31: counts land and coast cells by latitude, and adds up lakes' areas by latitude (TS2)
 crates/sse-surface/src/climate_map.rs plumbing 4
@@ -657,13 +663,15 @@ crates/sse-surface/src/composition.rs plumbing 1 grew 2027-01-01: RF1, groups th
 crates/sse-surface/src/core.rs plumbing 1
 crates/sse-surface/src/cover.rs plumbing 3
 crates/sse-surface/src/dam.rs plumbing 13 grew 2026-12-27: geometry on a flat sheet, and the lake filled cell by cell, lowest ground first; the dam's law is block sse.surface.dam_lake
+crates/sse-surface/src/faults.rs plumbing 2 grew 2027-01-01: shares a running total out over a world's cliffs in turn, and says where a cliff's drawn shape ends; their number, sizes and dates' stretch are blocks (TX2a)
 crates/sse-surface/src/flood.rs plumbing 6 grew 2026-12-27: cuts read across the valley, strips added up, a level found by halving; the speed is block sse.surface.flood_speed
+crates/sse-surface/src/frozen_air.rs plumbing 9 grew 2027-01-01: IF3, ramps between two values, a level sought by halving, area counted from the lowest ground up, tables read between their rows, and three grounds mixed by their shares; what makes the ice, the haze, the frost and the apron are blocks; VE3, how deep its ice lies at a place, read off the same plain and land
 crates/sse-surface/src/giant_field.rs plumbing 1 grew 2026-12-27: reads a table between its rows
 crates/sse-surface/src/ground.rs plumbing 1 grew 2026-12-27: a smooth random direction for tilted beds
-crates/sse-surface/src/ice_ground.rs plumbing 1
+crates/sse-surface/src/ice_ground.rs plumbing 2 grew 2027-01-01: the ice-from-density reading split out so a comet with no makeup on record asks the same block
 crates/sse-surface/src/impacts.rs plumbing 8 grew 2026-12-28: edges and bearings on the sphere, a flood's level by halving, a root search played back as halvings, crater sizes added up; the laws are blocks
 crates/sse-surface/src/landforms.rs plumbing 6 grew 2026-12-27: the grid of size classes, headings and cells round a site; the laws are blocks
-crates/sse-surface/src/measured.rs plumbing 3 grew 2026-12-27: statistics and edges of measured heights read from files, and the edges of a finer patch's area on the sphere (LS1)
+crates/sse-surface/src/measured.rs plumbing 4 grew 2027-01-01: IF3, a percentile of the slopes of the blocks a part map measured
 crates/sse-surface/src/named.rs plumbing 2 grew 2026-12-27: the middle of a group of cells, and features named by counting them
 crates/sse-surface/src/ocean_cover.rs plumbing 2 grew 2026-12-30: draws each gyre, and each ring current right round a world, as lines on the map; the warmth, speed and steering are blocks (OC1, OC3)
 crates/sse-surface/src/plates.rs plumbing 5 grew 2026-12-27: the grid of cells, a random first pattern, plates turned about their poles and their edges found; the laws are blocks
@@ -693,14 +701,19 @@ crates/sse-weather/src/circulation.rs plumbing 2 grew 2026-12-27: RB6w, a walk u
 crates/sse-weather/src/colourants.rs plumbing 2 grew 2026-12-27: RB6w, a mean over the year's steps of the climate's own sunlight; a draw spread evenly in the logarithm
 crates/sse-weather/src/eddies.rs plumbing 7 grew 2026-12-27: RB6w, areas between latitudes, middles and draws of a size class, the fade in and out of a drawn thing, the draw of plumes; how many, how fast and how long are blocks
 crates/sse-weather/src/folds.rs plumbing 1 grew 2026-12-27: RB6w, geometry, a point turned about an axis
-crates/sse-weather/src/formations.rs plumbing 3 grew 2026-12-27: RB6w, a position stepped along the sphere at a given wind; the length and bearing of a wind's two parts
+crates/sse-weather/src/formations.rs plumbing 4 grew 2027-01-01: IF3, asks the sand laws and the speed of sound at each of the climate's latitudes
 crates/sse-weather/src/giants.rs plumbing 9 grew 2026-12-27: RB6w, a table read between its rows, a search and levels in pressure round laws that are blocks, a drift round a latitude circle, polygon sides, flat maps round a storm and ellipses
 crates/sse-weather/src/hooks.rs plumbing 1 grew 2026-12-27: RB6w, a storm the GM places, stepped along the steering wind
 crates/sse-weather/src/mixing.rs plumbing 2 grew 2026-12-27: RB6w, doublings the picture can show, from its pixels; one tridiagonal solve, its rates from blocks
 crates/sse-weather/src/place.rs plumbing 2 grew 2027-01-01: WX7, the patch of ground a storm comes to and its draw each day
-crates/sse-weather/src/rules.rs plumbing 1 grew 2026-12-27: RB6w, geometry, a point of a flat picture put back on the sphere
+crates/sse-weather/src/rules.rs plumbing 3 grew 2027-01-01: a date counted in years from a world's own spring and back; before it, a point of a flat picture put back on the sphere
 crates/sse-weather/src/sound_air.rs plumbing 2
 crates/sse-weather/src/stirred.rs plumbing 2 grew 2026-12-27: RB6w, the path solver's step control; the singular value and determinant of a 2 by 2 map
 crates/sse-weather/src/synoptic.rs plumbing 6 grew 2026-12-27: RB6w, noise summed and blended over slices, distance from a drawn curve, the normal curve and its inverse, and the older mark
 crates/sse-weather/src/way_down.rs plumbing 2 grew 2027-01-01: WX7, the slope of the sheet's vapour curve by a small step; the length of a step down the air
 crates/sse-weather/src/zonal.rs plumbing 1 grew 2026-12-27: RB6w, a storm's track stepped along the climate's wind
+crates/sse-cosmos/src/events.rs plumbing 1 grew 2027-01-01: R4, adds up the envelope's own densities where a system stands
+crates/sse-kernel/src/ops/small.rs plumbing 1 grew 2027-01-01: R4, gathers the galaxy's density and passing stars in SI for the comet blocks
+crates/sse-kernel/src/small.rs plumbing 3 grew 2027-01-01: R4, gathers the masses in a system, writes a picked body's record, and adds up what has left a cloud
+crates/sse-small/src/arrivals.rs plumbing 12 grew 2027-01-01: R4, which comets a date has: picks the planets, clouds and passing stars, runs the sse.comet blocks on them, and makes keyed draws from their rates
+crates/sse-small/src/dust.rs plumbing 1 grew 2027-01-01: R4, one comparison that was already here, now shared with the comets

@@ -96,3 +96,23 @@ fn an_edit_to_the_visibility_block_reaches_the_weather_report() {
     let v1 = sse_physics::with(&edited, real, sees);
     assert!(v0 > 0.0 && v1 < 0.5 * v0, "{v0} then {v1}");
 }
+
+/// A world's spring day moves its seasons and nothing it is kept under: years still number one apart, a day and its
+/// count of years agree both ways, and the climate's key is the same with and without it.
+#[test]
+fn a_spring_day_moves_the_seasons_and_no_key() {
+    let mut c = scenario::fixture("Earth");
+    let plain = serde_json::to_string(&c).unwrap();
+    let day = 5.047e12;
+    c.spring_day = Some(day - 100.0);
+    let ph = crate::rules::year_phase(&c, Date { day });
+    assert!((ph - 100.0 / c.year_days).abs() < 1e-4, "{ph}");
+    let y = crate::rules::years(&c, day);
+    assert!((crate::rules::years(&c, day + c.year_days) - y - 1.0).abs() < 1e-4);
+    assert!((crate::rules::day_of(&c, y) - day).abs() < 1e-2);
+    assert!((y - y.floor() - ph).abs() < 1e-4, "{y} {ph}");
+    // Asked a year on, the year nearest the origin is the same one, so the years keep their numbers.
+    c.spring_day = Some(day - 100.0 + c.year_days);
+    assert!((crate::rules::years(&c, day) - y).abs() < 1e-4);
+    assert_eq!(plain, serde_json::to_string(&c).unwrap());
+}

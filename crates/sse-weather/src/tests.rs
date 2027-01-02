@@ -238,6 +238,32 @@ fn dry_thin_air_worlds_keep_their_everyday_dust() {
         "no dust on wet Earth"
     );
     assert!(dust("Moon").iter().all(|t| *t == 0.0), "none in no air");
+    // IF3: nor where no wind slower than sound could lift it. The same cold
+    // dry world with air as thin as Triton's 14 microbar is clear; it was
+    // once hung with Mars's brown dust.
+    let mut thin = fixture("Mars");
+    thin.pressure_bar = 1.4e-5;
+    let cells = b.field(&thin, Date { day: 0.0 }, key, 4, &[]).cells;
+    assert!(cells
+        .iter()
+        .all(|c| c.aerosols.iter().all(|a| a.kind != "dust")));
+}
+
+/// IF3: an air that is the breath of its own ice grows warmer going up, so
+/// it has no clouds (Pluto's once had methane rain cloud over a third of it).
+#[test]
+fn air_off_its_own_ice_has_no_clouds() {
+    let b = block();
+    let mut c = fixture("Mars");
+    c.pressure_bar = 1.3e-5;
+    c.t_surface_k = 38.0;
+    c.gases = [("n2", 0.995), ("ch4", 0.005)]
+        .map(|(g, x)| (g.to_string(), x))
+        .into();
+    assert!(crate::circulation::condensation(&b.settings, &c).is_none());
+    // Titan's ground is too warm for its nitrogen to lie frozen: it has clouds.
+    let titan = fixture("Titan");
+    assert!(crate::circulation::condensation(&b.settings, &titan).is_some());
 }
 
 #[test]

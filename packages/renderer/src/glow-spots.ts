@@ -1,5 +1,4 @@
-// Small glows in a system on the one Light mechanism (UR2b part 2): a comet's coma, where a pair's stream strikes,
-// a fed disc's wind. Each is a few round emitters at one place, built once per shape as a light cloud
+// Small glows in a system on the one Light mechanism (UR2b part 2): where a pair's stream strikes, a fed disc's wind. Each is a few round emitters at one place, built once per shape as a light cloud
 // (gpu-light-cloud.ts) whose origin follows the place and whose size follows the drawing's scale, so a moving or
 // zooming view never rebuilds it. They replace the textured sprites (`GpuDraw.glows`) these were drawn as. Their
 // brightness is in the system view's own linear units (a star's face drawn at 1), as the sprites were: the view is not
@@ -30,17 +29,4 @@ export function spotCloud(s: GlowSpot, pixel_sr: number): LightCloud {
     rgb.set(p.rgb, 3 * i);
   });
   return { key: `spot|${s.key}`, at, sigma, rgb, origin: [-s.at[0], -s.at[1], -s.at[2]], size: s.radius, scale: 1, pixel_sr };
-}
-
-/**
- * Nested round emitters whose sum falls as one over the distance from the middle (a coma's light: material leaving
- * at a steady speed, Haser 1957), from `outer` of the radius in to `outer / 2^(n-1)`, their middles together `peak`:
- * each octave of radius holds light in proportion to its size, as 1/ρ does.
- */
-export function inverseRadius(peak: [number, number, number], outer = 0.4, n = 5): GlowSpot["parts"] {
-  const sum = 2 ** n - 1;
-  return Array.from({ length: n }, (_, k) => {
-    const w = 2 ** k / sum;
-    return { sigma: outer / 2 ** k, rgb: [peak[0] * w, peak[1] * w, peak[2] * w] as [number, number, number] };
-  });
 }

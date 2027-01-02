@@ -68,6 +68,9 @@ mod class_sample_tests;
 mod clock;
 #[cfg(test)]
 mod code_blocks_tests;
+mod comet;
+#[cfg(test)]
+mod comet_tests;
 #[cfg(test)]
 mod companion_worlds_tests;
 mod composition;
@@ -106,6 +109,8 @@ mod fact_units_tests;
 mod falling;
 #[cfg(test)]
 mod falling_tests;
+#[cfg(test)]
+mod fault_cliffs_tests;
 mod features;
 #[cfg(test)]
 mod features_tests;
@@ -121,6 +126,9 @@ mod flight_figures_tests;
 mod flights;
 #[cfg(test)]
 mod flights_tests;
+mod flow_tags;
+#[cfg(test)]
+mod flow_tags_tests;
 #[cfg(test)]
 mod fly_tests;
 #[cfg(test)]
@@ -252,6 +260,9 @@ mod physics_tests;
 mod place_chain;
 #[cfg(test)]
 mod place_chain_tests;
+pub mod pool;
+#[cfg(test)]
+mod pool_tests;
 #[cfg(test)]
 mod power_books_tests;
 #[cfg(test)]
@@ -299,6 +310,8 @@ mod slot;
 #[cfg(test)]
 mod slot_tests;
 mod small;
+#[cfg(test)]
+mod small_kept_tests;
 #[cfg(test)]
 mod small_tests;
 #[cfg(test)]
@@ -1113,6 +1126,8 @@ pub struct Kernel {
     /// lives here, keyed by its record, the physics hash and the kernel
     /// stamp; dropping any of it changes no answer.
     kept: sse_kept::Store,
+    /// EXPERIMENT: the work given out to other kernels ([`pool`]).
+    queue: pool::Queue,
     /// The kernel stamp in every key: the hash of the kernel's own code where
     /// the host gives it ([`Kernel::set_stamp`]), else the crate version.
     stamp: String,
@@ -1161,7 +1176,9 @@ pub fn error_kind(code: &str) -> &'static str {
         "missing_input" | "dimension" | "empty_batch" | "exclusive_tag" | "mixed_batch"
         | "not_a_giant" => "bad_argument",
         "already_adopted" | "already_imported" | "already_made" | "not_from_a_sheet" | "taken"
-        | "grown_from_star" | "is_a_copy" | "copy_behind" | "copy_differs" => "conflict",
+        | "grown_from_star" | "is_a_copy" | "copy_behind" | "copy_differs" | "not_kept" => {
+            "conflict"
+        }
         "not_started_here" | "not_enough" | "rules" | "capture_apart" | "voyage_too_far"
         | "program_limit" | "not_permitted" | "cannot_fly" | "cannot_hold" | "too_many_tiles"
         | "nothing_to_fix" | "out_of_range" | "cannot_float" | "too_shallow" => "refused",
@@ -1844,6 +1861,7 @@ impl Kernel {
             reports: vec![],
             reference: None,
             kept: sse_kept::Store::new(keep_mode(), sse_kept::DEFAULT_BUDGET),
+            queue: Default::default(),
             stamp: format!("sse-kernel {KERNEL_VERSION}"),
             caller: sse_core::access::Caller::gm(),
             rules: None,
@@ -1972,6 +1990,10 @@ impl Kernel {
 
     /// Handle one JSON request; always returns one JSON response.
     pub fn handle_json(&mut self, req: &str) -> String {
+        #[cfg(test)]
+        if let Some(answer) = pool_tests::through_a_pool(self, req) {
+            return answer;
+        }
         let resp = match serde_json::from_str::<Request>(req) {
             Ok(r) => self.handle(r),
             Err(e) => parse_error(req, e),
@@ -2426,6 +2448,7 @@ impl Kernel {
         for (a, f) in u.record.state_at(at).facts {
             state.facts.entry(a).or_default().extend(f);
         }
+        let said = self.flow_tags(at_s);
         let mut tags = BTreeMap::new();
         for (a, f) in &state.facts {
             let subject = sse_sift::Subject {
@@ -2438,17 +2461,15 @@ impl Kernel {
                 now_s: at_s,
                 ..Default::default()
             };
-            let t: std::collections::BTreeSet<String> = self
-                .observe
-                .rules
-                .apply_authored(
-                    &subject,
-                    &BTreeMap::new(),
-                    &sse_sift::authored_tags(f),
-                    Some(&u.seed),
-                )
-                .into_keys()
-                .collect();
+            let t: std::collections::BTreeSet<String> = flow_tags::tags_on(
+                &self.observe.rules,
+                &subject,
+                &sse_sift::authored_tags(f),
+                Some(&u.seed),
+                said.get(&a.to_string()),
+            )
+            .into_keys()
+            .collect();
             if !t.is_empty() {
                 tags.insert(a.clone(), t);
             }
@@ -2916,6 +2937,7 @@ impl Kernel {
             )
         })?;
         let elapsed_myr = clock::elapsed_myr(&u.chronicle);
+        let pins = cosmos::star_pins(&state)?;
         let (seed, root, home) = (u.seed, u.root.clone(), u.home());
         cosmos::with_world(&seed, &root, &home, None, |st, w, now_myr| {
             let now = now_myr + elapsed_myr;
@@ -2937,9 +2959,75 @@ impl Kernel {
                 address: star.clone(),
                 path: sse_cosmos::events::SitePath::Orbit(pin.orbit.clone()),
             };
-            let x = ev
+            let mut x = ev
                 .exposure(&site, from, to)
                 .map_err(|e| err("bad_request", e))?;
+            // LG2: over the campaign's lived time the close passes are the
+            // real ones of the star field, and the drawn ones there go.
+            let (ra, rb) = local_stars::real_pass_span(st, now_myr, now);
+            let (ra, rb) = (ra.max(from), rb.min(to));
+            let au = sse_physics::warmth::au_m();
+            let pc = sse_physics::constant_or_base("pc").unwrap_or(f64::NAN);
+            let mut real = 0;
+            if ra < rb {
+                x.hits.retain(|h| {
+                    !(h.kind == sse_cosmos::events::Kind::Encounter
+                        && h.occurred_myr >= ra
+                        && h.occurred_myr < rb)
+                });
+                for p in local_stars::real_passes(st, &pins, &pin, ra, rb)? {
+                    let (b, v, mass) = (p.closest_pc, p.speed_kms, p.star.mass_msun);
+                    let shower = b <= w.cp.events.shower_pc;
+                    let who = &p.star.address;
+                    x.hits.push(sse_cosmos::events::Hit {
+                        kind: sse_cosmos::events::Kind::Encounter,
+                        id: format!("{star}/pass/{who}"),
+                        occurred_myr: p.closest,
+                        activated_myr: p.closest,
+                        until_myr: p.closest,
+                        distance_pc: b,
+                        harmful: false,
+                        remnant: false,
+                        shower,
+                        dose: mass / (b.max(1.0e-4) * v.max(1.0)),
+                        passage: Some([b, v, mass]),
+                        why: format!(
+                            "{who}, a {mass:.2} solar-mass star of the galaxy's own field, passes {:.0} au away at {v:.0} km/s{}",
+                            b * pc / au,
+                            if shower { "; it shakes the outer comet cloud and a comet shower falls inward over the next few Myr" } else { "" }
+                        ),
+                    });
+                    real += 1;
+                }
+                x.hits.sort_by(|a, b| {
+                    a.activated_myr
+                        .total_cmp(&b.activated_myr)
+                        .then_with(|| a.id.cmp(&b.id))
+                });
+            }
+            // What each pass strips: the orbit beyond which it unbinds the
+            // system's bodies, and whether the passer could keep one.
+            let host = pin.mass_msun + pin.companions.iter().map(|c| c.mass_msun).sum::<f64>();
+            let worlds = local_stars::worlds_of(&state, &sys);
+            let mut passes = vec![];
+            for h in &x.hits {
+                let Some([b, v, mass]) = h.passage else {
+                    continue;
+                };
+                let (loose, keeps) = local_stars::pulls_loose(host, mass, b, v)?;
+                passes.push(serde_json::json!({
+                    "id": h.id,
+                    "t_myr": h.occurred_myr,
+                    "real": h.id.contains("/pass/"),
+                    "strips_beyond_au": loose / au,
+                    "capture_possible": keeps,
+                    "worlds_beyond": worlds
+                        .iter()
+                        .filter(|w| w.1 > loose)
+                        .map(|w| w.0.clone())
+                        .collect::<Vec<_>>(),
+                }));
+            }
             let mut counts: BTreeMap<String, usize> = BTreeMap::new();
             for h in &x.hits {
                 *counts.entry(adopt::json_name(&h.kind)).or_insert(0) += 1;
@@ -2954,8 +3042,13 @@ impl Kernel {
                 "harmful": x.hits.iter().filter(|h| h.harmful).count(),
                 "showers": x.hits.iter().filter(|h| h.shower).count(),
                 "hits": x.hits,
+                "real_passes": {"from_myr": ra, "to_myr": rb.max(ra), "found": real},
+                "passes": passes,
+                "worlds_checked": worlds.len(),
                 "model": [
                     "G6's event layer on the slot star's own orbit: supernovae, kilonovae and gamma-ray bursts from every cell the path comes within reach of, per time bin, from the galaxy's rates there; nucleus episodes, mergers and starbursts of the galaxy; close passes and spiral-arm crossings (sse-cosmos events.rs)",
+                    "LG2: over the campaign's lived time (real_passes, anchored at its start, at most 10 Myr) the close passes are the galaxy's own stars passing on their orbits; the drawn ones there are dropped, so none is counted twice. Outside it they are drawn from the same rate",
+                    "passes: the orbit beyond which each pass unbinds the system's bodies (impulse approximation; never more than the pass distance), the system's own worlds out there (worlds_beyond: on its record they stay until a GM or the history writes them gone), and whether the passer is slow enough to keep one",
                 ],
             }))
         })
@@ -3361,7 +3454,12 @@ impl Kernel {
 
     /// `withdraw` and `restore`: the authored `withdrawn` mark on one
     /// address (paste support, `withdraw.rs`).
-    fn set_withdrawn(&mut self, address: &str, at_s: i64, on: bool) -> Result<Response, Response> {
+    pub(crate) fn set_withdrawn(
+        &mut self,
+        address: &str,
+        at_s: i64,
+        on: bool,
+    ) -> Result<Response, Response> {
         let u = self.universe()?;
         let a = in_universe(&u.root, address)?;
         let state = u.chronicle.state_at(UniverseTime::seconds(at_s));
@@ -3793,6 +3891,7 @@ impl Kernel {
             }
         }
         let none = BTreeMap::new();
+        let said = self.flow_tags(at_s);
         for (a, f) in &state.facts {
             let subject = sse_sift::Subject {
                 address: Some(a.clone()),
@@ -3804,16 +3903,14 @@ impl Kernel {
                 now_s: at_s,
                 ..Default::default()
             };
-            for t in self
-                .observe
-                .rules
-                .apply_authored(
-                    &subject,
-                    &BTreeMap::new(),
-                    authored.get(a).unwrap_or(&none),
-                    Some(&u.seed),
-                )
-                .into_keys()
+            for t in flow_tags::tags_on(
+                &self.observe.rules,
+                &subject,
+                authored.get(a).unwrap_or(&none),
+                Some(&u.seed),
+                said.get(&a.to_string()),
+            )
+            .into_keys()
             {
                 tags.entry(a.clone()).or_default().insert(t);
             }

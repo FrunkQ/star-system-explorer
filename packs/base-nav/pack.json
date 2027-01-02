@@ -286,6 +286,7 @@
      "airless_orbit_m": 15000.0,
      "tips_deg": [0.05, 60.0],
      "loft_max": 0.6,
+     "ease_from": 0.8,
      "tumble_cd": 0.7,
      "exit_mach": 3.5,
      "exhaust_gamma": 1.2,

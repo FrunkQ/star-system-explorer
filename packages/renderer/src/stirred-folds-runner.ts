@@ -7,6 +7,7 @@
 // side-by-side with the quick still (12.7).
 
 import type { WebGPURenderer } from "three/webgpu";
+import { cardNow, cardTurn } from "./device.ts";
 import { openWorkDevice } from "./stage/device.ts";
 import type { CarryTable } from "./stirred-carry.ts";
 import { backgroundFree } from "../../ui-contract/src/index.ts";
@@ -66,7 +67,7 @@ export function foldFace(key: string, face: TrueTexture, table: CarryTable, mixe
     const r = await renderer();
     let tex: TrueTexture;
     let where: "gpu" | "processor";
-    const made = r ? await paced(() => foldOnGpu(r, folds, facePlaces(face.width, face.height), face.width, face.height, { between: handFree }).then((read) => foldsPicture(r, folds, face, mixed ?? null, read))).catch(() => null) : null;
+    const made = r ? await cardTurn(() => paced(() => foldOnGpu(r, folds, facePlaces(face.width, face.height), face.width, face.height, { between: handFree, bandPx: Math.min(65536, cardNow().pixels) }).then((read) => foldsPicture(r, folds, face, mixed ?? null, read)))).catch(() => null) : null;
     if (made) {
       tex = made;
       where = "gpu";

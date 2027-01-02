@@ -361,6 +361,8 @@ pub struct AscentPack {
     pub tips_deg: [f64; 2],
     /// Most of gravity's turning it may hold off.
     pub loft_max: f64,
+    /// Drag over its own weight at which its engines begin to ease off.
+    pub ease_from: f64,
     /// Drag of a tumbling empty stage, over its side's area.
     pub tumble_cd: f64,
     /// The jet: Mach number at the nozzle's mouth and ratio of heat capacities.
@@ -501,6 +503,7 @@ pub(crate) struct Laws {
     push: Law,
     drag: Law,
     rates: Law,
+    ease: Law,
     steer: Law,
     pub(crate) orbit: Law,
     jet: Law,
@@ -523,6 +526,7 @@ impl Laws {
             push: l("air_push")?,
             drag: l("rocket_drag")?,
             rates: l("climb_rates")?,
+            ease: l("ease_off")?,
             steer: l("steer_to_orbit")?,
             orbit: l("orbit_reached")?,
             jet: l("jet_width")?,
@@ -1200,6 +1204,21 @@ impl Flight<'_> {
                 0.0
             } else {
                 a.q * cd * face / mass
+            };
+            // Past the speed at which the air holds it back as hard as its own weight, more push only heats the air:
+            // its engines ease off. Below the share they ease from, nothing is asked.
+            let pull = s.radius_m / (s.radius_m + c.h);
+            let weight = s.gravity_m_s2 * pull * pull;
+            let push = if slow > p.ease_from * weight && push > 0.0 {
+                let [less] = ask(&self.laws.ease, &[push, slow, weight, p.ease_from]);
+                let share = less / push;
+                f *= share;
+                f_vac *= share;
+                ease *= share;
+                flows.iter_mut().for_each(|x| *x *= share);
+                less
+            } else {
+                push
             };
             // Where to point.
             let want = if held || z < clear || way.thin_pa > 0.0 && a.air.pressure_pa > way.thin_pa

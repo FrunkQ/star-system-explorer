@@ -16,3 +16,6 @@ a real Starship's do.
 Starship V3 from its parts: 4.3 s; the webcasts show about five (watched, unverified). Nothing was tuned to it.
 
 Left out (fudge F-LA1-from-parts): flaps, thrusters, the air's push on the turning hull, liquid moving in the tanks.
+
+The turn is flown with the engines lit first, so a Starship that lands on Mars now burns 3 to 4 t more, about 4%. The Starship to Mars pack (0.1.4)
+carries that: 58 t for a ship, 40 for the crew's, 53 for the Mars-only ship and 100 for the fourth Starship. No step needs another tanker.

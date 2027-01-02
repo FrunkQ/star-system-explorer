@@ -133,6 +133,7 @@ export interface ScreenSeat {
   report(error?: string): void;
   agents(with_?: { orac?: string; describe?: string; tars?: string }): void;
   startSheet(): void;
+  thisDevice(): void;
   make(tab: (typeof MAKE_TABS)[number]): void;
   campaign(pick: boolean): void;
   fresh(): void;
@@ -486,6 +487,7 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     run: (s, a) => s.agents({ ...(a.tars !== undefined ? { tars: str(a, "tars") } : {}), ...(a.orac !== undefined ? { orac: str(a, "orac") } : {}), ...(a.describe !== undefined ? { describe: str(a, "describe") } : {}) }),
   },
   { id: "start_sheet", words: "Open the start sheet.", args: [], run: (s) => s.startSheet() },
+  { id: "this_device", words: "Open This device: keep the app and packs on it, and see what ever leaves it.", args: [], run: (s) => s.thisDevice() },
   { id: "make", words: "Make a system: import a V3 save, or grow a new one.", args: [pick("tab", MAKE_TABS, "Which way.")], run: (s, a) => s.make(a.tab as (typeof MAKE_TABS)[number]) },
   {
     id: "campaign",

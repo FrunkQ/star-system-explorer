@@ -402,6 +402,7 @@ impl Kernel {
             system,
             at_s,
             bodies,
+            also,
             audience,
         }: args::OrbitsAt,
     ) -> Result<Response, Response> {
@@ -439,6 +440,10 @@ impl Kernel {
                 (f, Some(u.seed))
             }
         };
+        // Bodies nobody has kept yet go round with those on record, for this reading only.
+        for (x, row) in orbits::inline_facts(also.as_deref().unwrap_or_default())? {
+            facts.entry(x).or_insert(row);
+        }
         // An audience is told of the orbits it knows, worked out from the things it knows of and nothing else: what is
         // left out is not named, counted or missed. A world whose orbit is not yet scanned pulls on nothing here, or
         // its star's sway would say where it is.
@@ -1067,6 +1072,7 @@ impl Kernel {
             }
             // Tags as the scene sees them: rule tags (with their evidence) plus
             // the GM's `tag.*` facts, with the fact itself as evidence.
+            let said = self.flow_tags(at_s);
             let mut tags: BTreeMap<Address, BTreeMap<String, TagState>> = BTreeMap::new();
             for (a, f) in &state.facts {
                 let subject = sse_sift::Subject {
@@ -1081,11 +1087,12 @@ impl Kernel {
                 };
                 // TG3: the GM's `tag.x = true` forces a tag on (with the
                 // authored mark), `false` holds a rule's tag off.
-                let t = self.observe.rules.apply_authored(
+                let t = crate::flow_tags::tags_on(
+                    &self.observe.rules,
                     &subject,
-                    &BTreeMap::new(),
                     &sse_sift::authored_tags(f),
                     Some(&u.seed),
+                    said.get(&a.to_string()),
                 );
                 if !t.is_empty() {
                     tags.insert(a.clone(), t);
