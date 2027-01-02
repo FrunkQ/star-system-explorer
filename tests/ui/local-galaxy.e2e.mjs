@@ -21,7 +21,7 @@ try {
   const shot = async (n) => {
     if (!screens) return;
     mkdirSync(screens, { recursive: true });
-    await page.locator(".ys").first().screenshot({ path: `${screens}/${n}.png` });
+    await page.locator(".ys, .gal, .s3d").first().screenshot({ path: `${screens}/${n}.png` });
   };
   await page.goto(`http://localhost:${port}/#chart`);
   await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
@@ -191,10 +191,10 @@ try {
     assert.equal(await map.locator("[data-grid]").getAttribute("data-grid-fade"), "soft", "True fades its overlay like a HUD");
     await shot("4b-true-compass");
     await overlay("traveller");
-    // Pushed on past the farthest out, it is the galaxy.
+    // Pushed on past the farthest out, it is the galaxy: our own, which the wheel always goes out to, whatever was picked.
     await page.mouse.move(pic.x + 500, pic.y + 520);
     for (let i = 0; i < 40 && /~systems/.test(page.url()); i++) (await page.mouse.wheel(0, 240), await page.waitForTimeout(i < 24 ? 50 : 600));
-    assert.match(page.url(), /#chart\/galaxy$/, "out to the galaxy");
+    assert.match(page.url(), /#chart\/galaxy\/\/home$/, "out to the galaxy");
     await page.evaluate(() => (location.hash = "#chart/galaxy~systems"));
     await map.waitFor();
   }
@@ -212,7 +212,50 @@ try {
   await page.waitForFunction(() => document.querySelector(".ys [data-grid]")?.classList.contains("vector-glow"), null, { timeout: 10000 });
   assert.equal(await map.locator("[data-grid]").getAttribute("data-grid-fade"), "soft");
   await shot("5b-vector");
+  // UR5b: one turn of the wheel goes out from here to the galaxy's own level and back in, in Wireframe and on the chart.
+  // The hand rests while a level is on its way: turned on through that wait, the wheel goes past the level, as it should.
+  const arrived = () => page.waitForFunction(() => document.querySelector("[data-between-levels]")?.hidden, null, { timeout: 60000 });
+  // One notch: at twice the sharpness this browser hands the page half of what the hand turned.
+  const notch = 120 * (await page.evaluate(() => devicePixelRatio));
+  const wheelTo = async (way, there) => {
+    const b = await page.locator("[data-level-page], [data-level-picture]").first().boundingBox();
+    await page.mouse.move(b.x + b.width * 0.4, b.y + b.height * 0.6);
+    for (let i = 0; i < 90 && !(await page.locator(there).count()); i++) (await page.mouse.wheel(0, way === "in" ? -notch : notch), await page.waitForTimeout(120), await arrived());
+    await page.locator(there).first().waitFor({ timeout: 60000 });
+    await arrived();
+  };
+  const here = ".ys [data-level-page='local'] [data-system]";
+  await wheelTo("out", "[data-galaxy-3d] [data-place-mark]");
+  await wheelTo("in", here);
+  // UR6: and on into the system under the hand and back out to the stars, with no press.
+  const into = ys.locator("svg a.sys", { hasText: "Anchor" });
+  const named = await into.getAttribute("data-system");
+  for (let i = 0; i < 90 && (await into.count()); i++) {
+    const m = await into.locator("circle").first().boundingBox().catch(() => null);
+    if (m) await page.mouse.move(m.x + m.width / 2, m.y + m.height / 2);
+    await page.mouse.wheel(0, -notch);
+    await page.waitForTimeout(120);
+    await arrived();
+  }
+  await page.locator(".s3d").waitFor({ timeout: 60000 });
+  await arrived();
+  assert.ok(decodeURIComponent(page.url()).includes(named), `the wheel goes in to the system under the hand: ${page.url()}`);
+  assert.equal(await page.locator("[data-level-picture]").count(), 1, "one picture");
+  await shot("5d-wheel-in-to-a-system");
+  await wheelTo("out", here);
+  const [back, sheet2] = [await into.boundingBox(), await map.boundingBox()];
+  assert.ok(back && back.x + back.width > sheet2.x && back.x < sheet2.x + sheet2.width, "and out of it again, at that system");
+  await wheelTo("out", "[data-galaxy-3d] [data-place-mark]");
+  await wheelTo("in", here);
   await view(page, "View style", "Chart");
+  await wheelTo("out", ".gal [data-level-page='galaxy'] [data-place-mark]");
+  await shot("5c-wheel-out-to-the-galaxy");
+  await wheelTo("in", here);
+  assert.equal(await page.locator("[data-level-page]").count(), 1, "one page at a time");
+  // It comes in on the campaign's own systems: the first of them is on the page.
+  const [mark, sheet] = [await ys.locator("svg a.sys").first().boundingBox(), await map.boundingBox()];
+  assert.ok(mark.x > sheet.x && mark.x < sheet.x + sheet.width && mark.y > sheet.y && mark.y < sheet.y + sheet.height, "the campaign's own systems are on the page");
+  await map.dispatchEvent("dblclick");
 
   // Link the two, then take the link away.
   await ys.locator(`li:has(b:text("Anchor")) [data-link-from]`).first().click();

@@ -7,10 +7,10 @@
   (WHOLE_WEB_ID), the Filament level the slices below it. Presentation only: the numbers are the kernel's.
 -->
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import { InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
   import { announcePlace, constant, cubeShares, exposureScale, frameDate, hudOn, partShows, type CameraMetered, type FrameMark, foamCells, parseWebId, sayNumber, sci, viewOptions, webId, DARK_MATTER_LENS, DEFAULT_VIEW, FOAM_CONTROLS, WEB_SLICES_MPC, WHOLE_WEB_MPC, type Json, type SystemScene, type ViewContext, type ViewPort, type WebCube, type WebGalaxies, type WebSlice, type WebStrands, type HomeGalaxy } from "../../../ui-contract/src/index.ts";
-  import { SPACE_CSS, SPACE_MARK_CSS, type LevelPicture } from "../../../renderer/src/index.ts";
+  import { LEVEL_WIDTHS, pageHand, SPACE_CSS, SPACE_MARK_CSS, type LevelPicture } from "../../../renderer/src/index.ts";
   import Web3D from "./Web3D.svelte";
 
   let { ctx, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
@@ -196,19 +196,91 @@
     canvas?.dispatchEvent(new CustomEvent("sse:explore", { bubbles: true, detail: { section: "galaxy" } }));
   }
   const space = $derived(cube ? cubeShares(cube.volume) : null);
+  // The page, zoomed and slid by the wheel and the hand (UR4e): how wide it is, Mpc, and what is in its middle. The slice
+  // follows: a smaller one once it fills the page too, so the drawing never draws back; a larger once this one is lost in it.
+  let pageMpc = $state(untrack(() => Number(extent)));
+  let slid = $state.raw<[number, number, number]>([0, 0, 0]);
+  let least = $state(untrack(() => Number(extent)));
+  function zoomTo(w: number, here = true) {
+    const fill = picW > 0 && picH > 0 ? w * (Math.max(picW, picH) / Math.min(picW, picH)) : w;
+    const fits = [...WEB_SLICES_MPC, WHOLE_WEB_MPC].sort((a, b) => a - b).find((e) => e >= fill) ?? WHOLE_WEB_MPC;
+    if (!here || fits < least || least < 0.98 * w) least = fits;
+    pageMpc = w;
+  }
+  const sliceOf = $derived(!turned && homeAt && least < Number(extent) ? { extent: least, about: homeAt.map((x) => Math.round(x)) as [number, number, number] } : { extent: turned ? Number(extent) : least, about: null });
+  function wide(e: string) {
+    extent = e;
+    pageMpc = least = Number(e);
+    slid = [0, 0, 0];
+  }
+  const LEVEL = whole ? "web" : "filament";
+  const JOIN = LEVEL_WIDTHS.find((l) => l.level === LEVEL)!;
+  let pageEl = $state<HTMLElement | undefined>();
+  $effect(() => {
+    const [el, front] = [pageEl, ctx.picture as LevelPicture | undefined];
+    if (turned || !el || !front) return;
+    return untrack(() => {
+      const p = front.page(el, {
+        level: LEVEL,
+        frame: () => (homeAt && !(real && step !== STEPS.length - 1) ? { home: homeAt, m_per_unit: constant("pc") * 1e6 } : null),
+        look: () => slid,
+        arrive: ({ eye, look }) => {
+          const h = homeAt ?? [0, 0, 0];
+          zoomTo(Math.hypot(eye[0] - look[0], eye[1] - look[1], eye[2] - look[2]), false);
+          slid = [look[0] + h[0], look[1] + h[1], look[2] + h[2]];
+        },
+        hand: pageHand({
+          width: () => pageMpc,
+          at: () => [slid[0], slid[1]],
+          put(w, at) {
+            // What is looked at comes level with home as the page closes on it.
+            const by = JOIN.down!;
+            const k = homeAt && w < pageMpc ? Math.max(0, Math.min(1, (w - by) / Math.max(1e-9, pageMpc - by))) : 1;
+            const z = homeAt ? homeAt[2] + (slid[2] - homeAt[2]) * k : slid[2];
+            zoomTo(w), (slid = [at[0], at[1], z]);
+          },
+          least: () => (homeAt ? JOIN.down! * 0.9 : Number(extent) / 4),
+          widest: () => Math.max(Number(extent), JOIN.up && homeAt ? JOIN.up * 1.1 : 0),
+          home: () => (homeAt ? { at: [homeAt[0], homeAt[1]], by: JOIN.down! } : null),
+        }),
+        drawn: () => pageDrawn(),
+      });
+      return () => p.dispose();
+    });
+  });
+  // Coming in on home: the galaxies about it are asked for ahead of the join, so the next page is sooner there.
+  const near = $derived(!turned && !!homeAt && !!web && pageMpc < 4 * JOIN.down!);
+  $effect(() => {
+    if (whole || !near) return;
+    const ahead = ctx.session.want("nearby:ahead", 1, () => ctx.session.nearby());
+    return ahead.drop;
+  });
+  /** The slice is on the page. */
+  let waiting: (() => void)[] = [];
+  const pageDrawn = () => (web ? tick() : new Promise<void>((res) => waiting.push(res)));
+  $effect(() => {
+    if (web || failed) for (const res of waiting.splice(0)) void tick().then(res);
+  });
+  /** The slice as it lies on the page: larger than read as the page closes in, and slid. */
+  const lie = $derived.by(() => {
+    const s = web?.slice;
+    if (!s) return "";
+    const per = side / pageMpc;
+    return `translate(${(s.centre[0] - slid[0]) * per}px, ${(slid[1] - s.centre[1]) * per}px) scale(${s.extent / pageMpc})`;
+  });
   // Slices, cubes and galaxies already grown are kept by the session's node store (UR3).
-  async function slice(e: string, s: number): Promise<WebSlice | string> {
+  async function slice(e: number, about: [number, number, number] | null, s: number): Promise<WebSlice | string> {
     const t = STEPS[s]!;
-    const r = await ctx.session.webSlice({ ...(s === STEPS.length - 1 ? {} : { t_gyr: t }), extent_mpc: Number(e), n });
+    const r = await ctx.session.webSlice({ ...(s === STEPS.length - 1 ? {} : { t_gyr: t }), extent_mpc: e, ...(about ? { centre: about } : {}), n });
     return r.ok ? r.web : r.message;
   }
 
   $effect(() => {
-    const e = extent;
+    const { extent: e, about } = sliceOf;
     const s = step;
     const g = ++gen;
     busy = true;
-    void slice(e, s).then((r) => {
+    void slice(e, about, s).then((r) => {
       if (g !== gen) return;
       busy = false;
       if (typeof r === "string") return void ((failed = r), (web = null));
@@ -247,9 +319,9 @@
 
   // Drawing: one canvas, colours from the theme's tokens.
   let canvas = $state<HTMLCanvasElement | null>(null);
-  let tick = $state(0);
+  let inked = $state(0);
   $effect(() => {
-    const o = new MutationObserver(() => (tick += 1));
+    const o = new MutationObserver(() => (inked += 1));
     o.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
     return () => o.disconnect();
   });
@@ -263,7 +335,7 @@
     return [d[0]!, d[1]!, d[2]!];
   }
   $effect(() => {
-    void tick;
+    void inked;
     const cv = canvas;
     const w = web;
     const mode = show;
@@ -335,7 +407,7 @@
   let picH = $state(0);
   // The flat slice sits square in the picture's shorter side; its side is the slice's.
   const side = $derived(Math.max(0, Math.min(picW, picH)));
-  const mPerPx = $derived(!turned && side > 0 ? (Number(extent) * constant("pc") * 1e6) / side : null);
+  const mPerPx = $derived(!turned && side > 0 ? (pageMpc * constant("pc") * 1e6) / side : null);
   const nowGyr = $derived(web?.now_gyr ?? STEPS.at(-1)!);
   const marks = $derived<FrameMark[]>(STEPS.map((t, i) => (i === STEPS.length - 1 ? { t: nowGyr, label: "Now", kind: "now" as const } : { t, label: t < 1 ? `${Math.round(t * 1000)} Myr` : `${t} Gyr`, kind: "era" as const })));
   const nearestStep = (t: number) => STEPS.reduce((b, x, i) => (Math.abs(x - t) < Math.abs(STEPS[b]! - t) ? i : b), 0);
@@ -379,7 +451,8 @@
 
 <div class="foam" data-web={web ? `${web.slice.extent}:${web.t_gyr.toFixed(2)}` : ""} data-web-level={whole ? "web" : "filament"} data-web-drawn={(turned ? cubeDrawn && !(matterOn && !strands && strandsBusy) : !!web) ? "" : undefined} bind:this={root}>
   <!-- The picture (the one frame): the slice or the cube fills the stage; everything said about it is in the card. -->
-  <div class="picture" bind:clientWidth={picW} bind:clientHeight={picH}>
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex (the page takes + and − here) -->
+  <div class="picture" class:page={!turned} tabindex={turned ? undefined : 0} bind:this={pageEl} bind:clientWidth={picW} bind:clientHeight={picH}>
     {#if turned}
       {#if cube}
         <div class="frame3d">
@@ -388,7 +461,7 @@
       {/if}
       {#if !cubeDrawn}<p class="note" style:background={shownView.style === "true" ? SPACE_CSS : undefined} style:color={shownView.style === "true" ? SPACE_MARK_CSS : undefined} role="status" data-web-drawing>{failed ? `The web could not be grown: ${failed}` : "Drawing the strands of the cosmic web here…"}</p>{/if}
     {/if}
-    <div class="flat" class:off={turned} style:width="{side}px" style:height="{side}px">
+    <div class="flat" class:off={turned} style:transform={lie} style:width="{side}px" style:height="{side}px">
       <canvas bind:this={canvas} width="640" height="640" data-foam aria-label="Slice of the cosmic web"></canvas>
       {#if gridOn && !turned}
         <svg class="grid" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true" data-hud-grid={gridMpc}>
@@ -402,11 +475,11 @@
   </div>
 
   <div class="card-at">
-    <InfoPanel kind={whole ? "The whole web" : "Cosmic web"} name={`${extent} Mpc across`} open={cardOpen} onopen={(o) => (cardOpen = o)}>
+    <InfoPanel kind={whole ? "The whole web" : "Cosmic web"} name={`${turned ? extent : least} Mpc across`} open={cardOpen} onopen={(o) => (cardOpen = o)}>
       {#if !whole}
         <div class="seg" role="group" aria-label="Slice size">
           {#each EXTENTS as e (e)}
-            <button type="button" class:on={extent === e} data-extent={e} onclick={() => (extent = e)}>{e} Mpc</button>
+            <button type="button" class:on={(turned ? extent : String(least)) === e} data-extent={e} onclick={() => wide(e)}>{e} Mpc</button>
           {/each}
         </div>
       {/if}
@@ -533,6 +606,12 @@
   }
   .flat {
     position: relative;
+  }
+  .picture.page {
+    overflow: hidden;
+    touch-action: none;
+    cursor: grab;
+    outline-offset: -2px;
   }
   .flat.off {
     display: none;
