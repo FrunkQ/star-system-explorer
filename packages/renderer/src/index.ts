@@ -155,7 +155,7 @@ export { windowed } from "./hull-windows.ts";
 export { litRooms, ROOM_NITS } from "./lit-rooms.ts";
 export { asDesigned, lookOf, assemblyAt, assemblySteps, craftModel, dayAt, dayOf, dressed, everyPart, heldBuilds, packDesigns } from "./assembly.ts";
 export type { Assembly, AssemblyElement, CraftDesign, Placement as AssemblyPlacement } from "./assembly.ts";
-export { engineRing, rocketLine, rocketRecipe } from "./rockets.ts";
+export { engineRing, rocketLine, rocketRecipe, withTop } from "./rockets.ts";
 export type { Rocket, RocketStage } from "./rockets.ts";
 export type { ShipMesh, SkinSpec, Surface, SurfaceBuffers, SurfaceLook } from "./ship-mesh.ts";
 // GH9: every collision leaves its mark: warps, ripples, rings, lopsided discs, drawn from the kernel's dated marks.

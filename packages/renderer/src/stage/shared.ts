@@ -134,6 +134,8 @@ interface Part {
   checking: boolean;
   inFrame: boolean;
   last: { scene: StageScene; camera: StageCamera; css_w: number; css_h: number } | null;
+  /** A picture of it has been drawn. */
+  shown: boolean;
   waiting: (() => void)[];
   drawn: (() => void)[];
   posed: Set<(p: Pose | null) => void>;
@@ -160,7 +162,7 @@ export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: R
       const { light, order } = part.share();
       part.inFrame = false;
       if (!(light > 0) && part.ready) continue;
-      const got = part.o.frame!(f);
+      const got = part.o.frame?.(f);
       if (!got) continue;
       part.inFrame = true;
       part.last = { ...got, css_w: f.css_w, css_h: f.css_h };
@@ -183,6 +185,12 @@ export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: R
     quality: o.quality,
     animate: () => !!o.animate?.() || parts.some((p) => p.share().light > 0 && !!p.o.animate?.()),
     busy: () => parts.some((p) => (p.share().light > 0 || !p.ready) && !!p.o.busy?.()),
+    // A layer in front (the ground) is the whole picture: nothing of another level is drawn with it.
+    layerNow() {
+      const its = front && !front.o.frame && front.share().light > 0 ? front : null;
+      if (its) for (const p of parts) p.inFrame = p === its;
+      return its?.o ?? null;
+    },
     frame(f) {
       const got = togetherAs((now = partsNow(f)));
       const centre = o.centre?.();
@@ -219,6 +227,7 @@ export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: R
     ondrawn(f, ms) {
       for (const p of parts) {
         if (!p.inFrame) continue;
+        p.shown = true;
         p.o.ondrawn?.(f, ms);
         for (const res of p.drawn.splice(0)) res();
         if (p.moved && p.o.camera) {
@@ -243,9 +252,10 @@ export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: R
   });
 
   function join(po: StageOptions, { share, front: asFront }: Pick<SharedSeat, "share" | "front">): Stage {
-    if (!po.frame) throw new Error("only a view that hands its scene over can join a shared picture");
+    if (!po.frame && !(po.drawLayer && asFront)) throw new Error("only a view that hands its scene over, or a layer in front, can join a shared picture");
+    const layer = !po.frame;
     const held = asFront && po.camera ? asFront(po.camera) : null;
-    const p: Part = { o: po, share, ready: false, stamp: 0, checking: false, inFrame: false, last: null, waiting: [], drawn: [], posed: new Set(), moved: false };
+    const p: Part = { o: po, share, ready: false, stamp: 0, checking: false, inFrame: false, last: null, shown: false, waiting: [], drawn: [], posed: new Set(), moved: false };
     parts.push(p);
     if (held) front = p;
     // Told on the next turn, as a stage of its own would: the view is still being set up.
@@ -275,7 +285,7 @@ export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: R
       aim: async (pose) => port.set(pose),
       settled(level: SettleLevel) {
         const whole = p.ready || !parts.includes(p) ? Promise.resolve() : new Promise<void>((res) => (p.waiting.push(res), stage.invalidate()));
-        return level === "rough" ? (p.last ? Promise.resolve() : port.drawn()) : level === "proper" ? whole : whole.then(() => stage.port.settled(level));
+        return level === "rough" ? (p.shown ? Promise.resolve() : port.drawn()) : level === "proper" ? whole : whole.then(() => stage.port.settled(level));
       },
       drawn: () => new Promise<void>((res) => (parts.includes(p) ? (p.drawn.push(res), invalidate()) : res())),
       onpose(cb) {
@@ -289,7 +299,7 @@ export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: R
     if (held) stage.carry(held);
     // The one in front has the stage's own port, once a picture of it has been drawn: it travels, and says its widths.
     const unhook: (() => void)[] = [];
-    const seen = () => (p.last || !parts.includes(p) ? Promise.resolve() : new Promise<void>((res) => (p.drawn.push(res), stage.invalidate())));
+    const seen = () => (p.shown || !parts.includes(p) ? Promise.resolve() : new Promise<void>((res) => (p.drawn.push(res), stage.invalidate())));
     const mine = <A extends unknown[], R>(f: (...a: A) => R, gone: R) => (...a: A): R => (parts.includes(p) ? f(...a) : gone);
     const left = refused("the view has closed");
     const own: ViewPort = {
@@ -305,6 +315,8 @@ export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: R
         return off;
       },
     };
+    // A layer is left out of by its own recipe: what there is to leave out of the ground is not what there is in space.
+    if (layer) stage.setQuality(po.quality ?? null);
     stage.invalidate();
     return {
       ...stage,
@@ -323,11 +335,12 @@ export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: R
       last: () => p.last,
       // One recipe for the picture, whatever each level would have asked for by itself; the one in front says whether it is True.
       setQuality: (q) => (held ? stage.setQuality(q ? o.quality : null) : undefined),
-      setLayer: async () => null,
+      setLayer: (make) => (layer && parts.includes(p) ? stage.setLayer(make, po) : Promise.resolve(null)),
       dispose() {
         const i = parts.indexOf(p);
         if (i >= 0) parts.splice(i, 1);
         if (front === p) front = null;
+        if (layer) void stage.setLayer(null), stage.setQuality(o.quality);
         for (const res of [...p.waiting.splice(0), ...p.drawn.splice(0)]) res();
         p.posed.clear();
         for (const off of unhook) off();

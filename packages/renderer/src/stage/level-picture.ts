@@ -108,7 +108,8 @@ export function orbitIn(f: LevelFrame, at: EyeAt): { cam: OrbitCam; lift: number
 
 /** What a level's view tells the picture as it takes its place. */
 export interface SitAt {
-  level: Level;
+  /** "ground": a world's, which no width of the picture goes in to: the way there and back is the world's own (`hold`). */
+  level: Level | "ground";
   /** Its frame: where home is in it and metres a display unit, or null where it shows no home (another galaxy, another
    * time): then the wheel ends at its own limits. */
   frame(): LevelFrame | null;
@@ -137,11 +138,13 @@ export interface LevelPicture {
   page(el: HTMLElement, at: PageAt): { dispose(): void };
   /** The view zoomed by its own buttons: as the hand's. */
   zoomed(): void;
-  /** The view here goes on to a page with a picture of its own (the ground): what is on the screen stays over that page, as
-   * it is, until the page says its own is drawn (`reached`). */
-  hold(): void;
+  /** The view here gives way to the ground under it, or the ground to the world from above: what is on the screen stays, as
+   * it is, over the one that comes until that is drawn, and fades into it. The ground says so itself (`reached`), rough
+   * as it first is. */
+  hold(to: Held): void;
   reached(): void;
-  readonly held: boolean;
+  /** What the picture held is waiting for. */
+  readonly held: Held | null;
   /** The wheel is bringing the next level here: the one left is still on the screen. */
   readonly crossing: boolean;
   /** The chart here is about to be turned (Chart 2D to Chart 3D): the next view of this level opens where the page is now, from
@@ -154,6 +157,8 @@ export interface LevelPicture {
   drop(): void;
   dispose(): void;
 }
+
+export type Held = "ground" | "system";
 
 /** Space itself: megaparsecs from home. */
 const SPACE: LevelFrame = { home: [0, 0, 0], m_per_unit: MPC_M };
@@ -175,8 +180,8 @@ interface Left {
   system?: string;
   /** It stays behind the next level's own. */
   stays?: boolean;
-  /** It stands over a page with a picture of its own, and no hand moves it. */
-  held?: boolean;
+  /** It stands as it was, and no hand moves it, until this is drawn. */
+  held?: Held;
 }
 
 /** A page that is a map from above: its hand, as an orbit looking straight down (`page`). */
@@ -351,7 +356,7 @@ export function createLevelPicture(o: {
   function watch() {
     const at = eyeNow();
     const from = sitting?.at.level ?? leaving;
-    if (!at || !from || since !== null) return;
+    if (!at || !from || from === "ground" || left?.held || since !== null) return;
     const width = widthOf(at, sitting?.spec?.fovY() ?? left!.camera.fovY);
     const to = levelOfWidth(from, width);
     if (to === from) return;
@@ -542,26 +547,32 @@ export function createLevelPicture(o: {
   function takeBack() {
     sitting = null;
     overViews();
-    if (left!.held) o.between.style.pointerEvents = "none";
-    else holdBetween();
+    if (!left!.held) return holdBetween();
+    o.between.style.pointerEvents = "none";
+    stow();
   }
-  function hold() {
-    const last = !left && sitting && !sitting.page && picture?.stage.last();
-    if (!last) return;
-    box = sitting!.el.getBoundingClientRect();
-    const { scene, camera } = last;
-    const stage = picture!.join({ host, frame: () => ({ scene, camera }) }, { share: () => ({ light: 1, order: 0 }) });
+  function hold(to: Held) {
+    if (left || !sitting || sitting.page) return;
+    const still = picture?.stage.copy();
+    if (!still) return;
+    still.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
+    still.setAttribute("aria-hidden", "true");
+    still.dataset.levelHeld = to;
+    box = sitting.el.getBoundingClientRect();
+    stillAt = () => {};
     const here: Vec3 = [0, 0, 0];
-    left = { stage, still: null, light: false, camera: { forward: [...camera.forward] as Vec3, up: [...camera.up] as Vec3, fovY: camera.fovY }, at: { eye: here, look: here }, goal: here, held: true };
+    left = { stage: null, still, light: false, camera: { forward: [1, 0, 0], up: [0, 0, 1], fovY: 1 }, at: { eye: here, look: here }, goal: here, held: to };
+    overViews();
+    o.between.style.pointerEvents = "none";
     clearTimeout(giveUp);
-    giveUp = setTimeout(() => !sitting && drop(), GIVE_UP_MS);
+    giveUp = setTimeout(drop, GIVE_UP_MS);
   }
   function reached() {
     const mine = left;
-    if (!mine?.held || sitting || o.between.style.opacity === "0") return;
+    if (!mine?.held || o.between.style.opacity === "0") return;
     const ms = reduced() ? 0 : CROSS_MS;
     Object.assign(o.between.style, { transition: `opacity ${ms}ms`, opacity: "0" });
-    setTimeout(() => left === mine && !sitting && (drop(), stow()), ms);
+    setTimeout(() => left === mine && end(), ms);
   }
   function drop() {
     facing = null;
@@ -582,7 +593,7 @@ export function createLevelPicture(o: {
       const p = made();
       el.prepend(host);
       // Another level than the one asked for: nothing to go over to.
-      if (left && leaving !== at.level) end();
+      if (left && (left.held ?? leaving) !== at.level) end();
       const mine = { at, spec: null as StageCameraSpec | null, el, redraw: () => {} };
       stopTip();
       sitting = mine;
@@ -596,11 +607,12 @@ export function createLevelPicture(o: {
             const axes = got && at.frame()?.axes;
             return axes ? { ...got, camera: { ...got.camera, axes } } : got;
           };
-          const st = p.join({ ...so, frame: told }, seat);
+          const st = p.join(so.frame ? { ...so, frame: told } : so, seat);
           mine.redraw = () => st.moved();
           // Not while the view is still being set up: what is read then would set it up again each time it changed.
           if (facing) queueMicrotask(() => sitting === mine && tipIn(mine, st));
-          if (left) {
+          if (left?.held === "system") void st.port.settled("proper").then(() => sitting === mine && reached());
+          else if (left && !left.held) {
             at.arrive(arriving(mine.spec?.fovY()));
             // Up once it is drawn whole, its shaders and what it reads for its first picture included.
             void st.port.settled("proper").then(() => {
@@ -688,7 +700,7 @@ export function createLevelPicture(o: {
     hold,
     reached,
     get held() {
-      return !!left?.held;
+      return left?.held ?? null;
     },
     get crossing() {
       return !!left && !left.held;

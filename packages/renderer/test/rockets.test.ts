@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Box3 } from "three";
 import { partShapes } from "../src/builder-shapes.ts";
-import { engineRing, rocketRecipe, type Rocket } from "../src/rockets.ts";
+import { engineRing, rocketRecipe, withTop, type Rocket } from "../src/rockets.ts";
 import { buildLayout, frameOf, placeBuild, type PlacedPart } from "../src/ship-build.ts";
 import { heldPack, shipKernel } from "./ship-kernel.ts";
 import { type PartsPalette } from "../../ui-contract/src/index.ts";
@@ -136,4 +136,37 @@ test("a fairing's mass follows its area: a wider rocket's fairing weighs more, a
   assert.ok(got.at(-1)!.t > got[0]!.t * 4, `${got[0]!.t} ${got.at(-1)!.t}`);
   const f9 = got.find((x) => Math.abs(x!.r - 1.83) < 0.05);
   if (f9) assert.ok(f9.t > 0.3 && f9.t < 3, `${f9.t}`);
+});
+
+test("no rocket stands on its pad with its top missing: a fairing, a nose of its own, or a word on why it flew with none", () => {
+  const bare: string[] = [];
+  let worked = 0;
+  for (const rk of ROCKETS) {
+    const { build, worked_out } = withTop(rk, PALETTE);
+    worked += worked_out ? 1 : 0;
+    const { placed, notes } = placeBuild(build, PALETTE);
+    assert.deepEqual(notes, [], rk.id);
+    if (rk.no_fairing) {
+      assert.equal(worked_out, false, rk.id);
+      continue;
+    }
+    // The foremost part comes in to a nose: under half its width at its end.
+    const tip = placed.filter((q) => q.part.kind !== "engine").reduce((a, q) => (q.x0 + q.part.shape.length_m > a.x0 + a.part.shape.length_m ? q : a));
+    const end = tip.built.ends?.[1] ?? tip.part.shape.profile?.at(-1)?.[1] ?? 1;
+    if (end >= 0.5) bare.push(rk.id);
+  }
+  assert.deepEqual(bare, []);
+  assert.ok(worked > 140 && worked < 170, `${worked} worked out`);
+});
+
+test("a fairing worked out is the size Falcon 9's is, fits the stage under it, and is never put over a recorded one or a capsule", () => {
+  const { build } = withTop(byId("falcon-9-ft5"), PALETTE);
+  const on = build.parts.slice(-2);
+  const long = on.reduce((a, p) => a + p.length_m!, 0);
+  assert.ok(Math.abs(long - 13.1) < 0.4 && Math.abs(2 * on[0]!.radius_m! - 5.2) < 0.2, `${long} ${on[0]!.radius_m}`);
+  assert.ok(Math.abs(on[0]!.ends![0] * on[0]!.radius_m! - 1.825) < 1e-9, "its foot is as wide as the stage");
+  const weighed = placeBuild(build, PALETTE).placed.find((q) => q.key === "fairing")!.part.figures.dry_t!.v;
+  assert.ok(weighed > 1.6 && weighed < 2.1, `about 1.9 t, not ${weighed}`);
+  for (const id of ["soyuz-fg", "titan-ii-glv", "saturn-v", "space-shuttle"]) assert.equal(withTop(byId(id), PALETTE).build.parts.length, rocketRecipe(byId(id), PALETTE).build.parts.length, id);
+  assert.equal(withTop(byId("saturn-v-2"), PALETTE).build.parts.at(-1)!.radius_m, 5.03, "a wide rocket's is as wide as its stage");
 });

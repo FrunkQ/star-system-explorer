@@ -5,7 +5,7 @@
 // this the card built its own picture from the level-0 tiles with a renderer of its own (Alex, 2 Dec: Callisto's card
 // globe "should be identical" to the main view).
 import { plumeFacts, readRoughAir, readRoughFace, readSeaGlint, readTrueFace, readTrueShape, withFinerSteps, laidBytes, type AnyTile, type Composite, type LaidTile, type AirFlow, type AirShape, type CloudDecks, type FaceReader, type GlintReader, type PlumeFacts, type SeaGlint, type ShapeReader, type TrueShape, type TrueTexture } from "../../../renderer/src/index.ts";
-import { countPictures, inSlices, PICTURE_DRAWN, reachStart, type SurfaceTile, type ViewContext } from "../../../ui-contract/src/index.ts";
+import { constant, countPictures, inSlices, PICTURE_DRAWN, reachStart, type SurfaceTile, type ViewContext } from "../../../ui-contract/src/index.ts";
 import { dropFiner, finerTiles } from "./finer-tiles.ts";
 import { campaignAt, seasonKey } from "./ground-season.ts";
 
@@ -15,7 +15,9 @@ type StoreContext = Pick<ViewContext, "session"> & Partial<Pick<ViewContext, "wo
 /** Its clouds alone, its ground under them, and its air (VP-A3, VP-A4), its spin's flattening, its seas' glint and a giant's winds. */
 export type TrueAir = {
   /** A giant's face: the kernel's date it is for, seconds (JB7). */
-  faceAt_s?: number; quick?: boolean; flow?: AirFlow; ground?: TrueTexture; clouds?: TrueTexture; cloudsNext?: CloudDecks | null; air?: AirShape; flatten?: number; stretch?: [number, number, number]; sea?: SeaGlint };
+  faceAt_s?: number;
+  /** A world's ground under clouds: the kernel's date its weather is for, seconds (Y5s). */
+  skyAt_s?: number; quick?: boolean; flow?: AirFlow; ground?: TrueTexture; clouds?: TrueTexture; cloudsNext?: CloudDecks | null; air?: AirShape; flatten?: number; stretch?: [number, number, number]; sea?: SeaGlint };
 
 const watchers = new Map<string, Set<() => void>>();
 const note = (key: string) => {
@@ -56,6 +58,22 @@ export const trueRoughAirs = new Watched<TrueAir>();
 const roughAirReading = new Map<string, Promise<TrueAir | null>>();
 /** The air to wear with a world's quick first face, once read (`readRoughWorld` asks for it); null for none. */
 export const roughAir = (key: string): Promise<TrueAir | null> => roughAirReading.get(key) ?? Promise.resolve(null);
+
+const FACE_RUNNING_S = 2 * constant("day");
+const FACE_REST_S = constant("day") / 4;
+/**
+ * Whether a kept look is for too different a date to be worn at `at_s` (the kernel's date in view). A giant's face is one
+ * date's stirred picture: read again a couple of days on while the clock runs, and a quarter of a day once it rests (or
+ * after a quick read). Clouds over a ground are one day's weather: kept while the clock runs, read again once it rests.
+ * Kept for a whole month of the world's year, they were whatever day another card had first asked for (1 Jan 2027).
+ */
+export function faceStale(a: Pick<TrueAir, "faceAt_s" | "skyAt_s" | "quick"> | undefined, at_s: number, running: boolean): boolean {
+  if (a?.faceAt_s !== undefined) {
+    const off = Math.abs(at_s - a.faceAt_s);
+    return running ? off >= FACE_RUNNING_S : off >= FACE_REST_S || !!a.quick;
+  }
+  return !running && a?.skyAt_s !== undefined && Math.abs(at_s - a.skyAt_s) >= FACE_REST_S;
+}
 
 /** Call `f` whenever `system|world`'s look changes; returns the way to stop. */
 export function onTrue(key: string, f: () => void): () => void {
@@ -341,7 +359,9 @@ export async function readTrueWorld(ctx: StoreContext, system: string, address: 
     // A giant's winds, read with its face: a view that turns it may carry its bands and storms by them (VP-A1).
     // With the kernel's date it was read for (JB7: the view rolls it from there, the chart reads it again away from it).
     const flowOf = typeof f !== "string" && f.flow ? { flow: f.flow, ...(f.at_s !== undefined ? { faceAt_s: f.at_s } : {}), ...(quick ? { quick: true } : {}) } : {};
-    if (typeof f !== "string" && (f.clouds || f.air || f.flow || "flatten" in flat || "stretch" in flat || sea)) trueAirs.set(key, { ...flowOf, ...(f.ground ? { ground: f.ground } : {}), ...(f.clouds ? { clouds: f.clouds } : {}), ...(f.air ? { air: f.air } : {}), ...flat, ...seaOf });
+    // Clouds over a ground are one day's weather: the date goes with them, so a view at another date reads them again.
+    const skyOf = typeof f !== "string" && !f.flow && f.clouds && !f.clouds.clear && f.sky_at_s !== undefined ? { skyAt_s: f.sky_at_s } : {};
+    if (typeof f !== "string" && (f.clouds || f.air || f.flow || "flatten" in flat || "stretch" in flat || sea)) trueAirs.set(key, { ...flowOf, ...skyOf, ...(f.ground ? { ground: f.ground } : {}), ...(f.clouds ? { clouds: f.clouds } : {}), ...(f.air ? { air: f.air } : {}), ...flat, ...seaOf });
     // The face last, with finer tiles already read on this page (VP3 part 2) laid over it, so a watcher that sees the
     // face sees its air and shape with it.
     // Read while the clock runs (JB7), a giant's face waits for its folds rather than showing its mixed face between

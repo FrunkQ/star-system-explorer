@@ -9,6 +9,7 @@ import { STEP_WORDS, type LensStep } from "./whole-body.ts";
 import { HONESTY_WORDS } from "./light.ts";
 import { DEFAULT_WIRE_LOOK, nextWireLook, readWireDetail, readWireLook, WIRE_DETAILS, wireframeLabel, WIRE_LOOK_SAYS, WIRE_LOOKS, type WireLook } from "./wire-look.ts";
 import { CAMERA_MODE_WORDS, COMP_STEPS, SHUTTER_STEPS, compWords, shutterWords, type CameraMode, type CameraSetting } from "./camera.ts";
+import { CAMERA_FILTERS, CONTRAST_STEPS, FILTER_AMOUNTS, gradeFor, gradeNote, type CameraFilter, type Grade } from "./camera-filters.ts";
 import { DEFAULT_LENS, EYE_LENS, MAG_LENS, SYMBOLS_LENS, LEVEL_LENSES, checkViewLens, lensBand, lensHonesty, lensFromOld, lensLayers, lensViewBands, lensesInBand, nextLens, viewLensById, viewLenses, type ViewLens } from "./view-lens.ts";
 
 export const VIEW_STYLES = ["chart", "3d", "true", "wireframe"] as const;
@@ -58,6 +59,8 @@ export type SkyLight = "lifted" | "eye" | "camera";
 /** The sky's light for a camera mode (a postcard keeps its own; none kept is Auto). */
 export const skyLightOf = (mode: CameraMode | undefined): SkyLight => (mode === "eye" ? "eye" : mode === "manual" ? "camera" : "lifted");
 export const SKY_LIFT_SAYS = "The sky behind is lifted, a composite: Human eye shows it at its real brightness.";
+/** Said until the sky behind is all in: a first visit's comes in behind the worlds, and is kept for every place seen after. */
+export const SKY_FILLS_SAYS = "The sky behind is still filling in: its stars first, then the Milky Way.";
 export const EXPOSURE_WORDS: Record<ViewExposure, string> = { long: "Long exposure", eye: "Eye" };
 /** The exposure amount in True (design 3.7): stops either side of what the exposure gives, each doubling or halving the light. */
 /** Compensation steps (camera.ts COMP_STEPS: thirds of a stop from −6 to +6). */
@@ -147,6 +150,9 @@ export interface ViewControlsSpec {
   /** Whether True here shades worlds by the lens's relief (raised relief, design 3.0). Left out: it draws true slopes
    * only and offers no Relief control, so the control never promises what the picture does not do. */
   relief?: boolean;
+  /** Whether True here draws the camera's contrast wheel and filters (camera-filters.ts). Left out: they are not
+   * offered, so the control never promises what the picture does not do. */
+  grade?: boolean;
   /** The lens True opens on here in visible light, where that is not the eye: a galaxy is only ever seen through a
    * telescope (Alex, 22 Dec 2026: "this is what people expect to see"). The eye is one press away, and a viewer who
    * presses it keeps it at every such level (`ViewChoice.plain`). Left out: the eye. */
@@ -222,6 +228,11 @@ export interface ViewChoice {
   shutter_s?: number;
   /** True only: raised relief, times slopes are steepened for shading (RELIEF_TIMES); true slopes when left out. */
   relief?: number;
+  /** True only: the contrast wheel's stop (camera-filters.ts CONTRAST_STEPS); left out, Natural. */
+  contrast?: number;
+  /** True only: the camera's filter, an id of CAMERA_FILTERS, and its strength (FILTER_AMOUNTS; whole when left out). */
+  filter?: string;
+  filterAmount?: number;
   /** Wireframe's look (WF1, wire-look.ts): Lines when left out. One device preference, laid over every recalled view
    * like the lens, so every Wireframe everywhere draws the same look. */
   wire?: WireLook;
@@ -272,7 +283,7 @@ export const WHY_NOT_SENSED = "Your sensors do not see this band";
 
 /** What a view shows: every choice settled, the band as one band (for Composite, the bottom layer that a view
  * not yet drawing layers shows), plus the layers to draw (one for a single band). */
-export type ShownView = Required<Omit<ViewChoice, "band" | "blend" | "lens" | "plain" | "lenses" | "field" | "ev" | "relief" | "hudOff" | "hudOn" | "behind" | "wire" | "wireDetail" | "camera" | "hidden" | "shutter_s" | "weather">> & { ev: number; relief: number } & { band: ViewBand } & { wire: WireLook; wireDetail?: number } & { camera: CameraSetting } & { exposure: ViewExposure; skyLight: SkyLight } & { /** The plain colour behind with the Sky off; null for the sky or black. */ behind: string | null };
+export type ShownView = Required<Omit<ViewChoice, "band" | "blend" | "lens" | "plain" | "lenses" | "field" | "ev" | "relief" | "contrast" | "filter" | "filterAmount" | "hudOff" | "hudOn" | "behind" | "wire" | "wireDetail" | "camera" | "hidden" | "shutter_s" | "weather">> & { ev: number; relief: number; /** The camera's contrast and filter for the picture; null for the picture as the light is. */ grade: Grade | null } & { band: ViewBand } & { wire: WireLook; wireDetail?: number } & { camera: CameraSetting } & { exposure: ViewExposure; skyLight: SkyLight } & { /** The plain colour behind with the Sky off; null for the sky or black. */ behind: string | null };
 
 /** The lens a choice names: its own, else the one its old band meant, else the chart's own colours. */
 export function chosenLens(choice: ViewChoice | undefined): ViewLens {
@@ -299,7 +310,7 @@ function lensDrawn(l: ViewLens, style: ViewStyle, drawable: readonly ViewBand[],
   return drawable.includes(v[0]!);
 }
 
-export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: BandLimits = {}): { styles: (ViewOption<ViewStyle> & { hint?: string })[]; /** The entry of `styles` that is lit: Chart, flat or turned, is one. */ styleEntry: ViewStyle; /** Whether pressing Chart again turns it, or lays it flat. */ chartCycles: boolean; /** Which face of Chart is shown; null in the other styles. */ chartFace: "flat" | "turned" | null; seen: ViewOption<SeenFrom>[]; scales: ViewOption<ViewScale>[]; huds: ViewOption<"off" | "on">[]; skies: ViewOption<"off" | "on">[]; bands: ViewOption<BandPick>[]; shown: ShownView; layers: CompositeLayer[]; composite: boolean; drawable: ViewBand[]; maxLayers: number | undefined; turnable: boolean; lens: ViewLens; chosen: ViewLens; lensOk: (l: ViewLens) => boolean; step: LensStep | undefined; line: string; lensOn: boolean; fields: ViewOption<"off" | "on">[]; fieldOn: boolean; reliefs: ViewOption<string>[]; reliefOn: boolean } {
+export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: BandLimits = {}): { styles: (ViewOption<ViewStyle> & { hint?: string })[]; /** The entry of `styles` that is lit: Chart, flat or turned, is one. */ styleEntry: ViewStyle; /** Whether pressing Chart again turns it, or lays it flat. */ chartCycles: boolean; /** Which face of Chart is shown; null in the other styles. */ chartFace: "flat" | "turned" | null; seen: ViewOption<SeenFrom>[]; scales: ViewOption<ViewScale>[]; huds: ViewOption<"off" | "on">[]; skies: ViewOption<"off" | "on">[]; bands: ViewOption<BandPick>[]; shown: ShownView; layers: CompositeLayer[]; composite: boolean; drawable: ViewBand[]; maxLayers: number | undefined; turnable: boolean; lens: ViewLens; chosen: ViewLens; lensOk: (l: ViewLens) => boolean; step: LensStep | undefined; line: string; lensOn: boolean; fields: ViewOption<"off" | "on">[]; fieldOn: boolean; reliefs: ViewOption<string>[]; reliefOn: boolean; /** Whether the contrast wheel and filters are offered here. */ gradeOn: boolean; /** The wheel's stop, and the filter in use. */ contrast: number; filter: CameraFilter | undefined; filterAmount: number; /** What an enhanced picture is said to be (the bar, a postcard); null for Natural. */ enhanced: string | null } {
   const style = shownStyle(spec, choice);
   // Chart laid in space (18.10): kept as "3d" and seen from anywhere but above, it is the turned chart, not the page.
   const chartTurned = chartIsTurned(spec, choice);
@@ -378,7 +389,15 @@ export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: 
   // its honesty and the step. A composite says the step of each layer that is not drawn fully.
   const stepOf = (b: ViewBand): LensStep | undefined => (flat ? "marks" : spec.steps?.[b]);
   const step = stepOf(shownBand);
-  const honest = lensHonesty(lens);
+  // The contrast wheel and filters are a camera's, on visible light: Human eye shows what an eye sees, and where colours
+  // are a key (false-colour infrared, matter) changing them would change what they say.
+  const gradeOn = lensOn && !fieldOn && spec.grade === true && !asEye && lens.mode !== "mass" && lensViewBands(lens).every((b) => b === "visible");
+  const contrast = gradeOn ? (onStep(CONTRAST_STEPS, choice.contrast) ?? 0) : 0;
+  const filter = gradeOn ? CAMERA_FILTERS.find((f) => f.id === choice.filter) : undefined;
+  const filterAmount = onStep(FILTER_AMOUNTS, choice.filterAmount) ?? 1;
+  const grade = gradeFor(contrast, filter, filterAmount);
+  const enhanced = gradeNote(contrast, filter, filterAmount);
+  const honest = enhanced && lensHonesty(lens) === "actual" ? "actual-enhanced" : lensHonesty(lens);
   const stepped = composite ? [...new Set(layers.map((l) => stepOf(l.band)).filter((s): s is LensStep => !!s && s !== "full"))] : step && step !== "full" ? [step] : [];
   const line = !lensOn || fieldOn || lens.mode === "symbols" ? "" : [lens.name, honest ? HONESTY_WORDS[honest] : null, ...stepped.map((s) => STEP_WORDS[s])].filter(Boolean).join(" · ");
   // Faint light at its true brightness: the lift folded into the camera (ViewExposure).
@@ -397,9 +416,9 @@ export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: 
   const reliefOn = lensOn && spec.relief === true;
   const relief = reliefOn && typeof choice.relief === "number" && RELIEF_TIMES.includes(choice.relief) ? choice.relief : 1;
   const reliefs: ViewOption<string>[] = RELIEF_TIMES.map((x) => ({ value: String(x), label: x === 1 ? "True" : `\u00d7${x}` }));
-  const extras = [camera.mode === "manual" ? `Manual ${shutterWords(camera.shutter_s)}` : camera.mode === "eye" || camera.mode === "multi" ? CAMERA_MODE_WORDS[camera.mode] : ev !== 0 ? evWords(ev) : null, relief > 1 ? `${reliefWords(relief)}, shading only` : null].filter(Boolean);
+  const extras = [camera.mode === "manual" ? `Manual ${shutterWords(camera.shutter_s)}` : camera.mode === "eye" || camera.mode === "multi" ? CAMERA_MODE_WORDS[camera.mode] : ev !== 0 ? evWords(ev) : null, relief > 1 ? `${reliefWords(relief)}, shading only` : null, enhanced].filter(Boolean);
   const lineAll = [line, ...(line ? extras : [])].filter(Boolean).join(" \u00b7 ");
-  return { styles, styleEntry: style === "3d" ? "chart" : style, chartCycles: faces.flat && faces.turned, chartFace, seen, scales, huds, skies, bands, shown: { style, seen: shownSeen, scale: shownScale, hud: shownHud, sky: shownSky, behind: shownSky ? null : behindColour(choice.behind), band: shownBand, framed: choice.framed ?? 0, exposure: shownExposure, skyLight: skyLightOf(camera.mode), ev, relief, wire, ...(spec.wireDetail ? { wireDetail: readWireDetail(choice.wireDetail) } : {}), camera }, layers, composite, drawable, maxLayers: limits.maxLayers ?? deviceMaxLayers(), turnable: !flat || turnTo, lens, chosen, lensOk, step, line: lineAll, lensOn, fields, fieldOn, reliefs, reliefOn };
+  return { styles, styleEntry: style === "3d" ? "chart" : style, chartCycles: faces.flat && faces.turned, chartFace, seen, scales, huds, skies, bands, shown: { style, seen: shownSeen, scale: shownScale, hud: shownHud, sky: shownSky, behind: shownSky ? null : behindColour(choice.behind), band: shownBand, framed: choice.framed ?? 0, exposure: shownExposure, skyLight: skyLightOf(camera.mode), ev, relief, grade, wire, ...(spec.wireDetail ? { wireDetail: readWireDetail(choice.wireDetail) } : {}), camera }, layers, composite, drawable, maxLayers: limits.maxLayers ?? deviceMaxLayers(), turnable: !flat || turnTo, lens, chosen, lensOk, step, line: lineAll, lensOn, fields, fieldOn, reliefs, reliefOn, gradeOn, contrast, filter, filterAmount, enhanced };
 }
 
 const NOT_TO_SCALE = "Not drawn to scale here yet";
@@ -570,6 +589,8 @@ export function readViewChoice(json: string | null, first: ViewChoice = DEFAULT_
       ...(Array.isArray(v?.hidden) && v.hidden.length && v.hidden.every((x) => typeof x === "string") ? { hidden: [...v.hidden] } : {}),
       ...(v?.camera === "manual" && onStep(SHUTTER_STEPS, v?.shutter_s) !== undefined ? { camera: "manual" as const, shutter_s: onStep(SHUTTER_STEPS, v?.shutter_s)! } : {}),
       ...(typeof v?.relief === "number" && RELIEF_TIMES.includes(v.relief) ? { relief: v.relief } : {}),
+      ...(onStep(CONTRAST_STEPS, v?.contrast) ? { contrast: onStep(CONTRAST_STEPS, v?.contrast)! } : {}),
+      ...(typeof v?.filter === "string" && CAMERA_FILTERS.some((f) => f.id === v.filter) ? { filter: v.filter, ...(onStep(FILTER_AMOUNTS, v?.filterAmount) !== undefined ? { filterAmount: onStep(FILTER_AMOUNTS, v?.filterAmount)! } : {}) } : {}),
       ...((WIRE_LOOKS as readonly unknown[]).includes(v?.wire) ? { wire: v!.wire as WireLook } : {}),
       ...(typeof v?.wireDetail === "number" && v.wireDetail in WIRE_DETAILS ? { wireDetail: v.wireDetail } : {}),
       ...(readShownWeather(v?.weather) ? { weather: readShownWeather(v?.weather)! } : {}),

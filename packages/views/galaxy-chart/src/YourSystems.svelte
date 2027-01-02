@@ -333,6 +333,7 @@
           known,
           camera: shown.camera,
           skyLight: shown.skyLight,
+          grade: shown.grade,
           on: shown.sky !== false,
           onmetered: (m) => ((metered = m), (ctx.workspace.metered = m)),
           ontimes: (t) => (times = t),
