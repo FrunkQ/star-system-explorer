@@ -90,6 +90,9 @@
         palette = withHeld(p.palette);
         partSources = p.sources;
         examples = p.examples as Example[];
+        // The app's own designs of craft beside the packs' (the drop ship, the open landers), a pack's of the same id winning.
+        const known = new Set([...craft, ...examples].map((d) => d.id));
+        craft = [...craft, ...heldBuilds([{ provides: { other: { designs: p.designs } } }]).craft.filter((d) => d.class !== "site" && !known.has(d.id))];
       })
       .catch((e) => (missing = `The parts could not be read (${e instanceof Error ? e.message : String(e)}).`));
   });
@@ -1399,7 +1402,7 @@
                 {/if}
                 {#if chosen.built.on && chosen.built.place === "front"}
                   {@const deep = lengthOf(chosen.built.on)}
-                  <div class="row"><label for="b-sink" title="Slid back along what it stands on, from its nose end">Slide back</label><input id="b-sink" type="range" min="0" max={deep} step={deep / 200} value={chosen.built.sink_m ?? 0} onpointerdown={push} oninput={(e) => setSink(grp, +e.currentTarget.value)} data-slide-back /><output>{sayNumber(chosen.built.sink_m ?? 0, 0, { decimals: 1 })} m</output></div>
+                  <div class="row"><label for="b-sink" title="Slid back along what it stands on, from its nose end">Slide back</label><input id="b-sink" type="range" min="0" max={deep} step="0.05" value={chosen.built.sink_m ?? 0} onpointerdown={push} oninput={(e) => setSink(grp, +e.currentTarget.value)} data-slide-back /><output>{sayNumber(chosen.built.sink_m ?? 0, 0, { decimals: 1 })} m</output></div>
                 {/if}
                 {#if base.shape.hint === "panel" && chosen.built.place === "hull"}
                   {@const reach = chosen.part.shape.span_m ?? s.L}
