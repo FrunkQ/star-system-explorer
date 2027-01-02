@@ -15377,6 +15377,527 @@
             ],
             "shown": "f = 2Ω sin φ,  along = r/(f² + r²),  turned = f/(f² + r²)",
             "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "sigma": "constants/sigma_SB"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 1.66,
+                  "T": 250.0,
+                  "e": 0.39967494319628427,
+                  "o": 180.0
+                }
+              ],
+              "explain": {
+                "curious": "Air glows with its own warmth, and half the art of staying warm is having a sky that glows back. A dry polar sky gives little back, a cloudy one nearly all.",
+                "science": "The place's own outgoing heat against its ground's glow says how grey its air is (T⁴ = T_bare⁴ (1 + ¾ τ), turned about). What such an air lets through on the slant is what the ground loses for good."
+              },
+              "formula": "tau = 4 / 3 * max(sigma * T ^ 4 / o - 1, 0)\ne = 1 - exp(-D * tau)",
+              "inputs": {
+                "D": {
+                  "kind": "model.slant_path",
+                  "name": "how much longer the average path up is than straight up",
+                  "unit": "1"
+                },
+                "T": {
+                  "kind": "planet.surface_temperature",
+                  "name": "temperature of the ground and the air over it",
+                  "unit": "K"
+                },
+                "o": {
+                  "kind": "planet.outgoing_longwave",
+                  "name": "heat the place sheds to space",
+                  "unit": "W m-2"
+                },
+                "sigma": {
+                  "kind": "constant.sigma_SB",
+                  "name": "the Stefan-Boltzmann constant",
+                  "unit": "W m-2 K-4"
+                }
+              },
+              "name": "How much of the ground's glow the sky gives back",
+              "outputs": {
+                "e": {
+                  "kind": "climate.sky_glow_share",
+                  "name": "the air's glow down on the ground, over what the ground itself glows",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9780511780783",
+                "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+                "where": "chapter 4: the grey air, and the heat that gets through it"
+              }
+            },
+            "id": "sse.climate.sky_glow",
+            "inputs": [
+              {
+                "letter": "T",
+                "port": "surface_temperature"
+              },
+              {
+                "letter": "o",
+                "port": "outgoing"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "e",
+                "port": "glow_share"
+              }
+            ],
+            "params": [
+              {
+                "default": 1.66,
+                "description": "how much longer the average path up is than straight up",
+                "letter": "D",
+                "param": "slant",
+                "range": [
+                  1,
+                  2
+                ]
+              }
+            ],
+            "references": [
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: chapter 4, the grey air. doi:10.1017/CBO9780511780783"
+            ],
+            "shown": "e = 1 − e^(−D τ),  τ = 4/3 (σT⁴ / OLR − 1)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "sigma": "constants/sigma_SB"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "C": 0.00335,
+                  "H": 300.0,
+                  "T": 250.0,
+                  "U": 5.0,
+                  "b": 5.0,
+                  "c": 1000.0,
+                  "e": 0.6,
+                  "g": 9.8,
+                  "q": 5.0,
+                  "r": 1.4,
+                  "s": 5.0,
+                  "x": 2.8849300353377223,
+                  "z": 10.0
+                }
+              ],
+              "explain": {
+                "curious": "On a clear, calm winter night the ground glows its warmth away, and the air touching it goes cold and heavy. Cold air lies still, so it gets colder yet. A wind stirs the warmth back down.",
+                "science": "Ground and air are held to shed to space what they would well mixed, so the air aloft is warmer as the ground is colder: x below, x (1 − e)/e above, Δ = x/e between them. The wind's hold weakens as the layer grows stable (bulk Richardson number g z Δ/(T U²)); its first weakening is the measured (1 − b Rb)², with a long tail so that the balance has one answer. With no air to speak of, e and x are nothing. Under thick air N is nothing. The gap is never wider than from here to the warmest air on the world, for the wind can bring no heat warmer than that."
+              },
+              "formula": "N = max((1 - e) * sigma * T ^ 4 - s - q, 0)\nh = r * c * C * U\nk = 2 * b * g * z / (T * U * U)\nl = 4 * sigma * T ^ 3 * e * (2 - e)\nB = h + l - N * k\nd = 2 * N / (B + sqrt(B * B + 4 * l * k * N))\nx = e * min(d, max(H - T, 0))",
+              "inputs": {
+                "C": {
+                  "kind": "ocean.drag_coefficient",
+                  "name": "the ground's drag coefficient",
+                  "unit": "1"
+                },
+                "H": {
+                  "kind": "planet.surface_temperature",
+                  "name": "warmest air near the ground anywhere on the world that season",
+                  "unit": "K"
+                },
+                "T": {
+                  "kind": "planet.surface_temperature",
+                  "name": "temperature the ground and its air would share if well mixed",
+                  "unit": "K"
+                },
+                "U": {
+                  "kind": "surface.mean_wind_speed",
+                  "name": "wind near the ground",
+                  "unit": "m s-1"
+                },
+                "b": {
+                  "kind": "model.stability_slope",
+                  "name": "how fast a stable layer weakens the wind's stirring",
+                  "unit": "1"
+                },
+                "c": {
+                  "kind": "layer.specific_heat",
+                  "name": "heat to warm a kilogram of the air by one kelvin",
+                  "unit": "J kg-1 K-1"
+                },
+                "e": {
+                  "kind": "climate.sky_glow_share",
+                  "name": "share of the ground's glow the sky gives back",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "gravity",
+                  "unit": "m s-2"
+                },
+                "q": {
+                  "kind": "climate.ground_store_heat",
+                  "name": "heat the ground gives up from its own store",
+                  "unit": "W m-2"
+                },
+                "r": {
+                  "kind": "ocean.air_density",
+                  "name": "density of the air at the ground",
+                  "unit": "kg m-3"
+                },
+                "s": {
+                  "kind": "climate.ground_sunlight",
+                  "name": "sunlight the ground takes in",
+                  "unit": "W m-2"
+                },
+                "sigma": {
+                  "kind": "constant.sigma_SB",
+                  "name": "the Stefan-Boltzmann constant",
+                  "unit": "W m-2 K-4"
+                },
+                "z": {
+                  "kind": "climate.wind_height",
+                  "name": "height that wind is told at",
+                  "unit": "m"
+                }
+              },
+              "name": "How cold still air gets on ground that glows its heat away",
+              "outputs": {
+                "x": {
+                  "kind": "climate.ground_chill",
+                  "name": "how much colder the ground and the air on it are than well-mixed air",
+                  "unit": "K"
+                }
+              },
+              "source": {
+                "doi": "10.1175/JAS-D-16-0180.1",
+                "text": "van de Wiel, B. J. H., Vignon, E., Baas, P. and others 2017, Regime transitions in near-surface temperature inversions: a conceptual model, Journal of the Atmospheric Sciences 74, 1057",
+                "where": "the balance of a stable layer: what the ground loses, what the wind brings down to it, and what its own cooling saves"
+              }
+            },
+            "id": "sse.climate.still_air",
+            "inputs": [
+              {
+                "letter": "T",
+                "port": "surface_temperature"
+              },
+              {
+                "letter": "e",
+                "port": "glow_share"
+              },
+              {
+                "letter": "s",
+                "port": "ground_sunlight"
+              },
+              {
+                "letter": "q",
+                "port": "ground_store"
+              },
+              {
+                "letter": "r",
+                "port": "air_density"
+              },
+              {
+                "letter": "c",
+                "port": "air_heat_capacity"
+              },
+              {
+                "letter": "C",
+                "port": "drag_coefficient"
+              },
+              {
+                "letter": "U",
+                "port": "wind"
+              },
+              {
+                "letter": "g",
+                "port": "surface_gravity"
+              },
+              {
+                "letter": "z",
+                "port": "wind_height"
+              },
+              {
+                "letter": "H",
+                "port": "warmest_air"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "x",
+                "port": "ground_chill"
+              }
+            ],
+            "params": [
+              {
+                "default": 5.0,
+                "description": "how fast a stable layer weakens the wind's stirring: Businger and Dyer's measured slope",
+                "letter": "b",
+                "param": "stability_slope",
+                "range": [
+                  1,
+                  10
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "surface_temperature",
+                "says": "temperature"
+              },
+              {
+                "port": "glow_share",
+                "says": "sky glow"
+              },
+              {
+                "port": "wind",
+                "says": "wind"
+              }
+            ],
+            "references": [
+              "van de Wiel, B. J. H., Vignon, E., Baas, P. and others 2017, Regime transitions in near-surface temperature inversions: a conceptual model, Journal of the Atmospheric Sciences 74, 1057. doi:10.1175/JAS-D-16-0180.1",
+              "King, J. C., Connolley, W. M. and Derbyshire, S. H. 2001, Sensitivity of modelled Antarctic climate to surface and boundary-layer flux parametrizations, Quarterly Journal of the Royal Meteorological Society 127, 779. doi:10.1002/qj.49712757304"
+            ],
+            "shown": "(1 − e) σT⁴ − S − Q = h Δ / (1 + 2b g z Δ / (T U²)) + 4σT³ e (2 − e) Δ,  h = ρ c C U,  x = e min(Δ, H − T)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "R": "sheet/R_gas",
+              "sigma": "constants/sigma_SB"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 10400000.0,
+                  "C": 0.00335,
+                  "L": 2500000.0,
+                  "M": 0.018,
+                  "T": 288.0,
+                  "U": 7.0,
+                  "c": 1000.0,
+                  "e": 0.75,
+                  "g": 9.8,
+                  "q": 0.008,
+                  "r": 1.2,
+                  "s": 0.66,
+                  "t": 244811.70873115852,
+                  "v": 1300.0,
+                  "w": 0.7
+                },
+                {
+                  "A": 10400000.0,
+                  "C": 0.00335,
+                  "L": 0.0,
+                  "M": 0.0,
+                  "T": 288.0,
+                  "U": 7.0,
+                  "c": 1000.0,
+                  "e": 0.75,
+                  "g": 9.8,
+                  "q": 0.0,
+                  "r": 1.2,
+                  "s": 0.66,
+                  "t": 322945.3074156696,
+                  "v": 0.0,
+                  "w": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "Sea air stays mild for days as it crosses a frozen country. Heavy air remembers longest. A strong wind makes it forget sooner.",
+                "science": "A column's heat, its vapour's with it, over what it trades with the ground for each kelvin between them: the wind's bulk exchange, what the sea gives off as vapour, and the glow each takes from the other. Vapour shortens it most, for a warmer sea fills the air faster than it warms it. Cold air over a warm sea is seen to change in two to three days."
+              },
+              "formula": "k = L * M / (R * T * T)\nV = v * c * T * k / (g * s)\nW = r * C * U * (c + w * q * L * k)\nt = (A + V) / (W + 4 * sigma * T ^ 3 * e)",
+              "inputs": {
+                "A": {
+                  "kind": "climate.air_column_heat",
+                  "name": "heat a column of the air holds for each kelvin",
+                  "unit": "J m-2 K-1"
+                },
+                "C": {
+                  "kind": "ocean.drag_coefficient",
+                  "name": "the ground's drag coefficient",
+                  "unit": "1"
+                },
+                "L": {
+                  "kind": "climate.latent_heat",
+                  "name": "heat taken to boil a kilogram of the liquid",
+                  "unit": "J kg-1"
+                },
+                "M": {
+                  "kind": "material.molar_mass",
+                  "name": "molar mass of the liquid",
+                  "unit": "kg mol-1"
+                },
+                "R": {
+                  "kind": "constant.R_gas",
+                  "name": "gas constant",
+                  "unit": "J mol-1 K-1"
+                },
+                "T": {
+                  "kind": "planet.surface_temperature",
+                  "name": "the ground's temperature",
+                  "unit": "K"
+                },
+                "U": {
+                  "kind": "surface.mean_wind_speed",
+                  "name": "mean wind near the ground",
+                  "unit": "m s-1"
+                },
+                "c": {
+                  "kind": "layer.specific_heat",
+                  "name": "heat to warm a kilogram of the air by one kelvin",
+                  "unit": "J kg-1 K-1"
+                },
+                "e": {
+                  "kind": "climate.sky_glow_share",
+                  "name": "share of the ground's glow that the air takes up",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "gravity",
+                  "unit": "m s-2"
+                },
+                "q": {
+                  "kind": "climate.vapour_share",
+                  "name": "the liquid's vapour in the air near the ground, by mass",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "ocean.air_density",
+                  "name": "density of the air at the ground",
+                  "unit": "kg m-3"
+                },
+                "s": {
+                  "kind": "model.lapse_share",
+                  "name": "how fast air cools with height, against dry air",
+                  "unit": "1"
+                },
+                "sigma": {
+                  "kind": "constant.sigma_SB",
+                  "name": "the Stefan-Boltzmann constant",
+                  "unit": "W m-2 K-4"
+                },
+                "v": {
+                  "kind": "material.vapour_pressure",
+                  "name": "pressure of that vapour near the ground",
+                  "unit": "Pa"
+                },
+                "w": {
+                  "kind": "planet.ocean_fraction",
+                  "name": "share of the ground that is open sea",
+                  "unit": "1"
+                }
+              },
+              "name": "How long air remembers the ground it came from",
+              "outputs": {
+                "t": {
+                  "kind": "climate.air_remade_time",
+                  "name": "time the ground takes to remake the air over it",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "doi": "10.1175/JCLI-D-13-00021.1",
+                "text": "McKinnon, K. A., Stine, A. and Huybers, P. 2013, Journal of Climate 26, 7852",
+                "where": "land and ocean exchanging heat with an air that moves"
+              }
+            },
+            "id": "sse.climate.air_remade_time",
+            "inputs": [
+              {
+                "letter": "A",
+                "port": "air_heat"
+              },
+              {
+                "letter": "r",
+                "port": "air_density"
+              },
+              {
+                "letter": "c",
+                "port": "air_heat_capacity"
+              },
+              {
+                "letter": "C",
+                "port": "drag_coefficient"
+              },
+              {
+                "letter": "U",
+                "port": "wind"
+              },
+              {
+                "letter": "T",
+                "port": "surface_temperature"
+              },
+              {
+                "letter": "e",
+                "port": "glow_share"
+              },
+              {
+                "letter": "w",
+                "port": "sea_share"
+              },
+              {
+                "letter": "L",
+                "port": "latent_heat"
+              },
+              {
+                "letter": "M",
+                "port": "liquid_molar_mass"
+              },
+              {
+                "letter": "q",
+                "port": "vapour_share"
+              },
+              {
+                "letter": "v",
+                "port": "vapour_pressure"
+              },
+              {
+                "letter": "g",
+                "port": "surface_gravity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "t",
+                "port": "remade"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.66,
+                "description": "how fast air cools with height, against dry air",
+                "letter": "s",
+                "param": "lapse_share",
+                "range": [
+                  0.1,
+                  1
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "surface_temperature",
+                "says": "temperature"
+              },
+              {
+                "port": "surface_gravity",
+                "says": "gravity"
+              }
+            ],
+            "references": [
+              "McKinnon, K. A., Stine, A. and Huybers, P. 2013, Journal of Climate 26, 7852: the annual cycle at a place follows the time its air has spent over land and over ocean. doi:10.1175/JCLI-D-13-00021.1",
+              "van de Wiel, B. J. H., Vignon, E., Baas, P. and others 2017, Regime transitions in near-surface temperature inversions: a conceptual model, Journal of the Atmospheric Sciences 74, 1057. doi:10.1175/JAS-D-16-0180.1",
+              "Siler, N., Roe, G. H. and Armour, K. C. 2018, Insights into the zonal-mean response of the hydrologic cycle to global warming from a diffusive energy balance model, J. Climate 31, 7481: the same heat as a diffusion of moist static energy, with a smaller diffusivity. doi:10.1175/JCLI-D-18-0081.1",
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
+            ],
+            "shown": "t = (A + v c L M / (g s R T)) / (ρ C U (c + w q L · L M / (R T²)) + 4 e σT³)",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.climate",
@@ -22284,6 +22805,803 @@
               "Poling, B. E., Prausnitz, J. M. and O'Connell, J. P. 2001, The Properties of Gases and Liquids, 5th edn, McGraw-Hill, chapter 9: Chapman-Enskog viscosity of a gas. ISBN 978-0-07-011682-5, https://www.accessengineeringlibrary.com/content/book/9780070116825"
             ],
             "shown": "μ = 2.6693e−6 √(M T) / (σ² Ω(T*)), T* = T / (ε/k)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "Na": "sheet/N_A"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 1400.0,
+                  "M": 0.029,
+                  "N": 1e+21,
+                  "k": 7e-22,
+                  "q": 0.03763812401607152,
+                  "s": 0.005,
+                  "x": 3e-6
+                }
+              ],
+              "explain": {
+                "curious": "Most sunlight falls straight through the sky. The little that catches high up warms air so thin that it warms a lot.",
+                "science": "Beer's law, its slope with height over the air's density. The light is spread over the whole sphere and comes in at a slant."
+              },
+              "formula": "q = F / 4 * s * D * k * x * Na / M * exp(0 - D * k * N)",
+              "inputs": {
+                "D": {
+                  "kind": "model.mean_slant",
+                  "name": "how many times the straight way down the light goes, on the mean",
+                  "unit": "1"
+                },
+                "F": {
+                  "kind": "planet.insolation",
+                  "name": "the star's light falling on the world, facing it",
+                  "unit": "W m-2"
+                },
+                "M": {
+                  "kind": "material.molar_mass",
+                  "name": "how heavy a mole of the air is",
+                  "unit": "kg mol-1"
+                },
+                "N": {
+                  "kind": "gas.column",
+                  "name": "molecules of the gas over each square metre above",
+                  "unit": "m-2"
+                },
+                "Na": {
+                  "kind": "constant.N_A",
+                  "name": "Avogadro's number",
+                  "unit": "mol-1"
+                },
+                "k": {
+                  "kind": "gas.absorption_cross_section",
+                  "name": "what one molecule of the gas takes of the band",
+                  "unit": "m2"
+                },
+                "s": {
+                  "kind": "light.band_share",
+                  "name": "share of that light in the band",
+                  "unit": "1"
+                },
+                "x": {
+                  "kind": "air.gas_share",
+                  "name": "the gas's share of the air there, by molecules",
+                  "unit": "1"
+                }
+              },
+              "name": "How much starlight thin air takes in",
+              "outputs": {
+                "q": {
+                  "kind": "air.heat_taken",
+                  "name": "starlight each kilogram of the air takes in",
+                  "unit": "W kg-1"
+                }
+              },
+              "source": {
+                "doi": "10.1088/0004-637X/757/1/104",
+                "text": "Robinson, T. D. and Catling, D. C. 2012, An analytic radiative-convective model for planetary atmospheres, ApJ 757, 104",
+                "where": "section 2: starlight dying away downward, in as many parts as the gases have strengths"
+              }
+            },
+            "id": "sse.air.starlight_taken",
+            "inputs": [
+              {
+                "letter": "F",
+                "port": "starlight"
+              },
+              {
+                "letter": "s",
+                "port": "band_share"
+              },
+              {
+                "letter": "k",
+                "port": "cross_section"
+              },
+              {
+                "letter": "x",
+                "port": "gas_share"
+              },
+              {
+                "letter": "M",
+                "port": "molar_mass"
+              },
+              {
+                "letter": "N",
+                "port": "gas_above"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "q",
+                "port": "heat"
+              }
+            ],
+            "params": [
+              {
+                "default": 2.0,
+                "description": "how many times the straight way down the light goes, on the mean over the lit face",
+                "letter": "D",
+                "param": "mean_slant",
+                "range": [
+                  1,
+                  4
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "molar_mass",
+                "says": "the molar mass"
+              }
+            ],
+            "references": [
+              "Robinson, T. D. and Catling, D. C. 2012, An analytic radiative-convective model for planetary atmospheres, ApJ 757, 104. doi:10.1088/0004-637X/757/1/104"
+            ],
+            "shown": "q = F/4 · s D k x N_A/M · e^(−D k N)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "a": 0.1,
+                  "b": 0.13,
+                  "g": 9.8,
+                  "k": 0.0049,
+                  "p1": 100.0,
+                  "p2": 160.0
+                }
+              ],
+              "explain": {
+                "curious": "Air sheds heat only through the gases that can also take it in. Oxygen and nitrogen hardly do, so they stay warm.",
+                "science": "The grey depth a layer adds over the mass it holds. What takes in heat well sheds it well (Kirchhoff)."
+              },
+              "formula": "k = max(b - a, 0) * g / (p2 - p1)",
+              "inputs": {
+                "a": {
+                  "kind": "atmosphere.infrared_optical_depth",
+                  "name": "how grey the air above the layer is to heat",
+                  "unit": "1"
+                },
+                "b": {
+                  "kind": "atmosphere.infrared_optical_depth",
+                  "name": "how grey it is with the layer too",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "gravity",
+                  "unit": "m s-2"
+                },
+                "p1": {
+                  "kind": "atmosphere.level_pressure",
+                  "name": "pressure at the top of the layer",
+                  "unit": "Pa"
+                },
+                "p2": {
+                  "kind": "atmosphere.level_pressure",
+                  "name": "pressure at its foot",
+                  "unit": "Pa"
+                }
+              },
+              "name": "How well high air sheds its heat",
+              "outputs": {
+                "k": {
+                  "kind": "atmosphere.heat_opacity",
+                  "name": "how well each kilogram of it takes in and sheds heat",
+                  "unit": "m2 kg-1"
+                }
+              },
+              "source": {
+                "doi": "10.1088/0004-637X/757/1/104",
+                "text": "Robinson, T. D. and Catling, D. C. 2012, An analytic radiative-convective model for planetary atmospheres, ApJ 757, 104",
+                "where": "section 2: optical depth against pressure"
+              }
+            },
+            "id": "sse.air.heat_shed",
+            "inputs": [
+              {
+                "letter": "a",
+                "port": "depth_above"
+              },
+              {
+                "letter": "b",
+                "port": "depth_below"
+              },
+              {
+                "letter": "p1",
+                "port": "pressure_above"
+              },
+              {
+                "letter": "p2",
+                "port": "pressure_below"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "k",
+                "port": "absorption"
+              }
+            ],
+            "references": [
+              "Robinson, T. D. and Catling, D. C. 2012, An analytic radiative-convective model for planetary atmospheres, ApJ 757, 104. doi:10.1088/0004-637X/757/1/104"
+            ],
+            "shown": "κ = Δτ g / Δp",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "sigma": "constants/sigma_SB"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "G": 255.0,
+                  "T": 214.65182592345326,
+                  "k": 0.008,
+                  "q": 0.008
+                },
+                {
+                  "G": 255.0,
+                  "T": 214.42858588969722,
+                  "k": 0.0,
+                  "q": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "Climb above the weather and the cold stops. Where a gas catches sunlight it even gets warm again.",
+                "science": "A layer clear to heat glows up and down. It takes in the world's glow from below and its own share of starlight. Nothing is carried to it by wind."
+              },
+              "formula": "T = (G ^ 4 / 2 + (if k > 0 then q / (2 * k * sigma) else 0 * G ^ 4)) ^ (1 / 4)",
+              "inputs": {
+                "G": {
+                  "kind": "body.effective_temperature",
+                  "name": "how warm the whole world glows, seen from space",
+                  "unit": "K"
+                },
+                "k": {
+                  "kind": "atmosphere.heat_opacity",
+                  "name": "how well each kilogram takes in and sheds heat",
+                  "unit": "m2 kg-1"
+                },
+                "q": {
+                  "kind": "air.heat_taken",
+                  "name": "starlight each kilogram there takes in",
+                  "unit": "W kg-1"
+                },
+                "sigma": {
+                  "kind": "constant.sigma_SB",
+                  "name": "the Stefan-Boltzmann constant",
+                  "unit": "W m-2 K-4"
+                }
+              },
+              "name": "How warm air is above the weather",
+              "outputs": {
+                "T": {
+                  "kind": "atmosphere.temperature",
+                  "name": "how warm the air is there",
+                  "unit": "K"
+                }
+              },
+              "source": {
+                "doi": "10.1088/0004-637X/757/1/104",
+                "text": "Robinson, T. D. and Catling, D. C. 2012, An analytic radiative-convective model for planetary atmospheres, ApJ 757, 104",
+                "where": "section 2, the thin upper limit: what a layer sheds both ways is what comes up from below and the starlight it takes"
+              }
+            },
+            "id": "sse.air.high_warmth",
+            "inputs": [
+              {
+                "letter": "G",
+                "port": "world_glow"
+              },
+              {
+                "letter": "q",
+                "port": "starlight"
+              },
+              {
+                "letter": "k",
+                "port": "absorption"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "temperature"
+              }
+            ],
+            "references": [
+              "Robinson, T. D. and Catling, D. C. 2012, An analytic radiative-convective model for planetary atmospheres, ApJ 757, 104. doi:10.1088/0004-637X/757/1/104"
+            ],
+            "shown": "σT⁴ = σT_g⁴/2 + q/(2κ)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "N": 5.153388557464643e+22,
+                  "a": 6.203e+20,
+                  "b": 7.716e+21,
+                  "c": 3.147e+22,
+                  "d": 4.157e+22,
+                  "e": 8.412e+21,
+                  "f": 4.64e+22,
+                  "n": 75000.0
+                },
+                {
+                  "N": 8.401304388217209e+19,
+                  "a": 6.203e+20,
+                  "b": 7.716e+21,
+                  "c": 3.147e+22,
+                  "d": 4.157e+22,
+                  "e": 8.412e+21,
+                  "f": 4.64e+22,
+                  "n": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "An ozone layer builds itself wherever starlight meets oxygen. A tenth of our oxygen would make as much of it.",
+                "science": "A fit to chemistry run for an Earth-sized world with Earth's air but for its oxygen. Other airs are read by how much oxygen lies over each square metre. Below the least it was run for, ozone falls in step with oxygen."
+              },
+              "formula": "s = n / air\no = max(s, least)\nx = log10(o)\ny = a * x ^ 5 + b * x ^ 4 + c * x ^ 3 + d * x ^ 2 + e * x + f\nN = max(y, 0) * min(s / least, 1)",
+              "inputs": {
+                "a": {
+                  "kind": "fit.coefficient",
+                  "name": "number one of the fit for the star",
+                  "unit": "m-2"
+                },
+                "air": {
+                  "kind": "air.moles_over_ground",
+                  "name": "air over each square metre of the world the fit was made for",
+                  "unit": "mol m-2"
+                },
+                "b": {
+                  "kind": "fit.coefficient",
+                  "name": "number two of the fit for the star",
+                  "unit": "m-2"
+                },
+                "c": {
+                  "kind": "fit.coefficient",
+                  "name": "number three of the fit for the star",
+                  "unit": "m-2"
+                },
+                "d": {
+                  "kind": "fit.coefficient",
+                  "name": "number four of the fit for the star",
+                  "unit": "m-2"
+                },
+                "e": {
+                  "kind": "fit.coefficient",
+                  "name": "number five of the fit for the star",
+                  "unit": "m-2"
+                },
+                "f": {
+                  "kind": "fit.coefficient",
+                  "name": "number six of the fit for the star",
+                  "unit": "m-2"
+                },
+                "least": {
+                  "kind": "air.o2_mixing_ratio",
+                  "name": "least share of oxygen the fit was made for",
+                  "unit": "1"
+                },
+                "n": {
+                  "kind": "air.moles_over_ground",
+                  "name": "oxygen over each square metre of the ground",
+                  "unit": "mol m-2"
+                }
+              },
+              "name": "How much ozone oxygen makes under a star",
+              "outputs": {
+                "N": {
+                  "kind": "gas.column",
+                  "name": "molecules of ozone over each square metre",
+                  "unit": "m-2"
+                }
+              },
+              "source": {
+                "doi": "10.1051/0004-6361/202244164",
+                "text": "Kozakis, T., Mendonca, J. M. and Buchhave, L. A. 2022, Is ozone a reliable proxy for molecular oxygen? I, A&A 665, A156",
+                "where": "equation 19 and Table 3"
+              }
+            },
+            "id": "sse.air.ozone_column",
+            "inputs": [
+              {
+                "letter": "a",
+                "port": "fit_a"
+              },
+              {
+                "letter": "b",
+                "port": "fit_b"
+              },
+              {
+                "letter": "c",
+                "port": "fit_c"
+              },
+              {
+                "letter": "d",
+                "port": "fit_d"
+              },
+              {
+                "letter": "e",
+                "port": "fit_e"
+              },
+              {
+                "letter": "f",
+                "port": "fit_f"
+              },
+              {
+                "letter": "n",
+                "port": "oxygen"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "N",
+                "port": "ozone"
+              }
+            ],
+            "params": [
+              {
+                "default": 357000.0,
+                "description": "air over each square metre of the world the fit was made for, moles",
+                "letter": "air",
+                "param": "fitted_air",
+                "range": [
+                  10000.0,
+                  10000000.0
+                ]
+              },
+              {
+                "default": 0.000021,
+                "description": "least share of oxygen the fit was made for",
+                "letter": "least",
+                "param": "least_oxygen",
+                "range": [
+                  1e-7,
+                  0.01
+                ]
+              }
+            ],
+            "references": [
+              "Kozakis, T., Mendonca, J. M. and Buchhave, L. A. 2022, Is ozone a reliable proxy for molecular oxygen? I, A&A 665, A156. doi:10.1051/0004-6361/202244164"
+            ],
+            "shown": "N = a x⁵ + b x⁴ + c x³ + d x² + e x + f",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 0.30119421191220214,
+                  "Na": 1e+27,
+                  "Nb": 1e+21,
+                  "ka": 5e-28,
+                  "kb": 1e-22,
+                  "w": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "Ozone shades the very light that makes it, so it stops building where it is thick enough.",
+                "science": "Beer's law through two gases at once, on the mean slant of the lit face."
+              },
+              "formula": "L = w * exp(0 - D * (ka * Na + kb * Nb))",
+              "inputs": {
+                "D": {
+                  "kind": "model.mean_slant",
+                  "name": "how many times the straight way down the light goes, on the mean",
+                  "unit": "1"
+                },
+                "Na": {
+                  "kind": "gas.column",
+                  "name": "molecules of it over each square metre",
+                  "unit": "m-2"
+                },
+                "Nb": {
+                  "kind": "gas.column",
+                  "name": "molecules of that over each square metre",
+                  "unit": "m-2"
+                },
+                "ka": {
+                  "kind": "gas.absorption_cross_section",
+                  "name": "what a molecule of the first gas takes",
+                  "unit": "m2"
+                },
+                "kb": {
+                  "kind": "gas.absorption_cross_section",
+                  "name": "what a molecule of the second takes",
+                  "unit": "m2"
+                },
+                "w": {
+                  "kind": "light.relative_amount",
+                  "name": "the light, or what it does, above all the air",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of a star's light gets down through two gases",
+              "outputs": {
+                "L": {
+                  "kind": "light.relative_amount",
+                  "name": "what is left of it down there",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1088/0004-637X/757/1/104",
+                "text": "Robinson, T. D. and Catling, D. C. 2012, An analytic radiative-convective model for planetary atmospheres, ApJ 757, 104",
+                "where": "section 2: starlight dying away downward"
+              }
+            },
+            "id": "sse.air.light_left",
+            "inputs": [
+              {
+                "letter": "w",
+                "port": "light"
+              },
+              {
+                "letter": "ka",
+                "port": "first_cross_section"
+              },
+              {
+                "letter": "Na",
+                "port": "first_above"
+              },
+              {
+                "letter": "kb",
+                "port": "second_cross_section"
+              },
+              {
+                "letter": "Nb",
+                "port": "second_above"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "L",
+                "port": "left"
+              }
+            ],
+            "params": [
+              {
+                "default": 2.0,
+                "description": "how many times the straight way down the light goes, on the mean over the lit face",
+                "letter": "D",
+                "param": "mean_slant",
+                "range": [
+                  1,
+                  4
+                ]
+              }
+            ],
+            "references": [
+              "Robinson, T. D. and Catling, D. C. 2012, An analytic radiative-convective model for planetary atmospheres, ApJ 757, 104. doi:10.1088/0004-637X/757/1/104"
+            ],
+            "shown": "L = w e^(−D (k₁N₁ + k₂N₂))",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "b": 2.0,
+                  "m": 0.3,
+                  "p": 500.0,
+                  "r": 0.005751086853804244,
+                  "x": 0.21
+                }
+              ],
+              "explain": {
+                "curious": "High up there is light to spare but little oxygen. Low down there is oxygen but the light is gone. Ozone gathers between.",
+                "science": "Chapman's balance without its rates, which set how much there is and not where. That much comes from the column instead."
+              },
+              "formula": "r = if b > 0 then x * sqrt(p / ref * m / b) else 0 * x",
+              "inputs": {
+                "b": {
+                  "kind": "light.relative_amount",
+                  "name": "light there that splits ozone",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "light.relative_amount",
+                  "name": "light there that splits oxygen",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "atmosphere.level_pressure",
+                  "name": "pressure there",
+                  "unit": "Pa"
+                },
+                "ref": {
+                  "kind": "air.reference_pressure",
+                  "name": "the pressure the lean is told against",
+                  "unit": "Pa"
+                },
+                "x": {
+                  "kind": "air.o2_mixing_ratio",
+                  "name": "oxygen's share of the air, by molecules",
+                  "unit": "1"
+                }
+              },
+              "name": "At what height ozone gathers",
+              "outputs": {
+                "r": {
+                  "kind": "air.ozone_lean",
+                  "name": "ozone's share of the air there, before it is set to the whole column",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1051/0004-6361/202244164",
+                "text": "Kozakis, T., Mendonca, J. M. and Buchhave, L. A. 2022, Is ozone a reliable proxy for molecular oxygen? I, A&A 665, A156",
+                "where": "section 2, reactions 1 to 4, Chapman's balance: oxygen split by light and joined again, with ozone split by light"
+              }
+            },
+            "id": "sse.air.ozone_lean",
+            "inputs": [
+              {
+                "letter": "x",
+                "port": "oxygen_share"
+              },
+              {
+                "letter": "p",
+                "port": "pressure"
+              },
+              {
+                "letter": "m",
+                "port": "making_light"
+              },
+              {
+                "letter": "b",
+                "port": "breaking_light"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "r",
+                "port": "lean"
+              }
+            ],
+            "params": [
+              {
+                "default": 100000.0,
+                "description": "the pressure the lean is told against",
+                "letter": "ref",
+                "param": "reference_pressure",
+                "range": [
+                  1,
+                  10000000.0
+                ]
+              }
+            ],
+            "references": [
+              "Kozakis, T., Mendonca, J. M. and Buchhave, L. A. 2022, Is ozone a reliable proxy for molecular oxygen? I, A&A 665, A156. doi:10.1051/0004-6361/202244164"
+            ],
+            "shown": "x(O₃) ∝ x(O₂) √(p J₂ / J₃)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "R": "sheet/R_gas"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 0.029,
+                  "T": 230.0,
+                  "g": 9.8,
+                  "p1": 160.0,
+                  "p2": 100.0,
+                  "z": 3162.562805447713
+                }
+              ],
+              "explain": {
+                "curious": "Warm air stands taller. A warm sky reaches further out and drags on a rocket for longer.",
+                "science": "The hypsometric equation: hydrostatic balance in a layer of one temperature."
+              },
+              "formula": "z = R * T / (M * g) * ln(p1 / p2)",
+              "inputs": {
+                "M": {
+                  "kind": "material.molar_mass",
+                  "name": "how heavy a mole of the air is",
+                  "unit": "kg mol-1"
+                },
+                "R": {
+                  "kind": "constant.R_gas",
+                  "name": "gas constant",
+                  "unit": "J mol-1 K-1"
+                },
+                "T": {
+                  "kind": "atmosphere.temperature",
+                  "name": "how warm the layer is, on the mean",
+                  "unit": "K"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "gravity",
+                  "unit": "m s-2"
+                },
+                "p1": {
+                  "kind": "atmosphere.level_pressure",
+                  "name": "pressure at its foot",
+                  "unit": "Pa"
+                },
+                "p2": {
+                  "kind": "atmosphere.level_pressure",
+                  "name": "pressure at its top",
+                  "unit": "Pa"
+                }
+              },
+              "name": "How far to climb for thinner air",
+              "outputs": {
+                "z": {
+                  "kind": "air.height",
+                  "name": "how deep the layer is",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9780511780783",
+                "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+                "where": "chapter 2: the weight of each layer holds up the next"
+              }
+            },
+            "id": "sse.air.climb",
+            "inputs": [
+              {
+                "letter": "T",
+                "port": "temperature"
+              },
+              {
+                "letter": "M",
+                "port": "molar_mass"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "p1",
+                "port": "pressure_below"
+              },
+              {
+                "letter": "p2",
+                "port": "pressure_above"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "z",
+                "port": "climb"
+              }
+            ],
+            "positive": [
+              {
+                "port": "molar_mass",
+                "says": "the molar mass"
+              },
+              {
+                "port": "gravity",
+                "says": "the gravity"
+              }
+            ],
+            "references": [
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
+            ],
+            "shown": "Δz = (R T / M g) ln(p₁ / p₂)",
             "version": "1.0.0"
           }
         ],
@@ -31802,7 +33120,7 @@
               ],
               "explain": {
                 "curious": "Air coming off the sea keeps the sea's mild temperature for a while after it crosses the coast, and air coming off a frozen continent keeps its cold out over the sea. The wind carries it one way, and storms stir it both ways, so no place is out of the sea's reach only because its winds are light.",
-                "science": "The share c of the air that has come over land obeys u ∂c/∂x − K ∇²c = (ground − c) / τ. Past a coast it fades exponentially, over the longer length downwind and the shorter one upwind. Their product is K τ and their difference u τ. With no stirring the first is |u| τ and the second nothing. One time τ for every world."
+                "science": "The share c of the air that has come over land obeys u ∂c/∂x − K ∇²c = (ground − c) / τ. Past a coast it fades exponentially, over the longer length downwind and the shorter one upwind. Their product is K τ and their difference u τ. With no stirring the first is |u| τ and the second nothing. The time τ is the world's own (sse.climate.air_remade_time)."
               },
               "formula": "r = sqrt(u ^ 2 + 4 * K / tau)\nE = tau * (r + u) / 2\nWt = tau * (r - u) / 2",
               "inputs": {
@@ -31812,8 +33130,8 @@
                   "unit": "m2 s-1"
                 },
                 "tau": {
-                  "kind": "model.air_mass_time",
-                  "name": "time the ground takes to remake the air",
+                  "kind": "climate.air_remade_time",
+                  "name": "time the ground takes to remake the air over it",
                   "unit": "s"
                 },
                 "u": {
@@ -31850,6 +33168,10 @@
               {
                 "letter": "K",
                 "port": "air_stirring"
+              },
+              {
+                "letter": "tau",
+                "port": "remade"
               }
             ],
             "outputs": [
@@ -31862,24 +33184,13 @@
                 "port": "reach_west"
               }
             ],
-            "params": [
-              {
-                "default": 216000.0,
-                "description": "time air near the ground takes to take on the temperature of new ground beneath it, s: 2.5 days. Cold continental air crossing a warmer sea is most transformed within 2 to 3 days of meeting it (Kanno et al. 2026, 39 Januaries of trajectories over the northwest Pacific). A model value read off Earth's air",
-                "letter": "tau",
-                "param": "air_mass_time",
-                "range": [
-                  21600.0,
-                  1728000.0
-                ]
-              }
-            ],
+            "params": [],
             "references": [
               "McKinnon, K. A., Stine, A. and Huybers, P. 2013, Journal of Climate 26, 7852: the time air parcels have spent over land and over ocean, weighted back along their paths, explains 84% of the extratropical annual cycle's variance; an energy balance with land and ocean and an advecting atmosphere reproduces it. doi:10.1175/JCLI-D-13-00021.1",
               "Kanno, Y., Yamamoto, A. et al. 2026, Journal of Climate, Wintertime marine cold air outbreaks over the northwest Pacific: Lagrangian climatology and downstream impacts; the most pronounced air-mass transformation occurs within 2 to 3 days of the air first meeting the ocean. doi:10.1175/JCLI-D-25-0620.1"
             ],
             "shown": "L = τ (√(u² + 4K/τ) ± u) / 2",
-            "version": "2.0.0"
+            "version": "3.0.0"
           },
           {
             "cost": "trivial",
@@ -81118,6 +82429,7 @@
                 {
                   "F": 0.43,
                   "L": 540000.0,
+                  "S": 7.962962962962964e-7,
                   "W": 0.007962962962962963,
                   "Ws": 294.0,
                   "r": 0.00002,
@@ -81130,7 +82442,7 @@
                 "curious": "A giant's clouds form only as fast as its inner heat can carry away the heat they give out as they freeze, and they snow out within hours. So a giant with little heat of its own, like Uranus, keeps only a thin veil of cloud whatever gas it holds, and the gas above shows its colour.",
                 "science": "In a steady state the condensate made equals the snow and rain leaving the cloud base, and the latent heat that precipitation carries down cannot exceed the planetary heat flux: ρ_p V_T L < F. With the cloud column σ_c turning into precipitation on the autoconversion time τ_c→p, σ_c ≤ F τ_c→p / L. Ackerman and Marley's column is the supply-limited cloud of a fresh updraft (storms); the mean is the smaller of the two."
               },
-              "formula": "W = min(Ws, F * tc / L)\ntau = 3 * W / (2 * rho * r)",
+              "formula": "W = min(Ws, F * tc / L)\ntau = 3 * W / (2 * rho * r)\nS = W / tc",
               "inputs": {
                 "F": {
                   "kind": "body.internal_heat_flux",
@@ -81165,6 +82477,11 @@
               },
               "name": "How much cloud a giant keeps, on average",
               "outputs": {
+                "S": {
+                  "kind": "weather.snow_out",
+                  "name": "what falls out of the cloud, averaged over time and place",
+                  "unit": "kg m-2 s-1"
+                },
                 "W": {
                   "kind": "weather.condensed_column",
                   "name": "cloud kept above each square metre, averaged over time and place",
@@ -81213,6 +82530,10 @@
               {
                 "letter": "tau",
                 "port": "optical_depth"
+              },
+              {
+                "letter": "S",
+                "port": "snow_out"
               }
             ],
             "params": [
@@ -81231,7 +82552,7 @@
               "Ge, H., Li, C. et al. 2024, Heat-flux-limited cloud activity and vertical mixing in giant planet atmospheres with an application to Uranus and Neptune, Planetary Science Journal (read 1 Dec 2026: section 2.1, eqs 3 to 8). doi:10.3847/psj/ad0ed3",
               "Toledo, D., Rannou, P. et al. 2025, Methane precipitation in ice giant atmospheres, A&A (abstract read 1 Dec 2026: methane cloud opacity at 0.8 µm about 0.19 for Uranus and 0.35 for Neptune from a microphysical model). doi:10.1051/0004-6361/202452521"
             ],
-            "shown": "W = min(W_supply, F τ_c→p / L), τ = 3W / (2 ρ_p r_eff)",
+            "shown": "W = min(W_supply, F τ_c→p / L), τ = 3W / (2 ρ_p r_eff), S = W / τ_c→p",
             "version": "1.0.0"
           },
           {
@@ -82683,6 +84004,1224 @@
               "Atlas, D. 1953, Optical extinction by rainfall, J. Meteorol. 10, 486: drops far wider than light's waves take out twice their shadow (unverified). doi:10.1175/1520-0469(1953)010<0486:OEBR>2.0.CO;2"
             ],
             "shown": "κ = 3 R / (d v); n = 6 R / (π d³ v)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "viscosity",
+                "says": "the air's viscosity must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "air_specific_heat",
+                "says": "the air's heat capacity must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "molar_mass",
+                "says": "molar mass must be more than zero, got {}"
+              }
+            ],
+            "constants": {
+              "R": "sheet/R_gas"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 0.029,
+                  "cp": 1000.0,
+                  "k": 0.024450876169256824,
+                  "mu": 0.000018
+                }
+              ],
+              "explain": {
+                "curious": "Hydrogen air steals warmth several times faster than ours does: its light molecules carry heat quickly.",
+                "science": "Eucken's relation between a gas's viscosity and its conductivity, with the energy of spin and shaking carried more slowly than that of flight."
+              },
+              "formula": "k = mu * (cp + 5 / 4 * R / M)",
+              "inputs": {
+                "M": {
+                  "kind": "material.molar_mass",
+                  "name": "mean molar mass of the air",
+                  "unit": "kg mol-1"
+                },
+                "R": {
+                  "kind": "constant.R_gas",
+                  "name": "the gas constant",
+                  "unit": "J mol-1 K-1"
+                },
+                "cp": {
+                  "kind": "air.specific_heat",
+                  "name": "the air's heat capacity",
+                  "unit": "J kg-1 K-1"
+                },
+                "mu": {
+                  "kind": "atmosphere.viscosity",
+                  "name": "the air's viscosity",
+                  "unit": "Pa s"
+                }
+              },
+              "name": "How well the air carries heat",
+              "outputs": {
+                "k": {
+                  "kind": "air.thermal_conductivity",
+                  "name": "how well the air carries heat",
+                  "unit": "W m-1 K-1"
+                }
+              },
+              "source": {
+                "text": "Poling, Prausnitz and O'Connell 2001, The Properties of Gases and Liquids, McGraw-Hill",
+                "url": "https://www.accessengineeringlibrary.com/content/book/9780070116825",
+                "where": "Eucken's relation, section 10-3"
+              }
+            },
+            "id": "sse.air.gas_conductivity",
+            "inputs": [
+              {
+                "letter": "mu",
+                "port": "viscosity"
+              },
+              {
+                "letter": "cp",
+                "port": "air_specific_heat"
+              },
+              {
+                "letter": "M",
+                "port": "molar_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "k",
+                "port": "thermal_conductivity"
+              }
+            ],
+            "references": [
+              "Poling, B. E., Prausnitz, J. M. and O'Connell, J. P. 2001, The Properties of Gases and Liquids, 5th edn, McGraw-Hill, chapters 10 and 11. ISBN 978-0-07-011682-5, https://www.accessengineeringlibrary.com/content/book/9780070116825"
+            ],
+            "shown": "k = μ (c_p + 5R / 4M)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "temperature_number",
+                "says": "temperature must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "pressure_bar",
+                "says": "pressure must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "air_molar_mass_g",
+                "says": "the air's molar mass must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "vapour_molar_mass_g",
+                "says": "the vapour's molar mass must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "air_diameter",
+                "says": "the air's diameter must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "vapour_diameter",
+                "says": "the vapour's diameter must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "air_well_depth",
+                "says": "the air's well depth must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "vapour_well_depth",
+                "says": "the vapour's well depth must be more than zero, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 0.000021681897480703983,
+                  "Ma": 29.0,
+                  "Mv": 18.0,
+                  "T": 298.0,
+                  "a1": 1.06036,
+                  "a2": 0.193,
+                  "a3": 1.03587,
+                  "a4": 1.76474,
+                  "b1": 0.1561,
+                  "b2": 0.47635,
+                  "b3": 1.52996,
+                  "b4": 3.89411,
+                  "c0": 2.66e-7,
+                  "ea": 79.0,
+                  "ev": 809.1,
+                  "p": 1.0,
+                  "sa": 3.7,
+                  "sv": 2.641
+                }
+              ],
+              "explain": {
+                "curious": "Thin air lets a smell or a mist spread fast; thick air holds it back. So drops dry slowly where the air is dense.",
+                "science": "Chapman-Enskog for two Lennard-Jones gases, with the collision integral of Neufeld et al. (1972) and the usual mixing rules. Polar vapours such as water spread a little faster than this says."
+              },
+              "formula": "s = (sa + sv) / 2\nm = 2 / (1 / Ma + 1 / Mv)\nts = T / sqrt(ea * ev)\nom = a1 * ts ^ (-b1) + a2 * exp(-b2 * ts) + a3 * exp(-b3 * ts) + a4 * exp(-b4 * ts)\nD = c0 * T ^ (3 / 2) / (p * sqrt(m) * s * s * om)",
+              "inputs": {
+                "Ma": {
+                  "kind": "air.molar_mass_g",
+                  "name": "the air's molar mass, in grams per mole",
+                  "unit": "1"
+                },
+                "Mv": {
+                  "kind": "air.molar_mass_g",
+                  "name": "the vapour's molar mass, in grams per mole",
+                  "unit": "1"
+                },
+                "T": {
+                  "kind": "air.temperature_number",
+                  "name": "the air's temperature, in kelvin",
+                  "unit": "1"
+                },
+                "a1": {
+                  "kind": "model.neufeld_a",
+                  "name": "Neufeld's coefficient A for spreading",
+                  "unit": "1"
+                },
+                "a2": {
+                  "kind": "model.neufeld_c",
+                  "name": "Neufeld's coefficient C for spreading",
+                  "unit": "1"
+                },
+                "a3": {
+                  "kind": "model.neufeld_e",
+                  "name": "Neufeld's coefficient E for spreading",
+                  "unit": "1"
+                },
+                "a4": {
+                  "kind": "model.neufeld_g",
+                  "name": "Neufeld's coefficient G for spreading",
+                  "unit": "1"
+                },
+                "b1": {
+                  "kind": "model.neufeld_b",
+                  "name": "Neufeld's coefficient B for spreading",
+                  "unit": "1"
+                },
+                "b2": {
+                  "kind": "model.neufeld_d",
+                  "name": "Neufeld's coefficient D for spreading",
+                  "unit": "1"
+                },
+                "b3": {
+                  "kind": "model.neufeld_f",
+                  "name": "Neufeld's coefficient F for spreading",
+                  "unit": "1"
+                },
+                "b4": {
+                  "kind": "model.neufeld_h",
+                  "name": "Neufeld's coefficient H for spreading",
+                  "unit": "1"
+                },
+                "c0": {
+                  "kind": "model.chapman_enskog_spread",
+                  "name": "the Chapman-Enskog constant for spreading",
+                  "unit": "1"
+                },
+                "ea": {
+                  "kind": "air.lj_well_depth",
+                  "name": "the air's Lennard-Jones well depth over Boltzmann's constant, in kelvin",
+                  "unit": "1"
+                },
+                "ev": {
+                  "kind": "air.lj_well_depth",
+                  "name": "the vapour's well depth over Boltzmann's constant, in kelvin",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "air.pressure_bar",
+                  "name": "the air's pressure, in bar",
+                  "unit": "1"
+                },
+                "sa": {
+                  "kind": "air.lj_sigma_angstrom",
+                  "name": "the air's Lennard-Jones diameter, in angstroms",
+                  "unit": "1"
+                },
+                "sv": {
+                  "kind": "air.lj_sigma_angstrom",
+                  "name": "the vapour's Lennard-Jones diameter, in angstroms",
+                  "unit": "1"
+                }
+              },
+              "name": "How fast a vapour spreads through air",
+              "outputs": {
+                "D": {
+                  "kind": "air.vapour_diffusivity_number",
+                  "name": "how fast the vapour spreads through the air, in m²/s (the fit is written in its own units)",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Poling, Prausnitz and O'Connell 2001, The Properties of Gases and Liquids, McGraw-Hill",
+                "url": "https://www.accessengineeringlibrary.com/content/book/9780070116825",
+                "where": "eqs. 11-3.2 to 11-3.6"
+              }
+            },
+            "id": "sse.air.vapour_diffusivity",
+            "inputs": [
+              {
+                "letter": "T",
+                "port": "temperature_number"
+              },
+              {
+                "letter": "p",
+                "port": "pressure_bar"
+              },
+              {
+                "letter": "Ma",
+                "port": "air_molar_mass_g"
+              },
+              {
+                "letter": "Mv",
+                "port": "vapour_molar_mass_g"
+              },
+              {
+                "letter": "sa",
+                "port": "air_diameter"
+              },
+              {
+                "letter": "sv",
+                "port": "vapour_diameter"
+              },
+              {
+                "letter": "ea",
+                "port": "air_well_depth"
+              },
+              {
+                "letter": "ev",
+                "port": "vapour_well_depth"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "D",
+                "port": "diffusivity"
+              }
+            ],
+            "params": [
+              {
+                "default": 1.06036,
+                "description": "Neufeld et al.'s (1972) coefficient A of the collision integral for spreading",
+                "letter": "a1",
+                "param": "neufeld_a",
+                "range": [
+                  0.9,
+                  1.2
+                ]
+              },
+              {
+                "default": 0.1561,
+                "description": "Neufeld et al.'s (1972) coefficient B of the collision integral for spreading",
+                "letter": "b1",
+                "param": "neufeld_b",
+                "range": [
+                  0.1,
+                  0.2
+                ]
+              },
+              {
+                "default": 0.193,
+                "description": "Neufeld et al.'s (1972) coefficient C of the collision integral for spreading",
+                "letter": "a2",
+                "param": "neufeld_c",
+                "range": [
+                  0.1,
+                  0.3
+                ]
+              },
+              {
+                "default": 0.47635,
+                "description": "Neufeld et al.'s (1972) coefficient D of the collision integral for spreading",
+                "letter": "b2",
+                "param": "neufeld_d",
+                "range": [
+                  0.3,
+                  0.6
+                ]
+              },
+              {
+                "default": 1.03587,
+                "description": "Neufeld et al.'s (1972) coefficient E of the collision integral for spreading",
+                "letter": "a3",
+                "param": "neufeld_e",
+                "range": [
+                  0.9,
+                  1.2
+                ]
+              },
+              {
+                "default": 1.52996,
+                "description": "Neufeld et al.'s (1972) coefficient F of the collision integral for spreading",
+                "letter": "b3",
+                "param": "neufeld_f",
+                "range": [
+                  1.2,
+                  1.8
+                ]
+              },
+              {
+                "default": 1.76474,
+                "description": "Neufeld et al.'s (1972) coefficient G of the collision integral for spreading",
+                "letter": "a4",
+                "param": "neufeld_g",
+                "range": [
+                  1.5,
+                  2.0
+                ]
+              },
+              {
+                "default": 3.89411,
+                "description": "Neufeld et al.'s (1972) coefficient H of the collision integral for spreading",
+                "letter": "b4",
+                "param": "neufeld_h",
+                "range": [
+                  3.5,
+                  4.3
+                ]
+              },
+              {
+                "default": 2.66e-7,
+                "description": "the Chapman-Enskog constant in m2/s for M in g/mol, T in K, p in bar and sigma in angstroms",
+                "letter": "c0",
+                "param": "chapman_enskog",
+                "range": [
+                  2.6e-7,
+                  2.7e-7
+                ]
+              }
+            ],
+            "references": [
+              "Neufeld, P. D., Janzen, A. R. and Aziz, R. A. 1972, The Journal of Chemical Physics 57, 1100: empirical equations to calculate 16 of the transport collision integrals for the Lennard-Jones (12-6) potential. doi:10.1063/1.1678363",
+              "Poling, B. E., Prausnitz, J. M. and O'Connell, J. P. 2001, The Properties of Gases and Liquids, 5th edn, McGraw-Hill, chapters 10 and 11. ISBN 978-0-07-011682-5, https://www.accessengineeringlibrary.com/content/book/9780070116825"
+            ],
+            "shown": "D = 2.66e−7 T^3/2 / (p √M_av σ² Ω(T*)), M_av = 2 / (1/M_a + 1/M_v), σ = (σ_a + σ_v)/2, T* = T / √(ε_a ε_v)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "latent_heat",
+                "says": "latent heat must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "liquid_density",
+                "says": "density must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "molar_mass",
+                "says": "molar mass must be more than zero, got {}"
+              }
+            ],
+            "constants": {
+              "NA": "sheet/N_A"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 510000.0,
+                  "M": 0.016,
+                  "c": 0.16,
+                  "rho": 422.0,
+                  "sigma": 0.013698977514394214
+                }
+              ],
+              "explain": {
+                "curious": "A liquid that is hard to boil has a strong skin, because the same pull between its molecules does both jobs.",
+                "science": "A molecule at the surface has fewer neighbours than one inside, so it lacks a share of the heat that would free it. Used only for a liquid whose surface tension nobody put on the data sheet."
+              },
+              "formula": "a = (M / (rho * NA)) ^ (1 / 3)\nsigma = c * L * rho * a",
+              "inputs": {
+                "L": {
+                  "kind": "material.latent_heat",
+                  "name": "heat to boil off a kilogram",
+                  "unit": "J kg-1"
+                },
+                "M": {
+                  "kind": "material.molar_mass",
+                  "name": "the liquid's molar mass",
+                  "unit": "kg mol-1"
+                },
+                "NA": {
+                  "kind": "constant.N_A",
+                  "name": "Avogadro's number",
+                  "unit": "mol-1"
+                },
+                "c": {
+                  "kind": "model.surface_share",
+                  "name": "share of its boiling heat a molecule lacks at the surface",
+                  "unit": "1"
+                },
+                "rho": {
+                  "kind": "material.density",
+                  "name": "the liquid's density",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "How strong a liquid's skin is, from its boiling heat",
+              "outputs": {
+                "sigma": {
+                  "kind": "material.surface_tension",
+                  "name": "the liquid's surface tension",
+                  "unit": "N m-1"
+                }
+              },
+              "source": {
+                "doi": "10.1002/andp.18862651211",
+                "text": "Stefan 1886",
+                "where": "the surface energy as a share of the heat of boiling"
+              }
+            },
+            "id": "sse.matter.surface_tension_from_heat",
+            "inputs": [
+              {
+                "letter": "L",
+                "port": "latent_heat"
+              },
+              {
+                "letter": "rho",
+                "port": "liquid_density"
+              },
+              {
+                "letter": "M",
+                "port": "molar_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "sigma",
+                "port": "surface_tension"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.16,
+                "description": "the share of a molecule's boiling heat that it lacks at the surface (argon, nitrogen and methane lie close to it; water, with its hydrogen bonds, holds 0.10)",
+                "letter": "c",
+                "param": "surface_share",
+                "range": [
+                  0.05,
+                  0.3
+                ]
+              }
+            ],
+            "references": [
+              "Stefan, J. 1886, Ueber die Beziehung zwischen den Theorien der Capillarität und der Verdampfung, Annalen der Physik 265, 655 (unverified): a molecule at the surface lacks a fixed share of the heat that boils it off. doi:10.1002/andp.18862651211"
+            ],
+            "shown": "σ = c L ρ a, a = (M / ρ N_A)^1/3",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "drop_width",
+                "says": "the width must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "port": "reynolds",
+                "says": "the Reynolds number must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "air_density",
+                "says": "air density must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "viscosity",
+                "says": "viscosity must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "thermal_conductivity",
+                "says": "conductivity must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "diffusivity",
+                "says": "diffusivity must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "temperature",
+                "says": "temperature must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "port": "vapour_pressure",
+                "says": "vapour pressure must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "saturation_pressure",
+                "says": "saturation pressure must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "latent_heat",
+                "says": "latent heat must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "molar_mass",
+                "says": "molar mass must be more than zero, got {}"
+              }
+            ],
+            "constants": {
+              "R": "sheet/R_gas"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 0.000022,
+                  "L": 2500000.0,
+                  "M": 0.018,
+                  "Re": 560.0,
+                  "Sh": 14.390125910428168,
+                  "T": 290.0,
+                  "d": 0.0015,
+                  "es": 1940.0,
+                  "ev": 970.0,
+                  "k": 0.025,
+                  "me": 3.6737405130487034e-9,
+                  "mu": 0.000018,
+                  "rhoa": 1.2,
+                  "v0": 0.78,
+                  "v1": 0.308,
+                  "v2": 0.108,
+                  "v3": 1.4
+                }
+              ],
+              "explain": {
+                "curious": "Rain that falls into dry air can vanish before it lands. The drop chills itself as it dries, like sweat on skin, which slows it down.",
+                "science": "Heat has to reach the drop as fast as the vapour carries it off, so the two are solved together (one step about the air's own temperature). In very dry, hot air this falls a little short of the full answer. Falling fast thins the still air round the drop and speeds both."
+              },
+              "formula": "X = sqrt(Re) * (mu / (rhoa * D)) ^ (1 / 3)\nSh = 2 * max(v0 + v1 * X, 1 + v2 * min(X, v3) ^ 2)\nF = (L * M / (R * T) - 1) * L / (k * T) + R * T / (M * D * es)\nme = max(pi * d * Sh * (1 - ev / es) / F, 0)",
+              "inputs": {
+                "D": {
+                  "kind": "air.vapour_diffusivity",
+                  "name": "how fast the vapour spreads through the air",
+                  "unit": "m2 s-1"
+                },
+                "L": {
+                  "kind": "material.latent_heat",
+                  "name": "heat to turn a kilogram of it to vapour",
+                  "unit": "J kg-1"
+                },
+                "M": {
+                  "kind": "material.molar_mass",
+                  "name": "the vapour's molar mass",
+                  "unit": "kg mol-1"
+                },
+                "R": {
+                  "kind": "constant.R_gas",
+                  "name": "the gas constant",
+                  "unit": "J mol-1 K-1"
+                },
+                "Re": {
+                  "kind": "weather.drop_reynolds",
+                  "name": "its Reynolds number as it falls",
+                  "unit": "1"
+                },
+                "T": {
+                  "kind": "atmosphere.temperature",
+                  "name": "the air's temperature",
+                  "unit": "K"
+                },
+                "d": {
+                  "kind": "weather.drop_width",
+                  "name": "the drop's or flake's width",
+                  "unit": "m"
+                },
+                "es": {
+                  "kind": "weather.vapour_pressure_pa",
+                  "name": "pressure of the vapour that would fill the air",
+                  "unit": "Pa"
+                },
+                "ev": {
+                  "kind": "weather.vapour_pressure_pa",
+                  "name": "pressure of the vapour already in the air",
+                  "unit": "Pa"
+                },
+                "k": {
+                  "kind": "air.thermal_conductivity",
+                  "name": "how well the air carries heat",
+                  "unit": "W m-1 K-1"
+                },
+                "mu": {
+                  "kind": "atmosphere.viscosity",
+                  "name": "the air's viscosity",
+                  "unit": "Pa s"
+                },
+                "rhoa": {
+                  "kind": "atmosphere.density",
+                  "name": "density of the air",
+                  "unit": "kg m-3"
+                },
+                "v0": {
+                  "kind": "model.ventilation",
+                  "name": "the part of a fast drop's trade that does not grow with speed",
+                  "unit": "1"
+                },
+                "v1": {
+                  "kind": "model.ventilation",
+                  "name": "how a fast drop's trade grows with its speed",
+                  "unit": "1"
+                },
+                "v2": {
+                  "kind": "model.ventilation",
+                  "name": "how a slow drop's trade grows with its speed",
+                  "unit": "1"
+                },
+                "v3": {
+                  "kind": "model.ventilation",
+                  "name": "where the slow law gives way to the fast one",
+                  "unit": "1"
+                }
+              },
+              "name": "How fast a falling drop or flake dries",
+              "outputs": {
+                "Sh": {
+                  "kind": "weather.ventilation",
+                  "name": "how much faster it trades heat and vapour for falling (2 at rest)",
+                  "unit": "1"
+                },
+                "me": {
+                  "kind": "weather.drop_mass_rate",
+                  "name": "how fast it dries away",
+                  "unit": "kg s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1029/2020JE006653",
+                "text": "Mason 1971, The Physics of Clouds; Loftus and Wordsworth 2021",
+                "where": "a drop's drying with the cold it makes for itself"
+              }
+            },
+            "id": "sse.weather.drop_dries",
+            "inputs": [
+              {
+                "letter": "d",
+                "port": "drop_width"
+              },
+              {
+                "letter": "Re",
+                "port": "reynolds"
+              },
+              {
+                "letter": "rhoa",
+                "port": "air_density"
+              },
+              {
+                "letter": "mu",
+                "port": "viscosity"
+              },
+              {
+                "letter": "k",
+                "port": "thermal_conductivity"
+              },
+              {
+                "letter": "D",
+                "port": "diffusivity"
+              },
+              {
+                "letter": "T",
+                "port": "temperature"
+              },
+              {
+                "letter": "ev",
+                "port": "vapour_pressure"
+              },
+              {
+                "letter": "es",
+                "port": "saturation_pressure"
+              },
+              {
+                "letter": "L",
+                "port": "latent_heat"
+              },
+              {
+                "letter": "M",
+                "port": "molar_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "me",
+                "port": "mass_loss"
+              },
+              {
+                "letter": "Sh",
+                "port": "ventilation"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.78,
+                "description": "ventilation of a fast drop: the part that does not grow with speed (Beard and Pruppacher 1971)",
+                "letter": "v0",
+                "param": "ventilation_base",
+                "range": [
+                  0.5,
+                  1.0
+                ]
+              },
+              {
+                "default": 0.308,
+                "description": "how the trade of a fast drop grows with its speed (Beard and Pruppacher 1971)",
+                "letter": "v1",
+                "param": "ventilation_slope",
+                "range": [
+                  0.2,
+                  0.4
+                ]
+              },
+              {
+                "default": 0.108,
+                "description": "how the trade of a slow drop grows with the square of its speed (Beard and Pruppacher 1971)",
+                "letter": "v2",
+                "param": "ventilation_slow",
+                "range": [
+                  0.05,
+                  0.2
+                ]
+              },
+              {
+                "default": 1.4,
+                "description": "where the slow law gives way to the fast one (Beard and Pruppacher 1971)",
+                "letter": "v3",
+                "param": "ventilation_change",
+                "range": [
+                  1.0,
+                  2.0
+                ]
+              }
+            ],
+            "references": [
+              "Mason, B. J. 1971, The Physics of Clouds, second edition, Clarendon Press, chapter 5 (unverified): a drop's growth or drying by heat and vapour together. ISBN 978-0-19-851603-3",
+              "Beard, K. V. and Pruppacher, H. R. 1971, A wind tunnel investigation of the rate of evaporation of small water drops falling at terminal velocity in air, J. Atmos. Sci. 28, 1455 (read through Loftus and Wordsworth 2021, eq. 12). doi:10.1175/1520-0469(1971)028<1455:AWTIOT>2.0.CO;2",
+              "Loftus, K. and Wordsworth, R. D. 2021, The physics of falling raindrops in diverse planetary atmospheres, J. Geophys. Res. Planets 126, e2020JE006653. arXiv:2102.09570, doi:10.1029/2020JE006653"
+            ],
+            "shown": "ṁ = π d Sh (1 − e/e_s) / [(L M/RT − 1) L/(k T) + R T/(M D e_s)]; X = √Re (μ/ρD)^1/3; Sh = 2 max(0.78 + 0.308 X, 1 + 0.108 min(X, 1.4)²)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "drop_width",
+                "says": "the width must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "port": "ventilation",
+                "says": "ventilation must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "thermal_conductivity",
+                "says": "conductivity must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "diffusivity",
+                "says": "diffusivity must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "temperature",
+                "says": "temperature must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "melting_temperature",
+                "says": "the melting point must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "port": "vapour_pressure",
+                "says": "vapour pressure must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "port": "melting_vapour_pressure",
+                "says": "vapour pressure must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "latent_heat",
+                "says": "latent heat must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "latent_fusion",
+                "says": "the heat of melting must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "molar_mass",
+                "says": "molar mass must be more than zero, got {}"
+              }
+            ],
+            "constants": {
+              "R": "sheet/R_gas"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 0.000022,
+                  "L": 2500000.0,
+                  "Lf": 330000.0,
+                  "M": 0.018,
+                  "Sh": 10.0,
+                  "T": 275.0,
+                  "Tm": 273.0,
+                  "d": 0.0038,
+                  "em": 600.0,
+                  "ev": 650.0,
+                  "k": 0.024,
+                  "mm": 2.5253547299454533e-8
+                }
+              ],
+              "explain": {
+                "curious": "Snow can reach the ground in air a few degrees above freezing, most of all in dry air: the flake cools itself by drying, and melting takes time.",
+                "science": "The warm air feeds heat to the flake, and damp air feeds more as its vapour condenses on the ice; dry air takes heat away. What is left over melts it."
+              },
+              "formula": "mm = max(pi * d * Sh * (k * (T - Tm) - L * D * M * (em - ev) / (R * Tm)) / Lf, 0)",
+              "inputs": {
+                "D": {
+                  "kind": "air.vapour_diffusivity",
+                  "name": "how fast the vapour spreads through the air",
+                  "unit": "m2 s-1"
+                },
+                "L": {
+                  "kind": "material.latent_heat",
+                  "name": "heat to turn a kilogram of the melt to vapour",
+                  "unit": "J kg-1"
+                },
+                "Lf": {
+                  "kind": "material.latent_heat",
+                  "name": "heat to melt a kilogram of it",
+                  "unit": "J kg-1"
+                },
+                "M": {
+                  "kind": "material.molar_mass",
+                  "name": "the vapour's molar mass",
+                  "unit": "kg mol-1"
+                },
+                "R": {
+                  "kind": "constant.R_gas",
+                  "name": "the gas constant",
+                  "unit": "J mol-1 K-1"
+                },
+                "Sh": {
+                  "kind": "weather.ventilation",
+                  "name": "how much faster it trades heat and vapour for falling",
+                  "unit": "1"
+                },
+                "T": {
+                  "kind": "atmosphere.temperature",
+                  "name": "the air's temperature",
+                  "unit": "K"
+                },
+                "Tm": {
+                  "kind": "atmosphere.temperature",
+                  "name": "where the ice melts",
+                  "unit": "K"
+                },
+                "d": {
+                  "kind": "weather.drop_width",
+                  "name": "the flake's width",
+                  "unit": "m"
+                },
+                "em": {
+                  "kind": "weather.vapour_pressure_pa",
+                  "name": "pressure of the vapour over melting ice",
+                  "unit": "Pa"
+                },
+                "ev": {
+                  "kind": "weather.vapour_pressure_pa",
+                  "name": "pressure of the vapour already in the air",
+                  "unit": "Pa"
+                },
+                "k": {
+                  "kind": "air.thermal_conductivity",
+                  "name": "how well the air carries heat",
+                  "unit": "W m-1 K-1"
+                }
+              },
+              "name": "How fast a falling flake melts",
+              "outputs": {
+                "mm": {
+                  "kind": "weather.drop_mass_rate",
+                  "name": "how fast it melts",
+                  "unit": "kg s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1002/qj.49708235207",
+                "text": "Mason 1956",
+                "where": "the heat balance of a melting stone"
+              }
+            },
+            "id": "sse.weather.flake_melts",
+            "inputs": [
+              {
+                "letter": "d",
+                "port": "drop_width"
+              },
+              {
+                "letter": "Sh",
+                "port": "ventilation"
+              },
+              {
+                "letter": "k",
+                "port": "thermal_conductivity"
+              },
+              {
+                "letter": "D",
+                "port": "diffusivity"
+              },
+              {
+                "letter": "T",
+                "port": "temperature"
+              },
+              {
+                "letter": "Tm",
+                "port": "melting_temperature"
+              },
+              {
+                "letter": "ev",
+                "port": "vapour_pressure"
+              },
+              {
+                "letter": "em",
+                "port": "melting_vapour_pressure"
+              },
+              {
+                "letter": "L",
+                "port": "latent_heat"
+              },
+              {
+                "letter": "Lf",
+                "port": "latent_fusion"
+              },
+              {
+                "letter": "M",
+                "port": "molar_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "mm",
+                "port": "melt_rate"
+              }
+            ],
+            "references": [
+              "Mason, B. J. 1956, On the melting of hailstones, Q. J. R. Meteorol. Soc. 82, 209 (unverified): heat from the air and from its vapour melts a falling stone. doi:10.1002/qj.49708235207",
+              "Beard, K. V. and Pruppacher, H. R. 1971, A wind tunnel investigation of the rate of evaporation of small water drops falling at terminal velocity in air, J. Atmos. Sci. 28, 1455 (read through Loftus and Wordsworth 2021, eq. 12). doi:10.1175/1520-0469(1971)028<1455:AWTIOT>2.0.CO;2"
+            ],
+            "shown": "ṁ = π d Sh [k (T − T_m) − L D M (e_m − e)/(R T_m)] / L_f",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "air_specific_heat",
+                "says": "the air's heat capacity must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "port": "pressure",
+                "says": "the air's pressure must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "gravity",
+                "says": "gravity must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "latent_heat",
+                "says": "latent heat must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "liquid_density",
+                "says": "the liquid's density must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "port": "storm_warms",
+                "says": "the warming must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 0.004,
+                  "L": 2500000.0,
+                  "cp": 1000.0,
+                  "dT": 0.5,
+                  "g": 5.0,
+                  "p": 100000.0,
+                  "rho": 1000.0
+                }
+              ],
+              "explain": {
+                "curious": "On Titan it hardly ever rains, and then it pours: years of slow drying off the ground come down in a single storm.",
+                "science": "Every kilogram that rains out leaves its heat in the air, and once the air is that much warmer nothing rises through it any more, so the storm ends. Where the ground gives up its liquid slowly, a place then waits for the next: the wait is this depth over the mean rain."
+              },
+              "formula": "D = cp * p * dT / (g * L * rho)",
+              "inputs": {
+                "L": {
+                  "kind": "material.latent_heat",
+                  "name": "heat a kilogram of vapour gives up as it turns to liquid",
+                  "unit": "J kg-1"
+                },
+                "cp": {
+                  "kind": "air.specific_heat",
+                  "name": "the air's heat capacity",
+                  "unit": "J kg-1 K-1"
+                },
+                "dT": {
+                  "kind": "weather.storm_warms",
+                  "name": "how much a storm warms the air before it has run itself out",
+                  "unit": "K"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "gravity at the ground",
+                  "unit": "m s-2"
+                },
+                "p": {
+                  "kind": "atmosphere.surface_pressure",
+                  "name": "the air's pressure at the ground",
+                  "unit": "Pa"
+                },
+                "rho": {
+                  "kind": "material.density",
+                  "name": "density of the liquid",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "How much rain one storm leaves",
+              "outputs": {
+                "D": {
+                  "kind": "weather.rain_depth",
+                  "name": "depth of liquid one storm leaves",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1038/s41586-021-03919-z",
+                "text": "Heat balance of a column of air; Seeley and Wordsworth 2021",
+                "where": "the heat a storm's rain gives the air it rises through"
+              }
+            },
+            "id": "sse.weather.storm_rain",
+            "inputs": [
+              {
+                "letter": "cp",
+                "port": "air_specific_heat"
+              },
+              {
+                "letter": "p",
+                "port": "pressure"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "L",
+                "port": "latent_heat"
+              },
+              {
+                "letter": "rho",
+                "port": "liquid_density"
+              },
+              {
+                "letter": "dT",
+                "port": "storm_warms"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "D",
+                "port": "depth"
+              }
+            ],
+            "references": [
+              "Seeley, J. T. and Wordsworth, R. D. 2021, Episodic deluges in simulated hothouse climates, Nature 599, 74 (unverified): rain gathers into rare outbursts where the air takes long to get ready for the next. doi:10.1038/s41586-021-03919-z",
+              "Hueso, R. and Sánchez-Lavega, A. 2006, Methane storms on Saturn's moon Titan, Nature 442, 428 (unverified): modelled storms leave up to about 110 kg/m2 of methane. doi:10.1038/nature04933"
+            ],
+            "shown": "D = c_p (p/g) ΔT / (L ρ)",
             "version": "1.0.0"
           },
           {
@@ -119326,6 +121865,20 @@
         "range": null
       },
       {
+        "description": "a gas's share of the air somewhere, by molecules",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.gas_share",
+        "range": null
+      },
+      {
         "description": "the air's heat per volume (J m-3 K-1)",
         "dim": [
           -1,
@@ -119337,6 +121890,20 @@
           0
         ],
         "id": "air.heat_per_volume",
+        "range": null
+      },
+      {
+        "description": "starlight each kilogram of an air takes in (W/kg)",
+        "dim": [
+          2,
+          0,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.heat_taken",
         "range": null
       },
       {
@@ -119466,6 +122033,20 @@
         "range": null
       },
       {
+        "description": "gas over each square metre of a world's ground (mol/m²)",
+        "dim": [
+          -2,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "air.moles_over_ground",
+        "range": null
+      },
+      {
         "description": "O2 in the air, moles",
         "dim": [
           0,
@@ -119519,6 +122100,20 @@
           0
         ],
         "id": "air.o2_relative_pal",
+        "range": null
+      },
+      {
+        "description": "ozone's share of the air at a height, before it is set to the whole column",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.ozone_lean",
         "range": null
       },
       {
@@ -119606,6 +122201,20 @@
         "range": null
       },
       {
+        "description": "how well an air carries heat (W/m/K)",
+        "dim": [
+          1,
+          1,
+          -3,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "air.thermal_conductivity",
+        "range": null
+      },
+      {
         "description": "the deepest the thermals reach (m)",
         "dim": [
           1,
@@ -119617,6 +122226,34 @@
           0
         ],
         "id": "air.thermal_depth",
+        "range": null
+      },
+      {
+        "description": "how fast a vapour spreads through an air (m²/s)",
+        "dim": [
+          2,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.vapour_diffusivity",
+        "range": null
+      },
+      {
+        "description": "how fast a vapour spreads through an air, in m²/s (the fit is written in its own units)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.vapour_diffusivity_number",
         "range": null
       },
       {
@@ -119858,6 +122495,20 @@
         "range": null
       },
       {
+        "description": "how well each kilogram of an air takes in and sheds heat (m²/kg)",
+        "dim": [
+          2,
+          -1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.heat_opacity",
+        "range": null
+      },
+      {
         "description": "hydrogen lost to space a year, as H2",
         "dim": [
           0,
@@ -119911,6 +122562,20 @@
           0
         ],
         "id": "atmosphere.kappa",
+        "range": null
+      },
+      {
+        "description": "pressure at a height in an air (Pa)",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.level_pressure",
         "range": null
       },
       {
@@ -123638,6 +126303,34 @@
         "range": null
       },
       {
+        "description": "how much colder the ground and the air on it are than well-mixed air (K)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "climate.ground_chill",
+        "range": null
+      },
+      {
+        "description": "heat the ground gives up from its own store (W/m²)",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.ground_store_heat",
+        "range": null
+      },
+      {
         "description": "how fast it falls with the column",
         "dim": [
           0,
@@ -123663,6 +126356,20 @@
           0
         ],
         "id": "climate.ground_sun_share",
+        "range": null
+      },
+      {
+        "description": "sunlight the ground takes in (W/m²)",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.ground_sunlight",
         "range": null
       },
       {
@@ -124254,6 +126961,20 @@
         "range": null
       },
       {
+        "description": "share of the ground's own glow that the air takes up, and gives back",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.sky_glow_share",
+        "range": null
+      },
+      {
         "description": "how far the troposphere sits from neutral toward isothermal",
         "dim": [
           0,
@@ -124531,6 +127252,20 @@
           0
         ],
         "id": "climate.wave_time",
+        "range": null
+      },
+      {
+        "description": "height above the ground a wind is told at (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.wind_height",
         "range": null
       },
       {
@@ -127695,6 +130430,20 @@
           0
         ],
         "id": "field.outside_pressure",
+        "range": null
+      },
+      {
+        "description": "one number of a fitted curve",
+        "dim": [
+          -2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "fit.coefficient",
         "range": null
       },
       {
@@ -135488,6 +138237,20 @@
         "range": null
       },
       {
+        "description": "share of a star's light that is in one band of colour",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "light.band_share",
+        "range": null
+      },
+      {
         "description": "width of the band",
         "dim": [
           1,
@@ -136017,6 +138780,20 @@
           0
         ],
         "id": "light.refractive_index",
+        "range": null
+      },
+      {
+        "description": "light, or what it does, against one fixed amount",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "light.relative_amount",
         "range": null
       },
       {
@@ -149190,6 +151967,20 @@
         "range": null
       },
       {
+        "description": "how fast a falling drop or flake dries away or melts (kg/s)",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.drop_mass_rate",
+        "range": null
+      },
+      {
         "description": "a falling drop's Reynolds number in the air",
         "dim": [
           0,
@@ -149568,6 +152359,20 @@
         "range": null
       },
       {
+        "description": "depth of liquid one storm leaves (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.rain_depth",
+        "range": null
+      },
+      {
         "description": "rain, in millimetres a day",
         "dim": [
           0,
@@ -149652,6 +152457,20 @@
         "range": null
       },
       {
+        "description": "what falls out of a cloud, averaged over time and place (kg/m²/s)",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.snow_out",
+        "range": null
+      },
+      {
         "description": "the strength of a source over a reference source",
         "dim": [
           0,
@@ -149719,6 +152538,20 @@
           0
         ],
         "id": "weather.stir_horizon",
+        "range": null
+      },
+      {
+        "description": "how much a storm warms its air before it runs out (K)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "weather.storm_warms",
         "range": null
       },
       {
@@ -149817,6 +152650,20 @@
           0
         ],
         "id": "weather.vapour_pressure_pa",
+        "range": null
+      },
+      {
+        "description": "how much faster a falling drop trades heat and vapour than still air lets it: 2 at rest",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.ventilation",
         "range": null
       },
       {

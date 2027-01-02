@@ -140,9 +140,10 @@ const seenOf = (raw: SkyRaw, xyz: Vec3): SeenFromPlace => ({ xyz_pc: xyz, addres
 
 /**
  * The stars on the way in to a system. `toward(width_m)` is the line of sight, target to eye, where the picture is that
- * wide (the journey's own), in the galaxy's axes; `half_tan` the tangent of half the field of view.
+ * wide (the journey's own), in the galaxy's axes; `half_tan` the tangent of half the field of view. Null: only the stars the
+ * place's own sky has, for a hand that may come in from anywhere.
  */
-export async function readWayStars(s: WayReader, system: string, place: WayPlace, toward: (width_m: number) => Vec3, half_tan: number): Promise<WayStars> {
+export async function readWayStars(s: WayReader, system: string, place: WayPlace, toward: ((width_m: number) => Vec3) | null, half_tan: number): Promise<WayStars> {
   const near = await s.localStars?.({ ...(place.star ? { centre: place.star } : {}), radius_pc: WAY_NEAR_PC, limit: WAY_NEAR_MOST });
   const list = near?.ok ? (readLocalStars(near.local)?.stars ?? []) : [];
   const seen: SeenFromPlace[] = [];
@@ -152,8 +153,8 @@ export async function readWayStars(s: WayReader, system: string, place: WayPlace
   const kept = await skyStore.until(s, system, WAY_LIMIT, true).catch(() => undefined);
   const own = kept && kept.from === place.from && kept.limit_mag >= WAY_LIMIT ? kept : null;
   if (own) seen.push({ xyz_pc: place.pc, address: own.points.address, dir: own.points.dir, distance_pc: own.points.distance_pc, mag: own.points.mag, sun_mag_v: own.sun_mag[SKY_EYE] ?? 0 });
-  for (const d of own ? WAY_EYES_PC : [0, ...WAY_EYES_PC]) {
-    const to = toward(2 * Math.max(d, 1) * PC_M * half_tan);
+  for (const d of toward ? (own ? WAY_EYES_PC : [0, ...WAY_EYES_PC]) : own ? [] : [0]) {
+    const to = !toward ? ([0, 0, 1] as Vec3) : toward(2 * Math.max(d, 1) * PC_M * half_tan);
     // To the parsec, so the same way in is the same read again.
     const eye: Vec3 = d > 0 ? [Math.round(place.pc[0] + to[0] * d), Math.round(place.pc[1] + to[1] * d), Math.round(place.pc[2] + to[2] * d)] : place.pc;
     const parts = await Promise.all(Array.from({ length: SKY_PARTS }, (_, part) => s.skyAt?.({ position_pc: eye, limit_mag: WAY_LIMIT, part })));
@@ -225,9 +226,10 @@ const NEARS_PC = [1, 0.01] as const;
 /**
  * The scale (cd/m² to the picture's linear units) of a long exposure of these stars from an eye `eye_pc` from the target:
  * close in, the `LONG_STARS`th brightest just fills its pixel to white, the rule System True's stars are shown by (stars-behind.ts
- * `longGain`), so the last of the way in and the system's own sky are one exposure. Counted in tenths of a stop.
+ * `longGain`), so the last of the way in and the system's own sky are one exposure. Counted in tenths of a stop. `at_most`: no
+ * more than this many, where the list is part read and its bright stars are not all in it.
  */
-export function wayExposure(w: WayStars, eye_pc: Vec3, pixel_sr: number): number {
+export function wayExposure(w: WayStars, eye_pc: Vec3, pixel_sr: number, at_most = Infinity): number {
   const d = Math.hypot(...eye_pc);
   const near = Math.max(0, Math.min(1, Math.log(NEARS_PC[0] / Math.max(d, 1e-12)) / Math.log(NEARS_PC[0] / NEARS_PC[1])));
   const most = WAY_STARS * (LONG_STARS / WAY_STARS) ** near;
@@ -239,7 +241,7 @@ export function wayExposure(w: WayStars, eye_pc: Vec3, pixel_sr: number): number
     const l = (w.lux_1pc[3 * i]! + w.lux_1pc[3 * i + 1]! + w.lux_1pc[3 * i + 2]!) / 3 / Math.max(1e-30, x * x + y * y + z * z);
     if (l > 0) bins[Math.max(0, Math.min(bins.length - 1, Math.round(Math.log2(l) * PER + mid)))]!++;
   }
-  let left = Math.min(most, w.n);
+  let left = Math.min(most, w.n, at_most);
   for (let b = bins.length - 1; b >= 0; b--) if ((left -= bins[b]!) <= 0) return pixel_sr / 2 ** ((b - mid) / PER);
   return 0;
 }

@@ -34,6 +34,7 @@
     controls,
     notes,
     sound,
+    roletabs,
     tabstrip,
     children,
   }: {
@@ -66,6 +67,8 @@
     controls?: Snippet;
     notes?: Snippet;
     sound?: Snippet;
+    /** The roles this screen plays (CN2), when more than one: there while one of them is held, so the others can be reached. */
+    roletabs?: Snippet;
     /** This seat's console (CN1): its tabs, under the level line. */
     tabstrip?: Snippet;
     children: Snippet;
@@ -136,6 +139,7 @@
   </div>
   {@render banner?.()}
 </header>
+{@render roletabs?.()}
 {#if !standBy}{@render tabstrip?.()}{/if}
 
 <div class="picture" data-seat-picture={fill ? "framed" : "arranged"}>

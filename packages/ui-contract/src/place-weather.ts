@@ -38,9 +38,30 @@ export interface OutsideHere {
   hour?: number[];
 }
 
+/** What falls at one height on its way down (the kernel's way_down.rs): metres and seconds. */
+export interface FallsRow {
+  height_m: number;
+  width_m: number;
+  fall_m_s: number;
+  extinction_m: number;
+  /** Share of it still ice, 1 to 0. */
+  flake: number;
+  /** Share of it that has not dried up. */
+  left: number;
+}
+/** What falls on its way down from its cloud, highest row first. */
+export interface WayDown {
+  base_m: number;
+  /** Where its snow has all melted, and where it has all dried up; absent where neither happens. */
+  melts_m?: number;
+  dries_m?: number;
+  rows: FallsRow[];
+}
+
 /** The drops of what falls at a place, for the ground view's picture and sound: metres and seconds. */
 export interface Falls {
-  kind: "rain" | "drizzle" | "snow";
+  /** `virga` all dries up over the ground: its numbers are those it leaves its cloud with. */
+  kind: "rain" | "drizzle" | "snow" | "virga";
   of: string;
   /** Depth of liquid while it falls, mm an hour. */
   rate_mm_h: number;
@@ -59,6 +80,10 @@ export interface Falls {
   refractive_index?: number;
   /** Lightning flashes on a square metre each second while it falls. */
   flashes_m2_s?: number;
+  /** Share of the land round here it falls on at any one time. */
+  share?: number;
+  /** Heights over this ground. */
+  way?: WayDown;
 }
 
 /** One of the star's ejections on its way to the world (the kernel's `read_activity`, dated and aimed). */
@@ -119,6 +144,8 @@ export interface PlaceWeather {
   /** Absent on a player's copy until the game master shows it. */
   coming?: StormComing[];
   ahead_days?: number;
+  /** Where the next storm is, on a world where it seldom rains anywhere. */
+  storm_away?: { lat_deg: number; lon_deg: number; in_days: number; away_km: number };
   year?: { temperature_k: number; falling_mm_day: number }[];
   season?: number;
   sea?: { liquid?: string | null; wave_m: number; period_s: number; tides?: { by?: { range_m?: number; period_h?: number }[] } };
@@ -153,7 +180,7 @@ export function placeWeatherOf(x: unknown): PlaceWeather | null {
 /** What the players may see of it: what it is like there and outside; the forecast and the year when `all` is shown. */
 export function placeWeatherForPlayers(p: PlaceWeather, all: boolean): PlaceWeather {
   if (all) return p;
-  const { coming: _c, ahead_days: _a, year: _y, season: _s, airless, ...rest } = p;
+  const { coming: _c, ahead_days: _a, storm_away: _w, year: _y, season: _s, airless, ...rest } = p;
   if (!airless) return rest;
   const { storms: _t, hottest_through_year_k: _h, ...bare } = airless;
   return { ...rest, airless: bare };
@@ -328,7 +355,10 @@ function nowLines(p: PlaceWeather, over: number | null): WeatherLine[] {
   if (!air) return out;
   const gusts = n.gustiness >= 0.6 ? ", gusting hard" : n.gustiness >= 0.3 ? ", gusty" : "";
   out.push({ id: "wind", label: "Wind", says: n.wind_m_s < 0.5 ? "still" : `${speed(n.wind_m_s)} ${fromWords(n.wind_from_deg)}${gusts}` });
-  if (n.falling !== "none" && n.falling_mm_day > 0) out.push({ id: "falling", label: "Falling", says: `${fallingName(n.falling, n.falling_of)}, ${depth(n.falling_mm_day / 1000)} a day`, more: "As depth of liquid." });
+  const gone = n.falls?.kind === "virga" ? n.falls.way?.dries_m : undefined;
+  const left_as = gone !== undefined && (n.falls!.way!.rows[0]?.flake ?? 0) > 0.5 && n.falls!.way!.melts_m === undefined ? "snow" : "rain";
+  if (gone !== undefined) out.push({ id: "falling", label: "Falling", says: `Virga: ${fallingName(left_as, n.falling_of).toLowerCase()} that dries up ${length(gone)} above the ground`, more: "It falls out of the cloud in streaks and is gone before it lands: the air under the cloud is too dry, and the way down too long." });
+  else if (n.falling !== "none" && n.falling_mm_day > 0) out.push({ id: "falling", label: "Falling", says: `${fallingName(n.falling, n.falling_of)}, ${depth(n.falling_mm_day / 1000)} a day`, more: "As depth of liquid." });
   if (!n.clouds.length) out.push({ id: "cloud", label: "Cloud", says: "clear sky" });
   for (const [i, c] of n.clouds.entries()) {
     const deck = `${c.base_m > 1 ? length(c.base_m) : "the ground"} to ${length(c.top_m)} up`;
@@ -502,6 +532,17 @@ function starStormLines(p: PlaceWeather, a: AirlessHere): { coming: WeatherWords
   return { coming, calm: `No storm from the star in the next ${wait(ahead)}${next ? `; the next arrives in ${wait(next.in_days)}` : " or the year after"}.` };
 }
 
+/** What the card says when no storm is on its way; on a world where it seldom rains, also where the next one is. */
+function calmWords(p: PlaceWeather): string {
+  const none = `No storm in the next ${waitWords(p.ahead_days ?? 0, p.solar_day_days)}.`;
+  const s = p.storm_away;
+  if (!s) return none;
+  if (s.in_days <= 0 && p.now.falls) return "It seldom rains on this world, and then hard. The storm here is today's.";
+  const at = `${Math.abs(s.lat_deg)}° ${s.lat_deg < 0 ? "south" : "north"}, ${Math.abs(s.lon_deg)}° ${s.lon_deg < 0 ? "west" : "east"}`;
+  const when = s.in_days <= 0 ? "is today" : `comes in ${waitWords(s.in_days, p.solar_day_days)}`;
+  return `It seldom rains on this world, and then hard. The nearest storm ${when}, ${length(s.away_km * 1000)} away at ${at}.`;
+}
+
 /** The card's words for a place. `hour`: the local hour in view, 0 to 24, where the screen has one (bare ground's heat follows it). `over`: the share of the sky over the place that the cloud drawn hides, where one is drawn. */
 export function weatherWords(p: PlaceWeather, hour: number | null = null, over: number | null = null): WeatherWords {
   const outside = outsideWords(p.outside, hour);
@@ -511,7 +552,7 @@ export function weatherWords(p: PlaceWeather, hour: number | null = null, over: 
     const year = h && h[1] - h[0] >= 1 ? [{ id: "hottest", label: "Hottest hour", says: `${warmth(h[0])} to ${warmth(h[1])}`, now: false }] : null;
     return { title: "Star weather", now: bareLines(p, a, hour), sea: [], outside, ...starStormLines(p, a), year };
   }
-  return { title: "Weather", now: nowLines(p, over), sea: seaLines(p), outside, coming: comingLines(p), calm: `No storm in the next ${waitWords(p.ahead_days ?? 0, p.solar_day_days)}.`, year: yearLines(p) };
+  return { title: "Weather", now: nowLines(p, over), sea: seaLines(p), outside, coming: comingLines(p), calm: calmWords(p), year: yearLines(p) };
 }
 
 /**

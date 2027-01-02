@@ -704,30 +704,3 @@ export function groundBack(p: Patch): [number, number, number] {
   return sum.map((s) => Math.round((50 * s) / count) / 50) as [number, number, number];
 }
 
-/** The last metres of a landing, and the least of the playback each of their seconds takes: as much as falling past the
- * eye at about its own height every two and a half seconds. */
-const LAST_M = 30;
-const LAST_PACE = 0.4;
-
-/**
- * Where a flown descent is at each playback moment, 0 to 1: the track is played at a steady apparent motion of the
- * ground (how fast it slides and swells in the eye: the distance moved over the height above it), so a long fall
- * under a parachute and a fast pass high up take their fair share of the screen time. Returns, per sample, its
- * place in the playback.
- *
- * Told the time (`t_s`), the last metres keep a pace of their own: a craft that slows to nothing over the ground hardly
- * moves in the eye, and the slowest of its flight was played the fastest, 2.6 times life (30 Dec 2026).
- */
-export function playbackKeys(track: readonly { x: number; y: number; z: number; t_s?: number }[], ground_z: number): number[] {
-  const keys = [0];
-  for (let i = 1; i < track.length; i++) {
-    const a = track[i - 1]!;
-    const b = track[i]!;
-    const h = Math.max(0, Math.min(a.z, b.z) - ground_z) + 30;
-    const moved = Math.hypot(b.x - a.x, b.y - a.y) + Math.abs(b.z - a.z);
-    const slow = h < 30 + LAST_M && a.t_s !== undefined && b.t_s !== undefined ? LAST_PACE * (b.t_s - a.t_s) : 0;
-    keys.push(keys[i - 1]! + Math.max(moved / h, slow));
-  }
-  const end = keys[keys.length - 1]! || 1;
-  return keys.map((k) => k / end);
-}

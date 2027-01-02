@@ -4,26 +4,26 @@
     {
       "body": "Earth",
       "epochs": 1,
-      "eroded_m3": 4.4894739849876294e+17,
-      "lakes": 9,
+      "eroded_m3": 4.443604354647845e+17,
+      "lakes": 8,
       "rivers": 8,
       "tiles": [
-        "f2911897a6cabea2b1bba28bc5689a255f28a3d7e59ce5d9315f2d4da1fac356",
-        "05005300fd99a2c9470fa5d87a68ebf2502f57acc0b756ddf3925e7a0ef06284"
+        "a04b94a721b73bcd628bbf438f9e672b4e9f775426f6083dabdd81b2effdabfa",
+        "62a0918f42b1cb1422c430c7403f434e4b00fb4dcadc0f4ca393d61b763a94a0"
       ],
-      "wear": "82e09ccc465e25dd7d3519722caa16fe2809e016092e1ff871a349f27190a23a"
+      "wear": "3a103f8d5b89ea103ba8bf20bd440907df65db05920752c7042361dc340c9715"
     },
     {
       "body": "Mars",
       "epochs": 45,
-      "eroded_m3": 2.4020003423304325e+18,
+      "eroded_m3": 2.3103018471765673e+18,
       "lakes": 0,
       "rivers": 0,
       "tiles": [
-        "4a4d5c703e804fc5200051194e69e457b1e4492cbe29de835d750dcb7c244439",
-        "983e560df6ceac537a63720b8daed573a38b07fa37a431954b91a8ed96262d82"
+        "8bf015cf8f0acae167a0e85571b8ee6fd310e79c91e00174c04c30ca7581c7ca",
+        "0ff208e5cc179d75ebf75e7b5aa0cfff3fc6b4e61dce3dfde4577219b9d473ef"
       ],
-      "wear": "4ab89f13c103842ce671394422fea6bfeae3543db6263570d9aabd7ee086d8da"
+      "wear": "3cdaba81fce12805b91d54222fb4e658018ae791ce789685dd50282d52f08655"
     }
   ]
 }

@@ -59,6 +59,8 @@ export interface FrameFill {
   refining?: boolean;
   /** Metres one CSS pixel spans at the target's distance; null where the picture has no one scale (a tilted chart). */
   m_per_px?: number | null;
+  /** The picture is on a dark ground whatever its style (a chart of space), so what lies over it is drawn light. */
+  dark?: boolean;
   /** The level's time, or null where the level has none of its own yet. */
   time?: FrameTime | null;
   /** The level's time is the campaign's own clock in human time (the World level, UF3, until the time pipeline's

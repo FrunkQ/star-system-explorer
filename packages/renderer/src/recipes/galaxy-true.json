@@ -8,7 +8,8 @@
   "tiers": ["still", "gpu-high", "gpu-basic"],
   "budget_ms": { "gpu-basic": 20 },
   "passes": [
-    { "id": "bodies", "pass": "true-bodies", "tiers": ["still", "gpu-high", "gpu-basic"] },
+    { "id": "bodies", "pass": "true-bodies", "tiers": ["gpu-high", "gpu-basic"] },
+    { "id": "bodies-still", "pass": "true-bodies", "params": { "sphere_detail": 128 }, "tiers": ["still"] },
     { "id": "finish", "pass": "true-finish", "params": { "glare_rungs": 6, "glare_scale": 0.5 }, "tiers": ["gpu-high"] },
     { "id": "finish-basic", "pass": "true-finish", "params": { "glare_rungs": 3, "glare_scale": 0.25 }, "tiers": ["gpu-basic"] },
     { "id": "finish-still", "pass": "true-finish", "params": { "glare_rungs": 6, "glare_scale": 1 }, "tiers": ["still"] }
@@ -19,7 +20,8 @@
     { "render_scale": 0.6, "says": "Drawn at three-fifths resolution, enlarged." },
     { "tier": "gpu-basic", "tiers": ["gpu-high"], "says": "Dropped to Light." },
     { "render_scale": 0.5, "says": "Drawn at half resolution, enlarged." },
-    { "set": { "pass": "finish-basic", "param": "glare_rungs", "value": 2 }, "tiers": ["gpu-basic"], "says": "The glare reaches less far." }
+    { "set": { "pass": "finish-basic", "param": "glare_rungs", "value": 2 }, "tiers": ["gpu-basic"], "says": "The glare reaches less far." },
+    { "set": { "pass": "bodies", "param": "sphere_detail", "value": 32 }, "says": "Coarser globes." }
   ],
   "lift": "Stopping lets the view sharpen; a smaller window or a faster device lifts it while moving."
 }

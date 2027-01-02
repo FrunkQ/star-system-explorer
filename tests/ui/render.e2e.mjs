@@ -74,6 +74,17 @@ async function drawOn(page, tier) {
   if (!(await sel.isVisible().catch(() => false))) await page.locator("[data-badge]").click();
   await sel.selectOption(tier);
 }
+/** The world's marks (places, zones, currents, storms) off the globe by their own switches: this test reads the globe's colours. */
+async function marksOff(page) {
+  const marks = page.locator('[data-planet-map="globe"]');
+  for (const o of ["places", "zones", "currents", "storms"]) {
+    const b = marks.locator(`[data-overlay="${o}"]`); // each comes with its own reading of the world
+    await b.waitFor({ timeout: 30000 });
+    if ((await b.getAttribute("aria-pressed")) === "true") await b.click();
+  }
+  await page.waitForFunction(() => document.querySelector('[data-planet-map="globe"]')?.getAttribute("data-overlays") === "", null, { timeout: 5000 }).catch(() => {});
+  assert.equal(await marks.getAttribute("data-overlays"), "", "no marks on the globe");
+}
 async function useRecipe(page, id) {
   await page.getByLabel("Recipe").selectOption(id);
 }
@@ -85,24 +96,49 @@ try {
     const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
     collectErrors(gm, errors);
     const { hash } = await openEarth(gm);
+    await marksOff(gm);
     const auto = { tier: await globe(gm).getAttribute("data-tier"), backend: await globe(gm).getAttribute("data-backend") };
 
     // Every tier Survey relief declares.
+    // What the globe said and what it drew on, each time either changed: printed when a tier is not the one drawn.
+    await gm.evaluate(() => {
+      const seen = (window.__tiers = []);
+      const look = () => {
+        const el = document.querySelector("[data-body] [data-tier]");
+        const now = el ? `says ${el.dataset.tier || "nothing"} (${el.dataset.backend || "no backend"}), drawn on ${[...el.querySelectorAll("canvas[data-surface]")].map((c) => c.dataset.surface).join("+") || "no canvas"}` : "no globe";
+        if (seen.at(-1)?.now !== now) seen.push({ at: Math.round(performance.now()), now });
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    const told = async () => `\n${(await gm.evaluate(() => window.__tiers)).map((x) => `  ${x.at} ms  ${x.now}`).join("\n")}`;
     const colours = {};
     for (const t of ["gpu-basic", "canvas", "text"]) {
       await drawOn(gm, t);
-      await gm.waitForFunction((t) => {
-        const el = document.querySelector("[data-body] [data-tier]");
-        return el && (el.getAttribute("data-tier") === t || (t === "gpu-basic" && el.getAttribute("data-tier") === "canvas")) && Number(el.getAttribute("data-frames")) > 0;
-      }, t, { timeout: 15000 });
-      const got = await globe(gm).getAttribute("data-tier");
+      // A device with no GPU may stand in with the canvas; the PC may not, and its canvas would be the page's old tier.
+      await gm
+        .waitForFunction(({ t, standIn }) => {
+          const el = document.querySelector("[data-body] [data-tier]");
+          return el && (el.getAttribute("data-tier") === t || (standIn && el.getAttribute("data-tier") === "canvas")) && Number(el.getAttribute("data-frames")) > 0;
+        }, { t, standIn: t === "gpu-basic" && !TRUE }, { timeout: 15000 })
+        .catch(async () => assert.fail(`${t}: asked for and never drawn:${await told()}`));
+      // The new canvas is in place a moment before its first frame says so: read the tier once the two agree.
+      await gm
+        .waitForFunction(() => {
+          const el = document.querySelector("[data-body] [data-tier]");
+          const on = { "gpu-basic": "gpu", "gpu-high": "gpu", "gpu-ultra": "gpu", canvas: "canvas" }[el?.getAttribute("data-tier")];
+          return !!el && (el.querySelector("canvas[data-surface]")?.getAttribute("data-surface") ?? undefined) === on;
+        }, null, { timeout: 15000 })
+        .catch(async () => assert.fail(`${t}: the globe never draws on what it says:${await told()}`));
       await gm.waitForTimeout(400);
+      const got = await globe(gm).getAttribute("data-tier");
+      if (TRUE) assert.equal(got, t, `the PC has a real GPU, so each tier asked for is the one drawn:${await told()}`);
       if (t === "text") {
         const words = await gm.locator("[data-narration]").innerText();
         assert.match(words, /^Earth \(sample\), the face centred on 30° N, \d+° [EW]: \d+% under water/);
         assert.equal(await gm.locator("[data-body] [data-tier] canvas").count(), 0, "words only: no canvas");
       } else {
-        assert.equal(await gm.locator(`[data-body] [data-tier] canvas[data-surface="${got === "gpu-basic" ? "gpu" : "canvas"}"]`).count(), 1);
+        assert.equal(await gm.locator(`[data-body] [data-tier] canvas[data-surface="${got === "gpu-basic" ? "gpu" : "canvas"}"]`).count(), 1, `${got}: one canvas, of its own kind:${await told()}`);
         colours[got] = await pixelsOf(gm, globe(gm));
         assert.notDeepEqual(colours[got].centre, colours[got].corner, `${got}: the globe is drawn`);
       }
