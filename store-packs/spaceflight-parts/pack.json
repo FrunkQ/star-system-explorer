@@ -4853,7 +4853,7 @@
      "name": "Dragonfly, as it will come in",
      "class": "ship",
      "year": 2028,
-     "about": "NASA's plan for landing on Titan in 2034. A heat shield and two parachutes bring it down for two hours through the thick air, then it drops out of its shell and flies the last kilometre on its own eight rotors.",
+     "about": "NASA's plan for landing on Titan in 2034. A heat shield and two parachutes bring it down for two hours through the thick air, then it drops out of its shell and flies the last kilometre on its own eight rotors; it has no main engine.",
      "made": {
       "build": {
        "format": "sse.build/1",

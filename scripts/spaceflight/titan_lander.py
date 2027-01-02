@@ -73,5 +73,5 @@ def designs():
     rows = [{"key": "body", "part": "dragonfly-body"}, *({"key": f"rotors{i}", "part": "dragonfly-rotors", "on": "body", "place": "port", "point": f"r{i}", "sym": "rotors"} for i in range(1, 5)),
             {"key": "shield", "part": "dragonfly-shield", "on": "body", "place": "behind"}, {"key": "shell", "part": "dragonfly-shell", "on": "body", "place": "front", "sink_m": 1.3}]
     return [{"format": "sse.design/1", "id": "dragonfly-entry", "name": "Dragonfly, as it will come in", "class": "ship", "year": 2028,
-             "about": "NASA's plan for landing on Titan in 2034. A heat shield and two parachutes bring it down for two hours through the thick air, then it drops out of its shell and flies the last kilometre on its own eight rotors.",
+             "about": "NASA's plan for landing on Titan in 2034. A heat shield and two parachutes bring it down for two hours through the thick air, then it drops out of its shell and flies the last kilometre on its own eight rotors; it has no main engine.",
              "made": {"build": {"format": "sse.build/1", "name": "Dragonfly, as it will come in", "parts": rows, "crew": 0}}}]
