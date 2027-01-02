@@ -1,7 +1,7 @@
 // What water mirrors by night: one glint law for every light, and the stars' light kept whole in the sea's picture of the sky.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ballLight, discSlopes, fresnel, glintBrdf, ripplesLeft, seaGlint } from "../src/index.ts";
+import { ballLight, discSlopes, fresnel, glintBrdf, ripplesLeft, roughMirror, seaGlint } from "../src/index.ts";
 import { SEA_SKY, starsInSeaSky } from "../src/gpu-sea-sky.ts";
 
 const at = (el_deg: number, az_deg = 0): [number, number, number] => {
@@ -45,6 +45,21 @@ test("a low moon lays a path toward the eye: long along the water, narrow across
   assert.ok(seen(2, 0) > 20 * seen(2, 40), "gone well to the side");
   assert.ok(seen(20, 0) > 0.05 * seen(2, 0), "and still there close in");
   assert.equal(seaGlint(up, at(-1), at(10, 180), s2, 1.333), 0, "nothing from under the horizon");
+});
+
+test("far water with waves on it mirrors less than a flat sea, and the sky from higher up, so its horizon shows", () => {
+  const sin = (deg: number) => Math.sin((deg * Math.PI) / 180);
+  // From a deck, half a degree down: some 200 m out.
+  const far = roughMirror(1.333, sin(0.5), 0.03);
+  assert.ok(fresnel(1.333, sin(0.5)) > 0.9 && far.share < 0.6, `a flat sea is a mirror there, this one throws back ${far.share}`);
+  assert.ok(far.up > sin(10), `and its light comes from ${far.up}`);
+  // Few looks say what many do, near and far, calm and rough.
+  for (const down of [0.5, 3, 20, 70]) for (const s2 of [0.003, 0.03, 0.06]) {
+    const [few, many] = [roughMirror(1.333, sin(down), s2), roughMirror(1.333, sin(down), s2, 400)];
+    assert.ok(Math.abs(few.share - many.share) < 0.05 && Math.abs(few.up - many.up) < 0.05, `${down} down, ${s2}: ${JSON.stringify([few, many])}`);
+  }
+  const flat = roughMirror(1.333, sin(5), 1e-12);
+  assert.ok(Math.abs(flat.share - fresnel(1.333, sin(5))) < 1e-3 && Math.abs(flat.up - sin(5)) < 1e-4, "flat water is a flat mirror");
 });
 
 test("the ripples under the trains keep the sea's whole slope, and never less than half of it", () => {

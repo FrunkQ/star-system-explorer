@@ -23,6 +23,7 @@ Alex, 2 Jan 2027: "our oceans reflect and refact - we would see moon light in it
 - Made once, not for every picture: the water's sky is drawn again only when it has changed, or while a resting picture is averaged; an aurora's brightest place is looked for only for a long exposure; its ovals are sorted once; a star's colour is worked out once. About 0.5 ms a picture.
 - Cloud before a light dims the light and its path together. Off Florida on 29 August 2026 the Moon still looks white behind cloud that leaves its path nearly black; the evening before, in a clearer sky, the path is broad and bright.
 - On the PC's two cards at 1920 by 1080 (2 Jan 2027), a picture of open sea by day, by moonlight and under an aurora: RTX 4070 4.0, 4.0 and 7.6 to 8.6 ms; Radeon 890M 8.3 to 9.2, 7.8 to 9.9 and 14.1 to 17.2 ms.
+- **Far water had no horizon by day** (Alex, 2 Jan 2027: boats seemed to float; found by "Steer boats across any sea"). The sky was mirrored by the drawn waves alone, and far off none are drawn, so the sea was a flat mirror as bright as the sky behind it. `roughMirror` takes the mean over the waves not drawn: how much they throw back and where that light came from.
 - Two faults the PC showed, mended the same day:
   - **Near waves wove a regular pattern by day.** Twelve even waves crossed in a lattice. Each is now bent over and over and comes in groups, with the same slope as a whole.
   - **Glare sat beside the Moon's glints.** Three's blur works once a page frame, so a second picture drawn within one wore the first one's glare. `glare-blur.ts` blurs for every picture; `grey-card.e2e.mjs` draws an empty picture after a bright one.
@@ -32,4 +33,4 @@ Alex, 2 Jan 2027: "our oceans reflect and refact - we would see moon light in it
 - A moonlit sea on a world other than Earth, and a players' screen by moonlight, were not looked at in the app.
 - From orbit, a world's seas glint only in its star's light. Moons, planets and auroras leave no light on the night side seen from space.
 - The roughness is the year's mean at the world, not the hour's wind at the place. That needs a field on the kernel's answer, and moves a core golden.
-- Rows in the fudge register: `SEA-ripples-and-glitter`, `SEA-year-mean-wind`, `SEA-small-sky-picture`, `SEA-four-sky-lights`.
+- Rows in the fudge register: `SEA-ripples-and-glitter`, `SEA-year-mean-wind`, `SEA-small-sky-picture`, `SEA-four-sky-lights`, `SEA-one-look-at-the-sky`.

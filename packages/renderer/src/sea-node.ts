@@ -1,8 +1,8 @@
 // The GPU side of sea.ts: the same optics as TSL nodes (WGSL on WebGPU, GLSL on WebGL2), kept beside the CPU
 // versions so the two say one thing (sea.test.ts checks the CPU one).
 import type { Node } from "three/webgpu";
-import { ceil, clamp, cos, dot, exp, exp2, float, floor, hash, int, length, log, log2, max, min, normalize, select, sin, smoothstep, sqrt, vec2 } from "three/tsl";
-import { RIPPLES } from "./sea.ts";
+import { ceil, clamp, cos, dot, exp, exp2, float, floor, hash, int, length, log, log2, max, min, normalize, select, sin, smoothstep, sqrt, vec2, vec3 } from "three/tsl";
+import { RIPPLES, TILTS } from "./sea.ts";
 
 /** How much of a wave shows where its phase turns by `rate` radians from one pixel to the next: one finer than a pixel averages out. */
 export const waveShows = (rate: Node<"float">): Node<"float"> => float(1).sub(smoothstep(float(0.4), float(1.5), rate));
@@ -33,6 +33,31 @@ export function seaGlintNode(n: Node<"vec3">, l: Node<"vec3">, v: Node<"vec3">, 
     return max(float(1).sub(a.mul(1.259)).add(a.mul(a).mul(0.396)), 0).div(a.mul(3.535).add(a.mul(a).mul(2.181))).mul(float(a.lessThan(1.6)));
   };
   return mirrors(clamp(dot(v, h), 0, 1)).mul(facets).div(mv.mul(4).mul(hidden(mv).add(hidden(ml)).add(1))).mul(float(dot(n, l).greaterThan(0)));
+}
+
+/**
+ * sea.ts `roughMirror` as nodes, for an eye looking along `view` at water of normal `n`: the share of the sky's light it throws
+ * back, and the way that light came. On water with no undrawn waves both are a flat mirror's. For use inside an `Fn`.
+ */
+export function roughMirrorNode(view: Node<"vec3">, n: Node<"vec3">, s2: Node<"float">, mirrors: (c: Node<"float">) => Node<"float">): { share: Node<"float">; from: Node<"vec3"> } {
+  const sd = sqrt(s2.mul(0.5)).toVar();
+  const along = vec2(view.x, view.y).div(max(length(vec2(view.x, view.y)), 1e-4)).toVar();
+  const seen = float(1e-6).toVar();
+  const back = float(1e-7).toVar();
+  const from = vec3(0, 0, 0).toVar();
+  for (let i = 0; i < TILTS.looks; i++) {
+    const t = TILTS.across * ((2 * (i + 0.5)) / TILTS.looks - 1);
+    const m = normalize(vec3(n.xy.sub(along.mul(sd.mul(t))), n.z)).toVar();
+    const faces = max(dot(view, m).negate(), 0).toVar();
+    const w = faces.mul(Math.exp((-t * t) / 2)).toVar();
+    const thrown = w.mul(mirrors(faces)).toVar();
+    seen.addAssign(w);
+    back.addAssign(thrown);
+    // Thrown under level it meets the next wave, and goes up from there much as it came.
+    const r = view.add(m.mul(faces.mul(2))).toVar();
+    from.addAssign(vec3(r.xy, r.z.abs()).mul(thrown));
+  }
+  return { share: back.div(seen), from: normalize(from.add(vec3(0, 0, 1e-7))) };
 }
 
 /**

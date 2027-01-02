@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `renderer/src/sea.ts` `roughMirror`, `sea-node.ts` `roughMirrorNode` | By day, water's undrawn waves are summed over six tilts along the look for how much they mirror and for one mean direction; the sky is then read once there. Light thrown under level is taken as going up at the same angle, with nothing lost at the second wave, and waves do not hide each other | Six reads of the sky at every pixel of sea cost too much, and the sky by day changes slowly from place to place | The sky summed over the slopes' whole spread, with the waves' shadowing and second bounces | stand-in; the spread of the slopes is the kernel's own |

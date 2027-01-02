@@ -111,6 +111,36 @@ export function fresnel(n: number, cosI: number): number {
   return 0.5 * (rs * rs + rp * rp);
 }
 
+/** The tilts a rough sea's mirroring is summed over: how many, and how far out, in the waves' own spread along the look. */
+export const TILTS = { looks: 6, across: 2.4 };
+
+/**
+ * What level water with undrawn waves of mean square slope `s2` mirrors, seen `down` (the sine of the angle the look goes
+ * down by): the share of light it throws back, and how high above level (a sine) that light came from. Each slope counts by
+ * how much of it the eye sees, and where the light came from also by how much it mirrors. Far off an eye sees mostly the
+ * waves' near faces, so a rough sea mirrors far less than a flat one, and the sky higher up: it is darker than the sky
+ * beyond it, and the horizon shows (slopes: Cox and Munk 1954; the same mean of a sea's reflectance: Bruneton, Neyret and
+ * Holzschuch 2010, Computer Graphics Forum 29, 487).
+ */
+export function roughMirror(n: number, down: number, s2: number, looks = TILTS.looks): { share: number; up: number } {
+  const sd = Math.sqrt(s2 / 2);
+  const flat = Math.sqrt(1 - down * down);
+  let [seen, back, x, z] = [0, 0, 0, 0];
+  for (let i = 0; i < looks; i++) {
+    const t = TILTS.across * ((2 * (i + 0.5)) / looks - 1);
+    const long = Math.hypot(sd * t, 1);
+    const m = [(-sd * t) / long, 1 / long] as const;
+    const faces = Math.max(0, down * m[1] - flat * m[0]);
+    const w = faces * Math.exp((-t * t) / 2);
+    const mirrored = w * fresnel(n, faces);
+    seen += w;
+    back += mirrored;
+    x += mirrored * (flat + 2 * faces * m[0]);
+    z += mirrored * Math.abs(-down + 2 * faces * m[1]);
+  }
+  return { share: back / seen, up: z / Math.hypot(x, z) };
+}
+
 /**
  * Light coming back up out of water `depth_m` deep over a floor of reflectance `floor`: the deep water's own
  * reflectance where the water is thick, the floor where it is thin, faded by the round trip down and up through

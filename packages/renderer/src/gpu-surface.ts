@@ -30,7 +30,7 @@ import type { EruptionDraw } from "./eruptions.ts";
 import { STAR_LIGHT } from "./star-light.ts";
 import { turnAuroraGrain } from "./gpu-aurora-march.ts";
 import type { SkyDome } from "./sky-dome.ts";
-import { fresnelNode, glitterNode, ripplesNode, seaGlintNode, waveShows } from "./sea-node.ts";
+import { fresnelNode, glitterNode, ripplesNode, roughMirrorNode, seaGlintNode, waveShows } from "./sea-node.ts";
 import type { SurfaceLook } from "./materials/gpu-material.ts";
 import { createLander, type LanderPaint, type LanderPose } from "./surface-lander.ts";
 import type { FacePose } from "./faces/face-look.ts";
@@ -993,10 +993,13 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const fine = unseen.toVar();
     const tip = vec2(sx, sy).toVar();
     const glitter = vec2(0, 0).toVar();
+    /** All the slope not drawn, the glitter's too: a wide sky is mirrored by every wave alike. */
+    const undrawn = fine.toVar();
     If(wet.greaterThan(0.5), () => {
       const r = ripplesNode(site, siteX, siteY, uRipples, uWind, uTime, uGravity);
       tip.addAssign(r.slope);
       fine.addAssign(r.unseen);
+      undrawn.assign(fine);
       glitter.assign(glitterNode(site, siteX, siteY, fine, uTime, uGravity));
       fine.mulAssign(1 - RIPPLES.glitter);
     });
@@ -1012,7 +1015,15 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const refl = view.sub(nw.mul(dot(view, nw).mul(2)));
     // Never from under level: a slope turned that way mirrors the next wave. The least is the sky's own lowest row, as a
     // higher one gave all the far water one look at the sky, and a gap in the cloud there stood on it as a square.
-    const up = vec3(refl.x, refl.y, max(refl.z, float(SKY_LEVEL)));
+    const from = vec3(refl).toVar();
+    // Far off most waves are finer than a pixel. Mirrored as if they were flat, the far sea was as bright as the sky just over
+    // the horizon: no horizon showed, the sea seemed to end some 80 m out, and boats floated in the sky (Alex, 2 Jan 2027).
+    If(wet.greaterThan(0.5), () => {
+      const all = roughMirrorNode(view, nw, undrawn, mirrors);
+      fres.assign(all.share);
+      from.assign(all.from);
+    });
+    const up = vec3(from.x, from.y, max(from.z, float(SKY_LEVEL)));
     const night = vec3(0, 0, 0).toVar();
     If(seaSky.uOn.greaterThan(0).and(wet.greaterThan(0.5)), () => night.assign(seaSky.mirrored(view, nFine, fine, mirrors)));
     const mirrored = weather.through(skyAlong(up).add(night), up, float(1e7), true);

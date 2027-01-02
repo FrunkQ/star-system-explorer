@@ -218,7 +218,7 @@ export { workedCells, workedMesh } from "./ground-worked.ts";
 export type { DrawnWork } from "./ground-works.ts";
 export { craterNear, craterOn, levellest, levelNear, patchRound, type Bowl, settleSet, type SetReader } from "./settle-set.ts";
 export { type DamWork } from "./settle-dam.ts";
-export { discSlopes, fresnel, MAX_TRAINS, readSeaOptics, ripplesLeft, SEA_STEPS, seaBody, seaGlint, seaWords, swellAt, trainsOf, trainsToDraw } from "./sea.ts";
+export { discSlopes, fresnel, MAX_TRAINS, readSeaOptics, ripplesLeft, roughMirror, SEA_STEPS, seaBody, seaGlint, seaWords, swellAt, trainsOf, trainsToDraw } from "./sea.ts";
 export type { SeaOptics, TrainDraw, WaveTrain } from "./sea.ts";
 export { airMass, rayleighPhase, skyIrradiance, skyRadiance, sunAt, sunFromAxes, sunDirection, sunTransmittance } from "./surface-sky.ts";
 export { prepare, type Prepared } from "./surface.ts";
