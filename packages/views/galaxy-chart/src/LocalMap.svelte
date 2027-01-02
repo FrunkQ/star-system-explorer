@@ -688,16 +688,20 @@
   const ringUnit = $derived(unitWords === "parsecs" ? "pc" : unitWords === "light years" ? "ly" : unitWords);
   // A hex's number grows with the hex, a fifth of its width, so it always sits inside it.
   const hexFont = $derived(lit ? Math.min(18, (hexSize ?? 1) / pxNow / 5) : Math.min((18 * Math.min(Math.sqrt(zoom), LARGER)) / zoom, (hexSize ?? 1) / upp / 5));
+  /** How clearly the picture shows each star, 0 to 1 (True, drawn as light). */
+  let shown = $state.raw<ReadonlyMap<string, number> | null>(null);
   // Arrows in the drawing's own space, with a head: two short strokes back from the tip. Too short to see: left out.
   const arrows = $derived.by(() => {
-    const out: { id: string; p: { x: number; y: number }; q: { x: number; y: number }; head: string; ours: boolean }[] = [];
+    const out: { id: string; p: { x: number; y: number }; q: { x: number; y: number }; head: string; ours: boolean; seen: number }[] = [];
     const add = (id: string, from: MapPoint, d: MapPoint | null | undefined, ours: boolean) => {
-      if (!d || (lit && at(from).d < 0)) return;
+      // An arrow is as clear as its star: from one too faint to see it hung in empty space. The chosen star's always shows.
+      const seen = !lit || ours || chosen === id ? 1 : (shown?.get(id) ?? 1);
+      if (!d || seen <= 0 || (lit && at(from).d < 0)) return;
       const s = seg(from, { x: from.x + d.x, y: from.y + d.y, z: from.z + d.z });
       if (!s) return;
       const len = Math.hypot(s.q.x - s.p.x, s.q.y - s.p.y);
       if (len < 2 * k) return;
-      out.push({ id, ...s, head: arrowHead(s.p, s.q, Math.min(7 * k, len * 0.35)), ours });
+      out.push({ id, ...s, head: arrowHead(s.p, s.q, Math.min(7 * k, len * 0.35)), ours, seen });
     };
     for (const m of stars) add(m.star.address, m.at, m.motion, false);
     for (const s of systems) add(s.system, s.position, s.motion, true);
@@ -807,7 +811,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <figure class="map" class:true-look={isTrue} class:wire-look={isWire} class:armed={!!armed} bind:this={host} bind:clientWidth={w} bind:clientHeight={h} tabindex="0" onwheelcapture={onwheelfirst} data-map-light={style === "true" ? (gpu === true && lit ? "gpu" : gpu === false || !sky ? "dots" : "starting") : undefined}>
   {#if style === "true" && sky && gpu !== false && host}
-    <LocalSky session={sky.session} centre={sky.centre} near={sky.near} known={sky.known} {cam} from={flown} {limits} onzoom={flying} fov={FOV} width={w} height={h} middle={centreAt} target={host} camera={sky.camera} skyLight={sky.skyLight} grade={sky.grade} sky={sky.on} {free} oncam={(c, at) => ((own = c), at && (flown = at))} onpress={onlit} onturned={() => onturned?.()} ongpu={(on) => (gpu = on)} onmetered={sky.onmetered} ontimes={sky.ontimes} onport={sky.onport} picture={sky.picture} place={place} {closing} onarrive={arrive} {onmet} />
+    <LocalSky session={sky.session} centre={sky.centre} near={sky.near} known={sky.known} {cam} from={flown} {limits} onzoom={flying} fov={FOV} width={w} height={h} middle={centreAt} target={host} camera={sky.camera} skyLight={sky.skyLight} grade={sky.grade} sky={sky.on} {free} oncam={(c, at) => ((own = c), at && (flown = at))} onpress={onlit} onturned={() => onturned?.()} ongpu={(on) => (gpu = on)} onmetered={sky.onmetered} ontimes={sky.ontimes} onshown={(s) => (shown = s)} onport={sky.onport} picture={sky.picture} place={place} {closing} onarrive={arrive} {onmet} />
     {#if picture && laidPicture}<img class="laid" src={picture.url} alt="" style="width: {PICTURE_PX}px; height: {PICTURE_PX * picture.aspect}px; opacity: {picture.opacity}; transform: {laidPicture}" data-map-picture />{/if}
   {/if}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -883,7 +887,7 @@
     {#if arrows.length}
       <g class="arrows" data-motion-arrows={arrows.length} style={isWire ? `stroke: ${ink.line.stroke}` : undefined}>
         {#each arrows as a (a.id)}
-          <path d="M{a.p.x} {a.p.y} L{a.q.x} {a.q.y} {a.head}" class:ours={a.ours} data-arrow={a.id} />
+          <path d="M{a.p.x} {a.p.y} L{a.q.x} {a.q.y} {a.head}" class:ours={a.ours} style:stroke-opacity={a.seen < 1 ? a.seen : undefined} data-arrow={a.id} />
         {/each}
       </g>
     {/if}
