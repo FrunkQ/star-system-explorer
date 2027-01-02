@@ -19,7 +19,7 @@ Alex, 1 Jan 2027: "can we give Samsa VI a big aurora - see it glowing behind the
 - From space the lean did not turn with the world (the shell was turned by its pole alone), so a leaning field's ovals stood at the wrong longitude, Earth's too (`auroraTurn`).
 - The folds were laid in each view's own frame, so the same ribbon had another shape from space than from a ship, and would have crept as she flew. They are laid in the globe's frame everywhere (`AuroraSky.globe`).
 - From over the layer the ground view drew nothing where there was ground behind the glow. The near part of such a look is now drawn before the ground and the cloud, and the meter reads it.
-- Rays stood as an even comb (RTX 4070, 2 Jan). They now come and go in groups (`PATCH`, fudge F-AU6).
+- Rays stood as an even comb (RTX 4070, 2 Jan). Changing the waves moved the fault (beads, then a finer comb): distance takes the fine waves and leaves one alone. Rays are now chance heights, in groups, and each is drawn no finer than a step or a pixel (`uneven`, `GROUPS`, fudge F-AU6).
 - A dark line stood over the cloud tops: thick air took light out of a look along the horizon and gave none back. It now sends on the aurora's light from all round (`auroraInAir`, fudge F-AU8).
 
 ## Hours (`landing-film.mjs --later-h`)
