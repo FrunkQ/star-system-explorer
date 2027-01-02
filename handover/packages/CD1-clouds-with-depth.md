@@ -29,6 +29,9 @@ after pictures of the jungle and of Jupiter the same evening: "i love the lit cl
   giant's deck is its mean.
 - A straight line between near heads and the sky is looks that ran out: the flat deck stands in for the rest. Steps grow
   with distance so that they reach the far heads; a film's pictures (the picture time held) get 256 looks at full size.
+- Long steps far off drew ledges like contour lines on the slopes (seen from 14 km on the PC): looks side by side stopped at
+  the same shells. Where a look first meets cloud is now halved down to a fine step. In software the far view takes 18% longer
+  and a near one 2%; not in a giant, whose air is added up along the way.
 - Steps too long near by show as dots on thin edges; steps too short far off leave a straight horizon between heads.
 - A landing that stays slow however few looks the clouds take is held by the page, not the card. On 2 Jan 2027 the page took
   about 38 ms a picture, most of it finding river water: every river was laid again for each point the view asked. They are

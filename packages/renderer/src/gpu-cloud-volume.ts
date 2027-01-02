@@ -280,6 +280,9 @@ export function marchDeck(block: Data3DTexture, pattern: { scattered(at: N, lod:
   // How long the last step was: a look that lands in cloud after a long one goes back and comes on again carefully.
   const long: N = float(0).toVar();
   const careful: N = float(-1).toVar();
+  // Where a look first meets cloud is halved down to, for the looks beside it take the same long steps and would stop at
+  // the same shells, drawn on a far slope as ledges. What is left to halve, metres; below 0 until cloud is met.
+  const halves: N = float(-1).toVar();
   // The cloud toward the star from the last place that was asked, metres, and how much of the light it has stood for since.
   const before: N = float(0).toVar();
   const spent: N = float(1).toVar();
@@ -301,7 +304,9 @@ export function marchDeck(block: Data3DTexture, pattern: { scattered(at: N, lod:
     const fine: N = max(max(min(least, t.mul(0.035)), thick.div(400)), max(wide.mul(1.5), t.mul(float(4).div(max(p.steps, float(96)))).sub(thick.mul(0.05)))).toVar();
     const step: N = select(t.lessThan(careful), fine, clamp(gap.mul(0.5), fine, thick.mul(0.18).add(t.mul(0.02)))).toVar();
     const shell: N = thick.mul(0.17);
-    const back: N = gap.lessThan(shell.mul(0.9)).and(long.greaterThan(fine.mul(1.5))).toVar();
+    const back: N = gap.lessThan(shell.mul(0.9)).and(long.greaterThan(fine.mul(1.5))).and(halves.lessThan(0)).toVar();
+    const enough: N = max(least, wide).toVar();
+    const met: N = float(0).toVar();
     If(back, () => {
       careful.assign(t);
       step.assign(long.sub(fine).negate());
@@ -318,7 +323,10 @@ export function marchDeck(block: Data3DTexture, pattern: { scattered(at: N, lod:
       // Billows stand out of the head's own surface and are cut into it; the base stays nearly level.
       const into: N = min(head.sub(up).div(shell), up.div(shell).mul(2.5)).add(bumps.sub(0.55).mul(2.4)).toVar();
       const there: N = clamp(into.mul(2.2), 0, 1).mul(smoothstep(float(0), thick.mul(0.02), head)).toVar();
-      If(there.greaterThan(0.003), () => {
+      met.assign(select(there.greaterThan(0.003), float(1), float(0)));
+      // (Air that is added up along the way, a giant's, is not gone over twice.)
+      if (!p.air) halves.assign(select(met.greaterThan(0.5).and(first.lessThan(0)).and(halves.lessThan(0)), max(long, float(0)), halves));
+      If(there.greaterThan(0.003).and(halves.lessThanEqual(enough).or(first.greaterThanEqual(0))), () => {
         const sigma: N = tau.div(thick).toVar();
         // Toward the star: how much cloud lies before it, a few looks each reaching farther. The dearest part of a look, so it is
         // asked again only once what it last told has been seen for a share of the light.
@@ -362,6 +370,16 @@ export function marchDeck(block: Data3DTexture, pattern: { scattered(at: N, lod:
       }).Else(() => {
         step.assign(fine);
         spent.assign(1);
+      });
+    });
+    If(halves.greaterThanEqual(0).and(first.lessThan(0)), () => {
+      If(halves.greaterThan(enough), () => {
+        halves.mulAssign(0.5);
+        step.assign(select(met.greaterThan(0.5), halves.negate(), halves));
+      }).Else(() => {
+        // Just short of it: on by what is left, and the look goes on as any.
+        step.assign(enough);
+        halves.assign(-1);
       });
     });
     if (p.air) {
