@@ -41,6 +41,8 @@ test("a press gives the other common unit of the same size", () => {
 });
 
 test("no scale, no bar", () => {
+  assert.equal(frameScale(0.5 / 140)!.words, "50 cm");
+  assert.equal(frameScale(0.006 / 140)!.words, "5 mm");
   assert.equal(frameScale(null), null);
   assert.equal(frameScale(0), null);
   assert.equal(frameScale(Number.NaN), null);

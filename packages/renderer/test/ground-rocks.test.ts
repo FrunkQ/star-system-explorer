@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mix32, low32, seedOf, unit24 } from "../src/place-noise.ts";
 import { GroundClipmap, GROUND_MARCH, rockRoundness, type ClipmapSetup } from "../src/ground-clipmap.ts";
-import { cellAside, CELL_HI, CELL_LO, ROCK_MIN_M, ROCK_SALT, coveredShare, golombekQ, rockAt, rockProfile, rockShareAbove, rocksIn, rocksPerCell, stampWeight, type RockGround } from "../src/ground-rocks.ts";
+import { cellAside, CELL_HI, CELL_LO, ROCK_MIN_M, ROCK_SALT, coveredShare, golombekQ, PEBBLE_MIN_M, pebbleClasses, rockAt, rockProfile, rockShareAbove, rocksIn, rocksPerCell, stampWeight, type RockGround } from "../src/ground-rocks.ts";
 import type { GroundCharacterTile } from "../src/ground-landforms.ts";
 import type { InstancedMesh } from "three";
 import { createRocksGpu, ROCK_FOOT } from "../src/gpu-rocks.ts";
@@ -237,7 +237,7 @@ test("rocks are placed over frames, the old ones kept until the new are ready, a
   assert.ok(!gpu.busy, "it comes to an end");
   assert.equal(n, cap, "as many as the tier draws");
   // The nearest for their size are the ones drawn: each drawn rock stands where the clipmap says one does.
-  const at = new Set(c.rockClasses.flatMap((k) => c.rocksNearIn(k, 0, 0, 0.1, 240, 2)).map((r) => `${Math.fround(r.x)},${Math.fround(r.y)}`));
+  const at = new Set([...c.rockClasses, ...c.pebbleClasses].flatMap((k) => c.rocksNearIn(k, 0, 0, PEBBLE_MIN_M, 240, 2)).map((r) => `${Math.fround(r.x)},${Math.fround(r.y)}`));
   const drawn = () => gpu.group.children.flatMap((m) => Array.from({ length: (m as InstancedMesh).count }, (_, i) => [...(m as InstancedMesh).instanceMatrix.array.slice(i * 16 + 12, i * 16 + 14)].join(",")));
   assert.equal(drawn().length, cap);
   assert.ok(drawn().every((p) => at.has(p)));
@@ -246,7 +246,45 @@ test("rocks are placed over frames, the old ones kept until the new are ready, a
   const v = gpu.version;
   gpu.place(c, eye, sun, true);
   assert.equal(gpu.version, v);
+  // From a hand's width up the pebbles are there; back up, they give their places to the boulders again.
+  const small = () => gpu.group.children.flatMap((m) => Array.from({ length: (m as InstancedMesh).count }, (_, i) => (m as InstancedMesh).instanceMatrix.array.slice(i * 16, i * 16 + 3))).filter((a) => 2 * Math.hypot(...a) < 0.04).length;
+  assert.equal(small(), 0);
+  const settle = (at: [number, number, number]) => { for (let i = 0; i < 5000 && (i === 0 || gpu.busy); i++) gpu.place(c, at, sun, true); };
+  settle([0, 0, eye[2] - 1.9]);
+  assert.ok(small() > 0, "pebbles by the hand");
+  settle(eye);
+  assert.equal(small(), 0);
   gpu.dispose();
+});
+
+test("pebbles follow the rocks' law down to 3 mm, one class a halving, none of them a class the kernel names", () => {
+  const sp = 25;
+  const g: RockGround = { share: 0.2, max_m: 2, roundness: 0.5 };
+  const classes = pebbleClasses(sp);
+  for (const c of classes) assert.ok((sp / 2 ** c) * CELL_HI <= ROCK_MIN_M);
+  const c = classes[1]!;
+  const cell = sp / 2 ** c;
+  const side = 200;
+  const rocks = [];
+  for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) { const r = rockAt(7, 2, c, i, j, cell, () => g); if (r) rocks.push(r); }
+  const got = rocks.reduce((a, r) => a + (Math.PI / 4) * r.a * r.b, 0) / (side * cell) ** 2;
+  const want = rockShareAbove(0.2, cell * CELL_LO) - rockShareAbove(0.2, cell * CELL_HI);
+  assert.ok(Math.abs(got / want - 1) < 0.1, `${got} against ${want}`);
+  assert.ok(rocks.every((r) => r.d >= PEBBLE_MIN_M && r.d <= ROCK_MIN_M));
+});
+
+test("an eye over a stone is measured from its top, and from the ground beside it (an eye 4 mm up is never inside one)", () => {
+  const s = setup();
+  const c = new GroundClipmap({ ...s, character: rocky(s, 250, 200) });
+  c.update(0, 0);
+  const r = c.rocksNear(0, 0, 50, 0.3, 400)[0]!;
+  assert.ok(c.rockTop(r.x, r.y, 1) >= r.z + r.rock.h - 1e-6);
+  assert.ok(c.rockTop(r.x, r.y, 1.25) >= r.z + 1.25 * r.rock.h - 1e-6);
+  const own = (x: number, y: number) => c.rocksIn(...c.nodeOfLocal(x, y), ...c.nodeOfLocal(x, y), [...c.rockClasses, ...c.pebbleClasses]).length;
+  assert.ok(own(r.x, r.y) > 0);
+  let bare = 0;
+  for (let i = 0; i < 200; i++) if (Number.isNaN(c.rockTop(i * 0.11, i * 0.07, 1))) bare++;
+  assert.ok(bare > 60 && bare < 200, `${bare} of 200 points bare`);
 });
 
 test("on a slope the ground's own bump never stands out over the upright rock drawn there, and the rock's foot reaches the ground", () => {

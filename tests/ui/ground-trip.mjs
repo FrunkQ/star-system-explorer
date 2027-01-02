@@ -48,6 +48,18 @@ export async function groundTrip(gm, look, name, shot) {
   assert.equal(await gm.locator("[data-surface] .stage canvas.gpu").count(), 1, "and on no other");
   await shot(gm, `${name}-3-down`);
 
+  // UR7e: on down past a standing person's eyes, where the wheel stops a moment, to 4 mm over the ground.
+  const eye = () => gm.evaluate(`Number(${there}.dataset.eyeM)`);
+  await gm.evaluate(() => {
+    const heights = (window.__heights = new Set());
+    const s = document.querySelector("[data-surface]");
+    new MutationObserver(() => heights.add(Number(s.dataset.eyeM))).observe(s, { attributeFilter: ["data-eye-m"] });
+  });
+  for (let i = 0; i < 120 && (await eye()) > 0.004; i++) (await gm.mouse.wheel(0, -120), await gm.waitForTimeout(120));
+  assert.equal(await eye(), 0.004, "down to 4 mm over the ground");
+  assert.ok(await gm.evaluate(() => window.__heights.has(1.7)), "stopping on the way at a standing person's eyes");
+  await shot(gm, `${name}-3-close`);
+
   // And back up, past the top of the hover.
   await gm.evaluate(() => {
     const seen = (window.__up = { blank: 0, held: 0, done: false });

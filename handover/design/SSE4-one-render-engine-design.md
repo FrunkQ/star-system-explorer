@@ -29,7 +29,7 @@ Every package is checked against these before it merges:
 | End | Today | Short by |
 |---|---|---|
 | Space, far | The Web level draws 500 Mpc across (`WHOLE_WEB_MPC`); the kernel reads up to 2,000 Mpc. The Grand Zoom starts at 100 Mpc | Nothing on the level; 5 times on the Grand Zoom |
-| Space, near | The ground's finest shape is 2 cm on Ultra and High, 10 cm on Basic (`CLIPMAP_TIERS`). The wheel stops at eye height, 1.7 m, a picture about 2 m across | 4 times in shape (20 on Basic); about 400 times in picture width |
+| Space, near | Since UR7e the wheel goes on to 4 mm over the ground, a picture about 5 mm across at its nearest. Its finest shape from there is about a millimetre (`closeLevels`); finer than that its roughness is light and shade, and pebbles are shapes down to 3 mm (none on Basic) | Nothing |
 | Time, start | The clock's origin is the Big Bang | Nothing |
 | Time, end | The clock counts whole seconds in 64 bits and ends near 292 billion years (`sse_core::time`). Later eras exist only as powers of ten of years (`sse-cosmos/epochs.rs`), with nothing drawn from them | Last stars are near 1e14 years; black holes go near 1e100 |
 

@@ -28,9 +28,10 @@ export interface Relief {
   /**
    * The ground finer than its mesh at `q` (metres on a plane fixed to the place, axes `ax`, `ay`), its slope from
    * `log2_slope` (at a metre) and `hurst`, and from its grit's `grit` (tan of its roughness angle; ground-relief.ts
-   * `gritSlope`).
+   * `gritSlope`). `close`: the same place measured from the nearest multiple of CLOSE_WRAP_M, for pictures too fine to be
+   * placed by metres from the site.
    */
-  at(q: N, ax: N, ay: N, px: PixelOnGround, log2_slope: N, hurst: N, grit?: N): ReliefRead;
+  at(q: N, ax: N, ay: N, px: PixelOnGround, log2_slope: N, hurst: N, grit?: N, close?: N): ReliefRead;
   dispose(): void;
 }
 
@@ -74,6 +75,12 @@ export const FACE_SLOPE = Math.log2(0.1);
 export const FACE_HURST = 0.9;
 /** How many times wider the second, coarser read of the ranks is: patches keep their place while the eye comes closer. */
 const COARSE = 8;
+/** A place is kept to this many metres for the finest pictures (a whole number of their repeats): a tenth of a micron, where metres from a site a kilometre off are good to 60. */
+export const CLOSE_WRAP_M = 8;
+/** Pictures repeating within this many metres are placed by it: none is that fine from a standing person's eyes. */
+const CLOSE_REPEAT_M = 1 / 16;
+/** The least a pixel spans, m: the ground seen from a few millimetres up (a 5 mm picture). */
+const FINEST_PIXEL_M = 3e-6;
 /** The mean of the picture's openness (ground-relief.ts). */
 const OPEN_MEAN = 0.85;
 
@@ -119,11 +126,11 @@ export function createRelief(anisotropy: number, hex: boolean): Relief {
       const E = dot(dx, dx);
       const G = dot(dy, dy);
       const F = dot(dx, dy);
-      const long = sqrt(max(E.add(G).add(sqrt(E.sub(G).mul(E.sub(G)).add(F.mul(F).mul(4)))).mul(0.5), float(1e-12)));
+      const long = sqrt(max(E.add(G).add(sqrt(E.sub(G).mul(E.sub(G)).add(F.mul(F).mul(4)))).mul(0.5), float(1e-16)));
       const short = length(cross(dx, dy)).div(long);
-      return { dx, dy, foot: max(max(short, long.div(anisotropy)), float(1e-4)) };
+      return { dx, dy, foot: max(max(short, long.div(anisotropy)), float(FINEST_PIXEL_M)) };
     },
-    at(q, ax, ay, px, log2_slope, hurst, grit) {
+    at(q, ax, ay, px, log2_slope, hurst, grit, close) {
       const lw = log2(px.foot.mul(RELIEF_SIZE));
       const k = floor(lw);
       const t = lw.sub(k);
@@ -133,7 +140,8 @@ export function createRelief(anisotropy: number, hex: boolean): Relief {
       const off = (n: N): N => vec2(fract(n.mul(0.618034)), fract(n.mul(0.754878)));
       const read = (n: N, times: number, one: (uv: N, dx: N, dy: N) => N): N => {
         const s = exp2(n).mul(times);
-        return one(q.div(s).add(off(n.add(times))), gx.div(s), gy.div(s));
+        const from = close ? select(s.lessThanEqual(float(CLOSE_REPEAT_M)), close, q) : q;
+        return one(from.div(s).add(off(n.add(times))), gx.div(s), gy.div(s));
       };
       const a = read(k, 1, tiled);
       const b = read(k.add(1), 1, tiled);
