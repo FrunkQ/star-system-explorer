@@ -26,6 +26,9 @@ where only bumps turned toward the sun took it. Lamp-lit ground was up to twice 
 `GroundLight.sunned` is the sun's part alone.
 
 ## Traps
+- A first search holds its kernel for seconds. `Session.recordCaves` puts it behind everything, the sky too (`#search`);
+  asked any earlier it kept the stars from a landing. Once made, asking again is quick.
+- The river's flow (rain times the rule's catchment) is still worked in `shape`, not in a block. Owed.
 - An eye exactly level with a ring of a wall's corners drew the faces between them flat and bright (WebGL2 in software).
   `caveStops` puts people 0.6 m to one side.
 - A kernel change makes `build-shell.sh` take about 9 minutes.
