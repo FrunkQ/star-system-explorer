@@ -982,8 +982,8 @@ const BACKDROP_GAP_MS = 150;
  * long one waits for that before it takes the next gap. Once begun it holds its kernel for seconds: a world's caves,
  * asked for as Land opened, kept the stars from a landing for 22 s on a slow machine (2 Jan 2027).
  */
-const SEARCH_GAP_MS = 3000;
-const SEARCH_LOOKS = 6;
+const SEARCH_GAP_MS = 1500;
+const SEARCH_LOOKS = 3;
 const SEARCH_PATIENCE_MS = 240_000;
 
 /** An ask waiting in a lane, run on the kernel it is given; done once its answer is in. */
