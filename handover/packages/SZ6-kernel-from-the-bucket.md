@@ -26,8 +26,11 @@ all that a slow reader has not taken: harmless for a rare old kernel, not for ev
 
 ## For the next person
 
-- Not seen on the live site: a kernel from the bucket, how fast it is, and that Cloudflare compresses it on the way (its docs
-  list `application/wasm`). Ask for an earlier build's kernel with `fetch()` from a page on the site.
+- Seen live, 31 Dec: an older kernel (22.5 MiB) came from the bucket compressed (7.7 MB), its first byte after 0.5 s and after
+  0.09 s from the edge's copy, as quick as a site file. Not seen live: a kernel over 25 MiB. In a local copy of the site
+  (2 Jan, padded to 26 MiB) the app opens on it, and the app kept on a device (OF1) works with it offline.
+- The first build over 25 MiB is also the first time Cloudflare's build token reads from the bucket. If it may not, that build
+  is red and the site stays as it was.
 - A rollback in Cloudflare works while the old kernel is in the bucket. The clear-out must never remove one in use.
 - With the bucket down, a browser that has not kept the kernel cannot start the app. Alex accepted this on the card.
 - `npx wrangler deploy` by hand from a local build is refused over 25 MiB: only Cloudflare's build moves the kernel.
