@@ -14,6 +14,7 @@ import type { MeshBasicNodeMaterial, WebGPURenderer } from "three/webgpu";
 import { Break, Fn, If, Loop, abs, dot, exp, float, floor, int, log, max, min, screenCoordinate, select, sqrt, uniform, vec3, vec4 } from "three/tsl";
 import type { StrandLight } from "../../ui-contract/src/index.ts";
 import { drawFloats, kitTexture, load, raw } from "./settle-kit.ts";
+import { cardNow, cardTurn } from "./device.ts";
 import { openWorkDevice } from "./stage/device.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -39,8 +40,8 @@ function table(data: Float32Array): DataTexture {
 }
 const at = (t: DataTexture, i: N): N => load(t, i.mod(W), i.div(W));
 
-/** The strands' sums on one device, which `done` lets go. */
-export function strandSums(renderer: WebGPURenderer): StrandLight {
+/** The strands' sums on one device, which `done` lets go. `most`: the most pixels one draw holds, asked before each. */
+export function strandSums(renderer: WebGPURenderer, most = () => Infinity): StrandLight {
   let beads = table(new Float32Array());
   let boxes = beads;
   let count = 0;
@@ -67,18 +68,24 @@ export function strandSums(renderer: WebGPURenderer): StrandLight {
       const light = table(l4);
       const m = sumMaterial({ beads, boxes, dirs, light, count, steps: part.steps_kpc });
       try {
-        const px = await drawFloats(renderer, m, pixels, Math.max(1, Math.ceil(count / GROUP)));
         const out = new Float64Array(pixels * bands);
-        for (let i = 0; i < px.length; i += 4) {
-          // The shader writes 1 in the fourth place: a draw the device dropped reads back noughts, a broken one no
-          // number, and the kernel's own whole map is asked for instead.
-          if (px[i + 3] !== 1) throw new Error("the device dropped the draw");
-          for (let b = 0; b < bands; b++) out[((i / 4) % pixels) * bands + b]! += px[i + b]!;
+        const rows = Math.max(1, Math.ceil(count / GROUP));
+        // Row after row, however many a draw: the sums are added in one order, so they are the same numbers.
+        for (let y = 0, n; y < rows; y += n) {
+          n = Math.min(rows - y, Math.max(1, Math.floor(most() / pixels)));
+          m.from.value = y;
+          const px = await drawFloats(renderer, m.material, pixels, n);
+          for (let i = 0; i < px.length; i += 4) {
+            // The shader writes 1 in the fourth place: a draw the device dropped reads back noughts, a broken one no
+            // number, and the kernel's own whole map is asked for instead.
+            if (px[i + 3] !== 1) throw new Error("the device dropped the draw");
+            for (let b = 0; b < bands; b++) out[((i / 4) % pixels) * bands + b]! += px[i + b]!;
+          }
         }
         if (!out.every((x) => Number.isFinite(x) && x >= 0)) throw new Error("the strands' light read back broken");
         return Float32Array.from(out);
       } finally {
-        m.dispose();
+        m.material.dispose();
         dirs.dispose();
         light.dispose();
       }
@@ -91,16 +98,18 @@ export function strandSums(renderer: WebGPURenderer): StrandLight {
   };
 }
 
-function sumMaterial(t: { beads: DataTexture; boxes: DataTexture; dirs: DataTexture; light: DataTexture; count: number; steps: Float32Array }): MeshBasicNodeMaterial {
+function sumMaterial(t: { beads: DataTexture; boxes: DataTexture; dirs: DataTexture; light: DataTexture; count: number; steps: Float32Array }): { material: MeshBasicNodeMaterial; from: { value: number } } {
   const n = t.steps.length;
   const count = uniform(t.count, "int");
+  // The first row of this draw.
+  const from = uniform(0, "int");
   const near = uniform(t.steps[0]!);
   // The steps are even in the log of distance.
   const each = uniform(Math.log(t.steps[n - 1]! / t.steps[0]!) / (n - 1));
   const m = raw();
   m.fragmentNode = Fn(() => {
     const p = int(floor(screenCoordinate.x)).toVar();
-    const first = int(floor(screenCoordinate.y)).mul(GROUP).toVar();
+    const first = int(floor(screenCoordinate.y)).add(from).mul(GROUP).toVar();
     const last: N = (min as N)(first.add(GROUP), count).toVar();
     const sum = vec3(0).toVar();
     const d = at(t.dirs, p).xyz.toVar();
@@ -148,11 +157,13 @@ function sumMaterial(t: { beads: DataTexture; boxes: DataTexture; dirs: DataText
     });
     return vec4(sum, 1);
   })();
-  return m;
+  return { material: m, from };
 }
 
 /** The strands' sums on a GPU of their own, off screen; null without a real graphics card. */
 export async function openStrandLight(): Promise<StrandLight | null> {
   const d = await openWorkDevice({ hardware: true });
-  return d && strandSums(d.renderer);
+  if (!d) return null;
+  const sums = strandSums(d.renderer, () => cardNow().pixels);
+  return { add: (part) => cardTurn(() => sums.add(part)), done: sums.done };
 }

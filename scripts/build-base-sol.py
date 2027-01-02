@@ -148,6 +148,9 @@ MOONS = [
     ("Nix", "nix", "pluto", None, (48.4 + 33.8 + 31.4) / 6, 48690, None, None, 0.56, None, "nssdca-pluto"),
     ("Kerberos", "kerberos", "pluto", None, (19 + 10 + 9) / 6, 57750, None, None, 0.56, None, "nssdca-pluto"),
     ("Hydra", "hydra", "pluto", None, (62.0 + 36.5 + 29.3) / 6, 64721, None, None, 0.83, None, "nssdca-pluto"),
+    # Saturn's largest outer moon, on a backward orbit: the dust knocked off
+    # it and its neighbours darkens Iapetus (IF1). Last, so no slot moves.
+    ("Phoebe", "phoebe", "saturn", 8.3123e18, 106.4, 12929.4e3, 0.164, 151.64, 0.0856, 0.023, "jacobson2022"),
 ]
 MOON_NOTES = {
     "phobos": "radius: the mean of the three axis radii printed; a is the mean distance from the centre of Mars",
@@ -164,8 +167,14 @@ MOON_NOTES = {
     "styx": "a is barycentric (round Pluto and Charon); no mass printed",
     "nix": "a is barycentric (round Pluto and Charon); no mass printed",
     "kerberos": "a is barycentric (round Pluto and Charon); no mass printed",
+    "phoebe": "retrograde orbit (inclination over 90 degrees, to Saturn's equator); the radius is the mean of a shape 219 by 219 by 202 km",
     "hydra": "a is barycentric (round Pluto and Charon); no mass printed",
 }
+
+
+# Pluto's small moons spin fast and lie nearly on their sides: days to a turn, and degrees from the orbit's pole, from
+# New Horizons (Weaver et al. 2016, table 1; the tilt is the angle between its pole and that of Pluto's equator).
+PLUTO_SPINS = {"styx": (3.24, 82.8), "nix": (1.829, 131.4), "kerberos": (5.31, 95.6), "hydra": (0.4295, 117.7)}
 
 
 def moon_row(name, pid, host, mass, r_km, a_km, e, inc, geo, bond, src):
@@ -182,6 +191,10 @@ def moon_row(name, pid, host, mass, r_km, a_km, e, inc, geo, bond, src):
         values["body.albedo"] = val(bond, "1", src, note="Bond albedo")
     values.update(MOON_SURFACE.get(pid, {}))
     values.update(tide_facts(pid))
+    if pid in PLUTO_SPINS:
+        days, tilt = PLUTO_SPINS[pid]
+        values["body.rotation_period"] = val(days * 24 * HOUR, "s", "weaver2016", note="sidereal, from its changing brightness")
+        values["body.obliquity"] = val(tilt, "deg", "weaver2016", note="to its orbit, from the spin pole printed in the paper's table and the pole of Pluto's equator (RA 132.993, Dec -6.163); good to 10 degrees")
     row = {"id": pid, "name": name, "kind": "moon", "host": host, "values": values}
     if pid in MOON_NOTES:
         row["note"] = MOON_NOTES[pid]
@@ -211,6 +224,13 @@ def val(v, unit, src, **kw):
 # the same paper, not yet re-read against it, so the shares are unverified.
 TITAN_CH4 = 0.0565
 MOON_SURFACE = {
+    "phoebe": {
+        "body.radius": val(106400.0, "m", "rambaux2020", note="mean radius, 106.4 +/- 0.5 km"),
+        "orbit.inclination": val(151.64, "deg", "cottereau2010", note="to Saturn's equator; over 90 means retrograde"),
+        "body.rotation_period": val(round(9.27365 * 3600.0, 1), "s", "gomesjunior2020", note="sidereal, 9.27365 h: it does not keep one face to Saturn"),
+        "body.albedo_geometric": val(0.0856, "1", "miller2011"),
+        "body.albedo": val(0.023, "1", "buratti2008", note="Bond albedo"),
+    },
     "titan": {
         "planet.surface_temperature": val(93.65, "K", "fulchignoni2005", note="at the Huygens landing site"),
         "atmosphere.surface_pressure": val(146700.0, "Pa", "fulchignoni2005", note="at the Huygens landing site"),
@@ -232,9 +252,26 @@ MOON_SURFACE = {
         "atmosphere.main": val("n2", "substance", "marquesoliveira2022", note="nitrogen with a trace of methane, by volume"),
         "atmosphere.composition.n2": val(0.9999, "1", "tyler1989", note="by volume; carbon monoxide left out (not read)"),
         "atmosphere.composition.ch4": val(1e-4, "1", "tyler1989", note="about 1e-4 by volume, at the vapour-pressure equilibrium with the ice"),
+        "surface.ground_age": val(1.0e7 * 31557600.0, "s", "schenkzahnle2007", note="under 50 million years everywhere and probably under 10 million: it has hardly any craters"),
     },
 }
 MOON_SURFACE_SOURCES = [
+    {"id": "schenkzahnle2007", "text": "Schenk, P. M. and Zahnle, K. 2007, Icarus 192, 135: on the negligible surface age of Triton",
+     "status": "exists", "doi": "10.1016/j.icarus.2007.07.004"},
+    {"id": "jacobson2022", "text": "Jacobson, R. A. 2022, AJ 164, 199: the orbits of the main Saturnian satellites, the Saturnian system gravity field, and the orientation of Saturn's pole (Phoebe's orbit and mass; figures read through Wikipedia's table, 1 Jan 2027)",
+     "status": "unverified", "doi": "10.3847/1538-3881/ac90c9"},
+    {"id": "rambaux2020", "text": "Rambaux, N. and Castillo-Rogez, J. C. 2020, A&A 643, L10: Phoebe's differentiated interior from refined shape analysis (mean radius; read through Wikipedia's table, 1 Jan 2027)",
+     "status": "unverified", "doi": "10.1051/0004-6361/202039189"},
+    {"id": "cottereau2010", "text": "Cottereau, L. et al. 2010, A&A 523, A87: a precise modeling of Phoebe's rotation (orbit to Saturn's equator; read through Wikipedia's table, 1 Jan 2027)",
+     "status": "unverified", "doi": "10.1051/0004-6361/201015296"},
+    {"id": "gomesjunior2020", "text": "Gomes-Junior, A. R. et al. 2020, MNRAS 492, 770: the first observed stellar occultations by the irregular satellite Phoebe and improved rotational period (read through Wikipedia's table, 1 Jan 2027)",
+     "status": "unverified", "doi": "10.1093/mnras/stz3463"},
+    {"id": "miller2011", "text": "Miller, C. et al. 2011, Icarus 212, 819: comparing Phoebe's 2005 opposition surge in four visible light filters (read through Wikipedia's table, 1 Jan 2027)",
+     "status": "unverified", "doi": "10.1016/j.icarus.2010.12.024"},
+    {"id": "buratti2008", "text": "Buratti, B. J. et al. 2008, Icarus 193, 309: infrared photometry of Phoebe from the Cassini Visual Infrared Mapping Spectrometer (Bond albedo; read through Wikipedia's table, 1 Jan 2027)",
+     "status": "unverified", "doi": "10.1016/j.icarus.2007.09.014"},
+    {"id": "ashton2021", "text": "Ashton, E., Gladman, B. and Beaudoin, M. 2021, PSJ 2, 158: evidence for a recent collision in Saturn's irregular moon population (150 +/- 30 moons at least 2.8 km across; abstract read 1 Jan 2027)",
+     "status": "verified", "doi": "10.3847/PSJ/ac0979"},
     {"id": "marquesoliveira2022", "text": "Marques Oliveira, J. et al. 2022, A&A 659, A136: Triton's atmosphere from the 5 October 2017 stellar occultation (surface 14.1 +/- 0.4 microbar; Voyager 2 radio occultation re-analysed to agree)",
      "status": "verified", "doi": "10.1051/0004-6361/202141443"},
     {"id": "tyler1989", "text": "Tyler, G. L. et al. 1989, Science 246, 1466: Voyager radio science observations of Neptune and Triton (Triton's air in vapour-pressure equilibrium with its ice near 38 K, methane mixing ratio about 1e-4)",
@@ -252,6 +289,13 @@ MOON_SURFACE_SOURCES = [
 # resonances; every planet's says which plane its moons keep to (MP1).
 J2 = {"mercury": 50.3, "venus": 4.458, "earth": 1082.63, "mars": 1960.45, "jupiter": 14736.0, "saturn": 16298.0,
       "uranus": 3343.43, "neptune": 3411.0}
+# A planet's swarm of small outer moons: how many are at least how wide, m.
+# Their dust is what darkens the next large moon in (IF1).
+SWARMS = {"saturn": (150.0, 2800.0, "ashton2021")}
+# Which pole a hidden sea jets from, where somebody has seen (VE3).
+ERUPTING = {
+    "enceladus": {"surface.jets_pole": dict(v=-1.0, unit="1", src="howett2011", note="its warm cracks and their jets are round the south pole")},
+}
 J2_NOTE = "second zonal gravity harmonic; the sheet states no reference radius"
 
 
@@ -324,6 +368,10 @@ def planet_row(name, pid, kind, host, m24, r_km, a6, e, rot_h, bond, geo, obl):
         "body.albedo": val(bond, "1", src, note="Bond albedo"),
         "body.albedo_geometric": val(geo, "1", src),
     }
+    if pid in SWARMS:
+        n, wide, from_ = SWARMS[pid]
+        values["moons.swarm_count"] = val(n, "1", from_, note="small outer moons at least as wide as moons.swarm_width, seen or not")
+        values["moons.swarm_width"] = val(wide, "m", from_, note="the width they are counted down to")
     if pid in J2:
         values["body.j2"] = val(J2[pid] * 1e-6, "1", src, note=J2_NOTE)
     row = {"id": pid, "name": name, "kind": kind, "host": host, "values": values}
@@ -451,6 +499,7 @@ INTERIOR_SOURCES = [
     {"id": "canup-asphaug2001", "text": "Canup, R. M. and Asphaug, E. 2001, Nature 412, 708: Origin of the Moon in a giant impact near the end of the Earth's formation (an impactor of about 0.11 Earth masses)", "status": "unverified", "doi": "10.1038/35089010"},
     {"id": "marchi2023", "text": "Marchi, S., Rufu, R. and Korenaga, J. 2023, Nature Astronomy: Long-lived volcanic resurfacing of Venus driven by early collisions", "status": "unverified", "doi": "10.1038/s41550-023-02037-2"},
     {"id": "bussmann2025", "text": "Bussmann, M., Reinhardt, C. et al. 2025, Astronomy & Astrophysics: The possibility of a giant impact on Venus", "status": "unverified", "doi": "10.1051/0004-6361/202555802"},
+    {"id": "beddingfield2022", "text": "Beddingfield, C. B., Leonard, E. J., Cartwright, R. J., Elder, C. and Nordheim, T. A. 2022, The Planetary Science Journal 3, 174: High heat flux near Miranda's Inverness Corona consistent with a geologically recent heating event", "status": "unverified", "doi": "10.3847/PSJ/ac7be5"},
     {"id": "lainey2009", "text": "Lainey, V., Arlot, J.-E., Karatekin, O. and Van Hoolst, T. 2009, Nature 459, 957: Strong tidal dissipation in Io and Jupiter from astrometric observations (Jupiter's k2/Q = (1.102 +/- 0.203) x 10^-5; Io's heat flow 2.24 +/- 0.45 W/m2 from its dissipation)", "status": "unverified", "doi": "10.1038/nature08108"},
     {"id": "lainey2017", "text": "Lainey, V. et al. 2017, Icarus 281, 286: New constraints on Saturn's interior from Cassini astrometric data (Saturn's k2/Q = (1.59 +/- 0.74) x 10^-4)", "status": "verified", "doi": "10.1016/j.icarus.2016.07.014"},
     {"id": "williams-boggs2016", "text": "Williams, J. G. and Boggs, D. H. 2016, Celestial Mechanics and Dynamical Astronomy 126, 89: Secular tidal changes in lunar orbit and Earth rotation (the Moon recedes 3.82 cm a year)", "status": "unverified", "doi": "10.1007/s10569-016-9702-3"},
@@ -481,6 +530,13 @@ HEAT_FLOW = {"io": (2.24, "lainey2009", "2.24 +/- 0.45 W/m2 from Io's tidal diss
 # al. 2017), which the tidal response does not model; without this the ocean under its ice would put it in the shell.
 HEAT_FLOW_ROCK_SHARE = {"enceladus": (1.0, "choblet2017",
                                 "tidal friction in the unconsolidated, water-filled rock core makes most of the heat")}
+# TX: heat a world once had and has no more, averaged over the sphere: W/m2, then when it began and ended, in
+# thousand million years ago. Miranda's crust, bent along the rift by Inverness Corona, tells of 35 to 140 mW/m2
+# within the last 100 (-100, +400) million years; its middle in proportion is 70. How long it lasted is not known:
+# a hundred million years is taken, and the heat of one place for the whole moon's.
+SOLIDS_GYR = 4.5673
+PAST_HEAT = {"miranda": (0.07, 0.2, 0.1, "beddingfield2022",
+                         "35 to 140 mW/m2 from the crust's bend by Inverness Corona, of pure ice, perhaps while Ariel and Umbriel moved in step 5 to 3; the dates it is given are assumed")}
 GIANT_IMPACT = {"earth": (0.11, "canup-asphaug2001", "the Moon-forming impact"),
                 "venus": (0.1, "marchi2023", "a mantle-melting giant impact, modelled after Marchi et al. 2023 and Bussmann et al. 2025")}
 
@@ -538,8 +594,11 @@ SPIN_ELEMENTS = os.path.join(ROOT, "packs", "base-sol", "motion", "iau-wgccre.js
 SPIN = {"earth": "earth-orientation"}
 SPIN.update({b["id"]: "iau-wgccre:" + b["id"] for b in json.load(open(SPIN_ELEMENTS, encoding="utf-8"))["bodies"]
              if b["id"] != "earth"})
+SPIN_RATE = {b["id"]: b["w_per_day"] for b in json.load(open(SPIN_ELEMENTS, encoding="utf-8"))["bodies"]}
 SPIN_SRC = {b["id"]: b["src"] for b in json.load(open(SPIN_ELEMENTS, encoding="utf-8"))["bodies"]}
 MOTION_SOURCES = [
+    {"id": "weaver2016", "text": "Weaver, H. A. et al. 2016, Science 351, aae0030: The small satellites of Pluto as observed by New Horizons (table 1: rotation periods and poles)",
+     "status": "verified", "doi": "10.1126/science.aae0030"},
     {"id": "iers2010", "text": "Petit, G. and Luzum, B. (eds.) 2010, IERS Conventions (2010), IERS Technical Note 36, chapter 5: the Earth rotation angle and Greenwich mean sidereal time",
      "status": "unverified", "url": "https://iers-conventions.obspm.fr/"},
     {"id": "bretagnon-francou1988", "text": "Bretagnon, P. and Francou, G. 1988, A&A 202, 309: Planetary theories in rectangular and spherical variables. VSOP 87 solutions (VizieR VI/81)",
@@ -563,6 +622,15 @@ def motion_facts(pid):
                                 note="where it is comes from this published series inside its span (packs/base-sol/motion/%s.json)" % m)}
 
 
+def moon_turn(pid, values):
+    """A moon's measured turn, from the rate of its published spin model: so one the tides alone would not
+    have locked yet (Iapetus) is known to keep one face to its planet because it is seen to."""
+    if pid not in SPIN_RATE or "body.rotation_period" in values:
+        return {}
+    return {"body.rotation_period": val(round(360.0 / abs(SPIN_RATE[pid]) * 86400.0, 3), "s", SPIN_SRC[pid],
+                                        note="sidereal, from the rate of its published spin model")}
+
+
 def spin_facts(pid):
     if pid not in SPIN:
         return {}
@@ -583,6 +651,12 @@ def tide_facts(pid):
     if pid in HEAT_FLOW_ROCK_SHARE:
         w = HEAT_FLOW_ROCK_SHARE[pid]
         out["interior.heat_flow_rock_share"] = val(w[0], "1", w[1], note=w[2], check="unverified")
+    if pid in PAST_HEAT:
+        q, t0, t1, src, note = PAST_HEAT[pid]
+        out["interior.past_heat_flow"] = val(q, "W/m2", src, note=note, check="unverified")
+        for k, ago in (("start", t0), ("end", t1)):
+            out["interior.past_heat_" + k] = val(round((SOLIDS_GYR - ago) * 1e9) * 31557600.0, "s", src, check="unverified",
+                                                 note="%g million years ago, counted from the first solids" % (ago * 1000))
     return out
 
 
@@ -723,6 +797,7 @@ HEIGHTS = {
     "mars": ("smith2001-mola", "MGS MOLA global elevation, 463 m"),
     "mercury": ("becker2016-messenger-dem", "MESSENGER global elevation, 665 m"),
     "moon": ("smith2010-lola", "LRO LOLA global elevation, 118 m"),
+    "pluto": ("schenk2018-pluto", "New Horizons elevation, 300 m, the 45% of Pluto its one pass saw"),
     "venus": ("ford-pettengill1992", "Magellan global topography, 4.6 km"),
 }
 HEIGHTS_SOURCES = [
@@ -734,6 +809,8 @@ HEIGHTS_SOURCES = [
      "status": "unverified", "url": "https://astrogeology.usgs.gov/search/map/mercury_messenger_global_dem_665m"},
     {"id": "ford-pettengill1992", "text": "Ford, P. G. and Pettengill, G. H. 1992, J. Geophys. Res. 97(E8), 13103: Venus topography and kilometer-scale slopes; map: USGS Astrogeology Venus Magellan Global Topography 4641m (public domain)",
      "status": "unverified", "doi": "10.1029/92JE01085", "url": "https://astrogeology.usgs.gov/search/map/venus_magellan_global_topography_4641m"},
+    {"id": "schenk2018-pluto", "text": "Schenk, P. M. et al. 2018, Icarus 314, 400: Basins, fractures and volcanoes: global cartography and topography of Pluto from New Horizons; map: USGS Astrogeology Pluto New Horizons Global DEM 300m (public domain)",
+     "status": "exists", "doi": "10.1016/j.icarus.2018.06.008", "url": "https://astrogeology.usgs.gov/search/map/pluto_new_horizons_lorri_mvic_global_dem_300m"},
     {"id": "terrain-tiles", "text": "Terrain Tiles on the AWS Registry of Open Data (Tilezen joerd): ETOPO1 (NOAA) and GMTED2010 and SRTM (courtesy of the U.S. Geological Survey), public domain sources at the zooms used",
      "status": "verified", "url": "https://registry.opendata.aws/terrain-tiles/"},
 ]
@@ -785,6 +862,9 @@ def build():
                                                  note="to the plane its orbit keeps to, from the orbit fitted to this ephemeris; the NSSDCA sheet's 14.72 degrees is to Saturn's equator")
     for b in bodies:
         b["values"].update(spin_facts(b["id"]))
+        if b["kind"] == "moon":
+            b["values"].update(moon_turn(b["id"], b["values"]))
+        b["values"].update(ERUPTING.get(b["id"], {}))
         if b["id"] in MOON_MODELS:
             b["values"].update(motion_facts(b["id"]))
         b["values"].update(charted_facts(b["id"]))

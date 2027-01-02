@@ -55,6 +55,19 @@ try {
     const kept = await gm.evaluate(() => JSON.parse(localStorage.getItem("sse4.render.probe") ?? "null"));
     if (kept) assert.equal(kept.schema, "sse.render-probe/1");
 
+    // How much runs at once: by the device unless the person says, and what they say is kept.
+    const once = card(gm).locator("[data-perf-at-once]");
+    assert.match(await once.innerText(), /Auto \(\d\)[^]*This device: \d+ cores/);
+    await once.locator("[data-perf-kernels]").selectOption("1");
+    assert.equal(await gm.evaluate(() => localStorage.getItem("sse4.perf.kernels")), "1");
+    await once.locator("[data-perf-threads]").selectOption("256");
+    await once.getByText("Up to 1 background picture ").waitFor();
+    await once.locator("[data-perf-vram]").selectOption("2");
+    assert.deepEqual(await gm.evaluate(() => JSON.parse(localStorage.getItem("sse4.render.card"))), { threads: 256, memory_gb: 2 });
+    await shot(gm, `perf-at-once-${vp}`);
+    for (const s of ["threads", "vram", "kernels"]) await once.locator(`[data-perf-${s}]`).selectOption("0");
+    assert.equal(await gm.evaluate(() => localStorage.getItem("sse4.perf.kernels") + localStorage.getItem("sse4.render.card")), "{}");
+
     // The report: copied, never sent.
     await card(gm).getByLabel("This device").fill(`test ${vp}`);
     await card(gm).locator("[data-perf-copy]").click();

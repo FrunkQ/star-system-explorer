@@ -1,0 +1,1 @@
+{"key": "borrelli2025", "citation": "Borrelli et al. 2025", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-surface/src/impacts_tests.rs"], "claims": ["// Borrelli et al. 2025: none seen up to 49 (one unsure at 48.8)."], "tier": 3}

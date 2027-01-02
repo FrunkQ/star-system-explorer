@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "spaceflight"))
 import working_vehicles  # noqa: E402
 
 OUT = ROOT / "store-packs" / "starship-parts" / "pack.json"
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 # How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
 # intro and a how to use). Checked by tests/ui/store-packs.test.ts.
 INTRODUCTION = {

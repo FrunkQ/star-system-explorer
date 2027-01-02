@@ -45,6 +45,7 @@ crates/sse-life/src/speed.rs::speed sse.convection.speed how fast life spreads
 crates/sse-life/src/speed.rs::speed sse.plate.speed how fast an animal runs, not a plate of crust
 crates/sse-light/src/colour.rs::response sse.induction.response an eye's or a camera's response to colour
 crates/sse-light/src/disc_table.rs::disc sse.plasma.disc a black hole's disc of gas
+crates/sse-activity/src/lib.rs::flare sse.flight.flare a flare of a star, not the last pull-up before a runway
 crates/sse-nav/src/entry.rs::scale_height sse.atmosphere.scale_height runs sse.air.scale_height
 crates/sse-nav/src/lib.rs::luminosity_w sse.star.luminosity a change of units
 crates/sse-nav/src/mix.rs::efficiency sse.feed.efficiency an engine's, not a black hole's
@@ -75,6 +76,7 @@ crates/sse-weather/src/formations.rs::speed sse.convection.speed the length of a
 crates/sse-weather/src/eddies.rs::convected_flux sse.dynamo.convected_flux runs sse.weather.plume_count
 crates/sse-weather/src/folds.rs::turn_rate sse.ship.turn_rate a cyclone's angular speed at a radius of its wind profile; the block is one momentum over one moment of inertia
 crates/sse-activity/src/lib.rs::sound_speed sse.launch.sound_speed a star's own ionised gas, five thirds by its kind and weighed in atomic masses; the block reads an air's weight and heat
+crates/sse-cosmos/src/estimate.rs::thrown_out sse.comet.thrown_out reads how much gas a galaxy's winds threw out; the block is how long a planet lets a comet stay
 crates/sse-cosmos/src/landing.rs::hole_gorges sse.galaxy.hole_gorges runs the block, from a handle kept in the struct
 crates/sse-cosmos/src/landing.rs::hole_grows sse.galaxy.hole_grows runs the block, from a handle kept in the struct
 crates/sse-time/src/white_dwarf.rs::default sse.launch.rocket_drag a table of sinking times; two of its figures agree by chance
@@ -82,6 +84,18 @@ crates/sse-nav/src/forms.rs::sized_for sse.cave.tube_forming a structure's size 
 crates/sse-nav/src/forms.rs::sized_for sse.chance.mean_even_in_log the same margin at a limit, met by chance
 crates/sse-nav/src/hop.rs::pull sse.galaxy.pull one name for two things: a world's gravity at a height over that at its ground; the block is a galaxy's pull on a star
 crates/sse-kernel/src/flights.rs::pull_of sse.galaxy.pull reads the pull (GM) of the world or moon a craft goes round; the block is a galaxy's pull on a star
+crates/sse-kernel/src/glow.rs::sky_glow sse.climate.sky_glow one name for two things: the light of stars and gas on the sky; the block is the warmth an air gives back to its ground
+crates/sse-kernel/src/ops/maps.rs::sky_glow sse.climate.sky_glow the same, as the page asks for it
 crates/sse-cosmos/src/feed.rs::stands_up sse.float.stands_up one name for two things: turns a galaxy's disc upright in its frame; the block is a floating hull's stiffness
+crates/sse-cosmos/src/landing.rs::thrown_out sse.comet.thrown_out adds gas a galaxy's winds push out of its halo; the block is how long a planet lets a comet stay
 crates/sse-nav/src/base.rs::held_up sse.float.held_up picks the gas that fills a base floating in air; the block is a liquid's lift on what is under it
+crates/sse-formation/src/early.rs::caught sse.comet.caught one name for two things: the gas a young world catches from its disc (sse.atmosphere.captured_gas); the block is the share of comets a giant keeps
+crates/sse-nav/src/forms.rs::caught sse.comet.caught one name for two things: writes down the starlight a swarm or shell catches; the block is the share of comets a giant keeps
+crates/sse-field/src/glow.rs::glow sse.eruption.glow the lines of an aurora's light; the eruption block is how much lava lies bare and how warm its crust is
+crates/sse-physics/src/warmth.rs::glow_k sse.eruption.glow how warm a whole world glows, run through sse.light.effective_temperature; the eruption block is one vent's lava
+crates/sse-sky/src/glow.rs::glow sse.eruption.glow the map of a galaxy's unseen stars; nothing to do with lava
+crates/sse-surface/src/giant_field.rs::glow_k sse.eruption.glow a giant world's own warmth, through sse_physics::warmth
+crates/sse-surface/src/eruption.rs::plume sse.eruption.plume runs the flow sse.base.eruption, which holds the block
+crates/sse-surface/src/eruption.rs::spell sse.eruption.spell runs the flow sse.base.eruption-spell, which holds the block
+crates/sse-surface/src/vents.rs::spell sse.eruption.spell runs the flow sse.base.eruption-spell, which holds the block
 crates/sse-weather/src/giants.rs::storm_wind sse.glow.storm_wind one name for two things: the winds round a giant planet's own storm, from its stream function; the block is the star's wind while an ejection blows past a world

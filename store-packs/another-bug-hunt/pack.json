@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.another-bug-hunt",
- "version": "0.2.6",
+ "version": "0.2.7",
  "kind": [
   "universe"
  ],
@@ -460,6 +460,20 @@
          "src": "pack-choice",
          "check": "authored",
          "note": "by volume"
+        },
+        "field.tilt": {
+         "v": 52.0,
+         "unit": "deg",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "its own field, as strong as its core makes it, leans between Neptune's (47 degrees) and Uranus's (59), so the lights round its magnetic poles pass over warm jungle and not only over the ends of the world"
+        },
+        "field.tilt_longitude": {
+         "v": -155.0,
+         "unit": "deg",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "the side it leans to: west of the colony, so the lights in a storm lie across the way a ship comes in to land"
         },
         "life.pigment.flora": {
          "v": "chlorophyll",

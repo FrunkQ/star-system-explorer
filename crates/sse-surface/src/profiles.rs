@@ -88,6 +88,38 @@ pub fn line(kind: u8, x: f64, over: f64, h: f64) -> f64 {
     p * taper
 }
 
+/// The ground's height by a fault cliff, metres: `across_km` from the middle
+/// of its face (above 0 on the side left standing), `along` its line from
+/// -1 to 1, the face `face_km` from top to foot, the ground bent for
+/// `bend_km` and drawn to `reach_km`, the whole drop `drop_m`.
+// code block: sse.fault.cliff_profile
+pub fn fault(
+    across_km: f64,
+    along: f64,
+    face_km: f64,
+    bend_km: f64,
+    reach_km: f64,
+    drop_m: f64,
+) -> f64 {
+    let (hw, far) = (0.5 * face_km.max(1e-9), across_km / reach_km);
+    let end = 1.0 - along * along;
+    if end <= 0.0 || far.abs() >= 1.0 {
+        return 0.0;
+    }
+    // A straight face with its top and foot rounded over.
+    let x = across_km / hw;
+    let root = |z: f64| m::sqrt(z * z + FACE_ROUND * FACE_ROUND);
+    let step = 0.5 * (root(x + 1.0) - root(x - 1.0));
+    // A broken floating plate's own bend, from nothing at the face outward.
+    let out = (m::sqrt(across_km * across_km + hw * hw) - hw) / bend_km.max(1e-9);
+    let bend = m::exp(-out) * m::cos(out);
+    let edge = 1.0 - far * far;
+    0.5 * drop_m * step * bend * (edge * edge) * (end * m::sqrt(end))
+}
+
+/// How sharply a cliff's top and foot turn, in half widths of its face.
+const FACE_ROUND: f64 = 0.25;
+
 /// Round landforms, in the order the round block numbers them.
 pub const ROUNDS: [&str; 3] = ["dome", "corona", "flat"];
 
@@ -256,6 +288,11 @@ const MCG: (&str, &str) = (
     "10.1029/93JE03093",
 );
 
+const TUR: (&str, &str) = (
+    "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press.",
+    "10.1017/CBO9780511843877",
+);
+
 const HAYES: (&str, &str) = (
     "Hayes, A. G. 2016, Annual Review of Earth and Planetary Sciences 44, 57: the lakes and seas of Titan.",
     "10.1146/annurev-earth-060115-012247",
@@ -308,6 +345,28 @@ pub fn profiles() -> Vec<Stage> {
             |v, _| {
                 let [r, height] = taken(v);
                 gives(shield(r, height))
+            },
+        ),
+        stage(
+            "sse.fault.cliff_profile",
+            "sse_surface::profiles::fault",
+            &[
+                ("to_the_side", "fault.distance", metre),
+                ("along", "fault.share_along", n),
+                ("face_width", "fault.face_width", metre),
+                ("bend_length", "fault.bend_length", metre),
+                ("reach", "fault.distance", metre),
+                ("drop", "fault.drop", metre),
+            ],
+            height,
+            TUR,
+            [
+                "Stand at the top of a fault cliff and the land behind you slopes gently down for tens of kilometres; at its foot the land slopes gently up again. The crust is bent like a ruler held at one end.",
+                "A ramp of the face's width with its top and foot rounded, between the two halves of a broken elastic plate that floats: half the drop up, half down, each dying away as e^(-s) cos s over the bend length (Turcotte and Schubert section 3.16). The drop tapers to nothing at both ends as (1 - u^2)^1.5.",
+            ],
+            |v, _| {
+                let [x, u, face, bend, reach, drop] = taken(v);
+                gives(fault(x / 1e3, u, face / 1e3, bend / 1e3, reach / 1e3, drop))
             },
         ),
         stage(
@@ -433,6 +492,8 @@ pub const PORT_SAYS: &[(&str, &str)] = &[
     ("volcano.distance_in_radii", "how far from the volcano's summit, in radii of its foot"),
     ("volcano.summit_height", "how tall the volcano stands"),
     ("landform.height_here", "how much the landform adds to the ground's height at this place"),
+    ("fault.distance", "how far a place is from the middle of a cliff's face"),
+    ("fault.share_along", "how far along a cliff, from -1 at one end to 1 at the other"),
     ("landform.line_kind", "which long landform: 0 a band, 1 a double ridge, 2 a rift, 3 a scarp"),
     ("landform.round_kind", "which round landform: 0 a dome, 1 a corona, 2 one that lies flat"),
     ("landform.half_widths_aside", "how far to the side of the landform's line, in half widths"),

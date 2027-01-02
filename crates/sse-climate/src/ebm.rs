@@ -76,6 +76,12 @@ pub struct Season {
     /// without both columns).
     #[serde(default)]
     pub land_swing_w_m2_k: f64,
+    /// SA1: how much colder than its well-mixed column the ground and the air on it are, K: over land (all the ground
+    /// of a world with no sea) and over the sea where it is frozen (`still_air`; empty where not worked out).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chill_land_k: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chill_sea_k: Vec<f64>,
 }
 
 pub(crate) fn rad(x: f64) -> f64 {
@@ -185,7 +191,7 @@ pub fn freezing_of(
 /// Sea ice cover for a band temperature: smooth about the edge, which sits
 /// the pack's `edge_below_freezing_k` under the sea's own freezing point;
 /// none without a surface liquid.
-fn sea_ice_share(cs: &ClimateSettings, freeze_k: Option<f64>, t: f64) -> f64 {
+pub(crate) fn sea_ice_share(cs: &ClimateSettings, freeze_k: Option<f64>, t: f64) -> f64 {
     match freeze_k {
         Some(f) => ice_share_about(f - cs.ice.edge_below_freezing_k, cs.ice.width_k, t),
         None => 0.0,
@@ -524,6 +530,24 @@ pub fn seasonal_inertia(cs: &ClimateSettings, c: &Conditions) -> f64 {
     crate::wind::diurnal_inertia(cs, c, c.t_surface_k)
 }
 
+/// SA1: heat a square metre of ground alone takes up through the year for each kelvin, J m⁻² K⁻¹.
+pub(crate) fn ground_store(cs: &ClimateSettings, c: &Conditions) -> f64 {
+    first(sse_physics::run(
+        "sse.climate.seasonal_skin_capacity",
+        &[seasonal_inertia(cs, c), year_s(c)],
+    ))
+}
+
+/// SA1: what the bands shed to space at the end of the year's settling, refitted to the seasons as they stand.
+pub(crate) fn settled_emission(cs: &ClimateSettings, c: &Conditions, s: &[Season]) -> Emission {
+    let g = grid(cs, c);
+    let mut em = Emission::new(cs, c, &g);
+    let year = mean(s);
+    let out = weighted_mean(&g.w, &year.absorbed_w_m2) + c.internal_flux_w_m2;
+    em.refit(&g.w, &year.t_k, weighted_mean(&g.w, &year.t_k), out);
+    em
+}
+
 pub fn column_capacities(cs: &ClimateSettings, c: &Conditions) -> (f64, f64) {
     let year_s = year_s(c);
     let cp_air = crate::air_heat::air_cp(cs, c, c.t_surface_k);
@@ -548,11 +572,14 @@ pub fn air_stirring(cs: &ClimateSettings, c: &Conditions) -> f64 {
     ))
 }
 
-/// How far air is carried past a coast before the ground remakes it, m, east and west, in a wind of `east_m_s`
-/// (block `sse.surface.air_mass_reach`).
-pub fn air_reach(stir_m2_s: f64, east_m_s: f64) -> (f64, f64) {
-    sse_physics::run("sse.surface.air_mass_reach", &[east_m_s, stir_m2_s])
-        .map_or((0.0, 0.0), |v| (v[0], v[1]))
+/// How far air is carried past a coast before the ground remakes it, m, east and west, in a wind of `east_m_s`, where
+/// that takes `remade_s` (block `sse.surface.air_mass_reach`; `still_air::air_remade_s`).
+pub fn air_reach(stir_m2_s: f64, east_m_s: f64, remade_s: f64) -> (f64, f64) {
+    sse_physics::run(
+        "sse.surface.air_mass_reach",
+        &[east_m_s, stir_m2_s, remade_s],
+    )
+    .map_or((0.0, 0.0), |v| (v[0], v[1]))
 }
 
 /// SE1: heat each band's land takes from its sea, W m⁻² K⁻¹ per square metre of land. Land and sea alternate round a
@@ -566,6 +593,7 @@ pub fn land_sea_coupling(cs: &ClimateSettings, c: &Conditions) -> Vec<f64> {
         .unwrap_or_else(|| vec![cs.land_sea.coasts_per_band; n]);
     let stir = air_stirring(cs, c);
     let circ = crate::circulation::circulation(cs, c);
+    let remade_s = crate::still_air::air_remade_s(cs, c, &circ);
     let cp = crate::air_heat::air_cp(cs, c, c.t_surface_k);
     let rho = crate::saltation::air_density_of(c, c.t_surface_k);
     let (_, b) = coefficients(cs, c);
@@ -577,7 +605,7 @@ pub fn land_sea_coupling(cs: &ClimateSettings, c: &Conditions) -> Vec<f64> {
             // A pair of coasts bounds one stretch of land and one of sea.
             let round = 2.0 * m::PI * c.radius_m * m::cos(rad(lat[j])).max(1e-6);
             let pair = 2.0 * round / coasts[j].max(1e-6);
-            let (east, west) = air_reach(stir, circ.pattern_wind(lat[j]));
+            let (east, west) = air_reach(stir, circ.pattern_wind(lat[j]), remade_s);
             let share = first(sse_physics::run(
                 "sse.climate.sea_air_inland",
                 &[east, west, f[j] * pair, (1.0 - f[j]) * pair],
@@ -1093,6 +1121,8 @@ pub fn diagnose_two(
         d_w_m2_k: d,
         b_w_m2_k: b,
         t_land_k: vec![],
+        chill_land_k: vec![],
+        chill_sea_k: vec![],
         t_sea_k: vec![],
         ocean_w: vec![],
         current_k: vec![],
@@ -1118,6 +1148,36 @@ pub fn p_sat(sub: &Substance, t_k: f64) -> f64 {
     }
     let l_r = sub.latent_j_kg * sub.molar_kg / R_GAS;
     sub.triple_pa * m::exp(l_r * (1.0 / sub.triple_k - 1.0 / t_k))
+}
+
+/// IF3: the gas most of this air is made of, of those the pack follows, and
+/// where it freezes at its own pressure, K.
+pub fn main_gas_freezes<'a>(
+    s: &'a ClimateSettings,
+    c: &Conditions,
+) -> Option<(&'a Substance, f64)> {
+    let share = |x: &Substance| c.gases.get(&x.gas).copied().unwrap_or(0.0);
+    let most = |a: Option<&'a Substance>, x: &'a Substance| match a {
+        Some(b) if share(b) >= share(x) => a,
+        _ => Some(x),
+    };
+    let gas = s
+        .substances
+        .iter()
+        .filter(|x| share(x) > 0.0)
+        .fold(None, most)?;
+    let p_pa = share(gas) * c.pressure_bar * 1.0e5;
+    (p_pa > 0.0).then(|| (gas, frost_k(gas, p_pa)))
+}
+
+/// IF3: whether an air is what rises off its own ice (`sse.icy.air_from_ice`):
+/// its main gas freezes within a few degrees of the ground's own warmth.
+pub fn air_is_its_ices_breath(s: &ClimateSettings, c: &Conditions) -> bool {
+    c.solid_surface
+        && main_gas_freezes(s, c).is_some_and(|(_, frost)| {
+            sse_physics::run("sse.icy.air_from_ice", &[c.t_surface_k, frost])
+                .is_ok_and(|v| v[0] > 0.0)
+        })
 }
 
 /// The temperature at which `sub`'s vapour saturates at `p_pa`, K: the
@@ -1468,6 +1528,8 @@ pub fn mean(seasons: &[Season]) -> Season {
         add(&mut a.t_sea_k, &s.t_sea_k);
         add(&mut a.ocean_w, &s.ocean_w);
         add(&mut a.current_k, &s.current_k);
+        add(&mut a.chill_land_k, &s.chill_land_k);
+        add(&mut a.chill_sea_k, &s.chill_sea_k);
         if a.condensate.is_empty() {
             a.condensate = s.condensate.clone();
         }
@@ -1486,6 +1548,8 @@ pub fn mean(seasons: &[Season]) -> Season {
         &mut a.t_sea_k,
         &mut a.ocean_w,
         &mut a.current_k,
+        &mut a.chill_land_k,
+        &mut a.chill_sea_k,
     ] {
         for x in v.iter_mut() {
             *x *= k;

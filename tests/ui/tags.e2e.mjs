@@ -233,8 +233,14 @@ try {
 
   // A level up: the campaign's home system is lit for a world in it, on the map of systems.
   const systems = () => page.evaluate(() => (location.hash = "#chart/galaxy~systems"));
+  // It shows that system from the first, never the one last looked at and then another under the hand.
+  await page.evaluate(() => {
+    window.__systems = new Set();
+    new MutationObserver(() => document.querySelectorAll("svg [data-system]").forEach((x) => window.__systems.add(x.getAttribute("data-system")))).observe(document.body, { subtree: true, childList: true, attributes: true });
+  });
   await systems();
   await page.locator("svg [data-system]").first().click({ timeout: 30000 });
+  assert.deepEqual(await page.evaluate(() => [...window.__systems]), ["u:kestrel/sys:1"], "the map of systems opens on the campaign's own");
   await page.waitForSelector('svg .body[aria-label^="Tarn"]', { timeout: 30000 });
   await page.locator('svg .body[aria-label^="Tarn"] .hit').first().click();
   await page.waitForSelector("[data-tags] [data-tag-add], [data-tag-new]", { timeout: 30000 });

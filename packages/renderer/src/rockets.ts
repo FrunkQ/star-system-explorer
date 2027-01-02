@@ -43,6 +43,10 @@ export interface Rocket {
   /** False for a rocket designed but never flown (Sea Dragon): `year` is then the design's year. */
   flown?: boolean;
   about?: string;
+  /** It flew with no fairing, and why (a capsule in the open, the Shuttle): none is worked out for it. */
+  no_fairing?: string;
+  /** The design that is this rocket whole, with what it carried. */
+  whole?: string;
   stack: RocketStage[];
 }
 
@@ -158,4 +162,30 @@ export function rocketRecipe(rk: Rocket, palette: PartsPalette): { build: BuildR
     parts.push({ key: "fairing", part: "lv-fairing", on: below, place: "front", radius_m: R, length_m: Math.max(1.5, 4 * R) });
   }
   return { build: { format: "sse.build/1", name: rk.name, parts, running_lights: 0 }, notes };
+}
+
+/** Falcon 9's fairing, 13.1 m long and 5.2 m across (SpaceX user's guide): how long one is for its width, and how wide
+ * one that overhangs its stage is taken to be at the most. */
+const FAIRING = { long: 13.1 / 5.2, overhang: 1.4, widest_m: 2.6 };
+
+/** A rocket as it stood on its pad: its own fairing where the record has one; else one worked out from its top stage,
+ * since most records leave it out. None where it flew without, or where its top already comes to a nose. */
+export function withTop(rk: Rocket, palette: PartsPalette): { build: BuildRecipe; notes: string[]; worked_out: boolean } {
+  const { build, notes } = rocketRecipe(rk, palette);
+  const as_is = { build, notes, worked_out: false };
+  if (rk.no_fairing || rk.stack.some((s) => s.fairing || s.ride)) return as_is;
+  const top = build.parts.filter((p) => /^s\d+$/.test(p.key)).at(-1);
+  const shape = palette.parts.find((p) => p.id === top?.part)?.shape;
+  if (!top || !shape) return as_is;
+  const end = shape.profile?.at(-1)?.[1] ?? 1;
+  if (end < 0.5) return as_is;
+  const R = shape.radius_m;
+  const r = Math.max(R, Math.min(FAIRING.overhang * R, FAIRING.widest_m));
+  const long = 2 * r * FAIRING.long;
+  // Its foot comes in to the stage under it; the whole of it is weighed as the fairing, by its area.
+  const fairing: BuiltPart[] = [
+    { key: "fairing-foot", part: "hull-section", on: top.key, place: "front", length_m: long * 0.08, radius_m: r, ends: [(end * R) / r, 1], mass_in: "fairing" },
+    { key: "fairing", part: "lv-fairing", on: "fairing-foot", place: "front", length_m: long * 0.92, radius_m: r },
+  ];
+  return { build: { ...build, parts: [...build.parts, ...fairing] }, notes, worked_out: true };
 }

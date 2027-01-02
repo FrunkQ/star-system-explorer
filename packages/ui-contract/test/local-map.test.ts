@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAP_TURNS, compassGrid, dragTurn, hexAt, hexCentres, mapHexCentre, niceRings, hexGrid, mapDistance, projectPoint, readLocalStars, squareGrid, starOnMap, subsectorLines, travellerHex } from "../src/local-map.ts";
+import { MAP_TURNS, compassGrid, hexAt, hexCentres, mapHexCentre, niceRings, hexGrid, mapDistance, projectPoint, readLocalStars, squareGrid, starOnMap, subsectorLines, travellerHex, motionOnMap, closePassWords } from "../src/local-map.ts";
 import { bearingTo } from "../src/by-hand.ts";
 
 const close = (a: number, b: number, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} vs ${b}`);
@@ -19,12 +19,12 @@ test("seen from above a map point keeps its place and its height is invisible; e
   close(projectPoint(p, MAP_TURNS.above, 3).y, 4);
 });
 
-test("turning keeps lengths on the plane; a drag turns and tilts, the tilt held between edge-on and from above", () => {
+test("turning keeps lengths on the plane, and from underneath what was nearer is farther", () => {
   const p = projectPoint({ x: 3, y: 4, z: 0 }, { yaw_deg: 37, tilt_deg: 90 });
   close(Math.hypot(p.x, p.y), 5);
-  const t = dragTurn({ yaw_deg: 170, tilt_deg: 80 }, 50, 100);
-  assert.ok(t.yaw_deg >= -180 && t.yaw_deg < 180, String(t.yaw_deg));
-  close(t.tilt_deg, 90);
+  const up = { x: 0, y: 0, z: 2 };
+  close(projectPoint(up, { yaw_deg: 37, tilt_deg: 30 }).depth, -projectPoint(up, { yaw_deg: 37, tilt_deg: -30 }).depth);
+  close(projectPoint(up, { yaw_deg: 37, tilt_deg: 30 }).y, projectPoint(up, { yaw_deg: 37, tilt_deg: -30 }).y);
 });
 
 test("a hex's centre and the hex at a point agree, and hexes a parsec across sit a parsec apart in a column", () => {
@@ -108,4 +108,40 @@ test("hex centres come nearest the middle first, each with its column and row", 
   assert.equal(h.length, 50);
   assert.deepEqual([h[0]!.x, h[0]!.y].map((v) => Math.abs(v) < 1), [true, true]);
   for (const x of h) close(mapHexCentre(x.col, x.row, 1)[0], x.x, 1e-12);
+});
+
+test("a star's arrow: 1 km/s for a million years is about 1.02 pc; against the local standard of rest adds the centre's own motion", () => {
+  const d = motionOnMap([1, 0, 0], 1, "pc")!;
+  close(d.x, 1.0227, 1e-3);
+  close(motionOnMap([0, 0, 2], 0.1, "ly")!.z, 2 * 0.10227 * 3.261563777, 1e-3);
+  close(motionOnMap([0, 0, 0], 1, "pc", [0, 10, 0])!.y, 10.227, 1e-2);
+  assert.equal(motionOnMap([1, 0, 0], 0, "pc"), null);
+  assert.equal(motionOnMap([1, 0, 0], 1, "jumps"), null);
+});
+
+test("LG2: close passes in words: the real ones named, the drawn counted, the closest with its edge", () => {
+  const h = {
+    system: "u:x/sys:@1",
+    star: "u:x/star",
+    from_myr: 0,
+    to_myr: 20,
+    now_myr: 10,
+    counts: {},
+    harmful: 0,
+    showers: 0,
+    hits: [
+      { kind: "encounter", id: "u:x/star/encounter/0/0", occurred_myr: 3, activated_myr: 3, until_myr: 3, distance_pc: 0.08, harmful: false, remnant: false, shower: false, dose: 0, passage: [0.08, 40, 0.3] as [number, number, number], why: "" },
+      { kind: "encounter", id: "u:x/star/pass/u:x/cell:1_2_3/sys:f9k7", occurred_myr: 10.02, activated_myr: 10.02, until_myr: 10.02, distance_pc: 0.01, harmful: false, remnant: false, shower: true, dose: 0, passage: [0.01, 25, 0.6] as [number, number, number], why: "" },
+    ],
+    real_passes: { from_myr: 10, to_myr: 10.1, found: 1 },
+    passes: [{ id: "u:x/star/pass/u:x/cell:1_2_3/sys:f9k7", t_myr: 10.02, real: true, strips_beyond_au: 2063, capture_possible: false, worlds_beyond: [] }],
+    model: [],
+  };
+  const w = closePassWords(h);
+  assert.match(w.real, /^1 real pass in/);
+  assert.equal(w.lines.length, 2);
+  assert.match(w.lines[0]!, /2,100 au away at 25 km\/s, in 20,000 years/);
+  assert.match(w.lines[1]!, /^1 more drawn/);
+  assert.match(w.closest!, /2,100 au.*\(real\); it unbinds anything orbiting beyond 2,100 au/);
+  assert.deepEqual(w.worlds, []);
 });

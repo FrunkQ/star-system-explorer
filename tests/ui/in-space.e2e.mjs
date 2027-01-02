@@ -57,9 +57,37 @@ try {
     await gm.waitForSelector(`.win[data-window='eye:${MOON}']`, { timeout: 30000 });
     assert.equal(await gm.locator("[data-target]").inputValue(), TARN, "from a moon the Window looks at its planet");
     await shot(gm, "erise3-sky-from-moon");
+    // VE1: a world hot enough inside erupts in True, and says so; a cold one says nothing.
+    // (A page of its own, and the first is done: its Window on the moon's sky would go on drawing beside this one.)
+    await gm.close();
+    const io = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+    collectErrors(io, errors, "io");
+    await startAt(io, base, "sol");
+    await io.waitForSelector("[data-motion]", { timeout: 60000 });
+    const volcanoes = io.locator("[data-true-eruptions]").first();
+    const inSpace = async (a) => {
+      assert.deepEqual(await io.evaluate((m) => window.sse.drive("world", { address: m }), a), { status: "done" });
+      await way(io, "In space");
+      await pickView(io, "View style", "True");
+      await io.waitForFunction(([s, m]) => document.querySelector(s)?.getAttribute("data-frame") === m, [S3D, a], { timeout: 30000 });
+    };
+    await inSpace("u:kestrel/sys:sol/body:jupiter/body:io");
+    await volcanoes.waitFor({ state: "attached", timeout: 60000 });
+    const said = /^Io: (\d+) volcanoes .* at (\d+) K; (\d+) plumes? /.exec(await volcanoes.textContent());
+    assert.ok(said && Number(said[1]) > 100 && Number(said[2]) > 1400 && Number(said[3]) > 2, `Io erupts: ${await volcanoes.textContent()}`);
+    await settled(io, "rest");
+    await shot(io, "ve1-io-in-space");
+    // VE2: its own globe, on the World level and on the card beside it, wears the same plumes.
+    assert.deepEqual(await io.evaluate(() => window.sse.drive("world", { address: "u:kestrel/sys:sol/body:jupiter/body:io" })), { status: "done" });
+    await io.waitForFunction(() => Number(document.querySelector("[data-true-globe='drawn']")?.getAttribute("data-plumes") ?? 0) > 2, null, { timeout: 60000 });
+    await shot(io, "ve2-io-globe");
+    await inSpace("u:kestrel/sys:sol/body:jupiter/body:europa");
+    // VE3: ice outside and cool inside, it has jets from its sea and no volcano.
+    await io.waitForFunction(() => /(^| )Europa: \d+ jets of ice/.test(document.querySelector("[data-true-eruptions]")?.textContent ?? ""), null, { timeout: 60000 });
+    assert.doesNotMatch(await volcanoes.textContent(), /Europa: \d+ volcano/);
     assert.deepEqual(errors, []);
     await browser.close();
-    console.log(`${name}: a moon In space (its planet drawn, Look at keeps the frame) and Sky from here from the moon`);
+    console.log(`${name}: a moon In space (its planet drawn, Look at keeps the frame) and Sky from here from the moon; Io erupts, Europa's sea throws jets`);
   }
 } finally {
   server.kill();

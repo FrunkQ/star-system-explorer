@@ -36,6 +36,11 @@ export const HUD_ITEMS: readonly HudItem[] = [
   { id: "orbits", label: "Paths of motion", says: "Each thing's path: orbit lines, the stars' drift, the Sun's orbit round the galaxy, our satellites' orbits and the streams of those torn apart", levels: ["nearby", "galaxy", "local", "system", "world"] },
   { id: "places", label: "Your places", says: "Points of interest, postcards taken and your systems, marked where they are", levels: ALL },
   { id: "unsurveyed", label: "Unsurveyed", says: "What nobody has surveyed yet, marked as unknown", levels: GALAXY_DOWN },
+  // The small things, each left out by its own tick (R4, Alex 1 Jan 2027): there are far more of them than a map can hold.
+  { id: "belts", label: "Belts and clouds", says: "Belts, discs of ice and the far cloud of comets", levels: ["system"] },
+  { id: "asteroids", label: "Asteroids", says: "Each asteroid and other small body on record", levels: ["system"] },
+  { id: "comets", label: "Comets", says: "The comets with names, and the brightest of those without round each star", levels: ["system"] },
+  { id: "every-comet", label: "Every passing comet", says: "With Comets: all those near the star now, not only the brightest", startsOff: true, levels: ["system"] },
   { id: "structure", label: "Structures", says: "True: the light coloured by where its matter is (void, sheet, filament, knot), with each group and cluster marked by a haze its own size", levels: ["web", "filament"] },
   { id: "life", label: "Life", says: "True: brightness by the planets that could host life (stars kept safe from supernovae, after Dayal et al. 2015) rather than by light", startsOff: true, levels: ["web", "filament"] },
   { id: "tracks", label: "Tracks", says: "Each craft's track: flown solid, the plan ahead dashed, with ticks at even steps of time", levels: CRAFT },

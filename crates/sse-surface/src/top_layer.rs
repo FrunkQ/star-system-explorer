@@ -59,6 +59,18 @@ pub struct TopLayerSettings {
     pub snow_organic_share: f64,
     #[serde(default)]
     pub snow_organic_why: String,
+    /// IF1: how finely ice that hops from warm ground to cold is followed
+    /// ([`crate::ice_hops`]); none: it is not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hops: Option<crate::ice_hops::HopSettings>,
+    /// IF2: how the lines of a tide-cracked shell are laid out
+    /// ([`crate::tide_cracks`]); none: none are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cracks: Option<crate::tide_cracks::CrackSettings>,
+    /// IF3: how the ground of a world whose air is its own ice's breath is
+    /// laid out ([`crate::frozen_air`]); none: it is not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frozen_air: Option<crate::frozen_air::FrozenAirSettings>,
     /// Dark dust falling in from space, kg m⁻² s⁻¹: the lag block's
     /// `dark_infall`, read from it.
     #[serde(skip)]
@@ -350,6 +362,14 @@ impl TopLayer {
         let dark = org * dark_k;
         let ice = (1.0 - dust - sul - red - dark).max(0.0);
         let shares = [ice, dust, red, dark, sul];
+        LayerAt {
+            shares,
+            rgb: self.colour(shares),
+        }
+    }
+
+    /// Reflectance at 650, 550 and 450 nm of the materials in these shares.
+    fn colour(&self, shares: [f64; 5]) -> [f64; 3] {
         let pick: Vec<(f64, &LayerMaterial, [f64; 3])> = ROLES
             .iter()
             .zip(shares)
@@ -360,9 +380,51 @@ impl TopLayer {
                     .map(|(m, w)| (x, m, *w))
             })
             .collect();
+        mixed_reflectance(&pick)
+    }
+
+    /// IF1: the layer's colour with dust making up `dust` of it by mass, the
+    /// rest as its oldest ground has it.
+    pub fn rgb_with_dust(&self, dust: f64) -> [f64; 3] {
+        let old = self.at(1.0e18).shares;
+        let rest = (1.0 - old[1]).max(1e-12);
+        let mut x = old.map(|s| s / rest * (1.0 - dust));
+        x[1] = dust;
+        if old[1] >= 1.0 - 1e-9 {
+            x = [1.0 - dust, dust, 0.0, 0.0, 0.0];
+        }
+        self.colour(x)
+    }
+
+    /// IF2: clean ice's colour with `share` of it, by mass, the ocean's
+    /// organics, as far as radiation has turned them red and then dark at a
+    /// place `trailing_cos` from the trailing apex.
+    pub fn rgb_stained(&self, share: f64, trailing_cos: f64) -> LayerAt {
+        let (red, dark) = match self.plasma {
+            None => (self.red, self.dark),
+            Some(p) => {
+                let face = if p.locked { 1.0 } else { 0.0 };
+                let x = [
+                    p.trailing_w_m2,
+                    p.leading_w_m2,
+                    trailing_cos,
+                    0.0,
+                    1.0,
+                    face,
+                ];
+                let power = run("sse.surface.apex_share", &x)[0];
+                let c = run(
+                    "sse.surface.radiation_change",
+                    &[power, self.ice + self.organics + self.dust],
+                );
+                (c[0], c[1])
+            }
+        };
+        let (red, dark) = (share * red, share * dark);
+        let shares = [1.0 - red - dark, 0.0, red, dark, 0.0];
         LayerAt {
             shares,
-            rgb: mixed_reflectance(&pick),
+            rgb: self.colour(shares),
         }
     }
 
@@ -419,7 +481,7 @@ impl TopLayer {
 /// The ground the landings are stirred into, kg/m²: the dark infall times
 /// the lag time, both read from `sse.surface.ice_dust_lag`, so an edit to
 /// either reaches the top layer and the two-material case stays the lag.
-fn mixed_column() -> f64 {
+pub(crate) fn mixed_column() -> f64 {
     // With nothing settling, D(t) = 1 − e^(−t/τ): τ = −t / ln(1 − D).
     let t = 1.0e16;
     let d = run("sse.surface.ice_dust_lag", &[t, 0.0, 0.0, 0.0])[0];
@@ -435,7 +497,7 @@ fn mixed_column() -> f64 {
 /// (`sse.surface.ice_dust_lag`'s `dark_infall`): with no fresh ice and one
 /// lag time, its lag share is k/(k+r)(1 − e^(−(k+r)t)) with r = k f/f_d, so
 /// the share at f = f_d and very long times gives f_d back from any f.
-fn dark_infall() -> f64 {
+pub(crate) fn dark_infall() -> f64 {
     // D(t → ∞, f) = f_d / (f_d + f): with f = 1, f_d = D / (1 − D).
     let d = run("sse.surface.ice_dust_lag", &[1e30, 0.0, 0.0, 1.0])[0];
     if d < 1.0 {

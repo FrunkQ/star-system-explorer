@@ -197,6 +197,24 @@ impl Physics {
         }
     }
 
+    /// The same physics for another kernel in this program, with notes of its own ([`starts::note`]).
+    pub fn again(&self) -> Self {
+        let held = |m: &Mutex<BTreeMap<_, _>>| Mutex::new(m.lock().expect("held").clone());
+        Physics {
+            sheet: self.sheet.clone(),
+            flows: self.flows.clone(),
+            settings: self.settings.clone(),
+            stack: self.stack.clone(),
+            typed: held(&self.typed),
+            blocks: self.blocks.clone(),
+            memo: held(&self.memo),
+            by_name: OnceLock::new(),
+            constants: quick::Constants::default(),
+            hash: self.hash,
+            ran: Mutex::default(),
+        }
+    }
+
     /// The physics hash: covers only what can change a worked-out number
     /// (the sheet's tables, units and kinds, the blocks, flows and boxes,
     /// and every settings block the key table counts as physics, the

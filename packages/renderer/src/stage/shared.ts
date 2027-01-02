@@ -8,8 +8,10 @@
 // web told in megaparsecs and a galaxy in kiloparsecs lie in one picture as long as the eyes look the same way through
 // the same lens: whoever carries the camera sees to that. Their light is added before the finish, so a level coming up
 // over another is a sum of light and nothing hides anything.
-import { AIMED, refused, type AimResult, type Pose, type SettleLevel, type ViewPort } from "../../../ui-contract/src/index.ts";
+import { AIMED, refused, type AimResult, type Pose, type SettleLevel, type Vec3, type ViewPort } from "../../../ui-contract/src/index.ts";
+import type { LightCloud } from "../gpu-light-cloud.ts";
 import type { RecipeDoc } from "../recipe.ts";
+import { turnedBy } from "../turned.ts";
 import { createStage, type Stage, type StageCameraSpec, type StageFrame, type StageOptions, type StageScene, type StageStatus } from "./stage.ts";
 import { pickItem, projectPoint, type StageCamera } from "./project.ts";
 
@@ -49,19 +51,30 @@ interface Drawn {
 type Finish = NonNullable<StageScene["finish"]>;
 
 /** Their prints as one: a stretch holds back what is brighter than it, so what is averaged is how hard each holds back
- * (one over it; none is nothing held back). */
+ * (one over it; none is nothing held back), and the picture is such a print as far as the levels printed so are up. */
 export function sharedFinish(parts: readonly { finish?: Finish; light: number }[]): Finish | undefined {
   const with_ = parts.filter((p) => p.finish);
   const front = with_.at(-1)?.finish;
   if (!front) return undefined;
   let all = 0;
   let held = 0;
+  let prints = 0;
   for (const p of with_) {
     all += p.light;
-    held += p.light * (p.finish!.stretch ? 1 / p.finish!.stretch : 0);
+    if (!p.finish!.stretch) continue;
+    held += p.light / p.finish!.stretch;
+    prints += p.light;
   }
   const { stretch: _own, ...rest } = front;
-  return { ...rest, exposure: 1, ...(all > 0 && held > 0 ? { stretch: all / held } : all > 0 || !front.stretch ? {} : { stretch: front.stretch }) };
+  return { ...rest, exposure: 1, ...(all > 0 && held > 0 ? { stretch: all / held, print: Math.max(prints / all, Math.min(1, prints)) } : all > 0 || !front.stretch ? {} : { stretch: front.stretch }) };
+}
+
+/** The turn from one level's axes to another's, as three rows; null where they are the same. */
+export function turnBetween(from: StageCamera["axes"], to: StageCamera["axes"]): [Vec3, Vec3, Vec3] | null {
+  if (from === to) return null;
+  const at = (m: StageCamera["axes"], i: number, j: number) => (m ? m[i]![j]! : i === j ? 1 : 0);
+  const t = [0, 1, 2].map((i) => [0, 1, 2].map((j) => at(to, 0, i) * at(from, 0, j) + at(to, 1, i) * at(from, 1, j) + at(to, 2, i) * at(from, 2, j))) as [Vec3, Vec3, Vec3];
+  return t[0][0] + t[1][1] + t[2][2] > 3 - 1e-12 ? null : t;
 }
 
 /** The levels' scenes as one: their light added by their shares, the camera the front one's. */
@@ -72,13 +85,30 @@ export function togetherAs(parts: readonly Drawn[]): { scene: StageScene; camera
   if (parts.length === 1 && front.light >= 1) return { scene: front.scene, camera: front.camera };
   const finish = sharedFinish(parts.map((p) => ({ light: p.light, ...(p.scene.finish ? { finish: p.scene.finish } : {}) })));
   // The front one's clouds first: those with dust among them are put in order by their place in the list.
-  const lightClouds = [...parts].reverse().flatMap(({ scene, light }) => {
+  // A wider level's, with no dust of its own, is all behind the front one's: its dust dims them.
+  // Its galaxies, points at the exposure of its own faint glow, outshone the disc they lay behind: over the disc they are
+  // seen at the disc's.
+  const disc = front.scene.lightClouds?.find((c) => c.disc);
+  const veilOf = (own: number, lies: readonly (readonly number[])[] | null): LightCloud["veil"] => {
+    const taken = disc ? (disc.scale * (front.scene.finish?.exposure ?? 1)) / own : 1;
+    if (!disc || !(taken < 1)) return null;
+    // The disc stands still and is turned under the eye; the eye from its middle, in the front one's axes and then this one's.
+    const inIts = (v: Vec3): Vec3 => (lies ? ([0, 1, 2].map((i) => lies[0]![i]! * v[0] + lies[1]![i]! * v[1] + lies[2]![i]! * v[2]) as Vec3) : v);
+    return { eye: inIts(turnedBy(disc.origin, disc.turn ?? 0)), normal: inIts([0, 0, 1]), radius: disc.disc!, to: taken ** front.light };
+  };
+  const lightClouds = [...parts].reverse().flatMap((part) => {
+    const { scene, light, camera } = part;
+    const behind = part !== front && !scene.lightClouds?.some((c) => c.dust);
+    const lies = turnBetween(camera.axes, front.camera.axes);
     // The camera's compensation is each level's own until they share one lens bar: in the light, as the finish has one.
     const ev = scene.finish?.exposure ?? 1;
-    return (scene.lightClouds ?? []).map((c) => ({ ...c, scale: c.scale * ev, alpha: (c.alpha ?? 1) * light }));
+    return (scene.lightClouds ?? []).map((c) => ({ ...c, scale: c.scale * ev, ...(behind && c.points ? { veil: veilOf(c.scale * ev, lies) } : {}), alpha: (c.alpha ?? 1) * light, ...(lies ? { lies } : {}), ...(behind ? { behind } : {}) }));
   });
   const shown = parts.filter((p) => p.light > 0);
-  const { finish: _own, lightClouds: _its, ...base } = front.scene;
+  const { finish: _own, lightClouds: _its, stars: _sky, ...base } = front.scene;
+  // The sky behind, of whichever has one, as far up as its level is.
+  const sky = [...shown].reverse().find((p) => p.scene.stars);
+  const skyLies = sky && turnBetween(sky.camera.axes, front.camera.axes);
   return {
     scene: {
       ...base,
@@ -86,6 +116,7 @@ export function togetherAs(parts: readonly Drawn[]): { scene: StageScene; camera
       rings: shown.flatMap((p) => p.scene.rings ?? []),
       dots: shown.flatMap((p) => (p.scene.dots ?? []).map((d) => (d.glow === undefined || p.light >= 1 ? d : { ...d, glow: d.glow * p.light }))),
       ...(lightClouds.length ? { lightClouds } : {}),
+      ...(sky ? { stars: { ...sky.scene.stars!, gain: (sky.scene.stars!.gain ?? 1) * sky.light, dome_weight: (sky.scene.stars!.dome_weight ?? 1) * (sky.scene.stars!.dome_gain === undefined ? 1 : sky.light), ...(skyLies ? { lies: skyLies } : {}) } } : {}),
       ...(finish ? { finish } : {}),
     },
     // Nothing of a level's light hides anything, so the depths only have to hold every level's.
@@ -102,14 +133,24 @@ interface Part {
   checking: boolean;
   inFrame: boolean;
   last: { scene: StageScene; camera: StageCamera; css_w: number; css_h: number } | null;
+  /** A picture of it has been drawn. */
+  shown: boolean;
   waiting: (() => void)[];
   drawn: (() => void)[];
   posed: Set<(p: Pose | null) => void>;
   moved: boolean;
 }
 
+/** A level's picture has been drawn whole as it was at `stamp`: those who asked before it are told. Where nothing has
+ * changed since, so is whoever asked while it was being looked at: no further picture comes of a level that is ready. */
+export function drawnWhole(p: Pick<Part, "stamp" | "ready" | "waiting">, stamp: number, asked: readonly (() => void)[]): void {
+  if (p.stamp === stamp) p.ready = true;
+  for (const res of [...asked, ...(p.ready ? p.waiting.splice(0) : [])]) res();
+}
+
 export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: RecipeDoc; source: string }; /** The page's own canvases (classes kept); absent, the stage makes them. */ canvases?: { gpu: HTMLCanvasElement; plain: HTMLCanvasElement }; /** Frames run on (a level coming up). */ animate?(): boolean; /** Where the line of sight meets the picture (`StageCamera.centre`), whichever level is in front. */ centre?(): readonly [number, number] | undefined; onstatus?(s: StageStatus): void }): SharedPicture {
   const parts: Part[] = [];
+  let front: Part | null = null;
   let status: StageStatus | null = null;
   let disposed = false;
 
@@ -120,7 +161,7 @@ export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: R
       const { light, order } = part.share();
       part.inFrame = false;
       if (!(light > 0) && part.ready) continue;
-      const got = part.o.frame!(f);
+      const got = part.o.frame?.(f);
       if (!got) continue;
       part.inFrame = true;
       part.last = { ...got, css_w: f.css_w, css_h: f.css_h };
@@ -136,10 +177,19 @@ export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: R
     pixelRatio: "rest",
     // The card's own time: the work handed to it does not show what soft clouds cost to fill.
     timing: true,
-    rest: 0,
+    // The level in front says whether its picture is averaged at rest, what its clock is and what lies over it.
+    rest: () => (front ? front.o.rest as number | undefined : 0),
+    clock: () => front?.o.clock?.(),
+    covered: () => front?.o.covered?.(),
     quality: o.quality,
     animate: () => !!o.animate?.() || parts.some((p) => p.share().light > 0 && !!p.o.animate?.()),
     busy: () => parts.some((p) => (p.share().light > 0 || !p.ready) && !!p.o.busy?.()),
+    // A layer in front (the ground) is the whole picture: nothing of another level is drawn with it.
+    layerNow() {
+      const its = front && !front.o.frame && front.share().light > 0 ? front : null;
+      if (its) for (const p of parts) p.inFrame = p === its;
+      return its?.o ?? null;
+    },
     frame(f) {
       const got = togetherAs((now = partsNow(f)));
       const centre = o.centre?.();
@@ -176,6 +226,7 @@ export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: R
     ondrawn(f, ms) {
       for (const p of parts) {
         if (!p.inFrame) continue;
+        p.shown = true;
         p.o.ondrawn?.(f, ms);
         for (const res of p.drawn.splice(0)) res();
         if (p.moved && p.o.camera) {
@@ -191,20 +242,21 @@ export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: R
         const asked = p.waiting.splice(0);
         void stage.port.settled("proper").then(() => {
           p.checking = false;
-          for (const res of asked) res();
-          if (disposed) return;
-          if (p.stamp === stamp) p.ready = true;
+          if (disposed) return asked.forEach((res) => res());
+          drawnWhole(p, stamp, asked);
           if (!p.ready || p.waiting.length) stage.invalidate();
         });
       }
     },
   });
 
-  function join(po: StageOptions, { share, front }: Pick<SharedSeat, "share" | "front">): Stage {
-    if (!po.frame) throw new Error("only a view that hands its scene over can join a shared picture");
-    const held = front && po.camera ? front(po.camera) : null;
-    const p: Part = { o: po, share, ready: false, stamp: 0, checking: false, inFrame: false, last: null, waiting: [], drawn: [], posed: new Set(), moved: false };
+  function join(po: StageOptions, { share, front: asFront }: Pick<SharedSeat, "share" | "front">): Stage {
+    if (!po.frame && !(po.drawLayer && asFront)) throw new Error("only a view that hands its scene over, or a layer in front, can join a shared picture");
+    const layer = !po.frame;
+    const held = asFront && po.camera ? asFront(po.camera) : null;
+    const p: Part = { o: po, share, ready: false, stamp: 0, checking: false, inFrame: false, last: null, shown: false, waiting: [], drawn: [], posed: new Set(), moved: false };
     parts.push(p);
+    if (held) front = p;
     // Told on the next turn, as a stage of its own would: the view is still being set up.
     if (status) queueMicrotask(() => parts.includes(p) && status && po.onstatus?.(status));
     const cam: StageCameraSpec | null = po.camera ?? null;
@@ -232,7 +284,7 @@ export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: R
       aim: async (pose) => port.set(pose),
       settled(level: SettleLevel) {
         const whole = p.ready || !parts.includes(p) ? Promise.resolve() : new Promise<void>((res) => (p.waiting.push(res), stage.invalidate()));
-        return level === "rough" ? (p.last ? Promise.resolve() : port.drawn()) : level === "proper" ? whole : whole.then(() => stage.port.settled(level));
+        return level === "rough" ? (p.shown ? Promise.resolve() : port.drawn()) : level === "proper" ? whole : whole.then(() => stage.port.settled(level));
       },
       drawn: () => new Promise<void>((res) => (parts.includes(p) ? (p.drawn.push(res), invalidate()) : res())),
       onpose(cb) {
@@ -246,7 +298,7 @@ export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: R
     if (held) stage.carry(held);
     // The one in front has the stage's own port, once a picture of it has been drawn: it travels, and says its widths.
     const unhook: (() => void)[] = [];
-    const seen = () => (p.last || !parts.includes(p) ? Promise.resolve() : new Promise<void>((res) => (p.drawn.push(res), stage.invalidate())));
+    const seen = () => (p.shown || !parts.includes(p) ? Promise.resolve() : new Promise<void>((res) => (p.drawn.push(res), stage.invalidate())));
     const mine = <A extends unknown[], R>(f: (...a: A) => R, gone: R) => (...a: A): R => (parts.includes(p) ? f(...a) : gone);
     const left = refused("the view has closed");
     const own: ViewPort = {
@@ -262,6 +314,8 @@ export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: R
         return off;
       },
     };
+    // A layer is left out of by its own recipe: what there is to leave out of the ground is not what there is in space.
+    if (layer) stage.setQuality(po.quality ?? null);
     stage.invalidate();
     return {
       ...stage,
@@ -280,10 +334,12 @@ export function createSharedPicture(o: { host: HTMLElement; quality: { recipe: R
       last: () => p.last,
       // One recipe for the picture, whatever each level would have asked for by itself; the one in front says whether it is True.
       setQuality: (q) => (held ? stage.setQuality(q ? o.quality : null) : undefined),
-      setLayer: async () => null,
+      setLayer: (make) => (layer && parts.includes(p) ? stage.setLayer(make, po) : Promise.resolve(null)),
       dispose() {
         const i = parts.indexOf(p);
         if (i >= 0) parts.splice(i, 1);
+        if (front === p) front = null;
+        if (layer) void stage.setLayer(null), stage.setQuality(o.quality);
         for (const res of [...p.waiting.splice(0), ...p.drawn.splice(0)]) res();
         p.posed.clear();
         for (const off of unhook) off();

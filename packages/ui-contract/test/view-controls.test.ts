@@ -2,7 +2,8 @@
 // into 3D, the kept choice read back safely.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chartIsTurned, firstView, flatChart, pickScale, pickSeen, pickStyle, readViewChoice, viewOptions, WHY_TRUE_HELD, type ViewControlsSpec } from "../src/view-controls.ts";
+import { CAMERA_FILTERS, gradeFor, gradeNote, liftCss } from "../src/camera-filters.ts";
+import { chartIsTurned, firstView, flatChart, pickScale, pickSeen, pickStyle, readViewChoice, viewOptions, WHY_TRUE_HELD, type ViewChoice, type ViewControlsSpec } from "../src/view-controls.ts";
 
 const system: ViewControlsSpec = { styles: { chart: true, "3d": true, true: WHY_TRUE_HELD }, flat: true };
 
@@ -12,7 +13,7 @@ test("every option is listed in the same order; what a view cannot do says why",
   assert.deepEqual(o.seen.map((x) => x.label), ["Above", "Tilted", "Edge-on", "Free"]);
   assert.equal(o.styles[1]!.unavailable, WHY_TRUE_HELD);
   assert.match(o.styles[2]!.unavailable!, /not drawn here yet/);
-  assert.deepEqual(o.shown, { style: "chart", seen: "above", scale: "readable", hud: true, sky: true, behind: null, band: "visible", framed: 0, exposure: "eye", skyLight: "lifted", ev: 0, relief: 1, wire: "lines", camera: { mode: "auto", comp_ev: 0, shutter_s: 1 / 125 } }, "a flat chart is seen from above");
+  assert.deepEqual(o.shown, { style: "chart", seen: "above", scale: "readable", hud: true, sky: true, behind: null, band: "visible", framed: 0, exposure: "eye", skyLight: "lifted", ev: 0, relief: 1, grade: null, wire: "lines", camera: { mode: "auto", comp_ev: 0, shutter_s: 1 / 125 } }, "a flat chart is seen from above");
   assert.ok(o.seen.every((x) => !x.unavailable), "turning a flat chart is offered when it has 3D");
 });
 
@@ -89,10 +90,10 @@ test("picking a fixed Seen from reframes, even the one shown; Free keeps the han
 test("a style a view cannot draw falls back to Chart, and the choice is kept for the next view", () => {
   const galaxy = flatChart();
   const o = viewOptions(galaxy, { style: "3d", seen: "free" });
-  assert.deepEqual(o.shown, { style: "chart", seen: "above", scale: "readable", hud: true, sky: true, behind: null, band: "visible", framed: 0, exposure: "eye", skyLight: "lifted", ev: 0, relief: 1, wire: "lines", camera: { mode: "auto", comp_ev: 0, shutter_s: 1 / 125 } });
+  assert.deepEqual(o.shown, { style: "chart", seen: "above", scale: "readable", hud: true, sky: true, behind: null, band: "visible", framed: 0, exposure: "eye", skyLight: "lifted", ev: 0, relief: 1, grade: null, wire: "lines", camera: { mode: "auto", comp_ev: 0, shutter_s: 1 / 125 } });
   assert.ok(o.seen.slice(1).every((x) => x.unavailable), "a flat-only view cannot be turned");
   assert.equal(o.turnable, false);
-  assert.deepEqual(viewOptions(system, { style: "3d", seen: "free" }).shown, { style: "3d", seen: "free", scale: "readable", hud: true, sky: true, behind: null, band: "visible", framed: 0, exposure: "eye", skyLight: "lifted", ev: 0, relief: 1, wire: "lines", camera: { mode: "auto", comp_ev: 0, shutter_s: 1 / 125 } });
+  assert.deepEqual(viewOptions(system, { style: "3d", seen: "free" }).shown, { style: "3d", seen: "free", scale: "readable", hud: true, sky: true, behind: null, band: "visible", framed: 0, exposure: "eye", skyLight: "lifted", ev: 0, relief: 1, grade: null, wire: "lines", camera: { mode: "auto", comp_ev: 0, shutter_s: 1 / 125 } });
 });
 
 test("a kept choice is read back safely", () => {
@@ -259,4 +260,33 @@ test("A plain colour behind: only with the Sky off, black is no colour, and both
   const read = readViewChoice(JSON.stringify(green));
   assert.deepEqual([read.sky, read.behind], [false, "#00b140"]);
   assert.equal(readViewChoice(JSON.stringify({ ...green, sky: true })).sky, undefined, "on is the default, so not kept");
+});
+
+test("a filter is kept with its strength, lies under the wheel, and an unknown one is dropped", () => {
+  const silver = CAMERA_FILTERS.find((f) => f.id === "silver")!;
+  assert.equal(new Set(CAMERA_FILTERS.map((f) => f.id)).size, CAMERA_FILTERS.length);
+  const read = (v: object) => readViewChoice(JSON.stringify({ style: "true", seen: "above", ...v }));
+  assert.deepEqual([read({ filter: "silver", filterAmount: 0.5 }).filter, read({ filter: "silver", filterAmount: 0.5 }).filterAmount], ["silver", 0.5]);
+  assert.equal(read({ filter: "sepia-o-matic" }).filter, undefined);
+  assert.equal(gradeNote(7, silver, 0.5), "Enhanced \u00b7 Silver 50% \u00b7 contrast +7");
+  assert.ok(Math.abs(gradeFor(7, silver)!.power - 1.8 * 2.4) < 1e-9);
+  assert.equal(gradeFor(0, silver, 0), null);
+  assert.equal(liftCss(gradeFor(7, undefined)), null);
+  assert.equal(liftCss(gradeFor(0, silver)), "rgb(5, 5, 6)");
+});
+
+test("the contrast wheel is offered where True draws it, in visible light through a camera, and is said as enhanced", () => {
+  const spec: ViewControlsSpec = { styles: { chart: true, true: true }, grade: true, bands: { visible: true, infrared: true } };
+  const of = (more: Partial<ViewChoice>, s = spec) => viewOptions(s, { style: "true", seen: "above", contrast: 7, ...more });
+  assert.ok(Math.abs(of({}).shown.grade!.power - 2.4) < 1e-9);
+  assert.match(of({}).line, /enhanced.*contrast \+7/);
+  assert.equal(of({}).enhanced, "Enhanced \u00b7 contrast +7");
+  const natural = of({ contrast: undefined });
+  assert.equal(natural.shown.grade, null, "Natural draws nothing extra");
+  assert.doesNotMatch(natural.line, /enhanced|contrast/);
+  for (const off of [{ camera: "eye" as const }, { lens: "mid-ir" }, { style: "chart" as const }]) assert.equal(of(off).shown.grade, null, JSON.stringify(off));
+  assert.equal(of({}, { ...spec, lens: "dark-matter" }).shown.grade, null, "colours that are a key are left alone");
+  assert.equal(of({}, { ...spec, grade: undefined }).gradeOn, false);
+  const read = (contrast: unknown) => readViewChoice(JSON.stringify({ style: "true", seen: "above", contrast })).contrast;
+  assert.deepEqual([read(7), read(0), read(99), read("yes")], [7, undefined, undefined, undefined], "a postcard keeps it");
 });

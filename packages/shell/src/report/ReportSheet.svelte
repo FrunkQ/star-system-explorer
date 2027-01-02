@@ -11,7 +11,7 @@
   import { Segmented } from "../../../chart-grammar/src/index.ts";
   import { SHELF, findPassages } from "../../../agents/src/tars.ts";
   import type { IdeaDraft } from "../../../agents/src/orac.ts";
-  import { KNOWN_URL, STATE_WORDS, canSayStillBroken, codeLine, followsLine, stillBrokenTitle, keepReport, knownProblems, markReportsSeen, moved, newReportCode, refreshReports, type KeptReport } from "./my-reports.ts";
+  import { KNOWN_URL, STATE_WORDS, canSayStillBroken, codeLine, followsLine, stillBrokenTitle, keepReport, knownProblems, markReportsSeen, moved, newReportCode, refreshReports, type KeptReport, lookAtOpen, looksAtOpen } from "./my-reports.ts";
   import { connection, keepConnection, pairDevice, type Connected, type Pairing } from "../../../ui-contract/src/index.ts";
   import { answerThroughExplorers, explorersRefresher, sendFileThroughExplorers, sendThroughExplorers } from "./through-explorers.ts";
   import { BOARD_URL, DISCUSSIONS_URL, REPORT_KINDS, contextText, issueUrl, kindOf, readAwayNotice, titleFrom, type ReportContext, type ReportKind } from "./report.ts";
@@ -63,6 +63,7 @@
   const href = $derived(ready ? issueUrl({ kind, title: title.trim(), what: what.trim(), expected: expected.trim(), context: details.trim() }) : undefined);
 
   let away = $state<string | null>(null);
+  let looking = $state(looksAtOpen());
   // This device's Explorers connection (push.ts), the same one Publish uses; null until connected.
   let linked = $state<Connected | null>(connection());
   let pairing = $state<Pairing | null>(null);
@@ -212,6 +213,7 @@
           </li>
         {/each}
       </ul>
+      <label class="note"><input type="checkbox" data-reports-look checked={looking} onchange={(e) => lookAtOpen((looking = e.currentTarget.checked))} /> Look for replies each time the app opens. It asks {linked ? "Explorers and GitHub" : "GitHub"} about these reports.</label>
     </section>
   {/if}
   {#if known.length && !idea}

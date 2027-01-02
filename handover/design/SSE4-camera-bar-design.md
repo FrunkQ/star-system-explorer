@@ -42,6 +42,8 @@ Phone, Sensor panel and "What replaces today's panel"), made by the thread "Mock
    - True is a camera: Human eye, Auto, Manual; click-stop dials for the shutter, compensation (in Manual it reads what
      the meter says) and the lens in mm with the named stops (Wide, Normal, Portrait, Long, Telescope); the plate
      (f-number, ISO, mm); the sensor.
+   - Beside them, openly an enhancement (CE1, 1 Jan 2027): a contrast dial, Natural until turned, and a Filter box of
+     looks for the finished picture, shut until pressed. The bar, the legend and the postcard say when either is on.
    - Wireframe and 3D are drawings: "a drawing, so there is no exposure to set"; the lens, the HUD list and the shutter.
    - A Chart is the level's chart centred on its subject: the shutter, and the HUD list where the chart has overlays to
      switch (see 4.3); a postcard of a chart is the way back to it and its reports.

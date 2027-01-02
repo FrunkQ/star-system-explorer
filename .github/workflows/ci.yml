@@ -315,6 +315,8 @@ jobs:
       - run: node tests/ui/fresh.e2e.mjs chromium firefox --screens ui-screens
       # A page left open across a deploy: says so, keeps the campaign, reloads only when pressed.
       - run: node tests/ui/site-update.e2e.mjs chromium firefox --screens ui-screens
+      # The app kept on a device, with the site's server stopped; newer builds only when asked, and never two at once (OF1).
+      - run: node tests/ui/offline.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/biosphere.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/time.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/desk-memory.e2e.mjs chromium firefox --screens ui-screens
@@ -341,10 +343,14 @@ jobs:
       - run: node tests/ui/formation.e2e.mjs --screens ui-screens
       # The small-body designer (RW16a): a lump drawn turning, what a design would take, a comet awake near its star.
       - run: node tests/ui/small-designer.e2e.mjs --screens ui-screens
+      # Belts and comets (R4): comets that come by themselves, a cloud's card, naming one of its bodies, a passing star.
+      - run: node tests/ui/belts-and-comets.e2e.mjs --screens ui-screens
       # Energy flow on the Body screen (track HF screen): the core history as a flow over the world's life.
       - run: node tests/ui/heat.e2e.mjs --screens ui-screens
       # A chain of the GM's own on a threshold, a shipped chain's start changed, and Redo this world (track CT).
       - run: node tests/ui/chains.e2e.mjs --screens ui-screens
+      # A flow's own block that tags worlds: added by hand, seen on the card with its flow, its limit changed (TG17).
+      - run: node tests/ui/flow-tags.e2e.mjs --screens ui-screens
       # Travelogues (TL4, GZ3): a postcard's Arrive by row, and its zoom in from the system on the chart room's own screens.
       - run: node tests/ui/travelogue.e2e.mjs --screens ui-screens/travelogue
       # Routes and the ride (TL2, TL3): the shutter keeps a followed ship's route, the back lists its events, the ride sweeps the screen's date.
@@ -377,6 +383,8 @@ jobs:
       # Consoles (CN1): what stays on each player's screen, secrets waiting for the GM; the big screen from any view.
       - run: node tests/ui/consoles.e2e.mjs --screens ui-screens/consoles
       - run: node tests/ui/big-screen.e2e.mjs --screens ui-screens/big-screen
+      # Roles (CN2): ready-made ones, and one screen that plays several and knows what any of them knows.
+      - run: node tests/ui/roles.e2e.mjs --screens ui-screens/roles
       # Mission plans: a pack's plan changed by its figures and flown (MS1 to MS4), and a plan made by hand (MS5).
       - run: node tests/ui/scenarios.e2e.mjs --screens ui-screens/scenarios
       - run: node tests/ui/plan-maker.e2e.mjs --screens ui-screens/plan-maker
@@ -402,13 +410,13 @@ jobs:
       matrix:
         include:
           - group: 1
-            tests: body-pictures bookmarks chart-feel clip cluster delivery editing embed foam galaxy galaxy-names galaxy3d groundworks hollows known-replay known takeoff
+            tests: body-pictures bookmarks chart-feel clip cluster delivery editing embed foam galaxy galaxy-names galaxy3d groundworks hollows known-replay kernels known takeoff
             expected: ""
           - group: 2
-            tests: bug-hunt catch find-anywhere for-all-mankind landing-table listen mag pack-systems page-turn party picker place-notes place playbook power reference replay run-through view-controls
+            tests: any-ship bug-hunt catch find-anywhere for-all-mankind landing-table listen mag pack-systems page-turn party picker place-notes place playbook power reference replay run-through view-controls
             expected: "object-menu|Build object selector and menus"
           - group: 3
-            tests: postcard-press rename route scenarios sector ship-display ships-with-faces starship-to-mars start stations steer stirred-folds story surface surface-map switchboard system-edit table voyage weather-card window
+            tests: mars-landers postcard-press rename route scenarios sector ship-display ships-with-faces starship-to-mars start stations steer stirred-folds story surface surface-map switchboard system-edit table voyage weather-card window
             expected: ""
     env: { SSE_TRUE: "off" }
     steps:

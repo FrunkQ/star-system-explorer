@@ -255,6 +255,11 @@ impl Air {
         if self.pressure_bar < s.lapse_min_bar {
             return 0.0;
         }
+        self.churned_lapse_k_km(s, g)
+    }
+
+    /// The same of an air however thin, as far up as it churns.
+    pub fn churned_lapse_k_km(&self, s: &CoverSettings, g: f64) -> f64 {
         let f = if self.moist {
             s.moist_lapse_fraction
         } else {
@@ -397,7 +402,24 @@ impl ClimateModel {
             }
             _ => k.lerp(&s.t_k, la),
         };
-        t - cool
+        t - cool - self.chill(i, la, land)
+    }
+
+    /// SA1: how much colder than well-mixed air the ground and the air on it stand in season `i` at latitude `la`
+    /// (degrees), K, where a share `land` of the air is the land's (the band's own share where it is not known).
+    fn chill(&self, i: usize, la: f64, land: Option<f64>) -> f64 {
+        let k = &self.world.climate;
+        let (s, n) = (&k.seasons[i], k.lat_deg.len());
+        if s.chill_land_k.len() != n {
+            return 0.0;
+        }
+        let over_land = k.lerp(&s.chill_land_k, la);
+        if s.chill_sea_k.len() != n {
+            return over_land;
+        }
+        let share = land.unwrap_or_else(|| k.lerp(&k.land, la));
+        let c = share.clamp(0.0, 1.0);
+        c * over_land + (1.0 - c) * k.lerp(&s.chill_sea_k, la)
     }
 
     /// EW1: the land departure from the sea, K, that air a share `c` over
@@ -520,6 +542,8 @@ pub struct CoverInputs<'a> {
     pub air: Air,
     /// The world holds water (oceans now, or a water fraction).
     pub water: bool,
+    /// How deep the ground is ice, km (`ice_ground::ice_depth_km`).
+    pub ice_km: f64,
     /// The one climate (W7a): the same one wear read.
     pub climate: &'a WorldClimate,
     /// Biosphere productivity relative to Earth's (0: lifeless).
@@ -680,6 +704,10 @@ pub struct PendingPin {
     pub at_myr: f64,
 }
 
+fn is_zero(x: &f64) -> bool {
+    *x == 0.0
+}
+
 /// S7's layers on one atlas.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Layers {
@@ -739,6 +767,9 @@ pub struct Layers {
     /// For authored craters' tolerances.
     pub impact_settings: crate::impacts::ImpactSettings,
     pub gravity: f64,
+    /// How deep the ground is ice, km (0: rock).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub ice_km: f64,
     /// PQ15: share of each grid cell's air that has come over land, 0 to
     /// 255 (rows from the south); empty on a world without land and sea.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1141,10 +1172,12 @@ pub fn layers(
     if any_liquid && solid && kc.land.len() == kc.lat_deg.len() && !kc.land.is_empty() {
         let ground: Vec<f64> = liq.iter().map(|x| if *x { 0.0 } else { 1.0 }).collect();
         let stir = sse_climate::ebm::air_stirring(&s.climate, &kc.conditions);
+        let remade_s =
+            sse_climate::still_air::air_remade_s(&s.climate, &kc.conditions, &kc.circulation);
         let reach: Vec<(f64, f64)> = (0..nlat)
             .map(|i| {
                 let east = kc.circulation.pattern_wind(-90.0 + (i as f64 + 0.5) * step);
-                sse_physics::run("sse.surface.air_mass_reach", &[east, stir])
+                sse_physics::run("sse.surface.air_mass_reach", &[east, stir, remade_s])
                     .map_or((0.0, 0.0), |v| (v[0], v[1]))
             })
             .collect();
@@ -1343,6 +1376,7 @@ pub fn layers(
         solid,
         impact_settings: s.impacts.clone(),
         gravity: g,
+        ice_km: inp.ice_km,
         current,
         currents: crate::ocean_cover::current_lines(
             &s.climate, kc, &liq, &hgt, nlat, nlon, step, rk, 3,
@@ -1551,6 +1585,7 @@ fn reshape(
                     lon_deg: lo,
                     size_km: len,
                     width_km: *width_km,
+                    bend_km: None,
                     height_m: *height_m,
                     formed_myr: *at_myr,
                     cover: None,
@@ -1567,7 +1602,11 @@ fn reshape(
             d_km,
             at_myr,
         } => {
-            let (shape, depth, rim, peak) = crate::impacts::crater_shape(&s.impacts, g, *d_km);
+            let (shape, depth, rim, peak) = crate::impacts::crater_shape(
+                &s.impacts,
+                &crate::laws::CraterGround::new(g, ly.ice_km),
+                *d_km,
+            );
             if *d_km > 2.0 * rk {
                 impossible = Some(format!(
                     "a crater {d_km:.0} km across is larger than the world ({:.0} km across) and would have shattered it",
@@ -2567,6 +2606,7 @@ mod slope_wind_tests {
         let inp = CoverInputs {
             air: Air::guess(&s.cover, &e, b.pressure_bar, false),
             water: false,
+            ice_km: 0.0,
             climate: &w,
             life: 0.0,
             plates: None,

@@ -1,0 +1,1 @@
+{"key": "jaumann2012", "citation": "Jaumann et al. 2012", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-surface/src/lumps_tests.rs"], "claims": ["// 19 km above to 22 below its best ellipsoid (Jaumann et al. 2012)."], "tier": 3}

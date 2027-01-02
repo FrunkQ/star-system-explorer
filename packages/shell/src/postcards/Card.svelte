@@ -6,7 +6,7 @@
   import ViewControls from "../../../chart-grammar/src/ViewControls.svelte";
   import { SYSTEM_CHART_CONTROLS } from "../../../views/system-chart/src/controls.ts";
   import { bodyControlsFor } from "../../../views/body/src/controls.ts";
-  import { DEFAULT_VIEW, GLOBE_INSTRUMENT, frontView, type PostcardView } from "../../../ui-contract/src/index.ts";
+  import { DEFAULT_VIEW, GLOBE_INSTRUMENT, frontView, viewOptions, type PostcardView } from "../../../ui-contract/src/index.ts";
   import { COMPOSITE, COMPOSITE_WORD, choiceBand, chosenLens, creditWords, goesWith, packsNeeded, sayNumber, someNames, SCALE_WORDS, VIEW_BAND_WORDS, VIEW_STYLE_WORDS, STAMP_SIDE, postcardPng, stampOf, type Postcard, type SystemScene, type ViewBand, type ViewChoice, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { dateWords, ageClock, dateFrom, defaultCalendar, fromPackCalendar, starsOf } from "../../../chart-grammar/src/index.ts";
   import { canLand, canLaunch, withLanding, ridesRoute, DIAL_CHOICES, DIAL_WORDS, RIDE_STOP_WORDS, ZOOM_DIALS, flightEvents, TRAVELOGUE_WORD, arriveByOf, arriveWords, dialsOf, fromPresent, isTravelogue, routeEvents, stopCaption, travelFor, travelLine, withAlong, withDial, zoomFroms, type Approach, type ArriveBy, type RideEvent, type TravelDials } from "../../../ui-contract/src/index.ts";
@@ -221,11 +221,13 @@
     const l = chosenLens(v);
     return l.id === "symbols" || l.id === "eye" || choiceBand(v) === COMPOSITE || l.name === VIEW_BAND_WORDS[choiceBand(v) as ViewBand] ? "" : ` (${l.name})`;
   };
+  // An enhanced picture is always said to be one, on a card as in the view it was taken in.
+  const enhanced = $derived(viewOptions(lookSpec, { ...DEFAULT_VIEW, ...(look ?? baseView) }).enhanced);
   const how = $derived.by(() => {
     const parts = [view ? VIEW_STYLE_WORDS[view.style] : null, `${choiceBand(view) === COMPOSITE ? COMPOSITE_WORD : VIEW_BAND_WORDS[choiceBand(view) as ViewBand]} band${lensNamed(view)}`, `${SCALE_WORDS[view?.scale ?? "readable"]} scale`, b.pose ? `${sayNumber(b.pose.fov_deg, 2)}° across` : null].filter(Boolean);
     return parts.join(", ");
   });
-  const exposure = $derived(b.pose?.exposure.mode === "eye" ? "As an eye would see it." : b.pose ? "A long exposure: to the eye the night side would be darker." : null);
+  const exposure = $derived(enhanced ? null : b.pose?.exposure.mode === "eye" ? "As an eye would see it." : b.pose ? "A long exposure: to the eye the night side would be darker." : null);
   const goes = $derived(goesWith(card));
   const needed = $derived(packsNeeded(card, packs, shop));
   const credit = $derived(creditWords(card.credit));
@@ -347,7 +349,7 @@
       <dl>
         <dt>Where</dt><dd>{where}</dd>
         <dt>When</dt><dd>{when}{later ? `. ${later}` : ""}</dd>
-        <dt>How</dt><dd>{how}{exposure ? `. ${exposure}` : ""}</dd>
+        <dt>How</dt><dd>{how}{enhanced ? `. ${enhanced}` : ""}{exposure ? `. ${exposure}` : ""}</dd>
         {#if credit}<dt>Who</dt><dd>{credit}</dd>{/if}
         {#if ongmonly || card.bookmark.gm_only}
           <dt>Shown to</dt>

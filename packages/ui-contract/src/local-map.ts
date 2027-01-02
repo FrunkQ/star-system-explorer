@@ -4,6 +4,10 @@
 // read, and how the galaxy's stars are laid round a system on the map. Every position and velocity is the kernel's.
 import type { Json } from "./json.ts";
 import type { MapPoint } from "./your-systems.ts";
+import type { SiteHistory } from "./galaxy.ts";
+import { constant } from "./sheet.ts";
+import { sayNumber } from "./figures.ts";
+import { systemShort } from "./voyage.ts";
 
 // ── Turning the map ──
 
@@ -31,23 +35,17 @@ export interface Projected {
 /**
  * A map point as a turned view shows it. `stretch` multiplies heights above and below the plane (the depth stretch
  * of SSE3's 3D map): a display aid only, never a distance. Seen from above (tilt 90) a height is invisible, and
- * edge-on (tilt 0) the plane is a line.
+ * edge-on (tilt 0) the plane is a line; a tilt below it is seen from underneath.
  */
 export function projectPoint(p: MapPoint, turn: MapTurn, stretch = 1): Projected {
   const yaw = (turn.yaw_deg * Math.PI) / 180;
-  const tilt = (Math.max(0, Math.min(90, turn.tilt_deg)) * Math.PI) / 180;
+  const tilt = (Math.max(-90, Math.min(90, turn.tilt_deg)) * Math.PI) / 180;
   const c = Math.cos(yaw);
   const s = Math.sin(yaw);
   const x = p.x * c - p.y * s;
   const y = p.x * s + p.y * c;
   const z = p.z * stretch;
   return { x, y: y * Math.sin(tilt) + z * Math.cos(tilt), depth: y * Math.cos(tilt) - z * Math.sin(tilt) };
-}
-
-/** A drag of `dx`, `dy` screen pixels turns the map: across turns it about its up axis, up and down tilts it. */
-export function dragTurn(t: MapTurn, dx: number, dy: number, degPerPx = 0.4): MapTurn {
-  const yaw = (((t.yaw_deg + dx * degPerPx + 180) % 360) + 360) % 360 - 180;
-  return { yaw_deg: yaw, tilt_deg: Math.max(0, Math.min(90, t.tilt_deg + dy * degPerPx)) };
 }
 
 /** The frame that fits points into a square drawing `size` across with a margin: map units per drawing unit, and the centre. */
@@ -265,7 +263,9 @@ export interface LocalStars {
   centre: { system: string | null; star: string | null };
   total: number;
   stars: LocalStar[];
-  systems: { system: string; star: string | null; xyz_pc: [number, number, number] | null }[];
+  systems: { system: string; star: string | null; xyz_pc: [number, number, number] | null; v_kms: [number, number, number] | null }[];
+  /** The centre's own motion against the local standard of rest, km/s, same axes (zero when the kernel gave none). */
+  centre_v_lsr_kms: [number, number, number];
 }
 
 const num = (v: unknown, d = 0): number => (typeof v === "number" && Number.isFinite(v) ? v : d);
@@ -297,9 +297,9 @@ export function readLocalStars(j: Json): LocalStars | null {
   }
   const c = (o.centre ?? {}) as Record<string, unknown>;
   const systems = Array.isArray(o.systems)
-    ? (o.systems as Record<string, unknown>[]).filter((s) => typeof s.system === "string").map((s) => ({ system: s.system as string, star: typeof s.star === "string" ? s.star : null, xyz_pc: v3(s.xyz_pc) }))
+    ? (o.systems as Record<string, unknown>[]).filter((s) => typeof s.system === "string").map((s) => ({ system: s.system as string, star: typeof s.star === "string" ? s.star : null, xyz_pc: v3(s.xyz_pc), v_kms: v3(s.v_kms) }))
     : [];
-  return { t_myr: num(o.t_myr), radius_pc: num(o.radius_pc), centre: { system: typeof c.system === "string" ? c.system : null, star: typeof c.star === "string" ? c.star : null }, total: num(o.total, stars.length), stars, systems };
+  return { t_myr: num(o.t_myr), radius_pc: num(o.radius_pc), centre: { system: typeof c.system === "string" ? c.system : null, star: typeof c.star === "string" ? c.star : null }, total: num(o.total, stars.length), stars, systems, centre_v_lsr_kms: v3(c.v_lsr_kms) ?? [0, 0, 0] };
 }
 
 /**
@@ -318,10 +318,85 @@ export function starDot(lum_lsun: number, base = 1.4): number {
   return base + 1.6 * Math.cbrt(Math.max(1e-4, Math.min(1e4, lum_lsun)));
 }
 
+// ── Motion ──
+
+/** One km/s in parsecs per million years. */
+export const KMS_IN_PC_PER_MYR = (1e3 * 1e6 * constant("yr_julian")) / constant("pc");
+/** The time spans the map's arrows can show, Myr (0: no arrows). */
+export const MOTION_SPANS_MYR = [0, 0.01, 0.1, 1] as const;
+export const MOTION_SPAN_WORDS: Readonly<Record<number, string>> = { 0: "no arrows", 0.01: "10,000 years", 0.1: "100,000 years", 1: "a million years" };
+/** What the arrows move against: the centre system, or the local standard of rest (the average of the stars round it). */
+export const MOTION_FRAMES = ["centre", "lsr"] as const;
+export type MotionFrame = (typeof MOTION_FRAMES)[number];
+
+/**
+ * A star's arrow on the map: how far it goes in `span_myr` at its present velocity, in the map's unit and axes (x toward
+ * the galaxy's centre, z its north), against the centre or, given the centre's own motion, against the local standard
+ * of rest. A straight heading, not the curved path; null with no span or a made-up unit.
+ */
+export function motionOnMap(v_kms: readonly [number, number, number], span_myr: number, unit: string | null, centre_v_lsr_kms?: readonly [number, number, number]): MapPoint | null {
+  const k = parsecInUnit(unit ?? "pc");
+  if (k === null || !(span_myr > 0)) return null;
+  const f = KMS_IN_PC_PER_MYR * span_myr * k;
+  const c = centre_v_lsr_kms ?? [0, 0, 0];
+  return { x: (v_kms[0] + c[0]) * f, y: (v_kms[1] + c[1]) * f, z: (v_kms[2] + c[2]) * f };
+}
+
 /** The reaches the map offers for the galaxy's stars (pc). */
 export const LOCAL_REACHES_PC = [5, 10, 15, 25] as const;
 
 /** Distance between two map points, in the map's units; `flat` leaves height out (SSE3's "ignore depth for distances"). */
 export function mapDistance(a: MapPoint, b: MapPoint, flat = false): number {
   return Math.hypot(a.x - b.x, a.y - b.y, flat ? 0 : a.z - b.z);
+}
+
+/** LG2: an arrow's head as an SVG path, two strokes `size` long, 30 degrees back from the tip `q` of a line from `p`. */
+export function arrowHead(p: { x: number; y: number }, q: { x: number; y: number }, size: number): string {
+  const len = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+  const ux = (q.x - p.x) / len;
+  const uy = (q.y - p.y) / len;
+  return `M${q.x - size * (ux * 0.87 - uy * 0.5)} ${q.y - size * (uy * 0.87 + ux * 0.5)} L${q.x} ${q.y} L${q.x - size * (ux * 0.87 + uy * 0.5)} ${q.y - size * (uy * 0.87 - ux * 0.5)}`;
+}
+
+const AU_IN_PC = constant("pc") / constant("au");
+/** A time from now in words: "1.2 million years ago", "in 300,000 years". */
+function whenWords(t_myr: number, now_myr: number): string {
+  const d = t_myr - now_myr;
+  const yr = Math.abs(d) * 1e6;
+  const n = yr >= 1e6 ? `${sayNumber(yr / 1e6, 2)} million years` : `${sayNumber(yr, 2)} years`;
+  return d < 0 ? `${n} ago` : `in ${n}`;
+}
+
+/**
+ * LG2: a system's close passes in plain words, from `site_history`: the real ones of the campaign's lived time
+ * (each a star of the galaxy's own field, by name), how many were drawn in the rest of the window, the closest of all
+ * and what it strips, and any of the system's own worlds a pass would take.
+ */
+export function closePassWords(h: SiteHistory): { real: string; lines: string[]; closest: string | null; worlds: string[] } {
+  const enc = h.hits.filter((x) => x.kind === "encounter" && x.passage);
+  const span = h.real_passes;
+  const realHits = enc.filter((x) => x.id.includes("/pass/"));
+  const real = span
+    ? realHits.length
+      ? `${realHits.length} real pass${realHits.length === 1 ? "" : "es"} in this campaign's time`
+      : "No star of the galaxy's own has passed close in this campaign's time"
+    : "";
+  const lines = realHits.map((x) => {
+    const [b, v, m] = x.passage!;
+    const who = x.id.split("/pass/")[1] ?? "";
+    return `${systemShort(who)}: ${sayNumber(m, 2)} suns, ${sayNumber(b * AU_IN_PC, 2)} au away at ${sayNumber(v, 2)} km/s, ${whenWords(x.occurred_myr, h.now_myr)}`;
+  });
+  const drawn = enc.length - realHits.length;
+  if (drawn) lines.push(`${drawn} more drawn from the galaxy's rate over the rest of the window, as the field's stars would pass`);
+  const by = new Map((h.passes ?? []).map((p) => [p.id, p]));
+  const near = enc.slice().sort((a, b) => a.passage![0] - b.passage![0])[0];
+  let closest: string | null = null;
+  if (near) {
+    const [b, v, m] = near.passage!;
+    const p = by.get(near.id);
+    const edge = p && Number.isFinite(p.strips_beyond_au) ? `; it unbinds anything orbiting beyond ${sayNumber(p.strips_beyond_au, 2)} au` : "";
+    closest = `Closest: a ${sayNumber(m, 2)} sun star ${sayNumber(b * AU_IN_PC, 2)} au away at ${sayNumber(v, 2)} km/s, ${whenWords(near.occurred_myr, h.now_myr)}${near.id.includes("/pass/") ? " (real)" : " (drawn)"}${edge}`;
+  }
+  const worlds = [...new Set((h.passes ?? []).flatMap((p) => p.worlds_beyond))];
+  return { real, lines, closest, worlds };
 }

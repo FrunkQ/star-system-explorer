@@ -7,7 +7,7 @@ import { appendFileSync } from "node:fs";
 import { CSP } from "./site-csp.mjs";
 const root = resolve(process.argv[2] ?? ".");
 const port = Number(process.argv[3] ?? 8080);
-const types = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json", ".jsonl": "text/plain", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".woff": "font/woff" };
+const types = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json", ".jsonl": "text/plain", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json", ".woff2": "font/woff2", ".woff": "font/woff" };
 // Every answer carries the live site's content security policy. With CSP_LOG=<file>, each violation the browser
 // reports is appended to that file as one JSON line, for a sweep of the screens under the policy.
 const log = process.env.CSP_LOG;

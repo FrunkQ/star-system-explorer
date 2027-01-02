@@ -31,6 +31,10 @@ Usage:
 offset_m is added to every height: a map measured against a sphere of another radius than the world's in base-sol
 (Venus's Magellan map is against 6051.0 km, the pack's radius is 6051.8 km: offset -800).
 
+A map that does not cover the whole world (Pluto: one pass by New Horizons) also gets `<world>-seen-L*.srg`: how far
+the measured ground is to be trusted at each sample, per mille, 0 where nothing was measured and rising to 1000 over
+SEEN_EDGE_M inside the map's edge. The kernel draws its own ground where it is 0 (`seen_files` in ground.json).
+
 Sources and licences: packs/base-sol/ground.json (each world's entry names its source, citation and licence).
 Needs numpy, scipy and rasterio (scratch tooling only; nothing here runs in the app).
 """
@@ -43,6 +47,7 @@ import zlib
 import numpy as np
 
 S = 256
+SEEN_EDGE_M = 90e3
 FACES = [
     ((1, 0, 0), (0, 1, 0), (0, 0, 1)),
     ((-1, 0, 0), (0, -1, 0), (0, 0, 1)),
@@ -108,6 +113,35 @@ def encode(res):
     return zlib.compress(b[:, 0].tobytes() + b[:, 1].tobytes(), 9)
 
 
+class Seen:
+    """How far inside a part map's edge each place is, as a share of SEEN_EDGE_M, per mille."""
+
+    def __init__(self, src):
+        from scipy.ndimage import distance_transform_edt
+        from rasterio.enums import Resampling
+        w = 1440
+        a = src.ds.read(1, out_shape=(w // 2, w), resampling=Resampling.average, masked=True)
+        hole = np.ma.getmaskarray(a)
+        self.whole = not hole.any()
+        if self.whole:
+            return
+        # Distance to the nearest hole as a walk on the sphere: from each seen sample to every hole's edge point.
+        la = np.radians(90 - (np.arange(w // 2) + 0.5) * 360 / w)
+        lo = np.radians((np.arange(w) + 0.5) * 360 / w)
+        x = np.stack([np.cos(la)[:, None] * np.cos(lo), np.cos(la)[:, None] * np.sin(lo), np.repeat(np.sin(la)[:, None], w, 1)], -1)
+        rim = hole & (distance_transform_edt(hole) < 1.5)
+        from scipy.spatial import cKDTree
+        d = cKDTree(x[rim]).query(x[~hole])[0]
+        t = np.zeros(hole.shape)
+        u = np.clip(2 * np.arcsin(d / 2) * src.radius_m / SEEN_EDGE_M, 0, 1)
+        t[~hole] = u * u * (3 - 2 * u) * 1000
+        self.cache, self.west = {w: t}, src.west
+        self.sample = lambda la, lo, sp: Source.sample(self, la, lo, sp)
+
+    def grid(self, spacing_m):
+        return next(iter(self.cache.values()))
+
+
 class Source:
     def __init__(self, path, radius_m):
         import rasterio
@@ -158,12 +192,18 @@ class Source:
 
 def build(world, path, radius_m, first, last, out, offset_m=0.0):
     src = Source(path, radius_m)
+    sums = pack(world, src, radius_m, first, last, out, offset_m)
+    seen = Seen(src)
+    return sums, [] if seen.whole else pack(f"{world}-seen", seen, radius_m, first, 0, out, 0.0, 10)
+
+
+def pack(world, src, radius_m, first, last, out, offset_m, least_step=1):
     os.makedirs(out, exist_ok=True)
     parents = {}
     sums = []
     for level in range(0, last + 1):
         sp = radius_m * np.pi / 2 / (S * 2**level)
-        q = quantum(sp)
+        q = max(least_step, quantum(sp))
         tiles = {}
         index = []
         payload = []
@@ -201,5 +241,5 @@ if __name__ == "__main__":
     if len(a) < 6:
         print(__doc__)
         sys.exit(2)
-    sums = build(a[0], a[1], float(a[2]), int(a[3]), int(a[4]), a[5], float(a[6]) if len(a) > 6 else 0.0)
-    print(json.dumps({"sums": sums}))
+    sums, seen = build(a[0], a[1], float(a[2]), int(a[3]), int(a[4]), a[5], float(a[6]) if len(a) > 6 else 0.0)
+    print(json.dumps({"sums": sums, **({"seen_sums": seen} if seen else {})}))

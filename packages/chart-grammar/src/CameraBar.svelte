@@ -21,7 +21,7 @@
   import SensorPanel from "./SensorPanel.svelte";
   import HudFields from "./HudFields.svelte";
   import { opensFrom } from "./motion.ts";
-  import { CAMERA_F, CAMERA_ISO, CAMERA_MODES, CAMERA_MODE_WORDS, COMP_STEPS, HUMAN_EYE, LENS_STOPS_MM, SHUTTER_STEPS, barKind, barOpens, barWord, compWords, drawingSays, exposureRows, fWords, focalForFov, isoWords, lensStops, longNote, multiNote, nearestShutter, nearestStop, partsFor, pupilFor, longTimeWords, sensorName, sensorStep, settingsFor, shutterInUse, shutterStops, shutterWords, stopsOverEye, viewOptions, withLens, type BandLimits, type BarSize, type CameraMetered, type CameraPart, type DialStop, type Level, hudBoxOffered, lensBand, type ViewChoice, type ViewControlsSpec } from "../../ui-contract/src/index.ts";
+  import { CAMERA_FILTERS, FILTER_AMOUNTS, CONTRAST_STEPS, contrastWords, CAMERA_F, CAMERA_ISO, CAMERA_MODES, CAMERA_MODE_WORDS, COMP_STEPS, HUMAN_EYE, LENS_STOPS_MM, SHUTTER_STEPS, barKind, barOpens, barWord, compWords, drawingSays, exposureRows, fWords, focalForFov, isoWords, lensStops, longNote, multiNote, nearestShutter, nearestStop, partsFor, pupilFor, longTimeWords, sensorName, sensorStep, settingsFor, shutterInUse, shutterStops, shutterWords, stopsOverEye, viewOptions, withLens, type BandLimits, type BarSize, type CameraMetered, type CameraPart, type DialStop, type Level, hudBoxOffered, lensBand, type ViewChoice, type ViewControlsSpec } from "../../ui-contract/src/index.ts";
 
   let {
     spec,
@@ -106,6 +106,21 @@
     const { ev: _e, ...rest } = choice;
     onchange(ev === 0 ? rest : { ...rest, ev });
   };
+  // The contrast wheel: an enhancement the viewer turns by hand (camera-filters.ts), Natural until then.
+  const CONTRASTS: DialStop<number>[] = CONTRAST_STEPS.map((x) => ({ value: x, label: contrastWords(x) }));
+  const pickContrast = (i: number) => {
+    const { contrast: _c, ...rest } = choice;
+    onchange(CONTRAST_STEPS[i] ? { ...rest, contrast: CONTRAST_STEPS[i]! } : rest);
+  };
+  // The filters: looks for the finished picture, one tap each, and how strongly the one in use is laid on.
+  const pickFilter = (id: string | null) => {
+    const { filter: _f, filterAmount: _a, ...rest } = choice;
+    onchange(id ? { ...rest, filter: id } : rest);
+  };
+  const pickAmount = (x: number) => {
+    const { filterAmount: _a, ...rest } = choice;
+    onchange(x === 1 ? rest : { ...rest, filterAmount: x });
+  };
   const toEye = () => {
     const { camera: _c, shutter_s: _s, ...rest } = choice;
     onchange({ ...rest, camera: "eye" });
@@ -128,11 +143,11 @@
   const sensorWord = $derived(o.fieldOn ? "Magnetic field" : sensorName(o.lens));
 
   // ---- What the postcard would carry, said in one line ----
-  const shot = $derived(kind === "chart" ? "Chart, centred as shown" : kind === "drawing" ? `${mm ? `${mm} mm · ` : ""}${barWord(kind, o.shown.style, set.mode)}` : [shutterWords(said.shutter_s), set.mode === "eye" ? HUMAN_EYE.name : `${fWords(said.f)} · ${isoWords(said.iso)}`, mm ? `${mm} mm` : null, o.lens.id === "eye" ? null : sensorWord].filter(Boolean).join(" · "));
+  const shot = $derived(kind === "chart" ? "Chart, centred as shown" : kind === "drawing" ? `${mm ? `${mm} mm · ` : ""}${barWord(kind, o.shown.style, set.mode)}` : [shutterWords(said.shutter_s), set.mode === "eye" ? HUMAN_EYE.name : `${fWords(said.f)} · ${isoWords(said.iso)}`, mm ? `${mm} mm` : null, o.lens.id === "eye" ? null : sensorWord, o.enhanced].filter(Boolean).join(" · "));
 
   // ---- Boxes that open from the bar: the sensor panel, the HUD list. A choice of band closes the panel, as a menu does;
   // a press off a box or Escape closes it. ----
-  let box = $state<"sensor" | "hud" | "exposures" | null>(null);
+  let box = $state<"sensor" | "hud" | "exposures" | "filter" | null>(null);
   let barEl = $state<HTMLDivElement | null>(null);
   let opener = $state<HTMLButtonElement | null>(null);
   // A box opens the way the caller asked. One asked to open up goes down instead when there is too little room above
@@ -140,7 +155,7 @@
   // panel scrolls with it, and up would open behind what sits above it.
   const BOX_ROOM_PX = 320;
   let way = $state<"up" | "down" | null>(null);
-  const toggle = (b: "sensor" | "hud" | "exposures", e: MouseEvent) => {
+  const toggle = (b: "sensor" | "hud" | "exposures" | "filter", e: MouseEvent) => {
     opener = e.currentTarget as HTMLButtonElement;
     const r = barEl?.getBoundingClientRect();
     const room = r ? { up: r.top, down: window.innerHeight - r.bottom } : null;
@@ -208,6 +223,20 @@
       <p class="pk">On the postcard</p>
       <HudFields {spec} {choice} {onchange} {limits} {level} />
     </div>
+  {:else if box === "filter" && o.gradeOn}
+    <div class="pop filters" use:opensFrom={() => opener} data-filter-box>
+      <p class="pk">Filters</p>
+      <div class="looks" role="group" aria-label="Filter">
+        <button type="button" aria-pressed={!o.filter} title="The picture as the light is" onclick={() => pickFilter(null)} data-filter="none">None</button>
+        {#each CAMERA_FILTERS as f (f.id)}
+          <button type="button" aria-pressed={o.filter?.id === f.id} title={f.says} onclick={() => pickFilter(f.id)} data-filter={f.id}>{f.name}</button>
+        {/each}
+      </div>
+      <div class="amount">
+        <p class="why" data-filter-says>{o.filter ? `${o.filter.says}.` : "A filter changes the finished picture, and its postcard says so. For real light, band by band, use the Sensor."}</p>
+        {#if o.filter}<Segmented label="Filter strength" value={String(o.filterAmount)} options={FILTER_AMOUNTS.map((x) => ({ value: String(x), label: `${Math.round(x * 100)}%` }))} onchange={(v: string) => pickAmount(Number(v))} />{/if}
+      </div>
+    </div>
   {:else if box === "exposures" && exposures.length}
     <div class="pop exposures" use:opensFrom={() => opener} data-exposures-box>
       <p class="pk">Exposures in this picture</p>
@@ -228,6 +257,7 @@
       {#if size === "small"}
         <div class="small">
           <button type="button" class="mode" onclick={() => (sized = "more")} title="Show every dial" aria-label="{barWord(kind, o.shown.style, set.mode)}: show every camera control" data-bar-more>{barWord(kind, o.shown.style, set.mode)}</button>
+          {#if o.enhanced && kind === "camera"}<span class="enhanced" role="status" title={o.enhanced} data-enhanced-note>Enhanced</span>{/if}
           <span class="shot" data-bar-shot>{shot}</span>
         </div>
       {:else}
@@ -244,6 +274,11 @@
                 <button type="button" class="step" aria-label="Longer waves" disabled={!next} onclick={() => stepTo(next)} data-sensor-next>›</button>
               </div>
             {/if}
+            {#if kind === "camera" && has("exposure") && spec.grade}
+              <div class="sensor">
+                <button type="button" class="name filter" aria-expanded={box === "filter"} disabled={!o.gradeOn} title={o.gradeOn ? "Looks for the finished picture: an enhancement" : "Not with this picture"} onclick={(e) => toggle("filter", e)} data-filter-open><small>Filter ▾</small>{o.filter?.name ?? "None"}</button>
+              </div>
+            {/if}
             {#if kind === "drawing"}<span class="says">{drawingSays(o.shown.style)}</span>{/if}
           </div>
           <div class="row">
@@ -253,6 +288,9 @@
                 <ClickDial label="Meter says" stops={COMPS} at={meterAt} disabled onpick={() => {}} hook="meter" span={1} />
               {:else}
                 <ClickDial label="Compensation" stops={COMPS} at={compAt} disabled={set.mode === "eye"} onpick={pickComp} hook="comp" span={1} />
+              {/if}
+              {#if spec.grade}
+                <ClickDial label="Contrast" note={o.contrast ? "Back to natural" : "an enhancement"} onnote={o.contrast ? () => pickContrast(0) : undefined} stops={CONTRASTS} at={CONTRAST_STEPS.indexOf(o.contrast)} quiet={!o.contrast} disabled={!o.gradeOn} onpick={pickContrast} hook="contrast" span={1} />
               {/if}
             {/if}
             {#if has("lens") && mm !== null}
@@ -445,6 +483,14 @@
     line-height: 1.15;
     cursor: pointer;
   }
+  .name.filter {
+    min-width: 96px;
+    height: 32px;
+  }
+  .name:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
   .name small {
     display: block;
     font-size: 9px;
@@ -522,6 +568,11 @@
   .shutter:active > span {
     transform: scale(0.94);
   }
+  .enhanced {
+    padding-right: 6px;
+    font-size: 12px;
+    color: var(--cb-beyond);
+  }
   .long {
     display: flex;
     align-items: center;
@@ -580,6 +631,42 @@
     border: var(--sse-line) solid var(--sse-ink);
     box-shadow: 4px 4px 0 var(--sse-ink);
   }
+  /* Wide and low, so the picture it changes stays in sight above it. */
+  .pop.filters {
+    width: 600px;
+    max-width: calc(100vw - 32px);
+    box-sizing: border-box;
+    padding: 12px 14px;
+    background: var(--sse-ground);
+    border: var(--sse-line) solid var(--sse-ink);
+    box-shadow: 4px 4px 0 var(--sse-ink);
+    font-size: 13px;
+  }
+  .looks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+    gap: 6px;
+  }
+  .amount {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 40px;
+    margin-top: 8px;
+  }
+  .looks button {
+    min-height: 34px;
+    border: 1px solid var(--sse-ink);
+    background: none;
+    color: var(--sse-ink);
+    font: inherit;
+    cursor: pointer;
+  }
+  .looks button[aria-pressed="true"] {
+    background: var(--sse-ink);
+    color: var(--sse-ground);
+  }
   .pop.exposures {
     width: 290px;
     max-width: calc(100vw - 32px);
@@ -633,7 +720,8 @@
     font-family: var(--sse-font-mono, monospace);
     font-variant-numeric: tabular-nums;
   }
-  .exposures .why {
+  .exposures .why,
+  .filters .why {
     margin: 0;
     font-size: 12px;
     color: var(--sse-ink-muted);

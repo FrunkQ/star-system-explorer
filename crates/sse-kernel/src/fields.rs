@@ -105,8 +105,8 @@ fn take_storm(
     Ok(storm)
 }
 
-/// The high air of a world from its own gases and its own air column
-/// (`cover::Air::profile`): none without air.
+/// The high air of a world from its own gases and its own air, warmed by its
+/// star above its weather (`air_above`): none without air.
 fn upper_air(
     ss: &sse_surface::SurfaceSettings,
     env: &sse_surface::SurfaceEnvelope,
@@ -129,12 +129,15 @@ fn upper_air(
     let k_b = sse_physics::constant_or_shipped("k_B")?;
     let m_u = sse_physics::constant_or_shipped("m_u")?;
     let avogadro = r_gas / k_b;
+    let star_k = crate::life::star_teff_now(b);
+    let c = sse_surface::climate::conditions(ss, b, env, &Default::default()).0;
+    let above = sse_surface::air_above::AirAbove::of(&air, &ss.cover, &ss.climate, &c, star_k)?;
     let h = r_gas * air.t_surface_k / (air.molar_kg * g);
     // Up to where the air is too thin to glow: forty of its scale heights.
     let profile: Vec<_> = (0..=160)
         .map(|i| {
             let z = h * f64::from(i) / 4.0;
-            let (t, p) = air.profile(&ss.cover, g, z);
+            let (t, p) = above.at(z);
             sse_field::AirLevel {
                 height_m: z,
                 number_density_m3: p * 1e5 / (k_b * t),
@@ -287,7 +290,7 @@ fn read_worlds_in(
             free_space_dose_msv_day: None,
             orbits_m: vec![],
             // MF3: the record's tilt, else the drawn one resolved_system gives.
-            magnetic_tilt_deg: fact("field.tilt").unwrap_or_else(|| {
+            magnetic_tilt_deg: fact("field.tilt").map(f64::to_degrees).unwrap_or_else(|| {
                 if moment > 0.0 {
                     crate::adopt::drawn_tilt_deg(seed, &addr)
                 } else {
@@ -437,6 +440,11 @@ mod tests {
                 assert!(w[1].number_density_m3 < w[0].number_density_m3);
             }
             let g = sse_field::glow::glow(1e11, 4e3, &air, None).expect("a glow");
+            // The commonest auroral electrons stop a little over 100 km up (the
+            // real green arc is brightest at 100 to 120 km): air held cold
+            // all the way up let them down to about 95.
+            let km = g.stops_at_m / 1000.0;
+            assert!((100.0..130.0).contains(&km), "{km:.0} km");
             g.emissions
                 .iter()
                 .map(|e| e.line.clone())
