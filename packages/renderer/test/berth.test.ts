@@ -58,6 +58,9 @@ test("the drop ship rides on its carrier's airlock by the docking port on its ba
   const mid = placeIn(berth, drop, carrier, drop.centre_m);
   assert.ok(mid[2] > at.at[2] && mid[2] < carrier.centre_m[2] + carrier.across_m[2] / 2 + drop.across_m[2], `${mid[2]}`);
   assert.deepEqual(usualBerth(carrier, drop), berth);
+  const elegant = model("sse.starship-parts.avocet");
+  const own = usualPlace(dockPlaces(elegant));
+  assert.equal(berthOf(carrier, at, elegant, own, meetingWay(carrier, at, elegant, own)).gap_m, 0, "and so does the Avocet");
 });
 
 test("hulls with no door just touch, and at every place one is held no further off than its size needs", () => {

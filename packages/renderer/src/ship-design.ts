@@ -106,6 +106,12 @@ export function needsFrom(k: ShipNeeds, over: DesignOverrides = {}): Needs {
  * A "body" is a solid of revolution about a line parallel to x through (y, z), radius r0 at x0 and r1 at x1.
  * A "panel" is flat in the x-y plane: from x0 to x1 at its root (y), reaching `span` outward (sign of y), its tip
  * swept back by `sweep` metres. */
+/** Which way a rounded skin faces at each corner of an outline. */
+export interface SkinWays {
+  from: [number, number, number][];
+  to: [number, number, number][];
+}
+
 export interface Piece {
   system: SystemKind;
   shape: "body" | "panel";
@@ -137,7 +143,7 @@ export interface Piece {
   sides?: number;
   /** A body with its own outline in place of a round one: the corners of its foot (at x0) and its head (at x1), as many of
    * each, convex and anticlockwise in (y, z) from the piece's own line. What draws only round bodies draws its box. */
-  prism?: { foot: [number, number][]; head: [number, number][]; /** Lit as one rounded skin: which way it faces at each corner, and which ends are closed. */ skin?: { foot: [number, number, number][]; head: [number, number, number][]; lid0: boolean; lid1: boolean } };
+  prism?: { foot: [number, number][]; head: [number, number][]; /** Lit as one rounded skin: which way it faces at each corner, for the wall that starts there and the one that ends there (the same but at an edge), and which ends are closed. */ skin?: { foot: SkinWays; head: SkinWays; lid0: boolean; lid1: boolean } };
   /** A prism with no lids and an inside wall: an engine's nozzle, seen into from behind. */
   hollow?: boolean;
   /** A small asteroid in place of a round body: its own lump, with what was cut from it (mined-rock.ts). */

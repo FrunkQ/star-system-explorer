@@ -537,7 +537,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     let stood = "1";
     /** Its engines and feet part of the way down: those parts' own points are moved, on the model that has them down. */
     const stand = (k: number, give?: readonly number[]) => {
-      const as = `${k}|${give?.map((d) => d.toFixed(3)) ?? ""}`.replace(/\|$/, "");
+      const as = `${k}|${give?.map((d) => Math.round(d * 1000)) ?? ""}`.replace(/\|$/, "");
       if (as === stood) return;
       stood = as;
       const now = new Map(b.onTheWay(k));

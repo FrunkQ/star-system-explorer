@@ -77,13 +77,14 @@ test("a radiator that gives a taper narrows to its tip", () => {
 const DROP_SHIPS = [other("packs/base-parts").designs.find((d: { id: string }) => d.id === "kittiwake"), ...other("store-packs/starship-parts").designs] as { id: string; states: ShipState[]; made: { build: BuildRecipe } }[];
 
 test("a drop ship's engines are held: each pod turns in its arm's knuckle, folded back, down, leaning and all the way between", () => {
-  assert.equal(DROP_SHIPS.length, 2);
+  assert.equal(DROP_SHIPS.length, 3);
   for (const d of DROP_SHIPS) {
     const { placed } = placeBuild(d.made.build, PALETTE);
     const entry = d.states.find((s) => s.id === "entry")!;
     const boxes = (key: string) => solidPieces({ key, shape: placed.find((q) => q.key === key)!.part.shape, x0: placed.find((q) => q.key === key)!.x0, y: placed.find((q) => q.key === key)!.y, z: placed.find((q) => q.key === key)!.z }, "drive", key);
     for (const q of placed.filter((x) => x.part.kind === "engine")) {
-      const arm = boxes(q.key.includes("aft") ? "arms-aft" : "arms-fore").filter((p) => Math.sign(p.prism!.foot[0]![0]) === Math.sign(q.y));
+      // The Avocet's wings are what hold its pods.
+      const arm = (placed.some((x) => x.key === "wings") ? boxes("wings") : boxes(q.key.includes("aft") ? "arms-aft" : "arms-fore")).filter((p) => Math.sign(p.prism!.foot[0]![0]) === Math.sign(q.y));
       for (const to of d.states) for (const k of [0, 0.25, 0.5, 0.75, 1]) {
         const back = (shipPose(placed, entry, to, k).moved.get(q.key) ?? new Matrix4()).clone().invert();
         // The knuckle's own points that lie inside the pod, where the pod now is.
@@ -146,13 +147,13 @@ test("a drop ship stands on the legs its engines carry, a shoe each side of ever
     assert.deepEqual(legs.map((q) => q.built.on), placed.filter((q) => q.part.kind === "engine").map((q) => q.key));
     const s = bellyShip(d.made.build, d.states, PALETTE)!;
     const floor = s.landed.bounds[0][2];
-    const on = new Map<string, number[]>();
-    for (const m of s.landed.moves) for (let i = m.from; i < m.to; i++) if (s.landed.positions[3 * i + 2]! < floor + 1e-3) on.set(m.key, [...(on.get(m.key) ?? []), s.landed.positions[3 * i + 1]!]);
+    const on = new Map<string, [number, number][]>();
+    for (const m of s.landed.moves) for (let i = m.from; i < m.to; i++) if (s.landed.positions[3 * i + 2]! < floor + 1e-3) on.set(m.key, [...(on.get(m.key) ?? []), [s.landed.positions[3 * i]!, s.landed.positions[3 * i + 1]!]]);
     assert.deepEqual([...on.keys()].sort(), legs.map((q) => q.key).sort(), "only the legs touch the ground");
     for (const q of legs) {
-      const ys = on.get(q.key)!.map((y) => y - q.y);
-      const nozzle = s.jets[0]!.r_m;
-      assert.ok(ys.every((y) => Math.abs(y) > nozzle) && ys.some((y) => y > 0) && ys.some((y) => y < 0), `${q.key}: the flame goes out between its shoes`);
+      const jet = s.jets[placed.filter((x) => x.part.kind === "engine").findIndex((x) => x.key === q.built.on)]!;
+      const shoes = on.get(q.key)!.map(([x, y]) => [x - jet.at[0], y - jet.at[1]] as const);
+      assert.ok(shoes.every(([x, y]) => Math.hypot(x, y) > jet.r_m) && shoes.some(([, y]) => y > 0) && shoes.some(([, y]) => y < 0), `${q.key}: the flame goes out between its shoes`);
     }
   }
 });
@@ -170,4 +171,13 @@ test("the drop ship's belly port stands out in space and is behind its tiles in 
   const tiles = -2.75 * (17 / 37);
   assert.ok(reach("dock-belly", "space") < tiles - 0.4, `${reach("dock-belly", "space")} against ${tiles}`);
   for (const s of ["entry", "landed", "unloading"]) assert.ok(reach("dock-belly", s) > tiles + 0.1, `${s}: ${reach("dock-belly", s)} against ${tiles}`);
+});
+
+test("a rounded skin keeps its edges: a wing's top faces up right to its edge, and a round hull has none", () => {
+  const ring = (n: number, r: number) => Array.from({ length: n }, (_, i): [number, number] => [r * Math.cos((2 * Math.PI * i) / n), r * Math.sin((2 * Math.PI * i) / n)]);
+  const ways = (corners: [number, number][]) => solidPieces({ key: "w", shape: { length_m: 4, radius_m: 1, solids: [{ smooth: true, stations: [0, 1].map((at) => ({ at, corners })) }] } as never, x0: 0, y: 0, z: 0 }, "hull" as never, "w")[0]!.prism!.skin!.foot;
+  const wing = ways([[-1, -0.1], [1, -0.1], [1, 0.1], [-1, 0.1]]);
+  assert.deepEqual([wing.from[2]!.map((v) => +v.toFixed(6) + 0), wing.to[3]!.map((v) => +v.toFixed(6) + 0)], [[0, 0, 1], [0, 0, 1]]);
+  const hull = ways(ring(20, 1));
+  assert.deepEqual(hull.from, hull.to);
 });
