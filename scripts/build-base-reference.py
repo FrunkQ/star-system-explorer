@@ -53,6 +53,7 @@ import shrink_rows  # noqa: E402
 import gas_heat_rows  # noqa: E402
 import line_rows  # noqa: E402
 import pair_rows  # noqa: E402
+import starlight_rows  # noqa: E402
 import gas_in_water_rows  # noqa: E402
 import kept_liquid_rows  # noqa: E402
 import mix_rows  # noqa: E402
@@ -1176,6 +1177,11 @@ for _k, _v in line_rows.SOURCES.items():
     assert _k not in SOURCES, _k
     SOURCES[_k] = _v
 line_rows.apply(SUBSTANCES)
+# HA1: what high air takes in of its star's light, and ozone (scripts/starlight_rows.py).
+for _k, _v in starlight_rows.SOURCES.items():
+    assert _k not in SOURCES, _k
+    SOURCES[_k] = _v
+starlight_rows.apply(SUBSTANCES)
 # AG1: how much of a gas dissolves in water (scripts/gas_in_water_rows.py).
 for _k, _v in gas_in_water_rows.SOURCES.items():
     assert _k not in SOURCES, _k
