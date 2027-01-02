@@ -157,7 +157,7 @@ try {
     const [sx, sy] = v.getAttribute("data-sight").split(",").map(Number);
     return { sx, sy, vx: b.x + b.width / 2 - at.x, vy: b.y + b.height / 2 - at.y };
   }, VAULT);
-  assert.ok(Math.abs(vx - sx) < 3 && Math.abs(vy - sy) < 3, `Vault, at (${vx},${vy}), is on the line of sight (${sx},${sy}): it is at ${vb.x + vb.width / 2 - box.x},${vb.y + vb.height / 2 - box.y}`);
+  assert.ok(Math.abs(vx - sx) < 3 && Math.abs(vy - sy) < 3, `Vault, at (${vx},${vy}), is on the line of sight (${sx},${sy})`);
   await view.locator("[data-camera-orbit]").click();
 
   // FC5: roll turns the picture; Level the horizon out among the worlds is no roll. Words say which way.

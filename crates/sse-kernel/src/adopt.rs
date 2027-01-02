@@ -3489,7 +3489,7 @@ fn work_out_facts(
         if on && !row.contains_key("field.tilt") {
             row.insert(
                 "field.tilt".to_string(),
-                f(drawn_tilt_deg(seed, &b.address)),
+                f(drawn_tilt_deg(seed, &b.address) * m::PI / 180.0),
             );
             row.insert("field.tilt_grade".to_string(), t("drawn"));
         }

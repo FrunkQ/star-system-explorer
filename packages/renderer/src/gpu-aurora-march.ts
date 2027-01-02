@@ -4,9 +4,9 @@
 // band and a near one shows its folds and rays.
 import { Vector3, Vector4 } from "three";
 import type { Node } from "three/webgpu";
-import { If, Loop, abs, acos, clamp, cos, dot, exp, float, floor, fract, length, max, min, mix, normalize, screenCoordinate, select, sin, smoothstep, sqrt, uniform, vec2, vec3 } from "three/tsl";
+import { If, Loop, abs, acos, atan, clamp, cos, cross, dot, exp, float, floor, fract, length, max, min, mix, mod, normalize, screenCoordinate, select, sin, smoothstep, sqrt, uniform, vec2, vec3 } from "three/tsl";
 import type { AuroraDrawLayer } from "./aurora.ts";
-import { CURTAINS_MAX, FOLDS, FWHM, LINES_MAX, MARCH_STEPS, OVALS_MAX, RAYS, REACH, SPREAD, STRETCHES, SWAY, WANDER, ovalsOf } from "./aurora-curtains.ts";
+import { CURTAINS_MAX, FOLDS, FWHM, GROUPS, LINES_MAX, MARCH_STEPS, OVALS_MAX, RAYS, REACH, SPREAD, STRETCHES, WANDER, ovalsOf, piecesRound, roundFrom } from "./aurora-curtains.ts";
 
 type F = Node<"float">;
 type V3 = Node<"vec3">;
@@ -19,9 +19,27 @@ export interface AuroraMarch {
   /** The shell's outer radius as last set, globe radii. */
   high(): number;
   uHigh: F;
-  /** Light along `d` from `p` (globe radii), for use inside an `Fn`; `seen(s)` is the smallest thing shown a distance s off. */
-  along(p: V3, d: V3, seen: (s: F) => F): V3;
+  /** The shell's inner radius as last set, globe radii: an eye over it has some of the glow between it and the ground. */
+  low(): number;
+  /**
+   * Light along `d` from `p` (globe radii), for use inside an `Fn`; `seen(s)` is the smallest thing shown a distance s off.
+   * `beyond`: what the air and the cloud leave of the part past the look's lowest place; the part before it, over them all, comes whole.
+   */
+  along(p: V3, d: V3, seen: (s: F) => F, beyond?: V3): V3;
 }
+
+/** The processor's `uneven` (aurora-curtains.ts): chance heights joined smoothly, `round` of the way round `pieces` of them. */
+const uneven = (round: F, pieces: F): F => {
+  const chance = (n: F) => {
+    const a = fract(n.mul(0.1031)).toVar();
+    const b = a.mul(a.add(33.33)).toVar();
+    return fract(b.mul(b.add(b))).mul(2).sub(1);
+  };
+  const x = round.mul(pieces).toVar();
+  const n = floor(x).toVar();
+  const t = x.sub(n).toVar();
+  return mix(chance(mod(n, pieces)), chance(mod(n.add(1), pieces)), t.mul(t).mul(float(3).sub(t.mul(2))));
+};
 
 const uTurn = uniform(0);
 /** Called before each drawing with its place in the mean at rest (finish.ts `accumulate`): each look takes the march's
@@ -34,6 +52,8 @@ export function makeAuroraMarch(steps = MARCH_STEPS): AuroraMarch {
   const uAxis = uniform(new Vector3(0, 0, 1));
   const uMid = uniform(new Vector3(0, 0, 0));
   const uSun = uniform(new Vector3(0, 0, 1));
+  const uRound1 = uniform(new Vector3(1, 0, 0));
+  const uRound2 = uniform(new Vector3(0, 1, 0));
   const uLow = uniform(1.01);
   const uHigh = uniform(1.05);
   const O = Array.from({ length: OVALS_MAX }, () => ({
@@ -47,12 +67,15 @@ export function makeAuroraMarch(steps = MARCH_STEPS): AuroraMarch {
     curtain: uniform(0.01),
     count: uniform(0),
     contrast: uniform(0),
+    groups: uniform(1),
+    pieces: RAYS.map(() => uniform(1)),
     // Each line: base and depth, then its light.
     lines: Array.from({ length: LINES_MAX }, () => ({ at: uniform(new Vector4(1, 1, 0, 0)), rgb: uniform(new Vector3(0, 0, 0)) })),
   }));
   let top = 1;
+  let bottom = 1;
 
-  const along = (p: V3, d: V3, seen: (s: F) => F): V3 => {
+  const along = (p: V3, d: V3, seen: (s: F) => F, beyond?: V3): V3 => {
     const b = dot(p, d);
     const pp = dot(p, p);
     // (|p|² − r²) as a product keeps its figures near the shell, where the two are almost one.
@@ -77,7 +100,8 @@ export function makeAuroraMarch(steps = MARCH_STEPS): AuroraMarch {
     const was = O.map(() => float(-1).toVar());
     // A side with no length takes no steps (from the ground the near one never has any).
     const from0 = z0.equal(a0).select(steps, 0).toInt();
-    const to1 = topD.greaterThan(0).select(z1.equal(a1).select(steps, steps * 2), 0).toInt();
+    // Nor has a look away from it by an eye over it, whose line meets the shell only behind the eye.
+    const to1 = topD.greaterThan(0).and(far.greaterThan(near)).select(z1.equal(a1).select(steps, steps * 2), 0).toInt();
     Loop({ start: from0, end: to1, type: "int", condition: "<" }, ({ i }: { i: Node<"int"> }) => {
       const fi = float(i);
       const side = floor(fi.div(steps));
@@ -136,13 +160,18 @@ export function makeAuroraMarch(steps = MARCH_STEPS): AuroraMarch {
                     });
                   }
                   If(ribbons.greaterThan(0), () => {
+                    // Where along the oval, from 0 to 1 round it, and how far along it this step runs (a step is a box: its spread
+                    // is its length over √12): no ray is drawn finer than that, nor than a pixel.
+                    const turn = atan(dot(qp, uRound2), dot(qp, uRound1)).div(2 * Math.PI).toVar();
+                    const round = select(turn.lessThan(0), turn.add(1), turn).toVar();
+                    const runs = dot(d, normalize(cross(vec3(uAxis), n))).mul(ds).div(Math.sqrt(12)).toVar();
+                    const least = length(vec2(px, runs)).mul(Math.PI).div(o.curtain).toVar();
+                    const group = uneven(round, o.groups).add(1).toVar();
                     let rays: F = float(1);
-                    for (const w of RAYS) {
-                      const kr = float(w.k).div(o.curtain);
-                      const ks = kr.mul(px);
-                      const swings = along0.mul(kr.div(SWAY.over));
-                      rays = rays.mul(float(1).add(exp(ks.mul(ks).mul(-0.5)).mul(w.a).mul(sin(dot(f, vec3(...w.dir)).mul(kr).add(sin(swings).mul(SWAY.by))))));
-                    }
+                    RAYS.forEach((w, n2) => {
+                      const ks = least.div(w.c);
+                      rays = rays.mul(float(1).add(exp(ks.mul(ks).mul(-0.5)).mul(group.mul(w.a * 0.5).add(w.a * 0.2)).mul(uneven(round, o.pieces[n2]!))));
+                    });
                     glow.addAssign(o.contrast.mul(o.curtain.div(wide)).mul(rays).mul(ribbons));
                   });
                 });
@@ -150,7 +179,8 @@ export function makeAuroraMarch(steps = MARCH_STEPS): AuroraMarch {
               });
               for (const l of o.lines) {
                 const y = max(r.sub(l.at.x).div(l.at.y), -4);
-                sum.addAssign(vec3(l.rgb).mul(glow.mul(night).mul(ds).mul(exp(y.negate().sub(exp(y.negate())))).div(l.at.y)));
+                const light = vec3(l.rgb).mul(glow.mul(night).mul(ds).mul(exp(y.negate().sub(exp(y.negate())))).div(l.at.y));
+                sum.addAssign(beyond ? light.mul(mix(vec3(1, 1, 1), beyond, side)) : light);
               }
             });
           });
@@ -164,13 +194,18 @@ export function makeAuroraMarch(steps = MARCH_STEPS): AuroraMarch {
     along,
     uHigh: float(uHigh),
     high: () => top,
+    low: () => bottom,
     set(layers, axis, toSun) {
       const { ovals, low, high } = ovalsOf(layers);
       top = high;
+      bottom = low;
       uLow.value = low;
       uHigh.value = high;
       uAxis.value.set(axis[0]!, axis[1]!, axis[2]!);
       uSun.value.set(toSun[0]!, toSun[1]!, toSun[2]!);
+      const [e1, e2] = roundFrom(uAxis.value.toArray());
+      uRound1.value.set(e1[0]!, e1[1]!, e1[2]!);
+      uRound2.value.set(e2[0]!, e2[1]!, e2[2]!);
       const sa = uSun.value.dot(uAxis.value);
       uMid.value.copy(uAxis.value).multiplyScalar(sa).sub(uSun.value);
       if (uMid.value.length() > 1e-6) uMid.value.normalize();
@@ -188,6 +223,8 @@ export function makeAuroraMarch(steps = MARCH_STEPS): AuroraMarch {
         u.curtain.value = o.curtain;
         u.count.value = o.count;
         u.contrast.value = o.contrast;
+        u.groups.value = piecesRound(o, GROUPS);
+        RAYS.forEach((w, j) => (u.pieces[j]!.value = piecesRound(o, w.c)));
         u.lines.forEach((l, j) => {
           const x = o.lines[j];
           l.at.value.set(x?.base ?? 1, x?.depth ?? 1, 0, 0);

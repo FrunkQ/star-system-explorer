@@ -74,6 +74,19 @@ export function ovalsOf(layers: readonly AuroraDrawLayer[]): { ovals: AuroraOval
 }
 
 /**
+ * What an oval throws straight down on level ground under its middle, its lines together: a strip of even glow of
+ * radiance L as wide as its full width at half height, a height h up, fills 4 atan(half width / h) of the sky's look down.
+ */
+export function thrownDown(o: Pick<AuroraOval, "width" | "diffuse" | "lines">): [number, number, number] {
+  const out: [number, number, number] = [0, 0, 0];
+  for (const l of o.lines) {
+    const sky = o.diffuse ? 2 * Math.PI : 4 * Math.atan(o.width / 2 / Math.max(1e-6, l.base - 1));
+    for (let c = 0; c < 3; c++) out[c]! += sky * l.rgb[c]!;
+  }
+  return out;
+}
+
+/**
  * The folds: how far a place is carried along and across the oval before its curtain is looked up, as a few waves. Each
  * is [wave number over the oval's width, carry as a share of that width, its direction, the way it carries, its phase].
  */
@@ -88,15 +101,43 @@ export const STRETCHES: readonly { k: number; a: number; dir: readonly [number, 
   { k: 1.1, a: 0.9, dir: [0.48, 0.79, -0.38] },
   { k: 3.1, a: 0.6, dir: [-0.7, 0.41, 0.58] },
 ];
-/** Rays, by wave number over one curtain's width; each wave is itself drawn out and bunched up (`SWAY`), so no two gaps match. */
-export const RAYS: readonly { k: number; a: number; dir: readonly [number, number, number] }[] = [
-  { k: 2.3, a: 0.22, dir: [0.31, 0.84, 0.44] },
-  { k: 3.7, a: 0.3, dir: [-0.55, 0.68, 0.48] },
-  { k: 6.1, a: 0.5, dir: [0.62, -0.74, 0.26] },
-  { k: 12.1, a: 0.35, dir: [0.81, 0.53, -0.25] },
+/**
+ * The rays standing in a curtain: uneven light along it at a few sizes, each `c` of a curtain's width across and `a`
+ * strong. Chance heights and no waves: waves run together into an even comb once distance has taken the finer ones (RTX
+ * 4070, 2 Jan 2027). Most are narrower than the glow is tall: wider ones are not rays but a row of beads.
+ */
+export const RAYS: readonly { c: number; a: number }[] = [
+  { c: 0.71, a: 0.3 },
+  { c: 0.37, a: 0.55 },
+  { c: 0.19, a: 0.75 },
+  { c: 0.101, a: 0.75 },
 ];
-/** How far a ray wanders, radians of its own wave, and over how many of its waves. */
-export const SWAY = { by: 2.8, over: 2.7 };
+/** Rays stand in groups: their strength comes and goes over this many curtain widths. */
+export const GROUPS = 9.3;
+/** How many pieces of `c` curtain widths go round an oval: a whole number, so the last meets the first. */
+export const piecesRound = (o: Pick<AuroraOval, "colatitude" | "curtain">, c: number): number => Math.max(1, Math.round((2 * Math.PI * Math.sin(o.colatitude)) / (o.curtain * c)));
+/** Two ways square to the axis, fixed in the globe: places along an oval are counted from the first. */
+export function roundFrom(axis: V): [number[], number[]] {
+  const by = Math.abs(axis[2]!) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+  const e1 = unit([axis[1]! * by[2]! - axis[2]! * by[1]!, axis[2]! * by[0]! - axis[0]! * by[2]!, axis[0]! * by[1]! - axis[1]! * by[0]!]);
+  return [e1, [axis[1]! * e1[2]! - axis[2]! * e1[1]!, axis[2]! * e1[0]! - axis[0]! * e1[2]!, axis[0]! * e1[1]! - axis[1]! * e1[0]!]];
+}
+/** A chance height from -1 to 1 for a whole number. */
+const chance = (n: number): number => {
+  const fr = (x: number) => x - Math.floor(x);
+  let p = fr(n * 0.1031);
+  p *= p + 33.33;
+  p *= p + p;
+  return fr(p) * 2 - 1;
+};
+/** Chance heights joined smoothly, `round` (0 to 1) of the way round `pieces` of them. */
+export const uneven = (round: number, pieces: number): number => {
+  const x = round * pieces;
+  const n = Math.floor(x);
+  const t = x - n;
+  const k = t * t * (3 - 2 * t);
+  return chance(n % pieces) * (1 - k) + chance((n + 1) % pieces) * k;
+};
 /** Curtains' places across the oval: spread over this share of its width, each wandering by this share. */
 export const SPREAD = 0.85;
 export const WANDER = 0.1;
@@ -149,10 +190,11 @@ export function ovalLight(o: AuroraOval, axis: V, mid: V, p: V, seen = 0): numbe
     const c = from(g) - o.colatitude;
     const wide = Math.hypot(o.curtain, seen * FWHM * 0.5);
     let rays = 1;
-    for (const w of RAYS) {
-      const kr = w.k / o.curtain;
-      rays *= 1 + w.a * Math.exp(-0.5 * (kr * seen) ** 2) * Math.sin(kr * dot(f, w.dir) + SWAY.by * Math.sin((kr / SWAY.over) * dot(f, STRETCHES[0]!.dir)));
-    }
+    const [e1, e2] = roundFrom(axis);
+    const turn = Math.atan2(dot(q, e2), dot(q, e1)) / (2 * Math.PI);
+    const round = turn < 0 ? turn + 1 : turn;
+    const group = 1 + uneven(round, piecesRound(o, GROUPS));
+    for (const w of RAYS) rays *= 1 + (w.a * group * 0.5 + w.a * 0.2) * Math.exp(-0.5 * ((Math.PI * seen) / (o.curtain * w.c)) ** 2) * uneven(round, piecesRound(o, w.c));
     for (let i = 0; i < o.count; i++) {
       const at = o.width * (SPREAD * ((i + 0.5) / o.count - 0.5) + WANDER * Math.sin((1.7 / o.width) * dot(f, STRETCHES[1]!.dir) + 2.4 * i));
       let m = 1;

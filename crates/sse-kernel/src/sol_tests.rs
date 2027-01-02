@@ -1394,7 +1394,7 @@ fn giants_make_their_fields_in_their_deep_hydrogen() {
         let on = f["body.magnetic_moment"].as_f64().is_some_and(|x| x > 0.0);
         if on {
             let tilt = f["field.tilt"].as_f64().unwrap();
-            assert!((0.0..=90.0).contains(&tilt), "{tilt}");
+            assert!((0.0..=90.0).contains(&tilt.to_degrees()), "{tilt}");
             assert_eq!(f["field.tilt_grade"], "drawn");
         } else {
             assert!(f.get("field.tilt").is_none(), "{f}");
