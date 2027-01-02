@@ -48,6 +48,11 @@ pub struct IceGround {
 /// "how icy is it": the regime rules, rounding by gravity, plumes and ice
 /// ground all read it, so a catalogued moon that carries only its mass and
 /// radius is as icy to all of them.
+///
+/// Gaps make a world light as well as ice does. Where rock with as many gaps
+/// as its weight leaves open (`sse.surface.void_share`) is light enough by
+/// itself, as in Phobos and Deimos, the density says nothing of ice: 0 here,
+/// and "not known" in the makeup ([`crate::composition::Bulk::of_body`]).
 pub fn water_share(b: &Body) -> f64 {
     if b.water_fraction > 0.0 || !b.water_from_density {
         return b.water_fraction;
@@ -62,24 +67,46 @@ pub fn water_share(b: &Body) -> f64 {
 /// added by hand carries before anyone says what it is made of.
 // plumbing: runs one block where it holds.
 pub fn share_from_density(mass: f64, r: f64) -> f64 {
-    if mass <= 0.0 || r <= 0.0 || mass >= DENSITY_ICE_BELOW_MEARTH * M_EARTH {
+    let w = lightness(mass, r, 0.0);
+    if w < DENSITY_ICE_MIN_SHARE {
         return 0.0;
     }
-    let rho = mass / (4.0 / 3.0 * m::PI * r * r * r);
-    let w = sse_physics::run(
-        "sse.surface.ice_share_from_density",
-        &[
-            rho,
-            mixture_density::SURFACE_ROCK,
-            mixture_density::SURFACE_ICE,
-        ],
-    )
-    .map_or(0.0, |v| v[0]);
+    // What lies between its gaps must itself be lighter than rock.
+    let gaps = sse_physics::run("sse.surface.void_share", &[mass, r]).map_or(0.0, |v| v[0]);
+    if lightness(mass, r, gaps) < DENSITY_ICE_MIN_SHARE {
+        0.0
+    } else {
+        w
+    }
+}
+
+/// How weak a world is for its weight, as a share of ice: its ice where that is known. Where only its density is, its
+/// whole lightness, because a heap full of gaps gives way as easily as ice and neither holds out what sound rock does.
+/// So what it can hold up changes smoothly with its size, whether it is hollow or icy.
+pub fn weak_share(b: &Body) -> f64 {
+    if b.water_fraction > 0.0 || !b.water_from_density || b.deep_envelope {
+        return water_share(b);
+    }
+    let w = lightness(b.mass_earth * M_EARTH, b.radius_earth * R_EARTH_MEAN, 0.0);
     if w < DENSITY_ICE_MIN_SHARE {
         0.0
     } else {
         w
     }
+}
+
+/// The ice its density reads as once `gaps` of it are taken to be empty; none past where the reading holds.
+fn lightness(mass: f64, r: f64, gaps: f64) -> f64 {
+    if mass <= 0.0 || r <= 0.0 || mass >= DENSITY_ICE_BELOW_MEARTH * M_EARTH {
+        return 0.0;
+    }
+    let rho = mass / (4.0 / 3.0 * m::PI * r * r * r) / (1.0 - gaps).max(0.01);
+    let x = [
+        rho,
+        mixture_density::SURFACE_ROCK,
+        mixture_density::SURFACE_ICE,
+    ];
+    sse_physics::run("sse.surface.ice_share_from_density", &x).map_or(0.0, |v| v[0])
 }
 
 /// How deep a world's ground is ice, km: its whole layer of water where the
@@ -354,6 +381,38 @@ mod tests {
         let v = 4.0 * m::PI * r * r * 10.0;
         let d = super::shell_thickness_m(v, r);
         assert!((d - 10.0).abs() < 0.01, "{d}");
+    }
+
+    /// Gaps or ice: a light heap small enough to be hollow says nothing of ice,
+    /// and a world too light even for a heap, or too heavy to keep gaps, does.
+    #[test]
+    fn a_hollow_heap_of_rock_is_not_read_as_ice() {
+        let share = |kg: f64, km: f64| {
+            let mut b = crate::scenario::fixtures()
+                .into_iter()
+                .find(|f| f.body.label == "Moon")
+                .expect("the Moon")
+                .body;
+            b.mass_earth = kg / super::M_EARTH;
+            b.radius_earth = km * 1e3 / super::R_EARTH_MEAN;
+            b.water_from_density = true;
+            super::water_share(&b)
+        };
+        // Phobos, and Deimos at the base pack's mass and at a later, lighter one.
+        for (kg, km) in [(1.06e16, 11.17), (2.4e15, 6.3), (1.48e15, 6.3)] {
+            assert_eq!(share(kg, km), 0.0, "{kg} kg");
+        }
+        // Amalthea, Janus, Mimas, Enceladus, Ceres, Europa.
+        for (kg, km, least) in [
+            (2.08e18, 83.5, 0.9),
+            (1.9e18, 90.3, 0.9),
+            (3.79e19, 198.6, 0.7),
+            (1.08e20, 252.0, 0.4),
+            (9.38e20, 469.7, 0.2),
+            (4.8e22, 1560.8, 0.05),
+        ] {
+            assert!(share(kg, km) > least, "{kg} kg: {}", share(kg, km));
+        }
     }
 
     #[test]

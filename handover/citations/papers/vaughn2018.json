@@ -1,0 +1,1 @@
+{"key": "vaughn2018", "citation": "Vaughn 2018", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["packages/ui-contract/test/flight-sound.test.ts"], "claims": ["// Over 3 is crackle (Vaughn 2018); the first film's 9 was not sharp enough for Alex."], "tier": 3}

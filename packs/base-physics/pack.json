@@ -35586,6 +35586,126 @@
             "version": "1.0.0"
           },
           {
+            "constants": {
+              "G": "constants/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 1.06e+16,
+                  "R": 11166.7,
+                  "v": 0.5793321830410738
+                },
+                {
+                  "M": 9.384e+20,
+                  "R": 469700.0,
+                  "v": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "A small moon can be a heap of rubble, half holes. Weigh it and it seems too light to be rock, though it is nothing but rock. A big world squeezes its holes shut.",
+                "science": "The pressure at the middle of an even ball, 3GM²/8πR⁴, against the one that leaves no gaps. It is the most a world could hide, not what it has."
+              },
+              "formula": "p = 3 * G * M * M / (8 * pi * R * R * R * R)\nv = vm * max(0, 1 - p / ps)",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "M": {
+                  "kind": "body.mass",
+                  "name": "how heavy the world is",
+                  "unit": "kg"
+                },
+                "R": {
+                  "kind": "body.radius",
+                  "name": "how far it is from the middle to the ground",
+                  "unit": "m"
+                },
+                "ps": {
+                  "kind": "material.yield_strength",
+                  "name": "the weight at the middle that squeezes every gap shut",
+                  "unit": "Pa"
+                },
+                "vm": {
+                  "kind": "body.void_share",
+                  "name": "how empty the most hollow body measured is",
+                  "unit": "1"
+                }
+              },
+              "name": "How hollow a small world could be",
+              "outputs": {
+                "v": {
+                  "kind": "body.void_share",
+                  "name": "the most of the world that could be empty gaps",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.pss.2012.03.009",
+                "text": "Carry, B. 2012, Planetary and Space Science 73, 98: density of asteroids",
+                "where": "large voids below 400 km across, none in the dwarf planets; a straight line between is ours"
+              }
+            },
+            "id": "sse.surface.void_share",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "mass"
+              },
+              {
+                "letter": "R",
+                "port": "radius"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "v",
+                "port": "void_share"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.58,
+                "description": "empty share of the most hollow rocky body measured: Ryugu, gaps between its boulders and pores inside them (Grott et al. 2020)",
+                "letter": "vm",
+                "param": "most_hollow",
+                "range": [
+                  0.0,
+                  0.9
+                ]
+              },
+              {
+                "default": 50000000.0,
+                "description": "weight at the middle that leaves no gaps, Pa: that of a rocky body 400 km across, above which asteroids show none (Carry 2012)",
+                "letter": "ps",
+                "param": "shut_pressure",
+                "range": [
+                  100000.0,
+                  10000000000.0
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "mass",
+                "says": "the mass"
+              },
+              {
+                "port": "radius",
+                "says": "the radius"
+              }
+            ],
+            "references": [
+              "Carry, B. 2012, Planetary and Space Science 73, 98: density of asteroids; bodies under about 400 km can have large voids, the dwarf planets none. doi:10.1016/j.pss.2012.03.009",
+              "Grott, M., Biele, J. et al. 2020, JGR Planets 125, e2020JE006519: macroporosity and grain density of rubble pile asteroid (162173) Ryugu; bulk porosity 58 per cent. doi:10.1029/2020JE006519"
+            ],
+            "shown": "φ = φ₀ (1 − 3GM²/8πR⁴p₀)",
+            "version": "1.0.0"
+          },
+          {
             "cost": "trivial",
             "equation": {
               "examples": [
@@ -64205,6 +64325,566 @@
               "Rudnick, R. L. and Gao, S. 2003, Treatise on Geochemistry 3, 1: composition of the continental crust. doi:10.1016/B0-08-043751-6/03016-4"
             ],
             "shown": "grade = min(1, c · k);  m = A · h · ρ · f · grade",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "Mm": 1.94e+24,
+                  "Mr": 4.03e+24,
+                  "Mw": 1.4e+21,
+                  "R": 6370000.0,
+                  "cm": 0.73,
+                  "k": 0.43,
+                  "oo": 0.2865,
+                  "ph": 0.2,
+                  "r0": 3227.0,
+                  "rf": 4402.0,
+                  "ri": 930.0,
+                  "rm": 7800.0,
+                  "s": 1.0,
+                  "x": 0.06509188132551591,
+                  "xf": 0.7053
+                },
+                {
+                  "Mm": 1.54e+23,
+                  "Mr": 4.88e+23,
+                  "Mw": 0.0,
+                  "R": 3389500.0,
+                  "cm": 0.73,
+                  "k": 0.43,
+                  "oo": 0.2865,
+                  "ph": 0.2,
+                  "r0": 3227.0,
+                  "rf": 4402.0,
+                  "ri": 930.0,
+                  "rm": 7800.0,
+                  "s": 1.0,
+                  "x": 0.13719774893835598,
+                  "xf": 0.7053
+                },
+                {
+                  "Mm": 1.1e+21,
+                  "Mr": 7.236e+22,
+                  "Mw": 0.0,
+                  "R": 1740000.0,
+                  "cm": 0.73,
+                  "k": 0.43,
+                  "oo": 0.2865,
+                  "ph": 0.2,
+                  "r0": 3227.0,
+                  "rf": 4402.0,
+                  "ri": 930.0,
+                  "rm": 7800.0,
+                  "s": 1.0,
+                  "x": 0.058645963383982154,
+                  "xf": 0.7053
+                },
+                {
+                  "Mm": 2.3e+23,
+                  "Mr": 1e+23,
+                  "Mw": 0.0,
+                  "R": 2439700.0,
+                  "cm": 0.73,
+                  "k": 0.43,
+                  "oo": 0.2865,
+                  "ph": 0.2,
+                  "r0": 3227.0,
+                  "rf": 4402.0,
+                  "ri": 930.0,
+                  "rm": 7800.0,
+                  "s": 1.0,
+                  "x": 0.0,
+                  "xf": 0.7053
+                }
+              ],
+              "explain": {
+                "curious": "A world is built from iron and rock in the mix its star's cloud held. Iron that did not sink to the core is not lost: it rusted into the rock. Mars has a small core and iron-rich rock; Mercury's huge core took all of it. The Moon is an exception that gives itself away: it was splashed out of Earth's rock, and is too light to hide much iron.",
+                "science": "A mass balance: the rock's other elements say how much iron came with them (CI chondrite ratios times the star's own), less what the metal holds, the rest as FeO. It can not be more than the rock's density allows, read between forsterite and fayalite after taking off the metal and ice. Self-compression makes big worlds look denser, so there the bound is loose and the balance decides; gaps are allowed for in worlds that never melted."
+              },
+              "formula": "need = max(Mr * k - Mm * cm, 0)\nbal = if Mr <= 0 then 0 else need / (Mr * k + Mr / (1 + oo))\nvr = 4/3 * pi * R * R * R * (1 - ph * (1 - clamp(s, 0, 1))) - Mm / rm - Mw / ri\ncap = if Mr <= 0 then 0 else xf * (1 / r0 - vr / Mr) / (1 / r0 - 1 / rf)\nx = min(bal, clamp(cap, 0, 1))",
+              "inputs": {
+                "Mm": {
+                  "kind": "interior.metal_mass",
+                  "name": "mass of its metal",
+                  "unit": "kg"
+                },
+                "Mr": {
+                  "kind": "interior.silicate_mass",
+                  "name": "mass of its rock",
+                  "unit": "kg"
+                },
+                "Mw": {
+                  "kind": "interior.water_mass",
+                  "name": "mass of its water and ice",
+                  "unit": "kg"
+                },
+                "R": {
+                  "kind": "body.radius",
+                  "name": "radius of the world",
+                  "unit": "m"
+                },
+                "cm": {
+                  "kind": "element.material_share",
+                  "name": "iron's share of the metal",
+                  "unit": "1",
+                  "valid": [
+                    0.0,
+                    1.0
+                  ]
+                },
+                "k": {
+                  "kind": "material.iron_for_rock",
+                  "name": "iron its birth cloud held for each kilogram of rock without iron",
+                  "unit": "1"
+                },
+                "oo": {
+                  "kind": "element.oxide_oxygen_ratio",
+                  "name": "oxygen each kilogram of iron binds in rock",
+                  "unit": "1"
+                },
+                "ph": {
+                  "kind": "model.rubble_gaps",
+                  "name": "gaps in a world that never melted",
+                  "unit": "1"
+                },
+                "r0": {
+                  "kind": "model.iron_free_rock_density",
+                  "name": "density of rock with no iron",
+                  "unit": "kg m-3"
+                },
+                "rf": {
+                  "kind": "model.iron_rich_rock_density",
+                  "name": "density of the most iron-rich rock",
+                  "unit": "kg m-3"
+                },
+                "ri": {
+                  "kind": "material.ice_density",
+                  "name": "ice's density (Look up: surface ice)",
+                  "unit": "kg m-3"
+                },
+                "rm": {
+                  "kind": "material.metal_density",
+                  "name": "metal's density (Look up: formation metal)",
+                  "unit": "kg m-3"
+                },
+                "s": {
+                  "kind": "interior.separation_strength",
+                  "name": "how far the world separated",
+                  "unit": "1",
+                  "valid": [
+                    0.0,
+                    1.0
+                  ]
+                },
+                "xf": {
+                  "kind": "model.iron_rich_rock_feo",
+                  "name": "iron oxide in the most iron-rich rock",
+                  "unit": "1"
+                }
+              },
+              "name": "Iron locked in a world's rock",
+              "outputs": {
+                "x": {
+                  "kind": "composition.rock_feo_share",
+                  "name": "iron oxide's share of the rock",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/0009-2541(94)00140-4",
+                "text": "McDonough, W. F. and Sun, S.-s. 1995, Chemical Geology 120, 223",
+                "where": "iron oxide in the silicate Earth"
+              }
+            },
+            "id": "sse.composition.rock_iron",
+            "inputs": [
+              {
+                "letter": "Mm",
+                "port": "metal"
+              },
+              {
+                "letter": "Mr",
+                "port": "rock"
+              },
+              {
+                "letter": "Mw",
+                "port": "water"
+              },
+              {
+                "letter": "R",
+                "port": "radius"
+              },
+              {
+                "letter": "s",
+                "port": "strength"
+              },
+              {
+                "letter": "cm",
+                "port": "iron_in_metal"
+              },
+              {
+                "letter": "k",
+                "port": "iron_for_rock"
+              },
+              {
+                "letter": "oo",
+                "port": "oxide_oxygen"
+              },
+              {
+                "letter": "rm",
+                "port": "metal_density"
+              },
+              {
+                "letter": "ri",
+                "port": "ice_density"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "x",
+                "port": "rock_feo"
+              }
+            ],
+            "params": [
+              {
+                "default": 3227.0,
+                "description": "density of rock with no iron in it, kg/m3: forsterite, the magnesium end of olivine (Smyth and McCormick 1995)",
+                "letter": "r0",
+                "param": "iron_free_density",
+                "range": [
+                  2000.0,
+                  5000.0
+                ]
+              },
+              {
+                "default": 4402.0,
+                "description": "density of the iron end of olivine, fayalite, kg/m3 (Smyth and McCormick 1995)",
+                "letter": "rf",
+                "param": "iron_rich_density",
+                "range": [
+                  2000.0,
+                  7000.0
+                ]
+              },
+              {
+                "default": 0.7053,
+                "description": "iron oxide's share of fayalite by mass, from its formula Fe2SiO4",
+                "letter": "xf",
+                "param": "iron_rich_feo",
+                "range": [
+                  0.01,
+                  1.0
+                ]
+              },
+              {
+                "default": 0.2,
+                "description": "share of a world that never melted that is empty gaps (Carry 2012: 20 per cent or more in asteroids smaller than the largest)",
+                "letter": "ph",
+                "param": "rubble_gaps",
+                "range": [
+                  0.0,
+                  0.8
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "radius",
+                "says": "radius"
+              },
+              {
+                "port": "metal_density",
+                "says": "metal density"
+              },
+              {
+                "port": "ice_density",
+                "says": "ice density"
+              }
+            ],
+            "references": [
+              "McDonough, W. F. and Sun, S.-s. 1995, Chemical Geology 120, 223: the composition of the Earth; iron in the mantle as oxide, 8.05 wt% FeO, beside the core's metal. doi:10.1016/0009-2541(94)00140-4",
+              "Khan, A., Sossi, P. A. et al. 2022, Earth and Planetary Science Letters 578, 117330: geophysical and cosmochemical evidence for a volatile-rich Mars; the Martian mantle holds 13.7 ± 0.4 wt% FeO, core mass fraction 0.250. doi:10.1016/j.epsl.2021.117330",
+              "Smyth, J. R. and McCormick, T. C. 1995, Mineral Physics and Crystallography, AGU Reference Shelf 2, 1: crystallographic data for minerals (forsterite and fayalite)",
+              "Carry, B. 2012, Planetary and Space Science 73, 98: density of asteroids; most smaller than the largest are 20 per cent or more empty space. doi:10.1016/j.pss.2012.03.009"
+            ],
+            "shown": "x = min((M_r k − M_m c) / (M_r k + M_r / (1 + o)), what the rock's density leaves room for)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "R": 500.0,
+                  "h": 20000.0,
+                  "k": 1.0,
+                  "s": 0.0
+                },
+                {
+                  "R": 469700.0,
+                  "h": 20000.0,
+                  "k": 0.1169943712850555,
+                  "s": 0.044
+                },
+                {
+                  "R": 6370000.0,
+                  "h": 20000.0,
+                  "k": 0.0,
+                  "s": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "A small asteroid never melted, so its iron and platinum never sank out of reach: dig anywhere and you find the same mix. Smaller than about 40 km across, all of it is within a crust's depth of the surface.",
+                "science": "The part of the world that never separated keeps its matter evenly mixed, so a shell of the given depth holds the same share of every element as it does of the volume. Worlds that separated fully get nothing from this; their crust is worked out by how each element rises."
+              },
+              "formula": "ri = R - clamp(h, 0, R)\nk = (1 - clamp(s, 0, 1)) * (1 - ri * ri * ri / (R * R * R))",
+              "inputs": {
+                "R": {
+                  "kind": "body.radius",
+                  "name": "radius of the world",
+                  "unit": "m"
+                },
+                "h": {
+                  "kind": "interior.crust_thickness",
+                  "name": "depth counted as within reach",
+                  "unit": "m"
+                },
+                "s": {
+                  "kind": "interior.separation_strength",
+                  "name": "how far the world separated",
+                  "unit": "1",
+                  "valid": [
+                    0.0,
+                    1.0
+                  ]
+                }
+              },
+              "name": "How much of an unmelted world is within reach",
+              "outputs": {
+                "k": {
+                  "kind": "interior.unsorted_skin_share",
+                  "name": "share of its unsorted matter near the surface",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1146/annurev-earth-042711-105503",
+                "text": "Elkins-Tanton, L. T. 2012, Annual Review of Earth and Planetary Sciences 40, 113",
+                "where": "bodies that melted and bodies that did not"
+              }
+            },
+            "id": "sse.composition.unsorted_skin",
+            "inputs": [
+              {
+                "letter": "R",
+                "port": "radius"
+              },
+              {
+                "letter": "h",
+                "port": "depth"
+              },
+              {
+                "letter": "s",
+                "port": "strength"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "k",
+                "port": "share"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "radius",
+                "says": "radius"
+              }
+            ],
+            "references": [
+              "Elkins-Tanton, L. T. 2012, Annual Review of Earth and Planetary Sciences 40, 113: magma oceans in the inner solar system; bodies that never melted keep their metal and rock mixed. doi:10.1146/annurev-earth-042711-105503"
+            ],
+            "shown": "k = (1 − s) (1 − (R − h)³ / R³)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 300000000.0,
+                  "h": 2.0,
+                  "m": 558000000000.0,
+                  "ri": 930.0
+                }
+              ],
+              "explain": {
+                "curious": "Near the poles of a world that stands nearly upright, some crater floors have not seen sunlight for billions of years. They are so cold that any water that wanders in freezes and stays. That ice is the first thing a base on such a world would look for.",
+                "science": "The floor area in permanent shadow times one thickness of clean ice. How much ice each trap really gathered depends on what comets and the solar wind brought, which is not worked out yet (fudge register)."
+              },
+              "formula": "m = max(A, 0) * h * ri",
+              "inputs": {
+                "A": {
+                  "kind": "deposit.footprint_area",
+                  "name": "area in permanent shadow",
+                  "unit": "m2"
+                },
+                "h": {
+                  "kind": "model.cold_trap_thickness",
+                  "name": "thickness of the ice",
+                  "unit": "m"
+                },
+                "ri": {
+                  "kind": "material.ice_density",
+                  "name": "ice's density (Look up: surface ice)",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "Ice in ground that never sees the Sun",
+              "outputs": {
+                "m": {
+                  "kind": "deposit.ice_mass",
+                  "name": "mass of the ice",
+                  "unit": "kg"
+                }
+              },
+              "source": {
+                "doi": "10.1029/2009GL042259",
+                "text": "Spudis, P. D. et al. 2010, Geophysical Research Letters 37, L06204",
+                "where": "the shadowed craters near the Moon's north pole"
+              }
+            },
+            "id": "sse.composition.cold_trap_ice",
+            "inputs": [
+              {
+                "letter": "A",
+                "port": "area"
+              },
+              {
+                "letter": "ri",
+                "port": "ice_density"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "m",
+                "port": "mass"
+              }
+            ],
+            "params": [
+              {
+                "default": 2.0,
+                "description": "thickness of the ice lying in ground that never sees the Sun, m: radar needs tens of its 12.6 cm wavelengths of clean ice to shine as it does (Spudis et al. 2010); 2 m is about the least that does (fudge register)",
+                "letter": "h",
+                "param": "thickness",
+                "range": [
+                  0.0,
+                  1000.0
+                ]
+              }
+            ],
+            "references": [
+              "Spudis, P. D. et al. 2010, Geophysical Research Letters 37, L06204: initial results for the north pole of the Moon from Mini-SAR, Chandrayaan-1 mission; craters in permanent shadow shine in radar as clean ice does. doi:10.1029/2009GL042259"
+            ],
+            "shown": "m = A · h · ρ_ice",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "Mf": 0.018,
+                  "Mp": 0.032,
+                  "m": 1000.0,
+                  "n": 2.0,
+                  "x": 888.8888888888889
+                }
+              ],
+              "explain": {
+                "curious": "Crack a tonne of ice and you get 888 kilograms of oxygen and 112 of hydrogen, always. Nothing is lost: the same atoms are shared out again. That is how a ship turns a comet into a full tank.",
+                "science": "The balanced reaction gives moles used for each mole made, and the molar masses turn moles to kilograms. All of it is taken to react; a real plant leaves some behind."
+              },
+              "formula": "x = max(m, 0) * Mp / (n * Mf)",
+              "inputs": {
+                "Mf": {
+                  "kind": "material.molar_mass",
+                  "name": "its mass for each mole",
+                  "unit": "kg mol-1"
+                },
+                "Mp": {
+                  "kind": "material.molar_mass",
+                  "name": "the made thing's mass for each mole",
+                  "unit": "kg mol-1"
+                },
+                "m": {
+                  "kind": "material.have",
+                  "name": "what there is to make it from",
+                  "unit": "kg"
+                },
+                "n": {
+                  "kind": "material.moles_each",
+                  "name": "moles of it used for each mole made",
+                  "unit": "1"
+                }
+              },
+              "name": "How much can be made from what is there",
+              "outputs": {
+                "x": {
+                  "kind": "material.made",
+                  "name": "how much can be made",
+                  "unit": "kg"
+                }
+              },
+              "source": {
+                "doi": "10.1515/pac-2019-0603",
+                "text": "Prohaska, T. et al. 2022, Pure and Applied Chemistry 94, 573",
+                "where": "standard atomic weights; the rest is the balanced reaction"
+              }
+            },
+            "id": "sse.composition.made_from",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "have"
+              },
+              {
+                "letter": "n",
+                "port": "moles"
+              },
+              {
+                "letter": "Mf",
+                "port": "molar_from"
+              },
+              {
+                "letter": "Mp",
+                "port": "molar_made"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "x",
+                "port": "made"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "moles",
+                "says": "moles"
+              },
+              {
+                "port": "molar_from",
+                "says": "molar mass"
+              }
+            ],
+            "references": [
+              "Prohaska, T. et al. 2022, Standard atomic weights of the elements 2021, Pure and Applied Chemistry 94, 573: the molar masses a balanced reaction turns moles to kilograms with. doi:10.1515/pac-2019-0603"
+            ],
+            "shown": "x = m M_p / (n M_f)",
             "version": "1.0.0"
           }
         ],
@@ -109822,6 +110502,425 @@
             ],
             "shown": "T = 2π √((L/g) (m/3 + M) / (m/2 + M))",
             "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "G": 400000000000000.0,
+                  "a": 3263.370539419597,
+                  "b": 318.3705394195972,
+                  "c": 0.0,
+                  "q": 382986257.65603787,
+                  "r": 385000000.0,
+                  "v": 2945.0
+                }
+              ],
+              "explain": {
+                "curious": "A ship leaving a moon has to climb away from the planet too. This is the speed, and the direction, that ends up going the right way once the planet lets go.",
+                "science": "The velocity at a place whose hyperbola has the wanted excess velocity, in two parts: D + v/2 along the excess velocity and D − v/2 along the line from the world, with D² = GM/(r(1 + cos θ)) + v²/4. Run backwards it is the speed on arrival. Its lowest point says whether the path would meet the ground."
+              },
+              "formula": "D = if c <= -1 then v else sqrt(G / (r * (1 + c)) + v * v / 4)\na = D + v / 2\nb = D - v / 2\nh = r * sqrt(max(0, 1 - c * c)) * a\ne = sqrt(1 + (h * v / G) * (h * v / G))\nq = h * h / G / (1 + e)",
+              "inputs": {
+                "G": {
+                  "kind": "flight.pull_strength",
+                  "name": "the world's pull: the gravitational constant times its mass",
+                  "unit": "m3 s-2"
+                },
+                "c": {
+                  "kind": "flight.way_cosine",
+                  "name": "how far the way out points away from the world: 1 straight away, 0 across, -1 straight at it",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "flight.distance_out",
+                  "name": "distance from the world's middle",
+                  "unit": "m"
+                },
+                "v": {
+                  "kind": "flight.excess_speed",
+                  "name": "speed left once clear of the world",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "The speed that leaves a world the way you want to go",
+              "outputs": {
+                "a": {
+                  "kind": "flight.speed_along",
+                  "name": "speed needed along the way out",
+                  "unit": "m s-1"
+                },
+                "b": {
+                  "kind": "flight.speed_along",
+                  "name": "speed needed straight away from the world, added to that",
+                  "unit": "m s-1"
+                },
+                "q": {
+                  "kind": "flight.lowest",
+                  "name": "closest the whole path comes to the world's middle",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.2514/4.861543",
+                "text": "Battin, R. H. 1999, An Introduction to the Mathematics and Methods of Astrodynamics, revised edn, AIAA",
+                "where": "the two parts along the way out and along the line from the world"
+              }
+            },
+            "id": "sse.flight.speed_for_way_out",
+            "inputs": [
+              {
+                "letter": "G",
+                "port": "pull_strength"
+              },
+              {
+                "letter": "r",
+                "port": "distance_out"
+              },
+              {
+                "letter": "v",
+                "port": "excess_speed"
+              },
+              {
+                "letter": "c",
+                "port": "way_cosine"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "a",
+                "port": "speed_along_way"
+              },
+              {
+                "letter": "b",
+                "port": "speed_outward"
+              },
+              {
+                "letter": "q",
+                "port": "lowest"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "pull_strength",
+                "says": "the world's pull"
+              },
+              {
+                "port": "distance_out",
+                "says": "the distance"
+              }
+            ],
+            "references": [
+              "Battin, R. H. 1999, An Introduction to the Mathematics and Methods of Astrodynamics, revised edn, AIAA: the velocity at a place that gives a wanted excess velocity. doi:10.2514/4.861543"
+            ],
+            "shown": "v = (D + v∞/2) ŝ + (D − v∞/2) r̂",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "G": 400000000000000.0,
+                  "l": 7008100.000000001,
+                  "o": 227.8397473024476,
+                  "q": 3.0977759215792724,
+                  "r": 385000000.0,
+                  "s": 192.7825887699251,
+                  "t": 357407.9743361199,
+                  "u": 10590.787328437258
+                },
+                {
+                  "G": 400000000000000.0,
+                  "l": 7008100.000000001,
+                  "o": 2028.9485799187378,
+                  "q": 2.7628168029674245,
+                  "r": 385000000.0,
+                  "s": 196.2457490472291,
+                  "t": 145643.39854842256,
+                  "u": 10781.040993019964
+                }
+              ],
+              "explain": {
+                "curious": "One push in low orbit throws a ship up towards the Moon. A bit more push gets it there much sooner: five days at the gentlest, about three the way Apollo went.",
+                "science": "From the low point the path keeps its energy and its turning. Those give both speeds at the moon's distance, and Kepler's equation the time. Below escape speed the path is an ellipse, above it a hyperbola. Coming home is the same path run backwards. A start too slow to reach that far gives the time to its highest point."
+              },
+              "formula": "e = l * u * u / G - 1\nh = l * u\ns = h / r\no = sqrt(max(0, u * u - 2 * G / l + 2 * G / r - s * s))\nk = abs(2 / l - u * u / G)\ny = r * o * sqrt(k / G) / e\nE = atan2(y, (1 - r * k) / e)\nm = if e < 1 then E - e * sin(E) else e * y - ln(y + sqrt(y * y + 1))\nt = m / sqrt(G * k * k * k)\nq = atan2(h * o / G, h * h / (G * r) - 1)",
+              "inputs": {
+                "G": {
+                  "kind": "flight.pull_strength",
+                  "name": "the world's pull: the gravitational constant times its mass",
+                  "unit": "m3 s-2"
+                },
+                "l": {
+                  "kind": "flight.lowest",
+                  "name": "where the climb starts, from the world's middle",
+                  "unit": "m"
+                },
+                "r": {
+                  "kind": "flight.distance_out",
+                  "name": "distance from the world's middle",
+                  "unit": "m"
+                },
+                "u": {
+                  "kind": "flight.speed_along",
+                  "name": "speed at the start, level with the ground",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "The climb from low orbit to a moon",
+              "outputs": {
+                "o": {
+                  "kind": "flight.speed_along",
+                  "name": "speed away from the world on getting there",
+                  "unit": "m s-1"
+                },
+                "q": {
+                  "kind": "flight.turned",
+                  "name": "how far round the world it has gone by then, as an angle in radians",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "flight.speed_along",
+                  "name": "speed across, on getting there",
+                  "unit": "m s-1"
+                },
+                "t": {
+                  "kind": "flight.flight_time",
+                  "name": "time to get there",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "doi": "10.1016/C2011-0-69685-1",
+                "text": "Curtis, H. D. 2014, Orbital Mechanics for Engineering Students, 3rd edn, Butterworth-Heinemann",
+                "where": "energy, angular momentum and Kepler's equation, for an ellipse and a hyperbola"
+              }
+            },
+            "id": "sse.flight.rise_from_low_point",
+            "inputs": [
+              {
+                "letter": "G",
+                "port": "pull_strength"
+              },
+              {
+                "letter": "l",
+                "port": "lowest"
+              },
+              {
+                "letter": "u",
+                "port": "low_speed"
+              },
+              {
+                "letter": "r",
+                "port": "distance_out"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "t",
+                "port": "rise_time"
+              },
+              {
+                "letter": "o",
+                "port": "speed_outward"
+              },
+              {
+                "letter": "s",
+                "port": "speed_across"
+              },
+              {
+                "letter": "q",
+                "port": "turned"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "pull_strength",
+                "says": "the world's pull"
+              },
+              {
+                "port": "lowest",
+                "says": "the lowest point"
+              },
+              {
+                "port": "low_speed",
+                "says": "the speed there"
+              },
+              {
+                "port": "distance_out",
+                "says": "the distance"
+              }
+            ],
+            "references": [
+              "Curtis, H. D. 2014, Orbital Mechanics for Engineering Students, 3rd edn, Butterworth-Heinemann: speed and time along an orbit (chapters 2 and 3). doi:10.1016/C2011-0-69685-1"
+            ],
+            "shown": "t from Kepler's equation; v² − 2GM/r is kept",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "k": 0.986,
+                  "u": 3000000.0,
+                  "v": 42000.0
+                },
+                {
+                  "k": 0.7840909090909091,
+                  "u": 8800.0,
+                  "v": 1900.0
+                }
+              ],
+              "explain": {
+                "curious": "Scooping fuel from a giant planet is not free. Every kilogram caught was standing still, and the ship has to pull it up to its own speed.",
+                "science": "Air taken in at speed v slows the ship by its momentum, v for each kilogram. Winning that back takes v/u kilograms of propellant pushed out at u. What is left is 1 − v/u, so an engine gains only where its exhaust is faster than the orbit: about 42 km/s at Jupiter and 2 km/s high over Titan."
+              },
+              "formula": "k = 1 - v / u",
+              "inputs": {
+                "u": {
+                  "kind": "ship.exhaust_speed",
+                  "name": "speed of its exhaust",
+                  "unit": "m s-1"
+                },
+                "v": {
+                  "kind": "flight.closing_speed",
+                  "name": "speed the ship meets the air at",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "What a ship keeps of the air it scoops",
+              "outputs": {
+                "k": {
+                  "kind": "flight.skim_kept",
+                  "name": "share of what it scoops that it keeps; none or less, it loses by scooping",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Demetriades, S. T. 1959, Journal of the British Interplanetary Society 17, 114",
+                "url": "https://www.osti.gov/biblio/4212027",
+                "where": "the idea; the balance of momentum is worked out here"
+              }
+            },
+            "id": "sse.flight.skim_kept",
+            "inputs": [
+              {
+                "letter": "v",
+                "port": "closing_speed"
+              },
+              {
+                "letter": "u",
+                "port": "exhaust_speed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "k",
+                "port": "skim_kept"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "exhaust_speed",
+                "says": "the exhaust's speed"
+              }
+            ],
+            "references": [
+              "Demetriades, S. T. 1959, Journal of the British Interplanetary Society 17, 114: a ship that gathers a world's upper air as it flies and holds its speed by pushing some of it back out. The share kept is the balance of momentum, worked out here. https://www.osti.gov/biblio/4212027"
+            ],
+            "shown": "k = 1 − v/u",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "G": 400000000000000.0,
+                  "r": 385000000.0,
+                  "v": 2945.0,
+                  "w": 2259.569304123963
+                }
+              ],
+              "explain": {
+                "curious": "A moon is already racing round its planet. Leave the way it is going and you start with that speed for free.",
+                "science": "The speed that leaves the planet with v to spare, √(v² + 2GM/r), less the moon's own circular speed √(GM/r). It is the least it can be; the real day's figure, from where the moon really is, is never lower for a round orbit."
+              },
+              "formula": "w = sqrt(v * v + 2 * G / r) - sqrt(G / r)",
+              "inputs": {
+                "G": {
+                  "kind": "flight.pull_strength",
+                  "name": "the world's pull: the gravitational constant times its mass",
+                  "unit": "m3 s-2"
+                },
+                "r": {
+                  "kind": "flight.distance_out",
+                  "name": "distance of the moon from the planet's middle",
+                  "unit": "m"
+                },
+                "v": {
+                  "kind": "flight.excess_speed",
+                  "name": "speed left once clear of the planet",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "What a moon's own motion gives a ship leaving its planet",
+              "outputs": {
+                "w": {
+                  "kind": "flight.excess_speed",
+                  "name": "speed needed past the moon, leaving the way it is going",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/C2011-0-69685-1",
+                "text": "Curtis, H. D. 2014, Orbital Mechanics for Engineering Students, 3rd edn, Butterworth-Heinemann",
+                "where": "escape speed and circular speed at one distance"
+              }
+            },
+            "id": "sse.flight.clear_of_planet",
+            "inputs": [
+              {
+                "letter": "G",
+                "port": "pull_strength"
+              },
+              {
+                "letter": "r",
+                "port": "distance_out"
+              },
+              {
+                "letter": "v",
+                "port": "excess_speed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "w",
+                "port": "speed_past_moon"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "pull_strength",
+                "says": "the world's pull"
+              },
+              {
+                "port": "distance_out",
+                "says": "the distance"
+              }
+            ],
+            "references": [
+              "Curtis, H. D. 2014, Orbital Mechanics for Engineering Students, 3rd edn, Butterworth-Heinemann: speed and time along an orbit (chapters 2 and 3). doi:10.1016/C2011-0-69685-1"
+            ],
+            "shown": "w = √(v∞² + 2GM/r) − √(GM/r)",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.flight",
@@ -142444,6 +143543,20 @@
         "range": null
       },
       {
+        "description": "how much of a world is empty gaps, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "body.void_share",
+        "range": null
+      },
+      {
         "description": "how deep the world's water and ice lie",
         "dim": [
           1,
@@ -145398,6 +146511,20 @@
         "range": null
       },
       {
+        "description": "iron oxide's share of a world's rock by mass, from its makeup and density",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "composition.rock_feo_share",
+        "range": null
+      },
+      {
         "description": "elementary charge, read from the master data sheet",
         "dim": [
           0,
@@ -146403,6 +147530,20 @@
           0
         ],
         "id": "deposit.grade",
+        "range": null
+      },
+      {
+        "description": "mass of ice lying in permanent shadow",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "deposit.ice_mass",
         "range": null
       },
       {
@@ -149556,6 +150697,20 @@
         "range": null
       },
       {
+        "description": "distance of a craft from the middle of the world it goes round",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.distance_out",
+        "range": null
+      },
+      {
         "description": "drag coefficient times the area it is counted on",
         "dim": [
           2,
@@ -149637,6 +150792,20 @@
           0
         ],
         "id": "flight.engine_swivel",
+        "range": null
+      },
+      {
+        "description": "speed a craft has left once clear of a world",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.excess_speed",
         "range": null
       },
       {
@@ -149976,6 +151145,20 @@
         "range": null
       },
       {
+        "description": "closest a craft's path comes to a world's middle",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.lowest",
+        "range": null
+      },
+      {
         "description": "speed of a craft at the lowest point of its way down from orbit",
         "dim": [
           1,
@@ -150029,6 +151212,20 @@
           0
         ],
         "id": "flight.proper_speed",
+        "range": null
+      },
+      {
+        "description": "the pull of a world: the gravitational constant times its mass",
+        "dim": [
+          3,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.pull_strength",
         "range": null
       },
       {
@@ -150141,6 +151338,20 @@
           0
         ],
         "id": "flight.sink_rate",
+        "range": null
+      },
+      {
+        "description": "share of the air a ship scoops that is left once its speed is won back",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.skim_kept",
         "range": null
       },
       {
@@ -150312,6 +151523,20 @@
         "range": null
       },
       {
+        "description": "angle a craft has gone round a world",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.turned",
+        "range": null
+      },
+      {
         "description": "share of a turn that is done",
         "dim": [
           0,
@@ -150379,6 +151604,20 @@
           0
         ],
         "id": "flight.way",
+        "range": null
+      },
+      {
+        "description": "cosine of the angle between a craft's way out and the line from the world",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.way_cosine",
         "range": null
       },
       {
@@ -156055,6 +157294,20 @@
         "range": null
       },
       {
+        "description": "depth of a world's crust",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.crust_thickness",
+        "range": null
+      },
+      {
         "description": "mean density of the convecting, conducting region that runs the dynamo",
         "dim": [
           -3,
@@ -156391,6 +157644,20 @@
         "range": null
       },
       {
+        "description": "mass of a body's metal",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.metal_mass",
+        "range": null
+      },
+      {
         "description": "temperature of the rock",
         "dim": [
           0,
@@ -156587,6 +157854,20 @@
         "range": null
       },
       {
+        "description": "share of a world's unsorted matter that lies within a crust's depth of its surface",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.unsorted_skin_share",
+        "range": null
+      },
+      {
         "description": "dynamic viscosity of a world's insides over long times: how slowly the solid rock or ice creeps",
         "dim": [
           -1,
@@ -156616,6 +157897,20 @@
           0.0,
           1.0
         ]
+      },
+      {
+        "description": "mass of a body's water and ice",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.water_mass",
+        "range": null
       },
       {
         "description": "effective height-integrated Pedersen conductance of one hemisphere's ionosphere",
@@ -159236,6 +160531,20 @@
         "range": null
       },
       {
+        "description": "how much there is of something to make another thing from",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "material.have",
+        "range": null
+      },
+      {
         "description": "density of ice at low pressure",
         "dim": [
           -3,
@@ -159261,6 +160570,20 @@
           0
         ],
         "id": "material.ice_strength",
+        "range": null
+      },
+      {
+        "description": "iron a birth cloud held for each kilogram of its rock without iron",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "material.iron_for_rock",
         "range": null
       },
       {
@@ -159306,6 +160629,20 @@
         "range": null
       },
       {
+        "description": "how much can be made of something from what there is",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "material.made",
+        "range": null
+      },
+      {
         "description": "temperature at which a pure substance's solid melts",
         "dim": [
           0,
@@ -159317,6 +160654,20 @@
           0
         ],
         "id": "material.melting_point",
+        "range": null
+      },
+      {
+        "description": "density of metal at low pressure",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "material.metal_density",
         "range": null
       },
       {
@@ -159345,6 +160696,20 @@
           0
         ],
         "id": "material.molar_mass",
+        "range": null
+      },
+      {
+        "description": "moles used of one thing for each mole made of another",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "material.moles_each",
         "range": null
       },
       {

@@ -10,7 +10,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { constant, campaignSecond, flightClock, tonnesWords, flightNow, nextStopLeg, flyParty, partyFlying, cancelFlying, tanksLeft, voyageLegs, voyageEnd_s, spanWords, daySpanWords, stageWords, tanksWords, type Flight, type PartyShip } from "../../../ui-contract/src/index.ts";
-  import { IN_SYSTEM_SHIPS, labelLanes, placeHash, voyageStart, withPartyChoice, partyShipNow, fuelGauges, type FuelShip, type FuelTank, type NavShip, shipChoices, shipToSend, MINIMISE_WORDS, navFromScene, orbitAxis, viewOptions, DEFAULT_VIEW, VOYAGE_CONTROLS, powerWords, nowhereWords, type Json, type Minimise, type ShipAtWorldAsk, type SystemScene, type SystemVoyagePlan, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { IN_SYSTEM_SHIPS, labelLanes, placeHash, voyageStart, withPartyChoice, partyShipNow, fuelGauges, type FuelShip, type FuelTank, type NavShip, shipChoices, shipToSend, MINIMISE_WORDS, navFromScene, moonsIn, orbitAxis, viewOptions, DEFAULT_VIEW, VOYAGE_CONTROLS, powerWords, nowhereWords, type Json, type Minimise, type ShipAtWorldAsk, type SystemScene, type SystemVoyagePlan, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { legOfCourse, poisFromPlaces, type PointOfInterest, mayFly, moveState, riskWord, type Course, type CourseRow, type FlightAim, type FlightDials, type FlightNowRead, type PlaceRow, type RouteAsk, type RoutePlan } from "../../../ui-contract/src/index.ts";
   import AtWorld from "./AtWorld.svelte";
   import HopPanel from "./HopPanel.svelte";
@@ -75,6 +75,10 @@
   // flight computer, the place list, committing and changing a flight): the system itself on the GM's seat, else the
   // chart's own numbers. One system, so the two planners on this screen can never read two.
   const where = $derived(!scene.fixture && gm ? { system: scene.system } : fromScene.nav ? { nav: fromScene.nav } : null);
+  /** Where a voyage may start or end: the worlds, and their moons where the kernel reads the system itself (RF4). */
+  const reach = $derived(fromScene.bodies.flatMap((b) => [b.address, ...(where && "system" in where ? moonsIn(scene, b.address).map((m) => m.address) : [])]));
+  /** Its world's place in the list, from the star out: a moon's planet, or the world itself. */
+  const worldAt = (a: string) => fromScene.bodies.findIndex((b) => b.address === a || b.address === scene.subjects.find((s) => s.address === a)?.parent);
   let home = $state("");
   let from = $state("");
   let to = $state("");
@@ -89,14 +93,14 @@
     const nav = fromScene.nav;
     if (!bs.length || !nav) return;
     untrack(() => {
-      if (bs.some((b) => b.address === from)) return;
+      if (reach.includes(from)) return;
       // A port if there is one, else the first world in the temperate zone (where people often live), else the first.
       const port = nav.bodies.find((b) => (b as { port?: boolean }).port)?.address;
       const zone = scene.subjects.find((x) => x.kind === "zone" && x.band_au);
       const inZone = zone ? nav.bodies.find((b) => b.a_au >= zone.band_au![0] && b.a_au <= zone.band_au![1])?.address : undefined;
-      from = home = voyageStart(bs.map((b) => b.address), ctx.workspace.party, ctx.workspace.selection, port ?? inZone ?? bs[0]!.address);
+      from = home = voyageStart(reach, ctx.workspace.party, ctx.workspace.selection, port ?? inZone ?? bs[0]!.address);
       visited = [from];
-      const i = bs.findIndex((b) => b.address === from);
+      const i = worldAt(from);
       to = bs[i + 1 < bs.length ? i + 1 : Math.max(0, i - 1)]!.address;
     });
   });
@@ -110,7 +114,7 @@
     const bs = fromScene.bodies;
     untrack(() => {
       if (!bs.length || !from) return;
-      const places = bs.map((b) => b.address);
+      const places = reach;
       const s = voyageStart(places, party, ctx.workspace.selection, from);
       // With the party's ship here, a world picked on the chart is where to go ("Voyage to here"), not where to start.
       const picked = party && places.includes(party.at) ? voyageStart(places, null, ctx.workspace.selection, "") : "";
@@ -119,7 +123,7 @@
       from = home = s;
       visited = [s];
       if (to === s || !to) {
-        const i = bs.findIndex((b) => b.address === s);
+        const i = worldAt(s);
         to = bs[i + 1 < bs.length ? i + 1 : Math.max(0, i - 1)]!.address;
       }
     });
@@ -129,7 +133,7 @@
   $effect(() => {
     const bs = fromScene.bodies;
     if (adrift || mode !== "to" || !from || to !== from || bs.length < 2) return;
-    const i = bs.findIndex((b) => b.address === from);
+    const i = worldAt(from);
     to = bs[i + 1 < bs.length ? i + 1 : Math.max(0, i - 1)]!.address;
   });
 
@@ -213,10 +217,12 @@
   const H = 232;
   const AXIS_Y = 160;
   const real = $derived(viewOptions(VOYAGE_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW).shown.scale === "real");
-  const x = $derived(orbitAxis(W, places, 28, real));
+  const axis = $derived(orbitAxis(W, places, 28, real));
+  /** A moon stands just past its planet, whose way round the star it shares. */
+  const px = (p: { address: string; a_au: number }) => axis(p.a_au) + (fromScene.bodies.some((b) => b.address === p.address) || p.address.startsWith("belt:") ? 0 : 14);
   // Names in up to four rows under the axis, none overlapping; the start and the goal always get theirs.
   const LANES = 4;
-  const lanes = $derived(labelLanes(places.map((p) => ({ x: x(p.a_au), width: p.name.length * 6.6, first: p.address === from || p.address === v?.to || p.address === to })), LANES));
+  const lanes = $derived(labelLanes(places.map((p) => ({ x: px(p), width: p.name.length * 6.6, first: p.address === from || p.address === v?.to || p.address === to })), LANES));
   const farAu = $derived(Math.max(1, ...places.map((p) => p.a_au)));
   const at = (a: string) => places.find((p) => p.address === a);
   const arcs = $derived(
@@ -224,7 +230,7 @@
       const a = at(l.from);
       const b = at(l.to);
       if (!a || !b) return [];
-      const [x1, x2] = [x(a.a_au), x(b.a_au)];
+      const [x1, x2] = [px(a), px(b)];
       const lift = Math.min(120, 24 + Math.abs(x2 - x1) * 0.35);
       return [{ i, l, d: `M ${x1} ${AXIS_Y} Q ${(x1 + x2) / 2} ${AXIS_Y - lift * 2} ${x2} ${AXIS_Y}` }];
     }),
@@ -264,7 +270,7 @@
   }
   /** A press on the map in pick mode: a world of this system is a destination; anything else is not (yet). */
   function pickOnMap(a: string) {
-    if (fromScene.bodies.some((b) => b.address === a)) pick(a);
+    if (reach.includes(a)) pick(a);
   }
   function dropStop(i: number) {
     stops = stops.filter((_, j) => j !== i);
@@ -529,7 +535,7 @@
           const a = at(l.from);
           const b = at(l.to);
           if (!a || !b) return [];
-          const [x1, x2] = [x(a.a_au), x(b.a_au)];
+          const [x1, x2] = [px(a), px(b)];
           const lift = Math.min(120, 24 + Math.abs(x2 - x1) * 0.35);
           const cy = AXIS_Y - lift * 2;
           const t = fnow?.leg === i && fnow.stage === "flying" ? fnow.share : null;
@@ -561,7 +567,7 @@
   <div class="head">
     <h2>Voyages in {scene.title || "this system"}</h2>
     {#if shipInfo}<span class="muted">{shipInfo.name}: {shipInfo.drive}</span>{/if}
-    <p class="lede">Transfers wait for their windows; the computer refuels where the ship can use what it finds: a giant to skim, ice to crack or a port that stocks its fuel. Pick a world or a belt to go there.</p>
+    <p class="lede">Transfers wait for their windows; the computer refuels where a world holds what the ship burns and it has the gear to take it, or at a port that stocks its fuel. Pick a world, one of its moons, or a belt to go there.</p>
   </div>
 
   {#if fromScene.notes.length && !fromScene.nav}<p class="warn">{fromScene.notes[0]}</p>{/if}
@@ -587,7 +593,7 @@
     <line class="base" x1="16" y1={AXIS_Y} x2={W - 16} y2={AXIS_Y} />
     <text class="scale-note" x={W - 16} y="14" text-anchor="end" data-axis-scale={real ? "real" : "readable"}>{real ? `to scale: ${farAu < 10 ? farAu.toFixed(1) : Math.round(farAu)} AU across` : "by the log of each orbit's size"}</text>
     {#each places.filter((p) => p.belt) as p (p.address)}
-      <rect class="belt" x={x(p.a_au) - 10} y={AXIS_Y - 6} width="20" height="12" rx="6" />
+      <rect class="belt" x={axis(p.a_au) - 10} y={AXIS_Y - 6} width="20" height="12" rx="6" />
     {/each}
     {#if flightArcs.length}
       {#each flightArcs as a (a.i)}<path class="arc" class:pencil={!a.flown} d={a.d} />{/each}
@@ -599,8 +605,8 @@
           {@const a = at(l.from)}
           {@const b = at(l.to)}
           {#if a && b}
-            {@const x1 = x(a.a_au)}
-            {@const x2 = x(b.a_au)}
+            {@const x1 = px(a)}
+            {@const x2 = px(b)}
             {@const lift = Math.min(120, 24 + Math.abs(x2 - x1) * 0.35)}
             <path class="arc later" d="M {x1} {AXIS_Y} Q {(x1 + x2) / 2} {AXIS_Y - lift * 2} {x2} {AXIS_Y}" />
           {/if}
@@ -608,14 +614,14 @@
       {/each}
     {/if}
     {#each places as p, i (p.address)}
-      {@const px = x(p.a_au)}
+      {@const cx = px(p)}
       <g class="place" class:here={p.address === from} class:dest={v && p.address === v.to} class:seen={visited.includes(p.address)}>
-        {#if p.fuel.length}<circle class="fuel" cx={px} cy={AXIS_Y} r="8" />{/if}
-        <circle class="dot" cx={px} cy={AXIS_Y} r={p.address === from || (v && p.address === v.to) ? 5 : 3} />
-        {#if v && p.address === v.to}<circle class="goal" cx={px} cy={AXIS_Y} r="11" />{/if}
-        {#if lanes[i] !== null && lanes[i] !== undefined}<text x={px} y={AXIS_Y + 22 + lanes[i]! * 14} text-anchor="middle" data-label-lane={lanes[i]}>{p.name}</text>{/if}
+        {#if p.fuel.length}<circle class="fuel" cx={cx} cy={AXIS_Y} r="8" />{/if}
+        <circle class="dot" cx={cx} cy={AXIS_Y} r={p.address === from || (v && p.address === v.to) ? 5 : 3} />
+        {#if v && p.address === v.to}<circle class="goal" cx={cx} cy={AXIS_Y} r="11" />{/if}
+        {#if lanes[i] !== null && lanes[i] !== undefined}<text x={cx} y={AXIS_Y + 22 + lanes[i]! * 14} text-anchor="middle" data-label-lane={lanes[i]}>{p.name}</text>{/if}
         <title>{p.name}</title>
-        <circle class="hit" role="button" tabindex="-1" aria-label={p.name} data-place={p.address} cx={px} cy={AXIS_Y} r="12" onclick={() => pick(p.address)} onkeydown={(e) => e.key === "Enter" && pick(p.address)} />
+        <circle class="hit" role="button" tabindex="-1" aria-label={p.name} data-place={p.address} cx={cx} cy={AXIS_Y} r="12" onclick={() => pick(p.address)} onkeydown={(e) => e.key === "Enter" && pick(p.address)} />
       </g>
     {/each}
   </svg>
@@ -635,7 +641,7 @@
       course={purpose !== "move" && computerOn && !live ? (shownCourse?.track ?? null) : null}
       {gm}
       moving={moveName}
-      onworld={(a) => (purpose === "move" ? fromScene.bodies.some((b) => b.address === a) && (moveWorld = a) : pickOnMap(a))}
+      onworld={(a) => (purpose === "move" ? reach.includes(a) && (moveWorld = a) : pickOnMap(a))}
       onplace={pickPlace}
       onmove={moveShip}
     />

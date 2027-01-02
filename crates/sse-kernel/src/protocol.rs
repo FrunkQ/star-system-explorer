@@ -2498,7 +2498,9 @@ pub enum Request {
     /// kinds from `provides.other.resources`, or any element id or `h2o`
     /// straight from the sheet; left out, every pack kind) within the
     /// kind's reach (crust, sea, air, surface or whole), read off
-    /// `read_composition` at Survey. No dice; no surface stage runs.
+    /// `read_composition` at Survey. No dice; no surface stage runs. With a
+    /// `ship` (RF2), each world also says whether it could fill its tanks
+    /// there (`refuel`: answer, how or why not, the most aboard in kg).
     #[op(
         trivial,
         reads,
@@ -2516,6 +2518,9 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         at_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        ship: Option<crate::nav::ShipArg>,
     },
     /// Magnitudes in photometric bands (night sky Y2, light side): for each
     /// of `stars` (a photosphere: `temperature_k` with `radius_m` or
@@ -5082,6 +5087,76 @@ pub enum Request {
         meet_m: Option<f64>,
         run_s: f64,
     },
+    /// DV1: a dive from a craft's parking orbit to a level in a world's air, a stop there, and the climb back:
+    /// whether it can, in words, with the fuel and time each way, how its hull stands the pressure and the
+    /// warmth, and what it gains by filling up. Any craft, any world with air. Too deep is told, never refused.
+    #[op(
+        heavy,
+        reads,
+        answers = "dive_planned",
+        edge = "the world's own conditions, one way down and up to three climbs (a second native)"
+    )]
+    PlanDive {
+        /// The world: its address, or a weather fixture's name.
+        world: String,
+        #[serde(default)]
+        #[ts(optional)]
+        lat: Option<f64>,
+        /// How deep: the pressure of the level. Absent: where `station` floats, or where `ship` is in the air.
+        #[serde(default)]
+        #[ts(optional)]
+        bar: Option<f64>,
+        /// The station it goes to, by address: its level, and where over the world it is as the craft gets there.
+        #[serde(default)]
+        #[ts(optional)]
+        station: Option<String>,
+        /// The craft's own address: it leaves and comes back to the orbit it goes round in, and in the air already
+        /// (or docked to something there) only the climb is planned.
+        #[serde(default)]
+        #[ts(optional)]
+        ship: Option<String>,
+        /// It comes from a parking orbit it is not in yet, on a journey planned ahead: where the record has it is not asked.
+        #[serde(default)]
+        #[ts(optional)]
+        ahead: Option<bool>,
+        /// Over what longitude it is to get to its level (default 0).
+        #[serde(default)]
+        #[ts(optional)]
+        lon: Option<f64>,
+        /// When it starts down, or up (default `at_s`).
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        start_s: Option<i64>,
+        /// The craft, as `plan_descent`'s `lander` gives one.
+        #[ts(type = "{ design: string } | { build: unknown, year?: number } | unknown")]
+        craft: serde_json::Value,
+        /// What it has aboard in its parking orbit, t (default full).
+        #[serde(default)]
+        #[ts(optional)]
+        aboard_t: Option<f64>,
+        /// It hangs on a station there, its engines at rest; else they hold it up.
+        #[serde(default)]
+        #[ts(optional)]
+        docked: Option<bool>,
+        /// The most propellant it can take on there, t (default none).
+        #[serde(default)]
+        #[ts(optional)]
+        takes_t: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        stays_s: Option<f64>,
+        /// The parking orbit, in the world's radii from its middle (default the one `ship` is in, else the planner's).
+        #[serde(default)]
+        #[ts(optional)]
+        parking_radii: Option<f64>,
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+        /// Tell where its hull really gives way too: the GM's alone, refused to any other seat. Without it only its makers' rating is told.
+        #[serde(default)]
+        #[ts(optional)]
+        true_limit: Option<bool>,
+    },
     /// HL1: a ship held low over a world on her engines, leaning the way she
     /// flies, with a line let down into its air: the speed her lean goes
     /// with, how the line lies and how hard it pulls, what stirs the air
@@ -5375,6 +5450,16 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         fill: Option<String>,
+        /// Something already made that hangs under the envelope (DV2), t: a
+        /// station or a ship given one; with no people asked for, that alone.
+        #[serde(default)]
+        #[ts(optional)]
+        hangs_t: Option<f64>,
+        /// What craft may weigh, docked to it at once, t: its envelope holds
+        /// them up as well.
+        #[serde(default)]
+        #[ts(optional)]
+        docks_t: Option<f64>,
         /// What its dishes are for (BM7), ids of the rules' `radio.links`: who
         /// it talks to and what it listens for. The answer's `links` say how
         /// many dishes each takes and how wide; one whose distance is a share
@@ -5681,7 +5766,12 @@ pub enum Request {
     /// stretched by the ship's slack (1 less `ship.discipline`, from the
     /// ship, else its `ship.owner`, else 0.5) times a keyed draw on the
     /// universe seed, the ship's address and its stop count. Only stopped
-    /// time stretches. A no from `can_fly`, or a leg longer than
+    /// time stretches. A stop with `do: "refuel"` (RF3) fills the tanks (to
+    /// `amount_t` tonnes, else full) and makes up the stores aboard from what
+    /// the world there holds and the ship has the gear to use, over the
+    /// pack's refuelling days; the world's own amounts go down by what was
+    /// used. Where it cannot, that is a no (`refuel_if_can`: it goes on
+    /// without). A no from `can_fly`, or a leg longer than
     /// `max_leg_days`, flies nothing and says why. The answer is
     /// `commit_flight`'s flight, the verdict and each stop's hold.
     #[op(
@@ -6653,7 +6743,9 @@ pub enum Request {
         at_s: Option<i64>,
     },
     /// Start `program` on `address` (an object whose template lists it),
-    /// driving `seat` (a program seat naming that program). GM machine only.
+    /// driving `seat` (a program seat naming that program). A program that
+    /// only flies standing orders needs no `seat`, and runs on anything whose
+    /// `orders.ship_role` names it (RF3). GM machine only.
     #[op(
         trivial,
         writes,
@@ -6665,7 +6757,9 @@ pub enum Request {
     AttachProgram {
         address: String,
         program: String,
-        seat: String,
+        #[serde(default)]
+        #[ts(optional)]
+        seat: Option<String>,
         at_s: i64,
     },
     /// Stop the program on `address`. GM machine only.
@@ -9570,6 +9664,10 @@ pub enum Response {
         sums: serde_json::Value,
     },
     /// `hang_line`: `{ship, line, end, air, run?}`.
+    DivePlanned {
+        #[ts(type = "unknown")]
+        dive: serde_json::Value,
+    },
     LineHangs {
         #[ts(type = "unknown")]
         hang: serde_json::Value,

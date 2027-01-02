@@ -202,9 +202,12 @@ export async function view(page, group, option, scope = page.locator(".viewbar [
   // Chart is one button with two faces: "Chart" here is its flat one and "3D" its turned one, pressed until it says so.
   if (group === "View style" && (option === "Chart" || option === "3D")) {
     const at = (await page.locator("[data-frame-chips]").count()) ? page.locator("[data-frame-chips]").first() : scope;
-    const face = async () => ((await at.getAttribute("data-chart-face")) ?? "");
+    // The picture tips over, or up to lie flat, before or after the button says so: read once it is still.
+    const still = () => page.waitForFunction(() => !document.querySelector("[data-tipping]"), null, { timeout: 15000 });
+    const face = async () => (await still(), (await at.getAttribute("data-chart-face")) ?? "");
     await view(page, group, /^Chart/, scope);
     if (option === "3D" ? (await face()) === "flat" : (await face()) === "turned") await view(page, group, /^Chart/, scope);
+    await still();
     return;
   }
   let g = scope.getByRole("group", { name: group, exact: true });

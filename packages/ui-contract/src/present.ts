@@ -24,7 +24,7 @@ export const fromPresent = (s: number | bigint): bigint => PRESENT_S + (typeof s
  * the present. A fixture keeps its own clock and is passed as it is.
  */
 export const FLIGHT_OPS: ReadonlySet<string> = new Set([
-  "plan_route", "log_flight", "flight_log", "solve_flight", "can_fly", "places_for", "commit_flight", "change_flight",
+  "plan_route", "log_flight", "flight_log", "solve_flight", "can_fly", "places_for", "commit_flight", "change_flight", "plan_dive",
   "flight_now", "flight_figures", "ships_at", "flight_track", "ship_at_world", "jump_map", "window_view", "plan_voyage",
   "mount_construct", "release_construct", "line_construct", "point_construct", "transfer_propellant", "craft_limits", "destroy_craft", "amend_break", "doors_of", "ask_door",
 ]);

@@ -247,7 +247,9 @@ try {
     await arrived();
   };
   const here = ".ys [data-level-page='local'] [data-system]";
-  await wheelTo("out", "[data-galaxy-3d] [data-place-mark]");
+  // The hand stops at the level itself: its mark comes with a read of its own, and turned on through that the wheel passes the level.
+  const out = async () => (await wheelTo("out", "[data-galaxy-3d]"), await page.locator("[data-galaxy-3d] [data-place-mark]").first().waitFor({ timeout: 60000 }));
+  await out();
   await wheelTo("in", here);
   // UR6: and on into the system under the hand and back out to the stars, with no press.
   const into = ys.locator("svg a.sys", { hasText: "Anchor" });
@@ -267,10 +269,11 @@ try {
   await wheelTo("out", here);
   const [back, sheet2] = [await into.boundingBox(), await map.boundingBox()];
   assert.ok(back && back.x + back.width > sheet2.x && back.x < sheet2.x + sheet2.width, "and out of it again, at that system");
-  await wheelTo("out", "[data-galaxy-3d] [data-place-mark]");
+  await out();
   await wheelTo("in", here);
   await view(page, "View style", "Chart");
-  await wheelTo("out", ".gal [data-level-page='galaxy'] [data-place-mark]");
+  await wheelTo("out", ".gal [data-level-page='galaxy']");
+  await page.locator(".gal [data-level-page='galaxy'] [data-place-mark]").first().waitFor({ timeout: 60000 });
   await shot("5c-wheel-out-to-the-galaxy");
   await wheelTo("in", here);
   assert.equal(await page.locator("[data-level-page]").count(), 1, "one page at a time");

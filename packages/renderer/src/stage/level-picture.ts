@@ -17,6 +17,7 @@ import { quality } from "../device.ts";
 import type { LightCloud } from "../gpu-light-cloud.ts";
 import type { RecipeDoc } from "../recipe.ts";
 import { turnedBy } from "../turned.ts";
+import { ABOVE, movedOff, PAGE_YAW, tipCamera, TIP_MS } from "./chart-tip.ts";
 import { bindCam, orbitCamEye, orbitCamLook, zoomCam, type CamControl, type CamInput, type OrbitCam } from "./control.ts";
 import { createSharedPicture, type SharedPicture, type SharedSeat } from "./shared.ts";
 import type { Stage, StageCameraSpec, StageOptions } from "./stage.ts";
@@ -122,6 +123,11 @@ export interface SitAt {
   centre?(): readonly [number, number];
   /** What it looks at now, in its own units, where its camera's orbit does not say (the web, off its middle plane). */
   look?(): Vec3;
+  /** This is its chart, turned (Chart 3D): it opens from straight above and tips over, when it is its flat page that was turned. */
+  tips?(): boolean;
+  /** Where a camera straight above sees what its flat page shows, for a level whose page keeps no camera (the system's);
+   * null or left out: wherever it is looking from. */
+  above?(): Pick<OrbitCam, "dist" | "pan"> | null;
   /** The wheel brought the camera here from another level: put it so. The eye is as far off as shows as much by this one's own
    * lens. */
   arrive(at: EyeAt): void;
@@ -143,6 +149,12 @@ export interface LevelPicture {
   readonly held: Held | null;
   /** The wheel is bringing the next level here: the one left is still on the screen. */
   readonly crossing: boolean;
+  /** The chart here is about to be turned (Chart 2D to Chart 3D): the next view of this level opens where the page is now, from
+   * straight above, and tips over to how it is framed. */
+  turn(): void;
+  /** The turned chart here is about to be laid flat: it tips up to straight above, and `then` is called to change it for its
+   * page, which opens where it stood. At once, where there is nothing to tip. */
+  lay(then: () => void): void;
   /** Another way out of the level than the wheel: the picture does not stay on. */
   drop(): void;
   dispose(): void;
@@ -213,6 +225,9 @@ function stillOf(el: HTMLElement): HTMLElement {
   return c;
 }
 
+/** The longest a turned chart waits for its first whole picture before it tips over. */
+const TIP_WAIT_MS = 1200;
+
 export function createLevelPicture(o: {
   /** Where the picture stays between two views, over the place they fill. */
   between: HTMLElement;
@@ -227,7 +242,10 @@ export function createLevelPicture(o: {
   host.style.cssText = "position:absolute;inset:0;overflow:hidden";
   let picture: SharedPicture | null = null;
   let plain = false;
-  let sitting: { at: SitAt; spec: Pick<StageCameraSpec, "get" | "fovY"> | null; el: HTMLElement; page?: boolean } | null = null;
+  let sitting: { at: SitAt; spec: Pick<StageCameraSpec, "get" | "set" | "fovY"> | null; el: HTMLElement; page?: boolean; redraw?(): void } | null = null;
+  /** The chart's other face is coming: where the one left stood, by the other's own lens (null: nowhere to say). */
+  let facing: { level: Level | null; page: boolean; at: EyeAt | null; fovY: number; /** How much taller the place is than the page's shorter side. */ tall: number } | null = null;
+  let stopTip = () => {};
   let left: Left | null = null;
   /** Our galaxy, still behind the stars near home as the camera goes in among them, fading as it does (UR5b). */
   let behind: Left | null = null;
@@ -270,6 +288,61 @@ export function createLevelPicture(o: {
     const o = orbitCamEye(c);
     const off = sub(look, flat);
     return { eye: scaled(fromOwn(f, sub([o[0] + off[0], o[1] + off[1], o[2] + off[2]], f.home)), k), look: scaled(fromOwn(f, sub(look, f.home)), k) };
+  }
+  /** Where the chart here stands, for its other face. A camera over a page is told a hair off straight down, north up. */
+  function face(page: boolean) {
+    stopTip();
+    const on = sitting;
+    if (left) return void (facing = null);
+    // A flat chart that keeps no page here (the system's) has no camera to tell: its turned one says where it stands (`above`).
+    if (!on) return void (facing = { level: null, page, at: null, fovY: PAGE_FOV, tall: 1 });
+    const { clientWidth: w, clientHeight: h } = on.el;
+    facing = { level: on.at.level, page, at: on.spec && eyeNow(), fovY: on.spec?.fovY() ?? PAGE_FOV, tall: w > 0 && h > w ? h / w : 1 };
+  }
+  /** The other face of the chart takes its place where the first one stood. True: it is the one that was waited for. */
+  function faced(at: SitAt, page: boolean, fovY: number | undefined): boolean {
+    const was = facing;
+    facing = null;
+    if (!was || left || (was.level ?? at.level) !== at.level || was.page !== page || (!page && !at.tips?.())) return false;
+    const f = at.frame();
+    if (!was.at || !f) return true;
+    const k = (Math.tan(was.fovY / 2) / Math.tan((fovY ?? was.fovY) / 2)) * (page ? 1 / was.tall : was.tall);
+    const d = Math.hypot(...sub(was.at.eye, was.at.look)) * k;
+    const from = fromOwn(f, orbitCamEye({ yaw: PAGE_YAW, pitch: ABOVE, dist: d, pan: [0, 0] }));
+    at.arrive({ look: was.at.look, eye: [was.at.look[0] + from[0], was.at.look[1] + from[1], was.at.look[2] + from[2]] });
+    return true;
+  }
+  /** Tip the picture here to another camera; the element says so while it does. */
+  function tip(on: NonNullable<typeof sitting>, to: OrbitCam, done: (there: boolean) => void = () => {}) {
+    const spec = on.spec!;
+    stopTip();
+    on.el.dataset.tipping = "";
+    const over = () => void (delete on.el.dataset.tipping, (stopTip = () => {}));
+    const stop = tipCamera({ get: () => spec.get(), set: (c) => (spec.set(c), on.redraw?.()), to, ms: reduced() ? 0 : TIP_MS, done: (there) => (over(), done(there)) });
+    stopTip = () => (stop(), over());
+  }
+  /** The turned chart opens as its flat page stood, from straight above, and tips over to how it is framed once its first picture
+   * is there to see it. */
+  function tipIn(mine: NonNullable<typeof sitting>, st: Stage) {
+    const spec = mine.spec;
+    const framed = spec?.get();
+    if (!spec || !framed || !faced(mine.at, false, spec.fovY())) return;
+    // From straight above, as the page was, over to how it is framed: once its first picture is there to see tip.
+    const now = spec.get();
+    const over = mine.at.above?.();
+    spec.set({ ...now, ...over, yaw: PAGE_YAW, pitch: ABOVE });
+    const from = spec.get();
+    mine.el.dataset.tipping = "";
+    let first = true;
+    const go = () => {
+      if (!first) return;
+      first = false;
+      if (sitting !== mine || movedOff(spec.get(), from)) return void delete mine.el.dataset.tipping;
+      tip(mine, { ...from, ...(mine.at.above ? { dist: framed.dist, pan: framed.pan } : {}), yaw: framed.yaw, pitch: framed.pitch, ...(framed.roll !== undefined ? { roll: framed.roll } : {}) });
+    };
+    stopTip = () => void ((first = false), delete mine.el.dataset.tipping);
+    void st.port.settled("proper").then(go);
+    setTimeout(go, TIP_WAIT_MS);
   }
   /** What the wheel closes on from here, as the camera is told; null: nowhere. */
   function goalNow(): Vec3 | null {
@@ -549,6 +622,8 @@ export function createLevelPicture(o: {
     setTimeout(() => left === mine && end(), ms);
   }
   function drop() {
+    facing = null;
+    stopTip();
     hand?.detach();
     hand = null;
     o.between.hidden = true;
@@ -566,7 +641,8 @@ export function createLevelPicture(o: {
       el.prepend(host);
       // Another level than the one asked for: nothing to go over to.
       if (left && (left.held ?? leaving) !== at.level) end();
-      const mine = { at, spec: null as StageCameraSpec | null, el };
+      const mine = { at, spec: null as StageCameraSpec | null, el, redraw: () => {} };
+      stopTip();
       sitting = mine;
       if (left?.still) {
         if (left.held) cover(el.getBoundingClientRect());
@@ -581,6 +657,9 @@ export function createLevelPicture(o: {
             return axes ? { ...got, camera: { ...got.camera, axes } } : got;
           };
           const st = p.join(so.frame ? { ...so, frame: told } : so, seat);
+          mine.redraw = () => st.moved();
+          // Not while the view is still being set up: what is read then would set it up again each time it changed.
+          if (facing) queueMicrotask(() => sitting === mine && tipIn(mine, st));
           if (left?.held === "system") void st.port.settled("proper").then(() => sitting === mine && reached());
           else if (left && !left.held) {
             at.arrive(arriving(mine.spec?.fovY()));
@@ -595,6 +674,7 @@ export function createLevelPicture(o: {
           return { ...st, get backend() { return st.backend; }, get control() { return st.control; }, moved: () => (st.moved(), moved()), dispose() {
             // Where the picture goes when its view does: on, between the two, or away.
             if (sitting === mine) {
+              stopTip();
               if (left && since === null) takeBack();
               else {
                 sitting = null;
@@ -623,6 +703,8 @@ export function createLevelPicture(o: {
       if (left && leaving !== at.level) end();
       const spec = at.hand;
       const mine = { at, spec, el, page: true };
+      stopTip();
+      faced(at, true, spec.fovY());
       sitting = mine;
       const moved = () => {
         if (sitting !== mine) return;
@@ -652,6 +734,18 @@ export function createLevelPicture(o: {
       };
     },
     zoomed: watch,
+    turn: () => face(false),
+    lay(then) {
+      const on = sitting;
+      if (!on || on.page || !on.spec || left || !on.at.tips?.()) return then();
+      const now = on.spec.get();
+      let laid = false;
+      tip(on, { ...now, ...on.at.above?.(), held: null, yaw: PAGE_YAW, pitch: ABOVE, ...(now.roll ? { roll: 0 } : {}) }, () => ((laid = true), sitting === on && face(true), then()));
+      // Its view set up again on the way (or gone) ends the tip, and the page asked for still comes.
+      if (laid) return;
+      const stop = stopTip;
+      stopTip = () => (stop(), queueMicrotask(then));
+    },
     hold,
     reached,
     get held() {

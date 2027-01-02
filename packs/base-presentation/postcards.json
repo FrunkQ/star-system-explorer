@@ -1796,6 +1796,4958 @@
    ],
    "stamp": "data:image/webp;base64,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",
    "caption": "The sample Moon: airless, cratered ground under a low sun."
+  },
+  {
+   "schema": "sse.postcard/1",
+   "id": "sse.base.4",
+   "name": "Alongside at High Garden, Venus",
+   "bookmark": {
+    "schema": "sse.bookmark/2",
+    "id": "b1",
+    "name": "Venus, Land",
+    "scope": "u:kestrel/sys:sol",
+    "at_yr": 4567300026.903149,
+    "at_s": 848998800,
+    "instrument": "sse.workspace.gm.surface",
+    "scale": "world",
+    "view": {
+     "style": "chart",
+     "seen": "tilted",
+     "scale": "readable",
+     "lens": "symbols"
+    },
+    "selected": "u:kestrel/sys:sol/body:venus",
+    "pose": {
+     "about": "u:kestrel/sys:sol/body:venus/station:1",
+     "eye_dir": [
+      0,
+      -0.8894558015518228,
+      0.4570211998209763
+     ],
+     "eye_m": 330.08722804186914,
+     "up": [
+      0,
+      0.13954311464423652,
+      0.9902159962126372
+     ],
+     "fov_deg": 65.89014644004466,
+     "exposure": {
+      "mode": "long",
+      "ev": 0
+     },
+     "keep": [
+      0,
+      0,
+      1,
+      1
+     ],
+     "look": {
+      "dir": [
+       0,
+       0.9902159962126372,
+       -0.13954311464423652
+      ]
+     },
+     "frame": "still"
+    },
+    "aloft": {
+     "seat": "beside",
+     "hour_deg": -60,
+     "t_s": 0,
+     "bar": 0.7902354646308072,
+     "lat_deg": 0
+    }
+   },
+   "world": {
+    "how": "clip",
+    "clip": {
+     "sseClip": 2,
+     "generation": "v4",
+     "source": {
+      "site": "sse4",
+      "title": "Sun",
+      "creditChain": []
+     },
+     "packs": [
+      {
+       "id": "sse.base-physics",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-climate",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-formation",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-time",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-reference",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-light",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-manifest",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-resources",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-ship-roles",
+       "version": "0.1.0"
+      },
+      {
+       "id": "kestrel.player-data",
+       "version": "0.1.2"
+      }
+     ],
+     "root": "n0",
+     "nodes": [
+      {
+       "id": "n0",
+       "kind": "star",
+       "parent": null
+      },
+      {
+       "id": "n14",
+       "kind": "planet",
+       "parent": "n0"
+      }
+     ],
+     "events": [
+      {
+       "kind": "authored.set",
+       "node": "n0",
+       "field": "name",
+       "value": "Sun"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n0",
+       "field": "body.mass",
+       "value": 1.988409870698051e+30
+      },
+      {
+       "kind": "authored.set",
+       "node": "n0",
+       "field": "body.radius",
+       "value": 695700000
+      },
+      {
+       "kind": "authored.set",
+       "node": "n0",
+       "field": "star.effective_temperature",
+       "value": 5770
+      },
+      {
+       "kind": "authored.set",
+       "node": "n0",
+       "field": "star.luminosity",
+       "value": 3.828e+26
+      },
+      {
+       "kind": "authored.set",
+       "node": "n14",
+       "field": "name",
+       "value": "Venus"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n14",
+       "field": "orbit.semi_major_axis",
+       "value": 108159260516.09999
+      },
+      {
+       "kind": "authored.set",
+       "node": "n14",
+       "field": "orbit.eccentricity",
+       "value": 0.0068
+      },
+      {
+       "kind": "authored.set",
+       "node": "n14",
+       "field": "body.mass",
+       "value": 4.867316812249974e+24
+      },
+      {
+       "kind": "authored.set",
+       "node": "n14",
+       "field": "body.radius",
+       "value": 6052450
+      },
+      {
+       "kind": "authored.set",
+       "node": "n14",
+       "field": "body.rotation_period",
+       "value": 20988000
+      }
+     ]
+    },
+    "packs": [
+     {
+      "id": "sse.base-physics",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-climate",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-formation",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-time",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-reference",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-light",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-manifest",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-resources",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-ship-roles",
+      "version": "0.1.0"
+     },
+     {
+      "id": "kestrel.player-data",
+      "version": "0.1.2"
+     }
+    ],
+    "made_with": "3b5d309391ae94a001289130c9e7d6c22d8736adcb5a9fe2682d03edc07322ff",
+    "about": "@ship:1",
+    "ships": {
+     "at_s": 848998800,
+     "list": [
+      {
+       "id": "@ship:0",
+       "name": "Guillemot",
+       "facts": [
+        {
+         "field": "construct.design",
+         "value": {
+          "design": "guillemot"
+         }
+        },
+        {
+         "field": "name",
+         "value": "Guillemot"
+        },
+        {
+         "field": "observe.view.players",
+         "value": "gm-only"
+        },
+        {
+         "field": "tag.construct",
+         "value": true
+        },
+        {
+         "field": "tag.ship",
+         "value": true
+        },
+        {
+         "field": "template.id",
+         "value": "built"
+        },
+        {
+         "field": "template.pack",
+         "value": "gm"
+        },
+        {
+         "field": "template.programs",
+         "value": []
+        },
+        {
+         "field": "template.version",
+         "value": "1"
+        }
+       ],
+       "pieces": [
+        {
+         "from_s": 848970152,
+         "mark": "planned",
+         "state": {
+          "body": "@n14",
+          "kind": "hop",
+          "lat_deg": 0,
+          "lon_deg": -24.206508189780806,
+          "path": [
+           [
+            0,
+            0.0002719278035353572,
+            140560.78607280544
+           ],
+           [
+            10.09999999999998,
+            0.02774793370426095,
+            138037.36194984362
+           ],
+           [
+            20.000000000000014,
+            0.054701776931623695,
+            135532.3298870739
+           ],
+           [
+            30.000000000000156,
+            0.08195021009791444,
+            132970.56926161615
+           ],
+           [
+            40.0000000000003,
+            0.1092213812366171,
+            130377.54489266293
+           ],
+           [
+            50.00000000000044,
+            0.13651557974045564,
+            127753.58804089029
+           ],
+           [
+            60.00000000000058,
+            0.16383308016541423,
+            125099.04656501958
+           ],
+           [
+            70.0000000000003,
+            0.19117412982233464,
+            122414.29624450338
+           ],
+           [
+            80.09999999999972,
+            0.21881269264004338,
+            119672.4690730641
+           ],
+           [
+            90.09999999999916,
+            0.24620156581831776,
+            116928.38463393316
+           ],
+           [
+            100.09999999999859,
+            0.27361417525123705,
+            114155.7515567021
+           ],
+           [
+            110.09999999999802,
+            0.3010500224578798,
+            111355.64277012195
+           ],
+           [
+            120.09999999999745,
+            0.328507819128065,
+            108529.86177955267
+           ],
+           [
+            130.0999999999969,
+            0.3559846855645651,
+            105681.68263819364
+           ],
+           [
+            140.09999999999633,
+            0.3834745264624482,
+            102817.34903614852
+           ],
+           [
+            150.09999999999576,
+            0.41096476101731994,
+            99949.08627768751
+           ],
+           [
+            160.0999999999952,
+            0.4384298701097346,
+            97101.01169707766
+           ],
+           [
+            170.09999999999462,
+            0.46581926371576504,
+            94320.09593742157
+           ],
+           [
+            180.09999999999405,
+            0.4930368792385732,
+            91693.97703520686
+           ],
+           [
+            190.09999999999349,
+            0.519915172028329,
+            89371.37476440181
+           ],
+           [
+            200.09999999999292,
+            0.5462051424813696,
+            87561.75492449389
+           ],
+           [
+            210.09999999999235,
+            0.5716283872869338,
+            86472.04802938402
+           ],
+           [
+            220.09999999999178,
+            0.5960008415173824,
+            86087.09592103865
+           ],
+           [
+            230.0999999999912,
+            0.6193006062982683,
+            85982.29308259496
+           ],
+           [
+            240.09999999999064,
+            0.6415888474428063,
+            85953.59033656784
+           ],
+           [
+            250.09999999999008,
+            0.6629422670109323,
+            85945.56921112779
+           ],
+           [
+            260.09999999999064,
+            0.6834342042678057,
+            85943.18277633711
+           ],
+           [
+            270.0999999999929,
+            0.7031309572432305,
+            85942.33941092601
+           ],
+           [
+            280.0999999999952,
+            0.7220917746610803,
+            85941.92425571404
+           ],
+           [
+            290.09999999999746,
+            0.7403696034213247,
+            85941.63269543026
+           ],
+           [
+            300.09999999999974,
+            0.7580118965695225,
+            85941.38105970534
+           ],
+           [
+            310.000000000002,
+            0.7748936125576521,
+            85933.21761835553
+           ],
+           [
+            320.00000000000426,
+            0.7913927219585303,
+            85874.86817275856
+           ],
+           [
+            330.00000000000654,
+            0.807363882033882,
+            85724.15587534245
+           ],
+           [
+            340.0000000000088,
+            0.8228224896123033,
+            85453.23717541913
+           ],
+           [
+            350.0000000000111,
+            0.837769513158966,
+            85049.38347803637
+           ],
+           [
+            360.00000000001336,
+            0.8521908410197343,
+            84514.95212409382
+           ],
+           [
+            370.00000000001563,
+            0.8660575312067234,
+            83866.63212696461
+           ],
+           [
+            380.0000000000179,
+            0.8793273632330444,
+            83133.46172250772
+           ],
+           [
+            390.0000000000202,
+            0.8919484676706365,
+            82352.79636412958
+           ],
+           [
+            400.00000000002245,
+            0.9038656211507438,
+            81563.71710350607
+           ],
+           [
+            410.0000000000247,
+            0.9150287274029548,
+            80798.6118000531
+           ],
+           [
+            420.000000000027,
+            0.9254013542959958,
+            80075.39514061135
+           ],
+           [
+            430.0000000000293,
+            0.9349662389995634,
+            79393.57447907425
+           ],
+           [
+            440.00000000003155,
+            0.9437256812641543,
+            78735.89213458847
+           ],
+           [
+            450.0000000000338,
+            0.9516972688950309,
+            78074.45259536958
+           ],
+           [
+            460.0000000000361,
+            0.9589074183688174,
+            77378.39201405115
+           ],
+           [
+            470.00000000003837,
+            0.965385452318962,
+            76620.36951980778
+           ],
+           [
+            480.00000000004064,
+            0.9711598596734411,
+            75780.54418492182
+           ],
+           [
+            490.0000000000429,
+            0.9762571582096454,
+            74847.93277454971
+           ],
+           [
+            500.0000000000452,
+            0.9807030013072714,
+            73819.65753306294
+           ],
+           [
+            510.00000000004746,
+            0.9845247844179174,
+            72698.81963669353
+           ],
+           [
+            520.0000000000497,
+            0.9877547881999086,
+            71491.8798531107
+           ],
+           [
+            530.000000000052,
+            0.9904327879502383,
+            70206.5463459614
+           ],
+           [
+            540.0000000000542,
+            0.9926071858378738,
+            68851.08581250615
+           ],
+           [
+            550.0000000000565,
+            0.9943341853564365,
+            67435.5349531898
+           ],
+           [
+            560.0000000000588,
+            0.9956752219528789,
+            65974.56899641822
+           ],
+           [
+            570.000000000061,
+            0.9966935045968508,
+            64490.945477183064
+           ],
+           [
+            580.0000000000633,
+            0.9974507801440347,
+            63017.426415778136
+           ],
+           [
+            590.0000000000656,
+            0.9980049844313467,
+            61594.14377958427
+           ],
+           [
+            600.0000000000679,
+            0.9984083771908088,
+            60259.6860163366
+           ],
+           [
+            610.0000000000701,
+            0.9987055368621462,
+            59038.124506984976
+           ],
+           [
+            620.0000000000724,
+            0.998933387786879,
+            57914.37696234847
+           ],
+           [
+            630.0000000000747,
+            0.9991184191117389,
+            56867.95288221478
+           ],
+           [
+            640.000000000077,
+            0.9992765897465461,
+            55891.36551102572
+           ],
+           [
+            650.0000000000792,
+            0.9994169978937828,
+            54978.17636919197
+           ],
+           [
+            660.0000000000815,
+            0.9995447840369222,
+            54121.1511823423
+           ],
+           [
+            670.0000000000838,
+            0.9996629741553801,
+            53313.189962743665
+           ],
+           [
+            680.0000000000861,
+            0.9997734828585118,
+            52548.02165918789
+           ],
+           [
+            690.0000000000883,
+            0.9998776167173615,
+            51820.37445300431
+           ],
+           [
+            700.0000000000906,
+            0.9999763247091693,
+            51125.88343751936
+           ],
+           [
+            710.0000000000929,
+            0.9999998588513764,
+            50577.4252789967
+           ],
+           [
+            715.100000000094,
+            1,
+            50497.67989729337
+           ]
+          ],
+          "then": {
+           "kind": "docked",
+           "to": "@ship:1"
+          },
+          "to_lat_deg": 0,
+          "to_lon_deg": 0
+         },
+         "to_s": 848970868
+        },
+        {
+         "from_s": 848970868,
+         "mark": "planned",
+         "state": {
+          "kind": "docked",
+          "to": "@ship:1"
+         }
+        }
+       ]
+      },
+      {
+       "id": "@ship:1",
+       "name": "High Garden",
+       "facts": [
+        {
+         "field": "construct.design",
+         "value": {
+          "build": {
+           "crew": 24,
+           "format": "sse.build/1",
+           "name": "High Garden",
+           "parts": [
+            {
+             "key": "berths-1",
+             "part": "node-4"
+            },
+            {
+             "key": "arm-1",
+             "length_m": 19.6,
+             "on": "berths-1",
+             "part": "truss",
+             "place": "port",
+             "point": "port1",
+             "radius_m": 0.7
+            },
+            {
+             "key": "dock-1",
+             "on": "arm-1",
+             "part": "docking-port",
+             "place": "front"
+            },
+            {
+             "key": "rack-1",
+             "length_m": 9,
+             "on": "berths-1",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 0.69
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 45,
+             "key": "water-3",
+             "length_m": 7.5,
+             "on": "rack-1",
+             "paint": "#D8D6CF",
+             "part": "tank-10m",
+             "place": "hull",
+             "radius_m": 1.5
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 165,
+             "key": "water-2",
+             "length_m": 7.5,
+             "on": "rack-1",
+             "paint": "#D8D6CF",
+             "part": "tank-10m",
+             "place": "hull",
+             "radius_m": 1.5
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 285,
+             "key": "water-1",
+             "length_m": 7.5,
+             "on": "rack-1",
+             "paint": "#D8D6CF",
+             "part": "tank-10m",
+             "place": "hull",
+             "radius_m": 1.5
+            },
+            {
+             "key": "rack-2",
+             "length_m": 9.75,
+             "on": "rack-1",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 0.76
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 45,
+             "key": "fuel-3",
+             "length_m": 8.25,
+             "on": "rack-2",
+             "paint": "#D8D6CF",
+             "part": "tank-10m",
+             "place": "hull",
+             "radius_m": 1.65
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 165,
+             "key": "fuel-2",
+             "length_m": 8.25,
+             "on": "rack-2",
+             "paint": "#D8D6CF",
+             "part": "tank-10m",
+             "place": "hull",
+             "radius_m": 1.65
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 285,
+             "key": "fuel-1",
+             "length_m": 8.25,
+             "on": "rack-2",
+             "paint": "#D8D6CF",
+             "part": "tank-10m",
+             "place": "hull",
+             "radius_m": 1.65
+            },
+            {
+             "key": "rack-3",
+             "length_m": 5.1,
+             "on": "rack-2",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 0.83
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 45,
+             "key": "air-3",
+             "length_m": 3.6,
+             "on": "rack-3",
+             "paint": "#D8D6CF",
+             "part": "tank-round",
+             "place": "hull",
+             "radius_m": 1.8
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 165,
+             "key": "air-2",
+             "length_m": 3.6,
+             "on": "rack-3",
+             "paint": "#D8D6CF",
+             "part": "tank-round",
+             "place": "hull",
+             "radius_m": 1.8
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 285,
+             "key": "air-1",
+             "length_m": 3.6,
+             "on": "rack-3",
+             "paint": "#D8D6CF",
+             "part": "tank-round",
+             "place": "hull",
+             "radius_m": 1.8
+            },
+            {
+             "key": "deck-1",
+             "on": "rack-3",
+             "paint": "#8E9291",
+             "part": "slab",
+             "place": "front",
+             "radius_m": 25.86
+            },
+            {
+             "key": "stair-1",
+             "on": "deck-1",
+             "paint": "#A2603A",
+             "part": "room-rotunda",
+             "place": "front",
+             "style": "frontier"
+            },
+            {
+             "clock_deg": 0,
+             "key": "command-1",
+             "on": "deck-1",
+             "paint": "#7D8468",
+             "part": "room-command",
+             "place": "front",
+             "ring_m": 17.87,
+             "style": "frontier",
+             "turn_deg": 90
+            },
+            {
+             "clock_deg": 0,
+             "key": "way-1",
+             "on": "deck-1",
+             "paint": "#B59A6A",
+             "part": "room-cell",
+             "place": "front",
+             "ring_m": 8.94,
+             "style": "frontier",
+             "turn_deg": 90
+            },
+            {
+             "clock_deg": 60,
+             "key": "mess-2",
+             "on": "deck-1",
+             "paint": "#7D8468",
+             "part": "room-mess",
+             "place": "front",
+             "ring_m": 17.87,
+             "style": "frontier",
+             "turn_deg": 30
+            },
+            {
+             "clock_deg": 60,
+             "key": "way-2",
+             "on": "deck-1",
+             "paint": "#B59A6A",
+             "part": "room-cell",
+             "place": "front",
+             "ring_m": 8.94,
+             "style": "frontier",
+             "turn_deg": 30
+            },
+            {
+             "clock_deg": 120,
+             "key": "quarters-3",
+             "on": "deck-1",
+             "paint": "#A2603A",
+             "part": "room-quarters",
+             "place": "front",
+             "ring_m": 17.87,
+             "style": "frontier",
+             "turn_deg": -30
+            },
+            {
+             "clock_deg": 120,
+             "key": "way-3",
+             "on": "deck-1",
+             "paint": "#B59A6A",
+             "part": "room-cell",
+             "place": "front",
+             "ring_m": 8.94,
+             "style": "frontier",
+             "turn_deg": -30
+            },
+            {
+             "clock_deg": 180,
+             "key": "medbay-4",
+             "on": "deck-1",
+             "paint": "#A2603A",
+             "part": "room-medbay",
+             "place": "front",
+             "ring_m": 16.07,
+             "style": "frontier",
+             "turn_deg": -90
+            },
+            {
+             "clock_deg": 180,
+             "key": "way-4",
+             "on": "deck-1",
+             "paint": "#B59A6A",
+             "part": "room-cell",
+             "place": "front",
+             "ring_m": 8.94,
+             "style": "frontier",
+             "turn_deg": -90
+            },
+            {
+             "clock_deg": 240,
+             "key": "recycler-5",
+             "on": "deck-1",
+             "paint": "#A2603A",
+             "part": "room-recycler",
+             "place": "front",
+             "ring_m": 16.07,
+             "style": "frontier",
+             "turn_deg": -150
+            },
+            {
+             "clock_deg": 240,
+             "key": "way-5",
+             "on": "deck-1",
+             "paint": "#B59A6A",
+             "part": "room-cell",
+             "place": "front",
+             "ring_m": 8.94,
+             "style": "frontier",
+             "turn_deg": -150
+            },
+            {
+             "clock_deg": 300,
+             "key": "comms-6",
+             "on": "deck-1",
+             "paint": "#A2603A",
+             "part": "room-comms",
+             "place": "front",
+             "ring_m": 16.07,
+             "style": "frontier",
+             "turn_deg": -210
+            },
+            {
+             "clock_deg": 300,
+             "key": "way-6",
+             "on": "deck-1",
+             "paint": "#B59A6A",
+             "part": "room-cell",
+             "place": "front",
+             "ring_m": 8.94,
+             "style": "frontier",
+             "turn_deg": -210
+            },
+            {
+             "key": "spine-1",
+             "length_m": 9.5,
+             "on": "deck-1",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 1.6
+            },
+            {
+             "key": "deck-2",
+             "on": "spine-1",
+             "paint": "#8E9291",
+             "part": "slab",
+             "place": "front",
+             "radius_m": 23.43
+            },
+            {
+             "key": "stair-2",
+             "on": "deck-2",
+             "paint": "#A2603A",
+             "part": "room-rotunda",
+             "place": "front",
+             "style": "frontier"
+            },
+            {
+             "clock_deg": 0,
+             "key": "workshop-7",
+             "on": "deck-2",
+             "paint": "#A2603A",
+             "part": "room-workshop",
+             "place": "front",
+             "ring_m": 15.31,
+             "style": "frontier",
+             "turn_deg": 90
+            },
+            {
+             "clock_deg": 0,
+             "key": "way-7",
+             "on": "deck-2",
+             "paint": "#B59A6A",
+             "part": "room-cell",
+             "place": "front",
+             "ring_m": 7.65,
+             "style": "frontier",
+             "turn_deg": 90
+            },
+            {
+             "clock_deg": 72,
+             "key": "lab-8",
+             "on": "deck-2",
+             "paint": "#A2603A",
+             "part": "room-lab",
+             "place": "front",
+             "ring_m": 15.31,
+             "style": "frontier",
+             "turn_deg": 18
+            },
+            {
+             "clock_deg": 72,
+             "key": "way-8",
+             "on": "deck-2",
+             "paint": "#B59A6A",
+             "part": "room-cell",
+             "place": "front",
+             "ring_m": 7.65,
+             "style": "frontier",
+             "turn_deg": 18
+            },
+            {
+             "clock_deg": 144,
+             "key": "greenhouse-9",
+             "on": "deck-2",
+             "paint": "#A2603A",
+             "part": "room-greenhouse",
+             "place": "front",
+             "ring_m": 15.31,
+             "style": "frontier",
+             "turn_deg": -54
+            },
+            {
+             "clock_deg": 144,
+             "key": "way-9",
+             "on": "deck-2",
+             "paint": "#B59A6A",
+             "part": "room-cell",
+             "place": "front",
+             "ring_m": 7.65,
+             "style": "frontier",
+             "turn_deg": -54
+            },
+            {
+             "clock_deg": 216,
+             "key": "quarters-10",
+             "on": "deck-2",
+             "paint": "#A2603A",
+             "part": "room-quarters",
+             "place": "front",
+             "ring_m": 15.31,
+             "style": "frontier",
+             "turn_deg": -126
+            },
+            {
+             "clock_deg": 216,
+             "key": "way-10",
+             "on": "deck-2",
+             "paint": "#B59A6A",
+             "part": "room-cell",
+             "place": "front",
+             "ring_m": 7.65,
+             "style": "frontier",
+             "turn_deg": -126
+            },
+            {
+             "clock_deg": 288,
+             "key": "quarters-11",
+             "on": "deck-2",
+             "paint": "#A2603A",
+             "part": "room-quarters",
+             "place": "front",
+             "ring_m": 15.31,
+             "style": "frontier",
+             "turn_deg": -198
+            },
+            {
+             "clock_deg": 288,
+             "key": "way-11",
+             "on": "deck-2",
+             "paint": "#B59A6A",
+             "part": "room-cell",
+             "place": "front",
+             "ring_m": 7.65,
+             "style": "frontier",
+             "turn_deg": -198
+            },
+            {
+             "key": "spine-2",
+             "length_m": 9.5,
+             "on": "deck-2",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 1.6
+            },
+            {
+             "ends": [
+              1,
+              0.1
+             ],
+             "key": "yoke",
+             "length_m": 7.24,
+             "on": "spine-2",
+             "paint": "#7D8468",
+             "part": "hull-section-flat",
+             "place": "front",
+             "radius_m": 25.86
+            },
+            {
+             "key": "mast",
+             "length_m": 11.96,
+             "on": "yoke",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 1.5
+            },
+            {
+             "key": "envelope",
+             "length_m": 149.53,
+             "on": "mast",
+             "paint": "#E6E2D6",
+             "part": "envelope",
+             "place": "front",
+             "radius_m": 74.76
+            },
+            {
+             "clock_deg": 0,
+             "key": "line-1",
+             "length_m": 23.35,
+             "on": "spine-2",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 0.22,
+             "ring_m": 24.57
+            },
+            {
+             "clock_deg": 36,
+             "key": "line-2",
+             "length_m": 23.35,
+             "on": "spine-2",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 0.22,
+             "ring_m": 24.57
+            },
+            {
+             "clock_deg": 72,
+             "key": "line-3",
+             "length_m": 23.35,
+             "on": "spine-2",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 0.22,
+             "ring_m": 24.57
+            },
+            {
+             "clock_deg": 108,
+             "key": "line-4",
+             "length_m": 23.35,
+             "on": "spine-2",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 0.22,
+             "ring_m": 24.57
+            },
+            {
+             "clock_deg": 144,
+             "key": "line-5",
+             "length_m": 23.35,
+             "on": "spine-2",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 0.22,
+             "ring_m": 24.57
+            },
+            {
+             "clock_deg": 180,
+             "key": "line-6",
+             "length_m": 23.35,
+             "on": "spine-2",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 0.22,
+             "ring_m": 24.57
+            },
+            {
+             "clock_deg": 216,
+             "key": "line-7",
+             "length_m": 23.35,
+             "on": "spine-2",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 0.22,
+             "ring_m": 24.57
+            },
+            {
+             "clock_deg": 252,
+             "key": "line-8",
+             "length_m": 23.35,
+             "on": "spine-2",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 0.22,
+             "ring_m": 24.57
+            },
+            {
+             "clock_deg": 288,
+             "key": "line-9",
+             "length_m": 23.35,
+             "on": "spine-2",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 0.22,
+             "ring_m": 24.57
+            },
+            {
+             "clock_deg": 324,
+             "key": "line-10",
+             "length_m": 23.35,
+             "on": "spine-2",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 0.22,
+             "ring_m": 24.57
+            },
+            {
+             "key": "reactor",
+             "on": "envelope",
+             "part": "tech-fission-reactor",
+             "place": "front"
+            },
+            {
+             "key": "beacon",
+             "on": "reactor",
+             "part": "beacon",
+             "place": "front"
+            },
+            {
+             "clock_deg": 0,
+             "key": "dish-orbit-1",
+             "length_m": 4.75,
+             "on": "envelope",
+             "part": "aerial-dish",
+             "place": "front",
+             "radius_m": 2.16,
+             "ring_m": 26.91,
+             "sink_m": 5.44,
+             "turn_deg": 0
+            },
+            {
+             "clock_deg": 180,
+             "key": "dish-system-1",
+             "length_m": 4.38,
+             "on": "envelope",
+             "part": "aerial-dish",
+             "place": "front",
+             "radius_m": 1.99,
+             "ring_m": 26.91,
+             "sink_m": 5.4,
+             "turn_deg": 180
+            }
+           ],
+           "running_lights": 0.5
+          },
+          "sizes": {
+           "across_m": {
+            "": [
+             217.48,
+             149.53,
+             149.53
+            ]
+           }
+          }
+         }
+        },
+        {
+         "field": "name",
+         "value": "High Garden"
+        },
+        {
+         "field": "observe.view.players",
+         "value": "gm-only"
+        },
+        {
+         "field": "tag.construct",
+         "value": true
+        },
+        {
+         "field": "tag.station",
+         "value": true
+        },
+        {
+         "field": "template.id",
+         "value": "built"
+        },
+        {
+         "field": "template.pack",
+         "value": "gm"
+        },
+        {
+         "field": "template.programs",
+         "value": []
+        },
+        {
+         "field": "template.version",
+         "value": "1"
+        }
+       ],
+       "pieces": [
+        {
+         "from_s": 848966476,
+         "mark": "authored",
+         "state": {
+          "body": "@n14",
+          "drift_deg_day": 0,
+          "envelope": {
+           "docks_kg": 250000
+          },
+          "epoch_s": 848966476,
+          "kind": "aloft",
+          "lat_deg": 0,
+          "lon_deg": 0,
+          "p_bar": 0.7902354646308072,
+          "z_m": 50497.67989729337
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "age_s": 144133026480000000,
+    "origin": {
+     "universe": {
+      "id": "kestrel",
+      "seed": "kestrel reach campaign"
+     },
+     "system": "u:kestrel/sys:sol",
+     "nodes": {
+      "n0": "u:kestrel/sys:sol/star:sun",
+      "n14": "u:kestrel/sys:sol/body:venus"
+     },
+     "facts": [
+      {
+       "address": "u:kestrel/sys:sol",
+       "field": "name",
+       "value": "The Solar System"
+      },
+      {
+       "address": "u:kestrel/sys:sol",
+       "field": "system.age",
+       "value": 144133026480000000
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "body.kind",
+       "value": "star"
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "body.mass",
+       "value": 1.9884e+30
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "body.radius",
+       "value": 695700000.5696722
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "name",
+       "value": "Sun"
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "star.effective_temperature",
+       "value": 5772.0000010328995
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "star.luminosity",
+       "value": 3.828000009009179e+26
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "system.frame.pole_b",
+       "value": 0.5203070846290375
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "system.frame.pole_l",
+       "value": 1.6822181462422146
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "system.frame.zero_b",
+       "value": -1.0504892421658591
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "system.frame.zero_l",
+       "value": 1.6814030774815332
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "time.j2000_from_present",
+       "value": 0
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "atmosphere.composition.ar",
+       "value": 0.00007
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "atmosphere.composition.co",
+       "value": 0.000017
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "atmosphere.composition.co2",
+       "value": 0.965
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "atmosphere.composition.h2o",
+       "value": 0.00002
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "atmosphere.composition.he",
+       "value": 0.000012
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "atmosphere.composition.n2",
+       "value": 0.035
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "atmosphere.composition.ne",
+       "value": 0.000007
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "atmosphere.composition.so2",
+       "value": 0.00015
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "atmosphere.main",
+       "value": "co2"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "atmosphere.surface_pressure",
+       "value": 9200000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "body.albedo",
+       "value": 0.77
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "body.albedo_geometric",
+       "value": 0.689
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "body.j2",
+       "value": 0.000004458
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "body.kind",
+       "value": "planet"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "body.mass",
+       "value": 4.8673e+24
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "body.moment_of_inertia_factor",
+       "value": 0.337
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "body.obliquity",
+       "value": 3.095515961337143
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "body.radius",
+       "value": 6051800
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "body.rotation_period",
+       "value": 20997360
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "early.giant_impact_share",
+       "value": 0.1
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "name",
+       "value": "Venus"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "orbit.eccentricity",
+       "value": 0.0068
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/star:sun"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "orbit.motion",
+       "value": "vsop87a.ven"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "orbit.semi_major_axis",
+       "value": 108210000000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "planet.surface_temperature",
+       "value": 737.0000004336314
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "spin.model",
+       "value": "iau-wgccre:venus"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "surface.charted",
+       "value": 400
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:venus",
+       "field": "surface.heights",
+       "value": "venus"
+      }
+     ]
+    }
+   },
+   "credit": [
+    "SSE4"
+   ],
+   "stamp": "data:image/webp;base64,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",
+   "caption": "A nuclear ship at a station floating in Venus's clouds, where it is as warm as a room. The station makes its fuel from the gas outside, and it can climb back to orbit. Any ship in orbit can be sent down with Dive on its card, as deep as you dare."
+  },
+  {
+   "schema": "sse.postcard/1",
+   "id": "sse.base.5",
+   "name": "Filling up at Long Fall, Saturn",
+   "bookmark": {
+    "schema": "sse.bookmark/2",
+    "id": "b1",
+    "name": "Saturn, Land",
+    "scope": "u:kestrel/sys:sol",
+    "at_yr": 4567300026.903149,
+    "at_s": 848998800,
+    "instrument": "sse.workspace.gm.surface",
+    "scale": "world",
+    "view": {
+     "style": "chart",
+     "seen": "tilted",
+     "scale": "readable",
+     "lens": "symbols"
+    },
+    "selected": "u:kestrel/sys:sol/body:saturn",
+    "pose": {
+     "about": "u:kestrel/sys:sol/body:saturn/station:1",
+     "eye_dir": [
+      0,
+      -0.8894558015518228,
+      0.45702119982097617
+     ],
+     "eye_m": 764.5629508143087,
+     "up": [
+      0,
+      0.13954311464423652,
+      0.9902159962126372
+     ],
+     "fov_deg": 65.89014644004466,
+     "exposure": {
+      "mode": "long",
+      "ev": 0
+     },
+     "keep": [
+      0,
+      0,
+      1,
+      1
+     ],
+     "look": {
+      "dir": [
+       0,
+       0.9902159962126372,
+       -0.13954311464423652
+      ]
+     },
+     "frame": "still"
+    },
+    "aloft": {
+     "seat": "beside",
+     "hour_deg": -60,
+     "t_s": 0,
+     "bar": 0.9885530946569394,
+     "lat_deg": 0
+    }
+   },
+   "world": {
+    "how": "clip",
+    "clip": {
+     "sseClip": 2,
+     "generation": "v4",
+     "source": {
+      "site": "sse4",
+      "title": "Sun",
+      "creditChain": []
+     },
+     "packs": [
+      {
+       "id": "sse.base-physics",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-climate",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-formation",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-time",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-reference",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-light",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-manifest",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-resources",
+       "version": "0.1.0"
+      },
+      {
+       "id": "sse.base-ship-roles",
+       "version": "0.1.0"
+      },
+      {
+       "id": "kestrel.player-data",
+       "version": "0.1.2"
+      }
+     ],
+     "root": "n0",
+     "nodes": [
+      {
+       "id": "n0",
+       "kind": "star",
+       "parent": null
+      },
+      {
+       "id": "n12",
+       "kind": "planet",
+       "parent": "n0"
+      },
+      {
+       "id": "n31",
+       "kind": "belt",
+       "parent": "n12"
+      },
+      {
+       "id": "n32",
+       "kind": "belt",
+       "parent": "n12"
+      },
+      {
+       "id": "n33",
+       "kind": "belt",
+       "parent": "n12"
+      },
+      {
+       "id": "n34",
+       "kind": "belt",
+       "parent": "n12"
+      },
+      {
+       "id": "n35",
+       "kind": "belt",
+       "parent": "n12"
+      },
+      {
+       "id": "n36",
+       "kind": "moon",
+       "parent": "n12"
+      },
+      {
+       "id": "n37",
+       "kind": "moon",
+       "parent": "n12"
+      },
+      {
+       "id": "n38",
+       "kind": "moon",
+       "parent": "n12"
+      },
+      {
+       "id": "n39",
+       "kind": "moon",
+       "parent": "n12"
+      },
+      {
+       "id": "n40",
+       "kind": "moon",
+       "parent": "n12"
+      },
+      {
+       "id": "n41",
+       "kind": "moon",
+       "parent": "n12"
+      },
+      {
+       "id": "n42",
+       "kind": "moon",
+       "parent": "n12"
+      },
+      {
+       "id": "n43",
+       "kind": "moon",
+       "parent": "n12"
+      },
+      {
+       "id": "n44",
+       "kind": "moon",
+       "parent": "n12"
+      },
+      {
+       "id": "n45",
+       "kind": "moon",
+       "parent": "n12"
+      },
+      {
+       "id": "n46",
+       "kind": "moon",
+       "parent": "n12"
+      },
+      {
+       "id": "n47",
+       "kind": "moon",
+       "parent": "n12"
+      },
+      {
+       "id": "n48",
+       "kind": "moon",
+       "parent": "n12"
+      },
+      {
+       "id": "n49",
+       "kind": "moon",
+       "parent": "n12"
+      },
+      {
+       "id": "n50",
+       "kind": "moon",
+       "parent": "n12"
+      }
+     ],
+     "events": [
+      {
+       "kind": "authored.set",
+       "node": "n0",
+       "field": "name",
+       "value": "Sun"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n0",
+       "field": "body.mass",
+       "value": 1.988409870698051e+30
+      },
+      {
+       "kind": "authored.set",
+       "node": "n0",
+       "field": "body.radius",
+       "value": 695700000
+      },
+      {
+       "kind": "authored.set",
+       "node": "n0",
+       "field": "star.effective_temperature",
+       "value": 5770
+      },
+      {
+       "kind": "authored.set",
+       "node": "n0",
+       "field": "star.luminosity",
+       "value": 3.828e+26
+      },
+      {
+       "kind": "authored.set",
+       "node": "n12",
+       "field": "name",
+       "value": "Saturn"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n12",
+       "field": "orbit.semi_major_axis",
+       "value": 1431651622599
+      },
+      {
+       "kind": "authored.set",
+       "node": "n12",
+       "field": "orbit.eccentricity",
+       "value": 0.052
+      },
+      {
+       "kind": "authored.set",
+       "node": "n12",
+       "field": "body.mass",
+       "value": 5.685503810137393e+26
+      },
+      {
+       "kind": "authored.set",
+       "node": "n12",
+       "field": "body.radius",
+       "value": 58230940
+      },
+      {
+       "kind": "authored.set",
+       "node": "n12",
+       "field": "body.rotation_period",
+       "value": 38520
+      },
+      {
+       "kind": "authored.set",
+       "node": "n31",
+       "field": "name",
+       "value": "Saturn's A ring"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n32",
+       "field": "name",
+       "value": "Saturn's B ring"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n33",
+       "field": "name",
+       "value": "Saturn's C ring"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n34",
+       "field": "name",
+       "value": "Cassini Division"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n35",
+       "field": "name",
+       "value": "Saturn's D ring"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n36",
+       "field": "name",
+       "value": "Atlas"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n36",
+       "field": "orbit.semi_major_axis",
+       "value": 137630041.044
+      },
+      {
+       "kind": "authored.set",
+       "node": "n36",
+       "field": "orbit.eccentricity",
+       "value": 0
+      },
+      {
+       "kind": "authored.set",
+       "node": "n36",
+       "field": "body.mass",
+       "value": 6987436405315914
+      },
+      {
+       "kind": "authored.set",
+       "node": "n36",
+       "field": "body.radius",
+       "value": 15672.66
+      },
+      {
+       "kind": "authored.set",
+       "node": "n37",
+       "field": "name",
+       "value": "Daphnis"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n37",
+       "field": "orbit.semi_major_axis",
+       "value": 136433258.07840002
+      },
+      {
+       "kind": "authored.set",
+       "node": "n37",
+       "field": "orbit.eccentricity",
+       "value": 0
+      },
+      {
+       "kind": "authored.set",
+       "node": "n37",
+       "field": "body.mass",
+       "value": 99735203392116.05
+      },
+      {
+       "kind": "authored.set",
+       "node": "n37",
+       "field": "body.radius",
+       "value": 3867.197
+      },
+      {
+       "kind": "authored.set",
+       "node": "n38",
+       "field": "name",
+       "value": "Dione"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n38",
+       "field": "orbit.semi_major_axis",
+       "value": 376986634.16400003
+      },
+      {
+       "kind": "authored.set",
+       "node": "n38",
+       "field": "orbit.eccentricity",
+       "value": 0.0022
+      },
+      {
+       "kind": "authored.set",
+       "node": "n38",
+       "field": "body.mass",
+       "value": 1.0988788876736138e+21
+      },
+      {
+       "kind": "authored.set",
+       "node": "n38",
+       "field": "body.radius",
+       "value": 561285.1
+      },
+      {
+       "kind": "authored.set",
+       "node": "n38",
+       "field": "body.rotation_period",
+       "value": 236520
+      },
+      {
+       "kind": "authored.set",
+       "node": "n39",
+       "field": "name",
+       "value": "Enceladus"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n39",
+       "field": "orbit.semi_major_axis",
+       "value": 237860614.41300002
+      },
+      {
+       "kind": "authored.set",
+       "node": "n39",
+       "field": "orbit.eccentricity",
+       "value": 0.0045
+      },
+      {
+       "kind": "authored.set",
+       "node": "n39",
+       "field": "body.mass",
+       "value": 108096238407023970000
+      },
+      {
+       "kind": "authored.set",
+       "node": "n39",
+       "field": "body.radius",
+       "value": 252291.60000000003
+      },
+      {
+       "kind": "authored.set",
+       "node": "n39",
+       "field": "body.rotation_period",
+       "value": 118440
+      },
+      {
+       "kind": "authored.set",
+       "node": "n40",
+       "field": "name",
+       "value": "Epimetheus"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n40",
+       "field": "orbit.semi_major_axis",
+       "value": 151093849.407
+      },
+      {
+       "kind": "authored.set",
+       "node": "n40",
+       "field": "orbit.eccentricity",
+       "value": 0.009
+      },
+      {
+       "kind": "authored.set",
+       "node": "n40",
+       "field": "body.mass",
+       "value": 529731289873095300
+      },
+      {
+       "kind": "authored.set",
+       "node": "n40",
+       "field": "body.radius",
+       "value": 58358.36
+      },
+      {
+       "kind": "authored.set",
+       "node": "n41",
+       "field": "name",
+       "value": "Iapetus"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n41",
+       "field": "orbit.semi_major_axis",
+       "value": 3560429322.6600003
+      },
+      {
+       "kind": "authored.set",
+       "node": "n41",
+       "field": "orbit.eccentricity",
+       "value": 0.0283
+      },
+      {
+       "kind": "authored.set",
+       "node": "n41",
+       "field": "body.mass",
+       "value": 1.809566863940788e+21
+      },
+      {
+       "kind": "authored.set",
+       "node": "n41",
+       "field": "body.radius",
+       "value": 732665
+      },
+      {
+       "kind": "authored.set",
+       "node": "n41",
+       "field": "body.rotation_period",
+       "value": 6840000
+      },
+      {
+       "kind": "authored.set",
+       "node": "n42",
+       "field": "name",
+       "value": "Janus"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n42",
+       "field": "orbit.semi_major_axis",
+       "value": 151093849.407
+      },
+      {
+       "kind": "authored.set",
+       "node": "n42",
+       "field": "orbit.eccentricity",
+       "value": 0.007
+      },
+      {
+       "kind": "authored.set",
+       "node": "n42",
+       "field": "body.mass",
+       "value": 1899149381957658600
+      },
+      {
+       "kind": "authored.set",
+       "node": "n42",
+       "field": "body.radius",
+       "value": 90468.20000000001
+      },
+      {
+       "kind": "authored.set",
+       "node": "n43",
+       "field": "name",
+       "value": "Mimas"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n43",
+       "field": "orbit.semi_major_axis",
+       "value": 185501359.668
+      },
+      {
+       "kind": "authored.set",
+       "node": "n43",
+       "field": "orbit.eccentricity",
+       "value": 0.0202
+      },
+      {
+       "kind": "authored.set",
+       "node": "n43",
+       "field": "body.mass",
+       "value": 37923265960475260000
+      },
+      {
+       "kind": "authored.set",
+       "node": "n43",
+       "field": "body.radius",
+       "value": 198775.19999999998
+      },
+      {
+       "kind": "authored.set",
+       "node": "n43",
+       "field": "body.rotation_period",
+       "value": 81360
+      },
+      {
+       "kind": "authored.set",
+       "node": "n44",
+       "field": "name",
+       "value": "Pan"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n44",
+       "field": "orbit.semi_major_axis",
+       "value": 133590898.5351
+      },
+      {
+       "kind": "authored.set",
+       "node": "n44",
+       "field": "orbit.eccentricity",
+       "value": 0
+      },
+      {
+       "kind": "authored.set",
+       "node": "n44",
+       "field": "body.mass",
+       "value": 4998704505341384
+      },
+      {
+       "kind": "authored.set",
+       "node": "n44",
+       "field": "body.radius",
+       "value": 14334.749999999998
+      },
+      {
+       "kind": "authored.set",
+       "node": "n45",
+       "field": "name",
+       "value": "Pandora"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n45",
+       "field": "orbit.semi_major_axis",
+       "value": 141669183.55290002
+      },
+      {
+       "kind": "authored.set",
+       "node": "n45",
+       "field": "orbit.eccentricity",
+       "value": 0.0042
+      },
+      {
+       "kind": "authored.set",
+       "node": "n45",
+       "field": "body.mass",
+       "value": 139748728106318290
+      },
+      {
+       "kind": "authored.set",
+       "node": "n45",
+       "field": "body.radius",
+       "value": 41666.34
+      },
+      {
+       "kind": "authored.set",
+       "node": "n46",
+       "field": "name",
+       "value": "Phoebe"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n46",
+       "field": "orbit.semi_major_axis",
+       "value": 12925256028.480001
+      },
+      {
+       "kind": "authored.set",
+       "node": "n46",
+       "field": "orbit.eccentricity",
+       "value": 0.164
+      },
+      {
+       "kind": "authored.set",
+       "node": "n46",
+       "field": "body.mass",
+       "value": 8301313336230017000
+      },
+      {
+       "kind": "authored.set",
+       "node": "n46",
+       "field": "body.radius",
+       "value": 106395.7
+      },
+      {
+       "kind": "authored.set",
+       "node": "n46",
+       "field": "body.rotation_period",
+       "value": 33372
+      },
+      {
+       "kind": "authored.set",
+       "node": "n47",
+       "field": "name",
+       "value": "Prometheus"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n47",
+       "field": "orbit.semi_major_axis",
+       "value": 139425215.4924
+      },
+      {
+       "kind": "authored.set",
+       "node": "n47",
+       "field": "orbit.eccentricity",
+       "value": 0.00204
+      },
+      {
+       "kind": "authored.set",
+       "node": "n47",
+       "field": "body.mass",
+       "value": 160054098856808960
+      },
+      {
+       "kind": "authored.set",
+       "node": "n47",
+       "field": "body.radius",
+       "value": 45998.62
+      },
+      {
+       "kind": "authored.set",
+       "node": "n48",
+       "field": "name",
+       "value": "Rhea"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n48",
+       "field": "orbit.semi_major_axis",
+       "value": 526584504.864
+      },
+      {
+       "kind": "authored.set",
+       "node": "n48",
+       "field": "orbit.eccentricity",
+       "value": 0.001
+      },
+      {
+       "kind": "authored.set",
+       "node": "n48",
+       "field": "body.mass",
+       "value": 2.3112289648352635e+21
+      },
+      {
+       "kind": "authored.set",
+       "node": "n48",
+       "field": "body.radius",
+       "value": 764520
+      },
+      {
+       "kind": "authored.set",
+       "node": "n48",
+       "field": "body.rotation_period",
+       "value": 388800
+      },
+      {
+       "kind": "authored.set",
+       "node": "n49",
+       "field": "name",
+       "value": "Tethys"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n49",
+       "field": "orbit.semi_major_axis",
+       "value": 294707805.279
+      },
+      {
+       "kind": "authored.set",
+       "node": "n49",
+       "field": "orbit.eccentricity",
+       "value": 0
+      },
+      {
+       "kind": "authored.set",
+       "node": "n49",
+       "field": "body.mass",
+       "value": 615133290382512100000
+      },
+      {
+       "kind": "authored.set",
+       "node": "n49",
+       "field": "body.radius",
+       "value": 530704.3
+      },
+      {
+       "kind": "authored.set",
+       "node": "n49",
+       "field": "body.rotation_period",
+       "value": 163080
+      },
+      {
+       "kind": "authored.set",
+       "node": "n50",
+       "field": "name",
+       "value": "Titan"
+      },
+      {
+       "kind": "authored.set",
+       "node": "n50",
+       "field": "orbit.semi_major_axis",
+       "value": 1222214603.619
+      },
+      {
+       "kind": "authored.set",
+       "node": "n50",
+       "field": "orbit.eccentricity",
+       "value": 0.0292
+      },
+      {
+       "kind": "authored.set",
+       "node": "n50",
+       "field": "body.mass",
+       "value": 1.3437377702530603e+23
+      },
+      {
+       "kind": "authored.set",
+       "node": "n50",
+       "field": "body.radius",
+       "value": 2573884
+      },
+      {
+       "kind": "authored.set",
+       "node": "n50",
+       "field": "body.rotation_period",
+       "value": 1378800
+      }
+     ]
+    },
+    "packs": [
+     {
+      "id": "sse.base-physics",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-climate",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-formation",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-time",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-reference",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-light",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-manifest",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-resources",
+      "version": "0.1.0"
+     },
+     {
+      "id": "sse.base-ship-roles",
+      "version": "0.1.0"
+     },
+     {
+      "id": "kestrel.player-data",
+      "version": "0.1.2"
+     }
+    ],
+    "made_with": "3b5d309391ae94a001289130c9e7d6c22d8736adcb5a9fe2682d03edc07322ff",
+    "about": "@ship:1",
+    "ships": {
+     "at_s": 848998800,
+     "list": [
+      {
+       "id": "@ship:0",
+       "name": "Guillemot",
+       "facts": [
+        {
+         "field": "construct.design",
+         "value": {
+          "design": "guillemot"
+         }
+        },
+        {
+         "field": "name",
+         "value": "Guillemot"
+        },
+        {
+         "field": "observe.view.players",
+         "value": "gm-only"
+        },
+        {
+         "field": "tag.construct",
+         "value": true
+        },
+        {
+         "field": "tag.ship",
+         "value": true
+        },
+        {
+         "field": "template.id",
+         "value": "built"
+        },
+        {
+         "field": "template.pack",
+         "value": "gm"
+        },
+        {
+         "field": "template.programs",
+         "value": []
+        },
+        {
+         "field": "template.version",
+         "value": "1"
+        }
+       ],
+       "pieces": [
+        {
+         "from_s": 848976539,
+         "mark": "planned",
+         "state": {
+          "body": "@n12",
+          "kind": "hop",
+          "lat_deg": 0,
+          "lon_deg": 0.06844358055690236,
+          "path": [
+           [
+            0,
+            0.0003307449559512453,
+            502663.42004303914
+           ],
+           [
+            20.000000000000014,
+            0.06652737382718224,
+            492121.7168026871
+           ],
+           [
+            40.0000000000003,
+            0.13283977888443757,
+            478275.7592817668
+           ],
+           [
+            60.00000000000058,
+            0.19929939390327908,
+            461124.25558175234
+           ],
+           [
+            80.09999999999972,
+            0.2662714198188876,
+            440555.0088106631
+           ],
+           [
+            100.09999999999859,
+            0.33312117247403394,
+            416770.81147382746
+           ],
+           [
+            120.09999999999745,
+            0.40021293798680285,
+            389675.5354739857
+           ],
+           [
+            140.09999999999633,
+            0.467577955870032,
+            359267.25526963384
+           ],
+           [
+            160.0999999999952,
+            0.5352457658819368,
+            325545.6431123275
+           ],
+           [
+            180.09999999999405,
+            0.6032377802288307,
+            288519.1869278092
+           ],
+           [
+            200.09999999999292,
+            0.6715338205293945,
+            248245.14265746306
+           ],
+           [
+            220.09999999999178,
+            0.7398794617991504,
+            205073.32105395818
+           ],
+           [
+            240.09999999999064,
+            0.8066628450770957,
+            161116.36619625744
+           ],
+           [
+            260.09999999999064,
+            0.8648162716775482,
+            125122.60141911855
+           ],
+           [
+            280.0999999999952,
+            0.9041694788023352,
+            106347.15866562306
+           ],
+           [
+            300.09999999999974,
+            0.9275073163514485,
+            98007.3015968126
+           ],
+           [
+            320.00000000000426,
+            0.9421535800360049,
+            92681.35067888496
+           ],
+           [
+            340.0000000000088,
+            0.9522465131290557,
+            87653.20438536162
+           ],
+           [
+            360.00000000001336,
+            0.9595430726908257,
+            82258.81597320522
+           ],
+           [
+            380.0000000000179,
+            0.9649893865150007,
+            76539.39838211675
+           ],
+           [
+            400.00000000002245,
+            0.9691668406604446,
+            70789.90635214219
+           ],
+           [
+            420.000000000027,
+            0.9724757529661826,
+            65289.235394767646
+           ],
+           [
+            440.00000000003155,
+            0.9751893584207784,
+            60182.8019721178
+           ],
+           [
+            460.0000000000361,
+            0.977496890739007,
+            55441.44357063093
+           ],
+           [
+            480.00000000004064,
+            0.9795347958042699,
+            50973.664404033654
+           ],
+           [
+            500.0000000000452,
+            0.9813880735013322,
+            46738.63983554597
+           ],
+           [
+            520.0000000000497,
+            0.9831066129852495,
+            42710.567781056634
+           ],
+           [
+            540.0000000000542,
+            0.984720220624196,
+            38866.90849908048
+           ],
+           [
+            560.0000000000588,
+            0.9862479333790658,
+            35187.33311607733
+           ],
+           [
+            580.0000000000633,
+            0.9877029389355415,
+            31654.077475221908
+           ],
+           [
+            600.0000000000679,
+            0.9890950180073657,
+            28251.96404205362
+           ],
+           [
+            620.0000000000724,
+            0.9904317802616367,
+            24968.104236864554
+           ],
+           [
+            640.000000000077,
+            0.9917193394384726,
+            21791.52263899159
+           ],
+           [
+            660.0000000000815,
+            0.9929627191937396,
+            18712.816165028846
+           ],
+           [
+            680.0000000000861,
+            0.9941661188502232,
+            15723.864115001852
+           ],
+           [
+            700.0000000000906,
+            0.9953330964598048,
+            12817.5918618714
+           ],
+           [
+            720.0000000000952,
+            0.9964667016002215,
+            9987.81849253516
+           ],
+           [
+            740.0000000000997,
+            0.9975695738114883,
+            7229.071932023731
+           ],
+           [
+            760.0000000001043,
+            0.9986440176921892,
+            4536.513364002895
+           ],
+           [
+            780.0000000001088,
+            0.9996920591896569,
+            1905.8255430851764
+           ],
+           [
+            795.4000000001123,
+            1,
+            488.98119022229537
+           ]
+          ],
+          "then": {
+           "kind": "docked",
+           "to": "@ship:1"
+          },
+          "to_lat_deg": 0,
+          "to_lon_deg": 0.9626609097421976
+         },
+         "to_s": 848977335
+        },
+        {
+         "from_s": 848977335,
+         "mark": "planned",
+         "state": {
+          "kind": "docked",
+          "to": "@ship:1"
+         }
+        }
+       ]
+      },
+      {
+       "id": "@ship:1",
+       "name": "Long Fall",
+       "facts": [
+        {
+         "field": "construct.design",
+         "value": {
+          "build": {
+           "crew": 24,
+           "format": "sse.build/1",
+           "name": "Long Fall",
+           "parts": [
+            {
+             "key": "berths-1",
+             "part": "node-4"
+            },
+            {
+             "key": "arm-1",
+             "length_m": 27.98,
+             "on": "berths-1",
+             "part": "truss",
+             "place": "port",
+             "point": "port1",
+             "radius_m": 0.7
+            },
+            {
+             "key": "dock-1",
+             "on": "arm-1",
+             "part": "docking-port",
+             "place": "front"
+            },
+            {
+             "key": "rack-1",
+             "length_m": 9,
+             "on": "berths-1",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 0.69
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 45,
+             "key": "water-3",
+             "length_m": 7.5,
+             "on": "rack-1",
+             "paint": "#D8D6CF",
+             "part": "tank-10m",
+             "place": "hull",
+             "radius_m": 1.5
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 165,
+             "key": "water-2",
+             "length_m": 7.5,
+             "on": "rack-1",
+             "paint": "#D8D6CF",
+             "part": "tank-10m",
+             "place": "hull",
+             "radius_m": 1.5
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 285,
+             "key": "water-1",
+             "length_m": 7.5,
+             "on": "rack-1",
+             "paint": "#D8D6CF",
+             "part": "tank-10m",
+             "place": "hull",
+             "radius_m": 1.5
+            },
+            {
+             "key": "rack-2",
+             "length_m": 5.84,
+             "on": "rack-1",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 1
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 45,
+             "key": "air-3",
+             "length_m": 4.34,
+             "on": "rack-2",
+             "paint": "#D8D6CF",
+             "part": "tank-round",
+             "place": "hull",
+             "radius_m": 2.17
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 165,
+             "key": "air-2",
+             "length_m": 4.34,
+             "on": "rack-2",
+             "paint": "#D8D6CF",
+             "part": "tank-round",
+             "place": "hull",
+             "radius_m": 2.17
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 285,
+             "key": "air-1",
+             "length_m": 4.34,
+             "on": "rack-2",
+             "paint": "#D8D6CF",
+             "part": "tank-round",
+             "place": "hull",
+             "radius_m": 2.17
+            },
+            {
+             "key": "rack-3",
+             "length_m": 19.25,
+             "on": "rack-2",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 1.63
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 45,
+             "key": "fuel-3",
+             "length_m": 17.75,
+             "on": "rack-3",
+             "paint": "#D8D6CF",
+             "part": "tank-10m",
+             "place": "hull",
+             "radius_m": 3.55
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 165,
+             "key": "fuel-2",
+             "length_m": 17.75,
+             "on": "rack-3",
+             "paint": "#D8D6CF",
+             "part": "tank-10m",
+             "place": "hull",
+             "radius_m": 3.55
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 285,
+             "key": "fuel-1",
+             "length_m": 17.75,
+             "on": "rack-3",
+             "paint": "#D8D6CF",
+             "part": "tank-10m",
+             "place": "hull",
+             "radius_m": 3.55
+            },
+            {
+             "key": "rack-4",
+             "length_m": 13.48,
+             "on": "rack-3",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 2.76
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 45,
+             "key": "gas-10",
+             "length_m": 11.98,
+             "on": "rack-4",
+             "paint": "#A2603A",
+             "part": "tank-round",
+             "place": "hull",
+             "radius_m": 5.99
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 135,
+             "key": "gas-9",
+             "length_m": 11.98,
+             "on": "rack-4",
+             "paint": "#A2603A",
+             "part": "tank-round",
+             "place": "hull",
+             "radius_m": 5.99
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 225,
+             "key": "gas-8",
+             "length_m": 11.98,
+             "on": "rack-4",
+             "paint": "#A2603A",
+             "part": "tank-round",
+             "place": "hull",
+             "radius_m": 5.99
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 315,
+             "key": "gas-7",
+             "length_m": 11.98,
+             "on": "rack-4",
+             "paint": "#A2603A",
+             "part": "tank-round",
+             "place": "hull",
+             "radius_m": 5.99
+            },
+            {
+             "key": "rack-5",
+             "length_m": 13.48,
+             "on": "rack-4",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 2.76
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 45,
+             "key": "gas-6",
+             "length_m": 11.98,
+             "on": "rack-5",
+             "paint": "#A2603A",
+             "part": "tank-round",
+             "place": "hull",
+             "radius_m": 5.99
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 135,
+             "key": "gas-5",
+             "length_m": 11.98,
+             "on": "rack-5",
+             "paint": "#A2603A",
+             "part": "tank-round",
+             "place": "hull",
+             "radius_m": 5.99
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 225,
+             "key": "gas-4",
+             "length_m": 11.98,
+             "on": "rack-5",
+             "paint": "#A2603A",
+             "part": "tank-round",
+             "place": "hull",
+             "radius_m": 5.99
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 315,
+             "key": "gas-3",
+             "length_m": 11.98,
+             "on": "rack-5",
+             "paint": "#A2603A",
+             "part": "tank-round",
+             "place": "hull",
+             "radius_m": 5.99
+            },
+            {
+             "key": "rack-6",
+             "length_m": 13.48,
+             "on": "rack-5",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 2.76
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 45,
+             "key": "gas-2",
+             "length_m": 11.98,
+             "on": "rack-6",
+             "paint": "#A2603A",
+             "part": "tank-round",
+             "place": "hull",
+             "radius_m": 5.99
+            },
+            {
+             "along": 0.5,
+             "clock_deg": 225,
+             "key": "gas-1",
+             "length_m": 11.98,
+             "on": "rack-6",
+             "paint": "#A2603A",
+             "part": "tank-round",
+             "place": "hull",
+             "radius_m": 5.99
+            },
+            {
+             "key": "plant-floor",
+             "on": "rack-6",
+             "paint": "#8E9291",
+             "part": "slab",
+             "place": "front",
+             "radius_m": 15.98
+            },
+            {
+             "key": "works-1",
+             "on": "plant-floor",
+             "paint": "#A2603A",
+             "part": "works-compressors",
+             "place": "front"
+            },
+            {
+             "key": "deck-1",
+             "on": "works-1",
+             "paint": "#8E9291",
+             "part": "slab",
+             "place": "front",
+             "radius_m": 25.86
+            },
+            {
+             "key": "stair-1",
+             "on": "deck-1",
+             "paint": "#A2603A",
+             "part": "room-rotunda",
+             "place": "front",
+             "style": "frontier"
+            },
+            {
+             "clock_deg": 0,
+             "key": "command-1",
+             "on": "deck-1",
+             "paint": "#7D8468",
+             "part": "room-command",
+             "place": "front",
+             "ring_m": 17.87,
+             "style": "frontier",
+             "turn_deg": 90
+            },
+            {
+             "clock_deg": 0,
+             "key": "way-1",
+             "on": "deck-1",
+             "paint": "#B59A6A",
+             "part": "room-cell",
+             "place": "front",
+             "ring_m": 8.94,
+             "style": "frontier",
+             "turn_deg": 90
+            },
+            {
+             "clock_deg": 60,
+             "key": "mess-2",
+             "on": "deck-1",
+             "paint": "#7D8468",
+             "part": "room-mess",
+             "place": "front",
+             "ring_m": 17.87,
+             "style": "frontier",
+             "turn_deg": 30
+            },
+            {
+             "clock_deg": 60,
+             "key": "way-2",
+             "on": "deck-1",
+             "paint": "#B59A6A",
+             "part": "room-cell",
+             "place": "front",
+             "ring_m": 8.94,
+             "style": "frontier",
+             "turn_deg": 30
+            },
+            {
+             "clock_deg": 120,
+             "key": "quarters-3",
+             "on": "deck-1",
+             "paint": "#A2603A",
+             "part": "room-quarters",
+             "place": "front",
+             "ring_m": 17.87,
+             "style": "frontier",
+             "turn_deg": -30
+            },
+            {
+             "clock_deg": 120,
+             "key": "way-3",
+             "on": "deck-1",
+             "paint": "#B59A6A",
+             "part": "room-cell",
+             "place": "front",
+             "ring_m": 8.94,
+             "style": "frontier",
+             "turn_deg": -30
+            },
+            {
+             "clock_deg": 180,
+             "key": "medbay-4",
+             "on": "deck-1",
+             "paint": "#A2603A",
+             "part": "room-medbay",
+             "place": "front",
+             "ring_m": 16.07,
+             "style": "frontier",
+             "turn_deg": -90
+            },
+            {
+             "clock_deg": 180,
+             "key": "way-4",
+             "on": "deck-1",
+             "paint": "#B59A6A",
+             "part": "room-cell",
+             "place": "front",
+             "ring_m": 8.94,
+             "style": "frontier",
+             "turn_deg": -90
+            },
+            {
+             "clock_deg": 240,
+             "key": "recycler-5",
+             "on": "deck-1",
+             "paint": "#A2603A",
+             "part": "room-recycler",
+             "place": "front",
+             "ring_m": 16.07,
+             "style": "frontier",
+             "turn_deg": -150
+            },
+            {
+             "clock_deg": 240,
+             "key": "way-5",
+             "on": "deck-1",
+             "paint": "#B59A6A",
+             "part": "room-cell",
+             "place": "front",
+             "ring_m": 8.94,
+             "style": "frontier",
+             "turn_deg": -150
+            },
+            {
+             "clock_deg": 300,
+             "key": "comms-6",
+             "on": "deck-1",
+             "paint": "#A2603A",
+             "part": "room-comms",
+             "place": "front",
+             "ring_m": 16.07,
+             "style": "frontier",
+             "turn_deg": -210
+            },
+            {
+             "clock_deg": 300,
+             "key": "way-6",
+             "on": "deck-1",
+             "paint": "#B59A6A",
+             "part": "room-cell",
+             "place": "front",
+             "ring_m": 8.94,
+             "style": "frontier",
+             "turn_deg": -210
+            },
+            {
+             "key": "spine-1",
+             "length_m": 9.5,
+             "on": "deck-1",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 1.6
+            },
+            {
+             "key": "deck-2",
+             "on": "spine-1",
+             "paint": "#8E9291",
+             "part": "slab",
+             "place": "front",
+             "radius_m": 23.43
+            },
+            {
+             "key": "stair-2",
+             "on": "deck-2",
+             "paint": "#A2603A",
+             "part": "room-rotunda",
+             "place": "front",
+             "style": "frontier"
+            },
+            {
+             "clock_deg": 0,
+             "key": "workshop-7",
+             "on": "deck-2",
+             "paint": "#A2603A",
+             "part": "room-workshop",
+             "place": "front",
+             "ring_m": 15.31,
+             "style": "frontier",
+             "turn_deg": 90
+            },
+            {
+             "clock_deg": 0,
+             "key": "way-7",
+             "on": "deck-2",
+             "paint": "#B59A6A",
+             "part": "room-cell",
+             "place": "front",
+             "ring_m": 7.65,
+             "style": "frontier",
+             "turn_deg": 90
+            },
+            {
+             "clock_deg": 72,
+             "key": "lab-8",
+             "on": "deck-2",
+             "paint": "#A2603A",
+             "part": "room-lab",
+             "place": "front",
+             "ring_m": 15.31,
+             "style": "frontier",
+             "turn_deg": 18
+            },
+            {
+             "clock_deg": 72,
+             "key": "way-8",
+             "on": "deck-2",
+             "paint": "#B59A6A",
+             "part": "room-cell",
+             "place": "front",
+             "ring_m": 7.65,
+             "style": "frontier",
+             "turn_deg": 18
+            },
+            {
+             "clock_deg": 144,
+             "key": "greenhouse-9",
+             "on": "deck-2",
+             "paint": "#A2603A",
+             "part": "room-greenhouse",
+             "place": "front",
+             "ring_m": 15.31,
+             "style": "frontier",
+             "turn_deg": -54
+            },
+            {
+             "clock_deg": 144,
+             "key": "way-9",
+             "on": "deck-2",
+             "paint": "#B59A6A",
+             "part": "room-cell",
+             "place": "front",
+             "ring_m": 7.65,
+             "style": "frontier",
+             "turn_deg": -54
+            },
+            {
+             "clock_deg": 216,
+             "key": "quarters-10",
+             "on": "deck-2",
+             "paint": "#A2603A",
+             "part": "room-quarters",
+             "place": "front",
+             "ring_m": 15.31,
+             "style": "frontier",
+             "turn_deg": -126
+            },
+            {
+             "clock_deg": 216,
+             "key": "way-10",
+             "on": "deck-2",
+             "paint": "#B59A6A",
+             "part": "room-cell",
+             "place": "front",
+             "ring_m": 7.65,
+             "style": "frontier",
+             "turn_deg": -126
+            },
+            {
+             "clock_deg": 288,
+             "key": "quarters-11",
+             "on": "deck-2",
+             "paint": "#A2603A",
+             "part": "room-quarters",
+             "place": "front",
+             "ring_m": 15.31,
+             "style": "frontier",
+             "turn_deg": -198
+            },
+            {
+             "clock_deg": 288,
+             "key": "way-11",
+             "on": "deck-2",
+             "paint": "#B59A6A",
+             "part": "room-cell",
+             "place": "front",
+             "ring_m": 7.65,
+             "style": "frontier",
+             "turn_deg": -198
+            },
+            {
+             "key": "spine-2",
+             "length_m": 9.5,
+             "on": "deck-2",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 1.6
+            },
+            {
+             "ends": [
+              1,
+              0.1
+             ],
+             "key": "yoke",
+             "length_m": 11.81,
+             "on": "spine-2",
+             "paint": "#7D8468",
+             "part": "hull-section-flat",
+             "place": "front",
+             "radius_m": 42.18
+            },
+            {
+             "key": "mast",
+             "length_m": 28.12,
+             "on": "yoke",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 3.51
+            },
+            {
+             "key": "envelope",
+             "length_m": 351.48,
+             "on": "mast",
+             "paint": "#D9B48A",
+             "part": "envelope",
+             "place": "front",
+             "radius_m": 175.74
+            },
+            {
+             "clock_deg": 0,
+             "key": "line-1",
+             "length_m": 44.56,
+             "on": "spine-2",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 0.53,
+             "ring_m": 40.07
+            },
+            {
+             "clock_deg": 36,
+             "key": "line-2",
+             "length_m": 44.56,
+             "on": "spine-2",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 0.53,
+             "ring_m": 40.07
+            },
+            {
+             "clock_deg": 72,
+             "key": "line-3",
+             "length_m": 44.56,
+             "on": "spine-2",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 0.53,
+             "ring_m": 40.07
+            },
+            {
+             "clock_deg": 108,
+             "key": "line-4",
+             "length_m": 44.56,
+             "on": "spine-2",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 0.53,
+             "ring_m": 40.07
+            },
+            {
+             "clock_deg": 144,
+             "key": "line-5",
+             "length_m": 44.56,
+             "on": "spine-2",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 0.53,
+             "ring_m": 40.07
+            },
+            {
+             "clock_deg": 180,
+             "key": "line-6",
+             "length_m": 44.56,
+             "on": "spine-2",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 0.53,
+             "ring_m": 40.07
+            },
+            {
+             "clock_deg": 216,
+             "key": "line-7",
+             "length_m": 44.56,
+             "on": "spine-2",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 0.53,
+             "ring_m": 40.07
+            },
+            {
+             "clock_deg": 252,
+             "key": "line-8",
+             "length_m": 44.56,
+             "on": "spine-2",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 0.53,
+             "ring_m": 40.07
+            },
+            {
+             "clock_deg": 288,
+             "key": "line-9",
+             "length_m": 44.56,
+             "on": "spine-2",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 0.53,
+             "ring_m": 40.07
+            },
+            {
+             "clock_deg": 324,
+             "key": "line-10",
+             "length_m": 44.56,
+             "on": "spine-2",
+             "part": "truss",
+             "place": "front",
+             "radius_m": 0.53,
+             "ring_m": 40.07
+            },
+            {
+             "key": "reactor",
+             "on": "envelope",
+             "part": "tech-fission-reactor",
+             "place": "front"
+            },
+            {
+             "key": "beacon",
+             "on": "reactor",
+             "part": "beacon",
+             "place": "front"
+            },
+            {
+             "clock_deg": 0,
+             "key": "dish-system-1",
+             "length_m": 19.8,
+             "on": "envelope",
+             "part": "aerial-dish",
+             "place": "front",
+             "radius_m": 9,
+             "ring_m": 63.27,
+             "sink_m": 13.59,
+             "turn_deg": 0
+            },
+            {
+             "clock_deg": 51.43,
+             "key": "dish-system-2",
+             "length_m": 19.8,
+             "on": "envelope",
+             "part": "aerial-dish",
+             "place": "front",
+             "radius_m": 9,
+             "ring_m": 63.27,
+             "sink_m": 13.59,
+             "turn_deg": 51.43
+            },
+            {
+             "clock_deg": 102.86,
+             "key": "dish-system-3",
+             "length_m": 19.8,
+             "on": "envelope",
+             "part": "aerial-dish",
+             "place": "front",
+             "radius_m": 9,
+             "ring_m": 63.27,
+             "sink_m": 13.59,
+             "turn_deg": 102.86
+            },
+            {
+             "clock_deg": 154.29,
+             "key": "dish-system-4",
+             "length_m": 19.8,
+             "on": "envelope",
+             "part": "aerial-dish",
+             "place": "front",
+             "radius_m": 9,
+             "ring_m": 63.27,
+             "sink_m": 13.59,
+             "turn_deg": 154.29
+            },
+            {
+             "clock_deg": 205.71,
+             "key": "dish-system-5",
+             "length_m": 19.8,
+             "on": "envelope",
+             "part": "aerial-dish",
+             "place": "front",
+             "radius_m": 9,
+             "ring_m": 63.27,
+             "sink_m": 13.59,
+             "turn_deg": 205.71
+            },
+            {
+             "clock_deg": 257.14,
+             "key": "dish-system-6",
+             "length_m": 19.8,
+             "on": "envelope",
+             "part": "aerial-dish",
+             "place": "front",
+             "radius_m": 9,
+             "ring_m": 63.27,
+             "sink_m": 13.59,
+             "turn_deg": 257.14
+            },
+            {
+             "clock_deg": 308.57,
+             "key": "dish-orbit-1",
+             "length_m": 4.75,
+             "on": "envelope",
+             "part": "aerial-dish",
+             "place": "front",
+             "radius_m": 2.16,
+             "ring_m": 63.27,
+             "sink_m": 12.2,
+             "turn_deg": 308.57
+            }
+           ],
+           "running_lights": 0.5
+          },
+          "sizes": {
+           "across_m": {
+            "": [
+             503.74,
+             351.49,
+             351.49
+            ]
+           }
+          }
+         }
+        },
+        {
+         "field": "name",
+         "value": "Long Fall"
+        },
+        {
+         "field": "observe.view.players",
+         "value": "gm-only"
+        },
+        {
+         "field": "tag.construct",
+         "value": true
+        },
+        {
+         "field": "tag.station",
+         "value": true
+        },
+        {
+         "field": "template.id",
+         "value": "built"
+        },
+        {
+         "field": "template.pack",
+         "value": "gm"
+        },
+        {
+         "field": "template.programs",
+         "value": []
+        },
+        {
+         "field": "template.version",
+         "value": "1"
+        }
+       ],
+       "pieces": [
+        {
+         "from_s": 848966476,
+         "mark": "authored",
+         "state": {
+          "body": "@n12",
+          "drift_deg_day": 7.659444018945222,
+          "envelope": {
+           "docks_kg": 550000
+          },
+          "epoch_s": 848966476,
+          "kind": "aloft",
+          "lat_deg": 0,
+          "lon_deg": 0,
+          "p_bar": 0.9885530946569394,
+          "z_m": 488.94805460765775
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "age_s": 144133026480000000,
+    "origin": {
+     "universe": {
+      "id": "kestrel",
+      "seed": "kestrel reach campaign"
+     },
+     "system": "u:kestrel/sys:sol",
+     "nodes": {
+      "n0": "u:kestrel/sys:sol/star:sun",
+      "n12": "u:kestrel/sys:sol/body:saturn",
+      "n31": "u:kestrel/sys:sol/belt:saturn-a",
+      "n32": "u:kestrel/sys:sol/belt:saturn-b",
+      "n33": "u:kestrel/sys:sol/belt:saturn-c",
+      "n34": "u:kestrel/sys:sol/belt:saturn-cassini",
+      "n35": "u:kestrel/sys:sol/belt:saturn-d",
+      "n36": "u:kestrel/sys:sol/body:saturn/body:atlas",
+      "n37": "u:kestrel/sys:sol/body:saturn/body:daphnis",
+      "n38": "u:kestrel/sys:sol/body:saturn/body:dione",
+      "n39": "u:kestrel/sys:sol/body:saturn/body:enceladus",
+      "n40": "u:kestrel/sys:sol/body:saturn/body:epimetheus",
+      "n41": "u:kestrel/sys:sol/body:saturn/body:iapetus",
+      "n42": "u:kestrel/sys:sol/body:saturn/body:janus",
+      "n43": "u:kestrel/sys:sol/body:saturn/body:mimas",
+      "n44": "u:kestrel/sys:sol/body:saturn/body:pan",
+      "n45": "u:kestrel/sys:sol/body:saturn/body:pandora",
+      "n46": "u:kestrel/sys:sol/body:saturn/body:phoebe",
+      "n47": "u:kestrel/sys:sol/body:saturn/body:prometheus",
+      "n48": "u:kestrel/sys:sol/body:saturn/body:rhea",
+      "n49": "u:kestrel/sys:sol/body:saturn/body:tethys",
+      "n50": "u:kestrel/sys:sol/body:saturn/body:titan"
+     },
+     "facts": [
+      {
+       "address": "u:kestrel/sys:sol",
+       "field": "name",
+       "value": "The Solar System"
+      },
+      {
+       "address": "u:kestrel/sys:sol",
+       "field": "system.age",
+       "value": 144133026480000000
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "body.kind",
+       "value": "star"
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "body.mass",
+       "value": 1.9884e+30
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "body.radius",
+       "value": 695700000.5696722
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "name",
+       "value": "Sun"
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "star.effective_temperature",
+       "value": 5772.0000010328995
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "star.luminosity",
+       "value": 3.828000009009179e+26
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "system.frame.pole_b",
+       "value": 0.5203070846290375
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "system.frame.pole_l",
+       "value": 1.6822181462422146
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "system.frame.zero_b",
+       "value": -1.0504892421658591
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "system.frame.zero_l",
+       "value": 1.6814030774815332
+      },
+      {
+       "address": "u:kestrel/sys:sol/star:sun",
+       "field": "time.j2000_from_present",
+       "value": 0
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "atmosphere.composition.ch4",
+       "value": 0.0045
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "atmosphere.composition.h2",
+       "value": 0.951587
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "atmosphere.composition.h2o",
+       "value": 0.011
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "atmosphere.composition.h2s",
+       "value": 0.00029853
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "atmosphere.composition.he",
+       "value": 0.0321148
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "atmosphere.composition.nh3",
+       "value": 0.0005
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "atmosphere.composition.ph3",
+       "value": 0.000005
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "body.albedo",
+       "value": 0.342
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "body.albedo_geometric",
+       "value": 0.499
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "body.j2",
+       "value": 0.016298
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "body.kind",
+       "value": "planet"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "body.mass",
+       "value": 5.6832000000000005e+26
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "body.obliquity",
+       "value": 0.4665265090580843
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "body.radius",
+       "value": 58232000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "body.rotation_period",
+       "value": 38361.6
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "interior.heat_flow",
+       "value": 2.01
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "interior.tidal_k2_over_q",
+       "value": 0.000159
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "moons.swarm_count",
+       "value": 150
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "moons.swarm_width",
+       "value": 2800
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "name",
+       "value": "Saturn"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "orbit.eccentricity",
+       "value": 0.052
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/star:sun"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "orbit.motion",
+       "value": "vsop87a.sat"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "orbit.semi_major_axis",
+       "value": 1432041000000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "planet.surface_temperature",
+       "value": 133.99999992706427
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn",
+       "field": "spin.model",
+       "value": "iau-wgccre:saturn"
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-a",
+       "field": "belt.shape",
+       "value": "disc"
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-a",
+       "field": "body.albedo",
+       "value": 0.5
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-a",
+       "field": "body.kind",
+       "value": "ring"
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-a",
+       "field": "body.radius_inner",
+       "value": 122340000
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-a",
+       "field": "body.radius_outer",
+       "value": 136780000
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-a",
+       "field": "name",
+       "value": "Saturn's A ring"
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-a",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/body:saturn"
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-a",
+       "field": "ring.optical_depth",
+       "value": 0.7
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-a",
+       "field": "ring.optical_depth_high",
+       "value": 1
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-a",
+       "field": "ring.optical_depth_low",
+       "value": 0.4
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-b",
+       "field": "belt.shape",
+       "value": "disc"
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-b",
+       "field": "body.albedo",
+       "value": 0.5
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-b",
+       "field": "body.kind",
+       "value": "ring"
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-b",
+       "field": "body.radius_inner",
+       "value": 91975000
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-b",
+       "field": "body.radius_outer",
+       "value": 117507000
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-b",
+       "field": "name",
+       "value": "Saturn's B ring"
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-b",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/body:saturn"
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-b",
+       "field": "ring.optical_depth",
+       "value": 1.45
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-b",
+       "field": "ring.optical_depth_high",
+       "value": 2.5
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-b",
+       "field": "ring.optical_depth_low",
+       "value": 0.4
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-c",
+       "field": "belt.shape",
+       "value": "disc"
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-c",
+       "field": "body.albedo",
+       "value": 0.21
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-c",
+       "field": "body.kind",
+       "value": "ring"
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-c",
+       "field": "body.radius_inner",
+       "value": 74658000
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-c",
+       "field": "body.radius_outer",
+       "value": 91975000
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-c",
+       "field": "name",
+       "value": "Saturn's C ring"
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-c",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/body:saturn"
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-c",
+       "field": "ring.optical_depth",
+       "value": 0.19999999999999998
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-c",
+       "field": "ring.optical_depth_high",
+       "value": 0.35
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-c",
+       "field": "ring.optical_depth_low",
+       "value": 0.05
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-cassini",
+       "field": "belt.shape",
+       "value": "disc"
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-cassini",
+       "field": "body.albedo",
+       "value": 0.30000000000000004
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-cassini",
+       "field": "body.kind",
+       "value": "ring"
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-cassini",
+       "field": "body.radius_inner",
+       "value": 117507000
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-cassini",
+       "field": "body.radius_outer",
+       "value": 122340000
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-cassini",
+       "field": "name",
+       "value": "Cassini Division"
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-cassini",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/body:saturn"
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-cassini",
+       "field": "ring.optical_depth",
+       "value": 0.05
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-cassini",
+       "field": "ring.optical_depth_high",
+       "value": 0.1
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-cassini",
+       "field": "ring.optical_depth_low",
+       "value": 0
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-d",
+       "field": "belt.shape",
+       "value": "disc"
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-d",
+       "field": "body.kind",
+       "value": "ring"
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-d",
+       "field": "body.radius_inner",
+       "value": 66900000
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-d",
+       "field": "body.radius_outer",
+       "value": 74510000
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-d",
+       "field": "name",
+       "value": "Saturn's D ring"
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-d",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/body:saturn"
+      },
+      {
+       "address": "u:kestrel/sys:sol/belt:saturn-d",
+       "field": "ring.optical_depth",
+       "value": 0.00001
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:atlas",
+       "field": "body.albedo_geometric",
+       "value": 0.8
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:atlas",
+       "field": "body.kind",
+       "value": "moon"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:atlas",
+       "field": "body.mass",
+       "value": 7000000000000000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:atlas",
+       "field": "body.radius",
+       "value": 15666.7
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:atlas",
+       "field": "name",
+       "value": "Atlas"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:atlas",
+       "field": "orbit.eccentricity",
+       "value": 0
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:atlas",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/body:saturn"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:atlas",
+       "field": "orbit.inclination",
+       "value": 0.005235987755982988
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:atlas",
+       "field": "orbit.motion",
+       "value": "jpl-moons.atlas"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:atlas",
+       "field": "orbit.semi_major_axis",
+       "value": 137670000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:daphnis",
+       "field": "body.kind",
+       "value": "moon"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:daphnis",
+       "field": "body.mass",
+       "value": 100000000000000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:daphnis",
+       "field": "body.radius",
+       "value": 3866.7
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:daphnis",
+       "field": "name",
+       "value": "Daphnis"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:daphnis",
+       "field": "orbit.eccentricity",
+       "value": 0
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:daphnis",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/body:saturn"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:daphnis",
+       "field": "orbit.inclination",
+       "value": 0
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:daphnis",
+       "field": "orbit.motion",
+       "value": "jpl-moons.daphnis"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:daphnis",
+       "field": "orbit.semi_major_axis",
+       "value": 136500000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:dione",
+       "field": "body.albedo_geometric",
+       "value": 0.7
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:dione",
+       "field": "body.kind",
+       "value": "moon"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:dione",
+       "field": "body.mass",
+       "value": 1.1e+21
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:dione",
+       "field": "body.radius",
+       "value": 561333.3
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:dione",
+       "field": "body.rotation_period",
+       "value": 236469.504
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:dione",
+       "field": "name",
+       "value": "Dione"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:dione",
+       "field": "orbit.eccentricity",
+       "value": 0.0022
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:dione",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/body:saturn"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:dione",
+       "field": "orbit.inclination",
+       "value": 0.00034906585039886593
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:dione",
+       "field": "orbit.motion",
+       "value": "jpl-moons.dione"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:dione",
+       "field": "orbit.semi_major_axis",
+       "value": 377400000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:dione",
+       "field": "spin.model",
+       "value": "iau-wgccre:dione"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:enceladus",
+       "field": "body.albedo_geometric",
+       "value": 1
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:enceladus",
+       "field": "body.kind",
+       "value": "moon"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:enceladus",
+       "field": "body.mass",
+       "value": 108000000000000000000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:enceladus",
+       "field": "body.radius",
+       "value": 252000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:enceladus",
+       "field": "body.rotation_period",
+       "value": 118386.842
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:enceladus",
+       "field": "interior.heat_flow",
+       "value": 0.01978342730938692
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:enceladus",
+       "field": "interior.heat_flow_rock_share",
+       "value": 1
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:enceladus",
+       "field": "name",
+       "value": "Enceladus"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:enceladus",
+       "field": "orbit.eccentricity",
+       "value": 0.0045
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:enceladus",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/body:saturn"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:enceladus",
+       "field": "orbit.inclination",
+       "value": 0
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:enceladus",
+       "field": "orbit.motion",
+       "value": "jpl-moons.enceladus"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:enceladus",
+       "field": "orbit.semi_major_axis",
+       "value": 238020000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:enceladus",
+       "field": "spin.model",
+       "value": "iau-wgccre:enceladus"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:enceladus",
+       "field": "surface.jets_pole",
+       "value": -1
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:epimetheus",
+       "field": "body.albedo_geometric",
+       "value": 0.8
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:epimetheus",
+       "field": "body.kind",
+       "value": "moon"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:epimetheus",
+       "field": "body.mass",
+       "value": 530000000000000000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:epimetheus",
+       "field": "body.radius",
+       "value": 58333.3
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:epimetheus",
+       "field": "name",
+       "value": "Epimetheus"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:epimetheus",
+       "field": "orbit.eccentricity",
+       "value": 0.009
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:epimetheus",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/body:saturn"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:epimetheus",
+       "field": "orbit.inclination",
+       "value": 0.005934119456780721
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:epimetheus",
+       "field": "orbit.motion",
+       "value": "jpl-moons.epimetheus"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:epimetheus",
+       "field": "orbit.semi_major_axis",
+       "value": 151422000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:iapetus",
+       "field": "body.kind",
+       "value": "moon"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:iapetus",
+       "field": "body.mass",
+       "value": 1.81e+21
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:iapetus",
+       "field": "body.radius",
+       "value": 734666.7
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:iapetus",
+       "field": "body.rotation_period",
+       "value": 6854185.403
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:iapetus",
+       "field": "name",
+       "value": "Iapetus"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:iapetus",
+       "field": "orbit.eccentricity",
+       "value": 0.0283
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:iapetus",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/body:saturn"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:iapetus",
+       "field": "orbit.inclination",
+       "value": 0.1466076571675237
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:iapetus",
+       "field": "orbit.motion",
+       "value": "jpl-moons.iapetus"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:iapetus",
+       "field": "orbit.semi_major_axis",
+       "value": 3560850000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:iapetus",
+       "field": "spin.model",
+       "value": "iau-wgccre:iapetus"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:janus",
+       "field": "body.albedo_geometric",
+       "value": 0.9
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:janus",
+       "field": "body.kind",
+       "value": "moon"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:janus",
+       "field": "body.mass",
+       "value": 1900000000000000000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:janus",
+       "field": "body.radius",
+       "value": 90333.29999999999
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:janus",
+       "field": "name",
+       "value": "Janus"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:janus",
+       "field": "orbit.eccentricity",
+       "value": 0.007
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:janus",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/body:saturn"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:janus",
+       "field": "orbit.inclination",
+       "value": 0.0024434609527920616
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:janus",
+       "field": "orbit.motion",
+       "value": "jpl-moons.janus"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:janus",
+       "field": "orbit.semi_major_axis",
+       "value": 151472000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:mimas",
+       "field": "body.albedo_geometric",
+       "value": 0.6
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:mimas",
+       "field": "body.kind",
+       "value": "moon"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:mimas",
+       "field": "body.mass",
+       "value": 37900000000000000000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:mimas",
+       "field": "body.radius",
+       "value": 198666.69999999998
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:mimas",
+       "field": "body.rotation_period",
+       "value": 81425.244
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:mimas",
+       "field": "name",
+       "value": "Mimas"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:mimas",
+       "field": "orbit.eccentricity",
+       "value": 0.0202
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:mimas",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/body:saturn"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:mimas",
+       "field": "orbit.inclination",
+       "value": 0.026703537555513242
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:mimas",
+       "field": "orbit.motion",
+       "value": "jpl-moons.mimas"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:mimas",
+       "field": "orbit.semi_major_axis",
+       "value": 185520000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:mimas",
+       "field": "spin.model",
+       "value": "iau-wgccre:mimas"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:pan",
+       "field": "body.albedo_geometric",
+       "value": 0.5
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:pan",
+       "field": "body.kind",
+       "value": "moon"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:pan",
+       "field": "body.mass",
+       "value": 5000000000000000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:pan",
+       "field": "body.radius",
+       "value": 14333.3
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:pan",
+       "field": "name",
+       "value": "Pan"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:pan",
+       "field": "orbit.eccentricity",
+       "value": 0
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:pan",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/body:saturn"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:pan",
+       "field": "orbit.inclination",
+       "value": 0
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:pan",
+       "field": "orbit.motion",
+       "value": "jpl-moons.pan"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:pan",
+       "field": "orbit.semi_major_axis",
+       "value": 133583000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:pandora",
+       "field": "body.albedo_geometric",
+       "value": 0.7
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:pandora",
+       "field": "body.kind",
+       "value": "moon"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:pandora",
+       "field": "body.mass",
+       "value": 140000000000000000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:pandora",
+       "field": "body.radius",
+       "value": 41666.7
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:pandora",
+       "field": "name",
+       "value": "Pandora"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:pandora",
+       "field": "orbit.eccentricity",
+       "value": 0.0042
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:pandora",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/body:saturn"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:pandora",
+       "field": "orbit.inclination",
+       "value": 0
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:pandora",
+       "field": "orbit.motion",
+       "value": "jpl-moons.pandora"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:pandora",
+       "field": "orbit.semi_major_axis",
+       "value": 141700000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:phoebe",
+       "field": "body.albedo",
+       "value": 0.023
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:phoebe",
+       "field": "body.albedo_geometric",
+       "value": 0.0856
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:phoebe",
+       "field": "body.kind",
+       "value": "moon"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:phoebe",
+       "field": "body.mass",
+       "value": 8312300000000000000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:phoebe",
+       "field": "body.radius",
+       "value": 106400
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:phoebe",
+       "field": "body.rotation_period",
+       "value": 33385.1
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:phoebe",
+       "field": "name",
+       "value": "Phoebe"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:phoebe",
+       "field": "orbit.eccentricity",
+       "value": 0.164
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:phoebe",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/body:saturn"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:phoebe",
+       "field": "orbit.inclination",
+       "value": 2.646617277724201
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:phoebe",
+       "field": "orbit.semi_major_axis",
+       "value": 12929400000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:prometheus",
+       "field": "body.albedo_geometric",
+       "value": 0.5
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:prometheus",
+       "field": "body.kind",
+       "value": "moon"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:prometheus",
+       "field": "body.mass",
+       "value": 160000000000000000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:prometheus",
+       "field": "body.radius",
+       "value": 46000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:prometheus",
+       "field": "name",
+       "value": "Prometheus"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:prometheus",
+       "field": "orbit.eccentricity",
+       "value": 0.00204
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:prometheus",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/body:saturn"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:prometheus",
+       "field": "orbit.inclination",
+       "value": 0
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:prometheus",
+       "field": "orbit.motion",
+       "value": "jpl-moons.prometheus"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:prometheus",
+       "field": "orbit.semi_major_axis",
+       "value": 139353000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:rhea",
+       "field": "body.albedo_geometric",
+       "value": 0.7
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:rhea",
+       "field": "body.kind",
+       "value": "moon"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:rhea",
+       "field": "body.mass",
+       "value": 2.31e+21
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:rhea",
+       "field": "body.radius",
+       "value": 763333.3
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:rhea",
+       "field": "body.rotation_period",
+       "value": 390312.227
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:rhea",
+       "field": "name",
+       "value": "Rhea"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:rhea",
+       "field": "orbit.eccentricity",
+       "value": 0.001
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:rhea",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/body:saturn"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:rhea",
+       "field": "orbit.inclination",
+       "value": 0.006108652381980153
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:rhea",
+       "field": "orbit.motion",
+       "value": "jpl-moons.rhea"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:rhea",
+       "field": "orbit.semi_major_axis",
+       "value": 527040000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:rhea",
+       "field": "spin.model",
+       "value": "iau-wgccre:rhea"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:tethys",
+       "field": "body.albedo_geometric",
+       "value": 0.8
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:tethys",
+       "field": "body.kind",
+       "value": "moon"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:tethys",
+       "field": "body.mass",
+       "value": 618000000000000000000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:tethys",
+       "field": "body.radius",
+       "value": 530666.7
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:tethys",
+       "field": "body.rotation_period",
+       "value": 163106.141
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:tethys",
+       "field": "name",
+       "value": "Tethys"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:tethys",
+       "field": "orbit.eccentricity",
+       "value": 0
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:tethys",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/body:saturn"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:tethys",
+       "field": "orbit.inclination",
+       "value": 0.03246312408709453
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:tethys",
+       "field": "orbit.motion",
+       "value": "jpl-moons.tethys"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:tethys",
+       "field": "orbit.semi_major_axis",
+       "value": 294660000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:tethys",
+       "field": "spin.model",
+       "value": "iau-wgccre:tethys"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:titan",
+       "field": "atmosphere.composition.ch4",
+       "value": 0.0565
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:titan",
+       "field": "atmosphere.composition.n2",
+       "value": 0.9435
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:titan",
+       "field": "atmosphere.main",
+       "value": "n2"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:titan",
+       "field": "atmosphere.surface_pressure",
+       "value": 146700
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:titan",
+       "field": "body.albedo_geometric",
+       "value": 0.22
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:titan",
+       "field": "body.kind",
+       "value": "moon"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:titan",
+       "field": "body.mass",
+       "value": 1.3455e+23
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:titan",
+       "field": "body.radius",
+       "value": 2575000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:titan",
+       "field": "body.rotation_period",
+       "value": 1377686.671
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:titan",
+       "field": "name",
+       "value": "Titan"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:titan",
+       "field": "orbit.eccentricity",
+       "value": 0.0292
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:titan",
+       "field": "orbit.host",
+       "value": "u:kestrel/sys:sol/body:saturn"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:titan",
+       "field": "orbit.inclination",
+       "value": 0.005759586531581287
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:titan",
+       "field": "orbit.motion",
+       "value": "jpl-moons.titan"
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:titan",
+       "field": "orbit.semi_major_axis",
+       "value": 1221870000
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:titan",
+       "field": "planet.surface_temperature",
+       "value": 93.6500000551012
+      },
+      {
+       "address": "u:kestrel/sys:sol/body:saturn/body:titan",
+       "field": "spin.model",
+       "value": "iau-wgccre:titan"
+      }
+     ]
+    }
+   },
+   "credit": [
+    "SSE4"
+   ],
+   "stamp": "data:image/webp;base64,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",
+   "caption": "A nuclear ship beside a station that floats in Saturn's hydrogen and fills its tanks from it. Climbing back to orbit takes nearly all of its 450 tonnes, and few ships can do it."
   }
  ]
 }

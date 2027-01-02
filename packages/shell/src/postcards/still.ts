@@ -4,7 +4,7 @@
 // shows the stamp if it has one.
 import type { Globe, Postcard, ShipsAt, SystemScene, ViewContext } from "../../../ui-contract/src/index.ts";
 import type { ViewChoice } from "../../../ui-contract/src/index.ts";
-import { behindColour, liftCss, besideable, atAge, epochSecond, fromPresent, placedAt, sincePresent, COMPOSITE, COMPOSITE_WORD, GLOBE_INSTRUMENT, SHIP_BUILDER_INSTRUMENT, SYSTEM_INSTRUMENT, choiceBand, frontView, globeOfPose, sceneFromResolved, skyLightOf, skyStore, viewOptions, type SkyLight, VIEW_BAND_WORDS, type PostcardView } from "../../../ui-contract/src/index.ts";
+import { inAir, behindColour, liftCss, besideable, atAge, epochSecond, fromPresent, placedAt, sincePresent, COMPOSITE, COMPOSITE_WORD, GLOBE_INSTRUMENT, SHIP_BUILDER_INSTRUMENT, SYSTEM_INSTRUMENT, choiceBand, frontView, globeOfPose, sceneFromResolved, skyLightOf, skyStore, viewOptions, type SkyLight, VIEW_BAND_WORDS, type PostcardView } from "../../../ui-contract/src/index.ts";
 import { LIBRARY, paintSpaceBehind, photograph, TRUE_RELIEF, type Photo } from "../../../renderer/src/index.ts";
 import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
 import { loadSurface } from "../../../views/body/src/surface.ts";
@@ -12,6 +12,7 @@ import { airOver, dayWeather, wearing } from "../../../views/body/src/day-weathe
 import { BODY_CONTROLS } from "../../../views/body/src/controls.ts";
 import { yearOf } from "../../../views/body/src/ground-season.ts";
 import { layVisit } from "./visiting.ts";
+import { photographAir } from "../../../views/surface/src/air-picture.ts";
 import { photographHeld } from "../../../views/surface/src/held-read.ts";
 import { photographRoute } from "./route-picture.ts";
 import { photographView } from "../../../views/system-chart/src/index.ts";
@@ -116,7 +117,12 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
   if (p.bookmark.aloft) {
     // From inside a world's air (HL1): the ground view's own picture of the craft held there.
     if (at_s === undefined) return { ok: false, why: "It does not say when it was taken, to the second." };
-    const shot = await photographHeld({ session: where.ctx.session, system: where.system, pose: { ...pose, about: where.about }, seat: p.bookmark.aloft, at_s, ...at_size });
+    const from = { session: where.ctx.session, system: where.system, pose: { ...pose, about: where.about }, seat: p.bookmark.aloft, at_s, ...at_size };
+    // A craft with a line let down shakes with it, and has a picture of its own; anything else there, or the air alone, is drawn as the way down draws it.
+    const it = where.ships?.ships.find((s) => s.construct === where.about);
+    const world = it ? inAir(where.ships!.ships, where.about)?.with : where.about;
+    if (!world) return { ok: false, why: "What it was taken of is not in that air at the card's date." };
+    const shot = (it?.aloft?.held?.line.length_m ?? 0) > 0 ? await photographHeld(from) : await photographAir({ ...from, world });
     if (typeof shot === "string") return { ok: false, why: shot };
     opts.onProgress?.(1, 1);
     return { ok: true, photo: { canvas: shot.canvas, tier: "still", backend: "canvas2d", recipe: "held-in-air", frames: 0, ms: shot.ms, note: shot.note }, lon: 0, lat: 0, ...(where.missing ? { lacks: where.missing } : {}) };

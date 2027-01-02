@@ -344,7 +344,7 @@ branch?: string, } | { "op": "make_small_body", system: string, address: string,
  * what an implausible one would need. In a system with no
  * formation record the body is made of a designed field.
  */
-pair?: string, makeup?: Array<number>, structure?: string, spin_hours?: number, battered?: number, size_ratio?: number, } | { "op": "small_shape", system: string, address: string, diameter_km?: number, mass_kg?: number, ice?: number, spin_hours?: number, a_au?: number, } | { "op": "read_inventory", system: string, body?: string, kinds?: Array<string>, at_s?: bigint, } | { "op": "read_photometry", stars: unknown[], bands?: Array<string>, } | { "op": "survey_planets", survey: unknown, } | { "op": "read_nebulae", at_s: number, seed?: string, deaths?: unknown[], planetary?: unknown[], remnants?: unknown[], glows?: unknown[], 
+pair?: string, makeup?: Array<number>, structure?: string, spin_hours?: number, battered?: number, size_ratio?: number, } | { "op": "small_shape", system: string, address: string, diameter_km?: number, mass_kg?: number, ice?: number, spin_hours?: number, a_au?: number, } | { "op": "read_inventory", system: string, body?: string, kinds?: Array<string>, at_s?: bigint, ship?: unknown, } | { "op": "read_photometry", stars: unknown[], bands?: Array<string>, } | { "op": "survey_planets", survey: unknown, } | { "op": "read_nebulae", at_s: number, seed?: string, deaths?: unknown[], planetary?: unknown[], remnants?: unknown[], glows?: unknown[], 
 /**
  * Cool giants losing mass (`sse_nebula::outflow::GiantInput`): their
  * dusty shells (O3b).
@@ -814,7 +814,60 @@ brakes_n?: number,
 /**
  * How near the line's two ends may come before the craft touch, m.
  */
-meet_m?: number, run_s: number, } | { "op": "hang_line", 
+meet_m?: number, run_s: number, } | { "op": "plan_dive", 
+/**
+ * The world: its address, or a weather fixture's name.
+ */
+world: string, lat?: number, 
+/**
+ * How deep: the pressure of the level. Absent: where `station` floats, or where `ship` is in the air.
+ */
+bar?: number, 
+/**
+ * The station it goes to, by address: its level, and where over the world it is as the craft gets there.
+ */
+station?: string, 
+/**
+ * The craft's own address: it leaves and comes back to the orbit it goes round in, and in the air already
+ * (or docked to something there) only the climb is planned.
+ */
+ship?: string, 
+/**
+ * It comes from a parking orbit it is not in yet, on a journey planned ahead: where the record has it is not asked.
+ */
+ahead?: boolean, 
+/**
+ * Over what longitude it is to get to its level (default 0).
+ */
+lon?: number, 
+/**
+ * When it starts down, or up (default `at_s`).
+ */
+start_s?: number, 
+/**
+ * The craft, as `plan_descent`'s `lander` gives one.
+ */
+craft: { design: string } | { build: unknown, year?: number } | unknown, 
+/**
+ * What it has aboard in its parking orbit, t (default full).
+ */
+aboard_t?: number, 
+/**
+ * It hangs on a station there, its engines at rest; else they hold it up.
+ */
+docked?: boolean, 
+/**
+ * The most propellant it can take on there, t (default none).
+ */
+takes_t?: number, stays_s?: number, 
+/**
+ * The parking orbit, in the world's radii from its middle (default the one `ship` is in, else the planner's).
+ */
+parking_radii?: number, at_s?: number, 
+/**
+ * Tell where its hull really gives way too: the GM's alone, refused to any other seat. Without it only its makers' rating is told.
+ */
+true_limit?: boolean, } | { "op": "hang_line", 
 /**
  * The world whose air it is let down into: its address, or a weather fixture's name.
  */
@@ -942,6 +995,16 @@ aloft_bar?: number,
  * left out, the first that lifts enough.
  */
 fill?: string, 
+/**
+ * Something already made that hangs under the envelope (DV2), t: a
+ * station or a ship given one; with no people asked for, that alone.
+ */
+hangs_t?: number, 
+/**
+ * What craft may weigh, docked to it at once, t: its envelope holds
+ * them up as well.
+ */
+docks_t?: number, 
 /**
  * What its dishes are for (BM7), ids of the rules' `radio.links`: who
  * it talks to and what it listens for. The answer's `links` say how
@@ -1084,7 +1147,7 @@ to_held_t?: number,
  * The game master's word that a hose was run (AT3): the two must be
  * held together, but a mount on the way need not name the line.
  */
-authored?: boolean, at_s: bigint, } | { "op": "staging_dv", stages: { construct?: string, dry_kg?: number, propellant_kg?: number, exhaust_m_s: number, drops?: boolean, thrust_n?: number, beside?: { construct?: string, dry_kg?: number, propellant_kg?: number, exhaust_m_s: number, drops?: boolean, thrust_n?: number }[] }[], payload?: Array<string>, payload_kg?: number, at_s: bigint, } | { "op": "intent_decide", proposal: string, approve: boolean, at_s?: bigint, } | { "op": "programs", at_s?: bigint, } | { "op": "attach_program", address: string, program: string, seat: string, at_s: bigint, } | { "op": "detach_program", address: string, at_s: bigint, } | { "op": "programs_step", at_s: bigint, } | { "op": "codes", scope: string, sheet?: string, at_s: bigint, } | { "op": "import_sector", text: string, format?: string, sheet?: string, apply: boolean, 
+authored?: boolean, at_s: bigint, } | { "op": "staging_dv", stages: { construct?: string, dry_kg?: number, propellant_kg?: number, exhaust_m_s: number, drops?: boolean, thrust_n?: number, beside?: { construct?: string, dry_kg?: number, propellant_kg?: number, exhaust_m_s: number, drops?: boolean, thrust_n?: number }[] }[], payload?: Array<string>, payload_kg?: number, at_s: bigint, } | { "op": "intent_decide", proposal: string, approve: boolean, at_s?: bigint, } | { "op": "programs", at_s?: bigint, } | { "op": "attach_program", address: string, program: string, seat?: string, at_s: bigint, } | { "op": "detach_program", address: string, at_s: bigint, } | { "op": "programs_step", at_s: bigint, } | { "op": "codes", scope: string, sheet?: string, at_s: bigint, } | { "op": "import_sector", text: string, format?: string, sheet?: string, apply: boolean, 
 /**
  * With `apply`: grow each world's whole system first (formation
  * pinned to the coded main world, giant and belt counts searched),

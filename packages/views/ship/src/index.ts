@@ -8,4 +8,6 @@ export { default as AttachRow } from "./AttachRow.svelte";
 export { default as HoldRow } from "./HoldRow.svelte";
 export { default as TowRow } from "./TowRow.svelte";
 export { default as PartyButton } from "./PartyButton.svelte";
+export { default as DiveRow } from "./DiveRow.svelte";
+export { default as DiveControl } from "./DiveControl.svelte";
 export { default as DestroyRow } from "./DestroyRow.svelte";

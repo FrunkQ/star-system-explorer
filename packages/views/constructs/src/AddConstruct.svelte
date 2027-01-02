@@ -12,9 +12,11 @@
   import BaseMaker from "./BaseMaker.svelte";
   import FormMaker from "./FormMaker.svelte";
   import WhoKnows from "./WhoKnows.svelte";
+  import Afloat from "./Afloat.svelte";
+  import { DOCKED_T } from "./afloat-docks.ts";
   import { plainJson } from "./put-base.ts";
-  import { type PartsPalette, byKind, firstHeightKm, GROUND_KINDS, kindOfDesign, orbitSet, packDesigns, packGroups, placeWords, PLACED_IS_KNOWN, poisFromPlaces, PRESENT_S, putConstructs, readPartsFile, sayNumber, scatterSpots, SCATTER_MOST, sincePresent, spotBeside, systemOfPlace, templatesFor, type ConstructPlace, type DesignGroup, keptSet, type KeptSet, type ShipDesign, type ConstructTemplate, type GroundSpot, type Json, type MadeFrom, type PointOfInterest, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
-  import { withSizes, comesToBases, settleSet, type BuildRecipe } from "../../../renderer/src/index.ts";
+  import { byKind, firstHeightKm, GROUND_KINDS, kindOfDesign, orbitSet, packDesigns, packGroups, placeWords, PLACED_IS_KNOWN, poisFromPlaces, PRESENT_S, putConstructs, readPartsFile, sayNumber, scatterSpots, SCATTER_MOST, sincePresent, spotBeside, systemOfPlace, templatesFor, type BaseSums, type ConstructPlace, type DesignGroup, keptSet, type KeptSet, type ShipDesign, type ConstructTemplate, type GroundSpot, type Json, type MadeFrom, type PointOfInterest, type ViewSession, type Workspace, type PartsPalette } from "../../../ui-contract/src/index.ts";
+  import { aloftWords, comesToBases, hungUnder, settleSet, type BuildRecipe, withSizes } from "../../../renderer/src/index.ts";
 
   let {
     session,
@@ -55,13 +57,17 @@
   // The designs a thing here can be built to: the campaign's own, then its packs'.
   let palette: PartsPalette | null = null;
   let groupsKept = $state.raw<{ pack: string; group: DesignGroup }[]>([]);
-  let designs = $state.raw<{ id: string; label: string; about: string; kind: string; pack: string; set?: KeptSet }[]>([]);
+  let designs = $state.raw<{ id: string; label: string; about: string; kind: string; pack: string; set?: KeptSet; build?: BuildRecipe }[]>([]);
+  const buildIn = (d: Pick<ShipDesign, "made">) => {
+    const build = (d.made as { build?: BuildRecipe } | undefined)?.build;
+    return build?.parts?.length ? { build } : {};
+  };
   $effect(() => {
     const s = untrack(() => session);
     void Promise.all([s.designs?.() ?? Promise.resolve({ ok: false as const }), readPartsFile()]).then(([r, file]) => {
+      const own = r.ok ? r.designs.map((d) => ({ id: d.id, label: d.name || d.design.name || d.id, about: d.design.about ?? "", kind: kindOfDesign(d.design.class), pack: "your Shipyard", ...setOf(d.design), ...buildIn(d.design) })) : [];
+      const theirs = [...packDesigns(s.stack().base), ...(file?.designs ?? []).map((design) => ({ pack: "the parts pack", design }))].map(({ pack, design: d }) => ({ id: d.id, label: d.name || d.id, about: d.about ?? "", kind: kindOfDesign(d.class), pack, ...setOf(d), ...buildIn(d) }));
       palette = file?.palette ?? null;
-      const own = r.ok ? r.designs.map((d) => ({ id: d.id, label: d.name || d.design.name || d.id, about: d.design.about ?? "", kind: kindOfDesign(d.design.class), pack: "your Shipyard", ...setOf(d.design) })) : [];
-      const theirs = [...packDesigns(s.stack().base), ...(file?.designs ?? []).map((design) => ({ pack: "the parts pack", design }))].map(({ pack, design: d }) => ({ id: d.id, label: d.name || d.id, about: d.about ?? "", kind: kindOfDesign(d.class), pack, ...setOf(d) }));
       groupsKept = [...packGroups(s.stack().base), ...(file?.groups ?? []).map((group) => ({ pack: "the parts pack", group }))];
       const seen = new Set<string>();
       designs = [...own, ...theirs].filter((d) => !seen.has(d.id) && seen.add(d.id));
@@ -121,13 +127,39 @@
   /** On the ground: asked for, or a pack's site, which has nowhere else to sit. */
   const orbiting = $derived(!!chosen?.set && !chosen.ground);
   const ground = $derived(!!world && !orbiting && (down || !!chosen?.ground));
+  // ── Afloat (DV2): anything with a build, hung under an envelope as big as its own weight and its docked ships take there ──
+  let floats = $state(false);
+  let bar = $state(0);
+  let deep_lat = $state(untrack(() => world?.ground?.lat_deg ?? 0));
+  let docks_t = $state(DOCKED_T);
+  let sums = $state.raw<BaseSums | null>(null);
+  let sinks = $state<string | null>(null);
+  const hangs = $derived.by(() => {
+    const d = world && !ground && !orbiting && !chosen?.stands ? designs.find((x) => `d:${x.id}` === choice) : undefined;
+    return d?.build ? { id: d.id, label: d.label, kind: d.kind, build: d.build } : null;
+  });
+  const afloat = $derived(floats && !!hangs);
+  let weighing = 0;
+  $effect(() => {
+    const [h, w, b, l, t] = [afloat ? hangs : null, world, bar, Math.max(-89, Math.min(89, Number(deep_lat) || 0)), Math.max(0, Number(docks_t) || 0)];
+    const n = ++weighing;
+    sinks = null;
+    if (!h || !w) return void (sums = null);
+    void untrack(async () => {
+      const own = await session.shipSums({ design: h.id });
+      const r = own.ok ? await session.baseSums({ population: 0, world: w.world, aloft_bar: b, latitude_deg: l, hangs_t: own.sums.record.wet_t, docks_t: t }) : own;
+      if (n !== weighing) return;
+      if (r.ok && "sums" in r) sums = r.sums as BaseSums;
+      else ((sums = null), (sinks = "message" in r ? r.message : "nothing says what it weighs"));
+    });
+  });
   const spot = $derived.by((): GroundSpot => {
     const p = marked.find((x) => x.address === at);
     const turned = chosen?.vehicle && typeof faces === "number" ? { faces_deg: ((faces % 360) + 360) % 360 } : {};
     if (!p || !world) return { lat_deg: Math.max(-90, Math.min(90, Number(lat) || 0)), lon_deg: Number(lon) || 0, ...turned };
     return { ...spotBeside({ lat_deg: p.lat_deg, lon_deg: p.lon_deg }, world.radius_m, Number(east) || 0, Number(north) || 0), place: p.address!, ...turned };
   });
-  const place = $derived<ConstructPlace>(start.around === "star" ? { ...start, a_au: Number(a_au) || start.a_au } : { ...start, height_km: Math.max(0, Number(height_km) || 0), ground: ground ? spot : undefined });
+  const place = $derived<ConstructPlace>(start.around === "star" ? { ...start, a_au: Number(a_au) || start.a_au } : { ...start, height_km: Math.max(0, Number(height_km) || 0), ground: ground ? spot : undefined, ...(afloat && sums?.aloft ? { aloft: { p_bar: sums.aloft.p_bar, z_m: sums.aloft.z_m, lat_deg: Math.max(-89, Math.min(89, Number(deep_lat) || 0)), lon_deg: start.ground?.lon_deg ?? ((start.angle_deg + 540) % 360) - 180, drift_deg_day: sums.aloft.drift_deg_day, envelope: { docks_kg: Math.max(0, Number(docks_t) || 0) * 1000, ...(sums.lift ? { fill: sums.lift.fill } : {}), ...(sums.lift?.radius_m ? { radius_m: sums.lift.radius_m } : {}) }, ...(sums.lift?.implausible ? { implausible: sums.lift.implausible } : {}) } } : {}) });
   let name = $state("");
   let known = $state(PLACED_IS_KNOWN);
   let busy = $state(false);
@@ -135,7 +167,7 @@
   const au = (a: number) => `${sayNumber(a, 3)} AU`;
 
   async function add() {
-    if (!chosen || !session.createFrom) return;
+    if (!chosen || !session.createFrom || (afloat && !sums)) return;
     busy = true;
     problem = null;
     const now = await session.campaignNow();
@@ -164,7 +196,7 @@
     const all = came.length ? [...(set ?? [{ from: chosen.from, name: label, at: on! }]), ...came] : set;
     const r = await putConstructs(session, workspace, {
       name: label,
-      ...(all ? { set: all, one_place: !!chosen.stands || !set } : { from: chosen.from, at: spots }),
+      ...(all ? { set: all, one_place: !!chosen.stands || !set } : { from: afloat && hangs ? { design: { id: `${hangs.id}-afloat`, kind: "station", label, made: plainJson({ build: { ...hungUnder(hangs.build, sums?.lift), name: label } }) } } : chosen.from, at: spots }),
       ...(settled?.works.length && on ? { works: settled.works.map((w) => ({ ...w, world: on.world, name: `${label} ${w.name}` })) } : {}),
       since_present_s: at_s,
       players_know: known,
@@ -205,11 +237,17 @@
       {:else}
         <label><input type="checkbox" checked={ground} disabled={chosen?.ground || orbiting} onchange={(e) => (down = e.currentTarget.checked)} data-construct-ground /> On the ground</label>
       {/if}
-      {#if world && !ground && !orbiting}
+      {#if hangs}<label><input type="checkbox" bind:checked={floats} data-construct-afloat /> Afloat in its air</label>{/if}
+      {#if world && !ground && !orbiting && !afloat}
         <label>Height <input type="number" step="10" min="0" bind:value={height_km} data-construct-height /> km above {world.label}</label>
       {/if}
       <label>Name <input type="text" bind:value={name} placeholder={chosen?.label ?? "its own name"} data-construct-name /></label>
     </div>
+    {#if afloat}
+      <Afloat air={sums?.aloft ?? null} bind:bar bind:lat={deep_lat} bind:docks_t suits={false} />
+      {#if sums}<p class="muted small" data-construct-hangs>{aloftWords(sums).join(" ")}</p>{/if}
+      {#if sinks}<p class="problem" role="alert" data-construct-sinks>It can't be hung there: {sinks}.</p>{/if}
+    {/if}
     {#if world && ground}
       <div class="row" data-construct-spot>
         <label>At
@@ -274,7 +312,7 @@
     {/each}
     {#if split.needWorld.length}<p class="muted small" data-construct-need-world>{split.needWorld.length} {split.needWorld.length === 1 ? "site goes" : "sites go"} on a world's ground: drop the ghost on a world to put one there.</p>{/if}
     <div class="row">
-      <button type="button" class="go" disabled={!chosen || busy} onclick={add} data-construct-add>{busy ? "Adding…" : chosen ? `Add ${chosen.label}` : "Pick one"}</button>
+      <button type="button" class="go" disabled={!chosen || busy || (afloat && !sums)} onclick={add} data-construct-add>{busy ? "Adding…" : chosen ? `Add ${chosen.label}` : "Pick one"}</button>
       <WhoKnows bind:known />
       {#if oncancel}<button type="button" class="quiet" onclick={oncancel}>Cancel</button>{/if}
       <span class="small muted">{chosen ? `From ${chosen.pack}. Change any of its facts after, and fly it from Voyage.` : ""}</span>

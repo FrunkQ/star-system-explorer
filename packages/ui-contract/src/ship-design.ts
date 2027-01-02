@@ -239,7 +239,7 @@ export interface DoorAsk {
 /** How one door stands at `now_s`, by what was asked of it: open or shut, whether it is on its way there, and until when
  * that is so. Null where nothing asked says: its state then does. The kernel's `doors::stands`, and held to it by a test. */
 export function doorStand(x: DoorAsk, state: string | null, now_s: number): { open: boolean; moving: boolean; due_s: number } | null {
-  const [s, here] = [Number(x.s), (v: { in?: string }) => (v.in ?? null) === state];
+  const [s, here] = [Math.ceil(Number(x.s)), (v: { in?: string }) => (v.in ?? null) === state];
   const hand = x.hand && here(x.hand) ? x.hand : null;
   const there_s = hand ? Number(hand.since_s) + s : 0;
   const left = hand && { open: hand.open, moving: now_s < there_s, due_s: now_s < there_s ? there_s : Infinity };

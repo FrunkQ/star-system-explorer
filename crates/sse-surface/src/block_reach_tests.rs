@@ -11,6 +11,14 @@ fn body(name: &str) -> Body {
     f.unwrap_or_else(|| panic!("no fixture {name}")).body
 }
 
+/// A small rock of the Moon's own matter that never melted.
+fn rubble() -> Body {
+    let mut b = body("Moon");
+    b.mass_earth *= 1e-9;
+    b.radius_earth *= 1e-3;
+    b
+}
+
 fn moves(id: &str, by: f64, read: &dyn Fn() -> String) {
     assert_ne!(
         read(),
@@ -71,7 +79,11 @@ fn an_edit_to_a_composition_block_reaches_the_elements() {
     let read = |name: &'static str| {
         let sheet = &sheet;
         move || {
-            let bulk = Bulk::of_body(&body(name));
+            let bulk = Bulk::of_body(&if name == "Vesta-like" {
+                rubble()
+            } else {
+                body(name)
+            });
             let c = compose(sheet, &bulk, &Default::default(), Level::Survey);
             format!("{:?}", c.unwrap())
         }
@@ -86,6 +98,9 @@ fn an_edit_to_a_composition_block_reaches_the_elements() {
         moves(id, 1.1, &earth);
     }
     moves("sse.composition.separation_strength", 0.5, &earth);
+    moves("sse.composition.rock_iron", 0.5, &read("Mars"));
+    // Only a world that never sorted itself has its matter mixed to the top.
+    moves("sse.composition.unsorted_skin", 1.1, &read("Vesta-like"));
     moves("sse.composition.heavy_element_share", 1.1, &|| {
         let b = Bulk::of_body(&body("Jupiter")).with_envelope(0.014);
         format!("{:?}", b.unwrap())
@@ -108,8 +123,12 @@ fn an_edit_to_the_ore_block_reaches_the_deposits() {
         cause: String::new(),
     }];
     let ores = settings().cover.ores;
-    moves("sse.composition.deposit_amount", 1.1, &|| {
-        format!("{:?}", holdings(&c, &layers, &ores).unwrap())
+    let read = || format!("{:?}", holdings(&c, &layers, &ores).unwrap());
+    moves("sse.composition.deposit_amount", 1.1, &read);
+    let mut cold = layers.clone();
+    cold.deposits[0].kind = "ice-shadowed".into();
+    moves("sse.composition.cold_trap_ice", 2.0, &|| {
+        format!("{:?}", holdings(&c, &cold, &ores).unwrap())
     });
 }
 
@@ -138,6 +157,12 @@ fn an_edit_to_a_ground_block_reaches_the_moons() {
     };
     moves("sse.surface.ice_share_from_density", 1.1, &ice);
     moves("sse.surface.open_ice_loss", 10.0, &ice);
+    // A light rubble heap with no gaps to speak of would have to be ice.
+    let mut heap = rubble();
+    heap.water_from_density = true;
+    heap.radius_earth *= 1.2;
+    let share = || crate::ice_ground::water_share(&heap).to_string();
+    moves("sse.surface.void_share", 0.1, &share);
 }
 
 /// RB8: an ice shell's depth, and the cracking that goes with it.

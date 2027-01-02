@@ -18,6 +18,7 @@
   import { pairPage, scenePair } from "./pair-page.ts";
   import { stretchedPath, type StretchedPath } from "../../system-3d/src/bodies.ts";
   import { ChartGround, HatchDefs, Hatch, Ink, Legend, Mark, Pencilled, PEN_WORDS, penOf, penStyle, Stamp, markExtent, distanceAt, scaleRings, easing, fitScale, motionMs, polar, radius } from "../../../chart-grammar/src/index.ts";
+  import type { FlatPlan } from "../../system-3d/src/index.ts";
   import SystemPicture from "./SystemPicture.svelte";
   import { FormsFeed } from "./forms-feed.svelte.ts";
 
@@ -199,7 +200,7 @@
     if (!host) return null;
     const m = host.marker();
     const doc = host.registry().find((d) => d.id === m.id);
-    return { entries: legendFor(m, { present: scene.subjects.map(subjectOf), names: host.names(), order: Array.isArray(doc?.legend) ? doc.legend : [] }), note: m.collapse, name: doc?.name ?? m.id };
+    return { entries: legendFor(m, { present: scene.subjects.map(subjectOf), names: host.names(), order: Array.isArray(doc?.legend) ? doc.legend : [], kinds: doc?.kinds }), note: m.collapse, name: doc?.name ?? m.id };
   });
 
   // Dragging a body along its radius moves its orbit; the edit is an intent
@@ -531,9 +532,10 @@
   const distLabels = $derived(
     (on("distances") ? decades : [])
       .filter((g) => cy - r(g.au) > 12)
-      .map((g) => ({ g, y: cy - r(g.au) - 4, text: frame ? km(g.au) : `${sayNumber(g.units, 0, { upTo: 3 })} AU` }))
+      .map((g) => ({ g, y: cy - r(g.au) - 4, text: ringWords(g) }))
       .filter((d) => !under({ x: cx + 2, y: d.y - 10, w: d.text.length * 6.6 + 4, h: 12 })),
   );
+  const ringWords = (g: (typeof rings)[number]) => (frame ? km(g.au) : `${sayNumber(g.units, 0, { upTo: 3 })} AU`);
   const named = $derived(all.filter((s) => showLabel(s) && (s.orbit || s === centre) && !(s === centre && !frame)));
   const places = $derived.by(() => {
     if (!w || !h) return new Map();
@@ -585,6 +587,20 @@
   // What the 3D picture has read so far, on this box for the page's checks (SystemPicture).
   let marks = $state<Record<string, string | number | undefined>>({});
   const dims = $derived(shownView.style === "3d" || shownView.style === "true" || shownView.style === "wireframe" ? "3d" : "2d");
+  // The same chart, turned (CF1): Chart 3D is laid out by this one's scale and keeps what it draws.
+  const M_PER_AU = KM_PER_AU * 1000;
+  const plan = $derived<FlatPlan | null>(
+    dims === "3d" && centre && w > 0 && h > 0
+      ? {
+          centre: centre.address,
+          at: [cx, cy],
+          px: (a_m) => radius(a_m / M_PER_AU, scale),
+          rings: rings.map((g) => ({ a_m: g.au * M_PER_AU, major: g.major, text: g.major && on("distances") ? ringWords(g) : null })),
+          zones: on("zones") ? bands.filter((b) => b.kind === "zone").map((b) => [b.band_au![0] * M_PER_AU, b.band_au![1] * M_PER_AU] as const) : [],
+          ticks: !frame && on("moons"),
+        }
+      : null,
+  );
   // Measure (V14): pick two bodies; the chart draws the line and says how far apart they are now.
   // The one frame's places (UF7): the words line says what this picture is; the scale bar measures at the world the camera
   // is about, at Real scale only (Readable draws worlds large and close, and the flat chart's scale is a log one).
@@ -640,7 +656,7 @@
 
 <div class="chart" bind:this={chartEl} bind:clientWidth={w} bind:clientHeight={h} {...marks}>
   {#if flightFigs}<FlightHud figures={flightFigs} name={flightShip?.name ?? ""} doing={flightShip?.words} why={hudTick("why")} />{/if}
-  <SystemPicture {ctx} {scene} {shipsHere} forms={built.laid} pencilled={pencilOn ? pencilled : undefined} zones={on("zones")} {onport} {course} pressFrames={framesOnPress} {cover} tracks={tracksOn} names={namesOn} orbits={orbitsOn} cameraTools={!asPlayers(L)} bind:marks />
+  <SystemPicture {ctx} {scene} {shipsHere} forms={built.laid} pencilled={pencilOn ? pencilled : undefined} zones={on("zones")} plan={plan && !on("grid") ? { ...plan, rings: [] } : plan} {onport} {course} pressFrames={framesOnPress} {cover} tracks={tracksOn} names={namesOn} orbits={orbitsOn} cameraTools={!asPlayers(L)} bind:marks />
   {#if dims !== "3d"}
   <ChartGround>
     {#if pairPg}

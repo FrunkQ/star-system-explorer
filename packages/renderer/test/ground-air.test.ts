@@ -328,6 +328,17 @@ test("GU1 eye: what is in view, as the sun sinks, never draws brighter than at n
   }
 });
 
+test("from high over a small world the meter still finds the ground it looks at", () => {
+  // 17 km over the Moon, level: the horizon is 243 km off and 8 degrees down, and the ground fills the picture under it.
+  const view = { eye: [0, 0, 17000], forward: [1, 0, 0], up: [0, 0, 1], fovY: Math.PI / 3, aspect: 1.6 };
+  const hits = (radius_m?: number) => viewLooks({ ...view, ...(radius_m ? { radius_m } : {}) }, () => 0, () => ({ albedo: 0.12 })).filter((l) => l.hit);
+  const dip = Math.acos(1737.4 / 1754.4);
+  assert.ok(hits(1.7374e6).every((l) => -l.d[2]! > Math.sin(dip) - 1e-3), "nothing over the horizon");
+  const far = Math.max(...hits(1.7374e6).map((l) => l.hit!.dist_m));
+  assert.ok(far > 30000 && far < 260000, `${far} m`);
+  assert.ok(hits(1.7374e6).length > hits().length, "more than within 30 km");
+});
+
 test("GU1 eye looks: rays meet level ground where they should, and the sky above the horizon", () => {
   const looks = viewLooks({ eye: [0, 0, 2], forward: [1, 0, -0.3], up: [0, 0, 1], fovY: Math.PI / 3, aspect: 1.5 }, () => 0, () => ({ albedo: 0.25 }));
   assert.equal(looks.length, 30, "a box in each column is parted at the horizon");

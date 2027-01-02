@@ -33,7 +33,20 @@ try {
       collectErrors(gm, errors, "gm");
       await startAt(gm, base);
       await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
+      // CF1: the chart tips over from straight above into 3D, and up again before its page is back.
+      await gm.evaluate(() => {
+        window.tips = [];
+        new MutationObserver((all) => all.forEach((m) => m.target.hasAttribute("data-tipping") && window.tips.push(1))).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-tipping"] });
+      });
       await pick(gm, "View style", "3D");
+      if (mode !== "canvas") {
+        await gm.waitForFunction(() => window.tips.length > 0, null, { timeout: 15000 });
+        await gm.evaluate(() => void (window.tips = []));
+        await pick(gm, "View style", "Chart");
+        await gm.locator("[aria-roledescription='3D chart']").waitFor({ state: "detached" });
+        assert.ok(await gm.evaluate(() => window.tips.length > 0), "laid flat by the same camera");
+        await pick(gm, "View style", "3D");
+      }
       const view = gm.locator("[aria-roledescription='3D chart']");
       await view.waitFor();
       await gm.waitForFunction(() => document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-tier"), null, { timeout: 20000 });

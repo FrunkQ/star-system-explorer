@@ -16,7 +16,7 @@
 <script lang="ts">
   import { onDestroy, tick, untrack } from "svelte";
   import { InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
-  import { camAxes, closingIn, farLonger, LEVEL_WIDTHS, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, SPACE_CSS, SPACE_MARK_CSS, zoomCam, type EyeAt, type LevelPicture, type OrbitCam, type StageCamera, type StageCameraSpec, type Vec3 } from "../../../renderer/src/index.ts";
+  import { camAxes, closingIn, overTip, farLonger, LEVEL_WIDTHS, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, SPACE_CSS, SPACE_MARK_CSS, zoomCam, type EyeAt, type LevelPicture, type OrbitCam, type StageCamera, type StageCameraSpec, type Vec3 } from "../../../renderer/src/index.ts";
   import NearbyGalaxies from "./NearbyGalaxies.svelte";
   import GalaxyName from "../../galaxy-chart/src/GalaxyName.svelte";
   import { wireInk, wireSvg, type WireLook } from "../../galaxy-chart/src/wire.ts";
@@ -107,16 +107,42 @@
   const free = $derived<NearbyTurn>({ yaw_deg: (-Math.PI / 2 - yaw) / RAD, tilt_deg: Math.max(0, Math.min(90, 90 - pitch / RAD)) });
   // The wheel brought the camera here from a picture that was turned: it stays turned so until a framing is asked for.
   let carried = $state(false);
-  const way = $derived<NearbySeen>(isTrue || carried ? "free" : seen);
-  const turn = $derived(turnOf(way, free));
+  // Chart's two faces are one camera (CF1): from one fixed turn to another it tips over, with no jump.
+  let tip = $state.raw<NearbyTurn | null>(null);
+  let stopTip = () => {};
+  const unTip = () => (stopTip(), (tip = null));
+  $effect(() => () => stopTip());
+  const way = $derived<NearbySeen>(isTrue || carried || tip ? "free" : seen);
+  const turn = $derived(turnOf(way, tip ?? free));
+  const shownTurn = (): NearbyTurn => ({ ...turn });
+  let stood = untrack(shownTurn);
+  let wasTrue = untrack(() => isTrue);
   const cosTilt = $derived(Math.cos((turn.tilt_deg * Math.PI) / 180));
   let saw = untrack(() => `${seen} ${reframe}`);
   $effect(() => {
     const now = `${seen} ${reframe}`;
     if (now === saw) return;
     saw = now;
-    carried = false;
-    if (seen !== "free") untrack(() => (({ yaw, pitch } = ofTurn(turnOf(seen))), (pan = [0, 0]), (byHand = false)));
+    untrack(() => {
+      unTip();
+      carried = false;
+      if (seen === "free") return;
+      const [from, to] = [stood, turnOf(seen)];
+      // Turned or laid flat it keeps its place; the same framing asked for again comes back to home in the middle.
+      const turns = !isTrue && !wasTrue && Math.abs(from.tilt_deg - to.tilt_deg) + Math.abs(from.yaw_deg - to.yaw_deg) > 0.5;
+      if (!turns) ((pan = [0, 0]), (byHand = false));
+      ({ yaw, pitch } = ofTurn(to));
+      if (!turns || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const by = ((to.yaw_deg - from.yaw_deg + 540) % 360) - 180;
+      const at = (u: number): NearbyTurn => ({ yaw_deg: from.yaw_deg + by * u, tilt_deg: from.tilt_deg + (to.tilt_deg - from.tilt_deg) * u });
+      tip = at(0);
+      stopTip = overTip((u) => (tip = at(u * u * (3 - 2 * u))), () => (tip = null));
+    });
+  });
+  // How it stood before the next framing: read after that one is settled.
+  $effect(() => {
+    stood = shownTurn();
+    wasTrue = isTrue;
   });
 
   let read = $state.raw<NearbyRead | null>(null);
@@ -155,6 +181,7 @@
   }
   const cam = (): OrbitCam => ({ yaw, pitch, dist, pan: [pan[0], pan[1]] });
   function put(o: OrbitCam) {
+    unTip();
     ({ yaw, pitch, dist } = o);
     pan = [o.pan[0], o.pan[1]];
     // How far out the page is about follows the hand: the reach nearest what the picture shows; on a chart the least that
@@ -175,7 +202,7 @@
    * null where True's camera has it behind. */
   type On = { x: number; y: number; fx: number; fy: number; depth: number; k: number };
   function proj(p: readonly [number, number, number]): On | null {
-    if (!at3) return { ...projectNearby([p[0] - pan[0], p[1] - pan[1], p[2]], way, S, D, 24, free), k: (S / 2 - 24) / D };
+    if (!at3) return { ...projectNearby([p[0] - pan[0], p[1] - pan[1], p[2]], way, S, D, 24, tip ?? free), k: (S / 2 - 24) / D };
     const a = on3(p);
     if (!a) return null;
     const foot = on3([p[0], p[1], 0]) ?? a;
@@ -465,7 +492,7 @@
         // Only the threads and knots (over the mean density), and only inside the reach's circle on the plane.
         const inside = Math.hypot(c.i + 0.5 - sl.n / 2, c.j + 0.5 - sl.n / 2) <= sl.n / 2;
         const a = inside ? Math.round(255 * 0.8 * Math.pow(Math.max(0, (c.shade - 0.4) / 0.6), 1.3)) : 0;
-        img[p] = img[p + 1] = img[p + 2] = 235;
+        img[p] = img[p + 1] = img[p + 2] = 255;
         img[p + 3] = a;
       }
       threads = { ...threads, [key]: toUrl(img, sl.n) };
@@ -548,7 +575,7 @@
   {#if !failed && (read || isTrue)}
     <div class="split">
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (the camera takes the arrows and + and − here) -->
-      <figure class="map" class:hand={isTrue || !!picture} style:background={isTrue ? SPACE_CSS : undefined} tabindex={isTrue || picture ? 0 : undefined} bind:this={mapEl} bind:clientWidth={mapW} bind:clientHeight={mapH}>
+      <figure class="map" data-tipping={tip ? "" : undefined} class:hand={isTrue || !!picture} style:background={isTrue ? SPACE_CSS : undefined} tabindex={isTrue || picture ? 0 : undefined} bind:this={mapEl} bind:clientWidth={mapW} bind:clientHeight={mapH}>
         {#if isTrue && spec}
           <NearbyGalaxies {read} home={ourGalaxy} at={at3} {seat} camera={spec} exposure={farLonger((width / Math.max(1, mapH)) / (scale === "readable" ? factor : 1))} ev={exposure} {grade} size={scale === "readable" ? factor : 1} satellites={playT === null} onstage={(s) => onport?.(s?.port ?? null)} />
         {/if}
@@ -580,7 +607,8 @@
           {/if}
           {#if L && !isTrue && threads[String(R)]}
             {@const w = 2 * R * pxPerMpc}
-            <image href={threads[String(R)]} x={-w / 2} y={-w / 2} width={w} height={w} transform={planeT} opacity={0.35} preserveAspectRatio="none" style="image-rendering: auto" data-web-threads />
+            <mask id="nearby-threads" maskUnits="userSpaceOnUse" x={-w / 2} y={-w / 2} width={w} height={w} style="mask-type: alpha"><image href={threads[String(R)]} x={-w / 2} y={-w / 2} width={w} height={w} preserveAspectRatio="none" /></mask>
+            <rect class="threads" x={-w / 2} y={-w / 2} width={w} height={w} transform={planeT} mask="url(#nearby-threads)" data-web-threads />
           {/if}
           {#if L && edge && R > 0.5}
             <circle class="edge" cx={centre.x} cy={centre.y} r={edge.radius_mpc * pxPerMpc} data-group-edge={Math.round(edge.radius_mpc * 1000) / 1000}><title>The edge of our group: inside, gravity has stopped the expansion ({sci(edge.mass_msun)} suns within {Math.round(edge.radius_mpc * 100) / 100} Mpc)</title></circle>
@@ -626,9 +654,9 @@
               {:else if isWire}
                 <circle cx={m.x} cy={m.y} r={ink.dot.r + 0.4 * m.r} fill={ink.dot.fill} style:filter={ink.dot.filter} data-wire-galaxy />
               {:else if m.r > 2.5}
-                <ellipse cx={m.x} cy={m.y} rx={m.r} ry={Math.max(1, m.r * m.g.axis_ratio)} transform="rotate({-m.g.position_angle_deg} {m.x} {m.y})" fill={m.colour} />
+                <ellipse cx={m.x} cy={m.y} rx={m.r} ry={Math.max(1, m.r * m.g.axis_ratio)} transform="rotate({-m.g.position_angle_deg} {m.x} {m.y})" class="inked" fill={m.colour} />
               {:else}
-                <circle cx={m.x} cy={m.y} r={m.r + 0.6} fill={m.colour} />
+                <circle class="inked" cx={m.x} cy={m.y} r={m.r + 0.6} fill={m.colour} />
               {/if}
               {#if m.g.address === picked}<circle class="ring" cx={m.x} cy={m.y} r={m.r + 5} />{/if}
             </g>
@@ -775,25 +803,34 @@
   .map {
     overflow: hidden;
   }
-  /* Space is drawn as an inverted panel (ink ground) over the whole frame, so the galaxies read as lights in the chart room. */
+  /* On paper, like every other chart (Alex agreed it, 1 Jan 2027). */
   .ground {
+    fill: var(--sse-chart-ground, var(--sse-ground));
+  }
+  .threads {
     fill: var(--sse-ink);
+    opacity: 0.35;
+  }
+  /* A galaxy's own light is pale: on paper a fine line shows where it ends. */
+  .inked {
+    stroke: var(--sse-ink);
+    stroke-width: 0.5;
   }
   .plane {
     fill: none;
-    stroke: color-mix(in srgb, var(--sse-ground) 25%, transparent);
+    stroke: color-mix(in srgb, var(--sse-ink) 25%, transparent);
     stroke-dasharray: 3 5;
   }
   .stalk {
-    stroke: color-mix(in srgb, var(--sse-ground) 30%, transparent);
+    stroke: color-mix(in srgb, var(--sse-ink) 30%, transparent);
   }
   .halo {
     fill: none;
-    stroke: color-mix(in srgb, var(--sse-ground) 22%, transparent);
+    stroke: color-mix(in srgb, var(--sse-ink) 22%, transparent);
     stroke-dasharray: 2 4;
   }
   .pair {
-    stroke: color-mix(in srgb, var(--sse-ground) 55%, transparent);
+    stroke: color-mix(in srgb, var(--sse-ink) 55%, transparent);
     stroke-dasharray: 5 4;
   }
   .edge {
@@ -806,7 +843,7 @@
   }
   .stream {
     fill: none;
-    stroke: color-mix(in srgb, var(--sse-ground) 55%, transparent);
+    stroke: color-mix(in srgb, var(--sse-ink) 55%, transparent);
     stroke-width: 3;
     stroke-linecap: round;
   }
@@ -817,11 +854,11 @@
   }
   .orbit {
     fill: none;
-    stroke: color-mix(in srgb, var(--sse-ground) 50%, transparent);
+    stroke: color-mix(in srgb, var(--sse-ink) 50%, transparent);
     stroke-dasharray: 1 3;
   }
   .ghost {
-    fill: color-mix(in srgb, var(--sse-ground) 80%, transparent);
+    fill: color-mix(in srgb, var(--sse-ink) 80%, transparent);
   }
   .ghost.falling {
     fill: color-mix(in srgb, var(--sse-accent) 70%, transparent);
@@ -861,15 +898,15 @@
   }
   .gal:hover ellipse,
   .gal:hover circle:not(.ring) {
-    stroke: var(--sse-ground);
+    stroke: var(--sse-ink);
     stroke-width: 0.8;
   }
   .ring {
     fill: none;
-    stroke: var(--sse-ground);
+    stroke: var(--sse-ink);
   }
   .lbl {
-    fill: color-mix(in srgb, var(--sse-ground) 85%, transparent);
+    fill: color-mix(in srgb, var(--sse-ink) 85%, transparent);
     font-size: 10px;
     pointer-events: none;
   }

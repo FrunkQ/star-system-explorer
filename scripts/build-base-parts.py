@@ -1376,7 +1376,23 @@ def _sounder():
                        {"id": "sounding", "name": "Probe let down on its line", "mounts": {"probe": {"let_out_m": 5000}}, "to": [{"state": "whole", "s": 1800}]}]}
 
 
-SHIP_DESIGNS = [_sounder()]
+# A craft that climbs out of a giant (DV1): Saturn asks about 19 km/s of it from the 1 bar level, so seven parts in eight of it
+# are hydrogen, in one plain round tank, with its engines drawn in behind where the air does not catch them.
+def _diver():
+    hull, dark = "#B9B4A4", "#5D6460"
+    ring = lambda name, n, r: [{"key": f"engine-{name}-{i + 1}", "part": "engine-particle-bed", "on": "tank", "place": "behind", "ring_m": r, "clock_deg": round(360 * i / n, 3), "paint": dark} for i in range(n)]
+    return {"id": "guillemot", "name": "Guillemot cloud diver", "about": "A nuclear ship that flies down into a giant's air and back. It falls on its tiled belly, then stands on its engines. Nearly all of it is hydrogen, so it fills up at a station before it climbs out",
+            "crew": 3, "fuels": ["hydrogen"],
+            "parts": [{"key": "tank", "part": "tank-10m", "length_m": 50, "radius_m": 6.2, "paint": hull},
+                      {"key": "tank-fore", "part": "tank-10m", "on": "tank", "place": "front", "length_m": 6, "radius_m": 4.2, "paint": hull},
+                      {"key": "cabin", "part": "crew-capsule", "on": "tank-fore", "place": "front", "paint": "#D8D6CC"},
+                      {"key": "port", "part": "docking-port", "on": "cabin", "place": "front"},
+                      {"key": "tiles", "part": "belly-tiles", "on": "tank", "place": "hull", "clock_deg": 180, "along": 0.5, "length_m": 50, "radius_m": 6.2, "out_m": -12.4, "paint": "#303234"},
+                      *ring("outer", 12, 4.9), *ring("inner", 4, 2.1),
+                      {"key": "beacon", "part": "beacon", "on": "tank", "place": "hull", "clock_deg": 0, "along": 0.9}]}
+
+
+SHIP_DESIGNS = [_sounder(), _diver()]
 
 # Several designs put down together, each some way from the spot chosen (metres east and north of it): the first stands
 # on the spot itself, so a landing aimed there comes down on it.

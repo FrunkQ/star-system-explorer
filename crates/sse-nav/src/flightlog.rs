@@ -180,6 +180,13 @@ pub enum Course {
         from_m: V3,
         to_m: V3,
         sweep_deg: f64,
+        /// The planet it climbs or falls round, between its moons (RM2):
+        /// the places are then measured from its middle, and the circles lie
+        /// square to `normal`. Absent: round the star, in the ecliptic.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        around: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        normal: Option<V3>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         to: Option<String>,
     },
@@ -205,6 +212,33 @@ pub fn adrift_at(at_pc: &[f64; 3], v_km_s: &[f64; 3], epoch_s: i64, t_s: i64) ->
 pub fn drifted_lon(lon_deg: f64, drift_deg_day: f64, epoch_s: i64, t_s: i64) -> f64 {
     let x = lon_deg + drift_deg_day * (t_s - epoch_s) as f64 / sse_core::sheet::DAY + 180.0;
     x - 360.0 * sse_core::math::floor(x / 360.0) - 180.0
+}
+
+/// The longitude something sets out over to come to `lon_deg` after going `km` round a world of `radius_m` at a
+/// latitude, eastward or not.
+// plumbing: a length round a circle as an angle, kept under half way so that the short way round is the way flown
+pub fn lon_before(lon_deg: f64, lat_deg: f64, km: f64, radius_m: f64, east: bool) -> f64 {
+    let round = radius_m * sse_core::math::cos(lat_deg.to_radians()).max(0.01);
+    let turn = (km * 1000.0 / round).to_degrees().min(170.0);
+    drifted_lon(
+        lon_deg,
+        if east { -turn } else { turn },
+        0,
+        sse_core::sheet::DAY as i64,
+    )
+}
+
+/// What holds something up in a world's air, and what more it can hold (DV2).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Envelope {
+    /// What craft docked to it may weigh, kg, before it sinks.
+    pub docks_kg: f64,
+    /// Its fill, and how big it is, where it is not part of the build.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub radius_m: Option<f64>,
 }
 
 /// Where a craft stood off another at one second and how it moved from it, on the star map's axes, in the frame that
@@ -337,6 +371,10 @@ pub enum State {
         /// let down into the air (HL1).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         held: Option<Box<crate::hang::Held>>,
+        /// The envelope that holds it up, and what craft may weigh docked to
+        /// it (DV2). Absent: nobody has said.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        envelope: Option<Envelope>,
     },
     /// Hopping from one place on a world to another (HP1): up, over and down
     /// on its own engines, landed again when the piece ends.
@@ -355,6 +393,10 @@ pub enum State {
         place: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         to_place: Option<String>,
+        /// What it is when the piece ends (DV1): afloat or docked at the end of
+        /// a dive, in orbit at the end of a climb. Absent: it stands there.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        then: Option<Box<State>>,
     },
     Docked {
         to: String,
@@ -604,7 +646,7 @@ pub trait Ephemeris {
         None
     }
     /// The moon `name` means, by its own address, where the ephemeris knows one and `name` is no body of its own.
-    /// `body` never answers for it, so no voyage is planned differently because a moon is known.
+    /// `body` never answers for it: `place` does.
     fn moon(&self, _name: &str) -> Option<String> {
         None
     }
@@ -666,7 +708,7 @@ impl Ephemeris for NavSystem {
         if self.is_star(name) {
             return Some(([0.0; 3], [0.0; 3], self.mu()));
         }
-        let b = NavSystem::body(self, name)?;
+        let b = self.held(name)?;
         let (r, v) = self.at_date(b, t);
         Some((r, v, b.mu()))
     }
@@ -680,7 +722,7 @@ impl Ephemeris for NavSystem {
         crate::docks::held(&self.structures, to, port, t_s)
     }
     fn moon(&self, name: &str) -> Option<String> {
-        if self.is_star(name) || NavSystem::body(self, name).is_some() {
+        if self.is_star(name) || self.held(name).is_some() {
             return None;
         }
         self.moons.as_ref()?.0.find(name)
@@ -690,7 +732,7 @@ impl Ephemeris for NavSystem {
     }
     fn moon_at(&self, address: &str, t: Instant) -> Option<(V3, V3, f64)> {
         let m = self.moons.as_ref()?.0.at(address, t)?;
-        let (r, v) = self.at_date(NavSystem::body(self, &m.planet)?, t);
+        let (r, v) = self.at_date(self.held(&m.planet)?, t);
         Some((add(r, m.r_m), add(v, m.v_m_s), m.mu))
     }
     fn name_of(&self, name: &str) -> String {
@@ -704,7 +746,7 @@ impl Ephemeris for NavSystem {
                 .and_then(|k| k.0.name(&m))
                 .map_or(m, |n| said(&n));
         }
-        NavSystem::body(self, name)
+        self.held(name)
             .map(|b| &b.name)
             .or_else(|| self.system_names.get(name))
             .map_or_else(|| name.to_string(), String::clone)
@@ -944,7 +986,7 @@ impl FlightLog {
                     times_light: None,
                 }
             }
-            State::Hop { body, .. } => {
+            State::Hop { body, then, .. } => {
                 let r = eph.place(body, t);
                 At {
                     kind: "hop".into(),
@@ -952,7 +994,13 @@ impl FlightLog {
                     v_m_s: r.map(|x| x.1),
                     with: Some(body.clone()),
                     mark: Some(p.mark),
-                    words: format!("hopping from place to place on {}", eph.name_of(body)),
+                    words: match then.as_deref() {
+                        None => format!("hopping from place to place on {}", eph.name_of(body)),
+                        Some(State::Orbit { .. }) => {
+                            format!("climbing out of the air of {}", eph.name_of(body))
+                        }
+                        Some(_) => format!("diving into the air of {}", eph.name_of(body)),
+                    },
                     progress: p
                         .to_s
                         .filter(|end| *end > p.from_s)

@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `sse.composition.cold_trap_ice`, param `thickness` (RF1) | Ice in ground that never sees the Sun is a clean sheet 2 m thick on every world | Spudis et al. 2010 read relatively pure ice "at least" a couple of metres thick from radar (12.6 cm, tens of wavelengths deep) in some lunar polar craters; the figure itself was not checked at the source. Real cold traps differ: the Moon is patchy, Mercury nearly full | Water delivered by impacts and wind, less what is lost, over the age of the trap | Stand-in |

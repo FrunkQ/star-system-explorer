@@ -106,6 +106,10 @@ export interface ScreenSeat {
   goToThing(id: string): Promise<Ran>;
   /** Light a tag, or every tag of a group, on the map; null turns it off. Why not, in words. */
   lightTags(lit: import("./tags.ts").LitTags | null): Ran;
+  /** Light every world here holding some of a resource; null turns it off. */
+  lightResource(kind: string | null): Ran;
+  /** Light every world here where a ship can fill its tanks; null turns it off. */
+  lightRefuel(ship: string | null): Ran;
   openJourney(): void;
   // Desk, depth, lens, look.
   desk(d: Desk): void;
@@ -409,6 +413,18 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     words: "Light up everything carrying a tag, or any tag of a group (who owns what, what is mined where), on the map and in 3D, each in its tag's own colour with a key. Say neither to turn it off.",
     args: [text("tag", "The tag's id.", { optional: true }), text("group", "The group's id.", { optional: true })],
     run: (s, a) => s.lightTags(opt(a, "tag") ? { tag: opt(a, "tag")! } : opt(a, "group") ? { group: opt(a, "group")! } : null),
+  },
+  {
+    id: "light_resource",
+    words: "Light up every world of this system that holds some of a resource, brightest where there is most. Say none to turn it off.",
+    args: [text("resource", "The resource's id, such as iron, water or platinum.", { optional: true })],
+    run: (s, a) => s.lightResource(opt(a, "resource") ?? null),
+  },
+  {
+    id: "light_refuel",
+    words: "Light up every world of this system where a ship can fill its tanks, from what it burns, what it can make fuel with and what each world holds. Say none to turn it off.",
+    args: [address("ship", "The ship.", { optional: true })],
+    run: (s, a) => s.lightRefuel(opt(a, "ship") ?? null),
   },
   { id: "journey", words: "The Grand Zoom: one continuous zoom from the cosmic web down to the place in front.", args: [], run: (s) => s.openJourney() },
   {

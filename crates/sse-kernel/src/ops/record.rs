@@ -5,6 +5,29 @@ use crate::*;
 use sse_core::order::Order as _;
 use sse_record::groundworks::{groundworks_at, MadeFor};
 
+/// Whether `a` may run a program: its template lists it, or the program only
+/// flies standing orders and they name it (`orders.ship_role`, RF3).
+fn may_run(
+    u: &Universe,
+    a: &Address,
+    d: &sse_trigger::programs::ProgramDoc,
+    at_s: i64,
+) -> Result<(), String> {
+    let at = UniverseTime::seconds(at_s);
+    let listed = sse_trigger::templates::may_run(&u.chronicle, a, &d.id, at);
+    let ordered = d.only_flies()
+        && u.chronicle
+            .state_at(at)
+            .get(a, sse_trigger::templates::fields::RETIRED)
+            != Some(&Value::Bool(true))
+        && u.record.state_at(at).get(a, "orders.ship_role") == Some(&Value::Text(d.id.clone()));
+    if ordered {
+        Ok(())
+    } else {
+        listed
+    }
+}
+
 impl Kernel {
     pub(crate) fn add_note(
         &mut self,
@@ -215,6 +238,7 @@ impl Kernel {
             body,
             kinds,
             at_s,
+            ship,
         }: args::ReadInventory,
     ) -> Result<Response, Response> {
         let a: Address = system
@@ -231,6 +255,27 @@ impl Kernel {
             ));
         }
         u.ensure_run(&system, &a)?;
+        let ship = ship
+            .map(|s| nav::ship(&nav::nav_settings(), &s))
+            .transpose()?;
+        let (stack, flows) = self
+            .stack
+            .as_ref()
+            .ok_or_else(|| err("no_stack", "load a pack stack first"))?;
+        let taggers = inventory::Taggers {
+            flows: flows
+                .values()
+                .filter(|f| {
+                    let at = sse_physics::starts::RESOURCES_COUNTED;
+                    f.tags_any() && sse_physics::starts::declares(&f.doc, at)
+                })
+                .collect(),
+            cx: Context {
+                atoms: &self.atoms,
+                kinds: &stack.kinds,
+                units: &stack.units,
+            },
+        };
         inventory::read(
             &u.chronicle,
             &u.seed,
@@ -243,6 +288,8 @@ impl Kernel {
             &self.observe.resources,
             &u.record
                 .state_at(UniverseTime::seconds(at_s.unwrap_or(i64::MAX))),
+            ship.as_ref(),
+            Some(&taggers),
         )
     }
 
@@ -1407,18 +1454,26 @@ impl Kernel {
                 format!("no pack in the stack provides program {program}"),
             )
         })?;
-        sse_trigger::templates::may_run(&u.chronicle, &a, &program, UniverseTime::seconds(at_s))
-            .map_err(|e| err("program_refused", e))?;
-        let s = sse_trigger::intents::seats(&reg, &u.record)
-            .into_iter()
-            .find(|x| x.id == seat)
-            .ok_or_else(|| err("unknown_seat", format!("no seat {seat}")))?;
-        if s.program.as_deref() != Some(program.as_str()) {
+        may_run(u, &a, &p.doc, at_s).map_err(|e| err("program_refused", e))?;
+        if seat.is_none() && !p.doc.only_flies() {
             return Err(err(
-                "program_refused",
-                format!("seat {seat} is not a program seat for {program}"),
+                "unknown_seat",
+                format!("{program} senses or asks for things: name the seat it does so from"),
             ));
         }
+        if let Some(seat) = &seat {
+            let s = sse_trigger::intents::seats(&reg, &u.record)
+                .into_iter()
+                .find(|x| x.id == *seat)
+                .ok_or_else(|| err("unknown_seat", format!("no seat {seat}")))?;
+            if s.program.as_deref() != Some(program.as_str()) {
+                return Err(err(
+                    "program_refused",
+                    format!("seat {seat} is not a program seat for {program}"),
+                ));
+            }
+        }
+        let seat = seat.unwrap_or_default();
         let running = sp::running(&u.record, at_s);
         if running.contains_key(&a.to_string()) {
             return Err(err(
@@ -1526,25 +1581,22 @@ impl Kernel {
         let d = &p.doc;
         {
             let u = self.universe()?;
-            if let Err(e) = sse_trigger::templates::may_run(
-                &u.chronicle,
-                &a,
-                &r.program,
-                UniverseTime::seconds(at_s),
-            ) {
+            if let Err(e) = may_run(u, &a, d, at_s) {
                 line["skipped"] = e.into();
                 return Ok(line);
             }
         }
-        let Some(seat) = seats.iter().find(|s| s.id == r.seat).cloned() else {
+        let seat = seats.iter().find(|s| s.id == r.seat).cloned();
+        if seat.is_none() && !(r.seat.is_empty() && d.only_flies()) {
             line["skipped"] = format!("no seat {}", r.seat).into();
             return Ok(line);
-        };
+        }
+        let (audience, seat) = seat.map(|s| (s.audience, s.id)).unwrap_or_default();
         // Sense: what the seat's audience has been shown, never the GM's
         // truth; a program that never picks senses nothing (RO2).
         let subjects = if d.senses() {
             let root = self.universe()?.root.to_string();
-            let scene = match self.scene_op(seat.audience.clone(), root, None, at_s, None)? {
+            let scene = match self.scene_op(audience, root, None, at_s, None)? {
                 Response::Scene { scene, .. } => scene,
                 other => return Err(other),
             };
@@ -1645,10 +1697,12 @@ impl Kernel {
             let wake = match self.fly_orders(&a, at_s, &r.program, fixture) {
                 Ok(f) => {
                     line["flew"] = f.line;
+                    self.keep_stuck(&a, at_s, &r.program, None)?;
                     f.wake_s
                 }
                 Err(Response::Error { code, message, .. }) => {
                     line["refused"] = serde_json::json!({"code": code, "message": message});
+                    self.keep_stuck(&a, at_s, &r.program, Some(&message))?;
                     None
                 }
                 Err(other) => return Err(other),
@@ -1664,7 +1718,7 @@ impl Kernel {
                 let intent = sp::intent(act, d, &a, picked.as_ref());
                 line["intent"] = intent.clone();
                 let sent = self.dispatch(Request::SendIntent {
-                    seat: seat.id.clone(),
+                    seat: seat.clone(),
                     intent,
                     at_s,
                     check_only: None,

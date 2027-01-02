@@ -107,6 +107,10 @@ opt-level = "s"
 opt-level = "s"
 [profile.wasm-release.package.sse-reference]
 opt-level = "s"
+# The door and the code joining the engines (Alex's yes, 2 Jan 2027): 2.37 MiB less, timed level on the whole contract and on
+# the Land on a world walk (handover/packages/SZ7-door-built-for-size.md). The physics crates stay built for speed.
+[profile.wasm-release.package.sse-kernel]
+opt-level = "s"
 
 # The formation suite's population tests run 10,000 systems; optimise it in
 # test builds too (same IEEE arithmetic, no fast-math, so results are unchanged).

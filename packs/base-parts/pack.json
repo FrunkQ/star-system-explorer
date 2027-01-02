@@ -103067,6 +103067,227 @@
     },
     {
      "format": "sse.design/1",
+     "id": "guillemot",
+     "sizes": {
+      "across_m": {
+       "": [
+        66.91,
+        16,
+        12.94
+       ]
+      }
+     },
+     "name": "Guillemot cloud diver",
+     "class": "ship",
+     "about": "A nuclear ship that flies down into a giant's air and back. It falls on its tiled belly, then stands on its engines. Nearly all of it is hydrogen, so it fills up at a station before it climbs out",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Guillemot cloud diver",
+       "crew": 3,
+       "fuels": [
+        "hydrogen"
+       ],
+       "parts": [
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "length_m": 50,
+         "radius_m": 6.2,
+         "paint": "#B9B4A4"
+        },
+        {
+         "key": "tank-fore",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "front",
+         "length_m": 6,
+         "radius_m": 4.2,
+         "paint": "#B9B4A4"
+        },
+        {
+         "key": "cabin",
+         "part": "crew-capsule",
+         "on": "tank-fore",
+         "place": "front",
+         "paint": "#D8D6CC"
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "cabin",
+         "place": "front"
+        },
+        {
+         "key": "tiles",
+         "part": "belly-tiles",
+         "on": "tank",
+         "place": "hull",
+         "clock_deg": 180,
+         "along": 0.5,
+         "length_m": 50,
+         "radius_m": 6.2,
+         "out_m": -12.4,
+         "paint": "#303234"
+        },
+        {
+         "key": "engine-outer-1",
+         "part": "engine-particle-bed",
+         "on": "tank",
+         "place": "behind",
+         "ring_m": 4.9,
+         "clock_deg": 0.0,
+         "paint": "#5D6460"
+        },
+        {
+         "key": "engine-outer-2",
+         "part": "engine-particle-bed",
+         "on": "tank",
+         "place": "behind",
+         "ring_m": 4.9,
+         "clock_deg": 30.0,
+         "paint": "#5D6460"
+        },
+        {
+         "key": "engine-outer-3",
+         "part": "engine-particle-bed",
+         "on": "tank",
+         "place": "behind",
+         "ring_m": 4.9,
+         "clock_deg": 60.0,
+         "paint": "#5D6460"
+        },
+        {
+         "key": "engine-outer-4",
+         "part": "engine-particle-bed",
+         "on": "tank",
+         "place": "behind",
+         "ring_m": 4.9,
+         "clock_deg": 90.0,
+         "paint": "#5D6460"
+        },
+        {
+         "key": "engine-outer-5",
+         "part": "engine-particle-bed",
+         "on": "tank",
+         "place": "behind",
+         "ring_m": 4.9,
+         "clock_deg": 120.0,
+         "paint": "#5D6460"
+        },
+        {
+         "key": "engine-outer-6",
+         "part": "engine-particle-bed",
+         "on": "tank",
+         "place": "behind",
+         "ring_m": 4.9,
+         "clock_deg": 150.0,
+         "paint": "#5D6460"
+        },
+        {
+         "key": "engine-outer-7",
+         "part": "engine-particle-bed",
+         "on": "tank",
+         "place": "behind",
+         "ring_m": 4.9,
+         "clock_deg": 180.0,
+         "paint": "#5D6460"
+        },
+        {
+         "key": "engine-outer-8",
+         "part": "engine-particle-bed",
+         "on": "tank",
+         "place": "behind",
+         "ring_m": 4.9,
+         "clock_deg": 210.0,
+         "paint": "#5D6460"
+        },
+        {
+         "key": "engine-outer-9",
+         "part": "engine-particle-bed",
+         "on": "tank",
+         "place": "behind",
+         "ring_m": 4.9,
+         "clock_deg": 240.0,
+         "paint": "#5D6460"
+        },
+        {
+         "key": "engine-outer-10",
+         "part": "engine-particle-bed",
+         "on": "tank",
+         "place": "behind",
+         "ring_m": 4.9,
+         "clock_deg": 270.0,
+         "paint": "#5D6460"
+        },
+        {
+         "key": "engine-outer-11",
+         "part": "engine-particle-bed",
+         "on": "tank",
+         "place": "behind",
+         "ring_m": 4.9,
+         "clock_deg": 300.0,
+         "paint": "#5D6460"
+        },
+        {
+         "key": "engine-outer-12",
+         "part": "engine-particle-bed",
+         "on": "tank",
+         "place": "behind",
+         "ring_m": 4.9,
+         "clock_deg": 330.0,
+         "paint": "#5D6460"
+        },
+        {
+         "key": "engine-inner-1",
+         "part": "engine-particle-bed",
+         "on": "tank",
+         "place": "behind",
+         "ring_m": 2.1,
+         "clock_deg": 0.0,
+         "paint": "#5D6460"
+        },
+        {
+         "key": "engine-inner-2",
+         "part": "engine-particle-bed",
+         "on": "tank",
+         "place": "behind",
+         "ring_m": 2.1,
+         "clock_deg": 90.0,
+         "paint": "#5D6460"
+        },
+        {
+         "key": "engine-inner-3",
+         "part": "engine-particle-bed",
+         "on": "tank",
+         "place": "behind",
+         "ring_m": 2.1,
+         "clock_deg": 180.0,
+         "paint": "#5D6460"
+        },
+        {
+         "key": "engine-inner-4",
+         "part": "engine-particle-bed",
+         "on": "tank",
+         "place": "behind",
+         "ring_m": 2.1,
+         "clock_deg": 270.0,
+         "paint": "#5D6460"
+        },
+        {
+         "key": "beacon",
+         "part": "beacon",
+         "on": "tank",
+         "place": "hull",
+         "clock_deg": 0,
+         "along": 0.9
+        }
+       ]
+      }
+     }
+    },
+    {
+     "format": "sse.design/1",
      "id": "gannet",
      "sizes": {
       "across_m": {

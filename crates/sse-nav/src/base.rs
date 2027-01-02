@@ -168,6 +168,13 @@ pub struct Afloat {
     pub molar_kg: BTreeMap<String, f64>,
     #[serde(default)]
     pub fill: Option<String>,
+    /// A thing already made that hangs under it in place of rooms, kg.
+    #[serde(default)]
+    pub hangs_kg: f64,
+    /// What craft may weigh, docked to it at once, kg: its envelope is made
+    /// big enough to hold them up too.
+    #[serde(default)]
+    pub docks_kg: f64,
 }
 
 /// What holds it up there.
@@ -179,6 +186,9 @@ pub struct Lift {
     pub asked: bool,
     /// All that hangs under the envelope.
     pub hung_kg: f64,
+    /// Of that, what craft docked to it may weigh.
+    #[serde(default)]
+    pub docks_kg: f64,
     /// Of the weight of the air it pushes aside, the share it lifts beyond
     /// its own filling (none or less: it cannot float so filled).
     pub lift_share: f64,
@@ -865,7 +875,7 @@ fn held_up(
         .iter()
         .map(|s| s.each_kg * f64::from(s.count) * (1.0 + r.tank_share))
         .sum();
-    let hung_kg = volume_m3 * r.kg_m3 + held;
+    let hung_kg = volume_m3 * r.kg_m3 + held + at.hangs_kg + at.docks_kg;
     let floats = share(*d) > 0.0;
     let size: Option<[f64; 2]> = floats.then(|| run(FLOAT, &[hung_kg, rho, *d, r.skin_kg_m2]));
     let heat_w = size.map_or(0.0, |[_, m2]| {
@@ -888,6 +898,7 @@ fn held_up(
         name: fill.name.clone(),
         asked: asked.is_some(),
         hung_kg,
+        docks_kg: at.docks_kg,
         lift_share: share(*d),
         radius_m: size.map(|[m, _]| m),
         inside_k: *k,

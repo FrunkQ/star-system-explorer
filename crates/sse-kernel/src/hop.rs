@@ -207,6 +207,7 @@ fn leg(body: &str, from: (f64, f64), to: (f64, f64), out: &Hop) -> serde_json::V
             path: leg_path(out),
             place: None,
             to_place: None,
+            then: None,
         },
     })
 }

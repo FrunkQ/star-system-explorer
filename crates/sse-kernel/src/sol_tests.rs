@@ -573,8 +573,9 @@ fn share(c: &serde_json::Value, id: &str) -> f64 {
 
 /// MP6: Earth's bulk from its catalogue alone, against McDonough and Sun
 /// 1995 (table 4, bulk Earth: Fe 32.0, O 29.7, Si 16.1, Mg 15.4 wt%).
-/// Rock's elements within 15%. Iron within 30%: its metal still carries
-/// CI's sulfur, which Earth lost to volatility (MP14 brings that).
+/// Rock's elements within 15%. Iron within 17%: the iron its core did not
+/// take is in its rock (RF1), but its metal still carries CI's sulfur, which
+/// Earth lost to volatility (MP14 brings that).
 #[test]
 fn earths_elements_from_its_catalogue() {
     let mut k = open_sol(&[]);
@@ -583,7 +584,7 @@ fn earths_elements_from_its_catalogue() {
         ("o", 0.297, 0.15),
         ("si", 0.161, 0.15),
         ("mg", 0.154, 0.15),
-        ("fe", 0.320, 0.30),
+        ("fe", 0.320, 0.17),
     ] {
         let got = share(&c, id);
         assert!(
@@ -675,6 +676,223 @@ fn small_worlds_barely_separate() {
     assert_eq!(bad["code"], "bad_level", "{bad}");
 }
 
+/// RF1: what a place holds, as a mining base would ask it. Icy worlds read
+/// their water off their density; a world nothing says the water or carbon
+/// of answers "not known", never zero; the gases of an air and a hidden
+/// oxide of iron count; a small unmelted rock is within reach all through.
+#[test]
+fn inventories_say_what_is_there_and_what_is_not_known() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"read_inventory","system":SOL,
+            "kinds":["h2o","c","ch4","n2","co2","fe","pt"]}),
+    );
+    assert_eq!(r["type"], "inventory_read", "{r}");
+    let at = |name: &str, id: &str| -> serde_json::Value {
+        let b = r["bodies"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|b| b["label"] == name)
+            .unwrap_or_else(|| panic!("no {name}"));
+        b["kinds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["id"] == id)
+            .cloned()
+            .unwrap()
+    };
+    let per_kg = |name: &str, id: &str| at(name, id)["per_kg"].as_f64().unwrap_or(-1.0);
+    for (name, lo, hi) in [
+        ("Europa", 0.04, 0.10),
+        ("Ceres", 0.15, 0.40),
+        ("Ganymede", 0.20, 0.55),
+        ("Callisto", 0.20, 0.55),
+        ("Enceladus", 0.3, 0.9),
+    ] {
+        let w = per_kg(name, "h2o");
+        assert!((lo..hi).contains(&w), "{name}'s water {w}");
+    }
+    for (name, id) in [
+        ("Mercury", "h2o"),
+        ("Moon", "h2o"),
+        ("Moon", "c"),
+        ("Europa", "c"),
+    ] {
+        let x = at(name, id);
+        assert_eq!(x["known"], false, "{name} {x}");
+        assert!(x["kg"].is_null() && x["note"].is_string(), "{name} {x}");
+    }
+    // Venus's carbon is known in its air alone: at least that much.
+    let c = at("Venus", "c");
+    assert_eq!(c["at_least"], true, "{c}");
+    // Earth's air is 5.1e18 kg, three quarters nitrogen by mass.
+    let n2 = at("Earth", "n2")["kg"].as_f64().unwrap();
+    assert!((n2 / 3.9e18 - 1.0).abs() < 0.05, "Earth's nitrogen {n2}");
+    // A giant's iron lies under its gas: no one digs it, and nobody says what
+    // its air is made of beyond hydrogen and helium.
+    let fe = at("Jupiter", "fe");
+    assert_eq!(fe["out_of_reach"], true, "{fe}");
+    assert_eq!(fe["kg"].as_f64(), Some(0.0), "{fe}");
+    assert!(at("Earth", "fe")["out_of_reach"].is_null());
+    assert_eq!(at("Jupiter", "ch4")["known"], false);
+    assert!(at("Jupiter", "ch4")["out_of_reach"].is_null());
+    assert!(at("Titan", "ch4")["kg"].as_f64().unwrap() > 1.0e17);
+    assert!(at("Mars", "co2")["kg"].as_f64().unwrap() > 1.0e16);
+}
+
+/// RF2: where a ship can fill its tanks comes from what it burns, what it has
+/// aboard to make it with, and what each world really holds.
+#[test]
+fn a_ship_refuels_where_a_world_holds_what_it_burns() {
+    let mut k = open_sol(&[]);
+    let mut ask =
+        |ship: serde_json::Value| -> std::collections::BTreeMap<String, serde_json::Value> {
+            let r = send(
+                &mut k,
+                serde_json::json!({"op":"read_inventory","system":SOL,"kinds":["h2o"],"ship":ship}),
+            );
+            assert_eq!(r["type"], "inventory_read", "{r:.300}");
+            r["bodies"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|b| {
+                    (
+                        b["label"].as_str().unwrap().to_string(),
+                        b["refuel"].clone(),
+                    )
+                })
+                .collect()
+        };
+    let ship = |fuels: &[&str], can: &[&str]| {
+        serde_json::json!({"name":"Test","accel_g":0.5,"exhaust_km_s":4.4,"wet_t":100.0,"dry_t":40.0,
+            "propellant_t":10.0,"fuels":fuels,"refuel":can})
+    };
+    let says = |at: &std::collections::BTreeMap<String, serde_json::Value>, n: &str| {
+        let f = &at[n];
+        format!(
+            "{}: {}",
+            f["answer"].as_str().unwrap(),
+            f["words"].as_str().unwrap()
+        )
+    };
+    let ice = ask(ship(&["hydrogen-oxygen"], &["ice processor"]));
+    for n in ["Europa", "Ceres", "Callisto", "Earth", "Enceladus"] {
+        assert_eq!(says(&ice, n), "yes: ice or water to crack", "{n}");
+    }
+    assert_eq!(ice["Europa"]["most_kg"].as_f64(), Some(60_000.0));
+    assert_eq!(
+        says(&ice, "Moon"),
+        "unknown: nothing says how much hydrogen or oxygen it has"
+    );
+    assert!(
+        says(&ice, "Jupiter").starts_with("no"),
+        "{}",
+        says(&ice, "Jupiter")
+    );
+    // Helium-3 and deuterium: the giants alone, and only with a scoop.
+    // and an exhaust fast enough to pay for carrying what it scoops (DV1).
+    let slow = ask(ship(&["deuterium", "helium-3"], &["scoop"]));
+    assert!(
+        says(&slow, "Jupiter").starts_with("no: would spend more than it scoops"),
+        "{}",
+        says(&slow, "Jupiter")
+    );
+    let mut fast = ship(&["deuterium", "helium-3"], &["scoop"]);
+    fast["exhaust_km_s"] = 300.0.into();
+    let torch = ask(fast);
+    for n in ["Jupiter", "Saturn", "Uranus", "Neptune"] {
+        assert_eq!(says(&torch, n), "yes: a gas giant to skim", "{n}");
+    }
+    assert!(
+        says(&torch, "Europa").starts_with("no"),
+        "{}",
+        says(&torch, "Europa")
+    );
+    let bare = ask(ship(&["deuterium", "helium-3"], &["docking"]));
+    assert_eq!(says(&bare, "Jupiter"), "no: needs a scoop");
+    // Methane from Titan's air and oxygen from its ice, taken together.
+    let methane = ask(ship(&["methane-oxygen"], &["scoop", "ice processor"]));
+    let titan = says(&methane, "Titan");
+    assert!(
+        titan.starts_with("yes")
+            && titan.contains("air to scoop")
+            && titan.contains("ice or water"),
+        "{titan}"
+    );
+    assert!(says(&methane, "Earth").starts_with("yes"));
+    // Mars: carbon dioxide, and the trace of water its air holds (its ice is not known).
+    assert_eq!(
+        says(&methane, "Mars"),
+        "yes: air and water to make fuel from"
+    );
+    // Nothing natural is kerosene.
+    let kerosene = ask(ship(&["kerosene-oxygen"], &["scoop", "ice processor"]));
+    assert!(kerosene.values().all(|f| f["answer"] == "no"));
+}
+
+/// RF1: iron the core did not take is in the rock: much in Mars's (its
+/// mantle holds 13.7 wt% FeO, Khan et al. 2022), none in Mercury's, little
+/// in the Moon's, whose rock is too light to hold more.
+#[test]
+fn iron_the_core_left_is_in_the_rock() {
+    let mut k = open_sol(&[]);
+    let mut rock_iron = |n: &str| {
+        let c = composition(&mut k, n, "survey");
+        let fe = c["elements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["id"] == "fe")
+            .unwrap()["kg"]
+            .as_f64()
+            .unwrap();
+        let metal = c["bulk"]["metal_kg"].as_f64().unwrap();
+        // Iron's share of the metal, off Mercury: none of its iron is in rock.
+        (fe, metal, c["bulk"]["rock_kg"].as_f64().unwrap())
+    };
+    let (fe, metal, _) = rock_iron("Mercury");
+    let in_metal = fe / metal;
+    let mut feo = |n: &str| {
+        let (fe, metal, rock) = rock_iron(n);
+        (fe - in_metal * metal) / rock * 1.2865
+    };
+    let (mars, moon, earth) = (feo("Mars"), feo("Moon"), feo("Earth"));
+    assert!((0.11..0.19).contains(&mars), "Mars's rock FeO {mars}");
+    assert!((0.03..0.13).contains(&moon), "the Moon's rock FeO {moon}");
+    assert!((0.04..0.10).contains(&earth), "Earth's rock FeO {earth}");
+}
+
+/// RF1: ice in Mercury's shadowed polar craters is counted, and the platinum
+/// metals in its impact melts.
+#[test]
+fn shadowed_ice_and_impact_platinum_are_counted() {
+    let mut k = open_sol(&[]);
+    for name in ["Mercury", "Moon"] {
+        let body = composition(&mut k, name, "orbit")["address"].clone();
+        let s = send(
+            &mut k,
+            serde_json::json!({"op":"survey_surface","system":SOL,"body":body,"limit":0}),
+        );
+        let h = &s["survey"]["holdings"];
+        let held = |kind: &str, id: &str| {
+            h["kinds"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|x| x["kind"] == kind)
+                .flat_map(|x| x["elements"].as_array().unwrap())
+                .find(|e| e["id"] == id)
+                .map_or(0.0, |e| e["kg"].as_f64().unwrap())
+        };
+        assert!(held("ice-shadowed", "h2o") > 1.0e9, "{name} {s:.400}");
+        assert!(held("nickel-impact", "pt") > 0.0 && held("nickel-impact", "ir") > 0.0);
+    }
+}
+
 /// MP8: Earth's deposits hold real kilograms drawn from its crust. The ore
 /// share is calibrated so that its arc copper is Kesler and Wilkinson 2008's
 /// porphyry copper (about 1.7e11 t, at all crustal depths); every element's deposits
@@ -718,6 +936,19 @@ fn earths_deposits_hold_its_porphyry_copper() {
             .unwrap_or(0.0)
     };
     let arc = kind("copper-arc");
+    // RF1: the arc's provinces are places with a latitude, and add up to it.
+    let places: Vec<&serde_json::Value> = h["places"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|p| p["kind"] == "copper-arc")
+        .collect();
+    let sum: f64 = places
+        .iter()
+        .map(|p| p["elements"][0]["kg"].as_f64().unwrap())
+        .sum();
+    assert!(places.len() > 1 && places.iter().all(|p| p["lat_deg"].is_f64()));
+    assert!((sum / held(&arc, "cu") - 1.0).abs() < 1e-9, "{sum}");
     let cu = held(&arc, "cu");
     // Kesler and Wilkinson 2008: about 1.7e11 t (1.7e14 kg). Within 35%:
     // with Earth's measured core share (32.5%, SOL4) the mantle, and so the
@@ -829,6 +1060,11 @@ fn inventories_follow_the_makeup() {
         of(&m, "ni")["kg"].as_f64().unwrap() > 0.0,
         "an undeclared element id is a kind"
     );
+    // RF1: a rock this small never melted, so a crust's depth of it holds the
+    // same mix as the whole.
+    let ir = of(&m, "iridium")["per_kg"].as_f64().unwrap();
+    let whole = inv(&mut k, &metal_a, serde_json::json!(["iron"]));
+    assert!(fe(&whole) > 0.0 && ir > 1.0e-7, "iridium within reach {ir}");
     assert_eq!(m["source"], "the body's makeup facts");
     // No dice: the same read gives the same amounts.
     assert_eq!(inv(&mut k, &metal_a, all), m);
@@ -1068,10 +1304,18 @@ fn mining_out_a_rock_takes_its_label() {
     let pack = serde_json::json!({
         "format": "sse.pack/2", "id": "test.mine", "version": "0.1.0",
         "kind": ["universe"], "kernel_range": "^0.1", "licence": "Apache-2.0",
-        "provides": {"other": {
+        "provides": {
+        "quantity_kinds": [{"id": "resource.ice.held", "dim": [0, 1, 0, 0, 0, 0, 0], "range": null,
+                            "description": "ice held"}],
+        "flows": [{"format": "sse.flow/1", "id": "test.mine.tags", "version": "0.1.0", "hook": "test.tags",
+            "starts": [{"at": "resources.counted"}],
+            "inputs": [{"name": "ice", "kind": "resource.ice.held"}],
+            "nodes": [{"id": "icy", "atom": "tag.add", "params": {"above": 1.0},
+                       "config": {"tag": "test.icy", "unit": "kg"}}],
+            "wires": [{"from": "in.ice", "to": "icy.value"}]}],
+        "other": {
             "resources": {"kinds": [
-                {"id": "ice", "name": "Ice", "matter": "h2o", "reach": "whole",
-                 "label": {"tag": "test.icy", "min_kg": 1.0}}
+                {"id": "ice", "name": "Ice", "matter": "h2o", "reach": "whole"}
             ]},
             "tags": {"groups": [{"id": "test", "label": "Test", "applies_to": ["body"]}],
                      "tags": [{"id": "test.icy", "label": "icy", "group": "test", "source": "derived"}]}
@@ -1151,7 +1395,12 @@ fn mining_out_a_rock_takes_its_label() {
     );
     let b = read(&mut k, 7200);
     assert_eq!(b["labels"], serde_json::json!([]), "{b}");
-    assert_eq!(b["kinds"][0]["label"]["earned"], false, "{b}");
+    // Every reader of tags says the same, at each date.
+    for (at_s, on) in [(10, true), (7200, false)] {
+        let t = send(&mut k, serde_json::json!({"op": "tags_in", "at_s": at_s}));
+        let said = t["tags"]["things"][&rock]["on"].to_string();
+        assert_eq!(said.contains("test.icy"), on, "{at_s} {said}");
+    }
     // Earlier, it still had it; and an empty rock cannot be mined again.
     assert_eq!(read(&mut k, 10)["labels"], serde_json::json!(["test.icy"]));
     let r = send(
@@ -4131,4 +4380,385 @@ fn ios_sulphur_dioxide_air_freezes_onto_its_poles() {
         .as_f64()
         .unwrap();
     assert!((105.0..118.0).contains(&frost), "{frost}");
+}
+
+/// RF3: a route with a stop to refuel at fills the tanks and the stores out of
+/// the world there, in the pack's time, and the world has that much less; a
+/// plan called off gives it all back; a stop with nothing to burn is refused
+/// in words, and the ship's card can say why it stands still.
+#[test]
+fn a_route_refuels_and_resupplies_out_of_the_world_it_stops_at() {
+    const DAY: i64 = 86_400;
+    let pack = |n: &str| -> serde_json::Value {
+        serde_json::from_str(
+            &std::fs::read_to_string(root().join(format!("packs/{n}/pack.json"))).unwrap(),
+        )
+        .unwrap()
+    };
+    let mut more: Vec<serde_json::Value> = [
+        "base-nav",
+        "base-resources",
+        "base-manifest",
+        "base-ship-roles",
+    ]
+    .iter()
+    .map(|n| pack(n))
+    .collect();
+    more.push(serde_json::json!({
+        "format": "sse.pack/2", "id": "test.tug", "version": "0.1.0", "kind": ["game-system"],
+        "kernel_range": "^0.1", "licence": "Apache-2.0",
+        "provides": {"other": {"templates": {"templates": [
+            {"id": "test.tug", "kind": "ship", "label": "Tug", "programs": ["route"],
+             "facts": {"construct.nav_ship": "nuclear-thermal"}},
+            {"id": "test.probe", "kind": "ship", "label": "Probe",
+             "facts": {"construct.nav_ship": "relativistic-probe"}}
+        ]}}}
+    }));
+    let mut k = open_sol_with(&more, &[]);
+    let t0 = 788_918_400_i64;
+    let mut ok = |v: serde_json::Value, want: &str| {
+        let r = send(&mut k, v);
+        assert_eq!(r["type"], want, "{r:.600}");
+        r
+    };
+    let seats = serde_json::json!([{"id": "helm", "label": "Helm", "audience": "helm",
+        "authority": "player", "may_send": [], "program": "route"}]);
+    ok(
+        serde_json::json!({"op": "set_seats", "seats": seats, "at_s": 0}),
+        "seats_set",
+    );
+    let ship = ok(
+        serde_json::json!({"op": "create", "template": "test.tug", "under": SOL, "name": "Tug", "at_s": 0}),
+        "created",
+    )["address"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let world = |n: &str| format!("{SOL}/body:{n}");
+    let water = ok(
+        serde_json::json!({"op": "add_actor", "id": "tank", "name": "Water", "kind": "cargo", "at_s": 0}),
+        "actor_added",
+    )["address"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    for (a, kind, v, at) in [
+        (&water, "aboard.on", serde_json::json!(ship), 0),
+        (&water, "aboard.what", serde_json::json!("water"), 0),
+        (&water, "aboard.unit", serde_json::json!("t"), 0),
+        (&water, "aboard.amount", serde_json::json!(5.0), 0),
+        (&water, "aboard.amount", serde_json::json!(1.0), 10),
+        (&ship, "orders.home", serde_json::json!(world("earth")), 0),
+        (
+            &ship,
+            "orders.stops",
+            serde_json::json!([{"to": world("mars"), "do": "refuel"}, {"to": world("earth")}]),
+            0,
+        ),
+    ] {
+        ok(
+            serde_json::json!({"op": "set_kept", "address": a, "kind": kind, "value": v, "at_s": at}),
+            "kept_set",
+        );
+    }
+    ok(
+        serde_json::json!({"op": "attach_program", "address": ship, "program": "route", "seat": "helm", "at_s": t0}),
+        "program_attached",
+    );
+    let r = ok(
+        serde_json::json!({"op": "set_campaign_now", "at_s": t0}),
+        "campaign_now_is",
+    );
+    let line = r["ran"][0].clone();
+    let legs = line["flew"]["flight"]["legs"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{r:.900}"));
+    let landed = legs[0]["to_s"].as_i64().unwrap();
+    assert!(
+        legs[1]["from_s"].as_i64().unwrap() >= landed + 2 * DAY,
+        "{legs:?}"
+    );
+    let mut held = |a: &str, kind: &str, at: i64| -> f64 {
+        let r = ok(
+            serde_json::json!({"op": "record", "address": a, "at_s": at}),
+            "record_read",
+        );
+        r["kept"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|v| v["kind"] == kind)
+            .and_then(|v| v["value"].as_f64())
+            .unwrap_or(0.0)
+    };
+    let (mars, fuel) = (world("mars"), "fuel.propellant");
+    let low = held(&ship, fuel, landed + DAY);
+    let full = held(&ship, fuel, landed + 2 * DAY);
+    assert!(low < 0.9 * full, "{low} then {full}");
+    assert_eq!(held(&water, "aboard.amount", landed + DAY), 1.0);
+    assert_eq!(held(&water, "aboard.amount", landed + 2 * DAY), 5.0);
+    // Hydrogen is a ninth of water by mass, and four tonnes went to the store.
+    let taken = held(&mars, "resource.water.extracted", landed + 2 * DAY);
+    assert!(
+        (taken / ((full - low) * 8.94 + 4000.0) - 1.0).abs() < 0.01,
+        "{taken} for {}",
+        full - low
+    );
+    assert_eq!(held(&mars, "resource.water.extracted", landed + DAY), 0.0);
+
+    // Called off on the way: nothing was taken on, and Mars keeps its water.
+    send(
+        &mut k,
+        serde_json::json!({"op": "change_flight", "construct": ship, "change": "cancel",
+            "when_s": landed - 30 * DAY, "at_s": landed - 30 * DAY}),
+    );
+    let mut at = |a: &str, kind: &str, at: i64| -> serde_json::Value {
+        let r = send(
+            &mut k,
+            serde_json::json!({"op": "record", "address": a, "at_s": at}),
+        );
+        r["kept"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|v| v["kind"] == kind)
+            .map_or(serde_json::Value::Null, |v| v["value"].clone())
+    };
+    let after = landed + 2 * DAY;
+    assert_eq!(
+        at(&mars, "resource.water.extracted", after)
+            .as_f64()
+            .unwrap_or(0.0),
+        0.0
+    );
+    assert_eq!(at(&water, "aboard.amount", after).as_f64(), Some(1.0));
+
+    // A ship Mars has no fuel for stands where it is, and says why.
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "create", "template": "test.probe", "under": SOL, "name": "Probe", "at_s": 0}),
+    );
+    let probe = r["address"].as_str().unwrap().to_string();
+    for (kind, v) in [
+        ("orders.home", serde_json::json!(world("earth"))),
+        (
+            "orders.stops",
+            serde_json::json!([{"to": world("mars"), "do": "refuel"}]),
+        ),
+        ("fuel.propellant", serde_json::json!(800_000.0)),
+        // No template lists its route and no seat drives it: its orders name it.
+        ("orders.ship_role", serde_json::json!("route")),
+    ] {
+        send(
+            &mut k,
+            serde_json::json!({"op": "set_kept", "address": probe, "kind": kind, "value": v, "at_s": 0}),
+        );
+    }
+    send(
+        &mut k,
+        serde_json::json!({"op": "attach_program", "address": probe, "program": "route", "at_s": t0 + DAY}),
+    );
+    send(
+        &mut k,
+        serde_json::json!({"op": "set_campaign_now", "at_s": t0 + DAY}),
+    );
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "record", "address": probe}),
+    );
+    let stuck = r["kept"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["kind"] == "orders.stuck")
+        .map(|v| v["value"].as_str().unwrap().to_string());
+    assert_eq!(
+        stuck.as_deref(),
+        Some("cannot refuel at Mars: it has no antimatter"),
+        "{r:.900}"
+    );
+
+    // Told only to top up where it can, it goes on without, and is not stuck.
+    for (kind, v) in [
+        (
+            "orders.stops",
+            serde_json::json!([{"to": world("mars"), "do": "refuel_if_can"}]),
+        ),
+        ("orders.stuck", serde_json::Value::Null),
+    ] {
+        send(
+            &mut k,
+            serde_json::json!({"op": "set_kept", "address": probe, "kind": kind, "value": v, "at_s": t0 + 2 * DAY}),
+        );
+    }
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "fly", "construct": probe, "from": world("earth"), "system": SOL,
+            "stops": [{"to": world("mars"), "do": "refuel_if_can"}], "depart_s": t0 + 2 * DAY, "at_s": t0 + 2 * DAY}),
+    );
+    assert_eq!(r["type"], "flown", "{r:.900}");
+    assert!(r["verdict"]["stops"][0]["refuel"].is_null());
+}
+
+/// RM3: a round that stops at moons: from Europa to Ganymede to fill up on its
+/// ice, home again, then out to Titan, every leg on the fuel it was planned
+/// with and ending round the moon itself.
+#[test]
+fn a_round_stops_at_moons_and_fills_up_at_one() {
+    let mut more: Vec<serde_json::Value> = [
+        "base-nav",
+        "base-resources",
+        "base-manifest",
+        "base-ship-roles",
+    ]
+    .iter()
+    .map(|n| {
+        let at = root().join(format!("packs/{n}/pack.json"));
+        serde_json::from_str(&std::fs::read_to_string(at).unwrap()).unwrap()
+    })
+    .collect();
+    more.push(serde_json::json!({
+        "format": "sse.pack/2", "id": "test.tug", "version": "0.1.0", "kind": ["game-system"],
+        "kernel_range": "^0.1", "licence": "Apache-2.0",
+        "provides": {"other": {"templates": {"templates": [
+            {"id": "test.tug", "kind": "ship", "label": "Tug",
+             "facts": {"construct.nav_ship": "nuclear-thermal"}}
+        ]}}}
+    }));
+    let mut k = open_sol_with(&more, &[]);
+    // 2025, near the date the moons' own tables count from: billions of years off it, a second is lost in a double.
+    let t0 = crate::clock::present_s() + 788_918_400;
+    let [europa, ganymede, titan] =
+        ["Europa", "Ganymede", "Titan"].map(|n| world(&mut k, n)["address"].clone());
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "create", "template": "test.tug", "under": SOL, "name": "Tug", "at_s": 0}),
+    );
+    let ship = r["address"].as_str().unwrap().to_string();
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "fly", "construct": ship, "from": europa, "system": SOL,
+            "stops": [{"to": ganymede, "do": "refuel"}, {"to": europa}], "depart_s": t0, "at_s": t0}),
+    );
+    assert_eq!(r["type"], "flown", "{r:.1200}");
+    let verdict = &r["verdict"]["stops"];
+    assert_eq!(verdict[0]["refuel"]["answer"], "yes", "{verdict:.1200}");
+    let days = verdict[0]["days"].as_f64().unwrap();
+    assert!((1.0..20.0).contains(&days), "{days}");
+    let flight = &r["flight"]["legs"];
+    let there = flight[0]["to_s"].as_i64().unwrap();
+    // It is at the moon, by the sums the chart draws the moon with.
+    let at = |k: &mut crate::Kernel, t: i64| {
+        let r = send(
+            k,
+            serde_json::json!({"op": "ships_at", "system": SOL, "at_s": t, "follow": ship}),
+        );
+        r["ships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["construct"] == ship.as_str())
+            .unwrap_or_else(|| panic!("{r:.900}"))
+            .clone()
+    };
+    let s = at(&mut k, there + 3600);
+    assert_eq!(s["with"], ganymede, "{s:.900}");
+    let on = at(&mut k, there - 86_400);
+    assert!(
+        on["words"]
+            .as_str()
+            .unwrap()
+            .contains("coasting round Jupiter on its way to Ganymede"),
+        "{on:.900}"
+    );
+    // Titan is another planet's moon: the same finder reaches it, or says what stops it.
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "plan_voyage", "scale": "system", "system": SOL, "ship": "fusion-torch",
+            "from": europa, "to": titan, "depart_s": t0}),
+    );
+    assert_eq!(
+        r["voyage"]["voyage"]["legs"][0]["to"], titan,
+        "{:.2500}",
+        r["voyage"]["refusals"]
+    );
+
+    // A repeating round leaves from where the ship is, never from its last stop.
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "create", "template": "test.tug", "under": SOL, "name": "Round", "at_s": 0}),
+    );
+    let round = r["address"].as_str().unwrap().to_string();
+    for (kind, v) in [
+        ("orders.home", ganymede.clone()),
+        (
+            "orders.stops",
+            serde_json::json!([{"to": europa, "do": "refuel"}, {"to": titan}]),
+        ),
+        ("orders.repeat", serde_json::json!("loop")),
+        ("orders.horizon", serde_json::json!(1)),
+        ("orders.ship_role", serde_json::json!("route")),
+    ] {
+        let r = send(
+            &mut k,
+            serde_json::json!({"op": "set_kept", "address": round, "kind": kind, "value": v, "at_s": t0}),
+        );
+        assert_eq!(r["type"], "kept_set", "{r:.900}");
+    }
+    let a = send(
+        &mut k,
+        serde_json::json!({"op": "attach_program", "address": round, "program": "route", "at_s": t0}),
+    );
+    let now = send(
+        &mut k,
+        serde_json::json!({"op": "set_campaign_now", "at_s": t0}),
+    );
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "record", "address": round}),
+    );
+    let from = format!("from {}", ganymede.as_str().unwrap());
+    assert!(r.to_string().contains(&from), "{a:.900} {now:.1500}");
+}
+
+/// RK6, RF4: two studies fly a gentle drive from near the Moon to Callisto,
+/// out of no deep well at either end. Each spirals the whole way.
+#[test]
+fn the_studies_gentle_drives_spiral_from_the_moon_to_callisto() {
+    let pack: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("store-packs/paper-spacecraft/pack.json")).unwrap(),
+    )
+    .unwrap();
+    let tech: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("packs/base-tech/pack.json")).unwrap(),
+    )
+    .unwrap();
+    let mut k = open_sol_with(&[tech, pack.clone()], &[]);
+    let o = &pack["provides"]["other"];
+    // The fission fragment ship's study: "over 2100 days" to Jupiter's orbit.
+    // HOPE's 832 days ends with fuel for the way home; here it thrusts
+    // harder than that, in one go, for 333 of its 577 t.
+    for (id, lo, hi) in [
+        ("paper.hope-nep", 0.5, 0.9),
+        ("paper.ffre-callisto", 1.0, 1.2),
+    ] {
+        let r = send(
+            &mut k,
+            serde_json::json!({"op": "plan_voyage", "scale": "system", "system": SOL,
+                "ship": o["nav_ships"]["ships"][id], "from": "Moon", "to": "Callisto"}),
+        );
+        let v = &r["voyage"]["voyage"];
+        let leg = &v["legs"][0];
+        assert_eq!(
+            leg["course"], "spiral",
+            "{id} {:.900}",
+            r["voyage"]["refusals"]
+        );
+        let days = v["ship_days"].as_f64().unwrap() - leg["wait_days"].as_f64().unwrap();
+        let study = o["recipes"][id]["study_says"]["trip_days"]
+            .as_f64()
+            .unwrap();
+        println!("{id}: SSE4 {days:.0} days, the study {study:.0}");
+        assert!((lo..hi).contains(&(days / study)), "{id}: {days} {study}");
+    }
 }

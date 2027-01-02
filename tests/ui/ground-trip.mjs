@@ -6,6 +6,12 @@ import assert from "node:assert/strict";
 import { view } from "./nav.mjs";
 
 const S3D = "[aria-roledescription='3D chart']";
+/** Every world stands where the kernel has it: it is drawn roughly in place first, and moves when its exact place is read (2 s
+ * on a slow machine, with Mercury then where Mars was). */
+async function placed(gm) {
+  await gm.waitForSelector("[data-motion]", { state: "attached", timeout: 60000 });
+  await gm.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+}
 
 /** The trip on a page opened at the Solar System, in this look. `shot(page, name)` takes the pictures. */
 export async function groundTrip(gm, look, name, shot) {
@@ -13,6 +19,7 @@ export async function groundTrip(gm, look, name, shot) {
   const mars = gm.locator(`${S3D} [data-body$='/body:mars']`);
   await mars.waitFor({ timeout: 60000 });
   const MARS = await mars.getAttribute("data-body");
+  await placed(gm);
   const at = await mars.boundingBox();
   await gm.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
   const wheel = async (n, until) => {
@@ -91,6 +98,7 @@ export async function airTrip(gm, look, name, shot) {
   const giant = gm.locator(`${S3D} [data-body$='/body:jupiter']`);
   await giant.waitFor({ timeout: 60000 });
   const WHO = await giant.getAttribute("data-body");
+  await placed(gm);
   const at = await giant.boundingBox();
   await gm.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
   const wheel = async (way, n, until, ms) => {

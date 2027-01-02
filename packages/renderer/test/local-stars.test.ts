@@ -84,3 +84,13 @@ test("from far outside it the neighbourhood is no lit ball: the longer exposure 
     assert.ok(localLight(f, EYE, PIXEL_SR, "lifted", 5000).times > 1.5);
   }
 });
+
+test("it says which near stars show: seven in ten of them clearly in the longer exposure, the faintest not", () => {
+  const faint: NearStar = { id: "faint", at_pc: [3, 3, 0], stars: [{ luminosity_lsun: 1e-6, teff_k: 2500 }] };
+  const f = localField("shown", [...near, faint], null);
+  const { shown } = localLight(f, EYE, PIXEL_SR, "lifted", 0);
+  assert.equal(shown.length, f.near.n);
+  const clear = [...shown].filter((x) => x >= 0.999).length / shown.length;
+  assert.ok(clear > 0.65 && clear < 0.8, `${clear} of them clear`);
+  assert.ok(shown[f.near.address.indexOf("faint")]! < 0.05 && shown[f.near.address.indexOf("sun")]! > 1);
+});

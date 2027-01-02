@@ -17,6 +17,7 @@ use crate::voyage::{Goal, Minimise, Options};
 use crate::{NavSettings, NavSystem, Ship};
 use serde::{Deserialize, Serialize};
 use sse_core::order::Order as _;
+use std::collections::BTreeMap;
 
 const DAY_S: f64 = sse_core::sheet::DAY;
 
@@ -37,6 +38,27 @@ pub struct Stop {
     pub to: String,
     #[serde(default)]
     pub aim: Aim,
+    /// Fill the tanks here before going on (RF3).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub refuel: bool,
+    /// Only where it can: a stop with nothing to burn is flown past the pump, not refused.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub if_can: bool,
+    /// How much to have aboard on leaving, tonnes; full tanks unless given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aboard_t: Option<f64>,
+    /// Stores to make up here (RF3), kilograms wanted by what they are in
+    /// plain words ("water"): short of any is said, and stops nothing.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub stores: BTreeMap<String, f64>,
+}
+
+/// One store made up at a stop: how much, and what it took from the world.
+#[derive(Clone, PartialEq, Debug, Serialize)]
+pub struct Stored {
+    pub kg: f64,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub takes: Vec<crate::refuel::Take>,
 }
 
 /// One thing that fails, in words, with what would make it pass.
@@ -44,7 +66,7 @@ pub struct Stop {
 pub struct Fail {
     /// The stop it fails at (0 is the first).
     pub stop: usize,
-    /// reach, land, take_off.
+    /// reach, land, take_off, refuel.
     pub what: String,
     pub words: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -69,6 +91,14 @@ pub struct StopVerdict {
     pub propellant_left_t: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dv_left_m_s: Option<f64>,
+    /// The tanks filled at this stop (RF3): how, how much is aboard after, and what it took.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refuel: Option<crate::refuel::Fill>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub stores: BTreeMap<String, Stored>,
+    /// The world it takes them from, by address.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub world: Option<String>,
     /// The crew's radiation dose on the way to this stop, mSv (cosmic rays,
     /// storms and the belts crossed, as the course gives it).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -155,6 +185,8 @@ pub fn can_fly(
     let mut landed = false;
     let mut stopped = false;
     let mut costly = false;
+    // What the stores have had made up so far on this trip.
+    let mut made_up: BTreeMap<String, f64> = BTreeMap::new();
     let o = Options {
         minimise: Minimise::Fuel,
         gambles: false,
@@ -172,6 +204,9 @@ pub fn can_fly(
             refuels: None,
             propellant_left_t: None,
             dv_left_m_s: None,
+            refuel: None,
+            stores: BTreeMap::new(),
+            world: None,
             dose_msv: None,
             checks: vec![],
         };
@@ -349,6 +384,93 @@ pub fn can_fly(
             }
             if can == "cost" {
                 costly = true;
+            }
+        }
+        if can != "no" && st.refuel {
+            let places = crate::insystem::places_with(sys, &s.voyage.in_system, &[&st.to]);
+            let id = sys
+                .body(&st.to)
+                .map_or(st.to.clone(), |b| b.address.clone());
+            let here = places.iter().find(|p| p.id == id || p.name == id);
+            let rules = &s.voyage.refuel;
+            v.world = here.map(|p| p.id.clone());
+            let fill = here.map(|p| rules.fill_at(&ship, p, st.aboard_t.map(|t| 1000.0 * t)));
+            use crate::refuel::Answer;
+            // Nothing to fill: only the stores may want making up.
+            let full = ship.propellant() >= ship.wet_t - ship.dry_t;
+            match fill {
+                _ if full => {}
+                Some(f) if matches!(f.answer, Answer::Yes | Answer::Some) => {
+                    ship.propellant_t = Some(f.most_kg / 1000.0);
+                    v.words = format!("{}; refuels there from {}", v.words, f.words);
+                    if f.answer == Answer::Some {
+                        v.words = format!("{}, with too little there for full tanks", v.words);
+                        can = "cost";
+                        costly = true;
+                    }
+                    v.refuel = Some(f);
+                }
+                _ if st.if_can => {}
+                other => {
+                    let why = match &other {
+                        Some(f) if f.words.starts_with("needs ") => format!("the ship {}", f.words),
+                        Some(f) if f.words.starts_with("has no ") => format!("it {}", f.words),
+                        Some(f) => f.words.clone(),
+                        None => "nothing is known of it".into(),
+                    };
+                    fails.push(Fail {
+                        stop: i,
+                        what: "refuel".into(),
+                        words: format!("cannot refuel at {name}: {why}"),
+                        would_pass: vec![],
+                    });
+                    v.words = fails.last().expect("pushed").words.clone();
+                    v.refuel = other;
+                    can = "no";
+                    stopped = true;
+                }
+            }
+            let sheet = crate::mix::sheet();
+            let mut none = vec![];
+            for (what, want) in st.stores.iter().filter(|_| can != "no") {
+                let left = want - made_up.get(what).copied().unwrap_or(0.0);
+                if left <= 0.0 {
+                    continue;
+                }
+                let sold = here.is_some_and(|p| {
+                    p.fuel
+                        .iter()
+                        .any(|e| rules.usable_way(&ship, e) && rules.gives(e).contains(what))
+                });
+                let takes = match (
+                    here.and_then(|p| p.sources.as_ref()),
+                    crate::refuel::parts(&sheet, what).as_deref(),
+                ) {
+                    (Some(at), Some([(id, _)])) => rules.draw(&ship, at, id, left),
+                    _ => vec![],
+                };
+                let kg = if takes.is_empty() && sold {
+                    left
+                } else {
+                    takes.iter().map(|k| k.kg).sum()
+                };
+                if kg > 0.0 {
+                    *made_up.entry(what.clone()).or_insert(0.0) += kg;
+                    v.stores.insert(what.clone(), Stored { kg, takes });
+                } else {
+                    none.push(what.clone());
+                }
+            }
+            if !v.stores.is_empty() {
+                let got: Vec<String> = v.stores.keys().cloned().collect();
+                v.words = format!("{}; makes up its {}", v.words, got.join(" and "));
+            }
+            // Only a stop that takes something on takes the time.
+            if v.refuel.as_ref().is_some_and(|_| can != "no") || !v.stores.is_empty() {
+                t += s.voyage.refuel_days * DAY_S;
+            }
+            if !none.is_empty() && !st.if_can {
+                v.words = format!("{}; no {} to be had there", v.words, none.join(" or "));
             }
         }
         v.can = can.into();

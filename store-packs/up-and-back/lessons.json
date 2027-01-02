@@ -1,0 +1,197 @@
+[
+ {
+  "id": "moon-down",
+  "on": "body:earth/body:moon",
+  "lat_deg": 0.7,
+  "lon_deg": 23.5,
+  "at_s": 853286469,
+  "lander": "turnstone",
+  "shows": {
+   "verdict": "landed"
+  }
+ },
+ {
+  "id": "moon-no-engine",
+  "on": "body:earth/body:moon",
+  "lat_deg": 0.7,
+  "lon_deg": 23.5,
+  "at_s": 853286469,
+  "lander": "apollo-cm",
+  "shows": {
+   "lands": false
+  }
+ },
+ {
+  "id": "earth-capsule",
+  "on": "body:earth",
+  "lat_deg": 47.3,
+  "lon_deg": 69.5,
+  "at_s": 853286469,
+  "lander": "apollo-cm",
+  "shows": {
+   "lands": true
+  }
+ },
+ {
+  "id": "mars-capsule",
+  "on": "body:mars",
+  "lat_deg": -38.3,
+  "lon_deg": 78.1,
+  "at_s": 853286469,
+  "lander": "apollo-cm",
+  "shows": {
+   "lands": false
+  }
+ },
+ {
+  "id": "mars-ship",
+  "on": "body:mars",
+  "lat_deg": -38.3,
+  "lon_deg": 78.1,
+  "at_s": 853286469,
+  "lander": "fan.starship-to-mars-craft.mars-crew",
+  "shows": {
+   "verdict": "landed",
+   "same_ship": {
+    "like": "mars-ship",
+    "propellant_t": 40,
+    "lands": true
+   }
+  }
+ },
+ {
+  "id": "mars-high",
+  "on": "body:mars",
+  "lat_deg": 19.12,
+  "lon_deg": -132.31,
+  "at_s": 853286469,
+  "lander": "fan.starship-to-mars-craft.mars-crew",
+  "shows": {
+   "verdict": "landed",
+   "same_ship": {
+    "like": "mars-ship",
+    "propellant_t": 120,
+    "lands": false
+   }
+  }
+ },
+ {
+  "id": "titan-down",
+  "on": "body:saturn/body:titan",
+  "lat_deg": -10.6,
+  "lon_deg": 167.7,
+  "at_s": 853286469,
+  "lander": "apollo-cm",
+  "shows": {
+   "lands": true
+  }
+ },
+ {
+  "id": "venus-down",
+  "on": "body:venus",
+  "lat_deg": -3.6,
+  "lon_deg": -45.9,
+  "at_s": 853286469,
+  "lander": "apollo-cm",
+  "shows": {
+   "lands": true
+  }
+ },
+ {
+  "id": "venus-up",
+  "on": "body:venus",
+  "lat_deg": -3.6,
+  "lon_deg": -45.9,
+  "at_s": 853286469,
+  "rocket": {
+   "name": "Saturn V with Apollo",
+   "stages": [
+    {
+     "name": "Saturn S-IC stage",
+     "dry_kg": 135200,
+     "propellant_kg": 2150800,
+     "engines": [
+      {
+       "count": 5,
+       "thrust_n": 6680000,
+       "isp_s": 260,
+       "exit_width_m": 3.72
+      }
+     ],
+     "length_m": 47.7,
+     "width_m": 10.06
+    },
+    {
+     "name": "Saturn S-II stage",
+     "dry_kg": 39000,
+     "propellant_kg": 451800,
+     "engines": [
+      {
+       "count": 5,
+       "vacuum_thrust_n": 1023000,
+       "vacuum_isp_s": 427,
+       "exit_width_m": 2.04
+      }
+     ],
+     "length_m": 28.499999999999993,
+     "width_m": 10.06,
+     "sheds": [
+      {
+       "name": "interstage ring",
+       "mass_kg": 0,
+       "after_s": 26
+      },
+      {
+       "name": "escape tower",
+       "mass_kg": 0,
+       "after_s": 32
+      }
+     ]
+    },
+    {
+     "name": "Saturn S-IVB stage",
+     "dry_kg": 13300,
+     "propellant_kg": 106700,
+     "engines": [
+      {
+       "count": 1,
+       "vacuum_thrust_n": 1023000,
+       "vacuum_isp_s": 427,
+       "exit_width_m": 2.04
+      }
+     ],
+     "length_m": 16.30000000000001,
+     "width_m": 6.6
+    }
+   ],
+   "payload_kg": 47600,
+   "length_m": 117.6,
+   "width_m": 10.06,
+   "tapers": [
+    {
+     "from_m": 0,
+     "to_m": 0.66,
+     "length_m": 7.079999999999993
+    },
+    {
+     "from_m": 0.66,
+     "to_m": 3.9,
+     "length_m": 2.698000000000002
+    },
+    {
+     "from_m": 3.9,
+     "to_m": 6.6,
+     "length_m": 8.51
+    },
+    {
+     "from_m": 6.600366,
+     "to_m": 10.06,
+     "length_m": 5.799999999999997
+    }
+   ]
+  },
+  "shows": {
+   "verdict": "stays-on-the-pad"
+  }
+ }
+]

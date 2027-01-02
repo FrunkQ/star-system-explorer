@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `sse.composition.rock_iron`, params `iron_free_density` 3227, `iron_rich_density` 4402, `rubble_gaps` 0.2 (RF1) | The most iron a rock can hold is read between two olivines by density, with a fifth of an unmelted world empty | One mineral pair stands for all rock; the two densities are given from Smyth and McCormick 1995 but were not checked at the source (site refused by the network). Self-compression is not taken off, so the bound is loose on big worlds, where the mass balance decides | A mineral mix at pressure (the interior equation of state) | Stand-in |

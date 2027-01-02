@@ -44,6 +44,7 @@ fn sys(id: &str, x: f64, fuel: bool) -> VoyageSystem {
         name: id.into(),
         xyz_pc: [x, 0.0, 0.0],
         fuel: if fuel { vec!["skim".into()] } else { vec![] },
+        sources: None,
         surveyed: true,
         fuel_odds: None,
         odds_from: String::new(),
@@ -348,6 +349,7 @@ fn plans_are_repeatable() {
             } else {
                 vec![]
             },
+            sources: None,
             surveyed: true,
             fuel_odds: None,
             odds_from: String::new(),
@@ -373,6 +375,31 @@ fn metal_rich_and_heavier_stars_are_likelier_to_have_giants() {
 
 fn stock(id: &str) -> Ship {
     crate::scenario::settings().ships[id].clone()
+}
+
+/// What a ship scoops in flight has to be brought up to its own speed (`sse.flight.skim_kept`).
+#[test]
+fn skimming_costs_what_it_takes_to_carry_the_air_along() {
+    use crate::refuel::{RefuelRules, SourceAt};
+    let r = RefuelRules::default();
+    let takes = |exhaust_km_s: f64, met_m_s: Option<f64>| {
+        let mut ship = stock("fusion-torch");
+        ship.exhaust_km_s = exhaust_km_s;
+        let at = [SourceAt {
+            way: "skim".into(),
+            gives: [("h2".to_string(), Some(1.0e9))].into(),
+            met_m_s,
+        }];
+        let t = r.draw(&ship, &at, "h2", 100.0);
+        t.first().map(|t| t.kg)
+    };
+    // At Jupiter's 42 km/s a fast exhaust gains, and a slower one only loses by it.
+    assert!(takes(420.0, Some(42_000.0)).is_some_and(|kg| (kg - 100.0 / 0.9).abs() < 1e-6));
+    assert_eq!(takes(8.8, Some(42_000.0)), None);
+    // Halfway there, half is burned: the world gives up twice what is kept.
+    assert!(takes(8.8, Some(4_400.0)).is_some_and(|kg| (kg - 200.0).abs() < 1e-6));
+    // Taken standing still, all of it is kept.
+    assert_eq!(takes(8.8, None), Some(100.0));
 }
 
 #[test]

@@ -3870,6 +3870,425 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.flight.speed_for_way_out",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "pull_strength",
+     "letter": "G"
+    },
+    {
+     "port": "distance_out",
+     "letter": "r"
+    },
+    {
+     "port": "excess_speed",
+     "letter": "v"
+    },
+    {
+     "port": "way_cosine",
+     "letter": "c"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "speed_along_way",
+     "letter": "a"
+    },
+    {
+     "port": "speed_outward",
+     "letter": "b"
+    },
+    {
+     "port": "lowest",
+     "letter": "q"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "pull_strength",
+     "says": "the world's pull"
+    },
+    {
+     "port": "distance_out",
+     "says": "the distance"
+    }
+   ],
+   "references": [
+    "Battin, R. H. 1999, An Introduction to the Mathematics and Methods of Astrodynamics, revised edn, AIAA: the velocity at a place that gives a wanted excess velocity. doi:10.2514/4.861543"
+   ],
+   "shown": "v = (D + v∞/2) ŝ + (D − v∞/2) r̂",
+   "equation": {
+    "name": "The speed that leaves a world the way you want to go",
+    "formula": "D = if c <= -1 then v else sqrt(G / (r * (1 + c)) + v * v / 4)\na = D + v / 2\nb = D - v / 2\nh = r * sqrt(max(0, 1 - c * c)) * a\ne = sqrt(1 + (h * v / G) * (h * v / G))\nq = h * h / G / (1 + e)",
+    "inputs": {
+     "G": {
+      "kind": "flight.pull_strength",
+      "unit": "m3 s-2",
+      "name": "the world's pull: the gravitational constant times its mass"
+     },
+     "r": {
+      "kind": "flight.distance_out",
+      "unit": "m",
+      "name": "distance from the world's middle"
+     },
+     "v": {
+      "kind": "flight.excess_speed",
+      "unit": "m s-1",
+      "name": "speed left once clear of the world"
+     },
+     "c": {
+      "kind": "flight.way_cosine",
+      "unit": "1",
+      "name": "how far the way out points away from the world: 1 straight away, 0 across, -1 straight at it"
+     }
+    },
+    "outputs": {
+     "a": {
+      "kind": "flight.speed_along",
+      "unit": "m s-1",
+      "name": "speed needed along the way out"
+     },
+     "b": {
+      "kind": "flight.speed_along",
+      "unit": "m s-1",
+      "name": "speed needed straight away from the world, added to that"
+     },
+     "q": {
+      "kind": "flight.lowest",
+      "unit": "m",
+      "name": "closest the whole path comes to the world's middle"
+     }
+    },
+    "source": {
+     "text": "Battin, R. H. 1999, An Introduction to the Mathematics and Methods of Astrodynamics, revised edn, AIAA",
+     "doi": "10.2514/4.861543",
+     "where": "the two parts along the way out and along the line from the world"
+    },
+    "explain": {
+     "curious": "A ship leaving a moon has to climb away from the planet too. This is the speed, and the direction, that ends up going the right way once the planet lets go.",
+     "science": "The velocity at a place whose hyperbola has the wanted excess velocity, in two parts: D + v/2 along the excess velocity and D − v/2 along the line from the world, with D² = GM/(r(1 + cos θ)) + v²/4. Run backwards it is the speed on arrival. Its lowest point says whether the path would meet the ground."
+    },
+    "examples": [
+     {
+      "G": 400000000000000.0,
+      "r": 385000000.0,
+      "v": 2945.0,
+      "c": 0.0,
+      "a": 3263.370539419597,
+      "b": 318.3705394195972,
+      "q": 382986257.65603787
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.flight.rise_from_low_point",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "pull_strength",
+     "letter": "G"
+    },
+    {
+     "port": "lowest",
+     "letter": "l"
+    },
+    {
+     "port": "low_speed",
+     "letter": "u"
+    },
+    {
+     "port": "distance_out",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "rise_time",
+     "letter": "t"
+    },
+    {
+     "port": "speed_outward",
+     "letter": "o"
+    },
+    {
+     "port": "speed_across",
+     "letter": "s"
+    },
+    {
+     "port": "turned",
+     "letter": "q"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "pull_strength",
+     "says": "the world's pull"
+    },
+    {
+     "port": "lowest",
+     "says": "the lowest point"
+    },
+    {
+     "port": "low_speed",
+     "says": "the speed there"
+    },
+    {
+     "port": "distance_out",
+     "says": "the distance"
+    }
+   ],
+   "references": [
+    "Curtis, H. D. 2014, Orbital Mechanics for Engineering Students, 3rd edn, Butterworth-Heinemann: speed and time along an orbit (chapters 2 and 3). doi:10.1016/C2011-0-69685-1"
+   ],
+   "shown": "t from Kepler's equation; v² − 2GM/r is kept",
+   "equation": {
+    "name": "The climb from low orbit to a moon",
+    "formula": "e = l * u * u / G - 1\nh = l * u\ns = h / r\no = sqrt(max(0, u * u - 2 * G / l + 2 * G / r - s * s))\nk = abs(2 / l - u * u / G)\ny = r * o * sqrt(k / G) / e\nE = atan2(y, (1 - r * k) / e)\nm = if e < 1 then E - e * sin(E) else e * y - ln(y + sqrt(y * y + 1))\nt = m / sqrt(G * k * k * k)\nq = atan2(h * o / G, h * h / (G * r) - 1)",
+    "inputs": {
+     "G": {
+      "kind": "flight.pull_strength",
+      "unit": "m3 s-2",
+      "name": "the world's pull: the gravitational constant times its mass"
+     },
+     "l": {
+      "kind": "flight.lowest",
+      "unit": "m",
+      "name": "where the climb starts, from the world's middle"
+     },
+     "u": {
+      "kind": "flight.speed_along",
+      "unit": "m s-1",
+      "name": "speed at the start, level with the ground"
+     },
+     "r": {
+      "kind": "flight.distance_out",
+      "unit": "m",
+      "name": "distance from the world's middle"
+     }
+    },
+    "outputs": {
+     "t": {
+      "kind": "flight.flight_time",
+      "unit": "s",
+      "name": "time to get there"
+     },
+     "o": {
+      "kind": "flight.speed_along",
+      "unit": "m s-1",
+      "name": "speed away from the world on getting there"
+     },
+     "s": {
+      "kind": "flight.speed_along",
+      "unit": "m s-1",
+      "name": "speed across, on getting there"
+     },
+     "q": {
+      "kind": "flight.turned",
+      "unit": "1",
+      "name": "how far round the world it has gone by then, as an angle in radians"
+     }
+    },
+    "source": {
+     "text": "Curtis, H. D. 2014, Orbital Mechanics for Engineering Students, 3rd edn, Butterworth-Heinemann",
+     "doi": "10.1016/C2011-0-69685-1",
+     "where": "energy, angular momentum and Kepler's equation, for an ellipse and a hyperbola"
+    },
+    "explain": {
+     "curious": "One push in low orbit throws a ship up towards the Moon. A bit more push gets it there much sooner: five days at the gentlest, about three the way Apollo went.",
+     "science": "From the low point the path keeps its energy and its turning. Those give both speeds at the moon's distance, and Kepler's equation the time. Below escape speed the path is an ellipse, above it a hyperbola. Coming home is the same path run backwards. A start too slow to reach that far gives the time to its highest point."
+    },
+    "examples": [
+     {
+      "G": 400000000000000.0,
+      "l": 7008100.000000001,
+      "u": 10590.787328437258,
+      "r": 385000000.0,
+      "t": 357407.9743361199,
+      "o": 227.8397473024476,
+      "s": 192.7825887699251,
+      "q": 3.0977759215792724
+     },
+     {
+      "G": 400000000000000.0,
+      "l": 7008100.000000001,
+      "u": 10781.040993019964,
+      "r": 385000000.0,
+      "t": 145643.39854842256,
+      "o": 2028.9485799187378,
+      "s": 196.2457490472291,
+      "q": 2.7628168029674245
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.flight.skim_kept",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "closing_speed",
+     "letter": "v"
+    },
+    {
+     "port": "exhaust_speed",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "skim_kept",
+     "letter": "k"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "exhaust_speed",
+     "says": "the exhaust's speed"
+    }
+   ],
+   "references": [
+    "Demetriades, S. T. 1959, Journal of the British Interplanetary Society 17, 114: a ship that gathers a world's upper air as it flies and holds its speed by pushing some of it back out. The share kept is the balance of momentum, worked out here. https://www.osti.gov/biblio/4212027"
+   ],
+   "shown": "k = 1 − v/u",
+   "equation": {
+    "name": "What a ship keeps of the air it scoops",
+    "formula": "k = 1 - v / u",
+    "inputs": {
+     "v": {
+      "kind": "flight.closing_speed",
+      "unit": "m s-1",
+      "name": "speed the ship meets the air at"
+     },
+     "u": {
+      "kind": "ship.exhaust_speed",
+      "unit": "m s-1",
+      "name": "speed of its exhaust"
+     }
+    },
+    "outputs": {
+     "k": {
+      "kind": "flight.skim_kept",
+      "unit": "1",
+      "name": "share of what it scoops that it keeps; none or less, it loses by scooping"
+     }
+    },
+    "source": {
+     "text": "Demetriades, S. T. 1959, Journal of the British Interplanetary Society 17, 114",
+     "url": "https://www.osti.gov/biblio/4212027",
+     "where": "the idea; the balance of momentum is worked out here"
+    },
+    "explain": {
+     "curious": "Scooping fuel from a giant planet is not free. Every kilogram caught was standing still, and the ship has to pull it up to its own speed.",
+     "science": "Air taken in at speed v slows the ship by its momentum, v for each kilogram. Winning that back takes v/u kilograms of propellant pushed out at u. What is left is 1 − v/u, so an engine gains only where its exhaust is faster than the orbit: about 42 km/s at Jupiter and 2 km/s high over Titan."
+    },
+    "examples": [
+     {
+      "v": 42000.0,
+      "u": 3000000.0,
+      "k": 0.986
+     },
+     {
+      "v": 1900.0,
+      "u": 8800.0,
+      "k": 0.7840909090909091
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.flight.clear_of_planet",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "pull_strength",
+     "letter": "G"
+    },
+    {
+     "port": "distance_out",
+     "letter": "r"
+    },
+    {
+     "port": "excess_speed",
+     "letter": "v"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "speed_past_moon",
+     "letter": "w"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "pull_strength",
+     "says": "the world's pull"
+    },
+    {
+     "port": "distance_out",
+     "says": "the distance"
+    }
+   ],
+   "references": [
+    "Curtis, H. D. 2014, Orbital Mechanics for Engineering Students, 3rd edn, Butterworth-Heinemann: speed and time along an orbit (chapters 2 and 3). doi:10.1016/C2011-0-69685-1"
+   ],
+   "shown": "w = √(v∞² + 2GM/r) − √(GM/r)",
+   "equation": {
+    "name": "What a moon's own motion gives a ship leaving its planet",
+    "formula": "w = sqrt(v * v + 2 * G / r) - sqrt(G / r)",
+    "inputs": {
+     "G": {
+      "kind": "flight.pull_strength",
+      "unit": "m3 s-2",
+      "name": "the world's pull: the gravitational constant times its mass"
+     },
+     "r": {
+      "kind": "flight.distance_out",
+      "unit": "m",
+      "name": "distance of the moon from the planet's middle"
+     },
+     "v": {
+      "kind": "flight.excess_speed",
+      "unit": "m s-1",
+      "name": "speed left once clear of the planet"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "flight.excess_speed",
+      "unit": "m s-1",
+      "name": "speed needed past the moon, leaving the way it is going"
+     }
+    },
+    "source": {
+     "text": "Curtis, H. D. 2014, Orbital Mechanics for Engineering Students, 3rd edn, Butterworth-Heinemann",
+     "doi": "10.1016/C2011-0-69685-1",
+     "where": "escape speed and circular speed at one distance"
+    },
+    "explain": {
+     "curious": "A moon is already racing round its planet. Leave the way it is going and you start with that speed for free.",
+     "science": "The speed that leaves the planet with v to spare, √(v² + 2GM/r), less the moon's own circular speed √(GM/r). It is the least it can be; the real day's figure, from where the moon really is, is never lower for a round orbit."
+    },
+    "examples": [
+     {
+      "G": 400000000000000.0,
+      "r": 385000000.0,
+      "v": 2945.0,
+      "w": 2259.569304123963
+     }
+    ]
+   }
   }
  ]
 }

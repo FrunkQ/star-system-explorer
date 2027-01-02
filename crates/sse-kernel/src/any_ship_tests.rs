@@ -3,7 +3,7 @@
 use crate::sol_tests::{root, send};
 use serde_json::{json, Value as J};
 
-fn pack(rel: &str) -> J {
+pub(crate) fn pack(rel: &str) -> J {
     serde_json::from_str(&std::fs::read_to_string(root().join(rel)).unwrap()).unwrap()
 }
 
@@ -37,7 +37,7 @@ fn a_design_that_states_its_landing_figures_flies_on_them() {
 }
 
 /// Put the files a pack names inside it, as its download does.
-fn hold(p: &mut J, id: &str) {
+pub(crate) fn hold(p: &mut J, id: &str) {
     let o = p["provides"]["other"].as_object_mut().unwrap();
     let held: serde_json::Map<String, J> = o
         .get("builds")

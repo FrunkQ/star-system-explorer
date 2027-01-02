@@ -56,21 +56,27 @@ export interface ViewRecord {
   aloft?: AirSeat;
 }
 
-/** How a craft held in a world's air is watched (HL1). Its camera is the pose, about the craft, in directions east, north and up. */
+/** How a world's air is looked at from inside it (HL1, DV1). Its camera is the pose, about the craft, in directions east, north and up. */
 export interface AirSeat {
   /** Beside her, on her hull, or beside what hangs on her line. */
   seat: "beside" | "aboard" | "end";
   /** The star's hour angle, degrees: nothing at noon. */
   hour_deg: number;
-  /** Seconds into her shaking. */
+  /** Seconds into her shaking, or into what falls past. */
   t_s: number;
+  /** How deep the eye is, bar: for a card of the air itself, whose camera is about the world (its looking alone counts), or off the level of what it is beside. */
+  bar?: number;
+  /** Over what latitude. */
+  lat_deg?: number;
 }
 /** One read leniently: null when it is not one. */
 export function airSeatFrom(raw: unknown): AirSeat | null {
   const o = (raw ?? {}) as Partial<AirSeat>;
   if (o.seat !== "beside" && o.seat !== "aboard" && o.seat !== "end") return null;
   if (!Number.isFinite(o.hour_deg) || Math.abs(o.hour_deg!) > 180 || !Number.isFinite(o.t_s) || o.t_s! < 0) return null;
-  return { seat: o.seat, hour_deg: o.hour_deg!, t_s: o.t_s! };
+  if (o.bar !== undefined && !(Number.isFinite(o.bar) && o.bar > 0)) return null;
+  if (o.lat_deg !== undefined && !(Number.isFinite(o.lat_deg) && Math.abs(o.lat_deg) <= 90)) return null;
+  return { seat: o.seat, hour_deg: o.hour_deg!, t_s: o.t_s!, ...(o.bar !== undefined ? { bar: o.bar } : {}), ...(o.lat_deg !== undefined ? { lat_deg: o.lat_deg } : {}) };
 }
 
 /** A ship's flight as a view shows it (travelogues design section 3): the ship and the stretch of its log, in seconds
