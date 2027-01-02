@@ -3612,11 +3612,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional, type = "unknown")]
         entry: Option<sse_nav::descent::EntryState>,
-        /// GC2: a built deck at the site, judged in place of the bare ground.
+        /// GC2: a built deck at the site, judged in place of the bare ground. With `length_m` it is a
+        /// runway, `radius_m` half its width: what rolls to a stop must do it in that length.
         #[serde(default)]
         #[ts(
             optional,
-            type = "{ name: string; rated_kg: number; radius_m: number; height_m?: number; catches?: boolean }"
+            type = "{ name: string; rated_kg: number; radius_m: number; length_m?: number; height_m?: number; catches?: boolean }"
         )]
         deck: Option<sse_nav::descent::Deck>,
         /// The rough air on the way down (the weather column's bands, metres
@@ -3650,6 +3651,85 @@ pub enum Request {
             type = "{ hull: Record<string, unknown>; lean_deg?: number }"
         )]
         splash: Option<crate::afloat::Splash>,
+        /// FU1: fly it at a range of fuel loads instead of once. The answer then has `fuelling` in place of the
+        /// flight: each load with what it burns and what it leaves, and the loads worth naming (`least`, `fill` with the
+        /// reserve left, `most_left`, `heaviest`). With `flights` it stops early; give `flown` back to go on.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ most_kg?: number; reserve?: number; leave_kg?: number; flown?: Record<string, unknown>[]; flights?: number }"
+        )]
+        loads: Option<sse_nav::fuelling::Ask>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
+    },
+    /// LA10: a whole visit to a place on a world: down from orbit with its cargo, and back up again. `craft`
+    /// is `{design}` or `{build}`, judged on its own parts, or a lander as in `plan_descent`. It comes down
+    /// with `propellant_kg` aboard (absent: what its maker has it land with, else full tanks) and
+    /// `cargo_down_kg`, may be given `refuel_kg` there, and
+    /// goes up with `cargo_up_kg`. `up` is the rocket it goes up as, where part of it stays behind (stages
+    /// as in `plan_ascent`; absent: the whole craft, on the engines that hold it up). `deck` is the pad or
+    /// runway there. It leaves and comes back to one round orbit, `orbit_m` over the mean radius (absent: where
+    /// trips between worlds park, raised clear of the air), and the burn out of it is counted. The answer has `can` (yes, no or unknown) and `words`, what is left at each step, and
+    /// where it cannot get back on what it has, `needs_kg`: the least it must be given there to do it.
+    #[op(
+        heavy,
+        reads,
+        answers = "visit_planned",
+        edge = "a plan_descent and up to six plan_ascents of the same surveyed world (a few seconds native, longer out of air as deep as Titan's)"
+    )]
+    PlanVisit {
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        body: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        options: Option<sse_surface::survey::SurveyOptions>,
+        #[serde(default)]
+        #[ts(optional)]
+        quick: Option<bool>,
+        #[ts(type = "unknown")]
+        craft: serde_json::Value,
+        lat_deg: f64,
+        lon_deg: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        propellant_kg: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        cargo_down_kg: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        cargo_up_kg: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        refuel_kg: Option<f64>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        up: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ name: string; rated_kg: number; radius_m: number; length_m?: number; height_m?: number; catches?: boolean }"
+        )]
+        deck: Option<sse_nav::descent::Deck>,
+        #[serde(default)]
+        #[ts(optional)]
+        heading_deg: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        orbit_m: Option<f64>,
         /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
         #[serde(default)]
         #[ts(optional)]
@@ -3705,7 +3785,7 @@ pub enum Request {
             optional,
             type = "{ wavelength_m: number; amplitude_m: number; period_s: number; along_deg?: number }[]"
         )]
-        waves: Option<Vec<crate::afloat::Passing>>,
+        waves: Option<Vec<sse_nav::float::Passing>>,
         /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
         #[serde(default)]
         #[ts(optional)]
@@ -3767,6 +3847,15 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         afloat: Option<bool>,
+        /// FU1: fly it at a range of fuel loads instead of once. The answer then has `fuelling` in place of the
+        /// flight: each load with what it burns and what it leaves, and the loads worth naming (`least`, `fill` with the
+        /// reserve left, `most_left`, `heaviest`). With `flights` it stops early; give `flown` back to go on.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ most_kg?: number; reserve?: number; leave_kg?: number; flown?: Record<string, unknown>[]; flights?: number }"
+        )]
+        loads: Option<sse_nav::fuelling::Ask>,
         /// LA5: it leaves from the air in place of a pad, let go by what held it up: `{height_m}` over the ground, or a
         /// craft as `plan_descent`'s `lander` gives one (`{design}`, `{build}`), from where its own gas bag holds it. The
         /// answer then has `aloft`.
@@ -6258,6 +6347,55 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         outside_pa: Option<f64>,
+        at_s: i64,
+    },
+    /// DK2: a craft's or a building's doors that another can go through, as they
+    /// stand at `at_s`: open, shut or moving, and whether each opens by itself
+    /// for a visitor. With `visitor`, how that craft goes behind each, from the
+    /// sizes kept on the two designs; `fit` is null where either is not known
+    /// yet, which is never a no. Who is inside now is not counted here.
+    #[op(
+        light,
+        reads,
+        answers = "doors_are",
+        edge = "one pass over a build's parts, and a door's walls each way round"
+    )]
+    DoorsOf {
+        address: String,
+        #[serde(default)]
+        #[ts(optional)]
+        visitor: Option<String>,
+        at_s: i64,
+    },
+    /// DK2: ask one door to open or shut, nothing else on the craft moving. It
+    /// takes its own time; `there_s` is when it is done. By hand it stays as it
+    /// is left. For a craft that comes or goes (`visitor`, its address) it opens,
+    /// and shuts by itself from `through_s`, or from the last one's with several;
+    /// with no `through_s` it stays open until that craft asks again, with one or
+    /// with `open: false`. A door open already, by hand or by the craft's state,
+    /// is left alone. One the game master keeps shut answers `granted: false`
+    /// with the reason in words, and nothing is written.
+    #[op(
+        light,
+        writes,
+        door = "shared",
+        needs = "gm",
+        touches = "system flights record",
+        answers = "door_asked",
+        edge = "one universe event, and one for each later ask of its doors already written"
+    )]
+    AskDoor {
+        address: String,
+        /// The key of the part it is in.
+        door: String,
+        open: bool,
+        #[serde(default)]
+        #[ts(optional)]
+        visitor: Option<String>,
+        /// When that craft is through the door.
+        #[serde(default)]
+        #[ts(optional)]
+        through_s: Option<i64>,
         at_s: i64,
     },
     /// DS1: the game master destroys a craft at `at_s`. `cause` is how:
@@ -8892,6 +9030,13 @@ pub enum Response {
         #[ts(type = "unknown")]
         ascent: serde_json::Value,
     },
+    /// `plan_visit`: `{body, label, can (yes, no, unknown), words, orbit_m, comes_down_with_kg,
+    /// landed_with_kg?, leaves_with_kg?, back_with_kg?, needs_kg?, holds_kg?, down, up?}`: `down` is `plan_descent`'s answer and
+    /// `up` `plan_ascent`'s, without the flights moment by moment.
+    VisitPlanned {
+        #[ts(type = "unknown")]
+        visit: serde_json::Value,
+    },
     /// `plan_hop`: `{body, label, source, at_s?, craft, from, gravity_m_s2,
     /// radius_m, reserve}`, and with a place to go to `{to, distance_km,
     /// heading_deg, spin_m_s, hazards, verdict (landed, landed-on-a-bad-site,
@@ -9240,6 +9385,30 @@ pub enum Response {
     CraftLimitsAre {
         #[ts(type = "unknown")]
         limits: serde_json::Value,
+    },
+    /// `doors_of`: each door's part (`key`, `part`), how it `stands` (`{open,
+    /// moving?: {to_open, there_s}}`), whether it opens for `visitors`, whether its part `turns` by itself now,
+    /// how long it takes (`takes_s`) and, asked for a visitor, its `fit` (`{goes: in | part | no, out_m, wants_m, holds}` or null).
+    DoorsAre {
+        address: String,
+        #[ts(type = "unknown[]")]
+        doors: Vec<serde_json::Value>,
+    },
+    /// `ask_door`: whether it does as asked, when it is done, and why not.
+    DoorAsked {
+        address: String,
+        door: String,
+        granted: bool,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        there_s: Option<i64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        why: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        event_id: Option<String>,
+        state_hash: String,
     },
     /// `destroy_craft`: what was left, and what was let go first.
     CraftBroken {

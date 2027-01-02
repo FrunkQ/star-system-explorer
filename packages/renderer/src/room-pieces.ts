@@ -4,6 +4,7 @@
 // (ground-built.ts) and the Shipyard (builder-shapes.ts) draw the same pieces. Pure numbers.
 import type { Part, RoomStyle, RoomTone } from "../../ui-contract/src/index.ts";
 import { hulkPieces, roomMasses, scrapPieces, sharesOf, type MassRoom } from "./room-masses.ts";
+import type { DoorRoom, Leaf } from "./doors.ts";
 import type { Piece, SystemKind } from "./ship-design.ts";
 import type { RockShape } from "./mined-rock.ts";
 import { isWorks, WORKS, worksPieces } from "./works-pieces.ts";
@@ -25,8 +26,8 @@ export interface RoomAt {
   /** The way it is built (missing: the plain prefab), and the soil heaped over it, m. */
   style?: RoomStyle;
   cover_m?: number;
-  /** Its gate is up. A garage is shut unless it is. */
-  gate_up?: boolean;
+  /** A garage laid out solid, for the ground it covers. */
+  filled?: boolean;
   /** A small asteroid: whose lump it is. */
   rock?: RockShape;
 }
@@ -157,6 +158,12 @@ const PREFAB: Pick<RoomStyle, "legs" | "posts" | "plates" | "window"> = { legs: 
 /** How far in from its edge the most leaning ring of a style's walls stands, m. */
 const leanMost = (s: RoomStyle | undefined) => (s ? Math.max(0, ...s.wall.map((w) => w[1])) : CHAMFER);
 
+/** A room's walls, bottom up: each course's height, how far in it stands, m, and what it is made of. */
+const ringsOf = (style: RoomStyle | undefined, lo: number, hi: number): [number, number, RoomTone?][] =>
+  style ? style.wall.map(([k, d, tone]) => [lo + k * (hi - lo), d, tone]) : [[lo, SILL, "trim"], [lo + SILL, 0], [hi - CHAMFER, 0], [hi, CHAMFER]];
+/** How much of its style's lean a room too small for it takes. */
+const narrowOf = ({ shape: s, style }: RoomAt) => Math.min(1, (0.8 * Math.min(s.radius_m, (s.span_m ?? 2 * s.radius_m) / 2)) / Math.max(1e-6, leanMost(style)));
+
 /** A room's free corners cut back, where the walls either side of the corner are free that far; `of` is the corner each
  * cut edge took off (null for a wall). */
 function cutCorners(o: readonly P2[], corner: { cut_m: number; steps: number }, taken: (i: number, from: number, to: number) => boolean): { o: P2[]; of: (P2 | null)[] } {
@@ -229,7 +236,7 @@ export function roomPieces(at: RoomAt, all: readonly RoomAt[], system: SystemKin
     // A straight side running into a curve leans with the curve, or the two would part: the next room reaches it.
     return !j || (style && !square(i)) ? null : j.whole || !square(i) ? 0 : -reach;
   });
-  const narrow = Math.min(1, (0.8 * Math.min(w, h)) / Math.max(1e-6, leanMost(style)));
+  const narrow = narrowOf(at);
   /** How far a cut corner's edge moves in when the walls beside it do: past the corner's own curve it keeps just off the point they meet at. */
   const corners = me.o.map((a, i) => {
     const p = cutFrom[i];
@@ -252,13 +259,11 @@ export function roomPieces(at: RoomAt, all: readonly RoomAt[], system: SystemKin
     return out;
   }
 
-  const rings: [number, number, RoomTone?][] = style
-    ? style.wall.map(([k, d, tone]) => [lo + k * tall, d, tone])
-    : [[lo, SILL, "trim"], [lo + SILL, 0], [hi - CHAMFER, 0], [hi, CHAMFER]];
-  // A garage that stands open is walls round the ground it stands on: every course of them is cut away behind the gate.
-  const lintel = Math.min(lo + 0.8 * tall, rings.at(-1)![0] - 0.1);
-  const gate = at.gate_up && garageOpens(at) ? gateOf(at, me.o, narrow * Math.max(0, ...rings.filter((r) => r[0] < lintel).map((r) => r[1]))) : null;
-  const head = gate ? lintel : 0;
+  const rings = ringsOf(style, lo, hi);
+  // A garage is walls round the ground it stands on: every course of them is cut away behind the gate, which is a door of
+  // its own (`gateDoor`).
+  const gate = !at.filled && garageOpens(at) ? gateOf(at, me.o) : null;
+  const head = gate ? gate.head : 0;
   const course = (x0: number, x1: number, foot: P2[], top: P2[], tone?: RoomTone) => {
     if (!gate || x0 >= head) return void prism(x0, x1, foot, top, tone);
     if (x1 > head + 1e-6) {
@@ -445,12 +450,12 @@ function isDoorWall(at: RoomAt, a: P2, b: P2): boolean {
 export const garageOpens = (at: Pick<RoomAt, "shape" | "cover_m" | "style" | "upper">): boolean => at.shape.opening === "gate" && !at.upper && !((at.cover_m ?? 0) > 0) && !at.style?.masses;
 
 const FAR = 100;
-/** Half the way through a garage's gate, m, its corners cut as its style has them. */
-export const gateHalf = (s: Part["shape"], style?: RoomStyle): number => GATE_HALF_CELLS * (s.radius_m - (style?.corner?.cut_m ?? 0));
-/** How long a thing may be to stand inside a garage with its gate down, m. */
-export const garageDeep = (s: Part["shape"], style?: RoomStyle): number => (s.span_m ?? 2 * s.radius_m) - GARAGE.back_m - Math.max(0, ...(style?.wall ?? []).map((w) => w[1]));
-/** An open garage in plan: the ground its walls are kept to (each side of the gate, and behind), the frame round the gate, and the lamp over it. */
-function gateOf(at: RoomAt, o: readonly P2[], lean_m: number) {
+/** A garage in plan: how high its way in is, the ground its walls are kept to (each side of the gate, and behind), the frame round the gate, and the lamp over it. */
+function gateOf(at: RoomAt, o: readonly P2[]) {
+  const [lo, hi] = [at.x0 + CLEAR, at.x0 + at.shape.length_m];
+  const rings = ringsOf(at.style, lo, hi);
+  const head = Math.min(lo + 0.8 * (hi - lo), rings.at(-1)![0] - 0.1);
+  const lean_m = narrowOf(at) * Math.max(0, ...rings.filter((r) => r[0] < head).map((r) => r[1]));
   // The wall its gate is in, less what its corners take.
   const i = o.findIndex((q, k) => isDoorWall(at, q, o[(k + 1) % o.length]!));
   if (i < 0) return null;
@@ -464,7 +469,47 @@ function gateOf(at: RoomAt, o: readonly P2[], lean_m: number) {
   // Walls that lean in take from the gate what they need to stand beside it.
   const half = Math.min((GATE_HALF_CELLS * l) / 2, Math.max(0.3 * l, l / 2 - lean_m - GARAGE.frame_m));
   const [t0, t1, f] = [l / 2 - half, l / 2 + half, GARAGE.frame_m];
-  return { walls: [quad(-FAR, t0, -FAR, FAR), quad(t1, FAR, -FAR, FAR), quad(t0, t1, deep, FAR)], frame: [quad(t0 - f, t0, -0.06, f), quad(t1, t1 + f, -0.06, f)], over: quad(t0, t1, -0.06, f), lamp: quad(l / 2 - 1.2, l / 2 + 1.2, deep - 0.5, deep - 0.2) };
+  return { head, half, deep, walls: [quad(-FAR, t0, -FAR, FAR), quad(t1, FAR, -FAR, FAR), quad(t0, t1, deep, FAR)], frame: [quad(t0 - f, t0, -0.06, f), quad(t1, t1 + f, -0.06, f)], over: quad(t0, t1, -0.06, f), lamp: quad(l / 2 - 1.2, l / 2 + 1.2, deep - 0.5, deep - 0.2) };
+}
+
+/** How many ribs cross a gate, how thick it is and how far its ribs stand out of it, m. */
+const GATE = { ribs: 4, thick_m: 0.06, rib_m: 0.03 } as const;
+/** A garage's gate as the general door (doors.ts): one leaf that swings up over the way in, and the room behind it, in the
+ * build's directions from the room's foot. Null for a room with none. */
+export function gateDoor(placed: RoomAt): { leaf: Leaf; room: DoorRoom } | null {
+  if (!isRoom(placed.shape) || !garageOpens(placed)) return null;
+  const at = { ...placed, x0: 0, y: 0, z: 0, turn_deg: 0 };
+  // Laid out with its way out along -z, and turned as the room is (as `roomOutline` turns it).
+  const q = ((Math.round(placed.turn_deg / 90) % 4) + 4) % 4;
+  const turned = ([y, z]: Readonly<P2>): P2 => (q === 0 ? [y, z] : q === 1 ? [z, -y] : q === 2 ? [-y, -z] : [-z, y]);
+  const me = laidOf(at).o;
+  const g = gateOf(at, at.style?.corner ? cutCorners(me, at.style.corner, () => false).o : me);
+  if (!g) return null;
+  // Its wall is the one its span starts from, so the way out is -z.
+  const face = (at.shape.span_m ?? 2 * at.shape.radius_m) / 2;
+  const plate = (from: number, to: number, half: number, out0: number, out1: number): Leaf["bits"][number] => ({ from, to, corners: [[-half, -face - out1], [half, -face - out1], [half, -face - out0], [-half, -face - out0]].map((c) => turned(c as P2)) });
+  const [foot, top, half] = [0.03, g.head - 0.01, g.half - 0.01];
+  const ribs = Array.from({ length: GATE.ribs }, (_, i) => {
+    const x = foot + ((i + 0.5) * (top - foot)) / GATE.ribs;
+    return { ...plate(x - 0.05, x + 0.05, half - 0.1, GATE.thick_m / 2, GATE.thick_m / 2 + GATE.rib_m), tone: "trim" as const };
+  });
+  const out = GATE.thick_m / 2 + GATE.rib_m;
+  const t = turned([0, -1]);
+  return {
+    leaf: { bits: [plate(foot, top, half, -GATE.thick_m / 2, GATE.thick_m / 2), ...ribs], hinge: { axis: [0, -t[1], t[0]], at: [top, ...turned([0, -face - out])], deg: -90 }, down: t },
+    room: {
+      door: { side: "underside", long_m: g.head, across_m: 2 * g.half, opens: "up", floor: "stern" },
+      hall: [[-g.half, -face], [g.half, -face], [g.half, g.deep - face], [-g.half, g.deep - face]].map((c) => turned(c as P2)),
+      from_m: 0,
+      to_m: g.head,
+      o: [0, ...t],
+      u: [0, ...turned([1, 0])],
+      v: [1, 0, 0],
+      face_m: face,
+      open: { u: [-g.half, g.half], v: [0, g.head] },
+      floor_m: 0,
+    },
+  };
 }
 
 /** What a room may carry on its roof (a part's `shape.roof`): the thing that says what it is for, from far off. */
@@ -584,7 +629,7 @@ export function roomSkirt(at: RoomAt, all: readonly RoomAt[]): { o: P2[]; soil: 
   const covered = (at.cover_m ?? 0) > 0;
   // One on legs has a platform only where the legs would be long ones.
   if (!covered && at.shape.roof !== "tank" && at.shape.opening !== "gate" && (at.style?.legs ?? true)) return { o: insetBy(laidOf(at).o, laidOf(at).o.map(() => -0.5)), soil: false, legs: true };
-  const foot = roomPieces({ ...at, gate_up: false, shape: { ...at.shape, roof: undefined } } as RoomAt, all, "crew", "").filter((p) => p.prism && Math.abs(p.x0 - at.x0) < 1e-6)[0];
+  const foot = roomPieces({ ...at, filled: true, shape: { ...at.shape, roof: undefined } } as RoomAt, all, "crew", "").filter((p) => p.prism && Math.abs(p.x0 - at.x0) < 1e-6)[0];
   return foot ? { o: foot.prism!.foot.map(([y, z]) => [y + at.y, z + at.z]), soil: covered } : null;
 }
 

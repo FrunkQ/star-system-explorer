@@ -56,7 +56,7 @@ try {
   await row.locator("[data-attach-to]").selectOption({ label: "Long Haul" });
   await row.locator("[data-attach]").waitFor({ timeout: 60000 });
   assert.match(await row.locator("[data-attach-at] option:checked").innerText(), /Airlock, on top/);
-  assert.equal(await row.locator("[data-attach-by]").inputValue(), "top");
+  assert.equal(await row.locator("[data-attach-by]").inputValue(), "dock-top-front");
   await shot(page, "1-attach");
   await row.locator("[data-attach]").click();
   await row.locator("[data-detach]").waitFor({ timeout: 30000 }).catch(async () => assert.fail(await row.innerText()));

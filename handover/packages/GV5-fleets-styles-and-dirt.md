@@ -43,3 +43,10 @@ GPU or CPU and won't work on a phone or anything, don't worry too much."; "sprea
 - A vehicle taken out of play does not come back when its base grows.
 - Dirt is brought up to date when a drive stops, not while it goes.
 - Every vehicle bases park is checked for pieces that touch nothing (`craft-joined.test.ts`); a new one must pass it.
+
+## Its browser test, 1 Jan 2027
+
+`base-maker.e2e` failed now and then where the base grows. Nothing was missing: a plan's seed comes from the time of day, one in
+about ninety has the Soviet tanker (Vydra) come next, and the test's own list of names lacked it. Made again with seed 181, to the
+last figure of GitHub's failure. The names now come from the pack. Undo takes back the digging first and the vehicles just after;
+the test waits for both.

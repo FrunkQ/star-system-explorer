@@ -28,6 +28,8 @@ export interface LanderFooting {
   on_legs?: boolean;
   /** It stands on feet of its own that do not give (a craft that lies along the ground). */
   own_feet?: true;
+  /** Its legs are driven: each goes this far in and out to keep the craft level while it can, as `stroke` is in its height. */
+  levels?: { in: number; out: number };
 }
 
 /** The stock lander's legs (surface-lander.ts builds them from these): radius, how far out the pads reach, pad size. */
@@ -90,7 +92,7 @@ export function shipFooting(mesh: ShipMesh, belly?: BellyShip, feet?: readonly (
     const H = hi[2] - lo[2];
     const mid = belly.feet.reduce((a, f) => a + f[0] / belly.feet.length, 0);
     const round = belly.feet.map((f) => [(f[0] - mid) / H, f[1] / H] as const).sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]));
-    return { feet: round, com: ((belly.hull[0][2] + belly.hull[1][2]) / 2 - lo[2]) / H, stroke: 0, own_feet: true };
+    return { feet: round, com: ((belly.hull[0][2] + belly.hull[1][2]) / 2 - lo[2]) / H, stroke: belly.legs ? Math.min(belly.legs.in_m, belly.legs.out_m) / H : 0, own_feet: true, ...(belly.legs ? { levels: { in: belly.legs.in_m / H, out: belly.legs.out_m / H } } : {}) };
   }
   const [lo, hi] = mesh.bounds;
   const len = hi[0] - lo[0];
@@ -204,8 +206,29 @@ function reach(feet: readonly (readonly [number, number])[], ux: number, uy: num
   return Number.isFinite(best) ? best : 0;
 }
 
-/** Settle a craft `h_m` high at a spot on the drawn ground. */
-export function settle(f: LanderFooting, h_m: number, heading_deg: number, at: readonly [number, number], ground: Ground): LanderRest {
+/**
+ * How a craft on driven legs stands over points of ground: the least of their plane's slope at which every leg still
+ * reaches, and the height nearest its legs' usual length. Null when no lean up to the whole slope lets them all reach.
+ */
+function levelled(pts: readonly [number, number, number][], p: { c: number; bx: number; by: number }, x0: number, y0: number, inM: number, outM: number): { c: number; bx: number; by: number } | null {
+  const over = (k: number) => pts.map(([x, y, z]) => z - k * (p.bx * (x - x0) + p.by * (y - y0)));
+  const reaches = (k: number) => Math.max(...over(k)) - Math.min(...over(k)) <= inM + outM;
+  if (!reaches(1)) return null;
+  let [lo, hi] = [0, reaches(0) ? 0 : 1];
+  for (let i = 0; i < 30 && hi > 0; i++) {
+    const k = (lo + hi) / 2;
+    if (reaches(k)) hi = k;
+    else lo = k;
+  }
+  const at = over(hi);
+  return { c: Math.max(Math.max(...at) - inM, Math.min(Math.min(...at) + outM, at.reduce((a, z) => a + z / at.length, 0))), bx: hi * p.bx, by: hi * p.by };
+}
+
+/**
+ * Settle a craft `h_m` high at a spot on the drawn ground. `lean_m`: how much further than usual each driven leg is told to
+ * reach (a craft that kneels, or tips its ramp to the ground); it then leans with the ground instead of keeping level.
+ */
+export function settle(f: LanderFooting, h_m: number, heading_deg: number, at: readonly [number, number], ground: Ground, lean_m?: readonly number[] | null): LanderRest {
   let slope: [number, number] = [0, 0];
   let pts: [number, number, number][] = [];
   let p = { c: 0, bx: 0, by: 0 };
@@ -213,12 +236,15 @@ export function settle(f: LanderFooting, h_m: number, heading_deg: number, at: r
   for (let pass = 0; pass < 2; pass++) {
     pts = feetAt(f, h_m, heading_deg, at, slope).map(([x, y]) => [x, y, ground(x, y)]);
     if (pts.some((q) => !Number.isFinite(q[2]))) pts = pts.map(([x, y, z]) => [x, y, Number.isFinite(z) ? z : ground(at[0], at[1])]);
-    p = plane(pts, at[0], at[1]);
+    p = plane(lean_m && f.levels ? pts.map(([x, y, z], i) => [x, y, z + (lean_m[i] ?? 0)]) : pts, at[0], at[1]);
     slope = [p.bx, p.by];
   }
-  const S = f.stroke * h_m;
+  const leans = !!(lean_m && f.levels);
+  const level = f.levels && !leans && levelled(pts, p, at[0], at[1], f.levels.in * h_m, f.levels.out * h_m);
+  if (level) p = level;
+  const S = level || leans ? Math.max(f.levels!.in, f.levels!.out) * h_m : f.stroke * h_m;
   // A leg whose pad cannot reach the ground carries no load: the craft settles on the others (while three remain).
-  if (S > 0) {
+  if (S > 0 && !level && !leans) {
     let on = pts.slice();
     while (on.length > 3) {
       const q = plane(on, at[0], at[1]);

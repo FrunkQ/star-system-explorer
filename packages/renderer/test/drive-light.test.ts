@@ -107,17 +107,22 @@ test("a flat-sided engine burns in its own nozzle, which is open behind", () => 
   const [b] = burners(placed, [{ key: "e", wall_k: 1200 }]);
   const pod = placed.find((q) => q.key === "e")!;
   assert.ok(b!.r_m < 0.9 * pod.part.shape.radius_m && b!.throat_m < b!.r_m / 2 && b!.bell_m < pod.part.shape.length_m / 2, JSON.stringify(b));
-  assert.equal(b!.flat!.sides, 8);
+  assert.equal(b!.flat!.sides, 16);
   const g = partShapes(pod, 16).find((p) => p.finish === "drive")!.geometry;
   const [at, n] = [g.getAttribute("position"), g.getAttribute("normal")];
-  let [lids, inside, corner] = [0, 0, 0];
+  let [lids, inside, corner, all] = [0, 0, 0, 0];
   for (let i = 0; i < at.count; i++) {
+    // Its bands, its rams and its legs' tubes are bare metal too: the nozzle's own rings alone.
+    const out = Math.hypot(at.getY(i), at.getZ(i));
+    if (!b!.rings!.some(([x, r]) => Math.abs(at.getX(i) - b!.exit[0] - x) < 2e-3 && Math.abs(out - r) < 0.02 * r)) continue;
+    all++;
     if (Math.abs(n.getX(i)) > 0.999) lids++;
     if (at.getY(i) * n.getY(i) + at.getZ(i) * n.getZ(i) < 0) inside++;
     if (Math.abs(at.getX(i) - b!.exit[0]) < 1e-4) corner = Math.max(corner, (at.getY(i) * b!.flat!.corner[1] + at.getZ(i) * b!.flat!.corner[2]) / b!.r_m);
   }
   assert.equal(lids, 0);
-  assert.equal(inside, at.count / 2);
+  assert.ok(all > 0);
+  assert.equal(inside, all / 2);
   assert.ok(Math.abs(corner - 1) < 1e-3, `its glow's corner is the nozzle's own: ${corner}`);
 });
 

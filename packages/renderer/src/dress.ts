@@ -55,7 +55,8 @@ export function dressFor(maker: MaterialMaker, o: { name: string; placed: readon
   const { livery } = o;
   maker.setHull(hullIs(o.name, livery));
   const hot = livery && o.placed.length ? hotSide(o.placed) : null;
-  const paint = livery && hot ? liveryPaint(maker.library, livery, hot.foot_m, { stance: livery.soot_m ? hot.stance : "belly", scorched: true, name: o.name }) : null;
+  // A hull with no wear at all is kept spotless: its tiles leave no soot on the paint beside them.
+  const paint = livery && hot ? liveryPaint(maker.library, livery, hot.foot_m, { stance: livery.soot_m ? hot.stance : "belly", scorched: livery.wear !== 0, name: o.name }) : null;
   const at = paint ? scorchOn(o.placed) : null;
   return {
     coat(g, f, colour) {

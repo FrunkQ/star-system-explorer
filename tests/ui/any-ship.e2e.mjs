@@ -2,7 +2,7 @@
 // Usage: node tests/ui/any-ship.e2e.mjs [--screens <dir>]
 //
 // The answers themselves are figures_tests.rs's; this asks that the Land screen offers every craft and says them.
-import "./chart-first.mjs";
+import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { go, more, pinClock } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+keepGlobe();
 
 const { screens } = cli();
 const dir = mkdtempSync(join(tmpdir(), "any-ship-"));
@@ -50,6 +51,15 @@ try {
   const mars = "fan.starship-to-mars-craft.";
   await says(`${mars}mars-crew`, "yes", "up to about \\d+ t of propellant");
   await shot(gm, "any-ship-1-lands");
+  // How much to load (FU1): every load flown, the one to take marked, more than the least that lands. The figures are fuelling_tests.rs's.
+  const fuel = gm.locator("[data-land-fuel]");
+  await fuel.locator("summary").first().click();
+  await fuel.locator("[data-fuel-loads='done'] [data-fuel-mark='fill']").waitFor({ state: "attached", timeout: 120000 });
+  const loads = await fuel.locator("[data-fuel-loads]").evaluate((e) => ({ least: Number(e.dataset.fuelLeast), fill: Number(e.dataset.fuelFill), way: e.dataset.fuelWay }));
+  assert.ok(loads.way === "down" && loads.least > 0 && loads.fill >= loads.least, JSON.stringify(loads));
+  assert.match(await fuel.locator("[data-fuel-says]").innerText(), /^Load about [\d.,]+ t: it burns [\d.,]+ t to land and has [\d.,]+ (t|kg) left\./);
+  await shot(gm, "any-ship-5-fuel-loads");
+  await fuel.locator("summary").first().click();
   await says(`${mars}moon-lander`, "no", "it would burn");
   await shot(gm, "any-ship-2-burns");
   // A real capsule's pack gives its shape and weight only: never told it cannot, and told what is missing.

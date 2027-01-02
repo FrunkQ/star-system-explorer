@@ -39,10 +39,6 @@ try {
   await form.locator("[data-construct-name]").fill("Long Haul");
   await form.locator("[data-construct-add]").click();
   await form.waitFor({ state: "hidden", timeout: 30000 });
-  await desk(gm, "Edit");
-  await gm.locator('[data-craft-state] [data-to-state]').first().click({ timeout: 30000 });
-  await gm.waitForTimeout(1000);
-  await desk(gm, "Explore");
 
   // Off to Mars under steady thrust in half an hour.
   const asked = await gm.evaluate(() => globalThis.shipsAsked);

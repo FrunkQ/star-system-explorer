@@ -6,6 +6,7 @@
 // layer (pack data); they never compute physics.
 import type { Json } from "./json.ts";
 import { numberOf, type SheetRef } from "./sheet.ts";
+import { DOORS_FIELD } from "./ship-design.ts";
 
 export interface PlayerFact {
   field: string;
@@ -117,6 +118,8 @@ export function describeFact(vocab: Vocab, f: PlayerFact): FactText {
     const id = (v as { design?: unknown; state?: unknown })[f.field === "construct.design" ? "design" : "state"];
     return { state: "value", label, text: typeof id === "string" ? id.split(".").pop()!.replace(/-/g, " ") : "of its own" };
   }
+  // Its doors that were asked one by one. What they stand like is a matter of the date, which the picture shows.
+  if (v && f.field === DOORS_FIELD) return { state: "value", label, text: Object.keys(v).map((k) => k.replace(/-/g, " ")).join(", ") };
   return { state: "value", label, text: v === null || v === undefined ? "" : JSON.stringify(v) };
 }
 

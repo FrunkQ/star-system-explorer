@@ -117,7 +117,9 @@ export * from "./groundworks.ts";
 export * from "./hollows.ts";
 export { areaShares, areasFromHoldings, insideRings, itemArea, letterArea, nearestWithin, parsecs, ringArea, traceRings, type AreasAsk } from "./areas.ts";
 export * from "./landing.ts";
+export * from "./floating.ts";
 export * from "./launching.ts";
+export * from "./fuelling.ts";
 export * from "./hop.ts";
 export * from "./hop-picture.ts";
 export * from "./points-of-interest.ts";
@@ -396,7 +398,7 @@ export type { StationFrame, StationStrengthMark, StationSums, StationSumsAsk } f
 // FR1: the fact table (each stored name's SI unit, shape and stability), for words and units on screen.
 export { factRow, FACTS, FACT_FAMILIES } from "../../contracts/src/generated/facts.ts";
 export type { FactRow as FactTableRow, FactName, FactShape as FactTableShape, FactStability } from "../../contracts/src/generated/facts.ts";
-export { SHIP_DESIGN_FORMAT, STATE_FIELD, craftStateOf, changeProgress, stateName, letsGo, stateIdOf, statesFor, designById, stateWay, type StateWay, turns, spinSection, GRAVITIES, type ShipSpin, type ShipSection, type ShipState, type CraftState, designRefOf, aboardOf, packShipDesigns, shipDesignsHere, packDesigns, packGroups, designIdOf, type ShipDesign, type ShipAboard, type KeptDesign, type ShipDesignAbout, type VehicleMoves, comfortWords } from "./ship-design.ts";
+export { SHIP_DESIGN_FORMAT, type DesignSizes, type Doorway, type DoorAsk, DOORS_FIELD, doorStand, doorsStand, withDoorsAs, STATE_FIELD, craftStateOf, changeProgress, stateName, letsGo, stateIdOf, statesFor, designById, stateWay, type StateWay, turns, spinSection, GRAVITIES, type ShipSpin, type ShipSection, type ShipState, type CraftState, designRefOf, aboardOf, packShipDesigns, shipDesignsHere, packDesigns, packGroups, designIdOf, type ShipDesign, type ShipAboard, type KeptDesign, type ShipDesignAbout, type VehicleMoves, comfortWords } from "./ship-design.ts";
 export type { PartSkin, ShipSums, ShipSumsAsk, ShipStateSums, ShipSpinSums, ShipSumsRecord, ShipNeeds, ShipDrive, ShipTankNeed, ShipTotals, ShipLegs, ShipSensor, ShipInstrument, MassFrom, Gap as ShipGap, DriveJet } from "./ship-sums.ts";
 export { SAMPLE_UNIVERSE, universeIdOf, freshSeed, mintUniverse, checkUniverse, reroot, universeOfSave, type UniverseIdentity } from "./universe-id.ts";
 export { missionOf, type Mission, type MissionFact, type HeldRead } from "./mission.ts";

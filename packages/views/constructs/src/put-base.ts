@@ -1,6 +1,6 @@
 // A base and everything that stands by it, put on a world as one change (BM1): the base maker and the Base yard both put
 // theirs down here. Every piece is built from its own recipe, so it can be changed on its card after.
-import { besideLiquid, shoreward, buildOfPlan, chooseFleet, deepOf, digReach, dockAt, flatRound, fleetOfBuild, fleetSpot, grownBy, grownMine, groundReach, isDock, layRound, levelNear, minedFor, movedBy, peopleOf, planOfBuild, readBaseRules, readMotors, roundToPut, shortName, afloatWords, wetRound, type BasePlan, type BuildRecipe, type Dig, type Fleet, type SetDig, type SetPiece, type WorkedAt } from "../../../renderer/src/index.ts";
+import { withSizes, besideLiquid, shoreward, buildOfPlan, chooseFleet, deepOf, digReach, dockAt, flatRound, fleetOfBuild, fleetSpot, grownBy, grownMine, groundReach, isDock, layRound, levelNear, minedFor, movedBy, peopleOf, planOfBuild, readBaseRules, readMotors, roundToPut, shortName, afloatWords, wetRound, type BasePlan, type BuildRecipe, type Dig, type Fleet, type SetDig, type SetPiece, type WorkedAt } from "../../../renderer/src/index.ts";
 import { commitGroundwork, DESIGN_FIELD, findSite, type BaseSite, nextGroundworkId, PRESENT_S, putConstructs, say, secondsNotAfter, sincePresent, spotBeside, systemOfPlace, type AdoptedFrom, type ConstructPlace, type Groundwork, type GroundworkDraft, type GroundSpot, type LandingBuilt, type Json, type MadeFrom, type PartsPalette, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
 
 type World = ConstructPlace & { around: "world" };
@@ -101,7 +101,7 @@ export async function putBase(session: ViewSession, workspace: Workspace, o: { l
   const set = o.pieces.map((p, i): { from: MadeFrom | AdoptedFrom; name: string; at: ConstructPlace } => {
     const name = i === 0 ? o.label : `${o.label} ${p.name.trim()}`;
     const mined_m = i === 0 ? (p.recipe.mined_m ?? minedOf(p.recipe, o.digs, o.palette)) : 0;
-    const made = plainJson({ build: { ...p.recipe, name, ...(i === 0 && ways?.length ? { ways: [...(p.recipe.ways ?? []), ...ways] } : {}), ...(mined_m ? { mined_m } : {}) } satisfies BuildRecipe });
+    const made = plainJson(withSizes({ build: { ...p.recipe, name, ...(i === 0 && ways?.length ? { ways: [...(p.recipe.ways ?? []), ...ways] } : {}), ...(mined_m ? { mined_m } : {}) } satisfies BuildRecipe }, o.palette));
     return {
       from: i === 0 && o.adopt ? { adopt: o.adopt, made } : { design: { id: `base-${p.id}`, kind: "site", label: name, made } },
       name,
@@ -170,7 +170,7 @@ export async function keepGrown(session: ViewSession, workspace: Workspace, o: {
   const rules = here && before && plan && !o.old.fleet ? await readBaseRules(session) : null;
   const fleet: Fleet | undefined = o.old.fleet ?? (rules ? fleetOfBuild(o.old, before, rules, o.palette, await fleetSpot(session, o.world, here!))?.fleet : undefined);
   const { ways: _, ...bare } = o.build;
-  const build = plainJson({ build: { ...(g ? { ...bare, ...(g.ways.length ? { ways: g.ways } : {}) } : o.build), ...grownBy(o.old), ...(fleet ? { fleet } : {}), ...(mined_m ? { mined_m } : {}) } });
+  const build = plainJson(withSizes({ build: { ...(g ? { ...bare, ...(g.ways.length ? { ways: g.ways } : {}) } : o.build), ...grownBy(o.old), ...(fleet ? { fleet } : {}), ...(mined_m ? { mined_m } : {}) } }, o.palette));
   const r = await session.send({ kind: "set_value", address: o.address, field: DESIGN_FIELD, value: build, at_yr: o.at_yr });
   if (r.status !== "applied") return { ok: false, message: r.status === "refused" ? r.reason : r.status === "error" ? r.message : "Sent to the game master." };
   workspace.noteApplied({ address: o.address, field: DESIGN_FIELD, before: { value: plainJson(o.was), display: `${o.name} as it was` }, after: { value: build, display: `${o.name}'s blocks` }, event_id: r.event_id, at_yr: o.at_yr });
