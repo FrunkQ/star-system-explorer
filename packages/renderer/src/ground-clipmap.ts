@@ -43,7 +43,7 @@ import { LANDFORM_RESOLVE_NODES, LandformStamps, NONE16, NONE8, type GroundChara
 import { RiverCarves, type River } from "./ground-rivers.ts";
 import { GroundWorks, changedShapes, stoneSwept, workReach, workWidth, type DrawnWork } from "./ground-works.ts";
 import { cliffOf, packRecipe, recipeOf, reflectanceTable, MATT, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
-import { rockOfCell, cellsOver, CELL_HI, cellGround, ROCK_TALL, rockClasses, rockProfile, ROCK_MIN_M, rocksIn, stampWeight, type CellAt, type CellGround, type Rock, type RockGround } from "./ground-rocks.ts";
+import { rockOfCell, cellsOver, CELL_HI, cellGround, ROCK_TALL, pebbleClasses, rockClasses, rockProfile, ROCK_MIN_M, rocksIn, stampWeight, type CellAt, type CellGround, type Rock, type RockGround } from "./ground-rocks.ts";
 
 type V3 = [number, number, number];
 
@@ -161,6 +161,17 @@ export function levelCount(spacing_m: number, finest_m: number): number {
   return k;
 }
 
+/** The ground's finest shape seen from close to it, m: a few cells of it across the nearest picture. */
+const CLOSE_FINEST_M = 0.0012;
+/** An eye under this height, m, sees shape finer than its tier's own (`closeLevels`). */
+const CLOSE_FROM_M = 0.9;
+/** How many levels more carry a tier's ground on down to CLOSE_FINEST_M. They are baked and drawn only for an eye under CLOSE_FROM_M. */
+export function closeLevels(spacing_m: number, levels: number): number {
+  let more = 0;
+  while (more < 8 && spacing_m / 2 ** (levels + more - 1) > CLOSE_FINEST_M * 1.5) more++;
+  return more;
+}
+
 /** Triangles and bytes a tier's clipmap costs (each level's grid drawn once; heights 4 bytes a node a level, colour 16 bytes a node at level 0). */
 export function clipmapBudget(tier: ClipmapTier, spacing_m: number): { levels: number; n: number; triangles: number; bytes: number; finest_m: number } {
   const { n, finest_m } = CLIPMAP_TIERS[tier];
@@ -187,6 +198,8 @@ export interface ClipmapSetup {
   n: number;
   /** Levels, level 0 included. */
   levels: number;
+  /** How many of them are only for an eye close to the ground (`closeLevels`; absent: none). */
+  close_levels?: number;
   /** The sea's level, m (cover sits at it). */
   sea_m?: number;
   /** Raise or lower along a direction (a lumpy small body's shape over its mean radius, as readPatch's `lump`). */
@@ -337,6 +350,8 @@ export class GroundClipmap {
   readonly rockRound: Uint8Array;
   /** The rock size classes drawn (cell levels; empty: no rocks known anywhere round the site). */
   rockClasses: number[] = [];
+  /** The classes under them, drawn as shapes near the eye alone (`pebbleClasses`). */
+  pebbleClasses: number[] = [];
   /** Level 0's plants per node (VG3), four bytes: canopy closed, low cover, moisture (255ths), canopy height (half metres). Null: nothing grows here. */
   readonly plants: Uint8Array | null;
   /** Whether anything is drawn on top of the chain of levels (landforms, rivers, rocks). */
@@ -396,6 +411,7 @@ export class GroundClipmap {
     // Rocks are drawn where the kernel's ground character says so (or the site's, where no tile was read).
     const anyRocks = (setup.character ?? []).some((t) => t.channels.rock_share_pm?.some((v) => v > 0 && v !== NONE16)) || (setup.detail.rock_share ?? 0) > 0;
     if (!this.rockClasses.length) this.rockClasses = anyRocks ? rockClasses(setup.spacing_m, ROCK_CLASSES_UP_TO_M) : [];
+    if (!this.pebbleClasses.length && anyRocks) this.pebbleClasses = pebbleClasses(setup.spacing_m);
     this.stamps = setup.landforms?.length || setup.stamped?.length
       ? new LandformStamps(
           setup.landforms ?? [],
@@ -1293,6 +1309,22 @@ export class GroundClipmap {
     return k;
   }
 
+  /** The top of what stands on the ground at a point (local metres), rocks and pebbles as their drawn shapes reach, `over` times their size; NaN where none does. */
+  rockTop(x: number, y: number, over: number): number {
+    const [px, py] = this.nodeOfLocal(x, y);
+    let top = Number.NaN;
+    const [xi, xj, yi, yj] = this.metresPerNode(px, py);
+    for (const r of this.rocksIn(px, py, px, py, [...this.rockClasses, ...this.pebbleClasses])) {
+      const [di, dj] = [px - r.px, py - r.py];
+      const [e, n] = [di * xi + dj * xj, di * yi + dj * yj];
+      const up = rockProfile(r, (e * r.cos + n * r.sin) / over, (n * r.cos - e * r.sin) / over);
+      if (!(up > 0)) continue;
+      const z = this.rockFoot(r) + up * over;
+      if (!(z <= top)) top = z;
+    }
+    return top;
+  }
+
   /** How many levels, from the coarsest, hold ground now. */
   get filledLevels(): number {
     let k = 0;
@@ -1311,7 +1343,7 @@ export class GroundClipmap {
   /** `rocksNearIn` a row of cells at a time (the array is used again for the next row), so a frame can stop between rows. */
   *rocksNearRows(c: number, eye_x: number, eye_y: number, min_m = 0.1, per_m = 120, above_m = 0): Generator<NearRock[], void, void> {
     const cell = this.s.spacing_m / 2 ** c;
-    if (!this.rockClasses.includes(c) || cell * CELL_HI < min_m || per_m * cell * CELL_HI <= above_m || !this.levels[0]!.filled) return;
+    if (!(this.rockClasses.includes(c) || this.pebbleClasses.includes(c)) || cell * CELL_HI < min_m || per_m * cell * CELL_HI <= above_m || !this.levels[0]!.filled) return;
     const [ex, ey] = this.nodeOfLocal(eye_x, eye_y);
     // Local metres of a point in level-0 node units by level 0's second-order expansion round the eye (exact to
     // centimetres over its whole square: levelPlace), instead of the cube mapping for every rock.
@@ -1571,10 +1603,11 @@ export function placeOf(p: LevelPlace, di: number, dj: number): [number, number]
   ];
 }
 
-/** The finest level worth drawing for an eye `above_m` over the ground: one whose half-width is at least the height (nobody sees 2 cm bumps from 3 km up). */
+/** The finest level worth drawing for an eye `above_m` over the ground: one whose half-width is at least the height (nobody sees 2 cm bumps from 3 km up), and the close ones from close to the ground alone. */
 export function finestFor(c: GroundClipmap, above_m: number): number {
   const half = (c.s.n - 1) / 2;
-  let k = c.levels.length - 1;
-  while (k > 0 && half * c.spacing(k) < Math.max(1, above_m)) k--;
+  const usual = c.levels.length - 1 - (c.s.close_levels ?? 0);
+  let k = above_m < CLOSE_FROM_M ? c.levels.length - 1 : usual;
+  while (k > 0 && half * c.spacing(k) < (k > usual ? above_m : Math.max(1, above_m))) k--;
   return k;
 }

@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| renderer `ground-rocks.ts` `pebbleClasses`, `PEBBLE_MIN_M` (UR7e, "Pebbles: the rocks' law carried on below 5 cm") | Golombek and Rapp's (1997) share of ground under rocks, fitted to rocks wider than a few centimetres, is carried on down to 3 mm. It levels off there, so it gives few pebbles. Drawn as shapes near the eye only; no height and no kernel rock comes from them | the eye comes down to 4 mm over the ground, and bare ground there has nothing to show its size | a grain size spread from what made the ground (river, wind, impact, frost) as part of the kernel's ground character | Stand-in |

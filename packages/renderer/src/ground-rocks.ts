@@ -23,6 +23,10 @@ import { mix32, low32, unit24 } from "./place-noise.ts";
 
 /** Rocks narrower than this are the material's own grain (GU4's structure kit), m. */
 export const ROCK_MIN_M = 0.05;
+/** Pebbles go on down to this, m, by the same law, drawn as shapes alone and only near the eye (gpu-rocks.ts): no height is stamped, no kernel rock answers to one. */
+export const PEBBLE_MIN_M = 0.003;
+/** The smallest a class of this cell width holds: the pebbles' least, for a class wholly under the rocks'. */
+const leastOf = (cell_m: number): number => (cell_m * CELL_HI <= ROCK_MIN_M ? PEBBLE_MIN_M : ROCK_MIN_M);
 /** The most of its own width a rock stands up by (`rockOfCell`: an angular block at its tallest). */
 export const ROCK_TALL = 0.55;
 /** A class holds rocks from CELL_LO to CELL_HI of its cell across (at most one a cell). */
@@ -101,14 +105,25 @@ export function rockClasses(spacing_m: number, upTo_m: number, maxLevel = 24): n
   return out;
 }
 
+/** The pebble classes under a kernel spacing: cells too small for a rock of ROCK_MIN_M, down to PEBBLE_MIN_M. */
+export function pebbleClasses(spacing_m: number): number[] {
+  const out: number[] = [];
+  for (let c = 0; c <= 31; c++) {
+    const top = (spacing_m / 2 ** c) * CELL_HI;
+    if (top <= PEBBLE_MIN_M) break;
+    if (top <= ROCK_MIN_M) out.push(c);
+  }
+  return out;
+}
+
 /**
  * The expected number of rocks in one cell of class c (cell width `cell_m`): the share of ground under rocks of the
- * class's sizes (held between ROCK_MIN_M and the largest block) over a rock's mean footprint (π/4 times the mean of
+ * class's sizes (held between ROCK_MIN_M, or PEBBLE_MIN_M for a class of pebbles, and the largest block) over a rock's mean footprint (π/4 times the mean of
  * D² for D even over the class's range, as the draw places them), times the cell's area.
  */
 export function rocksPerCell(g: RockGround, cell_m: number): number {
   if (!(g.share > 0) || !(g.max_m > 0)) return 0;
-  const lo = Math.max(ROCK_MIN_M, cell_m * CELL_LO);
+  const lo = Math.max(leastOf(cell_m), cell_m * CELL_LO);
   const hi = Math.min(g.max_m, cell_m * CELL_HI);
   if (!(hi > lo)) return 0;
   const area = rockShareAbove(g.share, lo) - rockShareAbove(g.share, hi);
@@ -129,7 +144,7 @@ export function cellGround(g: RockGround | null, cell_m: number): CellGround | n
   if (!g) return null;
   const lambda = rocksPerCell(g, cell_m);
   if (!(lambda > 0)) return null;
-  return { lambda, lo: Math.max(ROCK_MIN_M, cell_m * CELL_LO), hi: Math.min(g.max_m, cell_m * CELL_HI), roundness: g.roundness };
+  return { lambda, lo: Math.max(leastOf(cell_m), cell_m * CELL_LO), hi: Math.min(g.max_m, cell_m * CELL_HI), roundness: g.roundness };
 }
 
 /** The class's numbers under a cell centre (level-0 node units), for a class c of cell width `cell_m`. */

@@ -25,7 +25,7 @@ import { bounceOf, MID_VARY, standVisOf, type GroundLight } from "./gpu-ground.t
 import { FACE_HURST, FACE_PIXELS, FACE_SLOPE, groundCover, wallAlong, type Relief } from "./gpu-relief.ts";
 import type { GroundClipmap, NearRock } from "./ground-clipmap.ts";
 import { STRUCTURE } from "./ground-materials.ts";
-import { CELL_LO, ROCK_SHAPES } from "./ground-rocks.ts";
+import { CELL_HI, CELL_LO, PEBBLE_MIN_M, ROCK_SHAPES } from "./ground-rocks.ts";
 import { mix32, unit24 } from "./place-noise.ts";
 import { inHole } from "./ground-solids.ts";
 
@@ -40,6 +40,8 @@ export const ROCK_FOOT = 1.5;
 export const SHAPE_FROM_M = 0.1;
 /** A rock is drawn as a shape out to this many times its width from the eye. */
 export const SHAPE_REACH = 240;
+/** A rock under SHAPE_FROM_M, and a pebble, counts as this much farther off: drawn from half as many of its widths, so that they seldom take a boulder's place in the count, and few enough to place as the eye moves. */
+const SMALL_FARTHER = 2;
 /** Past this many times its width it is drawn with fewer triangles (it is under some ten pixels wide). */
 const PLAIN_FROM = 70;
 /** Steps of the march toward the sun from each rock (2.2 times longer each: out past a kilometre from a 5 cm rock). */
@@ -231,7 +233,7 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
       // what faces up, upright on what stands, along the nearest of a few fixed directions. Axes that lie in the face
       // itself turn as it curves and keep the place on them near 0 all the way round, which stretched one line of the
       // picture into bent bands (RTX 4070, 27 Dec 2026). The change from one to the next is a wavy line.
-      const at = positionWorld.add(uEye).sub(placed.xyz);
+      const at = positionWorld.add(uEye.sub(placed.xyz));
       const part: N = fract(placed.xy.mul(vec2(0.618034, 0.754878))).mul(64);
       const wave: N = sin(dot(at, vec3(5.1, 3.7, 8.3)).add(part.x)).add(sin(dot(at, vec3(-11.3, 13.9, 17.1)).add(part.y))).mul(0.3);
       const up = face.z.add(wave.mul(0.1)).greaterThan(0.6);
@@ -311,13 +313,19 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
   };
 
   /** A rock of one class as a number: its cell (whole numbers under 2^26 a side on the largest worlds' finest class). */
-  const rockKey = (r: NearRock): number => r.rock.i * 2 ** 26 + r.rock.j;
+  const rockKey = (r: NearRock): number => (r.rock.i % 2 ** 26) * 2 ** 26 + (r.rock.j % 2 ** 26);
 
   /** Rocks leave the drawing one by one over the last two fifths of the reach, so no patch of them ends on a line. */
   const thinned = (r: NearRock): number => 1 + (THIN_MOST - 1) * ((Math.imul(Math.imul(r.rock.i, 0x9e3779b1) ^ r.rock.j, 0x85ebca6b) >>> 8) / 2 ** 24);
   /** How many of its widths off a rock is looked for now. */
   let widths = SHAPE_REACH;
   let version = 0;
+
+  /** The widest rock class k holds, m. */
+  const widestOf = (c: GroundClipmap, k: number): number => (c.s.spacing_m / 2 ** k) * CELL_HI;
+  /** The classes with a rock near enough to draw from `up` metres over the ground. */
+  const seenFrom = (c: GroundClipmap, up: number): number[] =>
+    [...c.rockClasses, ...c.pebbleClasses].filter((k) => widestOf(c, k) > SHAPE_FROM_M || (widestOf(c, k) * SHAPE_REACH) / SMALL_FARTHER > up * 1.05);
 
   /** The levels filled now that class k's rocks stand on: when more are, they have moved a little. */
   const deepFor = (c: GroundClipmap, k: number): number => Math.min(c.filledLevels, c.footLevel((c.s.spacing_m / 2 ** k) * CELL_LO) + 1);
@@ -340,8 +348,10 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
     const shape: number[] = [];
     const at: number[] = [];
     const lit: number[] = [];
-    for (const row of c.rocksNearRows(k, eye[0], eye[1], SHAPE_FROM_M, widths, up)) {
+    for (const row of c.rocksNearRows(k, eye[0], eye[1], PEBBLE_MIN_M, widestOf(c, k) <= SHAPE_FROM_M ? widths / SMALL_FARTHER : widths, up)) {
       for (const r of row) {
+        const farther = r.rock.d < SHAPE_FROM_M ? SMALL_FARTHER : 1;
+        if (r.rank * farther > widths) continue;
         if (holes.length && holes.some((h) => inHole(h, r.x, r.y))) continue;
         const d2 = r.x * r.x + r.y * r.y;
         const drop = d2 / (2 * R) + (d2 * d2) / (8 * R * R * R);
@@ -357,7 +367,7 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
         for (let b = 0; b < 3; b++) kept.push(Math.max(0.003, c.look[r.q0 * 4 + b]! - c.grain[r.q0 * 4 + b]! * back));
         kept.push(share);
         key.push(rockKey(r));
-        rank.push(r.rank * thinned(r));
+        rank.push(r.rank * farther * thinned(r));
         shape.push(r.rock.shape + (r.rank > PLAIN_FROM ? ROCK_SHAPES : 0));
         // What its sunlight is worked from, once it is known to be drawn.
         at.push(r.rock.px, r.rock.py, r.z + r.rock.h / 2, Math.max(0.6 * r.rock.a, 0.05));
@@ -469,6 +479,9 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
       // From high up only rocks big enough to be seen are looked for, so the count goes to those.
       const under = c.heightAt(eye[0], eye[1]);
       const up = Number.isFinite(under) ? Math.max(0, eye[2] - under) : 0;
+      const seen = seenFrom(c, up);
+      // Too small to see from here now: its place in the count goes to the others.
+      for (const k of byClass.keys()) if (!seen.includes(k)) (byClass.delete(k), stale.delete(k));
       const t0 = performance.now();
       const until = t0 + Math.max(PLACE_MS, PLACE_SHARE * (t0 - lastCall || 0));
       lastCall = t0;
@@ -477,9 +490,8 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
           // The class the eye has moved furthest within, as a share of its reach (new ground: all of them, in turn).
           let pick = -1;
           let worst = REPLACE_AFTER;
-          for (const k of c.rockClasses) {
-            const reach = widths * (c.s.spacing_m / 2 ** k) / 3;
-            if (reach < SHAPE_FROM_M * widths) continue;
+          for (const k of seen) {
+            const reach = (widestOf(c, k) > SHAPE_FROM_M ? widths : widths / SMALL_FARTHER) * widestOf(c, k);
             const was = byClass.get(k);
             const moved = !was ? Infinity : stale.has(k) ? 1e9 : was.widths < widths * 0.8 || was.deep < deepFor(c, k) ? 1 : Math.hypot(eye[0] - was.x, eye[1] - was.y, up - was.up) / reach;
             if (moved > worst) ((worst = moved), (pick = k));
@@ -493,7 +505,7 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
       group.position.set(-eye[0], -eye[1], -eye[2]);
       uEye.value.set(eye[0], eye[1], eye[2]);
       // Still to do: a class on its way, marked stale (the sun moved, the ground changed) or never placed.
-      busy = job !== null || stale.size > 0 || c.rockClasses.some((k) => c.s.spacing_m / 2 ** k / 3 >= SHAPE_FROM_M && (byClass.get(k)?.deep ?? -1) < deepFor(c, k));
+      busy = job !== null || stale.size > 0 || seen.some((k) => (byClass.get(k)?.deep ?? -1) < deepFor(c, k));
       let n = 0;
       for (const m of meshes) n += m.count;
       return n;

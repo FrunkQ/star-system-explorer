@@ -1678,7 +1678,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       // From high up with nothing close by, the depths begin farther off: begun a hand's width away they are too coarse
       // 50 km off to tell a line from the ground it lies on, and half of each grid line went missing.
       const high = f.eye[2] - Math.max(0, f.weather?.ground_z?.(f.eye[0], f.eye[1]) ?? 0);
-      camera.near = f.look !== "true" && (f.tube || !landerKey) && high > HIGH_M ? high / 20 : NEAR_M;
+      camera.near = f.look !== "true" && (f.tube || !landerKey) && high > HIGH_M ? high / 20 : Math.max(1e-3, Math.min(NEAR_M, high / 4));
       camera.updateProjectionMatrix();
       camera.position.set(0, 0, 0);
       camera.up.set(f.up[0], f.up[1], f.up[2]);

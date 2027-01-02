@@ -82,7 +82,7 @@ export interface FrameFill {
 // ------------------------------------------------------------------------------------------------------- scale bar
 
 /** The scale bar's unit ladder (17.6), largest first: the unit picks itself from the bar's length. */
-export type ScaleUnit = "Mpc" | "kpc" | "ly" | "pc" | "AU" | "lmin" | "km" | "ls" | "m";
+export type ScaleUnit = "Mpc" | "kpc" | "ly" | "pc" | "AU" | "lmin" | "km" | "ls" | "m" | "cm" | "mm";
 
 const LY_M = () => constant("c") * constant("yr_julian");
 const UNIT_M: Record<ScaleUnit, () => number> = {
@@ -95,6 +95,8 @@ const UNIT_M: Record<ScaleUnit, () => number> = {
   ls: () => constant("c"),
   km: () => 1e3,
   m: () => 1,
+  cm: () => 0.01,
+  mm: () => 0.001,
 };
 const UNIT_WORDS: Record<ScaleUnit, [string, string]> = {
   Mpc: ["megaparsec", "megaparsecs"],
@@ -106,19 +108,22 @@ const UNIT_WORDS: Record<ScaleUnit, [string, string]> = {
   ls: ["light second", "light seconds"],
   km: ["km", "km"],
   m: ["m", "m"],
+  cm: ["cm", "cm"],
+  mm: ["mm", "mm"],
 };
 /** The other common unit for the same size, a press away (17.6). */
 const OTHER: Partial<Record<ScaleUnit, ScaleUnit>> = { Mpc: "ly", kpc: "ly", ly: "pc", pc: "ly", AU: "lmin", lmin: "AU", km: "ls", ls: "km" };
 
 /** The unit the ladder picks for a length in metres: the largest whose one is no more than the length (with light
- * years taking over from AU at a tenth of a light year, and metres below a kilometre). */
+ * years taking over from AU at a tenth of a light year, and metres below a kilometre, down to millimetres). */
 export function scaleUnit(m: number): ScaleUnit {
   if (m >= UNIT_M.Mpc()) return "Mpc";
   if (m >= UNIT_M.kpc()) return "kpc";
   if (m >= 0.1 * LY_M()) return "ly";
   if (m >= 0.01 * UNIT_M.AU()) return "AU";
   if (m >= 1e3) return "km";
-  return "m";
+  if (m >= 1) return "m";
+  return m >= 0.01 ? "cm" : "mm";
 }
 
 /** A round number of 1, 2 or 5 times a power of ten, no more than `x`. */

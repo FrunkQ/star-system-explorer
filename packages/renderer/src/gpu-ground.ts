@@ -24,7 +24,7 @@ import { cliffOf, FADE_TEXELS, HORIZON_SIZE, KIT_SIZE, KitMaker, kitHas, kitHori
 import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./ground-clipmap.ts";
 import { CARPET_FROM, createPlantsGpu, type PlantsDrawn } from "./gpu-plants.ts";
 import { sunReflectOf } from "./gpu-reflect.ts";
-import { coverTint, groundCover, wallAlong, type Relief } from "./gpu-relief.ts";
+import { CLOSE_WRAP_M, coverTint, groundCover, wallAlong, type Relief } from "./gpu-relief.ts";
 import { NO_SLOPE } from "./ground-relief.ts";
 import type { FarLand } from "./gpu-far-land.ts";
 import { createRocksGpu } from "./gpu-rocks.ts";
@@ -296,6 +296,8 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   const uHurst = uniform(0.8);
 
   const uEyeXY = uniform(new Vector2(0, 0));
+  /** The same from the nearest multiple of CLOSE_WRAP_M: exact enough for a picture a few millimetres across. */
+  const uEyeClose = uniform(new Vector2(0, 0));
   /** The eye's height in the site's frame, m (a wall's pictures are fixed to the place, not to the eye). */
   const uEyeZ = uniform(0);
   const uR = uniform(1);
@@ -787,7 +789,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const aN = nearH.t;
       const texelLit = texelLitOf(nearH.h, nMesh, wNear);
       const grain: N = (texture(look, vUv) as N).depth(int(1));
-      const rough = relief.at(plane, axX, axY, px, grain.w, uHurst, select(grain.w.greaterThan(NO_SLOPE + 1), reflects(ka0, 1).y, float(0)));
+      const rough = relief.at(plane, axX, axY, px, grain.w, uHurst, select(grain.w.greaterThan(NO_SLOPE + 1), reflects(ka0, 1).y, float(0)), select(wall, plane, vec2(positionWorld.x, positionWorld.y).add(uEyeClose)));
       // Bumps lie flatter on ground already steep, as the levels' own do (ground-clipmap.ts, SLOPE_DAMP).
       const lies = max(float(1).div(float(1).add(dot(nh, nh).div(max(nMesh.z.mul(nMesh.z), float(1e-3))).mul(3))), float(0.35));
       const bN = hexKit(uA.add(vec2(0.5, 0.21)), lain(kb));
@@ -948,6 +950,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       let finest = -1;
       for (let k = 0; k <= want && c.levels[k]!.filled; k++) finest = k;
       uEyeXY.value.set(f.eye[0], f.eye[1]);
+      uEyeClose.value.set(f.eye[0] - CLOSE_WRAP_M * Math.round(f.eye[0] / CLOSE_WRAP_M), f.eye[1] - CLOSE_WRAP_M * Math.round(f.eye[1] / CLOSE_WRAP_M));
       uEyeZ.value = f.eye[2];
       uSoil.value = c.s.tiles.some((t) => t.living) ? 1 : 0;
       const strips = nearestWorn(c.s.worn ?? [], f.eye[0], f.eye[1]);

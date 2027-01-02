@@ -41,7 +41,7 @@
   import { siteLaunchOf, type SiteLaunch } from "../../../ui-contract/src/index.ts";
   import { auroraAlong, auroraOnGround, nightAir, nightGlowAt, type NightAir, ovalsOf, readSeaGlint, type AuroraSky, type GlintReader } from "../../../renderer/src/index.ts";
   import { carriedStar, discRadiance, holdDisc, sunThrough, findShore, hotGlow, keepStar, keptStar, liveFace, readLiveStar, readPlaceAndStar, STAR_SETTLE_MS, starGiven, starKey, type LiveStar, type StarReader } from "../../../renderer/src/index.ts";
-  import { cavesWithin, spotClear } from "../../../renderer/src/index.ts";
+  import { cavesWithin, closeLevels, spotClear } from "../../../renderer/src/index.ts";
   // This world at another date of its star's life (GD2).
   import { drain, inSlices, spanWords } from "../../../ui-contract/src/index.ts";
   import { glowOver, granulesShow, slingRoom, shellOver, FIRE_SMOKE, hazeUnder, PLANT_FIRE_K, flamesOver, readAirThen, seaStandsAt, steamSky, withSeaAt, type AirFacts, type Flame, type ThenAir, lookOf } from "../../../renderer/src/index.ts";
@@ -377,7 +377,7 @@
       if (phase !== "choose") takeOff();
       // DN5: arriving over the site (the zoom down from System True, a press on a map) has no descent.
       scout = !!over;
-      if (over) hover = over.height_m > eyeM ? Math.min(hoverTop, over.height_m) : null;
+      if (over) hover = hoverAt(over.height_m);
       backUp = asked.arrive?.back ?? null;
       cameDown = { heading_deg: asked.arrive?.heading_deg ?? 0, pitch_deg: asked.arrive?.pitch_deg ?? -5 };
       const near = landmarks.find((l) => Math.abs(l.lat_deg - asked.lat_deg) < 0.05 && Math.abs(l.lon_deg - asked.lon_deg) < 0.05);
@@ -780,6 +780,8 @@
   const fmtLat = (v: number) => `${Math.abs(v).toFixed(2)}° ${v >= 0 ? "N" : "S"}`;
   const fmtLon = (v: number) => `${Math.abs(v).toFixed(2)}° ${v >= 0 ? "E" : "W"}`;
   const fmtT = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min` : s >= 90 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${Math.round(s)} s`);
+  /** A length that may be under a metre. */
+  const fmtFine = (m: number) => (m >= 1 ? fmtM(m) : m >= 0.01 ? `${sayNumber(m * 100, 2)} cm` : `${sayNumber(m * 1000, 2)} mm`);
   const fmtM = (m: number) => (Math.abs(m) >= 10000 ? `${(m / 1000).toFixed(0)} km` : Math.abs(m) >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`);
 
   // ── The sea at the site (V10k): the kernel's weather report for the wind and waves there, and the tide now ──────
@@ -1129,7 +1131,7 @@
     if (look === "3d") return "The Chart's diagram shows the kernel's ground alone.";
     if (!gs) return clip ? "Finer ground is still being made." : "";
     if (landforms === null && !(rough > 0)) return "No roughness is worked out for this ground, so nothing finer is drawn; the ground between the kernel's samples is smoothed.";
-    const finest = gs.finest_m < 1 ? `${Math.round(gs.finest_m * 100)} cm` : fmtM(gs.finest_m);
+    const finest = fmtFine(gs.finest_m);
     const tail = `the same in the same place on every screen (${gs.levels} levels, ${sayNumber(gs.triangles / 1e6, 2)} million triangles).`;
     if (landforms === null) return `Finer, down to ${finest} round the eye, is drawn from the site's roughness and its rock, ${tail}`;
     const lf = landforms === 0 ? "no landforms too small for the kernel's heights lie near" : `${sayNumber(landforms, 0)} landform${landforms === 1 ? "" : "s"} too small for the kernel's heights ${landforms === 1 ? "is" : "are"} stamped on it`;
@@ -1383,7 +1385,7 @@
       // counted from east, anticlockwise).
       const deg = Math.PI / 180;
       walk = { x: 0, y: 0, yaw: (90 - (arrive.heading_deg ?? 0)) * deg, pitch: Math.max(-1.5, Math.min(1.5, (arrive.pitch_deg ?? -5) * deg)) };
-      hover = arrive.height_m > eyeM ? Math.min(hoverTop, arrive.height_m) : null;
+      hover = hoverAt(arrive.height_m);
       phase = "down";
       return;
     }
@@ -1564,6 +1566,15 @@
     if (onePicture) onePicture.hold("system", go);
     else go();
   }
+  /** The lowest the wheel brings the eye, m: a picture about 5 mm across, the near end of the one space axis. */
+  const STOOP_M = 0.004;
+  /** The eye's height over the ground kept from a place or a pose: null for a person standing (and for none given). */
+  const hoverAt = (m: number): number | null => (!(m > 0) || Math.abs(Math.log(m / eyeM)) < 0.05 ? null : Math.max(STOOP_M, Math.min(hoverTop, m)));
+  /** A turn of the wheel stops a moment at a standing person's eyes, ms, so that coming down ends on foot and not with the nose in the dust. */
+  const STAND_MS = 400;
+  let stoodAt = -Infinity;
+  /** Under a standing person's eyes the wheel closes on the ground under the pointer, no faster than this many heights a step. */
+  const CLOSE_IN = 12;
   /** DN5: while scouting, the wheel moves the eye up and down over the ground, a step a fixed share of its height. */
   function hoverWheel(e: WheelEvent) {
     if (!scout || phase !== "down" || watching) return;
@@ -1577,7 +1588,27 @@
       return backAbove(b.camera && over && over.about === b.camera.about && !b.camera.look ? { ...b, camera: { ...b.camera, eye_dir: over.eye_dir, frame: "turning" } } : b);
     }
     const next = h0 * Math.exp(Math.max(-1, Math.min(1, e.deltaY / 400)));
-    hover = next <= eyeM * 1.05 ? null : Math.min(hoverTop, next);
+    if (h0 !== eyeM && (next - eyeM) * (h0 - eyeM) <= 0) {
+      hover = null;
+      stoodAt = performance.now();
+      return;
+    }
+    if (next < eyeM && h0 <= eyeM) {
+      if (performance.now() - stoodAt < STAND_MS) return;
+      const to = Math.max(STOOP_M, next);
+      const box = groundEl?.getBoundingClientRect();
+      const g = e.deltaY < 0 && box ? groundUnderPress(e.clientX - box.left, e.clientY - box.top) : null;
+      if (g) {
+        const [dx, dy] = [(g[0] - walk.x) * (1 - to / h0), (g[1] - walk.y) * (1 - to / h0)];
+        const few = Math.min(1, (CLOSE_IN * h0) / Math.max(1e-9, Math.hypot(dx, dy)));
+        const at = [walk.x + dx * few, walk.y + dy * few] as const;
+        // Never through a wall or off a ledge on the way.
+        if (!solids.length || (!blockedAt(solids, at[0], at[1], feet) && Math.abs(standAt(solids, at[0], at[1], feet, groundAt(at[0], at[1]).z) - feet) <= CLIMB_M)) [walk.x, walk.y] = at;
+      }
+      hover = to;
+      return;
+    }
+    hover = next === eyeM ? null : Math.min(hoverTop, next);
     // Near the top the head turns to how the world is seen from above, so that the picture goes on from there.
     if (e.deltaY > 0 && backUp && next > hoverTop * MEETS_FROM) {
       const u = Math.min(1, Math.log(next / h0) / Math.max(1e-6, Math.log(hoverTop / h0)));
@@ -2568,6 +2599,10 @@
   let restNow = $state<Touchdown | null>(null);
   const restWords = $derived(restNow && !watching ? touchdownWords(restNow) : "");
   const groundZ = (x: number, y: number) => groundAt(x, y).z;
+  /** How much larger than its worked size a stone is taken, so that an eye close over it is never inside its drawn shape. */
+  const STONE_OVER = 1.25;
+  /** What an eye close to the ground is measured from: the feet, or the top of the stone there where the ground is open. */
+  const overStones = (x: number, y: number, at: number, gz: number): number => (at < gz - 0.5 ? at : Math.max(at, clip?.rockTop(x, y, STONE_OVER) || -Infinity));
   /** Where a craft held in the arms hangs, site frame; null where none hold it. */
   const armsZ = (): number | null => (armsHeld ? (catching.base_z ?? groundZ(0, 0) + armsHeld.hang_m) : null);
   /** What it comes to rest on: the ground, or the height the arms hold it at. */
@@ -2689,7 +2724,7 @@
         // standing.
         const gz = groundAt(x, y).z;
         const above = p.eye_m - R - gz;
-        if (scout) hover = above <= eyeM * 1.05 ? null : Math.min(hoverTop, above);
+        if (scout) hover = hoverAt(above);
         return { ...now, held: { eye: [x, y, gz + (hover ?? (drone ? 40 : eyeM))], head } };
       },
     };
@@ -3173,9 +3208,10 @@
       }
       return met;
     }
+    const low = hover !== null && hover < eyeM;
     const over = (t: number) => {
       const [x, y] = [e[0] + ray[0] * t, e[1] + ray[1] * t];
-      return e[2] + ray[2] * t - (groundAt(x, y).z - curveDrop(Math.hypot(x, y), world!.radius_m));
+      return e[2] + ray[2] * t - ((low ? Math.max(groundAt(x, y).z, clip?.rockTop(x, y, 1) || -Infinity) : groundAt(x, y).z) - curveDrop(Math.hypot(x, y), world!.radius_m));
     };
     // A dam's wall stands up out of the ground and is thin: the ray is met with it on its own.
     const wall = damsHere.flatMap((d) =>
@@ -3191,7 +3227,9 @@
     );
     const met = Math.min(...wall);
     let from = 0;
-    for (let t = 0.5; Math.hypot(e[0] + ray[0] * t, e[1] + ray[1] * t) < WALK_HALF; t = t * 1.03 + 0.2) {
+    // From close to the ground the steps are as small as the eye is low, and a stone is met as well.
+    const first = low ? hover! / 2 : 0.5;
+    for (let t = first; Math.hypot(e[0] + ray[0] * t, e[1] + ray[1] * t) < WALK_HALF; t = t * 1.03 + 0.4 * first) {
       if (t >= met) return [e[0] + ray[0] * met, e[1] + ray[1] * met];
       if (over(t) > 0) {
         from = t;
@@ -3688,6 +3726,9 @@
     const nm = mid;
     const nr = near;
     const { n, finest_m } = CLIPMAP_TIERS[tier];
+    const usual = levelCount(nr.spacing_m, finest_m);
+    // A seat never comes closer to the ground than a standing person's eyes.
+    const close = watching ? 0 : closeLevels(nr.spacing_m, usual);
     const f = siteFrame(site!.lat, site!.lon);
     // A direction to the site's local frame (the tangent plane's projection), for ground beyond the tiles read.
     const local = (d: [number, number, number]): [number, number] => {
@@ -3710,7 +3751,8 @@
           site: site!,
           n,
           sea_m: seaZ(),
-          levels: levelCount(nr.spacing_m, finest_m),
+          levels: usual + close,
+          close_levels: close,
           ...(world!.figure ? { lump: smallBodyShape(world!.figure, subject!.address).mean } : {}),
           beyond: (d) => {
             const [x, y] = local(d);
@@ -4683,7 +4725,7 @@
       eye = [walk.x, walk.y, feet + (drone ? 40 : eyeM)];
       fwd = [Math.cos(walk.pitch) * Math.cos(walk.yaw), Math.cos(walk.pitch) * Math.sin(walk.yaw), Math.sin(walk.pitch)];
     } else {
-      const speed = (hover !== null ? Math.max(14, hover / 4) : drone ? 14 : 1.4) * (held.has("Shift") ? 4 : 1);
+      const speed = (hover !== null ? (hover < eyeM ? (1.4 * hover) / eyeM : Math.max(14, hover / 4)) : drone ? 14 : 1.4) * (held.has("Shift") ? 4 : 1);
       // By how long each key was down, not by the frames drawn: on a slow picture a short press still walks. A pause longer
       // than a second is not walked through, and no single step is longer than a tenth of one, so no wall is stepped over.
       const down = (a: string, b: string) => Math.min(1, Math.max(keyed?.get(a) ?? 0, keyed?.get(b) ?? 0));
@@ -4705,7 +4747,7 @@
         if (drone || !solids.length || (to - feet <= CLIMB_M && !blockedAt(solids, nx, ny, feet))) ((walk.x = nx), (walk.y = ny), (feet = to));
       }
       const gz = groundAt(walk.x, walk.y).z;
-      feet = drone || hover !== null || !solids.length ? gz : standAt(solids, walk.x, walk.y, feet, gz);
+      feet = drone || (hover ?? 0) > eyeM || !solids.length ? gz : standAt(solids, walk.x, walk.y, feet, gz);
       const b = Math.max(0, Math.round(gz - feet));
       // Going under, a hand lamp comes on: past the daylight a cave is as dark as it really is. Coming out it goes off again.
       if (b > 1 !== below > 1) {
@@ -4713,7 +4755,7 @@
         else if (b <= 1 && lampForCave) [carry, lampForCave] = [false, false];
       }
       if (b !== below) below = b;
-      eye = [walk.x, walk.y, hover !== null ? gz + hover : feet + (drone ? 40 : eyeM)];
+      eye = [walk.x, walk.y, hover === null ? feet + (drone ? 40 : eyeM) : hover > eyeM ? gz + hover : overStones(walk.x, walk.y, feet, gz) + hover];
       fwd = [Math.cos(walk.pitch) * Math.cos(walk.yaw), Math.cos(walk.pitch) * Math.sin(walk.yaw), Math.sin(walk.pitch)];
     }
     const headTurned = walk.yaw !== headNow[0] || walk.pitch !== headNow[1];
@@ -5415,9 +5457,10 @@
     if (phase !== "down" || !near || h <= 0 || walk.pitch > -0.01) return null;
     const e = eyeNow;
     const f = [Math.cos(walk.pitch) * Math.cos(walk.yaw), Math.cos(walk.pitch) * Math.sin(walk.yaw), Math.sin(walk.pitch)] as const;
+    const first = Math.min(0.5, (hover ?? eyeM) / 2);
     let t = 0;
-    for (let i = 0; i < 120; i++) {
-      t = t * 1.08 + 0.5;
+    for (let i = 0; i < 220; i++) {
+      t = t * 1.08 + first;
       if (t > WALK_HALF) return null;
       if (e[2] + f[2] * t <= groundAt(e[0] + f[0] * t, e[1] + f[1] * t).z) return (t * 2 * LAND_TAN) / h;
     }
@@ -5588,7 +5631,7 @@
 {#snippet groundNote()}
   {#if thenSays.length}<div class="note" data-then-note>{#each thenSays as line}<p>{line}</p>{/each}{#if starPaceSays}<p data-star-pace>{starPaceSays}</p>{/if}</div>{/if}
   <p class="note quiet" data-ground-note>
-    The ground is the kernel's to {near ? Math.round(near.spacing_m) : "?"} m (its fact floor here). {groundSays} {#if scout}Scouting: no landing was flown; the wheel moves you up and down ({hover !== null ? `${fmtM(hover)} up now` : "standing now"}, as high as {fmtM(hoverTop)}{backUp ? ", and on up back to where you came down from" : ""}). You can go {fmtM(WALK_HALF)} from where you came down; further means taking off.{:else}You can walk {fmtM(WALK_HALF)} from where you landed; further means taking off.{/if}
+    The ground is the kernel's to {near ? Math.round(near.spacing_m) : "?"} m (its fact floor here). {groundSays} {#if scout}Scouting: no landing was flown; the wheel moves you up and down ({hover !== null ? `${fmtFine(hover)} up now` : "standing now"}, as high as {fmtM(hoverTop)}{backUp ? ", and on up back to where you came down from" : ""}). You can go {fmtM(WALK_HALF)} from where you came down; further means taking off.{:else}You can walk {fmtM(WALK_HALF)} from where you landed; further means taking off.{/if}
     {#if openings.length}{openings.length} cave opening{openings.length === 1 ? "" : "s"} lie within 25 km (the kernel's cave survey){#if naturalCaves.length}. The ground is open over those near here, and the passages under it can be walked into{/if}.{/if}
     {#if world && !world.air}No air: the sky is black and nothing dims the far ground.{:else}Sky from the kernel's air optics, its light scattered many times{hazeNow ? ", with today's dust and haze over the site from the weather, each colour scattered and absorbed by the grains" : ""}.{/if}
     {#if look === "true" && auroraSays}<span data-aurora-sky>{auroraSays}</span>{/if}
@@ -5651,7 +5694,7 @@
   {/if}
   {#if tiles}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-    <div class="stage" bind:this={groundEl} class:hidden={!grounded} style:background={screenGlass > 0 ? SHIP_SCREEN.rim : undefined} style:right={framed ? `${cardRoom}px` : undefined} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={groundDown} onpointerup={groundUp} onkeydown={groundKey} onkeyup={(e) => (e.key === " " && (braking = false), (" cC".includes(e.key) || e.key.startsWith("Page")) && lift(0))} onwheel={hoverWheel} data-ground data-sky-pressed={skyHit?.kind} data-sky-worlds={others.worlds.map((b) => `${b.name}:${b.dir[2] > 0 ? "up" : "down"}:${others.stills.get(b.id)?.width ?? 0}`).join(",") || undefined} data-star-left={others.eclipse ? roundTo(others.eclipse.light[1], 3) : undefined}>
+    <div class="stage" data-eye-m={phase === "down" ? roundTo(hover ?? eyeM, 4) : undefined} bind:this={groundEl} class:hidden={!grounded} style:background={screenGlass > 0 ? SHIP_SCREEN.rim : undefined} style:right={framed ? `${cardRoom}px` : undefined} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={groundDown} onpointerup={groundUp} onkeydown={groundKey} onkeyup={(e) => (e.key === " " && (braking = false), (" cC".includes(e.key) || e.key.startsWith("Page")) && lift(0))} onwheel={hoverWheel} data-ground data-sky-pressed={skyHit?.kind} data-sky-worlds={others.worlds.map((b) => `${b.name}:${b.dir[2] > 0 ? "up" : "down"}:${others.stills.get(b.id)?.width ?? 0}`).join(",") || undefined} data-star-left={others.eclipse ? roundTo(others.eclipse.light[1], 3) : undefined}>
       <!-- The picture and what is drawn on it, bent together by the ship's screen's glass. Nothing in it is pressed on the way down. -->
       <div class="tube" bind:this={tubeEl} class:crt={screenGlass > 0 && using === "canvas"} use:curvedGlass={{ strength: using === "canvas" ? screenGlass : 0 }}>
       {#if !shares}
