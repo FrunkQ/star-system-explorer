@@ -125,7 +125,11 @@ export function camAxes(o: OrbitCam): { f: Vec3; u: Vec3; r: Vec3 } {
  * the limit, as the views without a roll need.
  */
 export function turnCam(from: OrbitCam, dx: number, dy: number, lim: Pick<CamLimits, "pitch">): OrbitCam {
-  if (lim.pitch < Math.PI / 2) return { ...from, yaw: from.yaw - dx * TURN_PER_PX, pitch: clamp(from.pitch + dy * TURN_PER_PX, -lim.pitch, lim.pitch) };
+  if (lim.pitch < Math.PI / 2) {
+    // A picture leaning over turns the way the hand goes across it all the same.
+    const [c, s] = from.roll ? [Math.cos(from.roll), Math.sin(from.roll)] : [1, 0];
+    return { ...from, yaw: from.yaw - (dx * c + dy * s) * TURN_PER_PX, pitch: clamp(from.pitch + (dy * c - dx * s) * TURN_PER_PX, -lim.pitch, lim.pitch) };
+  }
   const n0: Vec3 = [Math.cos(from.pitch) * Math.cos(from.yaw), Math.cos(from.pitch) * Math.sin(from.yaw), Math.sin(from.pitch)];
   let f: Vec3 = [-n0[0], -n0[1], -n0[2]];
   let u = unit(upOfRoll(f, from.roll ?? 0));
@@ -157,6 +161,12 @@ export function slideCam(from: OrbitCam, dx: number, dy: number, height_px: numb
  * where it is drawn): the picture follows the hand, a framed radius for half the view's height. */
 export function screenSlideCam(from: OrbitCam, dx: number, dy: number, height_px: number): OrbitCam {
   const k = 2 / Math.max(1, height_px);
+  return { ...from, pan: [from.pan[0] - dx * k, from.pan[1] + dy * k] };
+}
+
+/** Slide a page seen from straight above, north up: it follows the hand, a pixel for a pixel. */
+export function pageSlideCam(from: OrbitCam, dx: number, dy: number, fovY: number, height_px: number): OrbitCam {
+  const k = (2 * from.dist * Math.tan(fovY / 2)) / Math.max(1, height_px);
   return { ...from, pan: [from.pan[0] - dx * k, from.pan[1] + dy * k] };
 }
 
@@ -376,6 +386,8 @@ export interface CamInput {
   wheel?: boolean;
   /** How a slide moves the camera: across the frame's plane (an orbit view), or across the screen (a model). */
   slide?: "plane" | "screen";
+  /** A page seen from straight above: any drag slides it, none turns it. */
+  flat?(): boolean;
   /** Elements over the picture that scroll themselves: the wheel passes them by (it still zooms over a pin). */
   scrolls?: string;
   /** The hand may move the camera now (false while a journey or the port carries it): drag, wheel and keys pass by. */
@@ -513,7 +525,7 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     }
     // Shift, two fingers or the middle button slide.
-    from = { x: e.clientX, y: e.clientY, o: io.get(), slide: e.shiftKey || e.button === 1 || touches.size >= 2, moved: false, right: e.button === 2 };
+    from = { x: e.clientX, y: e.clientY, o: io.get(), slide: !!io.flat?.() || e.shiftKey || e.button === 1 || touches.size >= 2, moved: false, right: e.button === 2 };
     try {
       el.setPointerCapture(e.pointerId);
     } catch {
@@ -573,6 +585,7 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
       return io.set(steerByDrag(from.o, dx, dy, io.fovY(), io.height()));
     }
     if (from.o.held) return io.set(lookCam(from.o, dx, dy, io.fovY(), io.height(), vert(from.o)));
+    if (io.flat?.()) return io.set(pageSlideCam(from.o, dx, dy, io.fovY(), io.height()));
     if (from.slide || touches.size >= 2) return io.set((io.slide === "screen" ? screenSlideCam : slideCam)(from.o, dx, dy, io.height()));
     io.set(turnCam(from.o, dx, dy, io.limits()));
   };

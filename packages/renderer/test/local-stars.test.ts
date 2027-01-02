@@ -32,7 +32,7 @@ test("one with no star known is lit as a Sun, far brighter than a red dwarf", ()
 });
 
 test("lifted, the neighbourhood is exposed longer than the sky behind it; unlifted, both have one exposure", () => {
-  const f = localField("k", near, sky(400));
+  const f = localField("k", near, sky(2400));
   const auto = localLight(f, EYE, PIXEL_SR, "lifted", 5000);
   assert.ok(auto.times > 1.5, `${auto.times}`);
   assert.equal(auto.scale, wayExposure(f.all, EYE, PIXEL_SR), "the sky keeps the zoom's own");
@@ -73,4 +73,14 @@ test("to the eye, a red dwarf twenty parsecs off is not seen and a Sun-like star
   };
   assert.ok(px(0) < 0.05, `${px(0)}`);
   assert.ok(px(30) > 0.5 && px(30) < 10, `${px(30)}`);
+});
+
+test("from far outside it the neighbourhood is no lit ball: the longer exposure is let go by then, read or not (UR5b)", () => {
+  for (const f of [localField("k", near, sky(2400)), localField("k", near, sky(20)), localField("k", near, null)]) {
+    const far = localLight(f, [0, -400, 160], PIXEL_SR, "lifted", 5000);
+    assert.ok(Math.abs(far.times - 1) < 1e-9, `${far.times}`);
+    const dwarfs = Array.from({ length: 30 }, (_, i) => f.near.lux_1pc[3 * i]! / (400 ** 2 + 160 ** 2));
+    assert.ok((Math.max(...dwarfs) * far.scale) / PIXEL_SR < 0.1, "its red dwarfs do not show");
+    assert.ok(localLight(f, EYE, PIXEL_SR, "lifted", 5000).times > 1.5);
+  }
 });

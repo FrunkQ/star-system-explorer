@@ -71,7 +71,7 @@ export type { GlobeRun, GlobeRunOptions, GlobeStatus } from "./runtime.ts";
 // stills (stage/stage.ts). three.js loads only when a stage starts its GPU.
 export { createStage, type RestStep, type Stage, type StageBackend, type StageCameraSpec, type StageDevice, type StageFrame, type Insets, type StageOptions, type StageScene, type StageStatus } from "./stage/stage.ts";
 export { createSharedPicture, sharedFinish, togetherAs, type Share, type SharedPicture, type SharedSeat } from "./stage/shared.ts";
-export { closingIn, createLevelPicture, CROSS_MS, LEVEL_WIDTHS, levelOfWidth, type EyeAt, type LevelPicture, type SitAt } from "./stage/level-picture.ts";
+export { closingIn, createLevelPicture, CROSS_MS, starMapFrame, placeFrame, skyUpIn, outEnd, orbitIn, LEVEL_WIDTHS, levelOfWidth, pageHand, type EyeAt, type LevelFrame, type LevelPicture, type PageAt, type SitAt } from "./stage/level-picture.ts";
 import type { StageDevice } from "./stage/stage.ts";
 export { cameraAxes, clearCentre, coverOf, sameCover, discPx, pickItem, pixelScale, projectPoint, type StageCamera } from "./stage/project.ts";
 export { drawStill, withStills, STILL_IDLE_MS, type Still, type StillOptions, type StillScene } from "./stage/stills.ts";
@@ -154,7 +154,7 @@ export { windowed } from "./hull-windows.ts";
 export { litRooms, ROOM_NITS } from "./lit-rooms.ts";
 export { asDesigned, lookOf, assemblyAt, assemblySteps, craftModel, dayAt, dayOf, dressed, everyPart, heldBuilds, packDesigns } from "./assembly.ts";
 export type { Assembly, AssemblyElement, CraftDesign, Placement as AssemblyPlacement } from "./assembly.ts";
-export { engineRing, rocketLine, rocketRecipe } from "./rockets.ts";
+export { engineRing, rocketLine, rocketRecipe, withTop } from "./rockets.ts";
 export type { Rocket, RocketStage } from "./rockets.ts";
 export type { ShipMesh, SkinSpec, Surface, SurfaceBuffers, SurfaceLook } from "./ship-mesh.ts";
 // GH9: every collision leaves its mark: warps, ripples, rings, lopsided discs, drawn from the kernel's dated marks.

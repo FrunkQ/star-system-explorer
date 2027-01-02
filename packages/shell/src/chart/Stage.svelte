@@ -181,7 +181,7 @@
         </aside>
       </div>
     {/if}
-    <div class="scale-at" class:over-notes={!!cardMount}><ScaleMark m_per_px={ws.frame?.m_per_px} dark={darkPicture} /></div>
+    <div class="scale-at" class:over-notes={!!cardMount}><ScaleMark m_per_px={ws.frame?.m_per_px} dark={darkPicture || !!ws.frame?.dark} /></div>
     {#if ws.adding && ws.adding.a_au === null}{@render addingNote(ws.adding)}{:else if undoNote}<p class="undo-note" role="status">{undoNote}</p>{:else if clipNote}<p class="undo-note clip-note" role="status" data-clip-note>{clipNote}</p>{/if}
   </div>
   <div class="wordsline" data-words-line>

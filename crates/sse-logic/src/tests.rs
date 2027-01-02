@@ -166,7 +166,7 @@ impl T {
 fn every_block_is_logic_and_explained() {
     let r = crate::registry();
     let ids: Vec<&str> = r.decls().map(|d| d.id.as_str()).collect();
-    assert_eq!(ids.len(), 63, "{ids:?}");
+    assert_eq!(ids.len(), 65, "{ids:?}");
     // The Look up block (MP17a) is an engine block: the Reference screen is
     // its editor. So are the Equation, the Model number (ND3) and the Table
     // (BE1), which carry their own sources.
@@ -601,6 +601,12 @@ fn truth_tables() {
         ),
         n(2000.0)
     );
+    // A tag block's output is whether its condition holds.
+    for id in [sse_flow::tags::ADD, sse_flow::tags::REMOVE] {
+        let c = Some(json!({"tag": "feature.x"}));
+        assert_eq!(t.value(id, c.clone(), vec![n(1.0)]), f(true), "{id}");
+        assert_eq!(t.value(id, c, vec![n(0.0)]), f(false), "{id}");
+    }
     // Every logic atom has rows here (the dice have their own test).
     let all: BTreeSet<String> = crate::blocks::all()
         .iter()
@@ -1367,6 +1373,47 @@ fn a_rule_as_a_box_is_the_rule() {
             assert_eq!(ev.value_of(&out).unwrap().flag(), Some(holds));
             assert_eq!(ev.value_of("not.holds").unwrap().flag(), Some(!holds));
             assert_eq!(ev.evidence(&out).unwrap(), read);
+        }
+    }
+}
+
+/// The tag blocks: a limit that is the node's own setting, in the unit its
+/// config says, strictly above; or a flag as it comes.
+#[test]
+fn a_tag_block_holds_above_its_limit_and_takes_its_tag_from_its_config() {
+    let r = crate::registry();
+    for id in [sse_flow::tags::ADD, sse_flow::tags::REMOVE] {
+        let a = r.get(id).unwrap();
+        let holds = |config: J, v: Val, above: f64| {
+            let env = Env::empty();
+            let mut call = Call {
+                env: &env,
+                config: Some(&config),
+                flow_id: "t",
+                node_id: "n",
+            };
+            a.eval_typed(&[v], &[above], &mut call).unwrap().values[0]
+                .flag()
+                .unwrap()
+        };
+        let plain = json!({"tag": "feature.x"});
+        assert!(!holds(plain.clone(), Val::Number(2.0), 2.0));
+        assert!(holds(plain, Val::Number(2.1), 2.0));
+        let km = json!({"tag": "feature.x", "unit": "km"});
+        assert!(!holds(km.clone(), Val::Number(1900.0), 2.0));
+        assert!(holds(km, Val::Number(2100.0), 2.0));
+        assert!(holds(
+            json!({"tag": "feature.x", "shape": "flag"}),
+            Val::Flag(true),
+            9.0
+        ));
+        for (bad, says) in [
+            (json!({}), "needs `tag`"),
+            (json!({"tag": "two words"}), "no spaces"),
+            (json!({"tag": "x", "shape": "text"}), "a number or a flag"),
+        ] {
+            let e = a.check_config(Some(&bad)).unwrap_err();
+            assert!(e.contains(says), "{e}");
         }
     }
 }
