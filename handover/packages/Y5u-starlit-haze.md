@@ -23,6 +23,4 @@ brown, a clear desert night on Earth a faint blue; dusk's ground a little darker
 **Checks.** `night-air.test.ts`: what lands on the ground is what the sky sends, in thick and clear air; no air changes
 nothing; the meter; twilight against the sum straight from the sky. The twilight and meter tests seen to fail without their fix.
 
-**Left.** A look in WebGPU on the PC. Moonlight and planetshine still don't light the air. Found, not mended, and on main before this:
-for some seconds after a landing Titan is drawn without its haze, green, while the weather is still being read, and the
-page already says it is at rest; a postcard taken then is wrong.
+**Left.** A look in WebGPU on the PC. Moonlight and planetshine still don't light the air. Found on the way and mended in Y5v: Titan drawn green, without its haze, by a page that says it is at rest.
