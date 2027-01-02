@@ -24,6 +24,12 @@ like we usually do by not allowing that option to be selected on the click-throu
   shore, a cross and height on each top, light shading, and every place pinned as a plain polygon by kind, your own as a
   diamond. Chart 3D is the ground you stand on. Map turns the one into the other; in any other style Map still opens the
   same map in a box. The walk buttons move you on it. On the way down both faces are the 3D diagram.
+- **Small bodies in their own shape** (issue 1564). On the flat system chart, the players' chart and Sizes, a body too
+  small to be round is drawn as its outline from over its pole (`smallBodyOutline` in `renderer/src/small-body.ts`),
+  the same lump its globe is. `Mark` takes it as `form`; the chart draws it at least 12 px long, Sizes at its true size.
+- **Zones without a wait.** The globe's climate zones are laid on a few rows a frame (`zoneColoursSteps` in
+  `renderer/src/globe-zones.ts`); the plain globe shows until they are ready. In one go they held an emulated phone for
+  nine seconds. A photograph holds back the world's own slow reading while it is drawn (`renderer/src/stand-aside.ts`).
 
 ## Tests
 
