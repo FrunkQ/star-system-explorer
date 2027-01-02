@@ -47,7 +47,8 @@
   // value the quick choice (Off, Names, Names and lines) or how many elements show; its tray the pick-list, Field, Sky.
   const hudList_ = $derived(hudList(spec, level));
   const hudChip = $derived(hudBoxOffered(spec, o) ? { part: "hud" as Part, value: hudChipWord(choice, o.shown.hud, hudList_) } : null);
-  // A chip shows where there is a choice to make here; a part with one option says nothing.
+  // A chip shows where there is a choice to make here; a part with one option says nothing. The Style chip always shows: a
+  // view that is not to be had at a level is greyed there with its reason, never hidden (Alex, 22 Dec 2026).
   const chips = $derived(
     (
       [
@@ -56,7 +57,7 @@
         ["scale", o.scales, o.shown.scale],
       ] as const
     )
-      .filter(([part, opts]) => opts.filter((x) => !x.unavailable).length > 1 || (part === "style" && o.chartCycles))
+      .filter(([part, opts]) => opts.filter((x) => !x.unavailable).length > 1 || (part === "style" && opts.length > 1))
       .map(([part, opts, value]) => ({ part: part as Part, value: opts.find((x) => x.value === value)?.label ?? String(value) }))
       .concat(hudChip ? [hudChip] : []),
   );

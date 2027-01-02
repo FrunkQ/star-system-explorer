@@ -5,7 +5,7 @@
   "audience": "gm",
   "layout": "chart-room",
   "theme": "chart-room",
-  "symbology": "sse.symbology.diagrammatic",
+  "symbology": "sse.symbology.colour-coded",
   "vocab": "physics",
   "players": {"seat": "gm", "why": "The list of tags is the GM's own; players see a tag on a world's card once it is known to them.", "instead": "sse.workspace.gm"},
   "items": [

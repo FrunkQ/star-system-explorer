@@ -5,7 +5,7 @@
   "audience": "gm",
   "layout": "chart-room",
   "theme": "chart-room",
-  "symbology": "sse.symbology.diagrammatic",
+  "symbology": "sse.symbology.colour-coded",
   "vocab": "physics",
   "players": {"seat": "gm", "why": "A pack's pages are for whoever is exploring or editing with it, not for players.", "instead": "sse.workspace.gm"},
   "items": [

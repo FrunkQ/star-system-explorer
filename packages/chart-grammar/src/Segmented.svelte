@@ -12,6 +12,9 @@
     slide = false,
   }: { label: string; options: { value: T; label: string; key?: string; hint?: string; unavailable?: string }[]; value: T; onchange: (v: T) => void; slide?: boolean } = $props();
 
+  /** Why the greyed option that was pressed is not to be had: a finger has no pointer to rest on it. */
+  let why = $state<{ of: T; says: string } | null>(null);
+  const whyNow = $derived(why && options.some((o) => o.value === why!.of && o.unavailable) ? why.says : null);
   let frame = $state<HTMLDivElement | null>(null);
   let ink = $state<{ x: number; w: number } | null>(null);
   // True only while the ink travels from one option to another.
@@ -65,14 +68,21 @@
       aria-pressed={o.value === value}
       aria-keyshortcuts={o.key}
       title={o.unavailable ?? o.hint ?? (o.key ? `${o.label} (${o.key})` : undefined)}
-      disabled={!!o.unavailable}
+      aria-disabled={o.unavailable ? true : undefined}
       data-unavailable={o.unavailable ? "" : undefined}
-      onclick={() => onchange(o.value)}>{o.label}</button
+      onclick={() => (o.unavailable ? (why = { of: o.value, says: o.unavailable }) : ((why = null), onchange(o.value)))}>{o.label}</button
     >
   {/each}
 </div>
+{#if whyNow}<p class="why" role="status" data-why-not>{whyNow}</p>{/if}
 
 <style>
+  .why {
+    margin: 4px 0 0;
+    max-width: 46ch;
+    color: var(--sse-ink-muted);
+    font-size: 13px;
+  }
   .seg {
     position: relative;
     display: flex;
@@ -98,11 +108,11 @@
     color: var(--sse-on-ink);
   }
   /* An option this view or device cannot do stays in its place, quiet, with the reason as its title. */
-  button:disabled {
+  button[aria-disabled="true"] {
     color: var(--sse-ink-muted);
     cursor: not-allowed;
   }
-  button:not([aria-pressed="true"]):not(:disabled):hover {
+  button:not([aria-pressed="true"]):not([aria-disabled="true"]):hover {
     background: var(--sse-rule);
   }
   /* Sliding ink: one bar behind the buttons, moved and stretched by transform only. */

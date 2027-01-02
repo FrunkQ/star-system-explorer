@@ -30,6 +30,22 @@ like we usually do by not allowing that option to be selected on the click-throu
 - **Zones without a wait.** The globe's climate zones are laid on a few rows a frame (`zoneColoursSteps` in
   `renderer/src/globe-zones.ts`); the plain globe shows until they are ready. In one go they held an emulated phone for
   nine seconds. A photograph holds back the world's own slow reading while it is drawn (`renderer/src/stand-aside.ts`).
+- **One Chart camera.** Chart 2D is the chart from straight above, so pressing Chart tips it over into 3D from where it
+  stood, and pressing it again stands it up before the page takes its place (0.6 s; at once where less motion is asked
+  for). `renderer/src/stage/chart-tip.ts` is the move; `LevelPicture.turn()` and `lay()` in `level-picture.ts` begin it
+  for the levels drawn by the shared picture, `LocalMap.svelte` and `Nearby.svelte` ease their own turn by the same
+  sums. A level whose flat page keeps no camera there (the system's) says where it stood with `SitAt.above`. While it
+  tips the element carries `data-tipping`, which `view()` in `nav.mjs` waits for.
+- **Turned, a chart keeps what it had.** System: distance rings with their labels, belts, the temperate zone, moon
+  ticks, the same log scale (`layoutFlat` in `system-3d/src/bodies.ts`). Galaxy: the shaded rings of its layer, the
+  green band, the scars. The flat tints are `GpuDraw.washes`.
+- **Balls by kind.** Every screen and the players' chart open with the colour-coded symbols, and the key names the
+  colours (`kinds` in `symbology.colour-coded.json`). Diagrammatic is still a choice on the Symbols screen.
+- **Galaxies nearby** is on the theme's paper in Chart; True keeps the black sky.
+- **Greyed, never hidden.** A view a level lacks stays in the list, greyed, and a press says why (`Segmented.svelte`).
+
+Carried in the same pull request for other packages, each its own commit: a postcard of a comet keeps its place (SB5), a
+True star arrow as clear as its star, and the system picture's reads stop when it closes (LO1).
 
 ## Tests
 
@@ -39,5 +55,5 @@ A test that picks its world on the flat system chart and then reads the globe or
 
 ## Next
 
-Rocks and built things on the 3D ground as plain polygons, one Chart camera grown from
-`pageHand()` in `renderer/src/stage/level-picture.ts`, and belts, rings and asteroid shapes kept when a chart turns.
+On the turned system chart small bodies are still balls, not their own shapes, and the belts carry no name. Rocks on the
+3D ground as plain polygons. The World's map does not yet tip into its globe: one is a map projection, the other a ball.

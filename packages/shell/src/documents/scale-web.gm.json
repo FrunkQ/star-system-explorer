@@ -5,7 +5,7 @@
   "audience": "gm",
   "layout": "chart-room",
   "theme": "chart-room",
-  "symbology": "sse.symbology.diagrammatic",
+  "symbology": "sse.symbology.colour-coded",
   "vocab": "physics",
   "description": "The place line's cosmic web scale (U24): walls, filaments, knots and voids in a slice of the universe, grown from its seed.",
   "players": {"seat": "still"},

@@ -149,6 +149,8 @@ export interface LocalLight {
   /** The sky's scale, and how many times longer the neighbourhood's exposure is. */
   scale: number;
   times: number;
+  /** For each of the neighbourhood, in its order, how near its light comes to what just shows as a clear point: 1 and over shows. */
+  shown: Float32Array;
 }
 
 /**
@@ -165,6 +167,7 @@ export function localLight(f: LocalField, eye_pc: Vec3, pixel_sr: number, how: L
   // From well outside it the neighbourhood is stars among the rest, not a lit ball of its own.
   const nearScale = how === "lifted" ? scale * (nearExposure(f.near, eye_pc, pixel_sr, scale) / scale) ** amongShare(f.near, eye_pc) : scale;
   const clouds: LightCloud[] = f.beyond.map(({ stars, at_ms }) => ({ key: stars.key, at: NONE, sigma: NONE, rgb: NONE, points: stars.at_pc, points_rgb: stars.lux_1pc, points_most: LONG_CLIP, origin: eye_pc, scale, pixel_sr, alpha: at_ms <= from_ms ? 1 : eyeAdapts(now_ms - at_ms) }));
+  const shown = new Float32Array(f.near.n);
   if (f.near.n) {
     const ladder = glareLadder((Math.sqrt(pixel_sr) * 180) / Math.PI, RUNGS);
     const most = f.near.n * (1 + RUNGS);
@@ -182,6 +185,7 @@ export function localLight(f: LocalField, eye_pc: Vec3, pixel_sr: number, how: L
     for (let i = 0; i < f.near.n; i++) {
       const full = (luxAt(f.near, i, eye_pc) * nearScale) / pixel_sr;
       if (!(full > 0)) continue;
+      shown[i] = full / SHOWN_AT;
       const light = (full * NEAR_CLIP) / (full + NEAR_CLIP);
       const of = (f.near.lux_1pc[3 * i]! + f.near.lux_1pc[3 * i + 1]! + f.near.lux_1pc[3 * i + 2]!) / 3;
       const d = Math.max(1e-9, Math.hypot(f.near.at_pc[3 * i]! - eye_pc[0], f.near.at_pc[3 * i + 1]! - eye_pc[1], f.near.at_pc[3 * i + 2]! - eye_pc[2]));
@@ -193,7 +197,7 @@ export function localLight(f: LocalField, eye_pc: Vec3, pixel_sr: number, how: L
     }
     clouds.push({ key: f.near.key, at: s.at, sigma: s.sigma, rgb: s.rgb, origin: eye_pc, scale: 1, pixel_sr, live: { stamp: ++s.stamp, count: n, dark: 0 } });
   }
-  return { clouds, scale, times: scale > 0 ? nearScale / scale : 1 };
+  return { clouds, scale, times: scale > 0 ? nearScale / scale : 1, shown };
 }
 const NONE = new Float32Array(0);
 /** A scale in cd/m² as the gain of the sky behind (stars-behind.ts): times the light that makes a white surface white under the Sun. */
