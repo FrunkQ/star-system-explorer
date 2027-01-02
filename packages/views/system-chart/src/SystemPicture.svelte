@@ -7,14 +7,14 @@
 <script lang="ts" module>
   import { composeFaces, TILE_SAMPLES, type FieldReadJson, type LiveStar } from "../../../renderer/src/index.ts";
   // Every world's True look, read once for the page and shared with the body card's globe (body/src/true-store.ts).
-  import { trueSurfaces, truePlumes, trueSaid, trueAirs, laidTiles, layFiner, readRoughWorld, readTrueWorld, roughAir, trueRough, onStirred, onTrue, noteClockRunning, type TrueAir } from "../../body/src/true-store.ts";
+  import { trueSurfaces, truePlumes, trueSaid, trueAirs, laidTiles, layFiner, readRoughWorld, readTrueWorld, roughAir, trueRough, onStirred, onTrue, noteClockRunning, faceStale, type TrueAir } from "../../body/src/true-store.ts";
   /** read_field's Solar System fixture, read once for the page (Mag, V10e). */
   let solFields: Promise<FieldReadJson[]> | null = null;
 </script>
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { BLACK_HOLE, LIGHT_ASKED, reachStart, pressFrames, sayNumber, primaryOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, DEFAULT_VIEW, readShapes, skyStore, SKY_LIFT_SAYS, SKY_STEPS, type KeptSky, type SmallShape, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { BLACK_HOLE, LIGHT_ASKED, reachStart, pressFrames, sayNumber, primaryOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, DEFAULT_VIEW, readShapes, skyStore, SKY_LIFT_SAYS, SKY_FILLS_SAYS, SKY_STEPS, type KeptSky, type SmallShape, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { SYSTEM_CHART_CONTROLS } from "./controls.ts";
   import SkyCard from "./SkyCard.svelte";
   import { CraftModels } from "./crafts-here.ts";
@@ -187,11 +187,13 @@
         return () => stops.forEach((stop) => stop());
       }
       // A fast rough sky first (Alex, 7 Dec: a black sky for up to a minute read as "no stars"): the brightest step,
-      // to SKY_STEPS[0], is asked at once; it is cheap (about 1.4 s of kernel in headless Chromium, in parts, against
-      // the 6.5 step's ten), so the first world's picture is barely held up. The fainter steps and the dome still wait.
+      // to SKY_STEPS[0], goes ahead of the worlds' pictures and behind what the page itself waits for. Its eight parts
+      // are half a second each in Chromium, but the first time also build the stars around here, about 30 s of kernel in
+      // all, so in turn with the page's own reads it held them all up; behind the pictures Earth's came first and the
+      // sky was black for 92 s (1 Jan 2027). The fainter steps and the dome still wait.
       if (waits) {
         keptSky = skyStore.peek(ctx.session, sys) ?? keptSky;
-        return skyStore.read(ctx.session, sys, heard, { upTo: SKY_STEPS[0] });
+        return skyStore.read(ctx.session, sys, heard, { upTo: SKY_STEPS[0], first: true });
       }
       return skyStore.read(ctx.session, sys, heard, { dome: true });
     });
@@ -327,16 +329,13 @@
       // and once the clock stops away from its date or after a quick read (mixed face, folds, then the traced still).
       const c0 = untrack(() => ctx.workspace.clock);
       const tm0 = untrack(() => ctx.workspace.time);
-      // The kernel's date now, as the faces carry theirs.
-      const T0 = c0 && tm0 ? Number(tm0.epoch_s) + clockAt(c0, pictureNow()) : undefined;
+      // The kernel's date now, as the faces carry theirs. A world's clouds go by it too (Y5s): the day's weather, whatever
+      // date the world was first read at. The chosen world's follow the clock by themselves (PQ-CL2, below).
+      const T0 = c0 && tm0 ? Number(tm0.epoch_s) + clockAt(c0, pictureNow()) : now !== undefined ? Number(now) : undefined;
       if (T0 !== undefined)
         for (const w of worlds) {
           const key = `${sys}|${w.address}`;
-          const a = trueAirs.get(key);
-          if (a?.faceAt_s === undefined || !trueSurfaces.has(key)) continue;
-          const off = Math.abs(T0 - a.faceAt_s);
-          const running = c0!.rate !== 0;
-          if (running ? off < GIANT_REKEY_S : off < GIANT_REST_S && !a.quick) continue;
+          if (!trueSurfaces.has(key) || (w.address === sel && trueAirs.get(key)?.skyAt_s !== undefined) || !faceStale(trueAirs.get(key), T0, !!c0 && c0.rate !== 0)) continue;
           trueSurfaces.delete(key), trueAirs.delete(key), trueSaid.delete(key);
         }
       let none = 0;
@@ -459,7 +458,7 @@
       const tm = untrack(() => ctx.workspace.time);
       if (!tm) return;
       const T = Number(tm.epoch_s) + clockAt(c, pictureNow());
-      for (const [key, a] of trueAirs) if (key.startsWith(`${sys}|`) && a.faceAt_s !== undefined && Math.abs(T - a.faceAt_s) >= GIANT_REKEY_S) return void giantTick++;
+      for (const [key, a] of trueAirs) if (key.startsWith(`${sys}|`) && faceStale(a, T, true)) return void giantTick++;
     }, 1000);
     return () => clearInterval(timer);
   });
@@ -481,9 +480,6 @@
   // deck's zonal wind (gpu-cloud-decks.ts). Stopped, the decks are the kernel's for the date shown. A few small
   // pictures a world, dropped once the clock has passed them.
   const CLOUD_KEY_WALL_S = 2;
-  /** JB7: how far the clock runs from a giant's face before a fresh one is read while it plays, and once it stops. */
-  const GIANT_REKEY_S = 2 * sheetConstant("day");
-  const GIANT_REST_S = sheetConstant("day") / 4;
   $effect(() => {
     const sys = scene.system;
     const sel = chosen;
@@ -799,7 +795,7 @@
   );
   // Auto's lifted sky (Alex, 22 Dec 2026: the starfield always there) says its lift, so the picture never claims to be
   // what an eye sees; at the eye's exposure the faint stars speak for themselves.
-  const skyNote = $derived(!shownView.sky && looksTrue ? "Sky off: the background stars and galaxy glow are not drawn." : skyBehind && shownView.skyLight === "lifted" ? SKY_LIFT_SAYS : "");
+  const skyNote = $derived(!shownView.sky && looksTrue ? "Sky off: the background stars and galaxy glow are not drawn." : looksTrue && shownView.sky && !skyWhole ? SKY_FILLS_SAYS : skyBehind && shownView.skyLight === "lifted" ? SKY_LIFT_SAYS : "");
   // What the chosen world's face could not show (a colour the sheet lacks, a giant's dark deep air, its shape's
   // source), said for that world alone: every world's lines at once ran to 8,700 characters over the whole picture on
   // Sol (the PQ0 shoot, 2 Dec).
@@ -1100,7 +1096,7 @@
 {/if}
 {#if dims === "3d"}
   {#snippet in3d(band: string, base: boolean)}
-    <System3D levels={viewed.composite ? null : levels} {forms} {hullTables} onbetween={(is) => (betweenStars = is)} labels={!shownView.hud || namesOn} orbitLines={orbitsOn} wire={shownView.style === "wireframe" ? shownView.wire : null} bodies={bodies3d} bands={bands3d} heldOrbits={heldOrbits} shed={scene.shed ?? null} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} heatColours={!viewed.composite} trueLook={looksTrue} surfaces={surfacesShown} airs={airsShown} {umbras} {plumes} pairs={pairFlows.flows} aurorae={aurorae?.key.startsWith(`${scene.system}|`) ? aurorae.map : undefined} {starColour} {trueNote} progress={surfaceProgress} star={liveStar} starStands={scene.star_then?.stands_s ?? 0} {companionStars} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={shownView.sky ? (skyBehind ?? undefined) : undefined} onsky={(hit) => (skyHit = ctx.session.seat.authority === "gm" ? hit : null)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} eyes={shownView.camera.mode === "eye"} skyLight={shownView.skyLight} behind={shownView.behind} exposure={looksTrue ? exposureScale(shownView.camera, metered3d?.auto_s, metered3d?.eye_scale) : 1} onmetered={(m) => ((metered3d = m), (ctx.workspace.metered = m))} onground={(g) => (groundView = g)} {groundDown} ondown={goDown} onport={onport3d} busy={() => !!reading?.inView} clock={ctx.workspace.clock ?? null} epoch_s={ctx.workspace.time ? Number(ctx.workspace.time.epoch_s) : undefined} ships={ctx.ships?.() ?? null} tracks={tracksOn} {course} {crafts} {craftsAt_s} onship={(c) => ctx.workspace.select(c)} pressFrames={framesOnPress ?? pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} zoomAsk={ctx.workspace.zoomAsk ?? null} onzoomask={() => (ctx.workspace.zoomAsk = null)} onzoom={(z) => (ctx.workspace.zoom = z)} onframing={(f) => (ctx.workspace.framing = f)} {cameraTools} covered={cover} />
+    <System3D levels={viewed.composite ? null : levels} {forms} {hullTables} onbetween={(is) => (betweenStars = is)} labels={!shownView.hud || namesOn} orbitLines={orbitsOn} wire={shownView.style === "wireframe" ? shownView.wire : null} bodies={bodies3d} bands={bands3d} heldOrbits={heldOrbits} shed={scene.shed ?? null} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} heatColours={!viewed.composite} trueLook={looksTrue} surfaces={surfacesShown} airs={airsShown} {umbras} {plumes} pairs={pairFlows.flows} aurorae={aurorae?.key.startsWith(`${scene.system}|`) ? aurorae.map : undefined} {starColour} {trueNote} progress={surfaceProgress} star={liveStar} starStands={scene.star_then?.stands_s ?? 0} {companionStars} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={shownView.sky ? (skyBehind ?? undefined) : undefined} onsky={(hit) => (skyHit = ctx.session.seat.authority === "gm" ? hit : null)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} eyes={shownView.camera.mode === "eye"} skyLight={shownView.skyLight} behind={shownView.behind} grade={shownView.grade} exposure={looksTrue ? exposureScale(shownView.camera, metered3d?.auto_s, metered3d?.eye_scale) : 1} onmetered={(m) => ((metered3d = m), (ctx.workspace.metered = m))} onground={(g) => (groundView = g)} {groundDown} ondown={goDown} onport={onport3d} busy={() => !!reading?.inView} clock={ctx.workspace.clock ?? null} epoch_s={ctx.workspace.time ? Number(ctx.workspace.time.epoch_s) : undefined} ships={ctx.ships?.() ?? null} tracks={tracksOn} {course} {crafts} {craftsAt_s} onship={(c) => ctx.workspace.select(c)} pressFrames={framesOnPress ?? pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} zoomAsk={ctx.workspace.zoomAsk ?? null} onzoomask={() => (ctx.workspace.zoomAsk = null)} onzoom={(z) => (ctx.workspace.zoom = z)} onframing={(f) => (ctx.workspace.framing = f)} {cameraTools} covered={cover} />
   {/snippet}
   {#if viewed.composite}
     <!-- Composite (XO17): the system drawn once per band and laid into one picture. -->

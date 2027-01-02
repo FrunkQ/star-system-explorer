@@ -11,7 +11,7 @@
 // A layer of the world stage (step D): the stage makes the canvas's renderer (with a logarithmic depth buffer, which
 // holds a pebble at 5 cm and the far ring 300 km off in one frame), sizes it, runs the frames, places the quality and
 // sharpens at rest; this is the ground's scene on it.
-import { corner, faceDepth, onFace, pulledDepth } from "./corner.ts";
+import { corner, faceDepth, placeOnFace, pulledDepth } from "./corner.ts";
 import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CubeCamera, Group, Matrix4, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, RepeatWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, type Object3D, type Sprite, Vector2 } from "three";
 import { startFinish, type Finish } from "./finish.ts";
 import { dotAngle, dotPx, dotSprite, roundDots, setDots } from "./screen-dots.ts";
@@ -20,7 +20,7 @@ import { ECLIPSE_ROWS, type EclipseLight } from "./ground-worlds.ts";
 import { CubeRenderTarget, LineBasicNodeMaterial, MeshBasicNodeMaterial, PointsNodeMaterial, type Node } from "three/webgpu";
 import type { StageDevice } from "./stage/stage.ts";
 import { coarserGrid, vectorSpotColour, VECTOR_SPOT_PX, flatLitFill, FLAT_LIT_AMBIENT, wireColour, cellsOf, WIRE_COVERS, wireGround, wireQuadEdges, type WireLook } from "./wire-look.ts";
-import { inSlices, pictureTime, wireStride } from "../../ui-contract/src/index.ts";
+import { inSlices, pictureTime, wireStride, type Grade } from "../../ui-contract/src/index.ts";
 import { createSeaSky } from "./gpu-sea-sky.ts";
 import { GLINT_FALLBACK } from "./eclipse.ts";
 import { makeAuroraSky, type AuroraSkyGpu } from "./gpu-aurora-sky.ts";
@@ -234,6 +234,8 @@ export interface SurfaceFrame {
    * the drawing size, and at rest the running mean's frame index and the sub-pixel shift (VP4 part 2b, VP5).
    */
   quality?: { /** Looks at each pixel's edges (finish.ts `samples`). */ samples?: number; rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number; jitter?: [number, number]; /** How far the clouds are given depth (gpu-cloud-volume.ts): 3 whole and as sharp in motion, 2 whole, 1 fewer steps, 0 or absent flat. */ clouds?: number };
+  /** True look: the camera's contrast and filter (grade.ts). */
+  grade?: Grade;
   /** True look: the aurora over the site (aurora.ts `auroraSky`, VP-AU7), drawn by gpu-aurora-sky.ts. */
   aurora?: AuroraSky | null;
   /**
@@ -912,7 +914,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const trueNode = Fn(() => {
     // Where this look is: on the face, or the far edge of the sea stood beyond the horizon in specks. `positionWorld` itself
     // only where its rate of change is taken.
-    const at = onFace(positionWorld);
+    const at = placeOnFace;
     const wet = corner("wet", "float");
     const onSheet = uSheet.greaterThan(0).and(wet.lessThan(0.01));
     const here = varying(positionLocal.xy);
@@ -2060,7 +2062,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       };
       if (!isTrue && f.tube) (tube ??= createTube(renderer)).render(scene, camera, f.tube);
       else if (!isTrue) renderer.render(scene, camera);
-      else if (!(finish ??= startFinish(renderer)).render(scene, camera, { exposure: 1, pixel_deg: (pxAngle * 180) / Math.PI, late, ...(f.quality ?? {}) })) {
+      else if (!(finish ??= startFinish(renderer)).render(scene, camera, { exposure: 1, pixel_deg: (pxAngle * 180) / Math.PI, late, ...(f.grade ? { grade: f.grade } : {}), ...(f.quality ?? {}) })) {
         // Asked for again as the shaders come, so what stands in follows the eye. Nothing of it is kept as a picture.
         if (picturedAt === canvasSize() || !drawPlain(f)) return "held";
         return "part";

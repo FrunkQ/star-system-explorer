@@ -112,3 +112,23 @@ test("a sky wanted soon does not wait on the same sky being read behind the pict
   }
   assert.deepEqual(heard, [5.5, 6.5], "deeper each time");
 });
+
+// The system picture asks for its brightest stars ahead of the world pictures, and for the whole sky once the worlds in
+// view are read: the second waits for the first, rather than read the same stars beside it.
+test("only the brightest step goes first, once, and a whole sky asked meanwhile picks up after it", { timeout: 5000 }, async () => {
+  const sky = (limit: number) => ({ points: { n: 1, address: [`star:${limit}`], dir: [1, 0, 0], distance_pc: [1], light_time_yr: [1], teff_k: [5000], luminosity_lsun: [1], double: [false], pinned: [false], mag: { B: [1], V: [1] } }, sun_mag: { B: -26, V: -26 } });
+  const asked: string[] = [];
+  const reader = {
+    universe: { id: "kestrel", seed: "k" },
+    skyFromHere: async (a: Record<string, unknown>) => {
+      asked.push(`${a.limit_mag} ${a.behind}`);
+      await new Promise((r) => setTimeout(r, 0));
+      return { ok: true as const, sky: sky(Number(a.limit_mag)) };
+    },
+  };
+  const store = new SkyStore();
+  store.read(reader, "u:kestrel/sys:0", () => {}, { upTo: 4, first: true });
+  await store.until(reader, "u:kestrel/sys:0", 6.5);
+  assert.deepEqual([...new Set(asked)], ["4 first", "5.5 true", "6.5 true"]);
+  assert.equal(asked.length, 3 * 8, "no part read twice");
+});
