@@ -206,6 +206,25 @@ export const DESCENT_VERDICT_WORDS: Record<string, string> = {
   "still-descending": "Cannot get down: this lander has no way to stop",
 };
 
+/** How a flown landing ends for the craft: it stands there, it is still up there, or nothing whole is left of it. */
+export type LandingEnd = "stands" | "up" | "lost";
+export function landingEnd(p: Pick<DescentPlan, "verdict" | "descent">): LandingEnd {
+  if (p.descent.outcome.result === "still-descending") return "up";
+  return ["crash", "burned-up", "broken-by-the-splash"].includes(p.verdict) ? "lost" : "stands";
+}
+/** What to say once there is no craft standing there; null where there is one. `height` and `speed` put a figure in the table's own units. */
+export function landingEndWords(p: Pick<DescentPlan, "verdict" | "descent" | "lander">, height: (m: number) => string, speed: (m_s: number) => string): string | null {
+  const end = landingEnd(p);
+  if (end === "stands") return null;
+  const { name } = p.lander;
+  if (end === "up") {
+    const last = p.descent.telemetry[p.descent.telemetry.length - 1];
+    return last ? `${name} did not come down. It passed over here ${height(last.altitude_m)} up at ${speed(last.speed_m_s)} and is still up there.` : `${name} did not come down. It is still up there.`;
+  }
+  if (p.verdict === "burned-up") return `${name} burned up on the way in. Nothing whole reached the ground.`;
+  return `${name} hit at ${speed(p.descent.outcome.touchdown_m_s)}. Nothing whole is left of it.`;
+}
+
 /** Landmarks worth offering first: the remarkable, then the named landscape and the climate's extremes by size, then craters by size. */
 export function landmarkOrder(list: readonly Landmark[]): Landmark[] {
   // The climate's extremes (`climate@<role>`) are marked remarkable so the kernel's short lists keep them, but they

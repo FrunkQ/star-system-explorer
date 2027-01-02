@@ -88,6 +88,36 @@ try {
     await visit(name, where);
     await fly(id, name, stops, site);
   }
+  // What does not come down, and what does not survive it, does not stand there when the film is over (LA11).
+  const ends = [
+    ["moon", "body:earth/body:moon", "0.7,23.5", "still-descending", "up", /did not come down/],
+    ["hellas", "body:mars", "-42.4,70.5", "crash", "lost", /Nothing whole/],
+  ];
+  for (const [name, where, site, verdict, end, words] of ends.filter((e) => !only || only.split(",").includes(e[0]))) {
+    await visit(name, where);
+    await gm.evaluate((s) => (location.hash = `${location.hash.split("?")[0]}?site=${s}`), site);
+    const lander = gm.locator("select[data-lander]");
+    await lander.locator('option[value="design:apollo-cm"]').waitFor({ state: "attached", timeout: 60000 });
+    await lander.selectOption("design:apollo-cm");
+    await gm.waitForFunction((v) => document.querySelector("[data-surface]")?.getAttribute("data-verdict") === v, verdict, { timeout: 60000 }).catch(async () => assert.fail(`${name}: ${await gm.locator(S).innerText()}`));
+    await gm.locator("[data-land]").click();
+    await gm.waitForSelector(`${S}[data-phase='flying']`, { timeout: 90000 });
+    await slide("data-film-pace", 0);
+    await gm.locator("[data-film-view='outside']").click();
+    for (const u of [0.5, 0.998]) {
+      await slide("data-film-at", u);
+      await gm.waitForTimeout(600);
+      await shot(gm, `${name}-outside-${u}`);
+    }
+    const last = await now();
+    if (end === "up") assert.ok(last.altitude_m > 5000, `still up there: ${JSON.stringify(last)}`);
+    // Played out, not skipped.
+    await slide("data-film-pace", 1);
+    await gm.waitForSelector(`${S}[data-phase='down'][data-lander-gone]`, { timeout: 90000 });
+    assert.match(await gm.locator(`[data-landing-end='${end}']`).innerText(), words);
+    assert.equal(await gm.locator(S).getAttribute("data-lander-drawn"), null, "nothing stands there");
+    await shot(gm, `${name}-after`);
+  }
   assert.deepEqual(errors, []);
   await browser.close();
   console.log("mars-landers.e2e: ok");

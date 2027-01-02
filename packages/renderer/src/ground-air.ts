@@ -19,6 +19,7 @@ import type { CaveLook } from "./cave-looks.ts";
 import { airLuts, readBeam, readMultiple, readStream, readTransmittance, stepShare, MS_N, TRANS_H, TRANS_W, type AirLuts, type AirShape } from "./air-luts.ts";
 import { NUM } from "./ladder-noise.ts";
 import { halton } from "./still.ts";
+import { curveDrop, horizonDistance } from "./surface-patch.ts";
 import { hazeOf } from "./true-air.ts";
 import { HAZE_G, type WeatherCell, type WeatherTile } from "./weather.ts";
 import { ADAPT_RANGE } from "./night-sky.ts";
@@ -754,6 +755,8 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
   return day * open * key;
 }
 
+/** How far a look goes for the ground where nobody gives the world's size, metres. */
+const FAR_LOOK_M = 3e4;
 /** Points of each look's box of the picture at which its ground is asked for. */
 const PARTS = 16;
 /**
@@ -761,8 +764,9 @@ const PARTS = 16;
  * frame), each ray walked out in growing steps until it passes under the ground (`groundZ`), then halved four times.
  * Normals from the ground's own heights either side; albedo, and whether it is a liquid, from `surfaceAt`. From inside a
  * cave, `cave` says what each look meets there (cave-looks.ts), and one that comes out goes on from where it does.
+ * With `radius_m`, the ground falls away by the world's curve and is looked for as far as it can be seen.
  */
-export function viewLooks(o: { eye: readonly number[]; forward: readonly number[]; up: readonly number[]; fovY: number; aspect: number }, groundZ: (x: number, y: number) => number, surfaceAt: (x: number, y: number) => { albedo: number; wet?: boolean; kind?: number }, cave?: ((d: readonly number[]) => CaveLook) | null): ViewSample[] {
+export function viewLooks(o: { eye: readonly number[]; forward: readonly number[]; up: readonly number[]; fovY: number; aspect: number; radius_m?: number }, levelZ: (x: number, y: number) => number, surfaceAt: (x: number, y: number) => { albedo: number; wet?: boolean; kind?: number }, cave?: ((d: readonly number[]) => CaveLook) | null): ViewSample[] {
   const f = o.forward;
   const fl = Math.hypot(f[0]!, f[1]!, f[2]!) || 1;
   const F = [f[0]! / fl, f[1]! / fl, f[2]! / fl];
@@ -773,6 +777,10 @@ export function viewLooks(o: { eye: readonly number[]; forward: readonly number[
   const ty = Math.tan(o.fovY / 2);
   const tx = ty * o.aspect;
   const [ex, ey, ez] = [o.eye[0]!, o.eye[1]!, o.eye[2]!];
+  // From high up the ground in view lies as far off as the world's curve lets it be seen (17 km over the Moon, 250 km).
+  const R = o.radius_m;
+  const reach = R ? Math.max(FAR_LOOK_M, 1.5 * horizonDistance(Math.max(0, ez - levelZ(ex, ey)), R)) : FAR_LOOK_M;
+  const groundZ = R ? (x: number, y: number) => levelZ(x, y) - curveDrop(Math.hypot(x - ex, y - ey), R) : levelZ;
   const above = (t: number, d: number[]) => ez + t * d[2]! - groundZ(ex + t * d[0]!, ey + t * d[1]!);
   const along = (pu: number, pv: number): number[] => {
     const a = pu * tx;
@@ -783,7 +791,7 @@ export function viewLooks(o: { eye: readonly number[]; forward: readonly number[
   };
   const meets = (pu: number, pv: number): boolean => {
     const d = along(pu, pv);
-    for (let t = 0.5; t < 3e4; t *= 1.4) if (above(t, d) < 0) return true;
+    for (let t = 0.5; t < reach; t *= 1.4) if (above(t, d) < 0) return true;
     return false;
   };
   /** What a look's own box of the picture holds, its mean: one point of it took a whole twenty-fourth of the picture from
@@ -794,7 +802,7 @@ export function viewLooks(o: { eye: readonly number[]; forward: readonly number[
       // No two at one height in the picture, nor across the six looks of a row: a straight shore passes them one by one.
       const d = along(((i + halton(q + 1, 2)) / 6) * 2 - 1, v0 + ((v1 - v0) * (q + (i + 0.5) / 6)) / PARTS);
       const t = (z - ez) / d[2]!;
-      if (!(t > 0 && t < 3e4)) continue;
+      if (!(t > 0 && t < reach)) continue;
       const s = surfaceAt(ex + t * d[0]!, ey + t * d[1]!);
       ((albedo += s.albedo), (wet += s.wet ? 1 : 0), of++);
     }
@@ -810,7 +818,7 @@ export function viewLooks(o: { eye: readonly number[]; forward: readonly number[
     if (met && "n" in met) hit = { dist_m: met.dist_m, z_m: ez + met.dist_m * d[2]!, n: met.n, albedo: met.albedo, ...(met.share < 0.99 ? { share: met.share } : {}) };
     const from = met && "out_m" in met ? met.out_m : 0;
     let lo = from;
-    for (let t = from + 0.5; !hit && t < 3e4; t *= 1.4) {
+    for (let t = from + 0.5; !hit && t < reach; t *= 1.4) {
       if (above(t, d) < 0) {
         let hi = t;
         for (let k = 0; k < 4; k++) {

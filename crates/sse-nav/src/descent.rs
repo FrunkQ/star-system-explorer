@@ -427,10 +427,17 @@ pub fn hazards(v: &Lander, o: &DescentOutcome) -> Vec<Hazard> {
             "touchdown",
             o.touchdown_m_s,
             v.touchdown_m_s,
-            format!(
-                "touchdown at {:.1} m/s, safe up to {:.0}",
-                o.touchdown_m_s, v.touchdown_m_s
-            ),
+            if o.result == "still-descending" {
+                format!(
+                    "it never comes down: still going at {:.0} m/s",
+                    o.touchdown_m_s
+                )
+            } else {
+                format!(
+                    "touchdown at {:.1} m/s, safe up to {:.0}",
+                    o.touchdown_m_s, v.touchdown_m_s
+                )
+            },
         ),
     ];
     if let Some(r) = &o.roll {
@@ -922,7 +929,12 @@ fn fly(
         ) + &if turns == 0.0 {
             String::new()
         } else {
-            format!(", {:.2} km/s through the turning air", speed / 1000.0)
+            let of = if air_at_ground {
+                "through the turning air"
+            } else {
+                "over the turning ground"
+            };
+            format!(", {:.2} km/s {of}", speed / 1000.0)
         },
     }];
     let mut tel = vec![];
