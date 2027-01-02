@@ -16,7 +16,7 @@ import { above, earthFromMoon, from, secs, sub, sunAt, sunFrom, unit, whenHour }
 const DIR = "store-packs/sol-highlights";
 const PACK = join(DIR, "pack.json");
 const CARDS = join(DIR, "postcards.json");
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 const HERE = "u:sol/sys:sun";
 const SET = { schema: "sse.postcards/1", id: "sse.sol-highlights.questions", title: "Solar System highlights", here: HERE };
 /** How old the Solar System is at the year 2000 in the app's own sheet, years. */
@@ -44,20 +44,20 @@ const card = (id, name, caption, on, at_s, more) => ({
 });
 /** Seen from space, in True at real sizes, with the camera held still while the clock runs. Kept three radii out or more,
  * with a narrow lens to come closer: nearer than that the view tips itself up toward the horizon. */
-const space = (id, name, caption, on, at_s, { eye_dir, eye_m, up, look, fov_deg = 40 }) =>
+const space = (id, name, caption, on, at_s, { eye_dir, eye_m, up, look, fov_deg = 40, ev }) =>
   card(id, name, caption, on, at_s, {
     instrument: "sse.workspace.gm",
     scale: "system",
-    view: { style: "true", seen: "free", scale: "real", hud: false },
+    view: { style: "true", seen: "free", scale: "real", hud: false, ...(ev ? { ev } : {}) },
     pose: { about: `${HERE}/${on}`, eye_dir: round(eye_dir), eye_m, up: round(up), fov_deg, ...(look ? { look: { dir: round(look) } } : {}), exposure: { mode: "eye", ev: 0 }, keep: [0, 0, 1, 1], frame: "still" },
   });
-/** Stood on the ground at 1.7 m, facing `heading_deg`. */
-const ground = (id, name, caption, on, at_s, lat_deg, lon_deg, heading_deg, pitch_deg, height_m = 1.7) =>
+/** Stood on the ground at 1.7 m, facing `heading_deg`; `time` ("midday") picks the hour where the date alone may be night. */
+const ground = (id, name, caption, on, at_s, lat_deg, lon_deg, heading_deg, pitch_deg, view = {}, time) =>
   card(id, name, caption, on, at_s, {
     instrument: "sse.workspace.gm.surface",
     scale: "world",
-    view: { style: "true", seen: "free", scale: "real", hud: false },
-    site: { lat_deg, lon_deg, arrive: { height_m, heading_deg: Number(heading_deg.toFixed(1)), pitch_deg } },
+    view: { style: "true", seen: "free", scale: "real", hud: false, ...view },
+    site: { lat_deg, lon_deg, ...(time ? { time } : {}), arrive: { height_m: 1.7, heading_deg: Number(heading_deg.toFixed(1)), pitch_deg } },
   });
 /** Round from the Sun by `phase` degrees and up by `lift`, over a pole. */
 const round_from = (planet, at_s, pole, phase, lift, eye_m, more = {}) => ({ eye_dir: from(sunFrom(planet, at_s), pole, phase, lift), up: pole, eye_m, ...more });
@@ -73,13 +73,15 @@ function cards() {
   const mercury = secs("2027-02-02T06:00:00Z");
   const venus = whenHour("venus", now, -60, -30, 20000);
   const open = secs("2017-05-24T00:00:00Z");
-  const edge = secs("2025-05-06T00:00:00Z");
+  const edge = secs("2025-04-06T00:00:00Z");
   const eclipse = secs("2027-08-02T10:07:00Z");
   const quarter = secs("2027-01-15T20:00:00Z");
-  // No moon's shadow falls on the planet then; today's moons keep the wrong plane there, and cast one they should not.
   const uranus = secs("2027-01-16T12:00:00Z");
   const over = sub("earth", eclipse);
   const earth = earthFromMoon(quarter);
+  // In the Moon's shadow, 20,000 km out from Luxor toward the Sun: a narrow lens from there sees what Luxor sees.
+  const sunward = sunFrom("earth", eclipse);
+  const luxor = above("earth", eclipse, 25.7, 32.6).eye_dir.map((x, i) => 6.37e6 * x + 2e7 * sunward[i]);
   const moonEye = unit([-earth[0], -earth[1], -earth[2] + 0.42]);
   return [
     space("tallest-mountain", "Where is the tallest mountain?",
@@ -98,29 +100,59 @@ function cards() {
       "On Venus, not on Mercury, though Mercury is nearer the Sun. Its thick air traps the heat: 467 °C at the ground, day and night, with the air pressing 93 times harder than at home. Clouds cover the whole sky and turn the daylight orange. Try this: open the planet's air and take some carbon dioxide away.",
       "body:venus", venus, 7, -60, 90, 2),
     ground("moon-with-a-sky", "Which moon has a real sky?",
-      "Titan, Saturn's largest moon, and no other. Its air is thicker than ours, and an orange haze hides the Sun and Saturn. It is so cold, 180 °C below freezing, that the lakes near its poles are liquid natural gas. Try this: press Play and watch the light change. One day here lasts sixteen of ours.",
-      "body:saturn/body:titan", now, 72, -110, 90, 4),
+      "Titan, Saturn's largest moon, and no other. Its air is thicker than ours, and an orange haze hides the Sun and Saturn. It is so cold, 180 °C below freezing, that the lakes near its poles are liquid natural gas. The Huygens probe landed on this spot in 2005. Try this: press Play and watch the light change. One day here lasts sixteen of ours.",
+      "body:saturn/body:titan", now, -10.6, 167.7, 90, 4, {}, "midday"),
+    ground("biggest-raindrops", "Where are the biggest raindrops?",
+      "On Titan. It rains liquid methane there, in drops about 6 mm wide, and some grow past a centimetre. They would burst on Earth, but here the pull is weak and the air is thick, so they drift down no faster than you walk. Try this: press Play and watch them fall. This place may wait centuries for the next storm.",
+      "body:saturn/body:titan", secs("2000-02-10T00:00:00Z"), -45, 91, 0, 8),
     space("moon-shadow", "Where will day turn to night in August 2027?",
       "Along this dark spot: the Moon's shadow, crossing North Africa on 2 August 2027. Near Luxor in Egypt the Sun will be hidden for more than six minutes, one of the longest total eclipses of the century. Try this: step the clock a few minutes each way and follow the shadow from Spain to Arabia.",
       "body:earth", eclipse, { ...above("earth", eclipse, over.lat, over.lon + 6), eye_m: 2.2e7 }),
+    space("total-eclipse", "What does a total eclipse look like?",
+      "A hole in the sky with a pale glow round it. The black disc is the Moon and the glow is the corona, the Sun's own thin air, always there but lost in daylight. This is the same moment as the last card, seen through a telescope high over Egypt. Try this: step the clock ten minutes either way.",
+      "body:earth", eclipse, { eye_dir: unit(luxor), eye_m: Math.round(Math.hypot(...luxor)), look: sunward, up: ECLIPTIC, fov_deg: 8, ev: -1 }),
+    ground("best-auroras", "Where are the best auroras?",
+      "In a ring round each pole, where a planet's magnetism lets the solar wind in. This is the north of Hudson Bay in Canada, while a storm from this app's Sun is blowing. The green is oxygen, glowing 100 km up, and the orange is the summer Sun just under the horizon. The camera's shutter is open for eight minutes, as a photographer's would be. Try this: set the camera back to Auto and see it as it is.",
+      "body:earth", secs("2026-08-04T06:00:00Z"), 59.5, -88, 0, 27, { camera: "manual", shutter_s: 480 }),
     space("earth-from-the-moon", "What does the Earth look like from the Moon?",
       "A small blue half-circle in a black sky. Everyone who has ever lived is on it, except the few who stood down here. Both are half lit, from the same side, by the same Sun. Try this: press the Earth, go there, and look back at the Moon.",
-      "body:earth/body:moon", quarter, { eye_dir: moonEye, eye_m: 5.2e6, look: unit(earth.map((x, i) => x * 3.84e8 - moonEye[i] * 5.2e6)), up: ECLIPTIC, fov_deg: 24 }),
+      "body:earth/body:moon", quarter, { eye_dir: moonEye, eye_m: 5.2e6, look: unit(earth.map((x, i) => x * 3.84e8 - moonEye[i] * 5.2e6)), up: ECLIPTIC, fov_deg: 24, ev: 2.333 }),
     space("best-rings", "Who has the best rings?",
       "Saturn. They are 270,000 km across and, in most places, no thicker than a house is tall. This is 24 May 2017, midsummer in Saturn's north, when the rings are tipped furthest toward the Sun. Look for their shadow on the planet, and the planet's shadow on them. Try this: open the next card and compare.",
       "body:saturn", open, { ...round_from("saturn", open, SATURN, 20, 24, 5.2e8) }),
     space("rings-go-dark", "When do Saturn's rings go dark?",
-      "Every 15 years or so, when the Sun shines on them exactly edge-on. This is 6 May 2025. The rings are still there, but almost no sunlight lands on them, and their shadow on the planet has shrunk to a thin line. Try this: step forward a year at a time and watch the light come back.",
+      "Every 15 years or so, when the Sun shines on them exactly edge-on, as it did on 6 May 2025. This is a month before. So little sunlight lands on them that they show best as dark bands across the planet, and their shadow has shrunk to the thin line above. Try this: step forward a month, then a year at a time, and watch the light go and come back.",
       "body:saturn", edge, { ...round_from("saturn", edge, SATURN, 20, 12, 5.2e8) }),
     space("moon-that-sprays", "Which moon sprays its sea into space?",
       "Enceladus, a white moon of Saturn only 500 km wide. Jets at its south pole throw out water vapour and ice from a salty sea under the crust. They show best from behind, with the Sun beyond, like breath on a cold morning. Try this: go round to the sunny side and see them vanish.",
-      "body:saturn/body:enceladus", now, { ...round_from("saturn", now, SATURN, 150, -10, 1.0e6) }),
+      "body:saturn/body:enceladus", now, { eye_dir: [0.929223, -0.355607, -0.10044], up: SATURN, eye_m: 1.0e6, fov_deg: 46, ev: 3 }),
     space("planet-on-its-side", "Which planet lies on its side?",
       "Uranus. It is tipped over by 98 degrees, so it rolls round the Sun more than it spins, and each season lasts about 21 years. Its thin dark rings stand up like a hoop round a barrel. Try this: step forward 21 years at a time and see which end faces the Sun.",
       "body:uranus", uranus, { ...round_from("uranus", uranus, ECLIPTIC, 40, 8, 1.5e8) }),
     space("falling-moon", "Which moon is falling?",
-      "Phobos, the larger moon of Mars. It goes round three times a day and comes nearly two metres closer every century. In some tens of millions of years it will break up, and Mars may have rings of its own. Try this: run the clock for eight hours, which is a whole month here.",
-      "body:mars/body:phobos", now, { ...round_from("mars", now, ECLIPTIC, 40, 10, 5.0e4) }),
+      "Phobos, the larger moon of Mars. It goes round three times a day and comes nearly two metres closer every century. In some tens of millions of years it will break up, and Mars may have rings of its own. Try this: run the clock for eight hours, which is a whole month here. The deep bowl at one end is Stickney, 9 km wide.",
+      "body:mars/body:phobos", now, { eye_dir: [0.92646, -0.123506, -0.355553], up: [0.433691, -0.043413, 0.900015], eye_m: 5.0e4, fov_deg: 42 }),
+    space("most-volcanoes", "Where are the most volcanoes?",
+      "On Io, a moon of Jupiter about the size of our own, with more than 400 alive at once. Jupiter's pull squeezes it out of shape and back on every trip round, and the rubbing melts its rock. The rings are what the tallest fountains have dropped. Look for a blue one over the edge, lower left. Try this: go round to the night side and find the glowing lava.",
+      "body:jupiter/body:io", secs("2026-11-26T12:00:00Z"), { eye_dir: [0.536854, -0.718989, -0.44141], up: [-0.014233, -0.036296, 0.99924], eye_m: 7.0e6, fov_deg: 38 }),
+    space("most-water", "Where is there more water than on Earth?",
+      "Inside Europa, a moon of Jupiter smaller than ours. Under a shell of ice some 20 km thick lies a salty sea, with about twice the water of all our oceans. The brown lines are cracks where the ice has opened and closed. Try this: open Europa and look at what it is made of.",
+      "body:jupiter/body:europa", now, { eye_dir: [0.756655, -0.648546, 0.082833], up: [-0.019783, -0.029829, 0.999359], eye_m: 5.3e6 }),
+    space("two-faces", "Which moon has two faces?",
+      "Iapetus, a moon of Saturn. One half is as dark as coal and the other nearly as bright as snow. The dark side leads the way round Saturn and sweeps up dust, like flies on a windscreen. The dust warms in the sunlight and drives the frost round to the other side. Try this: run the clock. One turn takes 79 days.",
+      "body:saturn/body:iapetus", secs("2027-02-06T05:00:00Z"), { eye_dir: [-0.660464, 0.749057, 0.051972], up: [0.192224, 0.21948, 0.956493], eye_m: 2.5e6 }),
+    space("tallest-cliff", "Where is the tallest cliff?",
+      "Probably on Miranda, a moon of Uranus only 470 km wide. Its cliffs stand 10 km high or more, and the pull is so weak that a dropped stone would fall for eight minutes. The ice split as the sea inside it froze and swelled. Try this: go down to the top of one and look over.",
+      "body:uranus/body:miranda", now, { eye_dir: [0.741192, -0.322943, 0.588509], up: [0.28642, 0.948502, -0.135305], eye_m: 9.0e5 }),
+    space("backwards-moon", "Which big moon goes round backwards?",
+      "Triton, Neptune's largest. Every other big moon goes round the way its planet spins, so Triton was not born here. It was a small world like Pluto that Neptune caught. Its ground is frozen nitrogen, the gas that fills our air. Try this: step back to see Neptune, run the clock and watch which way each one turns.",
+      "body:neptune/body:triton", secs("2027-01-18T10:00:00Z"), { eye_dir: [-0.702609, -0.200103, 0.682861], up: [-0.527879, 0.568737, -0.630779], eye_m: 5.0e6 }),
+    space("world-with-a-heart", "Which world has a heart?",
+      "Pluto. The heart is a plain of nitrogen ice, soft enough to flow and about 1,600 km across with the bright ground beside it. That is Charon behind, a moon half as wide as Pluto itself. Each keeps one face to the other for ever. Try this: run the clock for six days, one day here.",
+      "body:pluto", secs("2027-01-20T03:00:00Z"), { eye_dir: [-0.184015, 0.745597, 0.640488], up: [-0.677968, 0.624498, -0.387766], eye_m: 4.5e6, fov_deg: 42 }),
+    space("comet-that-returns", "Which comet comes back in a lifetime?",
+      "Halley's Comet, every 76 years or so. This is 14 March 1986, the night the Giotto probe flew past it. The violet tail is gas, blown straight back by the solar wind. The pale one is dust, falling behind in a curve. Both point away from the Sun, whichever way the comet flies. Try this: set the clock to the summer of 2061.",
+      "body:halley", secs("1986-03-14T00:00:00Z"), { eye_dir: unit([0.3, 0.2, 0.93]), up: unit([-0.35, 0.9, 0]), eye_m: 7.0e8, fov_deg: 26, ev: 2 }),
   ];
 }
 
@@ -154,6 +186,8 @@ const pack = (list) => ({
       credits: [
         "Figures checked against NASA's planet and moon pages, https://science.nasa.gov/solar-system/ .",
         "Mountain heights from the List of tallest mountains in the Solar System, https://en.wikipedia.org/wiki/List_of_tallest_mountains_in_the_Solar_System .",
+        "Raindrops on Titan from Ralph Lorenz, The life, death and afterlife of a raindrop on Titan, Planetary and Space Science 41, 1993.",
+        "Moons, Pluto and Halley's Comet from their pages on Wikipedia, https://en.wikipedia.org .",
         "The eclipse of 2 August 2027 from https://en.wikipedia.org/wiki/Solar_eclipse_of_August_2,_2027 .",
       ],
       postcard_sets: [{ ...SET, cards: list }],
