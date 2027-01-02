@@ -53,8 +53,8 @@ try {
   await shot(gm, "any-ship-1-lands");
   await says(`${mars}moon-lander`, "no", "it would burn");
   await shot(gm, "any-ship-2-burns");
-  // Most real capsules' packs give shape and weight only: never told it cannot, and told what is missing.
-  await says("mercury", "unknown", "heat shield, parachutes");
+  // A real capsule's pack gives its shape and weight only: never told it cannot, and told what is missing.
+  await says("starliner", "unknown", "heat shield, parachutes");
   await says("soyuz-ms", "yes", "Its Soyuz descent module can land on Earth. The rest is left behind to burn");
   await shot(gm, "any-ship-4-not-known");
   await says(`${mars}tanker`, "no", "no legs");
