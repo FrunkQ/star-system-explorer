@@ -18,6 +18,14 @@ export const PAD_WORDS: Record<PadLook, { label: string; says: string }> = {
   catch: { label: "Catch tower", says: "A lattice tower with two long arms on a carriage: they stack a rocket and catch its stages as they come home" },
 };
 
+/** Where a rocket stands to leave: on one of the pads, or in the liquid there, on its own hull (FL4). */
+export type LaunchLook = PadLook | "afloat";
+export const LAUNCH_LOOKS: readonly LaunchLook[] = [...PAD_LOOKS, "afloat"];
+export const LAUNCH_WORDS: Record<LaunchLook, { label: string; says: string }> = {
+  ...PAD_WORDS,
+  afloat: { label: "Afloat", says: "No pad: it floats upright on its own hull in the liquid here, and lights its engines under the surface" },
+};
+
 /** The rocket a pad is for. */
 export interface PadRocket {
   length_m: number;
@@ -88,6 +96,9 @@ const HINGE_OUT = 0.15;
 /** How far each arm swings out from due south to stand open. */
 const OPEN_DEG = 50;
 const clockOf = (y: number, z: number) => (((Math.atan2(y, z) * 180) / Math.PI) + 360) % 360;
+
+/** Nothing is built for one that floats: what a pad is asked for, with only the rocket there. */
+export const noPad = (r: PadRocket): LaunchPad => ({ build: { parts: [] } as unknown as BuildRecipe, stand_m: 0, clear_m: r.length_m, radius_m: r.width_m, flame: [], moves: { arms: [], clamps: [] } });
 
 export function launchPad(ask: PadAsk): LaunchPad {
   const { look, rocket: r } = ask;

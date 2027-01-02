@@ -1,5 +1,6 @@
 // Getting off a world (LP1): a climb planned by the kernel (`plan_ascent`) from a rocket's own numbers and the world's
 // own ground, gravity, spin and air. The pictures (renderer takeoff-film.ts) only play what it answers.
+import type { FloatRest, Hull } from "./floating.ts";
 import type { DescentHazard, LandingSite } from "./landing.ts";
 
 export interface RocketEngines {
@@ -97,8 +98,10 @@ export interface AscentPlan {
   spin_m_s: number;
   heading_deg: number;
   hazards: DescentHazard[];
-  /** orbit, short-of-orbit, stays-on-the-pad. */
+  /** orbit, short-of-orbit, stays-on-the-pad, or stays-afloat. */
   verdict: string;
+  /** It leaves the liquid here: how it stands in it with its engines' mouths so far under, and what hung under it to stand it so. */
+  afloat?: { liquid: { name: string; density_kg_m3: number; depth_m?: number }; rest: FloatRest; mouth_m: number; ballast_kg: number; ballasted: Hull };
   ascent: {
     outcome: { result: string; duration_s: number; thrust_to_weight: number; max_q_pa: number; max_q_s: number; peak_g: number; lowest_m: number; highest_m: number; orbit_speed_m_s: number; propellant_left_kg: number; mass_in_orbit_kg: number; downrange_km: number; why: string[]; [k: string]: unknown };
     events: AscentEvent[];
@@ -117,7 +120,12 @@ export interface AscentAsk {
   heading_deg?: number;
   orbit_m?: number;
   pad_height_m?: number;
+  /** From the liquid here, floating on its own hull. */
+  afloat?: boolean;
 }
+
+/** It never left where it stood, on a pad or afloat. */
+export const stayed = (p: AscentPlan): boolean => p.verdict === "stays-on-the-pad" || p.verdict === "stays-afloat";
 
 /** A stage's way back to its pad (`plan_hop`), kept small: what every seat needs to draw the same one. Seconds are from the
  * rocket's letting go of the pad, but for the path's own, which are from the stage's. */
@@ -136,4 +144,5 @@ export const ASCENT_WORDS: Record<string, string> = {
   orbit: "It reaches orbit",
   "short-of-orbit": "It falls short of orbit",
   "stays-on-the-pad": "It cannot leave the pad",
+  "stays-afloat": "It cannot leave the liquid it floats in",
 };

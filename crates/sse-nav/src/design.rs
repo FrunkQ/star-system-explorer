@@ -75,6 +75,10 @@ pub struct Design {
     /// spin, and the changes between them. None: one state, as built.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub states: Vec<crate::states::State>,
+    /// What its build measures in each state, and its doors (DK2), written by
+    /// whoever kept it with a picture of it. None: not known yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sizes: Option<crate::doors::Sizes>,
 }
 
 fn format() -> String {
@@ -185,6 +189,9 @@ impl Design {
         }
         if self.id.is_empty() {
             return Err("a design needs an id".into());
+        }
+        if let Some(s) = &self.sizes {
+            s.check()?;
         }
         match &self.made {
             Made::Build(b) if !b.is_object() => {

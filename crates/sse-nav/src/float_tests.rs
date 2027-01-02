@@ -134,7 +134,7 @@ fn sea_dragon_falls_over_without_ballast_and_stands_with_it() {
     let b = ballast(p, &h, &sea())
         .unwrap()
         .expect("some ballast does it");
-    let stood = afloat(p, &h.with(b.wet_kg, b.at_m), &sea()).unwrap();
+    let stood = afloat(p, &h.with(b.wet_kg, b.at_m, 0.0), &sea()).unwrap();
     let r = stood.from(0.0).unwrap();
     assert_eq!(r.way, "upright");
     // The study's picture: the second stage clear of the water, the first mostly in it.
@@ -164,6 +164,34 @@ fn it_settles_where_it_rests() {
         "{:?}",
         t[t.len() - 1]
     );
+}
+
+/// What stands on a barge lifts its weight past the middle of its depth, and it still floats deck up.
+#[test]
+fn a_loaded_barge_floats_deck_up() {
+    for mass_up_m in [2.0, 2.9, 3.0, 3.02, 3.15, 4.0, 6.0] {
+        let end = |at_m: f64| Station {
+            at_m,
+            width_m: 30.0,
+            depth_m: Some(6.0),
+            up_m: 3.0,
+        };
+        let h = Hull {
+            name: "barge".into(),
+            mass_kg: 4.0e6,
+            mass_at_m: 45.0,
+            mass_up_m,
+            stations: vec![end(0.0), end(90.0)],
+            square: true,
+            ..Hull::default()
+        };
+        let f = afloat(&settings().float, &h, &sea()).unwrap();
+        let r = f.from(90.0).unwrap();
+        assert!((r.lean_deg - 90.0).abs() < 1.0, "{mass_up_m}: {r:?}");
+        // No lean belongs to two rests.
+        let all: f64 = f.rests.iter().map(|r| r.from_deg[1] - r.from_deg[0]).sum();
+        assert!(all < 360.1, "{mass_up_m}: {:?}", f.rests);
+    }
 }
 
 #[test]
@@ -292,10 +320,10 @@ mod launch {
         let v = sea_dragon(3.558e8);
         let hull = v.hull();
         let b = ballast(&s.float, &hull, &sea()).unwrap().unwrap();
-        let a = afloat(&s.float, &hull.with(b.wet_kg, b.at_m), &sea()).unwrap();
+        let a = afloat(&s.float, &hull.with(b.wet_kg, b.at_m, 0.0), &sea()).unwrap();
         let r = a.from(0.0).unwrap();
         // Its mouths are the zero of its hull's frame, under its foot.
-        let mouth_m = hull.with(b.wet_kg, b.at_m).mass_at_m - r.mass_over_m;
+        let mouth_m = hull.with(b.wet_kg, b.at_m, 0.0).mass_at_m - r.mass_over_m;
         let wet = Wet {
             liquid: &sea(),
             hull: &hull,

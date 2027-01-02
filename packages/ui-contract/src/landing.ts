@@ -1,3 +1,4 @@
+import type { FloatAsk, FloatRest, FloatSettling, Hull } from "./floating.ts";
 import { siteLaunchOf, type LandingTime, type Place } from "./place.ts";
 import type { Json } from "./json.ts";
 import { constant } from "./sheet.ts";
@@ -98,7 +99,7 @@ export interface DescentEvent {
 export interface DescentPlan {
   body: string;
   label: string;
-  lander: { name: string; mass_kg: number; [k: string]: unknown };
+  lander: { name: string; mass_kg: number; engine?: { propellant_kg: number; [k: string]: unknown } | null; [k: string]: unknown };
   entry: { altitude_m: number; speed_m_s: number; flight_path_deg: number };
   site: LandingSite;
   air_at_site: { density_kg_m3: number; sound_m_s: number; gas: string | null };
@@ -110,8 +111,10 @@ export interface DescentPlan {
   held_up?: { words: string; held: { is: "floats" | "too_heavy" | "too_hot"; [k: string]: unknown } };
   /** The deck it was asked to come down on, as asked. */
   deck?: LandingDeck;
-  /** landed, landed-on-a-bad-site, hard-landing, crash, burned-up, out-of-fuel, still-descending. */
+  /** landed, landed-on-a-bad-site, hard-landing, crash, burned-up, out-of-fuel, still-descending; on open liquid splashed-down, sinks or broken-by-the-splash. */
   verdict: string;
+  /** It came down on open liquid, on its own hull: how hard that hit, how it lies, and how it came to lie so. */
+  splash?: { liquid: { name: string; density_kg_m3: number; depth_m?: number }; hull: Hull; hit: { peak_g: number; speed_m_s: number }; afloat: { result: string; rests: FloatRest[]; why: string[] }; rest: FloatRest | null; settling: FloatSettling[] };
   descent: {
     /** `roll`: it came down on wings and wheels (LA3), and `touchdown_m_s` is how fast it sank. */
     outcome: { result: string; touchdown_m_s: number; duration_s: number; peak_g: number; peak_heat_w_cm2: number; propellant_used_kg: number; downrange_km: number; method: string; needs_engines: boolean; why: string[]; chute_terminal_m_s?: number; roll?: { speed_m_s: number; distance_m: number; seconds: number; approach_m_s: number; approach_deg: number; slowest_m_s: number; wheels_speed_m_s: number } };
@@ -193,6 +196,9 @@ export function landerOverhead<D extends { id: string; made: object }>(flown: re
 export const DESCENT_VERDICT_WORDS: Record<string, string> = {
   landed: "Lands safely",
   "landed-on-a-bad-site": "Gets down, onto bad ground",
+  "splashed-down": "Comes down on the liquid here and floats",
+  sinks: "Comes down on the liquid here and sinks",
+  "broken-by-the-splash": "Hits the liquid here too hard",
   "hard-landing": "Lands hard",
   crash: "Crashes",
   "burned-up": "Burns up on the way in",
@@ -306,9 +312,13 @@ export interface LandingDeck {
   name: string;
   rated_kg: number;
   radius_m: number;
+  /** A runway's length; `radius_m` is then half its width. */
+  length_m?: number;
   height_m: number;
   /** It takes hold of what comes down (a tower's arms): the craft needs nothing of its own to stand on. */
   catches?: boolean;
+  /** It floats: what holds it up, and the waves going by. `height_m` is then above that hull's own line. */
+  afloat?: { hull: Hull; waves?: NonNullable<FloatAsk["waves"]> };
 }
 
 /** A rocket on its pad at the site, or leaving it (LP3): what a seat needs to draw and fly the same one. */
@@ -479,7 +489,9 @@ export interface LandingGround {
   surfaceTilesAt: import("./session.ts").ViewSession["surfaceTilesAt"];
   planDescent: import("./session.ts").ViewSession["planDescent"];
   planAscent?: import("./session.ts").ViewSession["planAscent"];
+  floatCraft?: import("./session.ts").ViewSession["floatCraft"];
   planHop?: import("./session.ts").ViewSession["planHop"];
+  fuelLoads?: import("./session.ts").ViewSession["fuelLoads"];
   surveyCaves?: import("./session.ts").ViewSession["surveyCaves"];
   recordCaves?: import("./session.ts").ViewSession["recordCaves"];
   groundCharacter?: import("./session.ts").ViewSession["groundCharacter"];

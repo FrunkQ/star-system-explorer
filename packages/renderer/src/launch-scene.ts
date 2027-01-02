@@ -2,9 +2,10 @@
 // rocket as a thing of its own (ground-built.ts), and how each stands at a second of the climb. Pure.
 import type { AscentPlan, PartsPalette, StageHome } from "../../ui-contract/src/index.ts";
 import { builtModel, type BuiltStand, type BuiltThing } from "./ground-built.ts";
-import { launchPad, type LaunchPad, type PadLook } from "./launch-pad.ts";
+import { launchPad, noPad, type LaunchLook, type LaunchPad } from "./launch-pad.ts";
 import type { Library } from "./materials/library.ts";
 import { padCloud, type PadFire, type Puff } from "./launch-fire.ts";
+import { ridden, type Ridden } from "./float-ride.ts";
 import type { StagedRocket } from "./rocket-stages.ts";
 import type { BuildRecipe } from "./ship-build.ts";
 import type { Surface } from "./ship-mesh.ts";
@@ -26,18 +27,21 @@ export interface LaunchScene {
   end_z: number;
   /** How far the slab goes down to the lowest ground under it. */
   foundation_m: number;
+  /** It stands in a liquid: `ground_z` is that liquid's surface. */
+  afloat: boolean;
 }
 
 /** Where a rocket is held on a pad: at its widest foot. */
 export const padRocket = (r: StagedRocket) => ({ length_m: r.flown.length_m, width_m: r.foot_m, widths_m: r.widths_m });
 
 /** The pad a rocket stands on; a catch tower's arms wait where they will take the stage that flies home. */
-export function padFor(rocket: StagedRocket, look: PadLook, held_m?: number): LaunchPad {
+export function padFor(rocket: StagedRocket, look: LaunchLook, held_m?: number): LaunchPad {
+  if (look === "afloat") return noPad(padRocket(rocket));
   const wait = armsWait(rocket, held_m);
   return launchPad({ look, rocket: padRocket(rocket), ...(wait !== undefined ? { catch: { at_m: wait } } : {}) });
 }
 
-export function launchScene(rocket: StagedRocket, build: BuildRecipe, look: PadLook, palette: PartsPalette, albedo: Albedo, ground: { hi: number; lo: number }, forms?: Library, held_m?: number): LaunchScene | null {
+export function launchScene(rocket: StagedRocket, build: BuildRecipe, look: LaunchLook, palette: PartsPalette, albedo: Albedo, ground: { hi: number; lo: number }, forms?: Library, held_m?: number): LaunchScene | null {
   const pad = padFor(rocket, look, held_m);
   const moving = [...(pad.moves.catch?.arms ?? []).map((a) => a.key), ...pad.moves.arms.map((a) => a.key), ...pad.moves.clamps.map((c) => c.key)];
   // What is clipped to an arm or a clamp goes with it.
@@ -49,12 +53,12 @@ export function launchScene(rocket: StagedRocket, build: BuildRecipe, look: PadL
   for (const p of pad.build.parts) sets.get(goesWith(p.key!))!.add(p.key!);
   const things: BuiltThing[] = [];
   const thing = (id: string, name: string, model: BuiltThing["model"] | null) => model && things.push({ id, name, at_m: [0, 0], model, wrecked: false });
-  thing("pad", "launch pad", builtModel(pad.build, palette, albedo, 28, { only: sets.get(null)! }));
+  if (look !== "afloat") thing("pad", "launch pad", builtModel(pad.build, palette, albedo, 28, { only: sets.get(null)! }));
   for (const k of moving) thing(`pad/${k}`, k, builtModel(pad.build, palette, albedo, 12, { only: sets.get(k)! }));
   // A pad that waits for a craft coming down has nothing standing on it.
   if (held_m === undefined) for (const b of rocket.bodies) thing(`rocket/${b.key}`, b.name, builtModel(build, palette, albedo, 40, { only: new Set(b.parts), ...(forms ? { forms } : {}) }));
-  if (things[0]?.id !== "pad") return null;
-  return { pad, rocket, things, ground_z: ground.hi, foot_z: ground.hi + pad.stand_m, end_z: ground.hi + hangsAt(rocket, pad, held_m), foundation_m: ground.hi - ground.lo + 0.3 };
+  if (look === "afloat" ? !things.length : things[0]?.id !== "pad") return null;
+  return { pad, rocket, things, ground_z: ground.hi, foot_z: ground.hi + pad.stand_m, end_z: ground.hi + hangsAt(rocket, pad, held_m), foundation_m: ground.hi - ground.lo + 0.3, afloat: look === "afloat" };
 }
 
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -74,12 +78,14 @@ export function turnedTo(nose: V3): BuiltStand["axes"] {
 }
 
 /** How everything stands at a second of the climb, in the scene's order. */
-export function launchStands(s: LaunchScene, p: AscentPlan, t_s: number, home: StageHome | null = null): BuiltStand[] {
+export function launchStands(s: LaunchScene, p: AscentPlan, t_s: number, home: StageHome | null = null, ride: Ridden | null = null): BuiltStand[] {
   const poses = new Map(bodiesWithHome(p, s.rocket, home, s.foot_z, s.end_z, t_s).map((b) => [`rocket/${b.key}`, b]));
   const pad = padStands(s, padMoves(s.pad.moves.arms.length, p, t_s), armsShut(home, t_s));
   return s.things.map((t, i): BuiltStand => {
     const pose = poses.get(t.id);
-    return pose ? { origin: pose.at, axes: turnedTo(pose.nose), foundation_m: 0 } : pad[i]!;
+    if (!pose) return pad[i]!;
+    const stand = { origin: pose.at, axes: turnedTo(pose.nose), foundation_m: 0 };
+    return ride ? ridden(stand, ride, s.ground_z) : stand;
   });
 }
 /** How an empty pad stands for a craft its arms take at `held_s`: everything else is swung out of its way. */
@@ -133,4 +139,4 @@ function padStands(s: LaunchScene, moves: ReturnType<typeof padMoves>, shut: num
 export function launchCloud(s: LaunchScene, p: AscentPlan, wind: readonly [number, number], key: string): (t_s: number) => Puff[] {
   return padCloud(p, launchFire(s, wind), key);
 }
-export const launchFire = (s: LaunchScene, wind: readonly [number, number]): PadFire => ({ ground_z: s.ground_z, foot_z: s.foot_z, mouth_m: 0.5 * s.pad.radius_m, foot_m: s.rocket.foot_m, ways: s.pad.flame, length_m: s.rocket.flown.length_m, wind });
+export const launchFire = (s: LaunchScene, wind: readonly [number, number]): PadFire => ({ ground_z: s.ground_z, foot_z: s.foot_z, mouth_m: 0.5 * s.pad.radius_m, foot_m: s.rocket.foot_m, ways: s.pad.flame, length_m: s.rocket.flown.length_m, wind, ...(s.afloat ? { liquid: true } : {}) });

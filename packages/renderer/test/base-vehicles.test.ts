@@ -129,7 +129,7 @@ test("the first stands right inside a garage, whether its gate is up or down, an
   const off = Math.hypot((g.e - root.e) * m.plan.cell_m - vs[0]!.east_m, (g.n - root.n) * m.plan.cell_m - vs[0]!.north_m);
   assert.ok(off + vs[0]!.vehicle.size_m[0] / 2 <= 1.5 * m.plan.cell_m, `${off} m from its middle`);
   const as = (r: object) => { const x = { ...m, plan: { ...m.plan, rooms: m.plan.rooms.map((q) => ({ ...q, ...r })) } }; return parkFleet(x, chooseFleet(f, 60, base, x), palette, f.seed); };
-  assert.deepEqual(as({ gate_up: true }), vs);
+  assert.deepEqual(as({ shut: false }), vs);
   const by = as({ cover_m: 2 });
   assert.equal(by.length, vs.length);
   assert.equal(inside(by).length, 0);
@@ -137,12 +137,12 @@ test("the first stands right inside a garage, whether its gate is up or down, an
   for (const a of vs) for (const b of vs) if (a !== b) assert.ok(Math.hypot(a.east_m - b.east_m, a.north_m - b.north_m) > 12, `${a.id} and ${b.id}`);
 });
 
-test("a garage has room in it when its gate is up, and none when it is shut", () => {
+test("a garage has room in it behind its gate, and a wall behind that", () => {
   const shape = palette.parts.find((p) => p.id === "room-garage")!.shape;
   for (const style of [undefined, ...palette.room_styles!.filter((s) => !s.masses)]) {
     const at = { key: "g", shape, x0: 0, y: 0, z: 0, turn_deg: 0, upper: false, ...(style ? { style } : {}) };
     // Whether something of it fills the middle of the gate, a metre in, at a height.
-    const filled = (shut: boolean, x: number, z = -4.4) => roomPieces({ ...at, gate_up: !shut }, [at], "crew", "").some((p) => p.prism && p.x0 < x && p.x1 > x && ((o) => o.every(([a, b], i) => { const [c, d] = o[(i + 1) % o.length]!; return (c - a) * (z - b) - (d - b) * (0 - a) >= 0; }))(p.prism.foot));
+    const filled = (solid: boolean, x: number, z = -4.4) => roomPieces({ ...at, filled: solid }, [at], "crew", "").some((p) => p.prism && p.x0 < x && p.x1 > x && ((o) => o.every(([a, b], i) => { const [c, d] = o[(i + 1) % o.length]!; return (c - a) * (z - b) - (d - b) * (0 - a) >= 0; }))(p.prism.foot));
     const said = style?.id ?? "plain";
     for (const x of [0.3, 1, 2]) assert.ok(!filled(false, x), `${said}: open at ${x} m`);
     assert.ok(filled(true, 1.5) && [4.55, 4, 3.6].some((z) => filled(false, 1.5, z)), `${said}: shut, and a wall behind`);

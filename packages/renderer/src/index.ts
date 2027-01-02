@@ -141,8 +141,9 @@ export type { BayFacts, CompoundLayout, CompoundMember, CompoundRules, MountFact
 export { budgets, PAINT_SWATCHES, buildLayout, buildPieces, buildShape, buildSize, buildTotals, freePoints, fromLayout, frameOf, partAsBuilt, placeBuild, portFacts } from "./ship-build.ts";
 export { PARTS_YEAR, betterDriveYear, brokerDoors, brokerDrives, brokerRecipe, drawUp, driveFor, enginesThatFit, jobLegs, readFuelRecipes, waysOut } from "./ship-broker.ts";
 export type { BrokerCourse, BrokerDoors, BrokerDrive, BrokerJob, BrokerLeg, BrokerResult, BrokerSize, BrokerWayOut, FuelRecipes } from "./ship-broker.ts";
-export { doorPlaces, IN_WAYS, insideOf, insidePort, type DoorPlace, type Inside, type InWay, type Within } from "./inside.ts";
-export { DOOR_POSES, doorAsBuilt, doorLimits, doorSides, doorStates, withoutDoors, leafOf, takesDoor, usualDoor, type BuiltDoor, type DoorOpens, type DoorPose, type DoorSide } from "./doors.ts";
+export { doorOfPort, doorPlaces, IN_WAYS, insideOf, insidePort, wayClear, type DoorPlace, type Inside, type InWay, type Within } from "./inside.ts";
+export { designSizes, doorwayOf, acrossOf, withSizes } from "./door-sizes.ts";
+export { DOOR_POSES, doorAsBuilt, doorLimits, doorSides, doorStates, withoutDoors, leafOf, takesDoor, usualDoor, type BuiltDoor, type DoorOpens, type DoorPose, type DoorSide, builtShut } from "./doors.ts";
 export { ease as easeInOut, hangingOff, wayOut, MAX_DRAWN_RPM, ShipStand, shipPose, type ShipFrame, type ShipPose, carriedBy, sectionAxis, sectionId, steadyTurns, turnsSummed, withFloors, type SpinAbout, type StateTurns } from "./ship-states.ts";
 export { legsFor, stance, standOnLegs } from "./landing-legs.ts";
 export { addCrewWheel, crewWheelOf, setCrewWheel, spinCrewWheel, wheelLimits, wheelSection, WHEEL_ACROSS_M, WHEEL_FLOOR_MAX_M, WHEEL_PODS, type CrewWheel, type WheelAt, type WheelSettings } from "./crew-wheel.ts";
@@ -162,9 +163,10 @@ export { brightnessAt, edgeOnPaths, faceOnPaths, heightAt, markStrengthAt, SCAR_
 export type { DiscScars, Frame as ScarFrame, Ring as ScarRing, Ripple } from "./galaxy-marks.ts";
 // V3 gap item 14, stage 4: abilities (aerobraking, landing, skimming) size a shield, lift, legs, chute and scoop.
 export { stagedRocket, type RocketBody, type RocketJet, type StagedRocket } from "./rocket-stages.ts";
-export { CATCH_STANDS, launchPad, PAD_LOOKS, PAD_WORDS, type CatchArms, type CatchStand, type LaunchPad, type PadAsk, type PadLook } from "./launch-pad.ts";
+export { afloatRide, eased, lies, ridden, wavesFor, type Ridden } from "./float-ride.ts";
+export { CATCH_STANDS, launchPad, PAD_LOOKS, PAD_WORDS, type CatchArms, type CatchStand, type LaunchPad, type PadAsk, type PadLook, LAUNCH_LOOKS, LAUNCH_WORDS, noPad, type LaunchLook } from "./launch-pad.ts";
 export { hangsAt, homeAsk, homeBurn, homeFrom, homePose, homeView, inner } from "./stage-home.ts";
-export { TAKEOFF_CAMERAS, TAKEOFF_CAMERA_WORDS, TAKEOFF_FILM, HOME_FILM, ascentAt, placeOver, cutTakeoff, padCleared, padMoves, padWatch, rocketAt, takeoffClock, takeoffSpan, takeoffView, type TakeoffCamera, type TakeoffCut, type TakeoffShot } from "./takeoff-film.ts";
+export { TAKEOFF_CAMERAS, TAKEOFF_CAMERA_WORDS, TAKEOFF_FILM, HOME_FILM, ascentAt, placeOver, cutTakeoff, padCleared, padMoves, padWatch, rocketAt, takeoffClock, takeoffSpan, takeoffView, type TakeoffCamera, type TakeoffCut, type TakeoffShot, AFLOAT_FILM } from "./takeoff-film.ts";
 export { BIG_FLAME_K, exhaustOf, flameAt, flameBright, type RocketFlame, type Puff } from "./launch-fire.ts";
 export { catchStands, padFor, launchCloud, launchScene, launchStands, type LaunchScene } from "./launch-scene.ts";
 export type { LaunchFrame, PlacedFlame } from "./gpu-launch.ts";
@@ -193,7 +195,7 @@ export function stationLayer(...a: Parameters<typeof import("./gpu-station.ts").
   return async (d: StageDevice) => (await import("./gpu-station.ts")).stationLayer(...a)(d);
 }
 
-export { onPatch, curveDrop, eyeLevel, nearSea, swellSea, swellShare, descentTrack, floorFromRefusal, flownEyeZ, groundBack, groundColours, groundMesh, heightAt as groundHeightAt, horizonDistance, levelFor, localToDir, patchHasSea, patchKeys, patchPoint, seenAt, wetCover, COVER_ICE, readPatch, rockColour, siteFrame, sunSeenFrom, tileSpot, wetOnly } from "./surface-patch.ts";
+export { onPatch, curveDrop, eyeLevel, nearSea, swellSea, swellShare, descentTrack, floorFromRefusal, flownEyeZ, groundBack, groundColours, groundMesh, heightAt as groundHeightAt, horizonDistance, levelFor, localToDir, patchHasSea, patchKeys, patchPoint, seenAt, wetCover, COVER_ICE, readPatch, rockColour, siteFrame, sunSeenFrom, tileSpot, wetOnly, isSea } from "./surface-patch.ts";
 export type { GroundPoint, Patch, TileKey as SurfaceTileKey } from "./surface-patch.ts";
 // The baked ground below the fact floor (GU2).
 export { finestLevel, levelCentre, levelSpacing, stackPlan, stackSignature, STACK_HALF_TILES, STACK_LEVELS, STACK_N, STACK_PX_PER_SAMPLE, STACK_TILES, STACK_TOP, type GroundStack, type StackLevel, type StackView } from "./ground-stack.ts";
@@ -216,7 +218,7 @@ export { workedCells, workedMesh } from "./ground-worked.ts";
 export type { DrawnWork } from "./ground-works.ts";
 export { craterNear, craterOn, levellest, levelNear, patchRound, type Bowl, settleSet, type SetReader } from "./settle-set.ts";
 export { type DamWork } from "./settle-dam.ts";
-export { discSlopes, fresnel, MAX_TRAINS, readSeaOptics, ripplesLeft, SEA_STEPS, seaBody, seaGlint, seaWords, swellAt, trainsToDraw } from "./sea.ts";
+export { discSlopes, fresnel, MAX_TRAINS, readSeaOptics, ripplesLeft, SEA_STEPS, seaBody, seaGlint, seaWords, swellAt, trainsOf, trainsToDraw } from "./sea.ts";
 export type { SeaOptics, TrainDraw, WaveTrain } from "./sea.ts";
 export { airMass, rayleighPhase, skyIrradiance, skyRadiance, sunAt, sunFromAxes, sunDirection, sunTransmittance } from "./surface-sky.ts";
 export { prepare, type Prepared } from "./surface.ts";
@@ -243,7 +245,7 @@ export { drawGlares, drawHung, drawLine, LOOK_DOWN, standOff, type Hung, type Se
 export { deepOf, digReach, movedBy, pitOf, tipOf, type Dig } from "./base-digs.ts";
 export { comesToBases, flatOnceWorked, flatRound, fleetSpot, layRound, parkedAt, readBaseRules, readMotors, roundToPut, shortName, vehiclesToPut, afloatWords, wetRound, type Motors, type Round } from "./base-round.ts";
 export { besideLiquid, shoreward, dockAt, findDock, isDock, liquidDensity, liquidOfPatch, liquidOfRivers, readWet, SHORE_WITHIN_M, shoreside, shoresideStands, type Dock, type LiquidAt, type Shoreside, type Wet } from "./base-shore.ts";
-export { draughtOf, floats, floatHullOf, lineOf, type Hull as FloatHull, type Liquid } from "./floating.ts";
+export { draughtOf, floats, floatHullOf, kernelHullOf, lineOf, type Hull as FloatHull, type Liquid } from "./floating.ts";
 export { chooseFleet, fleetFor, fleetOfBuild, parkFleet, peopleOf, type FleetOne, type Parked } from "./base-vehicles.ts";
 export { DIRT, dirtOf, drivenIn, type Dirt } from "./vehicle-dirt.ts";
 export { grownMine, minedFor, roomsOnDug, type MineGrown, type WorkedAt } from "./mine-growth.ts";

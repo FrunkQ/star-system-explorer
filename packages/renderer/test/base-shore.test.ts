@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { builtModel, builtPoint, chooseFleet, dockAt, draughtOf, everyPart, fleetOfBuild, findDock, floatHullOf, groundReach, layRound, planOfBuild, floats, isDock, liquidOfRivers, makeBase, parkFleet, peopleOf, placeBuild, standBuilt, shoreside, shoresideStands, type BuildRecipe, type LiquidAt, type MadeBase, type Wet } from "../src/index.ts";
-import { baseVehicles, type BaseDesignRules, type BaseSums, type PartsPalette } from "../../ui-contract/src/index.ts";
+import { builtModel, builtPoint, chooseFleet, dockAt, draughtOf, everyPart, kernelHullOf, fleetOfBuild, findDock, floatHullOf, groundReach, layRound, planOfBuild, floats, isDock, liquidOfRivers, makeBase, parkFleet, peopleOf, placeBuild, standBuilt, shoreside, shoresideStands, type BuildRecipe, type LiquidAt, type MadeBase, type Wet } from "../src/index.ts";
+import { baseVehicles, type BaseDesignRules, type BaseSums, type FloatPlan, type PartsPalette } from "../../ui-contract/src/index.ts";
 
 const pack = (p: string) => JSON.parse(readFileSync(new URL(`../../../${p}/pack.json`, import.meta.url), "utf8"));
 const parts = pack("packs/base-parts").provides.other;
@@ -169,4 +169,28 @@ test("no dock goes out from a liquid that stands over the land beside it like a 
   const sea = (deep: (x: number) => number) => (x: number) => (x > 100 ? { level_m: 0, depth_m: deep(x) } : null);
   assert.ok(findDock(sea((x) => 0.2 * (x - 100)), palette, o));
   assert.equal(findDock(sea(() => 300), palette, o), null);
+});
+
+test("the kernel floats each boat and dock just as deep, level, and says what waves do to it", async () => {
+  const { nodeKernel } = await import("../../ui-contract/test/node-kernel.ts");
+  const k = nodeKernel();
+  const waves = [{ wavelength_m: 40, amplitude_m: 0.5, period_s: 5.06, along_deg: 30 }];
+  try {
+    for (const v of boats) {
+      const model = builtModel(kept.get(v.id)!, palette)!;
+      const h = kernelHullOf(v.id, model.floats!, model.bounds);
+      // It covers as much of the surface as its parts say.
+      const s = h.stations;
+      const area = s.slice(1).reduce((t, q, i) => t + ((q.width_m + s[i]!.width_m) / 2) * (q.at_m - s[i]!.at_m), 0);
+      assert.ok(Math.abs(area / model.floats!.waterplane_m2 - 1) < 0.01, `${v.id}: ${area}`);
+      const r = (await k.client.call({ op: "float_craft", fixture: "Earth", quick: true, lat_deg: 26, lon_deg: -97.16, hull: h, lean_deg: 90, waves } as never)) as unknown as { float?: FloatPlan };
+      assert.ok(r.float, JSON.stringify(r));
+      const { rest, liquid, rides } = r.float;
+      assert.equal(rest?.way, "level", v.id);
+      assert.ok(Math.abs(rest.under_m / draughtOf(model.floats!, liquid.density_kg_m3) - 1) < 0.02, `${v.id}: ${rest.under_m} m under`);
+      assert.ok(rides![0]!.rise_m > 0.05 && rides![0]!.rise_m < 1.5 && rides![0]!.lean_deg > 0.2, JSON.stringify(rides));
+    }
+  } finally {
+    await k.close();
+  }
 });

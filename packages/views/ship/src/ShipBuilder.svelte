@@ -11,7 +11,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { modelOfPose, poseOfModel, type OrbitCam } from "../../../renderer/src/index.ts";
-  import { PAINT_SWATCHES, SIMPLE_LIGHTS, indoorLights, lightsSetting, windowed, assemblyAt, assemblySteps, heldBuilds, rocketLine, rocketRecipe, type CraftDesign, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, ShipStand, turnsSummed, withFloors, sectionAxis, type ShipFrame, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily, hullIs, addCrewWheel, crewWheelOf, setCrewWheel, spinCrewWheel, wheelLimits, wheelSection, WHEEL_ACROSS_M, WHEEL_PODS, movingHits, type CrewWheel, type MovingHit, type WheelAt, type WheelSettings, PARTS_YEAR, brokerDoors, DOOR_POSES, doorAsBuilt, doorLimits, doorSides, doorStates, leafOf, takesDoor, usualDoor, withoutDoors, type BuiltDoor, type DoorOpens, type DoorPose, type DoorSide } from "../../../renderer/src/index.ts";
+  import { PAINT_SWATCHES, SIMPLE_LIGHTS, indoorLights, lightsSetting, windowed, assemblyAt, assemblySteps, heldBuilds, rocketLine, rocketRecipe, type CraftDesign, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, ShipStand, turnsSummed, withFloors, sectionAxis, type ShipFrame, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily, hullIs, addCrewWheel, crewWheelOf, setCrewWheel, spinCrewWheel, wheelLimits, wheelSection, WHEEL_ACROSS_M, WHEEL_PODS, movingHits, type CrewWheel, type MovingHit, type WheelAt, type WheelSettings, PARTS_YEAR, brokerDoors, DOOR_POSES, doorAsBuilt, doorLimits, doorSides, doorStates, leafOf, takesDoor, usualDoor, withoutDoors, type BuiltDoor, type DoorOpens, type DoorPose, type DoorSide, builtShut } from "../../../renderer/src/index.ts";
   import { pictureFrame, pictureNow, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, readPartsFile, type PartsFile, rangeRings, sayNumber, shipRecordOf, stackPalette, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords, sensorWords, seenFromPresent, statesFor, spinSection, stateName, type ShipState, type ShipSpin, type WheelKit } from "../../../ui-contract/src/index.ts";
   import { CALM, FACE_IRIS, FACE_STYLES, FACE_STYLE_WORDS, FacePlay, poseOf, type FacePose, type FaceWear, type PoseData } from "../../../renderer/src/index.ts";
   import { facesHere } from "../../../ui-contract/src/index.ts";
@@ -546,7 +546,7 @@
   };
   // --- a door for craft to go through (doors.ts): one record on the part, and a pose for it in the ship's states ---
   const DOOR_SIDES: readonly [DoorSide, string][] = [["nose", "Front end"], ["stern", "Back end"], ["top", "Top"], ["underside", "Underside"], ["starboard", "Starboard side"], ["port-side", "Port side"]];
-  const DOOR_WAYS: readonly [DoorOpens, string][] = [["leaves", "Two leaves"], ["slide", "Slides apart"], ["ramp", "Ramp"]];
+  const DOOR_WAYS: readonly [DoorOpens, string][] = [["leaves", "Two leaves"], ["slide", "Slides apart"], ["ramp", "Ramp"], ["up", "Swings up"]];
   function addDoor(keys: string[], p: Part) {
     push();
     edit(keys, (b) => ({ ...b, door: usualDoor(p) }));
@@ -556,13 +556,15 @@
   }
   function removeDoor(keys: string[]) {
     push();
-    edit(keys, ({ door: _d, shut: _s, ...own }) => own);
+    edit(keys, ({ door: _d, shut: _s, visitors: _v, ...own }) => own);
     ownStates = withoutDoors(ownStates, keys, recipe.parts.some((b) => b.door));
     if (!ownStates.some((s) => s.id === shownState)) shownState = ownStates[0]?.id ?? null;
   }
   const setDoor = (keys: string[], to: Partial<BuiltDoor>) => edit(keys, (b) => (b.door ? { ...b, door: { ...b.door, ...to } } : b));
   /** Whether a door stands shut in the state shown. */
-  const doorShut = (b: BuiltPart): boolean => ((p) => (p ? p === "shut" : b.shut === true))(states.find((s) => s.id === shownState)?.poses?.[b.key]);
+  const doorShut = (b: BuiltPart): boolean => ((p) => (p ? p === "shut" : builtShut(b)))(states.find((s) => s.id === shownState)?.poses?.[b.key]);
+  /** The room behind a part's door, or behind the gate it comes with. */
+  const behindOf = (key: string) => layout?.placed.find((q) => q.key === key)?.behind;
   function standDoor(keys: string[], pose: DoorPose) {
     push();
     if (!ownStates.length) return void edit(keys, (b) => ({ ...b, shut: pose === "shut" }));
@@ -578,7 +580,7 @@
       grew = false;
       for (const b of recipe.parts) if (b.on && gone.has(b.on) && !gone.has(b.key)) (gone.add(b.key), (grew = true));
     }
-    const doors = recipe.parts.filter((b) => b.door && gone.has(b.key)).map((b) => b.key);
+    const doors = recipe.parts.filter((b) => (b.door || behindOf(b.key)) && gone.has(b.key)).map((b) => b.key);
     recipe = { ...recipe, parts: recipe.parts.filter((b) => !gone.has(b.key)) };
     if (doors.length) {
       ownStates = withoutDoors(ownStates, doors, recipe.parts.some((b) => b.door));
@@ -1187,7 +1189,7 @@
       const p = partOf(b.part);
       const i = (seen.get(b.part) ?? 0) + 1;
       seen.set(b.part, i);
-      if (b.door && p) return { key: b.key, part: { ...p, id: `${p.id}.door`, motion: { kind: "hinge" as const, axis: [1, 0, 0] as [number, number, number], poses: { open: 0, shut: 0 } } }, name: `${p.name}${many.get(b.part)! > 1 ? ` ${i}` : ""}`, ...(b.on !== undefined ? { on: b.on } : {}) };
+      if (p && (b.door || behindOf(b.key))) return { key: b.key, part: { ...p, id: `${p.id}.door`, motion: { kind: "hinge" as const, axis: [1, 0, 0] as [number, number, number], poses: { open: 0, shut: 0 } } }, name: `${p.name}${many.get(b.part)! > 1 ? ` ${i}` : ""}`, ...(b.on !== undefined ? { on: b.on } : {}) };
       return { key: b.key, part: p, name: `${p?.name ?? b.part}${many.get(b.part)! > 1 ? ` ${i}` : ""}`, ...(b.on !== undefined ? { on: b.on } : {}) };
     });
   });
@@ -1231,6 +1233,12 @@
   let root = $state<HTMLElement | null>(null);
   const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen() : root?.requestFullscreen?.())?.catch?.(() => {});
 </script>
+
+{#snippet stands(b: BuiltPart, keys: string[])}
+  <div class="seg" role="group" aria-label="The door in the state shown">{#each DOOR_POSES as p (p)}<button type="button" aria-pressed={doorShut(b) === (p === "shut")} onclick={() => standDoor(keys, p)} data-door-stands={p}>{p === "open" ? "Open" : "Shut"}</button>{/each}</div>
+  <p class="note">{shownState ? `Open or shut in the state shown: ${stateName(states.find((s) => s.id === shownState) ?? { id: shownState })}. ` : ""}Attach another craft to this one and it can stand inside, if its own size fits.</p>
+  <label class="check"><input type="checkbox" checked={b.visitors !== false} onchange={(e) => { const on = e.currentTarget.checked; push(); edit(keys, ({ visitors: _v, ...own }) => (on ? own : { ...own, visitors: false })); }} data-door-visitors /> Opens by itself for a craft that comes</label>
+{/snippet}
 
 <svelte:document onpointermove={docMove} onpointerup={docUp} onkeydown={key} />
 
@@ -1438,13 +1446,17 @@
                   {#if end && d.opens === "ramp"}
                     <div class="row"><label for="d-falls" title="How far past level the ramp goes, to reach the ground">Ramp drops</label><input id="d-falls" type="range" min="0" max="45" step="0.5" value={d.falls_deg ?? 0} onpointerdown={push} oninput={(e) => setDoor(grp, { falls_deg: +e.currentTarget.value })} data-door-falls /><output>{Math.round(d.falls_deg ?? 0)}°</output></div>
                   {/if}
-                  <div class="seg" role="group" aria-label="The door in the state shown">{#each DOOR_POSES as p (p)}<button type="button" aria-pressed={doorShut(chosen.built) === (p === "shut")} onclick={() => standDoor(grp, p)} data-door-stands={p}>{p === "open" ? "Open" : "Shut"}</button>{/each}</div>
-                  <p class="note">{shownState ? `Open or shut in the state shown: ${stateName(states.find((s) => s.id === shownState) ?? { id: shownState })}. ` : ""}Attach another craft to this one and it can stand inside, if its own size fits.</p>
+                  {@render stands(chosen.built, grp)}
                   <div><button type="button" class="btn small" onclick={() => removeDoor(grp)} data-door-remove>Remove the door</button></div>
                 {:else}
                   <div><button type="button" class="btn small" onclick={() => addDoor(grp, whole)} data-door-add>Add a door</button></div>
                   <p class="note">It opens and shuts, and another craft can dock or park inside.</p>
                 {/if}
+              </div>
+            {:else if !readonly && chosen.behind}
+              <div class="sect" data-door="gate">
+                <span class="lbl">Gate</span>
+                {@render stands(chosen.built, grp)}
               </div>
             {/if}
             <div class="sect">

@@ -1,6 +1,6 @@
 // What stands on the ground round a landing site (GC1): the campaign's landed constructs near it, each with what its
 // model is rebuilt from, so the game master's screen and every seat draw the same things. Reads only.
-import { buildOf, designById, designOf, designRefOf, DESIGN_FIELD, factOf, flownAs, navShipOf, shipRecordOf, stackPalette, tableOf, type BuiltFrom, type LandingBuilt, type Json, type NavShip, type Part, type PlayerSubject, type ShipChoice, type ViewSession } from "../../../ui-contract/src/index.ts";
+import { buildOf, craftStateOf, DOORS_FIELD, doorsStand, STATE_FIELD, withDoorsAs, designById, designOf, designRefOf, DESIGN_FIELD, factOf, flownAs, navShipOf, shipRecordOf, stackPalette, tableOf, type BuiltFrom, type LandingBuilt, type Json, type NavShip, type Part, type PlayerSubject, type ShipChoice, type ViewSession } from "../../../ui-contract/src/index.ts";
 import { drivenIn, heldBuilds, lookOf } from "../../../renderer/src/index.ts";
 
 /** How far off things are drawn, and the most of them: nearest first. Two large bases with what they drive. */
@@ -24,13 +24,19 @@ export function packPartsOf(session: Pick<ViewSession, "stack">, build: unknown)
  * ship's record (or `nav`, a party ship's) with its design's style. Null when it says none of them: it has a place,
  * and no picture.
  */
-export async function builtFrom(session: ViewSession, subject: PlayerSubject | undefined, nav: string | NavShip | null): Promise<BuiltFrom | null> {
+export async function builtFrom(session: ViewSession, subject: PlayerSubject | undefined, nav: string | NavShip | null, now_s = Infinity): Promise<BuiltFrom | null> {
   const fact = subject ? factOf(subject, DESIGN_FIELD) : undefined;
   const own = subject ? buildOf(fact) : null;
   const ref = designRefOf(fact);
   const named = !own && ref ? await designById(session as Parameters<typeof designById>[0], ref) : null;
   const made = named?.design.made as { build?: unknown; stated?: unknown } | undefined;
-  const build = own ?? (made?.build as Record<string, unknown> | undefined) ?? null;
+  const plan = own ?? (made?.build as Record<string, unknown> | undefined) ?? null;
+  // A door asked to open by itself stands so, whatever its build or its state says (DK2).
+  const states = named?.design.states;
+  const kept = craftStateOf(subject ? factOf(subject, STATE_FIELD) : undefined)?.state;
+  const { poses } = doorsStand(subject ? factOf(subject, DOORS_FIELD) : undefined, (states?.find((s) => s.id === kept) ?? states?.[0])?.id ?? null, now_s);
+  const parts_of = plan as { parts: { key: string }[] } | null;
+  const build = parts_of?.parts ? (withDoorsAs(parts_of, null, poses).build as Record<string, unknown>) : plan;
   const brought = packPartsOf(session, build);
   const parts = brought.length ? { parts: brought } : {};
   if (nav === null) return build ? plain<BuiltFrom>({ build, ...parts }) : null;
@@ -38,7 +44,7 @@ export async function builtFrom(session: ViewSession, subject: PlayerSubject | u
   if (!r.ok) return build ? plain<BuiltFrom>({ build, ...parts }) : null;
   // A design from a pack brings its own paint and states; one that gives no paint is somebody's known craft, so no
   // stripe or number is made up for it (livery.ts `standardLivery`).
-  const paint = named ? { look: { bands: [], number: null, ...lookOf(named.design) }, ...(named.design.states ? { states: named.design.states } : {}) } : {};
+  const paint = named ? { look: { bands: [], number: null, ...lookOf(named.design) }, ...(states ? { states: states.map((s) => (parts_of?.parts ? withDoorsAs(parts_of, s, poses).state! : s)) } : {}) } : {};
   const recipe = subject ? designOf(fact) : null;
   const sums = build ? null : await session.shipSums({ ship: r.ship }).catch(() => null);
   return plain<BuiltFrom>({ ship: r.ship, needs: sums?.ok ? sums.sums.needs : null, style: recipe?.style ?? "", seed: recipe?.seed ?? 1, ...(recipe?.overrides ? { overrides: recipe.overrides } : {}), ...(build ? { build } : {}), ...parts, ...paint });
@@ -136,7 +142,7 @@ export async function builtRound(
   const out = await Promise.all(
     near.map(async ({ s, g }): Promise<LandingBuilt | null> => {
       const c = subjects.find((x) => x.address === s.construct);
-      const model = await builtFrom(session, c, c ? navShipOf(factOf(c, "construct.nav_ship"), a.choices) : null);
+      const model = await builtFrom(session, c, c ? navShipOf(factOf(c, "construct.nav_ship"), a.choices) : null, a.since_present_s);
       const known = session.knownTo ? await session.knownTo(s.construct) : null;
       const hidden = !!known?.ok && tableOf(known.value)?.landmark === "gm_only";
       // Its own drives are read only for a thing that has wheels to drive on.

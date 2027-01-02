@@ -52,7 +52,7 @@ import { castShadows, createSunShadow } from "./gpu-shadow.ts";
 import { GROUND_MARCH, type GroundClipmap } from "./ground-clipmap.ts";
 import type { Library } from "./materials/library.ts";
 import { createLaunch, type LaunchFrame, type LaunchOnGround } from "./gpu-launch.ts";
-import { discSlopes, frothToDraw, MAX_TRAINS, RIPPLES, ripplesLeft, SHOAL, trainsToDraw, type SeaOptics, type TrainDraw } from "./sea.ts";
+import { discSlopes, frothToDraw, MAX_TRAINS, RIPPLES, ripplesLeft, SHOAL, type SeaOptics, trainsOf } from "./sea.ts";
 import { Discard, Fn, If, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fract, fwidth, length, log, max, min, mix, normalize, normalWorld, modelWorldMatrix, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, uniformArray, vec2, vec3, vec4, acos, atan, clamp, sign, texture, uv, varying, cubeTexture, cameraProjectionMatrix, positionView, neutralToneMapping } from "three/tsl";
 import { createLampNodes } from "./gpu-lights.ts";
 import { airHere, NO_AIR, type StageLight } from "./lights.ts";
@@ -292,35 +292,6 @@ export const RIVER_RIPPLES = [
 ] as const;
 /** Froth on a river where no sea sends the liquid's own froth reflectance (sea foam's, about 0.6; a stand-in). */
 const RIVER_FOAM_ALBEDO = 0.6;
-
-/**
- * The wind-sea drawn on the water (V10k): a few long-crested deep-water wave trains round the wind's direction, each
- * with its own wavelength and the deep-water dispersion ω² = g k, scaled so their combined variance is the kernel's
- * significant height (Hs = 4σ). Wavelength ratio to the peak, angle from the wind (radians), share of amplitude and
- * phase. A stand-in for a full spectrum (fudge register).
- */
-export const WAVE_TRAINS: readonly (readonly [number, number, number, number])[] = [
-  [1, 0, 0.6, 0],
-  [0.62, 0.45, 0.4, 1.7],
-  [1.5, -0.35, 0.45, 4.1],
-  [0.4, -0.8, 0.25, 2.9],
-];
-/** The peak train's amplitude for a significant height: Σ (A·share)²/2 = (Hs/4)². */
-export function waveAmplitude(wave_m: number): number {
-  const sum = WAVE_TRAINS.reduce((t, w) => t + w[2] * w[2], 0);
-  return (Math.max(0, wave_m) / 4) * Math.sqrt(2 / sum);
-}
-
-/** The stand-in trains for a significant height and peak period (V10k), in the form the shader draws. */
-export function standInTrains(wave_m: number, period_s: number, dir_rad: number, gravity_m_s2: number): TrainDraw[] {
-  if (!(wave_m > 0 && period_s > 0)) return [];
-  const kPeak = (4 * Math.PI * Math.PI) / (gravity_m_s2 * period_s * period_s);
-  const a = waveAmplitude(wave_m);
-  return WAVE_TRAINS.map(([len, ang, share, ph]) => {
-    const k = kPeak / len;
-    return { k, a: a * share, w: Math.sqrt(gravity_m_s2 * k), dir: dir_rad + ang, phase: ph };
-  });
-}
 
 /**
  * The mean share of a foam cell its soft streak covers: an ellipse fading from 0.35 to 0.95 of the cell's half-size,
@@ -1603,7 +1574,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       // The shadow pass's key: where it stands and how it is set (it re-settles as the drawn ground under it sharpens);
       // the ship's model only by its identity, never its mesh's numbers.
       if (l?.ship && l.ship !== keyShip) (keyShip = l.ship), shipN++;
-      landerKey = l ? `${l.at_m}|${Math.round(l.ground_m * 1000)}|${l.slope?.map((v) => Math.round(v * 1e4)) ?? ""}|${l.legs_m?.map((v) => Math.round(v * 1000)) ?? ""}|${l.height_m}|${l.ship ? shipN : 0}|${l.heading_deg}|${Math.round((l.next ?? 0) * 200)}|${l.flight ? `${l.flight.up.map((v) => Math.round(v * 1e3))}|${l.flight.legs_out}|${l.flight.chute_m > 0}` : ""}` : "";
+      landerKey = l ? `${l.at_m}|${Math.round(l.ground_m * 1000)}|${l.slope?.map((v) => Math.round(v * 1e4)) ?? ""}|${l.up?.map((v) => Math.round(v * 500)) ?? ""}|${l.legs_m?.map((v) => Math.round(v * 1000)) ?? ""}|${l.height_m}|${l.ship ? shipN : 0}|${l.heading_deg}|${Math.round((l.next ?? 0) * 200)}|${l.flight ? `${l.flight.up.map((v) => Math.round(v * 1e3))}|${l.flight.legs_out}|${l.flight.chute_m > 0}` : ""}` : "";
     },
     setBuilt(things, lamp, soil, library) {
       builtHere.set(things, lamp, soil, library);
@@ -1839,7 +1810,6 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       uLow.value = 0;
       const sea = f.sea;
       uEyeXY.value.set(f.eye[0], f.eye[1], 0);
-      const { trains } = trainsToDraw(sea?.optics ?? {}, sea ? standInTrains(sea.wave_m, sea.period_s, sea.dir_rad, sea.gravity_m_s2) : []);
       uRipples.value = ripplesLeft(f.wave_slopes ?? GLINT_FALLBACK.slope_variance, trains);
       uWind.value = trains[0]?.dir ?? 0;
       uGravity.value = sea?.gravity_m_s2 ?? f.weather?.gravity_m_s2 ?? 9.8;
@@ -1852,6 +1822,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         uLightAt[i]!.value.set(...x.dir, discSlopes(x.half));
         uLightRgb[i]!.value.set(x.light[0] * T[0]!, x.light[1] * T[1]!, x.light[2] * T[2]!);
       });
+      const trains = trainsOf(sea);
       trains.forEach((t, i) => (uTrain[i]!.value.set(t.k, t.a, t.w, t.dir), (uTrainPh[i]!.value = t.phase)));
       const froth = sea?.optics ? frothToDraw(sea.optics, sea.dir_rad) : null;
       uFoamCover.value = froth?.cover ?? 0;

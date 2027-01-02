@@ -86,6 +86,8 @@ mod copy_tests;
 mod cosmos;
 mod dams;
 mod descent;
+#[cfg(test)]
+mod doors_tests;
 mod dressing;
 #[cfg(test)]
 mod dressing_tests;
@@ -153,6 +155,9 @@ mod from_here_tests;
 mod from_star_tests;
 #[cfg(test)]
 mod frozen_sea_air_tests;
+mod fuelling;
+#[cfg(test)]
+mod fuelling_tests;
 mod galaxies;
 #[cfg(test)]
 mod galaxy_figures_tests;
@@ -368,6 +373,9 @@ mod trust;
 mod trust_tests;
 #[cfg(test)]
 mod universe_pack_tests;
+mod visit;
+#[cfg(test)]
+mod visit_tests;
 mod voyage;
 #[cfg(test)]
 mod wake_tests;

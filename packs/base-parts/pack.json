@@ -99725,6 +99725,15 @@
     {
      "format": "sse.design/1",
      "id": "landing-pad",
+     "sizes": {
+      "across_m": {
+       "": [
+        9.61,
+        24,
+        24.5
+       ]
+      }
+     },
      "name": "Landing pad",
      "class": "site",
      "about": "A marked eight-sided tile, edge lights, two lit masts",
@@ -99860,6 +99869,15 @@
     {
      "format": "sse.design/1",
      "id": "hulk",
+     "sizes": {
+      "across_m": {
+       "": [
+        10.15,
+        12.89,
+        28.16
+       ]
+      }
+     },
      "name": "Old hulk",
      "class": "site",
      "about": "A ship that came down and stayed: engines cold, ribs showing, somebody's lamp over the hole in its side",
@@ -99881,6 +99899,15 @@
     {
      "format": "sse.design/1",
      "id": "scrap-yard",
+     "sizes": {
+      "across_m": {
+       "": [
+        5.44,
+        14.54,
+        14.63
+       ]
+      }
+     },
      "name": "Scrap yard",
      "class": "site",
      "about": "A heap, crates and spars behind a fence of old deck plate",
@@ -99902,6 +99929,15 @@
     {
      "format": "sse.design/1",
      "id": "ground-base",
+     "sizes": {
+      "across_m": {
+       "": [
+        12.81,
+        28,
+        28
+       ]
+      }
+     },
      "name": "Ground base",
      "class": "site",
      "about": "Upright habitat cans on a slab, joined at a node, with a dish and a lit mast",
@@ -99999,6 +100035,65 @@
     {
      "format": "sse.design/1",
      "id": "modular-base",
+     "sizes": {
+      "across_m": {
+       "": [
+        11.2,
+        43.85,
+        39.67
+       ]
+      },
+      "doors": {
+       "garage": {
+        "open_m": [
+         -4.9,
+         4.9,
+         0,
+         3.34
+        ],
+        "face_m": 5.4,
+        "floor_m": 0,
+        "walls": [
+         [
+          0,
+          1,
+          0,
+          3.34
+         ],
+         [
+          0,
+          -1,
+          0,
+          0
+         ],
+         [
+          0,
+          0,
+          1,
+          5.4
+         ],
+         [
+          1,
+          0,
+          0,
+          4.9
+         ],
+         [
+          0,
+          0,
+          -1,
+          4.22
+         ],
+         [
+          -1,
+          0,
+          0,
+          4.9
+         ]
+        ]
+       }
+      }
+     },
      "name": "Modular base",
      "class": "site",
      "about": "Prefabricated rooms on legs, joined into one base: command, quarters, a mess hall, round-ended modules, a garage and an airlock",
@@ -100201,6 +100296,15 @@
     {
      "format": "sse.design/1",
      "id": "light-tower",
+     "sizes": {
+      "across_m": {
+       "": [
+        15.4,
+        3,
+        3
+       ]
+      }
+     },
      "name": "Light tower",
      "class": "site",
      "about": "A tall mast on a small slab with one great lamp that lights the ground all round it",
@@ -100236,6 +100340,15 @@
     {
      "format": "sse.design/1",
      "id": "air-plant",
+     "sizes": {
+      "across_m": {
+       "": [
+        55.71,
+        68,
+        68
+       ]
+      }
+     },
      "name": "Air plant",
      "class": "site",
      "about": "A terraforming plant: three great process towers over their tanks, vents and cooling panels",
@@ -100432,6 +100545,15 @@
     {
      "format": "sse.design/1",
      "id": "launch-pad-apollo",
+     "sizes": {
+      "across_m": {
+       "": [
+        166.64,
+        244,
+        469.93
+       ]
+      }
+     },
      "name": "Launch pad, Moon rocket",
      "class": "site",
      "about": "A raised pad with a flame trench, a steel mount and a tall red tower, for a rocket the size of a Saturn V",
@@ -100775,6 +100897,15 @@
     {
      "format": "sse.design/1",
      "id": "launch-pad-modern",
+     "sizes": {
+      "across_m": {
+       "": [
+        102.85,
+        75.6,
+        75.6
+       ]
+      }
+     },
      "name": "Launch pad, modern",
      "class": "site",
      "about": "A low mount, a slim walled tower with one crew arm, and four lightning masts, for a rocket 70 m tall",
@@ -101000,6 +101131,15 @@
     {
      "format": "sse.design/1",
      "id": "launch-pad-frontier",
+     "sizes": {
+      "across_m": {
+       "": [
+        24.99,
+        18,
+        18
+       ]
+      }
+     },
      "name": "Launch pad, frontier",
      "class": "site",
      "about": "A steel ring on legs over a cone, a light mast and two tanks, for a rocket 30 m tall",
@@ -101084,6 +101224,15 @@
     {
      "format": "sse.design/1",
      "id": "launch-pad-catch",
+     "sizes": {
+      "across_m": {
+       "": [
+        157.22,
+        136.09,
+        136.09
+       ]
+      }
+     },
      "name": "Launch pad, catch tower",
      "class": "site",
      "about": "A lattice tower with two long arms that stack a rocket and catch its stages, a low mount and a flame trench, for a rocket 121 m tall",
@@ -101307,6 +101456,15 @@
     {
      "format": "sse.design/1",
      "id": "turnstone",
+     "sizes": {
+      "across_m": {
+       "landed": [
+        8.22,
+        7.15,
+        5.35
+       ]
+      }
+     },
      "name": "Turnstone open lander",
      "class": "ship",
      "about": "A lander for worlds with no air: a cabin for four on an open frame, four round tanks of hydrogen and oxygen, and four engines under the deck. It can come down on the Moon and fly back to orbit",
@@ -101558,6 +101716,15 @@
     {
      "format": "sse.design/1",
      "id": "fulmar",
+     "sizes": {
+      "across_m": {
+       "landed": [
+        11.91,
+        8.82,
+        7.7
+       ]
+      }
+     },
      "name": "Fulmar vehicle lifter",
      "class": "ship",
      "about": "An open drop ship for worlds with little or no air. It carries a truck or a rover under its deck, comes down over the spot on tall legs, lets go, and leaves the vehicle standing there to be driven away",
@@ -101854,6 +102021,154 @@
     {
      "format": "sse.design/1",
      "id": "kittiwake",
+     "sizes": {
+      "across_m": {
+       "space": [
+        37.43,
+        23.1,
+        9.66
+       ],
+       "entry": [
+        37.43,
+        23.1,
+        9.15
+       ],
+       "landed": [
+        37.43,
+        23.1,
+        11.69
+       ],
+       "unloading": [
+        41.79,
+        23.1,
+        12.19
+       ]
+      },
+      "doors": {
+       "hold": {
+        "open_m": [
+         -4.1,
+         4.1,
+         -1.79988,
+         2.70012
+        ],
+        "face_m": 0,
+        "floor_m": -1.79988,
+        "walls": [
+         [
+          0,
+          0,
+          -1,
+          5.314508
+         ],
+         [
+          0,
+          0,
+          1,
+          -0.185492
+         ],
+         [
+          0.678149,
+          -0.734924,
+          0,
+          4.192064
+         ],
+         [
+          0.928516,
+          0.371291,
+          0,
+          4.501952
+         ],
+         [
+          0.566434,
+          0.824107,
+          0,
+          3.876819
+         ],
+         [
+          0,
+          1,
+          0,
+          2.914508
+         ],
+         [
+          -0.566434,
+          0.824107,
+          0,
+          3.876819
+         ],
+         [
+          -0.928516,
+          0.371291,
+          0,
+          4.501952
+         ],
+         [
+          -0.678149,
+          -0.734924,
+          0,
+          4.192064
+         ],
+         [
+          0,
+          -1,
+          0,
+          1.79988
+         ]
+        ],
+        "rim": [
+         [
+          0.678149,
+          -0.734924,
+          0,
+          4.192064
+         ],
+         [
+          0.928516,
+          0.371291,
+          0,
+          4.501952
+         ],
+         [
+          0.566434,
+          0.824107,
+          0,
+          3.876819
+         ],
+         [
+          0,
+          1,
+          0,
+          2.914508
+         ],
+         [
+          -0.566434,
+          0.824107,
+          0,
+          3.876819
+         ],
+         [
+          -0.928516,
+          0.371291,
+          0,
+          4.501952
+         ],
+         [
+          -0.678149,
+          -0.734924,
+          0,
+          4.192064
+         ],
+         [
+          0,
+          -1,
+          0,
+          1.79988
+         ]
+        ]
+       }
+      }
+     },
      "name": "Kittiwake drop ship",
      "class": "ship",
      "about": "An armoured nuclear drop ship. It comes in on its tiled belly, swings four engines down to land, and carries the hydrogen to fly back to orbit",
@@ -102264,6 +102579,144 @@
     {
      "format": "sse.design/1",
      "id": "shearwater",
+     "sizes": {
+      "across_m": {
+       "whole": [
+        37.43,
+        23.1,
+        13.24
+       ],
+       "sounding": [
+        37.43,
+        23.1,
+        5013.24
+       ]
+      },
+      "doors": {
+       "hold": {
+        "open_m": [
+         -4.1,
+         4.1,
+         -1.79988,
+         2.70012
+        ],
+        "face_m": 0,
+        "floor_m": -1.79988,
+        "walls": [
+         [
+          0,
+          0,
+          -1,
+          5.314508
+         ],
+         [
+          0,
+          0,
+          1,
+          -0.185492
+         ],
+         [
+          0.678149,
+          -0.734924,
+          0,
+          4.192064
+         ],
+         [
+          0.928516,
+          0.371291,
+          0,
+          4.501952
+         ],
+         [
+          0.566434,
+          0.824107,
+          0,
+          3.876819
+         ],
+         [
+          0,
+          1,
+          0,
+          2.914508
+         ],
+         [
+          -0.566434,
+          0.824107,
+          0,
+          3.876819
+         ],
+         [
+          -0.928516,
+          0.371291,
+          0,
+          4.501952
+         ],
+         [
+          -0.678149,
+          -0.734924,
+          0,
+          4.192064
+         ],
+         [
+          0,
+          -1,
+          0,
+          1.79988
+         ]
+        ],
+        "rim": [
+         [
+          0.678149,
+          -0.734924,
+          0,
+          4.192064
+         ],
+         [
+          0.928516,
+          0.371291,
+          0,
+          4.501952
+         ],
+         [
+          0.566434,
+          0.824107,
+          0,
+          3.876819
+         ],
+         [
+          0,
+          1,
+          0,
+          2.914508
+         ],
+         [
+          -0.566434,
+          0.824107,
+          0,
+          3.876819
+         ],
+         [
+          -0.928516,
+          0.371291,
+          0,
+          4.501952
+         ],
+         [
+          -0.678149,
+          -0.734924,
+          0,
+          4.192064
+         ],
+         [
+          0,
+          -1,
+          0,
+          1.79988
+         ]
+        ]
+       }
+      }
+     },
      "name": "Shearwater air sounder",
      "class": "ship",
      "about": "The drop ship with an air probe under its tank. It hangs over a world on its engines and drags the probe through the air below on five kilometres of line",
@@ -102615,6 +103068,285 @@
     {
      "format": "sse.design/1",
      "id": "gannet",
+     "sizes": {
+      "across_m": {
+       "doors-open": [
+        69.2,
+        21,
+        11.68
+       ],
+       "doors-shut": [
+        69.2,
+        21,
+        10.77
+       ]
+      },
+      "doors": {
+       "hangar": {
+        "open_m": [
+         2,
+         24,
+         -4,
+         4
+        ],
+        "face_m": 5.4,
+        "walls": [
+         [
+          1,
+          0,
+          0,
+          25.811
+         ],
+         [
+          -1,
+          0,
+          0,
+          -0.189
+         ],
+         [
+          0,
+          1,
+          0,
+          5.194936
+         ],
+         [
+          0,
+          0.987688,
+          0.156434,
+          5.194936
+         ],
+         [
+          0,
+          0.951057,
+          0.309017,
+          5.194936
+         ],
+         [
+          0,
+          0.891007,
+          0.45399,
+          5.194936
+         ],
+         [
+          0,
+          0.809017,
+          0.587785,
+          5.194936
+         ],
+         [
+          0,
+          0.707107,
+          0.707107,
+          5.194936
+         ],
+         [
+          0,
+          0.587785,
+          0.809017,
+          5.194936
+         ],
+         [
+          0,
+          0.45399,
+          0.891007,
+          5.194936
+         ],
+         [
+          0,
+          0.309017,
+          0.951057,
+          5.194936
+         ],
+         [
+          0,
+          0.156434,
+          0.987688,
+          5.194936
+         ],
+         [
+          0,
+          0,
+          1,
+          5.194936
+         ],
+         [
+          0,
+          -0.156434,
+          0.987688,
+          5.194936
+         ],
+         [
+          0,
+          -0.309017,
+          0.951057,
+          5.194936
+         ],
+         [
+          0,
+          -0.45399,
+          0.891007,
+          5.194936
+         ],
+         [
+          0,
+          -0.587785,
+          0.809017,
+          5.194936
+         ],
+         [
+          0,
+          -0.707107,
+          0.707107,
+          5.194936
+         ],
+         [
+          0,
+          -0.809017,
+          0.587785,
+          5.194936
+         ],
+         [
+          0,
+          -0.891007,
+          0.45399,
+          5.194936
+         ],
+         [
+          0,
+          -0.951057,
+          0.309017,
+          5.194936
+         ],
+         [
+          0,
+          -0.987688,
+          0.156434,
+          5.194936
+         ],
+         [
+          0,
+          -1,
+          0,
+          5.194936
+         ],
+         [
+          0,
+          -0.987688,
+          -0.156434,
+          5.194936
+         ],
+         [
+          0,
+          -0.951057,
+          -0.309017,
+          5.194936
+         ],
+         [
+          0,
+          -0.891007,
+          -0.45399,
+          5.194936
+         ],
+         [
+          0,
+          -0.809017,
+          -0.587785,
+          5.194936
+         ],
+         [
+          0,
+          -0.707107,
+          -0.707107,
+          5.194936
+         ],
+         [
+          0,
+          -0.587785,
+          -0.809017,
+          5.194936
+         ],
+         [
+          0,
+          -0.45399,
+          -0.891007,
+          5.194936
+         ],
+         [
+          0,
+          -0.309017,
+          -0.951057,
+          5.194936
+         ],
+         [
+          0,
+          -0.156434,
+          -0.987688,
+          5.194936
+         ],
+         [
+          0,
+          0,
+          -1,
+          5.194936
+         ],
+         [
+          0,
+          0.156434,
+          -0.987688,
+          5.194936
+         ],
+         [
+          0,
+          0.309017,
+          -0.951057,
+          5.194936
+         ],
+         [
+          0,
+          0.45399,
+          -0.891007,
+          5.194936
+         ],
+         [
+          0,
+          0.587785,
+          -0.809017,
+          5.194936
+         ],
+         [
+          0,
+          0.707107,
+          -0.707107,
+          5.194936
+         ],
+         [
+          0,
+          0.809017,
+          -0.587785,
+          5.194936
+         ],
+         [
+          0,
+          0.891007,
+          -0.45399,
+          5.194936
+         ],
+         [
+          0,
+          0.951057,
+          -0.309017,
+          5.194936
+         ],
+         [
+          0,
+          0.987688,
+          -0.156434,
+          5.194936
+         ]
+        ]
+       }
+      }
+     },
      "name": "Gannet hangar ship",
      "class": "ship",
      "about": "A long hangar under two doors that open to the sky, with a small skiff inside. Other craft can dock there too, if they fit",
@@ -102763,6 +103495,93 @@
     {
      "format": "sse.design/1",
      "id": "eider",
+     "sizes": {
+      "across_m": {
+       "doors-open": [
+        73.2,
+        21,
+        8.81
+       ],
+       "doors-shut": [
+        73.2,
+        21,
+        8.81
+       ]
+      },
+      "doors": {
+       "hold": {
+        "open_m": [
+         8.5,
+         23.5,
+         -2.7,
+         2.7
+        ],
+        "face_m": 4.2,
+        "walls": [
+         [
+          1,
+          0,
+          0,
+          31.853
+         ],
+         [
+          -1,
+          0,
+          0,
+          -0.147
+         ],
+         [
+          0,
+          1,
+          0,
+          4.053
+         ],
+         [
+          0,
+          0.707107,
+          0.707107,
+          4.053
+         ],
+         [
+          0,
+          0,
+          1,
+          4.053
+         ],
+         [
+          0,
+          -0.707107,
+          0.707107,
+          4.053
+         ],
+         [
+          0,
+          -1,
+          0,
+          4.053
+         ],
+         [
+          0,
+          -0.707107,
+          -0.707107,
+          4.053
+         ],
+         [
+          0,
+          0,
+          -1,
+          4.053
+         ],
+         [
+          0,
+          0.707107,
+          -0.707107,
+          4.053
+         ]
+        ]
+       }
+      }
+     },
      "name": "Eider freighter",
      "class": "ship",
      "about": "A cargo bay with doors that slide apart along the hull, and three pods in a row inside",
@@ -102908,6 +103727,70 @@
     {
      "format": "sse.design/1",
      "id": "garage",
+     "sizes": {
+      "across_m": {
+       "doors-open": [
+        4.31,
+        18,
+        18
+       ],
+       "doors-shut": [
+        4.31,
+        18,
+        18
+       ]
+      },
+      "doors": {
+       "garage": {
+        "open_m": [
+         -2.3,
+         2.3,
+         0.119,
+         3.319
+        ],
+        "face_m": 3.4,
+        "floor_m": 0.119,
+        "walls": [
+         [
+          0,
+          1,
+          0,
+          3.881
+         ],
+         [
+          0,
+          -1,
+          0,
+          -0.119
+         ],
+         [
+          0,
+          0,
+          -1,
+          3.281
+         ],
+         [
+          1,
+          0,
+          0,
+          3.281
+         ],
+         [
+          0,
+          0,
+          1,
+          3.281
+         ],
+         [
+          -1,
+          0,
+          0,
+          3.281
+         ]
+        ]
+       }
+      }
+     },
      "name": "Rover garage",
      "class": "site",
      "about": "A garage on a slab, with a ramp for a door and a buggy half inside",
@@ -103051,6 +103934,15 @@
     {
      "format": "sse.design/1",
      "id": "dunnock",
+     "sizes": {
+      "across_m": {
+       "": [
+        7.7,
+        2.8,
+        2.8
+       ]
+      }
+     },
      "name": "Dunnock skiff",
      "class": "ship",
      "about": "A cabin for two on a tank and one engine: small enough to dock inside a Gannet",
@@ -103092,6 +103984,15 @@
     {
      "format": "sse.design/1",
      "id": "badger",
+     "sizes": {
+      "across_m": {
+       "": [
+        10.42,
+        4,
+        5.31
+       ]
+      }
+     },
      "name": "Badger oxygen digger",
      "class": "vehicle",
      "about": "For worlds with dust and no air. A drum of scoops swallows the soil, a belt lifts it to a furnace heated by a mirror and the sun, and the oxygen baked out of it fills four round tanks. It drives itself, at a walk, and leaves clean baked sand behind.",
@@ -103201,6 +104102,15 @@
     {
      "format": "sse.design/1",
      "id": "marmot",
+     "sizes": {
+      "across_m": {
+       "": [
+        7.29,
+        3.76,
+        4.83
+       ]
+      }
+     },
      "name": "Marmot long-range rover",
      "class": "vehicle",
      "about": "For long trips where there is no air, or air nobody can breathe. Four people live in it for three weeks. Their suits hang outside on its tail and are climbed into through the back, so the dust stays outside too.",
@@ -103322,6 +104232,15 @@
     {
      "format": "sse.design/1",
      "id": "walrus",
+     "sizes": {
+      "across_m": {
+       "": [
+        13.46,
+        4.4,
+        6.22
+       ]
+      }
+     },
      "name": "Walrus ice crawler",
      "class": "vehicle",
      "about": "For the ice of far cold moons, at 100 kelvin and below. Two lagged bodies bend in the middle over ridges, wheels bite with steel bars, and a blade of teeth rasps a road. It stands high, and its warm heart sits on its tail, so that it never melts itself in.",
@@ -103477,6 +104396,15 @@
     {
      "format": "sse.design/1",
      "id": "tortoise",
+     "sizes": {
+      "across_m": {
+       "": [
+        13.12,
+        5,
+        3.44
+       ]
+      }
+     },
      "name": "Tortoise heavy hauler",
      "class": "vehicle",
      "about": "For worlds that pull two or three times as hard as Earth. Sixteen wheels under two deep beams share out the weight, the load rides low, and the two drivers lie on their backs in a wedge of a cab. Nothing on it is high enough to fall far.",
@@ -103660,6 +104588,15 @@
     {
      "format": "sse.design/1",
      "id": "hare",
+     "sizes": {
+      "across_m": {
+       "": [
+        4.57,
+        2.78,
+        2.66
+       ]
+      }
+     },
      "name": "Hare open buggy",
      "class": "vehicle",
      "about": "Two seats, a hoop to hold on to and a shelf behind for whatever broke today. Every base has a few by the door.",
@@ -103747,6 +104684,15 @@
     {
      "format": "sse.design/1",
      "id": "camel",
+     "sizes": {
+      "across_m": {
+       "": [
+        8.64,
+        3.43,
+        5.04
+       ]
+      }
+     },
      "name": "Camel crew bus",
      "class": "vehicle",
      "about": "Twelve people and their bags, out to the pad and back. It has its own air, its own lock behind, and a radiator for a roof.",
@@ -103850,6 +104796,15 @@
     {
      "format": "sse.design/1",
      "id": "ox",
+     "sizes": {
+      "across_m": {
+       "": [
+        8.24,
+        3.43,
+        4.59
+       ]
+      }
+     },
      "name": "Ox truck",
      "class": "vehicle",
      "about": "A flat bed with ties along both sides. It carries what a ship brought down to wherever it was meant to be.",
@@ -103953,6 +104908,15 @@
     {
      "format": "sse.design/1",
      "id": "otter",
+     "sizes": {
+      "across_m": {
+       "": [
+        8.93,
+        3.43,
+        4.59
+       ]
+      }
+     },
      "name": "Otter tanker",
      "class": "vehicle",
      "about": "Three tanks and a pump. It goes back and forth between the fuel tanks and the ships, and has right of way.",
@@ -104056,6 +105020,15 @@
     {
      "format": "sse.design/1",
      "id": "rhino",
+     "sizes": {
+      "across_m": {
+       "": [
+        8.14,
+        4.5,
+        5.03
+       ]
+      }
+     },
      "name": "Rhino dump truck",
      "class": "vehicle",
      "about": "Twenty five tonnes of rock at a time, up out of the pit and over to the crusher, all day and all night.",
@@ -104143,6 +105116,15 @@
     {
      "format": "sse.design/1",
      "id": "giraffe",
+     "sizes": {
+      "across_m": {
+       "": [
+        10.27,
+        3.6,
+        4.33
+       ]
+      }
+     },
      "name": "Giraffe crane",
      "class": "vehicle",
      "about": "It puts its four feet down, swings round and lifts fifteen tonnes. New rooms go up wherever it has been.",
@@ -104246,6 +105228,15 @@
     {
      "format": "sse.design/1",
      "id": "swallow",
+     "sizes": {
+      "across_m": {
+       "": [
+        4.55,
+        2.86,
+        2.83
+       ]
+      }
+     },
      "name": "Swallow open buggy",
      "class": "vehicle",
      "about": "Two seats under one glass bubble, a fin on each side and a good deal of chrome. The future as it was going to be, for two.",
@@ -104333,6 +105324,15 @@
     {
      "format": "sse.design/1",
      "id": "swan",
+     "sizes": {
+      "across_m": {
+       "": [
+        8.65,
+        3.5,
+        3.99
+       ]
+      }
+     },
      "name": "Swan crew bus",
      "class": "vehicle",
      "about": "A long white hull with one ribbon of window and a fin behind. Hats and gloves were expected.",
@@ -104436,6 +105436,15 @@
     {
      "format": "sse.design/1",
      "id": "zayats",
+     "sizes": {
+      "across_m": {
+       "": [
+        4.94,
+        2.82,
+        3.12
+       ]
+      }
+     },
      "name": "Zayats open buggy",
      "class": "vehicle",
      "about": "A bath of iron plate with four wire wheels, two seats and one great lamp. The name means hare. It has been mended before and will be again.",
@@ -104514,6 +105523,15 @@
     {
      "format": "sse.design/1",
      "id": "byk",
+     "sizes": {
+      "across_m": {
+       "": [
+        8.54,
+        3.47,
+        4.97
+       ]
+      }
+     },
      "name": "Byk truck",
      "class": "vehicle",
      "about": "Drop sides, drums and crates, and a sheet lashed over the rest. The name means bull. It starts in any cold if hit in the right place.",
@@ -104617,6 +105635,15 @@
     {
      "format": "sse.design/1",
      "id": "vydra",
+     "sizes": {
+      "across_m": {
+       "": [
+        9.42,
+        3.47,
+        4.97
+       ]
+      }
+     },
      "name": "Vydra tanker",
      "class": "vehicle",
      "about": "One hooped tank, two filling humps and a pump somebody painted red. The name means otter.",
@@ -104720,6 +105747,15 @@
     {
      "format": "sse.design/1",
      "id": "heron",
+     "sizes": {
+      "across_m": {
+       "": [
+        14.4,
+        12.4,
+        3.8
+       ]
+      }
+     },
      "name": "Heron helicopter",
      "class": "vehicle",
      "about": "The everyday helicopter of a world with air to beat. It carries eight, or their boxes, wherever there is no road yet. How well it climbs depends on the air: at home on Earth, eager where the pull is weaker, and no use at all in a vacuum.",
@@ -104814,6 +105850,15 @@
     {
      "format": "sse.design/1",
      "id": "strekoza",
+     "sizes": {
+      "across_m": {
+       "": [
+        10.13,
+        11.65,
+        5.39
+       ]
+      }
+     },
      "name": "Strekoza helicopter",
      "class": "vehicle",
      "about": "Dragonfly, in Russian. Two rotors on one mast turn opposite ways, so it needs no tail to speak of and will sit down on a roof, a deck or a clearing its own size. Heavy, loud and happy in the cold, with room for a dozen on canvas seats.",
@@ -104908,6 +105953,15 @@
     {
      "format": "sse.design/1",
      "id": "bat",
+     "sizes": {
+      "across_m": {
+       "": [
+        6.42,
+        12.63,
+        1.72
+       ]
+      }
+     },
      "name": "Fruit Bat ornithopter",
      "class": "vehicle",
      "about": "Two seats under wings of skin on long carbon fingers. It beats them as a big bat would, a little over once a second. Thick air is what it wants: under a heavy sky with a light pull it floats up like a leaf, and on Earth it only just manages.",
@@ -104995,6 +106049,15 @@
     {
      "format": "sse.design/1",
      "id": "flea",
+     "sizes": {
+      "across_m": {
+       "": [
+        1.13,
+        1.45,
+        1.85
+       ]
+      }
+     },
      "name": "Flea rocket pack",
      "class": "vehicle",
      "about": "For one person in a suit, on a world with no air and a gentle pull. Step in, take the grips, and two small rockets lift you off the dust. On the Moon it carries fuel for several minutes; on Mars it only just gets up; on Earth it would not leave the ground.",
@@ -105059,6 +106122,15 @@
     {
      "format": "sse.design/1",
      "id": "bee",
+     "sizes": {
+      "across_m": {
+       "": [
+        1.28,
+        2.42,
+        1.85
+       ]
+      }
+     },
      "name": "Bee fan pack",
      "class": "vehicle",
      "about": "Two fans in yellow rings, one at each shoulder, and a step to stand on. It wants air as thick as a living world's and lasts about half an hour. You will be heard coming.",
@@ -105137,6 +106209,15 @@
     {
      "format": "sse.design/1",
      "id": "coot",
+     "sizes": {
+      "across_m": {
+       "": [
+        6.04,
+        2.4,
+        3
+       ]
+      }
+     },
      "name": "Coot launch",
      "class": "vehicle",
      "about": "A small open boat with a fender all the way round. It takes two people and their samples out and back, on water or on anything else that lies in a lake.",
@@ -105176,6 +106257,15 @@
     {
      "format": "sse.design/1",
      "id": "beaver",
+     "sizes": {
+      "across_m": {
+       "": [
+        11.57,
+        4.29,
+        7.13
+       ]
+      }
+     },
      "name": "Beaver workboat",
      "class": "vehicle",
      "about": "A wheelhouse, a crane and an open deck. It lays pipes and moorings, and fetches back whatever fell in.",
@@ -105224,6 +106314,15 @@
     {
      "format": "sse.design/1",
      "id": "hippo",
+     "sizes": {
+      "across_m": {
+       "": [
+        19.12,
+        6.59,
+        9.01
+       ]
+      }
+     },
      "name": "Hippo ferry",
      "class": "vehicle",
      "about": "A flat deck with a ramp at the bow and its bridge out to one side, so that a truck can drive on at one end. It sits low and is never in a hurry.",
@@ -105272,6 +106371,15 @@
     {
      "format": "sse.design/1",
      "id": "tern",
+     "sizes": {
+      "across_m": {
+       "": [
+        5.81,
+        2.22,
+        1.53
+       ]
+      }
+     },
      "name": "Tern launch",
      "class": "vehicle",
      "about": "A varnished runabout with a chrome bow, two cockpits and a fin on each side. Goggles are kept in the locker.",
@@ -105311,6 +106419,15 @@
     {
      "format": "sse.design/1",
      "id": "cygnet",
+     "sizes": {
+      "across_m": {
+       "": [
+        18.14,
+        6.56,
+        8.01
+       ]
+      }
+     },
      "name": "Cygnet ferry",
      "class": "vehicle",
      "about": "A long glasshouse on a white hull, with a bridge like a teardrop and a funnel that smokes nothing at all.",
@@ -105350,6 +106467,15 @@
     {
      "format": "sse.design/1",
      "id": "utka",
+     "sizes": {
+      "across_m": {
+       "": [
+        6.04,
+        2.28,
+        2.88
+       ]
+      }
+     },
      "name": "Utka launch",
      "class": "vehicle",
      "about": "Riveted plate, old tyres down both sides and a wheelhouse like a sentry box. The name means duck.",
@@ -105389,6 +106515,15 @@
     {
      "format": "sse.design/1",
      "id": "bobr",
+     "sizes": {
+      "across_m": {
+       "": [
+        11.59,
+        4.29,
+        7.13
+       ]
+      }
+     },
      "name": "Bobr workboat",
      "class": "vehicle",
      "about": "A rust red hull with a crane on it that was meant for something else. The name means beaver, and it has moved more than one river.",
