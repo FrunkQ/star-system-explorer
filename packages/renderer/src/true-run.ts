@@ -628,6 +628,21 @@ export class TrueRun {
     return true;
   }
 
+  /**
+   * A moving frame drawn while some of its shaders are still being built: what is on screen stands in for the picture, and
+   * the builds keep the page and the browser's graphics process busy, so its time says nothing of what the device can draw.
+   * On a device measured quick it is not judged (true), nor are slow frames just after. On an RTX 4070 in WebGL2 the ground
+   * was dropped to Light 1 s before its first picture at High was ready, the card at 3 ms a frame, and then waited 18 s
+   * more for Light's own shader (2 Jan 2027). Elsewhere it is judged as any other, so a slow device still gives way at once.
+   */
+  standsIn(now: number): boolean {
+    if (!sureOf(this.#tier)) return false;
+    this.#last = now;
+    this.#tailTo = now + TAIL_MS;
+    this.moved(now);
+    return true;
+  }
+
   /** Whether this frame is the tail of a stall, and so says nothing of what the device can draw. */
   #inTail(gap: number, now: number, ms: number): boolean {
     if (gap >= STALL_MS) this.#tailTo = now + TAIL_MS;

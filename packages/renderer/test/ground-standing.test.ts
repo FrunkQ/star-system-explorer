@@ -102,3 +102,26 @@ test("a beaded hoodoo is worn back at every soft band, full width at the hard be
   assert.ok(!blockedAt([s], 2.6, 0, 100 + 5.5), "the lower band is worn back");
   assert.ok(blockedAt([s], 1.5, 0, 100 + 5.5), "but less than the neck");
 });
+
+test("while the ground is still being read an empty mesh has the rock's shader built; it goes once the read has landed", async () => {
+  const { createStandingGpu } = await import("../src/gpu-standing.ts");
+  type Shown = InstanceType<typeof import("three").Mesh>;
+  const gpu = createStandingGpu({} as never, (() => 0) as never, {} as never);
+  const shown = () => (gpu.group.visible ? (gpu.group.children as Shown[]).filter((m) => m.visible) : []);
+  /** What three.js writes a shader for: the material, and the geometry's parts in their order. */
+  const shader = (m: Shown) => `${(m.material as { id: number }).id}|${Object.entries(m.geometry.attributes).map(([k, a]) => k + a.itemSize).join()}|${!!m.geometry.index}`;
+  gpu.place([0, 0, 2], true);
+  assert.equal(shown().length, 0);
+  gpu.place([0, 0, 2], true, true);
+  const wait = shown();
+  assert.deepEqual(wait.map((m) => m.count), [0], "nothing is drawn");
+  gpu.set({ positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), indices: new Uint32Array([0, 1, 2]), albedo: new Float32Array(9), kind: new Float32Array(3) } as never);
+  gpu.place([0, 0, 2], true);
+  const rock = shown();
+  assert.deepEqual(rock.map((m) => m.count), [1]);
+  assert.equal(shader(rock[0]!), shader(wait[0]!), "the same shader");
+  gpu.set(null);
+  gpu.place([0, 0, 2], true);
+  assert.equal(shown().length, 0, "read, and no rock here");
+  gpu.dispose();
+});

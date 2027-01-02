@@ -12,7 +12,7 @@
 // holds a pebble at 5 cm and the far ring 300 km off in one frame), sizes it, runs the frames, places the quality and
 // sharpens at rest; this is the ground's scene on it.
 import { corner, faceDepth, placeOnFace, pulledDepth } from "./corner.ts";
-import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CubeCamera, Group, Matrix4, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, RepeatWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, type Object3D, type Sprite, Vector2 } from "three";
+import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CubeCamera, Group, type InstancedMesh, Matrix4, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, RepeatWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, type Object3D, type Sprite, Vector2 } from "three";
 import { startFinish, type Finish } from "./finish.ts";
 import { dotAngle, dotPx, dotSprite, roundDots, setDots } from "./screen-dots.ts";
 import { createGroundWorlds, MOST_WORLDS, type DrawnWorld } from "./gpu-ground-worlds.ts";
@@ -2127,8 +2127,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       }
       const late = (missed: ReadonlySet<Object3D>) => {
         missing = true;
-        let hole = !trueWhole;
-        for (const x of missed) if (x.parent === ground?.group || (x.parent === site && order.some((s) => meshes.get(s.key) === x))) hole = true;
+        let hole = false;
+        // A mesh with nothing in it is only there to have its shader built (gpu-plants.ts `standBy`): no picture waits for it.
+        for (const x of missed) if ((x as InstancedMesh).count !== 0 && (!trueWhole || x.parent === ground?.group || (x.parent === site && order.some((s) => meshes.get(s.key) === x)))) hole = true;
         return hole ? ("hold" as const) : ("show" as const);
       };
       if (!isTrue && f.tube) (tube ??= createTube(renderer)).render(scene, camera, f.tube);

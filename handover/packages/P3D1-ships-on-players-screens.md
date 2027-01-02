@@ -227,3 +227,58 @@ in 1.18 million values under, in and over thin, thick and no cloud, with and wit
 (red before). Owed: how long the link takes now, on the PC.
 
 **The rule:** before a `select` (or `If`), keep in a variable (`toVar`) anything long that both sides use.
+
+## A wood of the wrong trees stood first, 31 Dec 2026
+
+On the PC in WebGL2 at the aurora test's site a trunk stood across the picture for 3 to 4 s and went. Plants are placed by the
+world's place seed, which comes with the ground's own read (`read_ground_character`); until then the ground was planted from a
+stand-in, a hash of the world's address, so all of its trees were others, and were swapped when the read landed. Seen in two
+runs there; the camera and the lander had not changed. Now no plants are laid before the read, as no rocks are. The ground
+also says it is waiting as soon as its fine tiles are here: between those and the read, while the caves are surveyed, it was
+laid once more, rough and wooded. `aurora.e2e` asks for no early plants; with the read held back 70 s here, it was red on the
+old page and is green on this one. Seen on the PC: the trees come once and stay.
+
+That alone put the first real ground back by some 6 s there: the plants' shaders were then asked for only when the wood was
+planted, and the first whole picture waits for every shader in it. So while the read is awaited the ground is handed the
+plants to come (`living_next`): none stands anywhere, but a mesh of each part with nothing in it is in the scene, and
+three.js builds its shader with the land's (`standBy`, `gpu-plants.ts`). A mesh with nothing in it never holds a picture
+back. `plants-same-place.test.ts` checks that every shader the wood needs was asked for before it stood (red before); in the
+page, with the read held back, they are asked for 80 s sooner. Seen on the PC: asked for with the land's and ready 7 s after,
+where they came at 20.6 s.
+
+## The ground's shaders were prepared too late, and for the wrong size, 1 Jan 2027
+
+On the PC in WebGL2 the prepare-ahead worker built the ground's shaders about 35 s after the page had needed them, and only
+at Light. `groundTier` (`stage/warm-page.ts`) asked for the device's speed under the backend `readCapabilities` names
+(WebGPU, whose adapter is there), where the views draw in WebGL2 and had measured under that: the speed was never found, and
+it then listened for a measuring long over, for its full 20 s. It now takes the speed this page has, or one kept from before,
+with the backend it was measured in, and waits on the measuring itself when one is under way (`speedSettled`, `device.ts`).
+`device-speed.test.ts`; the old wait ran out in the first two of its cases. In Chrome with WebGPU the two agree, so only
+browsers that fall back to WebGL2 gain. Seen on the PC: 1 ms in place of 20 s, and the ground prepared at High.
+
+## The ground fell to Light before its first picture was ready, 2 Jan 2027
+
+With the plants' shaders early, the first real ground still came at 41 s (two landings, RTX 4070, WebGL2). The ground fell to
+Light at 22 s, 1 s before the last of its shaders at High was ready, and then waited 18 s more for Light's own land shader.
+The card took 3 ms a frame; the frames came every 34 to 44 ms, and what they drew was the flat stand-in. A moving frame drawn
+while its shaders are still being built is no longer judged on a device measured quick, nor are the slow frames just after
+(`standsIn`, `true-run.ts`; asked in `stage.ts` `tick`). A whole picture that stays slow is lowered as before, and a slow or
+unmeasured device gives way at once as before. Checked in `true-run.test.ts`. On the PC, three landings: the first real ground
+at 25.3, 26.7 and 29.6 s, its trees with it, and no step down in the whole run.
+
+Its frames still came every 38 to 50 ms with the card at 5 to 8, so a few seconds of turning the view would have lowered it
+after all. A third of the page's work was `airUnderDeck` (`ground-weather.ts`), the air between the ground and the cloud,
+worked out some five times a frame for the eye and for the ground: 10 ms of each. It is now kept until the eye rises or the
+cloud changes; what it gives is the same to the last bit.
+
+The land's shader text is a third longer than on 30 Dec (209,000 to 283,000 letters), much of it the rain shafts and the cloud
+tops. Built on the RTX 4070 with either or both cut out it took 7.6 to 9.7 s, and 6.6 and 10.4 s whole: no clear saving there.
+The last shader the first picture waited for was the standing rock's and cave faces', 7 s after the land's: asked for only once
+they are known (about 15 s). On a device measured quick an empty mesh now has it built with the land's (`gpu-standing.ts`, as
+the plants'); a slow one is left as it was, for most grounds have no such rock. Seen on the PC,
+two landings: the first real ground at 19.7 and 17.9 s with its trees, and 20 s of turning the view at 16.8 ms a frame (38 to
+47 before), no step down.
+
+The ground in `aurora.e2e` still stayed at Light on the PC. A page measured its speed for one kind of drawing only, and True's
+preparing had asked first, for WebGPU; the view, in WebGL2, was told for ever that its speed was on the way. Each kind is now
+measured once, one after the other (`deviceSpeed`, `device.ts`; `device-speed.test.ts`, red before). Not yet seen on the PC.

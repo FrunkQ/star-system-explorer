@@ -1123,7 +1123,8 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
         standingFollowed = key;
         if (restart || standingFollowing) standingFollowing = standing.follow((x, y) => c.heightAt(x, y, finest), restart);
       }
-      standing.place(f.eye, f.look === "true");
+      // On a device measured quick only: most grounds have no standing rock, and a slow one would build its shader for nothing.
+      standing.place(f.eye, f.look === "true", !!c.s.unread && plantReach.shapes > 0);
       return { finest, drawn, triangles: drawn * grid.cells * grid.cells * 2, baked, rocks: rocksDrawn, rocks_version: rocks.version, busy: rocks.busy || grown.busy, standing: standing.triangles, plants: { ...grown, version: plants.version } };
     },
     dispose() {

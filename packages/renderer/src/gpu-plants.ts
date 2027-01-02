@@ -17,6 +17,7 @@ import { bounceOf, standVisOf, type GroundLight } from "./gpu-ground.ts";
 import type { GroundClipmap } from "./ground-clipmap.ts";
 import { crownHoldsEye, PlantField, type Plant, type PlantReach } from "./ground-plants.ts";
 import { kindRgb } from "./living-look.ts";
+import type { LivingLook } from "../../ui-contract/src/index.ts";
 import { PICTURE_H, PICTURE_W, PICTURE_WAYS, plantPictures, type PlantPictures } from "./plant-cards.ts";
 import { plantShape } from "./plant-shapes.ts";
 
@@ -224,6 +225,7 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
   const cards = new InstancedMesh(quad, cardMat, cardCap);
   cards.instanceMatrix.setUsage(DynamicDrawUsage);
   cards.count = 0;
+  cards.visible = false;
   cards.frustumCulled = false;
   cards.renderOrder = 41;
   if (reach.cards > 0) group.add(cards);
@@ -272,8 +274,8 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
     return k.to_star && flat > 1e-3 ? [sun[0] / flat, sun[1] / flat] : [p.cos, p.sin];
   };
 
-  const shapeGeometry = (at: number, variant: number, weight: number) => (): BufferGeometry => {
-    const s = plantShape(field!.life.look.kinds[at]!, variant, weight);
+  const shapeGeometry = (look: LivingLook, at: number, variant: number, weight: number) => (): BufferGeometry => {
+    const s = plantShape(look.kinds[at]!, variant, weight);
     const g = new BufferGeometry();
     g.setAttribute("position", new BufferAttribute(s.position, 3));
     g.setAttribute("normal", new BufferAttribute(s.normal, 3));
@@ -286,6 +288,7 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
   const unplant = () => {
     for (const b of batches.values()) ((b.mesh.count = 0), (b.mesh.visible = false));
     cards.count = 0;
+    cards.visible = false;
     sunAt.clear();
     low = { bush: [], ground: [], fungal: [] };
     builtAt = lowAt = lastEye = null;
@@ -302,6 +305,46 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
     batches.clear();
   };
 
+  /** How many of one shape of this part are drawn at most, and whether they throw a shadow. A shape's shader is written for that many, so whatever makes a batch asks here. */
+  const roomOf = (part: LivingLook["kinds"][number]["part"]): [cap: number, casts: boolean] =>
+    part === "tall" ? [reach.shapes, true] : part === "bush" ? [Math.ceil(reach.shapes / 2), true] : part === "fungal" ? [reach.tuft_m > 0 ? 200 : 0, true] : [reach.tufts, false];
+
+  /** Take up these kinds' shapes and pictures, if they are not the ones in hand. */
+  const takeShapes = (look: LivingLook) => {
+    const shapes = JSON.stringify(look.kinds);
+    if (shapes === shapesOf) return;
+    clear();
+    shapesOf = shapes;
+    const next = plantPictures(look.kinds);
+    if (next.layers > 0) {
+      picTex.value.dispose();
+      picTex.value = pictureTex(next.data, PICTURE_W, PICTURE_H, next.layers);
+    }
+    pictures = next;
+  };
+
+  /**
+   * The plants to come, while the ground's own read is awaited: none stands anywhere, but a mesh of each part with
+   * nothing in it, and the cards', are in the scene, so three.js has their shaders built with the land's. Asked for only
+   * when the wood was planted, the first whole picture waited 6 s more for them (WebGL2, RTX 4070, 1 Jan 2027).
+   */
+  const standBy = (c: GroundClipmap, look: LivingLook) => {
+    if (c === fieldMap) return;
+    unplant();
+    takeShapes(look);
+    (fieldMap = c), (field = null);
+    if (cast) version++;
+    cast = false;
+    const parts = new Set<string>();
+    look.kinds.forEach((k, at) => {
+      const [cap, casts] = roomOf(k.part);
+      if (!cap || parts.has(k.part) || !kindRgb(look, k)) return;
+      parts.add(k.part);
+      batchOf(`${at}/0/0`, shapeGeometry(look, at, 0, 0), cap, casts).mesh.visible = true;
+    });
+    cards.visible = true;
+  };
+
   return {
     group,
     casters,
@@ -311,25 +354,19 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
     place(c, eye, sun, visible, sun_radius, finest = c.levels.length - 1) {
       const look = c.s.living;
       group.visible = casters.visible = visible;
+      if (visible && !look && c.s.living_next && c.plants && reach.cards > 0) {
+        standBy(c, c.s.living_next);
+        return NONE;
+      }
       if (!visible || !look || !c.plants || reach.cards <= 0) {
         if (!look || !c.plants) (clear(), (field = null), (fieldMap = null));
         return NONE;
       }
-      if (c !== fieldMap) {
+      if (c !== fieldMap || !field) {
         unplant();
+        takeShapes(look);
         fieldMap = c;
         field = new PlantField(c, look);
-        const shapes = JSON.stringify(look.kinds);
-        if (shapes !== shapesOf) {
-          clear();
-          shapesOf = shapes;
-          const next = plantPictures(look.kinds);
-          if (next.layers > 0) {
-            picTex.value.dispose();
-            picTex.value = pictureTex(next.data, PICTURE_W, PICTURE_H, next.layers);
-          }
-          pictures = next;
-        }
       }
       const F = field!;
       const kinds = look.kinds;
@@ -373,10 +410,11 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
         for (const b of batches.values()) b.n = 0;
         const R = c.s.radius_m;
         const dropAt = (x: number, y: number) => (x * x + y * y) / (2 * R);
-        const put = (p: Plant, weight: number, cap: number, casts: boolean): boolean => {
+        const put = (p: Plant, weight: number): boolean => {
           const k = kinds[p.kind]!;
+          const [cap, casts] = roomOf(k.part);
           const variant = Math.floor(p.own * VARIANTS[k.part]);
-          const b = batchOf(`${p.kind}/${variant}/${weight}`, shapeGeometry(p.kind, variant, weight), cap, casts);
+          const b = batchOf(`${p.kind}/${variant}/${weight}`, shapeGeometry(look, p.kind, variant, weight), cap, casts);
           if (b.n >= cap) return false;
           const i = b.n++;
           const [cos, sin] = turnOf(p, k, sun);
@@ -438,7 +476,7 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
         near.sort((a, b) => a.d - b.d);
         for (const { p, d } of near) {
           const light2 = d > reach.shape_m * LIGHT_FROM * (0.85 + 0.3 * p.own);
-          if (shapes < reach.shapes && put(p, light2 ? 1 : 0, reach.shapes, true)) shapes++;
+          if (shapes < reach.shapes && put(p, light2 ? 1 : 0)) shapes++;
           else card(p, p.x - eye[0], p.y - eye[1], Math.hypot(p.x - eye[0], p.y - eye[1], eye[2] - p.z - p.h / 2));
         }
         // A wood too thick for the tier's cards is drawn as trees to where they last, and as carpet from there.
@@ -446,12 +484,12 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
         far = wait.length > left ? Float64Array.from(wait, (w) => w.t).sort()[left]! : reach.card_m;
         for (const w of wait) if (w.t < far) card(w.p, w.dx, w.dy, w.d);
         let nLow = 0;
-        for (const p of low.bush) if (put(p, Math.hypot(p.x - eye[0], p.y - eye[1]) > reach.tuft_m ? 1 : 0, Math.ceil(reach.shapes / 2), true)) nLow++;
-        for (const p of low.fungal) if (put(p, 0, 200, true)) nLow++;
+        for (const p of low.bush) if (put(p, Math.hypot(p.x - eye[0], p.y - eye[1]) > reach.tuft_m ? 1 : 0)) nLow++;
+        for (const p of low.fungal) if (put(p, 0)) nLow++;
         const casts = shapes + nLow > 0;
         if (casts || cast) version++;
         cast = casts;
-        for (const p of low.ground) if (put(p, 0, reach.tufts, false)) nLow++;
+        for (const p of low.ground) if (put(p, 0)) nLow++;
         for (const b of batches.values()) {
           b.mesh.count = b.n;
           b.mesh.visible = b.n > 0;

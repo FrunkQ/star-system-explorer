@@ -78,3 +78,35 @@ test("the same place grows the same wood, however the eye came to it and however
     }
   }
 });
+
+test("plants still to come stand nowhere, but have a mesh in the scene for every shader the wood will need", async () => {
+  const { vec4, vec3 } = await import("three/tsl");
+  const { createPlantsGpu } = await import("../src/gpu-plants.ts");
+  const { PLANT_REACH } = await import("../src/ground-plants.ts");
+  const light = { lit: () => vec3(0, 0, 0), seen: () => vec4(0, 0, 0, 1), ink: vec3(0, 0, 0) } as unknown as Parameters<typeof createPlantsGpu>[0];
+  type Shown = InstanceType<typeof import("three").InstancedMesh>;
+  for (const tier of ["high", "light"] as const) {
+    const gpu = createPlantsGpu(light, { ...PLANT_REACH[tier], card_m: 500 });
+    const shown = () => {
+      const all: Shown[] = [];
+      for (const g of [gpu.group, gpu.casters]) g.traverse((o) => void ((o as Shown).isInstancedMesh && o.visible && all.push(o as Shown)));
+      return all;
+    };
+    // three.js writes a shader for a material and the size of its list of places; the geometry has the same parts in every shape.
+    const shader = (m: Shown) => `${(m.material as { id: number }).id}|${m.instanceMatrix.count}`;
+    const place = (c: GroundClipmap) => (c.update(0, 0, 8, 1e9), gpu.place(c, [0, 0, 2], [0.6, 0, 0.8], true, 0.005, 8));
+    const before = ground();
+    Object.assign(before.s, { living: undefined, living_next: living });
+    place(before);
+    const ready = new Set(shown().map(shader));
+    assert.equal(shown().reduce((n, m) => n + m.count, 0), 0, `${tier}: nothing stands yet`);
+    assert.ok(ready.size > 0, `${tier}: shaders are asked for`);
+    const c = ground();
+    let got = place(c);
+    for (let i = 0; got.busy && i < 2000; i++) got = place(c);
+    const stands = shown();
+    assert.ok(stands.reduce((n, m) => n + m.count, 0) > 50, `${tier}: then the wood stands`);
+    for (const m of stands) assert.ok(ready.has(shader(m)), `${tier}: ${shader(m)} was asked for before the wood stood`);
+    gpu.dispose();
+  }
+});
