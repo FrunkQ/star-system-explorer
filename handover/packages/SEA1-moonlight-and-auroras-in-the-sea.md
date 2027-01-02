@@ -19,6 +19,7 @@ Alex, 2 Jan 2027: "our oceans reflect and refact - we would see moon light in it
 - `tests/ui/sea-sky.mjs`, run at the end of `weather-light.e2e.mjs`: the small picture is the right way round; a moon's path points at the eye and is nowhere else; an aurora greens the sea.
 - Pictures: project files `sse4/handover-screens/SEA1-screens/` (before and after for the aurora and the Sun test scene; the Moon after only).
 - Cost on a software card at 480 by 320 with the sea over half the view: a frame takes 6% longer by day, 26% with a moon and stars, 20% with an aurora. Not yet measured on a real card.
+- A landing at 12.9 km ran slower on the PC joined than with the clouds alone (2 Jan 2027: 40 to 60 drawings a second on the RTX 4070 against 60). In software the two versions' scripts differ by a few per cent, so the cause is not found here. Mended on the way, about 0.5 ms a picture: the water's sky is drawn again only when it has changed, or while a resting picture is averaged; an aurora's brightest place is looked for only for a long exposure; its ovals are sorted once; a star's colour is worked out once.
 - Looked at in the app (WebGL2): the Moon off Florida, the aurora of 4 August 2026 on Hudson Bay, and Titan's methane sea by day.
 
 ## Not done

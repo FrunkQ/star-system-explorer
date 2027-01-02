@@ -21,7 +21,7 @@ import { CubeRenderTarget, LineBasicNodeMaterial, MeshBasicNodeMaterial, PointsN
 import type { StageDevice } from "./stage/stage.ts";
 import { coarserGrid, vectorSpotColour, VECTOR_SPOT_PX, flatLitFill, FLAT_LIT_AMBIENT, wireColour, cellsOf, WIRE_COVERS, wireGround, wireQuadEdges, type WireLook } from "./wire-look.ts";
 import { inSlices, pictureTime, wireStride, type Grade } from "../../ui-contract/src/index.ts";
-import { createSeaSky } from "./gpu-sea-sky.ts";
+import { createSeaSky, nearly } from "./gpu-sea-sky.ts";
 import { GLINT_FALLBACK } from "./eclipse.ts";
 import { makeAuroraSky, type AuroraSkyGpu } from "./gpu-aurora-sky.ts";
 import { turnAuroraGrain } from "./gpu-aurora-march.ts";
@@ -126,6 +126,14 @@ export interface SkyLight {
 const SKY_LIGHTS = 4;
 /** With its star this high (sine), nothing of the night sky shows on water, and no light under this share of the day's. */
 const DAY_SINE = 0.1;
+/** What the night sky in the water is of, to a hundredth of a turn and a tenth of a light: finer moves show in no wave. */
+function skyOf(f: SurfaceFrame): string {
+  const way = (v: readonly number[]) => v.map((x) => Math.round(x * 100)).join();
+  const d = f.skyDome;
+  const s = f.shell;
+  const a = f.aurora;
+  return [way(f.sun), nearly(f.eye[2] + 100), d ? `${d.dome.key}|${d.turn.map(way).join()}|${nearly(d.gain)}` : "", s ? `${s.sky.cloud.key}|${s.turn.map(way).join()}` : "", a ? `${way(a.axis)}|${a.layers.map((l) => l.rgb.map(nearly).join()).join()}` : ""].join("/");
+}
 const DAY_LEAST = 1e-4;
 
 export interface SurfaceFrame {
@@ -2045,6 +2053,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       const skyForSea = seaSky.draw(renderer, {
         on: isTrue && !sunUp && order.some(watery),
         exposure: f.exposure,
+        // A resting picture is a mean of many looks, each with the aurora's grain laid elsewhere: every one is drawn.
+        of: f.quality?.accumulate === undefined ? skyOf(f) : undefined,
         ...(f.stars ? { stars: f.stars } : {}),
         lift: f.star_lift ?? 1,
         skip: bodies.map((x) => x.dir),

@@ -165,6 +165,17 @@ export function lightLeftOf(facts: Record<string, unknown> | undefined): LightLe
 
 /** The colour the eye would see from a thermal source at temperature T, as sRGB hex; `left`: what its own air lets out of it. */
 export function thermalColour(t_k: number, left?: LightLeft): string {
+  const key = left ? `${t_k}|${left.join()}` : `${t_k}`;
+  let c = colours.get(key);
+  if (c === undefined) {
+    if (colours.size >= 256) colours.clear();
+    colours.set(key, (c = workedColour(t_k, left)));
+  }
+  return c;
+}
+/** Those worked out already: a view asks for the same few stars' colours every picture, and each is a sum over the whole spectrum. */
+const colours = new Map<string, string>();
+function workedColour(t_k: number, left?: LightLeft): string {
   const d: LightDescription = { address: "", continuum: [{ kind: "thermal", t_k, weight: 1 }], lines: [], stubbed: false, why: "" };
   const glow = chromaticity(linearSrgb(xyz(d)));
   return hex((left ? chromaticity([glow[0] * left[0], glow[1] * left[1], glow[2] * left[2]]) : glow).map(encode));

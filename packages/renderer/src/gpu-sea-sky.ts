@@ -53,10 +53,15 @@ export function starsInSeaSky(stars: { dirs: ArrayLike<number>; light: ArrayLike
   return { data, peak };
 }
 
+/** A light or a length to the nearest tenth of itself, as a whole number, for a key. */
+export const nearly = (x: number): number => (x > 0 ? Math.round(Math.log(x) * 10) : -1e6);
+
 export interface SeaSkyFrame {
   /** Whether anything of the night sky can show on water now; false draws nothing and costs nothing. */
   on: boolean;
   exposure: number;
+  /** What its picture is of besides the stars, as text: while it stays the same the last picture is kept. Absent: drawn every time. */
+  of?: string | undefined;
   /** The stars over the site, by key; `lift` as the sky draws them. */
   stars?: { key: string; dirs: Float32Array; light: Float32Array } | undefined;
   lift: number;
@@ -95,6 +100,7 @@ export function createSeaSky(beyond: (d: V3) => V3, clear: (d: V3) => V3): SeaSk
   };
   const starTex = blank();
   const starNode = texture(starTex);
+  let drawnOf: string | null = null;
   let starKey = "";
   const paint = (aurora: SeaSkyFrame["aurora"]) => {
     const mat = new MeshBasicNodeMaterial();
@@ -161,6 +167,14 @@ export function createSeaSky(beyond: (d: V3) => V3, clear: (d: V3) => V3): SeaSk
         starTex.userData.peak = s?.peak ?? 0;
         starTex.needsUpdate = true;
       }
+      // The same sky still: the last picture of it does. It is kept with the exposure it was drawn at, which only has to
+      // be near enough for half floats to hold both.
+      const of = f.of === undefined ? null : `${f.of}|${key}|${!!f.aurora}|${nearly(f.lift)}`;
+      const near = f.exposure / uExp.value;
+      if (of !== null && of === drawnOf && builtFor === quad && near > 0.5 && near < 2) {
+        uOn.value = 1;
+        return true;
+      }
       uStars.value = (starTex.userData.peak ?? 0) * f.lift;
       uExp.value = f.exposure;
       uAurora.value = f.aurora ? 1 : 0;
@@ -176,6 +190,7 @@ export function createSeaSky(beyond: (d: V3) => V3, clear: (d: V3) => V3): SeaSk
       quad.render(renderer);
       const ready = !first || builds.end().size === 0;
       if (ready) builtFor = quad;
+      drawnOf = ready ? of : null;
       renderer.setRenderTarget(was);
       renderer.toneMapping = tone;
       renderer.outputColorSpace = space;

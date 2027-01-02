@@ -446,8 +446,9 @@ export function auroraSky(plan: AuroraPlan, radius_m: number, site: { lat_deg: n
   const shells = plan.layers.map((l): AuroraDrawLayer => ({ colatitude_rad: l.colatitude_rad, width_rad: l.width_rad, diffuse: l.kind === "diffuse", ...(l.night_shift_rad ? { night_shift_rad: l.night_shift_rad } : {}), ...(l.midnight_bias ? { midnight_bias: l.midnight_bias } : {}), ...(l.curtains ? { curtains: l.curtains } : {}), radius: 1 + l.height_m / radius_m, thickness: Math.max(1e-6, l.thickness_m / radius_m), rgb: [1, 1, 1] }));
   // The brightest the sky gets from here, where it is above the horizon: each line's face-on light times its path at
   // a coarse grid of directions (the path grows toward the horizon, as all-sky cameras record: the van Rhijn effect).
+  // Asked only for a long exposure, which alone is lifted by it: the site's view asks for its aurora every picture.
   let peak = 0;
-  for (let el = 3; el <= 90; el += 6)
+  if (mode === "long") for (let el = 3; el <= 90; el += 6)
     for (let az = 0; az < 360; az += 15) {
       const a = (az * Math.PI) / 180;
       const e = (el * Math.PI) / 180;

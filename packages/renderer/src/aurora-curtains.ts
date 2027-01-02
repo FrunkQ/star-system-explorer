@@ -51,7 +51,15 @@ export interface AuroraOval {
 const lum = (c: readonly number[]) => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
 
 /** The layers gathered into ovals, the brightest few, and the shell that holds them all. */
-export function ovalsOf(layers: readonly AuroraDrawLayer[]): { ovals: AuroraOval[]; low: number; high: number } {
+export function ovalsOf(layers: readonly AuroraDrawLayer[]): Ovals {
+  let had = sorted.get(layers);
+  if (!had) sorted.set(layers, (had = sortOvals(layers)));
+  return had;
+}
+type Ovals = { ovals: AuroraOval[]; low: number; high: number };
+/** Each list of layers sorted once: the meter asks for the same one a few hundred looks a picture. */
+const sorted = new WeakMap<readonly AuroraDrawLayer[], Ovals>();
+function sortOvals(layers: readonly AuroraDrawLayer[]): Ovals {
   const by = new Map<string, AuroraOval>();
   for (const l of layers) {
     const key = `${l.diffuse}|${l.colatitude_rad}|${l.width_rad}|${l.night_shift_rad ?? 0}`;
