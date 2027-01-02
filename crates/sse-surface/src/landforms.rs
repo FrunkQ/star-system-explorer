@@ -21,7 +21,7 @@
 //! (GU2); the same rows above the floor become kernel height (GU3b, the core
 //! lane), and this module places none of those.
 
-use crate::atlas::{direction, face_of, Atlas, TileKey, MATERIALS};
+use crate::atlas::{direction, face_of, Atlas, TileKey, COVERS, MATERIALS};
 use crate::ground::{Band, Character, GroundWorld, Sample, BEDFORMS, CRACKS};
 use crate::place_hash::{fold, unit};
 use serde::{Deserialize, Serialize};
@@ -76,6 +76,10 @@ pub struct Where {
     /// The ground is one of these materials ([`MATERIALS`]).
     #[serde(default)]
     pub material: Vec<String>,
+    /// What lies on top is one of these: the cover where there is one
+    /// ([`COVERS`]: an ice sheet over its bedrock), else the material.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub top: Vec<String>,
     /// The ground character's bedform is one of these ([`BEDFORMS`]).
     #[serde(default)]
     pub bedform: Vec<String>,
@@ -331,6 +335,11 @@ impl LandformTable {
             for x in &r.where_.material {
                 if !MATERIALS.contains(&x.as_str()) {
                     return bad(&format!("material {x:?}"));
+                }
+            }
+            for x in &r.where_.top {
+                if !MATERIALS.contains(&x.as_str()) && !COVERS[1..].contains(&x.as_str()) {
+                    return bad(&format!("top {x:?}"));
                 }
             }
             for x in &r.where_.bedform {
@@ -605,6 +614,15 @@ impl Here<'_> {
             .copied()
             .unwrap_or("");
         if !w.material.is_empty() && !w.material.iter().any(|x| x == mat) {
+            return false;
+        }
+        let top = match COVERS.get(self.s.cover as usize) {
+            // Ice below a sea's level floats on it: a cave there would be in water.
+            Some(&"ice") if self.w.liquid.is_some() && self.s.height_m < 0.0 => "water",
+            Some(c) if self.s.cover > 0 => c,
+            _ => mat,
+        };
+        if !w.top.is_empty() && !w.top.iter().any(|x| x == top) {
             return false;
         }
         if !w.bedform.is_empty()

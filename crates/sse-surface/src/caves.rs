@@ -232,6 +232,12 @@ fn key(parts: &[u64]) -> u64 {
     h >> 1
 }
 
+/// A thing's name with its article.
+fn a_or_an(name: &str) -> String {
+    let an = name.starts_with(['a', 'e', 'i', 'o', 'u']);
+    format!("{} {name}", if an { "an" } else { "a" })
+}
+
 fn open_label(run: usize) -> &'static str {
     match run {
         1 => "skylight",
@@ -955,8 +961,8 @@ fn build_row(
     let entrances = openings.len() as u32;
     let ends = if daylight {
         format!(
-            "the land falls away below where it began, so its floor runs out to daylight at a {} {:.0} m lower",
-            rule.end.as_deref().unwrap_or("mouth"),
+            "the land falls away below where it began, so its floor runs out to daylight at {} {:.0} m lower",
+            a_or_an(rule.end.as_deref().unwrap_or("mouth")),
             f0 - g_end
         )
     } else if left {
@@ -965,10 +971,11 @@ fn build_row(
         "it ends blind, still under the ground".to_string()
     };
     let cause = format!(
-        "{name} in {rock}: {why}. It runs {len:.1} km downhill, about {width:.0} m wide and {height:.0} m high (widths scale as 1/g: {gs:.1} times Earth's here), starting under {roof0:.0} m of rock; {ends}. {n} opening(s).",
+        "{name} in {rock}: {why}. It runs {len:.1} km downhill, about {width:.0} m wide and {height:.0} m high (widths scale as 1/g: {gs:.1} times Earth's here), starting under {roof0:.0} m of {over}; {ends}. {n} opening(s).",
         len = length_m / 1000.0,
         gs = gscale,
         n = entrances,
+        over = if rock == "ice" { "ice" } else { "rock" },
     );
     Passage {
         id,

@@ -172,6 +172,46 @@ fn the_moon_has_only_lava_tubes() {
     }
 }
 
+/// An ice sheet lies over its bedrock as a cover: caves melt in it where its
+/// summer reaches the melt, in ice whatever the rock below; none in the ice
+/// that floats on a sea, and no cave in rock is placed up in the ice.
+#[test]
+fn ice_sheets_hold_ice_caves() {
+    let sv = surveyed("Earth");
+    let gs = ground::settings();
+    let w = GroundWorld::of(&sv, &gs).expect("ground");
+    let mut read = landforms::Reader::coarse(&w, 9);
+    let (mut sheets, mut floats, mut caves) = (0, 0, 0);
+    for i in -16..=16 {
+        for j in -18..18 {
+            let (la, lo) = (5.0 * i as f64, 10.0 * j as f64);
+            let Some((s, b, _)) = read.at(sse_core::sphere::from_lat_lon(la, lo)) else {
+                continue;
+            };
+            let melts = b.t_k > 250.0 && b.t_k < 275.0;
+            let sea = s.height_m < -500.0;
+            let enough = if sea { floats } else { sheets } >= 5;
+            if crate::atlas::COVERS[s.cover as usize] != "ice" || !melts || enough {
+                continue;
+            }
+            let found = rows_at(&sv, la, lo, 2.0);
+            if sea {
+                floats += 1;
+                assert!(found.iter().all(|p| p.kind != "ice-cave"), "{la} {lo}");
+                continue;
+            }
+            sheets += 1;
+            for p in found.iter().filter(|p| p.kind == "ice-cave") {
+                caves += 1;
+                assert_eq!(p.rock, "ice");
+                assert_eq!(p.openings[0].kind, "moulin");
+                check_openings(p);
+            }
+        }
+    }
+    assert!(sheets > 0 && caves > 0, "{sheets} sheets, {caves} caves");
+}
+
 /// Lava tubes' openings: each fallen run is one trench, and a portal opens
 /// wherever a standing roof meets it.
 #[test]

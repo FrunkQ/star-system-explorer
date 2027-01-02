@@ -826,7 +826,7 @@
    "why": "Summer meltwater ran down through the ice and along its bed, melting a passage that opens at the ice's edge",
    "shaper": "ice",
    "where": {
-    "material": [
+    "top": [
      "ice"
     ],
     "ranges": {
