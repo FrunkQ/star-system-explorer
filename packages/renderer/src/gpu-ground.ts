@@ -13,14 +13,14 @@
 // - marches toward the sun over this and coarser levels for the ground's own horizon (soft shadow with the edge
 //   softness of this star's disc), and round four ways for how much sky a point sees.
 // Light and air are the surface view's own (gpu-surface.ts passes them in), so the ground is lit like everything else.
-import { cornerProperty, faceDepth, onFace } from "./corner.ts";
+import { cornerProperty, faceDepth, placeOnFace } from "./corner.ts";
 import { AdditiveBlending, NormalBlending, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, FloatType, Group, HalfFloatType, InstancedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, LineSegments, Mesh, NearestFilter, RedFormat, RepeatWrapping, RGBAFormat, type Sprite, UnsignedByteType, Vector2, Vector3, Vector4 } from "three";
 import type { WireLook } from "./wire-look.ts";
 import { dotSprite } from "./screen-dots.ts";
 import { wireStride } from "../../ui-contract/src/index.ts";
 import { LineBasicNodeMaterial, PointsNodeMaterial, MeshBasicNodeMaterial } from "three/webgpu";
 import { Discard, Fn, If, Loop, abs, uniformArray, atan, asin, attribute, clamp, cos, cross, dFdx, dFdy, dot, exp2, float, floor, fract, fwidth, int, ivec2, length, log2, max, min, mix, normalize, positionWorld, pow, select, sign, sin, smoothstep, sqrt, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
-import { cliffOf, FADE_TEXELS, HORIZON_SIZE, KIT_SIZE, KitMaker, kitHas, kitHorizon, kitPicture, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
+import { cliffOf, FADE_TEXELS, HORIZON_SIZE, KIT_SIZE, KitMaker, kitHas, kitHorizon, kitPicture, reflectanceSpan, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
 import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./ground-clipmap.ts";
 import { CARPET_FROM, createPlantsGpu, type PlantsDrawn } from "./gpu-plants.ts";
 import { sunReflectOf } from "./gpu-reflect.ts";
@@ -533,6 +533,14 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   // cell to the next, on far crater walls (Moon, sun low, 27 Dec 2026).
   const vNumbersP = cornerProperty("vec4", "vGroundReflP");
   const vNumbersQ = cornerProperty("vec4", "vGroundReflQ");
+  // Held to what a mix of structures can be: carried across a face thin as a thread, along the grid's folds, they came out
+  // near nothing, the sum divided by them, and single pixels of sunlight 10,000 times too bright stood as green lamps through
+  // their glow (Starbase from 2 km up, 31 Dec 2026).
+  const range = reflectanceSpan();
+  const heldTo = (v: N, from: number): N => {
+    const four = (a: readonly number[]) => vec4(a[from]!, a[from + 1]!, a[from + 2]!, a[from + 3]!);
+    return clamp(v, four(range.least), four(range.most));
+  };
 
   const makeMaterial = (kind: "true" | "wire" | "flat" | "flat-lit" | "spots"): MeshBasicNodeMaterial | LineBasicNodeMaterial | PointsNodeMaterial => {
     const uK = uniform(0).onObjectUpdate(({ object }) => (object?.userData as { level?: number } | undefined)?.level ?? 0);
@@ -722,7 +730,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const lk: N = (texture(look, vUv) as N).depth(int(0));
       const nMesh = normalize(vNormal);
       // The mesh sits at the origin with the eye there, so the world position is the camera-relative point.
-      const p = onFace(positionWorld);
+      const p = placeOnFace;
       // GU4 materials. Where on the site: metres east and north of the site (`site`, worked out for the holes above).
       // The recipe of the nearest kernel sample, its edge with the next softened by noise (the dust picture read large).
       const jitter = vec2(kit(site.div(23.7), int(0)).x, kit(site.div(31.3).add(0.37), int(0)).x).sub(0.5).mul(1.2);
@@ -847,7 +855,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const [topP, topQ] = numbersOf(kTop);
       const sunUp = asin(clamp(uSun.z, float(-1), float(1)));
       const clearSun = select(uSun.z.lessThan(-0.1), float(0), smoothstep(vShade.x.sub(uSunR), vShade.x.add(uSunR), sunUp));
-      const sunPart = light.lit(sunReflectBy(mix(vNumbersP, topP, wNear), mix(vNumbersQ, topQ, wNear), alb, nrm, p), nrm, p, clearSun.mul(min(openSky.add(0.25), float(1))).mul(sunVisOf(light, p, nrm)).mul(mix(texelLit, float(1), max(cover, fb))), float(0));
+      const sunPart = light.lit(sunReflectBy(mix(heldTo(vNumbersP, 0), topP, wNear), mix(heldTo(vNumbersQ, 4), topQ, wNear), alb, nrm, p), nrm, p, clearSun.mul(min(openSky.add(0.25), float(1))).mul(sunVisOf(light, p, nrm)).mul(mix(texelLit, float(1), max(cover, fb))), float(0));
       const skyPart = light.lit(alb, nrm, p, float(0), vShade.y.mul(openSky));
       return vec4(light.seen(sunPart.add(skyPart).add(bounceOf(light, alb, p, nrm).mul(openSky)), p), 1);
     })();

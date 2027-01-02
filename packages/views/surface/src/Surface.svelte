@@ -70,7 +70,7 @@
   import { commitEdit, deskTries, PLANT_FACTS, PLANT_GROWTHS, PLANT_SHAPES, plantShapesOf } from "../../../ui-contract/src/index.ts";
   import { caveNear as caveAt, HOLLOW_START, HOLLOW_TOOLS, hollowMade, hollowSays, hollowShape, isHollowTool, type CaveLine, type HollowTool } from "../../../ui-contract/src/index.ts";
   import HollowLines from "./HollowLines.svelte";
-  import { LANDING_MARK, WHEEL_TRACKS, roundTo, skyLightOf, scarSays, type GroundShape, type LandingScar, bowed, dugFor, floodPlaces, toldDams, madeGround, oneWork, spotBeside, commitGroundwork, commitGroundworks, damSays, damShape, damThrough, lakeSide, type Dam, type DamWater, GROUND_TOOLS, nextGroundworkId, rockSays, secondsNotAfter, newestOnly, spotSays, toolShape, type GroundTool, type Groundwork, type GroundworkDraft } from "../../../ui-contract/src/index.ts";
+  import { LANDING_MARK, WHEEL_TRACKS, roundTo, skyLightOf, scarSays, type GroundShape, type LandingScar, bowed, dugFor, floodPlaces, toldDams, madeGround, oneWork, spotBeside, commitGroundwork, commitGroundworks, damSays, damShape, damThrough, lakeSide, type Dam, type DamWater, GROUND_TOOLS, nextGroundworkId, rockSays, secondsNotAfter, KeptRead, newestOnly, spotSays, toolShape, type GroundTool, type Groundwork, type GroundworkDraft } from "../../../ui-contract/src/index.ts";
   import GroundSpot from "./GroundSpot.svelte";
   import GroundTools from "./GroundTools.svelte";
   import { SkyWorlds } from "./sky-worlds.svelte.ts";
@@ -175,7 +175,7 @@
     });
   });
   /** The day in view, as the weather counts days: the same day the world was drawn for from orbit (FE3). */
-  const campaignDay = (): number => weatherDay(seenSecond(ctx!.workspace));
+  const campaignDay = (): number => (ctx ? weatherDay(seenSecond(ctx.workspace)) : 0);
   /** A world with no ground: the view goes down into its air instead of landing. */
   let inside = $state<{ system: string; body: string; label: string; day: number; first: Json; at?: string } | null>(null);
   let gen = 0;
@@ -363,6 +363,7 @@
       scout = !!over;
       if (over) hover = over.height_m > eyeM ? Math.min(hoverTop, over.height_m) : null;
       backUp = asked.arrive?.back ?? null;
+      cameDown = { heading_deg: asked.arrive?.heading_deg ?? 0, pitch_deg: asked.arrive?.pitch_deg ?? -5 };
       const near = landmarks.find((l) => Math.abs(l.lat_deg - asked.lat_deg) < 0.05 && Math.abs(l.lon_deg - asked.lon_deg) < 0.05);
       site = { lat: asked.lat_deg, lon: asked.lon_deg, label: asked.next ?? (near ? (near.name ?? near.original_name) : "") };
       // The link's hour and lander, when it carries them (a bookmark or a Playbook preset of a whole landing, LR5).
@@ -438,6 +439,10 @@
   let hover = $state<number | null>(null);
   /** Where the zoom came down from: wheeling up past the top of the hover goes back there. */
   let backUp = $state.raw<NonNullable<Arrive["back"]> | null>(null);
+  /** The way the camera above looked as it came down. */
+  let cameDown = { heading_deg: 0, pitch_deg: -5 };
+  /** The one picture every level is drawn in (UR7): the GM's; a players' screen has none, and keeps a canvas of its own. */
+  const onePicture = untrack(() => (watching ? undefined : (ctx?.picture as LevelPicture | undefined)));
   /**
    * DN5: an arrival over a site in hand (asked for, or its ground being read): the page says where it is coming down
    * instead of the choosing map, which flashed up for a moment between the zoom and the ground (grand zoom timing, 7 Dec).
@@ -451,30 +456,25 @@
   // The picture the wheel came down from stands over this page until the ground is drawn, rough at first (UR7).
   $effect(() => {
     if (phase !== "down" || (look === "true" && groundLevels === 0)) return;
-    const from = ctx?.picture as LevelPicture | undefined;
-    if (!from?.held) return;
-    if (!reducedMotion()) ((opened = 0), (openedAt = pictureNow()));
+    const from = onePicture;
+    if (from?.held !== "ground") return;
     from.reached();
     groundStage?.invalidate();
   });
   /**
    * From orbit every world is drawn at one exposure, its sunlight `ORBIT_LIGHT` whatever it truly is (system-3d); the camera
-   * here opens up to what it sees. Down by the wheel it starts at orbit's and opens from there, as an eye would, so the
-   * ground is at first as bright as it was from above (fudge UR7-opening).
+   * here opens to what it sees. Where the wheel came down from there, it is at orbit's at the top of the hover and opens on
+   * the way down, and closes again on the way up, so the picture is as bright on both sides of the join (fudge UR7-opening).
    */
   const ORBIT_LIGHT = 3;
-  const OPENS_MS = 2500;
-  /** How far it has opened, 0 to 1, by pictures drawn: a slow one moves it on no more than a tenth of a second. */
-  let opened = 1;
-  let openedAt = 0;
-  const opening = () => opened < 1;
-  function openedUp(own: number): number {
-    if (!opening() || !(own > 0)) return own;
-    const now = pictureNow();
-    opened = Math.min(1, opened + Math.min(100, Math.max(0, now - openedAt)) / OPENS_MS);
-    openedAt = now;
-    return ORBIT_LIGHT * (own / ORBIT_LIGHT) ** (opened * opened * (3 - 2 * opened));
+  /** The hover's top, down to this share of it, is where the camera here and the one above are brought together. */
+  const MEETS_FROM = 1 / 8;
+  /** How near the eye is to the join, 0 to 1. */
+  function nearJoin(h: number): number {
+    const u = backUp ? Math.max(0, Math.min(1, 1 - Math.log(h / hoverTop) / Math.log(MEETS_FROM))) : 0;
+    return u * u * (3 - 2 * u);
   }
+  const openedUp = (own: number) => (own > 0 ? ORBIT_LIGHT * (own / ORBIT_LIGHT) ** (1 - nearJoin(hover ?? eyeM)) : own);
   // The lander picked on the card: a design ("design:" and its id), or "party" for the party's ship. A seat flies the GM's.
   let landerPick = $state<string>(`design:${DEFAULT_LANDERS.air}`);
   // Designs that can be flown down (a design with `lander` figures): the campaign's packs' first, then the app's own.
@@ -748,21 +748,32 @@
   const fmtM = (m: number) => (Math.abs(m) >= 10000 ? `${(m / 1000).toFixed(0)} km` : Math.abs(m) >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`);
 
   // ── The sea at the site (V10k): the kernel's weather report for the wind and waves there, and the tide now ──────
-  let seaRead = $state<LandingSea | null>(null);
-  let seaGen = 0;
-  $effect(() => {
-    const s = site;
-    const sub = subject;
-    const sys = system;
-    const g = ++seaGen;
-    seaRead = null;
-    if (watching || !s || !sub) return;
-    const w = ctx!.workspace;
-    const t_s = w.now_yr * constant("yr_julian");
+  // All the sky and sea here is read by one rule (FE3j): again when the place changes or SKY_STEP_DAY of the world's time
+  // has gone by, and what was read last stays until the new answer is in. Each was blanked at every tick of a running
+  // clock: for the 8 s the clouds took to read, the area's mean sky stood over a clear pad, its drizzle with it, every 30 s.
+  const SKY_STEP_DAY = 1 / 96;
+  /** The address alone: the page refreshes its copy of the system now and then, and the same world comes as a new object. */
+  const skyBody = $derived(subject?.address ?? "");
+  let skyDay = NaN;
+  /** The day the sky was last asked for: counted from there, not from round quarters, which a date's own rounding can cross back over. */
+  const skyAt = $derived.by(() => {
     const day = campaignDay();
-    void ctx!.session.weather({ want: "report", system: sys, body: sub.address, lat: s.lat, lon: s.lon, day }).then((r) => {
-      if (g === seaGen && r.ok) seaRead = landingSeaOf(r.data, t_s);
-    });
+    if (!(Math.abs(day - skyDay) < SKY_STEP_DAY)) skyDay = day;
+    return skyDay;
+  });
+  /** When the sky is to be asked for: that day, and the campaign as it stands (an edit may change the air). */
+  const skyStep = $derived(`${skyAt}|${ctx?.workspace.revision ?? 0}`);
+  const skyPlace = $derived(site && skyBody ? `${system}|${skyBody}|${site.lat}|${site.lon}` : null);
+  let seaRead = $state<LandingSea | null>(null);
+  const seaKeeps = new KeptRead();
+  $effect(() => {
+    const [s, sub, sys] = [site!, skyBody, system];
+    void skyStep;
+    const [t_s, day] = untrack(() => [ctx ? ctx.workspace.now_yr * constant("yr_julian") : 0, campaignDay()]);
+    seaKeeps.read(watching ? null : skyPlace, async () => {
+      const r = await ctx!.session.weather({ want: "report", system: sys, body: sub, lat: s.lat, lon: s.lon, day });
+      return r.ok ? landingSeaOf(r.data, t_s) : null;
+    }, (a) => (seaRead = a));
   });
 
   // ── The weather at the site (WX0): the card's Weather section, the same read as the World level's press. The party is
@@ -771,24 +782,19 @@
   let weatherBusy = $state(false);
   let weatherFailed = $state<string | null>(null);
   let weatherAll = $state(false);
-  let weatherGen = 0;
+  const weatherKeeps = new KeptRead();
   $effect(() => {
-    const s = site;
-    const sub = subject;
-    const sys = system;
-    const t = tiles;
-    const g = ++weatherGen;
+    const [s, sub, sys, t] = [site!, skyBody, system, tiles];
+    void skyStep;
     weatherFailed = null;
-    if (watching || !s || !sub || !t) return void ((siteWeather = null), (weatherBusy = false));
-    const day = campaignDay();
-    weatherBusy = true;
-    const ground = groundUnder([0, 1, 2, 3, 4, 5].map((f) => t.find((x) => x.key.face === f && x.key.level === 0)), s.lat, s.lon);
-    void readPlaceAndStar(ctx!.session, { system: sys, body: sub.address, lat: s.lat, lon: s.lon, day, ground }).then((r) => {
-      if (g !== weatherGen) return;
-      weatherBusy = false;
-      siteWeather = r.ok ? r.weather : null;
-      weatherFailed = r.ok ? null : r.message;
-    });
+    const day = untrack(campaignDay);
+    weatherKeeps.read(watching || !t ? null : skyPlace, async () => {
+      const ground = groundUnder([0, 1, 2, 3, 4, 5].map((f) => t!.find((x) => x.key.face === f && x.key.level === 0)), s.lat, s.lon);
+      return readPlaceAndStar(ctx!.session, { system: sys, body: sub, lat: s.lat, lon: s.lon, day, ground });
+    }, (r) => {
+      siteWeather = r?.ok ? r.weather : null;
+      weatherFailed = !r || r.ok ? null : r.message;
+    }, (b) => (weatherBusy = b));
   });
   /** GD2: the sky under the steam of a sea that boils (ground-then.ts), over today's weather. */
   const steamOver = (site_z: number) => (then && then.steam_pa > 0 ? steamSky(then.steam_pa, then.sea_left, world?.pressure_bar ?? 0, world?.gravity_m_s2 ?? 9.8, site_z) : null);
@@ -798,27 +804,18 @@
   let cloudPatch = $state.raw<CloudPatch | null>(null);
   /** Its picture is being read and laid: the sky drawn meanwhile is the site's own, and may change when it comes. */
   let patchLaying = $state(false);
-  let patchGen = 0;
+  const patchKeeps = new KeptRead();
+  const radiusHere = $derived(world?.radius_m);
   $effect(() => {
-    const s = site;
-    const sub = subject;
-    const sys = system;
-    const R = world?.radius_m;
+    const [s, sub, sys, R] = [site!, skyBody, system, radiusHere];
     // After the card's weather, which says what cloud it rains from here.
     const w = siteWeather;
-    const g = ++patchGen;
-    cloudPatch = null;
-    patchLaying = false;
-    if (watching || siteSkyFilmed || !s || !sub || !R || !w || dry || steamHere || look !== "true") return;
-    const [at_s, epoch_s] = untrack(() => [seenSecond(ctx!.workspace), epochSecond(ctx!.workspace)]);
-    patchLaying = true;
-    void readCloudDecks(ctx!.session as unknown as Parameters<typeof readCloudDecks>[0], sys, sub.address, Number(at_s), Number(at_s - epoch_s)).then(async (decks) => {
-      if (g !== patchGen || !decks) return;
-      const p = await readCloudPatch(decks, s, R, siteCloud(w, decks));
-      if (g === patchGen) cloudPatch = p;
-    }).finally(() => {
-      if (g === patchGen) patchLaying = false;
-    });
+    const drawn = !watching && !siteSkyFilmed && !!R && !!w && !dry && !steamHere && look === "true";
+    const [at_s, epoch_s] = untrack(() => (ctx ? [seenSecond(ctx.workspace), epochSecond(ctx.workspace)] : [0n, 0n]));
+    patchKeeps.read(drawn ? skyPlace : null, async (wanted) => {
+      const decks = await readCloudDecks(ctx!.session as unknown as Parameters<typeof readCloudDecks>[0], sys, sub, Number(at_s), Number(at_s - epoch_s));
+      return decks && wanted() ? readCloudPatch(decks, s, R!, siteCloud(w!, decks)) : null;
+    }, (p) => (cloudPatch = p), (b) => (patchLaying = b));
   });
   // With the sea gone nothing falls and no cloud forms; under steam the sky is the steam's.
   const weatherHere = $derived(dry || steamOver(0) ? null : watching ? placeWeatherOf(show?.weather) : siteWeather);
@@ -854,22 +851,17 @@
   });
   // ── What it sounds like there (AS3, AS4): the kernel's air at the site carries it; the sound control plays it if on. ──
   let soundAir = $state.raw<{ air: SoundAir; key: string } | null>(null);
-  let soundGen = 0;
+  const soundKeeps = new KeptRead();
   $effect(() => {
-    const s = site;
-    const sub = subject;
-    const sys = system;
-    const g = ++soundGen;
-    const there = !watching && s && sub && (phase === "flying" || phase === "down");
-    const key = there ? `${sub.address}/${s.lat}/${s.lon}` : "";
-    // The page takes a new copy of the world now and then, and the kernel can be busy for seconds: the same place is
-    // heard on in the air already known until the answer comes.
-    if (untrack(() => soundAir?.key) !== key) soundAir = null;
-    if (!there) return;
-    void ctx!.session.weather({ want: "sound", system: sys, body: sub.address, lat: s.lat, lon: s.lon, day: campaignDay() }).then((r) => {
+    const [s, sub, sys] = [site!, skyBody, system];
+    void skyStep;
+    const day = untrack(campaignDay);
+    soundKeeps.read(!watching && (phase === "flying" || phase === "down") ? skyPlace : null, async () => {
+      const r = await ctx!.session.weather({ want: "sound", system: sys, body: sub, lat: s.lat, lon: s.lon, day });
       const air = r.ok ? (r.data as { air?: SoundAir }).air : undefined;
-      if (g === soundGen && (r.ok || !soundAir)) soundAir = { air: air ?? NO_AIR, key };
-    });
+      // No answer this time: the air already known here stands.
+      return r.ok || !soundAir ? { air: air ?? NO_AIR, key: `${sub}/${s.lat}/${s.lon}` } : soundAir;
+    }, (a) => (soundAir = a));
   });
   /** The game master's screen reads the air; a player's is told it with the rest of the landing. */
   const airHeard = $derived(watching ? (show?.sound_air ? { air: show.sound_air, key: `${followKey}/${show.site.lat_deg}/${show.site.lon_deg}` } : null) : soundAir);
@@ -951,25 +943,19 @@
   // ── The dust and haze in the air over the site (GU1): the weather op's cell nearest the site today ──────────────
   type Haze = NonNullable<LandingShow["haze"]>;
   let hazeRead = $state<Haze | null>(null);
-  let hazeGen = 0;
+  const hazeKeeps = new KeptRead();
   /** Its read is on its way: the sky is about to change. */
   let hazeBusy = $state(false);
   $effect(() => {
-    const s = site;
-    const sub = subject;
-    const sys = system;
-    const g = ++hazeGen;
-    hazeRead = null;
-    hazeBusy = false;
-    if (watching || !s || !sub || !worldNow?.air) return;
-    const day = campaignDay();
-    hazeBusy = true;
-    void readAirTiles(ctx!.session as unknown as Parameters<typeof readAirTiles>[0], sys, sub.address, { day, n: 16 }).then((r) => {
-      if (g === hazeGen && r.ok) hazeRead = (hazeAt(r.tiles, s.lat, s.lon) as Haze | undefined) ?? null;
-    }).finally(() => {
-      if (g === hazeGen) hazeBusy = false;
-    });
+    const [s, sub, sys] = [site!, skyBody, system];
+    void skyStep;
+    const day = untrack(campaignDay);
+    hazeKeeps.read(watching || !worldNow?.air ? null : skyPlace, async () => {
+      const r = await readAirTiles(ctx!.session as unknown as Parameters<typeof readAirTiles>[0], sys, sub, { day, n: 16 });
+      return r.ok ? ((hazeAt(r.tiles, s.lat, s.lon) as Haze | undefined) ?? null) : null;
+    }, (h) => (hazeRead = h), (b) => (hazeBusy = b));
   });
+
   const hazeNow = $derived<Haze | null>(watching ? (show?.haze ?? null) : hazeRead);
   // The shared sky tables for this world's air and today's dust (ground-air.ts): a few hundred milliseconds, so worked
   // out once per change of the numbers, never per frame, and not again when the same numbers arrive as a new object (a
@@ -1499,12 +1485,23 @@
     // At the top already and going up: back to where the zoom came down from, the camera as it was (DN5).
     if (e.deltaY > 0 && h0 >= hoverTop * 0.999 && backUp && ctx?.goPlace) {
       const b = backUp;
+      // The ground stays on the screen until the world from above is drawn, over the place the eye has come to.
+      const over = groundStage?.port.pose();
+      onePicture?.hold("system");
       ctx.goPlace(b.place);
-      if (b.camera) ctx.workspace.aim = b.camera;
+      if (!b.chosen) ctx.workspace.select(null);
+      if (b.camera) ctx.workspace.aim = over && over.about === b.camera.about && !b.camera.look ? { ...b.camera, eye_dir: over.eye_dir, frame: "turning" } : b.camera;
       return;
     }
     const next = h0 * Math.exp(Math.max(-1, Math.min(1, e.deltaY / 400)));
     hover = next <= eyeM * 1.05 ? null : Math.min(hoverTop, next);
+    // Near the top the head turns to how the world is seen from above, so that the picture goes on from there.
+    if (e.deltaY > 0 && backUp && next > hoverTop * MEETS_FROM) {
+      const u = Math.min(1, Math.log(next / h0) / Math.max(1e-6, Math.log(hoverTop / h0)));
+      const to = { yaw: ((90 - cameDown.heading_deg) * Math.PI) / 180, pitch: Math.max(-1.4, (cameDown.pitch_deg * Math.PI) / 180) };
+      walk.yaw += Math.atan2(Math.sin(to.yaw - walk.yaw), Math.cos(to.yaw - walk.yaw)) * u;
+      walk.pitch += (to.pitch - walk.pitch) * u;
+    }
   }
   // The party's ship's own model on the ground (LR6b): the GM reads its numbers (the kernel's ship record, as Ships
   // and stations does), the kernel's ship_sums needs of it (SS1) and the build kept with the construct (CM14b: a ship is its parts),
@@ -2364,7 +2361,12 @@
   }
   const siteZ = $derived(near ? groundHeightAt(near, 0, 0) : 0);
   /** The cloud and the falling drops as the picture draws them (WX1). */
-  const skyHere = $derived(steamOver(siteZ) ?? groundWeather(weatherHere, siteZ, cloudPatch));
+  const skyHere = $derived.by(() => {
+    const steam = steamOver(siteZ);
+    const sky = steam ?? groundWeather(weatherHere, siteZ, cloudPatch);
+    // Whether the rain falls on this place waits for the clouds (`groundWeather`): none is drawn until they are known.
+    return !steam && sky?.falls && patchLaying && !cloudPatch ? { ...sky, falls: null } : sky;
+  });
   /** What is falling here, for the looks that say it instead of drawing it (Alex, 27 Dec 2026: "crt or diagram view would not
    * show rain - rather an [TEXT] or icon respectively"); null above the cloud it falls from. */
   const fallingHere = $derived.by(() => {
@@ -2509,6 +2511,9 @@
   // change, and run on while anything moves: the descent, a walk, the sea, rivers, ground still baking), the quality
   // controller on the land-true recipe and sharpening at rest; this view hands it the pose and the frame.
   let groundEl = $state<HTMLDivElement | undefined>();
+  let tubeEl = $state<HTMLDivElement | undefined>();
+  /** Drawn in the one picture, not on canvases of its own. */
+  const shares = untrack(() => !!onePicture && String(params.tier ?? "auto") !== "canvas");
   // What a drag on the ground never starts on: the pad, the chips, the map over the ground.
   const GROUND_IGNORE = "button, input, label, select, details, [data-surface-map], [data-ground-spot], [data-ground-tools], [data-sky-card]";
   const LAND_FOV = (60 * Math.PI) / 180;
@@ -2521,6 +2526,7 @@
    */
   function landCamera(): StageCameraSpec {
     return {
+      target: groundEl!,
       get: (): OrbitCam => ({ yaw: 0, pitch: 0, dist: 1, pan: [0, 0], held: { eye: [...eyeNow], head: { yaw: walk.yaw, pitch: walk.pitch } } }),
       set: (o) => {
         if (!o.held) return;
@@ -3352,11 +3358,12 @@
     return out;
   }
   $effect(() => {
-    if (!canvas || !line || !groundEl) return;
+    if (!groundEl || !tubeEl || (!shares && (!canvas || !line))) return;
+    const seat = shares ? onePicture!.sit(tubeEl, { level: "ground", frame: () => null, arrive: () => undefined }) : null;
+    const drawnOn = seat ? tubeEl.querySelector<HTMLCanvasElement>("[data-level-picture] canvas.gpu") : null;
     const s = createStage({
       host: groundEl,
-      canvas,
-      canvas2d: line,
+      ...(seat ? { shared: seat } : { canvas: canvas!, canvas2d: line! }),
       layer: SURFACE_DEVICE,
       backend: untrack(() => String(params.tier ?? "auto")) === "canvas" ? "canvas2d" : "auto",
       // One pixel a point while it moves (every pixel is ground and air marched), the screen's own at rest or at Full.
@@ -3382,6 +3389,7 @@
         const q = look === "true" ? st.quality : null;
         const said = q ? `${q.tier}|${q.level}|${q.rest}|${q.rest_frames}` : "";
         if (said !== quality) quality = said;
+        if (drawnOn) said ? (drawnOn.dataset.quality = said) : delete drawnOn.dataset.quality;
         if ((q?.lowered ?? null) !== lowered) lowered = q?.lowered ?? null;
         const how = q ? [q.note, ...q.badge.detail].join(" ") : "";
         if (how !== drawnHow) drawnHow = how;
@@ -3395,6 +3403,7 @@
     return () => {
       untrack(() => onport)?.(null);
       s.dispose();
+      if (drawnOn) delete drawnOn.dataset.quality;
       groundStage = null;
       gpu = null;
       built = false;
@@ -3448,14 +3457,40 @@
     }
     if (takeoff.reach) half = Math.max(half, takeoff.reach.far_m + horizonDistance(takeoff.reach.up_m, R));
     half = Math.min(0.6 * R, half);
-    if (!(half > FAR_HALF * 1.2) || !tiles?.length) return [];
-    const wide = readPatch(tiles, site!.lat, site!.lon, R, half, 193, seaZ(), world!.figure ? smallBodyShape(world!.figure, subject!.address).mean : undefined);
+    if (!(half > FAR_HALF * 1.2) || !tiles?.length) return (wideKept = null), [];
+    const key = `${gen}|${landRun}|${grows}|${Math.round(half)}`;
+    if (wideKept?.key !== key) void readWide(key, half);
+    return wideMeshes(wideKept?.patch ?? readPatch(tiles, site!.lat, site!.lon, R, half, WIDE_N, seaZ(), world!.figure ? smallBodyShape(world!.figure, subject!.address).mean : undefined), R);
+  }
+  function wideMeshes(wide: Patch, R: number) {
     // The diagram looks draw every cell's edge, so there its cells are four times as wide, or they run together into a band.
-    const laid = (key: string, n: number, looks: ("true" | "3d" | "wireframe")[]) => ({ looks, ...groundMesh(key, n, half, FAR_HALF, R, (x, y) => {
+    const laid = (key: string, n: number, looks: ("true" | "3d" | "wireframe")[]) => ({ looks, ...groundMesh(key, n, wide.half_m, FAR_HALF, R, (x, y) => {
       const g = patchPoint(wide, x, y);
       return Math.max(Math.abs(x), Math.abs(y)) < FAR_HALF + wide.step_m ? { ...g, z: g.z - 300 } : g;
     }) });
     return [{ ...laid("wide", wide.n, ["true", "3d"]), sheet: wide.step_m }, laid("wide-lines", 49, ["wireframe"])];
+  }
+  /**
+   * That ground read finer, behind the picture and put in the place of the world's map. The map has a
+   * sample every 40 km on Earth: from 90 km up its coasts ran in long straight edges, and the Bahamas were one flat green
+   * triangle (the takeoff film, RTX 4070, 31 Dec 2026).
+   */
+  async function readWide(key: string, half: number) {
+    wideKept = { key, patch: null };
+    const level = tiles![0]!.key.level + levelFor(tiles![0]!.spacing_m, (2 * half) / (WIDE_FINE_N - 1));
+    if (level === tiles![0]!.key.level || patchKeys(site!.lat, site!.lon, half, level, world!.radius_m, tiles![0]!.samples).length > WIDE_TILES) return;
+    // Another landing, or the ground left meanwhile (`near`): the map stays.
+    const wanted = () => wideKept?.key === key && !!near && !!gpu && !!world;
+    // Not at once: the flight's own ground comes first, and a flight skipped to the ground asks for none of this.
+    await new Promise((r) => setTimeout(r, WIDE_AFTER_MS));
+    if (!wanted()) return;
+    const got = await readGround(level, half, () => WIDE_FINE_N);
+    if (typeof got === "string" || got.missing) return;
+    // Its points and its mesh are two pieces of work: the page draws and hears a press between them.
+    await new Promise((r) => setTimeout(r));
+    if (!wanted() || !wideKept || !gpu || !world) return;
+    wideKept.patch = got;
+    gpu.swapMeshes(wideMeshes(got, world.radius_m));
   }
   /** The length of the rocket stood on a pad here, metres: its pad's ground is cleared by it. */
   const padRocket = $derived(takeoff.standing && shipsPack ? (takeoff.rocket(shipsPack.palette)?.flown.length_m ?? 0) : (armsHeld?.rocket.flown.length_m ?? 0));
@@ -3467,6 +3502,14 @@
   let builtLander = 0;
   /** The tier the ground was last laid for; null: with no tiles to bake from, when no tier changes it. */
   let builtTier: ClipmapTier | null = null;
+  /** The ground out to the horizon as `readWide` read it, and what it was read for; no patch while it is read, or where it could not be. */
+  let wideKept: { key: string; patch: Patch | null } | null = null;
+  /** Its points a side, from the world's map and read finer, and the most tiles that may take. */
+  const WIDE_N = 193;
+  const WIDE_FINE_N = 385;
+  const WIDE_TILES = 16;
+  /** How long after the ground is laid the finer reading is asked for, ms. */
+  const WIDE_AFTER_MS = 2000;
   /** Whether the ground was laid as wide as the flight down sees (`wideGround`). */
   let builtFlown = false;
   /** How many times the ground was laid since this landing began, for tests: each is a pause. */
@@ -4200,7 +4243,7 @@
     // rest. Counted as moving all the same, a coast was drawn again for ever and never sharpened (29 Dec 2026).
     // A film steps the clocks itself: between its pictures nothing moves, so each comes to rest and its edges are smoothed.
     if (phase === "down" && clockFilmed !== null && (starFilmed !== null || !starStirs)) return bakingNow;
-    const on = opening() || phase === "flying" || takeoff.flying || rising || (phase === "down" && (cargo.letting(pictureNow()) || nextThing.moving(pictureNow()) || (starStirs && pictureWhole) || WALK_KEYS.some((k) => held.has(k)) || !!wheel?.moving || (flying && lifting > 0) || (watching && !!driven) || (!!seaNow && !stopped()) || (look === "true" && !!skyHere?.falls) || !!lightningHere || (!!faceOn && look === "true" && !reducedMotion()) || (landerLit && !calm && !stopped() && look === "true" && (landerShip?.belly?.lamps ?? landerShip?.lamps ?? []).some((l) => l.flash_s)) || (builtLit && !calm && !stopped() && look === "true" && stands.some((s) => !s.thing.wrecked && s.thing.model.lamps.some((l) => l.flash_s))) || (!stopped() && look === "true" && !!clip?.s.rivers?.some((r) => r.state === "flowing")) || bakingNow));
+    const on = phase === "flying" || takeoff.flying || rising || (phase === "down" && (cargo.letting(pictureNow()) || nextThing.moving(pictureNow()) || (starStirs && pictureWhole) || WALK_KEYS.some((k) => held.has(k)) || !!wheel?.moving || (flying && lifting > 0) || (watching && !!driven) || (!!seaNow && !stopped()) || (look === "true" && !!skyHere?.falls) || !!lightningHere || (!!faceOn && look === "true" && !reducedMotion()) || (landerLit && !calm && !stopped() && look === "true" && (landerShip?.belly?.lamps ?? landerShip?.lamps ?? []).some((l) => l.flash_s)) || (builtLit && !calm && !stopped() && look === "true" && stands.some((s) => !s.thing.wrecked && s.thing.model.lamps.some((l) => l.flash_s))) || (!stopped() && look === "true" && !!clip?.s.rivers?.some((r) => r.state === "flowing")) || bakingNow));
     if (!on) last = 0;
     return on;
   }
@@ -4220,7 +4263,7 @@
   const domeWakes = $derived(skyWakes === siteStars ? siteDome : null);
   // What the picture is drawn from: any change draws it again (frames that run on read the rest themselves).
   $effect(() => {
-    void [phase, look, shown.ev, shown.wire, shown.wireDetail, walk.x, walk.y, walk.yaw, walk.pitch, drone, hover, eyeM, sunHour, sunDecl, world, starLive, site, near, mid, far, plan, track, clockOfFilm, filmChoice, pace, flightS, openings, skyWakes, domeWakes, others.worlds, others.stills, others.eclipse, airNow, auroraPlan, seaNow, seaOptics, lamps, landerH, landerShip, modelText, faceText, things, roughness, w, h, carry, placed, lightParts, ctx?.workspace.clock?.rate, takeoff.standing, takeoff.plan, takeoff.flying, takeoff.u];
+    void [phase, look, shown.ev, shown.grade, shown.wire, shown.wireDetail, walk.x, walk.y, walk.yaw, walk.pitch, drone, hover, eyeM, sunHour, sunDecl, world, starLive, site, near, mid, far, plan, track, clockOfFilm, filmChoice, pace, flightS, openings, skyWakes, domeWakes, others.worlds, others.stills, others.eclipse, airNow, auroraPlan, seaNow, seaOptics, lamps, landerH, landerShip, modelText, faceText, things, roughness, w, h, carry, placed, lightParts, ctx?.workspace.clock?.rate, takeoff.standing, takeoff.plan, takeoff.flying, takeoff.u];
     untrack(() => groundStage)?.invalidate();
   });
   // All read and laid for the date after the last frame of it was drawn: one more, so the page can say it is whole.
@@ -4715,6 +4758,7 @@
     const fin = q?.params["finish"] ?? {};
     const came = gpu.draw({
       ...(q ? { quality: { ...(typeof fin["glare_rungs"] === "number" ? { rungs: fin["glare_rungs"] } : {}), ...(typeof fin["glare_scale"] === "number" ? { glare_scale: fin["glare_scale"] } : {}), render_scale: q.render_scale, samples: q.samples, ...(step ? { accumulate: step.k, jitter: step.jitter } : {}) } } : {}),
+      ...(lookNow === "true" && shown.grade ? { grade: shown.grade } : {}),
       look: lookNow,
       wire: wireNow,
       ...(shown.wireDetail !== undefined ? { wire_detail: shown.wireDetail } : {}),
@@ -4739,7 +4783,7 @@
       ...(lookNow === "true" ? { sun_seen: sunSeenFrom(eye, sun, Math.asin(sunSine), world.radius_m, FAR_HALF, heightFar) } : {}),
       // The eye adapts: a dark sky opens it up until the stars show (night-sky.ts).
       // The amount on the view controls (design 3.7, stops) scales what the eye adapts to.
-      exposure: (seenExposure = lookNow === "true" ? cameraOn(openedUp(deckExposed(eyeL[2], airNow ? topOverClear(airNow, skyHere, sunL[2], eyeL[2], starLight[1]) : 1, airNow ? glowOver(airNow, glowNow?.[1] ?? 0, sunL[2], eyeL[2], starLight[1]) : 0) * Math.min(airNow ? eyeIn(airNow, eyeL, over ? over.turn(fwd) : fwd, w / Math.max(1, h), sunL, lampList, luxUnit, flashTime) : airlessHold(fwd, w / Math.max(1, h), sunL[2], adaptedExposure(6, { sun_z: sunL[2], tau_green: air ? air.zenith_depth[1] : 0, radius_m: world.radius_m, scale_height_m: air?.scale_height_m ?? 8000 })), hullLight > 0 ? HULL_GREY / hullLight : Infinity, !airNow && lampSeen > 0 ? 0.18 / lampSeen : Infinity))) : 6),
+      exposure: (seenExposure = lookNow === "true" ? cameraOn(openedUp(deckExposed(eyeL[2], airNow ? topOverClear(airNow, skyHere, sunL[2], eyeL[2], starLight[1]) : 1, airNow ? glowOver(airNow, glowNow?.[1] ?? 0, sunL[2], eyeL[2], starLight[1]) : 0) * Math.min(airNow ? eyeIn(airNow, eyeL, over ? over.turn(fwd) : fwd, w / Math.max(1, h), sunL, lampList, luxUnit, flashTime) : airlessHold(fwd, w / Math.max(1, h), sunL[2], adaptedExposure(6, { sun_z: sunL[2], sun_radius: Math.asin(sunSine), tau_green: air ? air.zenith_depth[1] : 0, radius_m: world.radius_m, scale_height_m: air?.scale_height_m ?? 8000 })), hullLight > 0 ? HULL_GREY / hullLight : Infinity, !airNow && lampSeen > 0 ? 0.18 / lampSeen : Infinity))) : 6),
       ...(lampList.length ? { lights: lampList, lux_per_unit: luxUnit } : {}),
       ...(lookNow === "true" && (siteStars ?? worldPoints) ? { stars: (siteStars ?? worldPoints)!, ...(skyLightOf(shown.camera.mode) === "lifted" ? { star_lift: coronaHeld } : {}) } : {}),
       ...(lookNow === "true" ? { worlds: others.drawn(f.height / (2 * Math.tan(((lens?.fov_deg ?? 60) * Math.PI) / 360)), linear(thermalColour(world.star_k, world.star_left))), eclipse: others.eclipse, ...(others.eclipse && starLive ? { corona_round: cycleActivity(starLive) } : {}) } : {}),
@@ -5222,7 +5266,7 @@
   </p>
 {/snippet}
 
-<section class="surface" class:framed bind:this={host} data-surface data-arms={armsHeld ? Math.round(armsHeld.hang_m) : undefined} data-aboard={hung ? cargo.has?.id : undefined} data-lander-gone={cargo.away || undefined} data-next={nextShown || undefined} data-driven-m={wheel ? drivenFar : undefined} data-ground-ahead={movedOn || undefined} data-dirt={dirtShown || undefined} data-ground-laid={groundLaid} data-ground-laying={(groundLevels > 0 && !groundStill) || undefined} data-true-sky={siteStars ? (skyWhole ? "whole" : "filling") : undefined} data-face={faceShown || undefined} data-shot={phase === "flying" ? shotOn.id : takeoff.flying ? takeoff.shot.id : undefined} data-film-now={filmNow ?? ascentNow} data-rocket={takeoff.standing ? (takeoff.flying ? "leaving" : takeoff.gone ? "gone" : takeoff.plan ? "ready" : "standing") : undefined} data-rocket-drawn={takeoff.drawn ? "yes" : undefined} data-then={then ? dateKey : undefined} data-star-rate={starLive ? starRate : undefined} data-then-read={then ? kFor : undefined} data-then-sea={then ? then.sea_left : undefined} data-then-k={then_k ? Math.round(then_k) : undefined} data-place={site ? `${site.lat},${site.lon},${Math.round(headingNow)}` : undefined} data-dam-water={Object.values(damsKept).map((d) => d.water ?? "held").join() || undefined} data-ruts={drawnWorks.filter((w) => w.ruts_m !== undefined).length || undefined} data-dams={Object.keys(damsKept).length || undefined} data-land-whole={pictureWhole ? "whole" : "part"} data-watching={watching || undefined} data-phase={phase} data-look={look} data-cloud-from={cloudPatch ? "orbit" : patchLaying ? "laying" : skyHere?.deck ? "site" : undefined} data-growth={growthRead || undefined} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-still={(phase === "down" && groundStill) || undefined} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-nebulae={siteDome && keptSky?.nebulae ? keptSky.nebulae.n : undefined} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-rest={restMark || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined} data-cave-near={caveNear ? `${caveNear.o.kind}|${Math.round((caveNear.o.ax + caveNear.o.bx) / 2)},${Math.round((caveNear.o.ay + caveNear.o.by) / 2)}|${Math.round(caveNear.o.width_m)}` : undefined} data-cave-openings={openings.length || undefined}  data-cave-solids={solids.length || undefined}  data-below={below || undefined} data-built={builtShown || undefined} data-built-at={builtAt || undefined} data-built-lit={builtLitShown || undefined} data-deck={deckHere?.deck.name}>
+<section class="surface" class:framed bind:this={host} data-surface data-arms={armsHeld ? Math.round(armsHeld.hang_m) : undefined} data-aboard={hung ? cargo.has?.id : undefined} data-lander-gone={cargo.away || undefined} data-next={nextShown || undefined} data-driven-m={wheel ? drivenFar : undefined} data-ground-ahead={movedOn || undefined} data-dirt={dirtShown || undefined} data-ground-laid={groundLaid} data-ground-laying={(groundLevels > 0 && !groundStill) || undefined} data-true-sky={siteStars ? (skyWhole ? "whole" : "filling") : undefined} data-face={faceShown || undefined} data-shot={phase === "flying" ? shotOn.id : takeoff.flying ? takeoff.shot.id : undefined} data-film-now={filmNow ?? ascentNow} data-rocket={takeoff.standing ? (takeoff.flying ? "leaving" : takeoff.gone ? "gone" : takeoff.plan ? "ready" : "standing") : undefined} data-rocket-drawn={takeoff.drawn ? "yes" : undefined} data-then={then ? dateKey : undefined} data-star-rate={starLive ? starRate : undefined} data-then-read={then ? kFor : undefined} data-then-sea={then ? then.sea_left : undefined} data-then-k={then_k ? Math.round(then_k) : undefined} data-place={site ? `${site.lat},${site.lon},${Math.round(headingNow)}` : undefined} data-dam-water={Object.values(damsKept).map((d) => d.water ?? "held").join() || undefined} data-ruts={drawnWorks.filter((w) => w.ruts_m !== undefined).length || undefined} data-dams={Object.keys(damsKept).length || undefined} data-land-whole={pictureWhole ? "whole" : "part"} data-watching={watching || undefined} data-phase={phase} data-look={look} data-cloud-from={patchLaying ? "laying" : cloudPatch ? "orbit" : skyHere?.deck ? "site" : undefined} data-growth={growthRead || undefined} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-still={(phase === "down" && groundStill) || undefined} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-nebulae={siteDome && keptSky?.nebulae ? keptSky.nebulae.n : undefined} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-rest={restMark || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined} data-cave-near={caveNear ? `${caveNear.o.kind}|${Math.round((caveNear.o.ax + caveNear.o.bx) / 2)},${Math.round((caveNear.o.ay + caveNear.o.by) / 2)}|${Math.round(caveNear.o.width_m)}` : undefined} data-cave-openings={openings.length || undefined}  data-cave-solids={solids.length || undefined}  data-below={below || undefined} data-built={builtShown || undefined} data-built-at={builtAt || undefined} data-built-lit={builtLitShown || undefined} data-deck={deckHere?.deck.name}>
   <div class="picture" bind:clientWidth={picW} bind:clientHeight={picH}>
   {#if watching && !show}
     <p class="quiet" data-surface-waiting>Waiting for the game master to send a landing.</p>
@@ -5276,9 +5320,11 @@
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <div class="stage" bind:this={groundEl} class:hidden={!grounded} style:background={screenGlass > 0 ? SHIP_SCREEN.rim : undefined} style:right={framed ? `${cardRoom}px` : undefined} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={groundDown} onpointerup={groundUp} onkeydown={groundKey} onkeyup={(e) => (e.key === " " && (braking = false), (" cC".includes(e.key) || e.key.startsWith("Page")) && lift(0))} onwheel={hoverWheel} data-ground data-sky-pressed={skyHit?.kind} data-sky-worlds={others.worlds.map((b) => `${b.name}:${b.dir[2] > 0 ? "up" : "down"}:${others.stills.get(b.id)?.width ?? 0}`).join(",") || undefined} data-star-left={others.eclipse ? roundTo(others.eclipse.light[1], 3) : undefined}>
       <!-- The picture and what is drawn on it, bent together by the ship's screen's glass. Nothing in it is pressed on the way down. -->
-      <div class="tube" class:crt={screenGlass > 0 && using === "canvas"} use:curvedGlass={{ strength: using === "canvas" ? screenGlass : 0 }}>
-      <canvas bind:this={canvas} class:hidden={using === "canvas"} data-quality={quality || undefined}></canvas>
-      <canvas bind:this={line} class:hidden={using !== "canvas"}></canvas>
+      <div class="tube" bind:this={tubeEl} class:crt={screenGlass > 0 && using === "canvas"} use:curvedGlass={{ strength: using === "canvas" ? screenGlass : 0 }}>
+      {#if !shares}
+        <canvas bind:this={canvas} class:hidden={using === "canvas"} data-quality={quality || undefined}></canvas>
+        <canvas bind:this={line} class:hidden={using !== "canvas"}></canvas>
+      {/if}
       {#if display && landerCraft && filmLens?.screen && world}
         {@const at = filmLens.screen}
         <!-- Drawn bent, not bent by the page: its lines are as smooth as the picture's. With no graphics card the page bends all of it. -->
