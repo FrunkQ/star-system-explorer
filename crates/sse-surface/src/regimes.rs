@@ -163,6 +163,9 @@ pub struct CloudDeck {
     /// Prograde jets pole to pole: sqrt(a Ω / U) (the Rhines scale).
     pub jets: u32,
     pub band_edges_deg: Vec<f64>,
+    /// Where the equator's own stream ends: the bands inside it and its latitude (`GiantBands::edge`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub band_edge: Option<(u32, f64)>,
     pub winds: Vec<Jet>,
     pub storms: Vec<Storm>,
     pub chemistry: String,
@@ -770,9 +773,15 @@ fn cloud_deck(
     let ice = inputs.mass_earth > 0.0 && inputs.mass_earth < c.ice_giant_mass_earth;
     let u = if ice { c.wind_ice_m_s } else { c.wind_gas_m_s };
     // The one jet count and band layout (sse-climate, W7a).
-    let (rot, jets) = giant_jets(s, a, inputs.rotation_hours, ice);
+    let (rot, rhines) = giant_jets(s, a, inputs.rotation_hours, ice);
+    // A hydrogen giant's equatorial stream is as wide as its winds are deep, as its weather has it.
+    let edge = (!ice)
+        .then(|| sse_climate::circulation::equatorial_edge_deg(a, env.gravity_m_s2))
+        .flatten();
+    let bands = sse_climate::circulation::GiantBands::new(rhines, edge);
+    let jets = bands.jets;
     let nb = 2 * jets;
-    let edges = sse_climate::circulation::giant_band_edges(jets);
+    let edges = bands.edges();
     let winds: Vec<Jet> = (0..nb)
         .map(|i| {
             let lat = 0.5 * (edges[i as usize] + edges[i as usize + 1]);
@@ -818,6 +827,7 @@ fn cloud_deck(
         wind_scale_m_s: u,
         jets,
         band_edges_deg: edges,
+        band_edge: bands.edge,
         winds,
         storms,
         chemistry: chem.3.clone(),
@@ -825,7 +835,7 @@ fn cloud_deck(
         belt_albedo: belt,
         scale_height_km: h_km,
         cause: format!(
-            "{jets} prograde jets from the Rhines scale: sqrt(a Ω / U) with a {:.0} km, a {rot:.1} h day and winds of {u:.0} m/s ({}); clouds of {} at {t:.0} K.",
+            "{rhines} prograde jets from the Rhines scale: sqrt(a Ω / U) with a {:.0} km, a {rot:.1} h day and winds of {u:.0} m/s ({}); clouds of {} at {t:.0} K.",
             a / 1000.0,
             if ice { "an ice giant" } else { "a gas giant" },
             chem.3
@@ -864,10 +874,19 @@ impl CloudDeck {
     pub fn at_with(&self, v: [f64; 3], radius_km: f64, reach: &[([f64; 3], f64)]) -> (f64, f64) {
         let nb = self.band_edges_deg.len() - 1;
         // Zones (w = 1) and belts (w = 0) alternate smoothly in latitude (the
-        // band edges, `giant_band_edges`); the bands either side of the
+        // band edges, `GiantBands::edges`); the bands either side of the
         // equator are zones, mirrored about it.
         let lat = m::asin(v[2].abs().min(1.0)) * (180.0 / m::PI);
-        let x = (lat / 90.0 + 1.0) * 0.5 * nb as f64;
+        let x = match self.band_edge {
+            None => (lat / 90.0 + 1.0) * 0.5 * nb as f64,
+            edge => {
+                let bands = sse_climate::circulation::GiantBands {
+                    jets: self.jets,
+                    edge,
+                };
+                self.jets as f64 + bands.x(lat)
+            }
+        };
         let sign = if (self.jets as usize).is_multiple_of(2) {
             1.0
         } else {

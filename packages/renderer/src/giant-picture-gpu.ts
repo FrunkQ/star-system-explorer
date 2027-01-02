@@ -5,7 +5,7 @@
 import { ClampToEdgeWrapping, DataTexture, FloatType, Mesh, MeshBasicNodeMaterial, NearestFilter, NoBlending, NoColorSpace, OrthographicCamera, PlaneGeometry, RedFormat, RenderTarget, RGBAFormat, RGFormat, Scene, UnsignedByteType, type WebGPURenderer } from "three/webgpu";
 import { Fn, Loop, abs, clamp, exp2, float, floor, int, ivec2, log2, max, min, mix, mod, pow, round, screenCoordinate, select, texture, textureLoad, uniform, vec2, vec3, vec4 } from "three/tsl";
 import { inSlices } from "../../ui-contract/src/index.ts";
-import type { Folds } from "./stirred-folds.ts";
+import { OLD_TAPS, type Folds } from "./stirred-folds.ts";
 import type { LevelSheet } from "./stirred-still.ts";
 import { readsOf, type CarryTable } from "./stirred-carry.ts";
 import type { TrueTexture } from "./true-look.ts";
@@ -47,6 +47,26 @@ function picture(t: N, from: N, w: N, h: N, place: N, of: (c: N) => N = (c) => c
   return mix(row(ya), row(yb), y.sub(y0));
 }
 
+/**
+ * A picture's mean over a pixel (stirred-folds.ts `oldTaps`): `read` at `OLD_TAPS` squared places, each between the
+ * pixel's own read place and those of its neighbours on that side (its own again for one it cannot be read across to).
+ */
+function overPixel(own: N, west: N, east: N, south: N, north: N, read: (place: N) => N): N {
+  const to = (p: N): N => vec2(p.x.sub(own.x), wrap(p.y.sub(own.y))).toVar();
+  const [w, e, s, n] = [to(west.toVar()), to(east.toVar()), to(south.toVar()), to(north.toVar())];
+  const sum = vec4(0).toVar();
+  const taps = OLD_TAPS * OLD_TAPS;
+  Loop({ start: int(0), end: int(taps), type: "int", condition: "<", name: "tap" } as N, ({ tap }: N) => {
+    const k = float(tap);
+    const v = floor(k.div(OLD_TAPS));
+    const u = k.sub(v.mul(OLD_TAPS));
+    const f = vec2(u, v).add(0.5).div(OLD_TAPS).sub(0.5).toVar();
+    const q = own.xy.add(select(f.x.lessThan(0), w, e).mul(abs(f.x))).add(select(f.y.lessThan(0), s, n).mul(abs(f.y))).toVar();
+    sum.addAssign(read(vec2(clamp(q.x, -90, 90), wrap(q.y)).toVar()));
+  });
+  return sum.div(taps);
+}
+
 type Tex = Record<"places" | "face" | "mixed" | "shares", DataTexture>;
 /** One material, for every world: what changes is textures and numbers. `sum` is the picture at a pixel, 0 to 1. */
 function program(sum: (p: { tex: Record<keyof Tex, N>; size: N; reads: N; top: N; here: N; share: (k: N) => N }) => N) {
@@ -77,7 +97,16 @@ const foldsProgram = () =>
       place.assign(at(tex.places, here.x, here.y.add(float(i).mul(size.y))));
       acc.addAssign(read(0).mul(share(i)));
     });
-    acc.addAssign(read(2).mul(share(reads)));
+    // The old cloud over the whole pixel (stirred-folds.ts `oldTaps`); a storm's edge is not read across.
+    const old = at(tex.places, here.x, here.y.add(float(reads.sub(1)).mul(size.y))).toVar();
+    const by = (x: N, y: N): N => {
+      const q = at(tex.places, wrapped(x, size.x), clamp(y, 0, size.y.sub(1)).add(float(reads.sub(1)).mul(size.y))).toVar();
+      return select(q.z.greaterThan(0.5).equal(old.z.greaterThan(0.5)), q.xy, old.xy);
+    };
+    acc.addAssign(overPixel(old, by(here.x.sub(1), here.y), by(here.x.add(1), here.y), here.y.lessThan(0.5).select(old.xy, by(here.x, here.y.sub(1))), here.y.greaterThan(size.y.sub(1.5)).select(old.xy, by(here.x, here.y.add(1))), (q) => {
+      place.assign(vec4(q, old.zw));
+      return read(2);
+    }).mul(share(reads)));
     return vec4(encoded(acc.xyz), acc.w);
   });
 
@@ -107,7 +136,11 @@ const stillProgram = () =>
       const row = (north: N): N => mix(sample(l0.x, north), sample(l1.x, north), f.x);
       acc.addAssign(mix(row(l0.y), row(l1.y), f.y).mul(share(i)));
     });
-    return acc.add(picture(tex.mixed, vec2(0), size.x, size.y, place).mul(share(reads)));
+    // The old cloud over the whole pixel (stirred-folds.ts `oldTaps`).
+    const oldAt = (x: N, y: N): N => at(tex.places, wrapped(x, size.x).mul(float(reads)).add(float(reads.sub(1))), y).xy;
+    const own = oldAt(here.x, here.y).toVar();
+    const old = overPixel(own, oldAt(here.x.sub(1), here.y), oldAt(here.x.add(1), here.y), here.y.lessThan(0.5).select(own, oldAt(here.x, max(here.y.sub(1), 0))), here.y.greaterThan(size.y.sub(1.5)).select(own, oldAt(here.x, min(here.y.add(1), size.y.sub(1)))), (q) => picture(tex.mixed, vec2(0), size.x, size.y, q));
+    return acc.add(old.mul(share(reads)));
   });
 
 const programs = new WeakMap<WebGPURenderer, { folds?: Program; still?: Program }>();

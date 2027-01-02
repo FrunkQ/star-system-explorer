@@ -728,6 +728,7 @@ impl Plume {
             size_km: 2.0 * self.sigma0_km,
             strength: self.height_km,
             born: self.born,
+            formed: None,
             ends: self.ends,
             aspect: 0.0,
             count: 0,

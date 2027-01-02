@@ -1,7 +1,7 @@
 // The stirred face's GPU carrying (WS5, stirred-gpu.ts) matches its processor twin (stirred-carry.ts) on the kernel's
 // own table, on WebGL2 always and on WebGPU where the browser has it. Builds tests/ui/stirred-gpu/ with Vite into a
 // temporary folder, serves it, carries a 64-cell patch on Neptune both ways and compares where each cell is read.
-// Usage: node tests/ui/stirred-gpu.e2e.mjs
+// Usage: node tests/ui/stirred-gpu.e2e.mjs (SSE_ONLY=banded runs only the checks with that in their address)
 import "./chart-first.mjs";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -41,14 +41,18 @@ const WIND = 0.15;
 let failed = false;
 try {
   const extra = process.env.SSE_PROBE ? `&${process.env.SSE_PROBE}` : "";
+  const only = process.env.SSE_ONLY;
   for (const [q, label, args, required] of [
     [`?gl${extra}`, "WebGL2", [], true],
     // JB3's tables: one path to the stir horizon, read at three ages.
     [`?gl&horizon${extra}`, "WebGL2, read to the horizon", [], true],
     ["?gl&wind", "WebGL2, the wind round the storms", [], true],
+    ["?gl&banded", "WebGL2, the band a place falls in", [], true],
     ["", "WebGPU", ["--enable-unsafe-webgpu"], false],
     ["?wind", "WebGPU, the wind round the storms", ["--enable-unsafe-webgpu"], false],
+    ["?banded", "WebGPU, the band a place falls in", ["--enable-unsafe-webgpu"], false],
   ]) {
+    if (only && !q.includes(only)) continue;
     const browser = await chromium.launch({ args });
     const page = await browser.newPage();
     if (process.env.SSE_DEBUG) page.on("console", (m) => console.log(`  [${label}] ${m.text().slice(0, Number(process.env.SSE_DEBUG_LEN ?? 600))}`));
@@ -65,6 +69,14 @@ try {
     if (out.error || (label.startsWith("WebGPU") && out.backend !== "webgpu")) {
       if (required) throw new Error(`${label}: ${out.error ?? out.backend}`);
       console.log(`${label}: not available here (${out.error ? out.error.split("\n")[0] : out.backend}), skipped`);
+      continue;
+    }
+    if (q.includes("banded")) {
+      // Ages in days, in float32.
+      const wrong = out.cells.filter((c) => !(c.km[0] < 0.01));
+      for (const c of wrong.slice(0, 5)) console.log(`  latitude ${c.cpu[0].toFixed(2)}: GPU reads ages ${c.gpu}, the processor ${c.cpu.slice(1)}`);
+      console.log(`${wrong.length ? "FAIL" : "ok"} ${label}: ${out.cells.length} latitudes, ${wrong.length} read at another band's age`);
+      if (wrong.length || !out.cells.length) failed = true;
       continue;
     }
     if (q.includes("wind")) {

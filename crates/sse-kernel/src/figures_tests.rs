@@ -223,14 +223,14 @@ fn a_set_is_read_as_a_load_reads_it_once_all_its_figures_are_in() {
         "weather_giants/ovals.life_years.0",
         "weather_giants/ovals.life_years.1",
     );
-    let r = tried(&mut k, json!([{"set": lo, "value": 400}]));
+    let r = tried(&mut k, json!([{"set": lo, "value": 500}]));
     assert_eq!(r["ok"], false, "a shortest life over the longest: {r}");
     let said = says(&r);
     assert!(said.contains("settings do not read"), "{said}");
     assert!(!said.contains("Load the stack without"), "{said}");
     let r = tried(
         &mut k,
-        json!([{"set": lo, "value": 400}, {"set": hi, "value": 900}]),
+        json!([{"set": lo, "value": 500}, {"set": hi, "value": 900}]),
     );
     assert_eq!(r["ok"], true, "{r}");
     // A whole number stays one, so a count still reads.
