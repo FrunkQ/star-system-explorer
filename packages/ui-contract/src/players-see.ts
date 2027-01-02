@@ -7,6 +7,7 @@ import { landingTitle, ORBIT_SCREEN, type LandingShow } from "./landing.ts";
 import { toldDams, type Groundwork } from "./groundworks.ts";
 import type { PartyShip } from "./party.ts";
 import type { Shown, ShownPlace } from "./seat.ts";
+import { EVERYONE, membersOf } from "./access.ts";
 
 /** A scene as one audience is given it, or null while it is being read. */
 export type Look = (audience: string, scope: string) => PlayerScene | null;
@@ -149,11 +150,14 @@ export function partyFor(p: PartyShip | null, audience: string, look: Look): Par
 /** Nothing a send named reaches this audience? Used to say so to the GM. */
 const leftOut = (sent: ShownPlace, got: Shown) => "off" in got || (!!sent.selected && !got.selected) || (!!sent.pose && !got.pose);
 
+/** The fact that places a world on a players' chart. */
+export const AXIS = "orbit.semi_major_axis";
+
 /** Whether an audience can place anything round the star on the chart it is sent (PlayerChart reads the same fact). */
 export function canPlaceWorlds(scene: PlayerScene): boolean {
   return scene.subjects.some((s) => {
     if (s.address === scene.scope) return false;
-    const f = fact(s, "orbit.semi_major_axis");
+    const f = fact(s, AXIS);
     return typeof f?.value === "number" || !!f?.band;
   });
 }
@@ -175,6 +179,35 @@ export function playersGet(sent: Shown, audience: string, look: Look, works?: Wo
   const scene = look(audience, got.scope);
   if (!scene || canPlaceWorlds(scene)) return null;
   return scene.subjects.length > 1 ? "they know no orbits here yet, so they see the star alone" : "they know nothing here but the star";
+}
+
+/**
+ * The one press that puts right what `playersGet` says: share with them what everyone has been shown, where that holds
+ * all they lack; tell them of the things the send names; or tell them the orbits of what they know of already.
+ */
+export type SendFix = { do: "share" } | { do: "tell" | "orbits"; things: string[] };
+
+/** Things whose orbit the GM's scene gives and this audience can't place, of those they know of. */
+function unplaced(look: Look, audience: string, scope: string): string[] {
+  const gm = look("gm", scope);
+  const own = look(audience, scope);
+  if (!gm || !own) return [];
+  return gm.subjects.filter((s) => s.address !== scope && fact(s, AXIS) && has(own, s.address)).map((s) => s.address);
+}
+
+export function sendFix(sent: Shown, audience: string, look: Look): SendFix | null {
+  if ("off" in sent || audience === "gm") return null;
+  const landing = sent.landing as unknown as LandingShow | undefined;
+  const named = [sent.scope, sent.selected, sent.world, landing?.body, sent.pose?.about].filter((a): a is string => !!a);
+  const lacks = [...new Set(named)].filter((a) => maySee(look, audience, sent.scope, a) === false);
+  const apart = !membersOf(audience).includes(EVERYONE);
+  if (lacks.length) return apart && lacks.every((a) => maySee(look, EVERYONE, sent.scope, a)) ? { do: "share" } : { do: "tell", things: lacks };
+  const scene = look(audience, sent.scope);
+  if (!scene || canPlaceWorlds(scene)) return null;
+  const table = apart && look(EVERYONE, sent.scope);
+  if (table && canPlaceWorlds(table)) return { do: "share" };
+  const things = unplaced(look, audience, sent.scope);
+  return things.length ? { do: "orbits", things } : null;
 }
 
 /** Has this audience been told of everything a GM set down on a world? A picture taken on its ground may show any of it. */

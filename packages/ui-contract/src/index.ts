@@ -12,8 +12,10 @@ export { ASSETS, ASSET_KINDS, assetId, assetsSection, clearAssets, getAsset, isA
 export { isGzip, gzip, gunzip, gzipText, gunzipText, fileText } from "./zip.ts";
 export { PACKED_EVENTS, KEPT_EVENTS, packExport, unpackExport, packEvents, unpackEvents, exportEvents, isPacked, isKeptEvents, toBase64, fromBase64, type PackedEvents, type KeptEvents } from "./chronicle-pack.ts";
 export { audienceOf, gmSeat, tableSeat, sharedTableSeat, within, waitingLineFits, photoFor, isSentPhoto, sendOf, PHOTO_MOST_CHARS } from "./seat.ts";
-export type { Seat, AutoApprove, Decision, HeldGround, ShownPlace, SentPhoto } from "./seat.ts";
-export { EVERYONE, defaultPlan, isDefaultPlan, slug, grantField, addSeat, updateSeat, oneLayoutPerRole, removeSeat, checkSeats, startIntents, discoverIntent, joinLink, seatKeyOf, withEmbed, outputLink, sealedLink, fogViews } from "./seats.ts";
+export { EVERY_ROLE } from "./seat.ts";
+export { READY_ROLES, readyMade, readyTag, type ReadyRole } from "./ready-roles.ts";
+export type { Seat, SeatPart, AutoApprove, Decision, HeldGround, ShownPlace, SentPhoto } from "./seat.ts";
+export { EVERYONE, defaultPlan, isDefaultPlan, slug, grantField, addSeat, updateSeat, alsoPlays, asPlayed, oneLayoutPerRole, removeSeat, checkSeats, startIntents, discoverIntent, joinLink, seatKeyOf, withEmbed, outputLink, sealedLink, fogViews } from "./seats.ts";
 export type { Audience, SeatChange, SeatPlan } from "./seats.ts";
 export { SPLITS, isSplit, displayLink, partLinks, displaysFrom, displayMap, screenKey, landingViewKey, KEPT_SCREENS, keptScreensFrom, keepScreen, forgetScreen, placeKept } from "./displays.ts";
 export type { Split, Display, KeptScreen } from "./displays.ts";
@@ -186,7 +188,7 @@ export { checkWorldStack, formatKm, kindPhrase, regionCounts, cutRadius } from "
 export type { WorldStack, WorldShell, WorldRegion, WorldFeature, LadderLine, WorldStackRead } from "./world.ts";
 export { direction as cubeDirection, faceOf, sampleAt, sampleColour, bareColour, liquidBody, liquidSurface, frostAt, dustyFrostAt, globeStats, viewToWorld, MATERIALS as SURFACE_MATERIALS, COVERS as SURFACE_COVERS, edgeNoise, naturalDirection, naturalEdge, sampleNatural, globeCellAngle, NATURAL_WARP, ROUGHNESS, softenGround, softenGroundSteps, SOFT_GROUND_CELLS, unpackTile, plantsLeave, topHeight, waterDepth } from "./globe.ts";
 export type { SurfaceTile, Globe, LiquidOptics } from "./globe.ts";
-export { drain, inSlices, SLICE_MS, SLICE_SHARE } from "./steps.ts";
+export { drain, inSlices, SLICE_MS, SLICE_SHARE, whileSo } from "./steps.ts";
 export { R_EARTH_KM, R_JUPITER_KM, R_SUN_KM, checkReferences, itemFromReference, itemFromSubject, radiusKm, reachKm, starColour, starColourWord, tempFromBV, layoutLineup, layoutPortraits, PORTRAIT_LABEL_PX, canvasScale, sizeWords, scaleBar, formatKmLength } from "./compare.ts";
 export type { ReferenceObject, ReferenceDoc, CompareItem, Placed, Lineup, Portraits, SolDoc } from "./compare.ts";
 export { separation, distanceWords, lightWords, C_KM_S } from "./measure.ts";
@@ -398,7 +400,7 @@ export { missionOf, type Mission, type MissionFact, type HeldRead } from "./miss
 export { PARTS_PACK, readPartsFile, readShipsFile, type DesignGroup, type PartsFile } from "./built-in-designs.ts";
 export type { BuiltFrom, LandingBuilt, LandingDeck, LaunchShow } from "./landing.ts";
 export { addressSlug, isAuthored, isWithin, keyOf, kindOf, lastOf, parentAddress, readAddress, rootOf, systemOf } from "./address.ts";
-export { canPlaceWorlds, forAudience, partyFor, knowsAllPlaced, maySee, playersGet, type Look, type WorksOf } from "./players-see.ts";
+export { canPlaceWorlds, forAudience, partyFor, knowsAllPlaced, maySee, playersGet, sendFix, AXIS, type SendFix, type Look, type WorksOf } from "./players-see.ts";
 export { newestOnly } from "./newest.ts";
 export { someNames, speaksOf, tableHides, type Hides } from "./card-secrets.ts";
 export { layShips, missingWords, shipsForCard, type ShipOnCard, type ShipsOnCard } from "./card-ships.ts";

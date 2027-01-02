@@ -1974,6 +1974,16 @@ pub(crate) fn bodies_from_facts(
         }
         out.push(body);
     }
+    // MP3: a moon's seasons are by its tilt to its planet's orbit. Here as it
+    // stands at the present; `worlds_with` has the date's.
+    if !moons.is_empty() {
+        let sys = star.parent().unwrap_or_else(|| star.clone());
+        let seasons = crate::orbits::seasons(facts, &sys, crate::clock::present_s());
+        for (i, _) in &moons {
+            let tilt = seasons.get(&out[*i].address).and_then(|x| x.tilt_deg);
+            out[*i].obliquity_deg = tilt.or(out[*i].obliquity_deg);
+        }
+    }
     crate::tides::tide_budgets(facts, catalogued, &mut out, &moons, spec.age_myr, s);
     out
 }
@@ -2469,13 +2479,15 @@ fn worlds_with(
         // The shift that does not follow the date: the system's own age
         // shift, and on no asked date the campaign's elapsed time.
         let fixed_gyr = shift_gyr - date_shift_gyr;
-        let mut by_date: BTreeMap<i64, BTreeMap<Address, f64>> = BTreeMap::new();
+        let mut by_date: BTreeMap<i64, BTreeMap<Address, crate::orbits::Season>> = BTreeMap::new();
         for b in &mut bodies {
             let at = atlas_date(spec.as_ref(), t, b.age_gyr, shift_gyr, fixed_gyr);
-            let ls = by_date
+            let all = by_date
                 .entry(at)
-                .or_insert_with(|| crate::orbits::perihelion_seasons(&facts, system, at));
-            b.perihelion_ls_deg = ls.get(&b.address).copied();
+                .or_insert_with(|| crate::orbits::seasons(&facts, system, at));
+            let season = all.get(&b.address).copied().unwrap_or_default();
+            b.perihelion_ls_deg = season.perihelion_ls_deg;
+            b.obliquity_deg = season.tilt_deg.or(b.obliquity_deg);
         }
     }
     let spec = spec.map(|mut sp| {

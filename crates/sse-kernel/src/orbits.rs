@@ -903,6 +903,16 @@ pub fn year_mean_anomalies(
         .collect()
 }
 
+/// What a world's seasons hang on ([`seasons`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Season {
+    /// Where its perihelion falls, degrees from its northern spring equinox.
+    pub perihelion_ls_deg: Option<f64>,
+    /// A moon's tilt to its planet's orbit, degrees; None for a planet, whose
+    /// own obliquity is that.
+    pub tilt_deg: Option<f64>,
+}
+
 /// IC2: where each world's closest approach to its star falls in its
 /// seasons at `t`: the solar longitude at perihelion, degrees from its
 /// northern spring equinox, as the climate's `perihelion_lon_deg` reads it.
@@ -918,7 +928,14 @@ pub fn year_mean_anomalies(
 /// prime meridian runs backwards spins about the opposite of the pole it
 /// names north (the climate's tilt over 90 degrees is that axis). None for
 /// a round orbit (no perihelion) or where nothing places the world.
-pub fn perihelion_seasons(facts: &Facts, system: &Address, t: i64) -> BTreeMap<Address, f64> {
+///
+/// With it, for a world that goes round another world: its tilt as its star
+/// sees it, the angle between its spin axis and the pole of its planet's own
+/// orbit. Its `body.obliquity` is to its own orbit, which says nothing of its
+/// seasons: Titan stands upright on an orbit that leans 27 degrees with
+/// Saturn. A moon nothing says the turning of stands upright on its orbit
+/// (fudge MP-upright).
+pub fn seasons(facts: &Facts, system: &Address, t: i64) -> BTreeMap<Address, Season> {
     // Nothing here reads where on its orbit a world is, so an orbit with no
     // phase on record takes any: a fixed seed keeps it in the read.
     let any_phase = Seed::from_text("ic2: the phase is not read");
@@ -937,7 +954,7 @@ pub fn perihelion_seasons(facts: &Facts, system: &Address, t: i64) -> BTreeMap<A
     };
     let mu_of = |o: &Orbit| G * (host_mass.get(&o.host).copied().unwrap_or(0.0) + o.mass);
     // The orbit's pole and perihelion direction, for the body making a year.
-    let frame = |o: &Orbit| -> Option<([f64; 3], [f64; 3])> {
+    let frame = |o: &Orbit| -> Option<([f64; 3], Option<[f64; 3]>)> {
         let (rot, e) = match o.measured.as_ref().filter(|ms| ms.holds(t)) {
             Some(ms) => {
                 let jd = ms.series.clamp(crate::motion::jd(t, ms.anchor));
@@ -947,16 +964,15 @@ pub fn perihelion_seasons(facts: &Facts, system: &Address, t: i64) -> BTreeMap<A
             }
             None => (o.rot, o.e),
         };
-        if e.is_nan() || e <= 1e-9 {
-            return None;
-        }
         let px = [rot[0][0], rot[1][0], rot[2][0]];
         let py = [rot[0][1], rot[1][1], rot[2][1]];
-        Some((unit(cross(px, py))?, unit(px)?))
+        let nearest = (e > 1e-9).then(|| unit(px)).flatten();
+        Some((unit(cross(px, py))?, nearest))
     };
     let mut out = BTreeMap::new();
     for (a, o) in &orbits {
-        let Some((n, p)) = year_body(a).and_then(|y| frame(orbits.get(&y)?)) else {
+        let Some(y) = year_body(a) else { continue };
+        let Some((n, nearest)) = orbits.get(&y).and_then(frame) else {
             continue;
         };
         // The spin axis: a held spin model's pole whatever holds its face
@@ -972,12 +988,19 @@ pub fn perihelion_seasons(facts: &Facts, system: &Address, t: i64) -> BTreeMap<A
             })
         });
         let mm = m::sqrt(mu_of(o) / (o.a_m * o.a_m * o.a_m));
-        let Some(s) = model.or_else(|| o.axes_at(mm, t).map(|(x, _)| x[1])) else {
+        let drawn = model.or_else(|| o.axes_at(mm, t).map(|(x, _)| x[1]));
+        let Some(s) = drawn.or_else(|| {
+            let col = |j: usize| [o.rot[0][j], o.rot[1][j], o.rot[2][j]];
+            (y != *a).then(|| unit(cross(col(0), col(1)))).flatten()
+        }) else {
             continue;
         };
+        let season = out.entry(a.clone()).or_insert(Season::default());
+        season.tilt_deg =
+            (y != *a).then(|| m::atan2(norm(cross(s, n)), dot(s, n)) * (180.0 / m::PI));
         // The Sun crosses the equator northward along s x n; a spin axis
         // along the orbit's pole has no equinox.
-        let Some(gamma) = unit(cross(s, n)) else {
+        let (Some(gamma), Some(p)) = (unit(cross(s, n)), nearest) else {
             continue;
         };
         let sun = scale(p, -1.0);
@@ -985,7 +1008,7 @@ pub fn perihelion_seasons(facts: &Facts, system: &Address, t: i64) -> BTreeMap<A
         if ls < 0.0 {
             ls += 360.0;
         }
-        out.insert(a.clone(), ls);
+        season.perihelion_ls_deg = Some(ls);
     }
     out
 }

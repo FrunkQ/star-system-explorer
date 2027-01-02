@@ -172,6 +172,11 @@ MOON_NOTES = {
 }
 
 
+# Pluto's small moons spin fast and lie nearly on their sides: days to a turn, and degrees from the orbit's pole, from
+# New Horizons (Weaver et al. 2016, table 1; the tilt is the angle between its pole and that of Pluto's equator).
+PLUTO_SPINS = {"styx": (3.24, 82.8), "nix": (1.829, 131.4), "kerberos": (5.31, 95.6), "hydra": (0.4295, 117.7)}
+
+
 def moon_row(name, pid, host, mass, r_km, a_km, e, inc, geo, bond, src):
     values = {
         "body.mass": val(mass, "kg", src),
@@ -186,6 +191,10 @@ def moon_row(name, pid, host, mass, r_km, a_km, e, inc, geo, bond, src):
         values["body.albedo"] = val(bond, "1", src, note="Bond albedo")
     values.update(MOON_SURFACE.get(pid, {}))
     values.update(tide_facts(pid))
+    if pid in PLUTO_SPINS:
+        days, tilt = PLUTO_SPINS[pid]
+        values["body.rotation_period"] = val(days * 24 * HOUR, "s", "weaver2016", note="sidereal, from its changing brightness")
+        values["body.obliquity"] = val(tilt, "deg", "weaver2016", note="to its orbit, from the spin pole printed in the paper's table and the pole of Pluto's equator (RA 132.993, Dec -6.163); good to 10 degrees")
     row = {"id": pid, "name": name, "kind": "moon", "host": host, "values": values}
     if pid in MOON_NOTES:
         row["note"] = MOON_NOTES[pid]
@@ -588,6 +597,8 @@ SPIN.update({b["id"]: "iau-wgccre:" + b["id"] for b in json.load(open(SPIN_ELEME
 SPIN_RATE = {b["id"]: b["w_per_day"] for b in json.load(open(SPIN_ELEMENTS, encoding="utf-8"))["bodies"]}
 SPIN_SRC = {b["id"]: b["src"] for b in json.load(open(SPIN_ELEMENTS, encoding="utf-8"))["bodies"]}
 MOTION_SOURCES = [
+    {"id": "weaver2016", "text": "Weaver, H. A. et al. 2016, Science 351, aae0030: The small satellites of Pluto as observed by New Horizons (table 1: rotation periods and poles)",
+     "status": "verified", "doi": "10.1126/science.aae0030"},
     {"id": "iers2010", "text": "Petit, G. and Luzum, B. (eds.) 2010, IERS Conventions (2010), IERS Technical Note 36, chapter 5: the Earth rotation angle and Greenwich mean sidereal time",
      "status": "unverified", "url": "https://iers-conventions.obspm.fr/"},
     {"id": "bretagnon-francou1988", "text": "Bretagnon, P. and Francou, G. 1988, A&A 202, 309: Planetary theories in rectangular and spherical variables. VSOP 87 solutions (VizieR VI/81)",

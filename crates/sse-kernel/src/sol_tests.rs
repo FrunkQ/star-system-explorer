@@ -1799,10 +1799,7 @@ fn only_worlds_hot_inside_erupt_and_air_stops_plumes() {
 /// range is a spacecraft's own measurement.
 #[test]
 fn a_hidden_sea_and_sunlit_ice_erupt_too() {
-    // Triton's tilt to Neptune's path, from its published pole: its seasons
-    // wake its geysers. Given here until every moon's own is worked out.
-    let tilt = serde_json::json!(129.1_f64.to_radians());
-    let mut k = open_sol_in("home", &[], &[("triton", "body.obliquity", tilt)]);
+    let mut k = open_sol(&[]);
     let r = send(
         &mut k,
         serde_json::json!({"op":"resolved_system","system":SOL}),
