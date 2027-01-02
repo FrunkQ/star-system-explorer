@@ -117,8 +117,13 @@ export function cloudDecks(fh: FromHere): FromHereDeck[] {
 export interface InsideClouds {
   /** The station, the star's height and the exposure: once each time one of them changes. */
   column(fh: FromHere, p_bar: number, mu0: number, exposure: InsideView["exposure"]): void;
-  /** Draws the view into whatever the renderer draws to, `width` by `height`. `look` counts a resting picture's looks. False while its shaders are on their way. */
+  /**
+   * Draws the view into whatever the renderer draws to, `width` by `height`. `look` counts a resting picture's looks, from
+   * 1, and the picture is the mean of them all so far. False while its shaders are on their way.
+   */
   draw(renderer: WebGPURenderer, view: InsideView, width: number, height: number, tier: VolumeTier, look?: number): boolean;
+  /** The last picture drawn, over again: no look is marched. */
+  again(renderer: WebGPURenderer): void;
   dispose(): void;
 }
 
@@ -267,11 +272,17 @@ export function createInsideClouds(): InsideClouds {
     return vec4(light, select(climbs, keep.y, float(0)));
   });
 
-  const target = new RenderTarget(4, 4, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping, depthBuffer: false });
+  const small = () => new RenderTarget(4, 4, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping, depthBuffer: false });
+  const target = small();
+  // The mean of a resting picture's looks: read from one, written to the other, and turned about.
+  let [mean, before] = [small(), small()];
+  const [meanTex, beforeTex]: [N, N] = [texture(mean.texture), texture(before.texture)];
+  const uShare = uniform(1);
+  const meanOf = Fn(() => mix(beforeTex.sample(screenUV), texture(target.texture, screenUV as N), uShare));
   const uDot = uniform(new Vector2());
   // The small picture at the view's own size, with the star's disc laid in sharp.
   const shownLarge = Fn(() => {
-    const at: N = (smoothed(target.texture, uDot) as N).toVar();
+    const at: N = (smoothed(meanTex, uDot) as N).toVar();
     const light: N = at.xyz.add((uDisc as N).mul(at.w).mul(step(uSunCos, dot(lookOf(), uSun)))).toVar();
     // The same shoulder `shown` gives (from-here.ts).
     const x: N = light.mul(Math.PI).toVar();
@@ -285,6 +296,9 @@ export function createInsideClouds(): InsideClouds {
   const large = new MeshBasicNodeMaterial({ blending: NoBlending, depthTest: false, depthWrite: false });
   large.fragmentNode = shownLarge() as unknown as Node<"vec4">;
   const whole = new QuadMesh(large);
+  const adds = new MeshBasicNodeMaterial({ blending: NoBlending, depthTest: false, depthWrite: false });
+  adds.fragmentNode = meanOf() as unknown as Node<"vec4">;
+  const sum = new QuadMesh(adds);
   let star: Rgb = [0, 0, 0];
   let kept: { fh: FromHere; mu0: number; table: ReturnType<typeof columnTable> } | null = null;
   let under = 0;
@@ -328,7 +342,7 @@ export function createInsideClouds(): InsideClouds {
       (uAt.value as Vector3).set(view.at?.[0] ?? 0, view.at?.[1] ?? 0, 0);
       const scale = volumeScale(tier, width, height, look);
       const [w, h] = [Math.max(4, Math.round(width * scale)), Math.max(4, Math.round(height * scale))];
-      if (target.width !== w || target.height !== h) (target.setSize(w, h), uDot.value.set(1 / w, 1 / h));
+      if (target.width !== w || target.height !== h) ([target, mean, before].forEach((t) => t.setSize(w, h)), uDot.value.set(1 / w, 1 / h));
       uPixel.value = view.fov / h;
       uSteps.value = tier.steps;
       uSunward.value = tier.sunward;
@@ -342,9 +356,17 @@ export function createInsideClouds(): InsideClouds {
       builds.begin();
       renderer.setRenderTarget(target);
       quad.render(renderer as never);
+      [mean, before] = [before, mean];
+      [meanTex.value, beforeTex.value] = [mean.texture, before.texture];
+      uShare.value = 1 / Math.max(1, look ?? 1);
+      renderer.setRenderTarget(mean);
+      sum.render(renderer as never);
       renderer.setRenderTarget(was);
       whole.render(renderer as never);
       return !builds.end().size && blocks === "here";
+    },
+    again(renderer) {
+      whole.render(renderer as never);
     },
     dispose() {
       columnTex.dispose();
@@ -352,7 +374,8 @@ export function createInsideClouds(): InsideClouds {
       block.tex.dispose();
       material.dispose();
       large.dispose();
-      target.dispose();
+      adds.dispose();
+      [target, mean, before].forEach((t) => t.dispose());
     },
   };
 }

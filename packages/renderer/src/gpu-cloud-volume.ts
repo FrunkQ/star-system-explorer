@@ -395,7 +395,7 @@ export function marchDeck(block: Data3DTexture, pattern: { scattered(at: N, lod:
 }
 
 /** A small picture read larger: four looks round each place, so the grain of the steps' starts goes. `dot` is its pixel's share of the whole. */
-export const smoothed = (tex: Texture, dot: N): N => [[-0.9, -0.4], [0.4, -0.9], [0.9, 0.4], [-0.4, 0.9]].reduce((sum: N, [x, y]) => sum.add(texture(tex, (screenUV as N).add(dot.mul(vec2(x!, y!))))), vec4(0, 0, 0, 0)).mul(0.25);
+export const smoothed = (tex: Texture | N, dot: N): N => [[-0.9, -0.4], [0.4, -0.9], [0.9, 0.4], [-0.4, 0.9]].reduce((sum: N, [x, y]) => sum.add((tex.isTexture ? texture(tex) : tex).sample((screenUV as N).add(dot.mul(vec2(x!, y!))))), vec4(0, 0, 0, 0)).mul(0.25);
 
 /** Forward through thin edges: the silver lining (two Henyey-Greenstein lobes, as a share of an even glow). */
 const silverOf = (toward: N): N => {

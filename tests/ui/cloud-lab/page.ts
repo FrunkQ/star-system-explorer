@@ -34,10 +34,12 @@ async function within(o: any): Promise<any> {
   const { canvas, r, clouds } = I;
   r.setPixelRatio(1); r.setSize(o.w, o.h); r.toneMapping = 0; r.outputColorSpace = "srgb-linear";
   clouds.column(fh, o.p_bar, mu0, view.exposure);
+  // `looks`: at rest, as the page draws it, the mean of so many.
   const one = () => clouds.draw(r, view, o.w, o.h, { ...VOLUME_TIERS.full, ...(o.tier ?? {}) });
   const gl = (r.backend as any).gl;
   const done = async () => { if (gl) { const b = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); } else await (r.backend as any).device.queue.onSubmittedWorkDone(); };
   while (!one()) await new Promise((f) => setTimeout(f, 20));
+  for (let k = 1; k <= (o.looks ?? 0); k++) clouds.draw(r, view, o.w, o.h, { ...VOLUME_TIERS.full, ...(o.tier ?? {}) }, k);
   await done();
   let frame_ms: number | undefined;
   if (o.frames) { one(); await done(); const a = performance.now(); for (let i = 0; i < o.frames; i++) one(); await done(); frame_ms = (performance.now() - a) / o.frames; one(); }

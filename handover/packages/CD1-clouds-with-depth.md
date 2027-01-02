@@ -11,7 +11,7 @@ after pictures of the jungle and of Jupiter the same evening: "i love the lit cl
   stays the kernel's; the shapes are the picture's own (fudge rows CD1-heads, CD1-billows).
 - **Landings**: drawn once a frame, smaller than the picture and before it; every surface reads it through
   `weather.through`, so a hill, a ship or the ground takes its share of the cloud before it. What falls (WX7) hangs under it.
-- **Inside giants** (`gpu-inside-clouds.ts`, opened for a page by `inside-picture.ts`): the same column as `drawInside`, with
+- **Inside giants** (`gpu-inside-clouds.ts`, a step of the one layer `inside-layer.ts`): the same column as `drawInside`, with
   the air between decks walked in even layers. What floats, falls and hangs is laid over by hand as before. Decks that
   share a height are marched as one.
 - **Steps down**: `clouds` in the land recipe: 3 (Ultra), 2 (High), 1 (fewer looks, the first thing a slow card gives up),
@@ -46,3 +46,15 @@ after pictures of the jungle and of Jupiter the same evening: "i love the lit cl
 ## Not done
 
 Clouds do not grow or turn over as they are watched; they drift with the wind. Clouds seen from orbit are another thread's.
+
+## Joined with UR7c (2 Jan 2027)
+
+UR7c (PR 1634) drew a giant's air on the card too, flat, in the one picture every level shares. There is one way now:
+`inside-layer.ts`, which the shared picture draws. Where the card is up to it the decks have depth (WebGPU, full then
+fewer looks); else, and until those shaders are built, UR7c's flat decks; with no card the processor. The view no longer
+opens a renderer of its own; a postcard of a held craft does (`inside-picture.ts`), through the same layer.
+
+- A picture at rest is the mean of 8 looks, now kept on the card in linear light. After them nothing is marched: what
+  falls or flashes over the air is drawn each frame on the picture kept.
+- `tests/ui/inside-air/check.mjs` holds it: flat first, 8 looks, the same picture again at no cost, and WebGL2 always flat.
+- The cloud lab takes `looks: 8` for a picture as it rests.
