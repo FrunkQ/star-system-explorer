@@ -223,6 +223,25 @@ test("a jet's sweep takes the small stones and leaves the big ones, fewer farthe
   assert.equal(c.boulderAt(0, 0, 8, 1.2), 0);
 });
 
+test("a machine so slow that each frame places one step says so until every rock is down, pebbles too", (t) => {
+  let clock = 0;
+  t.mock.method(performance, "now", () => (clock += 10));
+  const s = setup();
+  const c = new GroundClipmap({ ...s, character: rocky(s, 250, 200) });
+  c.update(0, 0);
+  const none = {} as never;
+  const gpu = createRocksGpu(none, 400, none, none);
+  const high = c.heightAt(0, 0) + 2;
+  for (const z of [high, high - 1.9]) {
+    const place = () => gpu.place(c, [0, 0, z], [0.6, 0, 0.8], true);
+    for (let i = 0; i < 20000 && (i === 0 || gpu.busy); i++) place();
+    assert.ok(!gpu.busy, "it comes to an end");
+    const done = gpu.version;
+    for (let i = 0; i < 200; i++) place();
+    assert.equal(gpu.version, done, "nothing was left to place");
+  }
+});
+
 test("rocks are placed over frames, the old ones kept until the new are ready, and end at the same rocks", () => {
   const s = setup();
   const c = new GroundClipmap({ ...s, character: rocky(s, 250, 200) });
