@@ -4366,3 +4366,45 @@ fn a_round_stops_at_moons_and_fills_up_at_one() {
     let from = format!("from {}", ganymede.as_str().unwrap());
     assert!(r.to_string().contains(&from), "{a:.900} {now:.1500}");
 }
+
+/// RK6, RF4: two studies fly a gentle drive from near the Moon to Callisto,
+/// out of no deep well at either end. Each spirals the whole way.
+#[test]
+fn the_studies_gentle_drives_spiral_from_the_moon_to_callisto() {
+    let pack: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("store-packs/paper-spacecraft/pack.json")).unwrap(),
+    )
+    .unwrap();
+    let tech: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("packs/base-tech/pack.json")).unwrap(),
+    )
+    .unwrap();
+    let mut k = open_sol_with(&[tech, pack.clone()], &[]);
+    let o = &pack["provides"]["other"];
+    // The fission fragment ship's study: "over 2100 days" to Jupiter's orbit.
+    // HOPE's 832 days ends with fuel for the way home; here it thrusts
+    // harder than that, in one go, for 333 of its 577 t.
+    for (id, lo, hi) in [
+        ("paper.hope-nep", 0.5, 0.9),
+        ("paper.ffre-callisto", 1.0, 1.2),
+    ] {
+        let r = send(
+            &mut k,
+            serde_json::json!({"op": "plan_voyage", "scale": "system", "system": SOL,
+                "ship": o["nav_ships"]["ships"][id], "from": "Moon", "to": "Callisto"}),
+        );
+        let v = &r["voyage"]["voyage"];
+        let leg = &v["legs"][0];
+        assert_eq!(
+            leg["course"], "spiral",
+            "{id} {:.900}",
+            r["voyage"]["refusals"]
+        );
+        let days = v["ship_days"].as_f64().unwrap() - leg["wait_days"].as_f64().unwrap();
+        let study = o["recipes"][id]["study_says"]["trip_days"]
+            .as_f64()
+            .unwrap();
+        println!("{id}: SSE4 {days:.0} days, the study {study:.0}");
+        assert!((lo..hi).contains(&(days / study)), "{id}: {days} {study}");
+    }
+}
