@@ -3,7 +3,7 @@
 // stands part of the way out, and what is too big for the door is told so and held outside as any other craft is.
 import { Matrix4, Vector3 } from "three";
 import { skinOf, type DockPlace } from "./berth.ts";
-import { doored, leafOf, type DoorRoom, type DoorSide } from "./doors.ts";
+import { builtShut, leafOf, type DoorRoom, type DoorSide } from "./doors.ts";
 import { partToBuild, type PlacedPart } from "./ship-build.ts";
 import type { SpaceModel } from "./space-built.ts";
 import { cross, dot, unit, type Berth, type V3 } from "./space-stand.ts";
@@ -43,17 +43,16 @@ const same = (a: Matrix4 | undefined, b: Matrix4 | undefined) => {
 /** Every door on a build that a craft could be held behind. One in a section that turns by itself is not offered. */
 export function doorPlaces(m: SpaceModel): DoorPlace[] {
   const out = m.placed.flatMap((q): DoorPlace[] => {
-    const door = q.built.door;
-    if (!door || !q.whole || m.pose?.turnsWith.has(q.key)) return [];
-    const { room } = doored(q.whole, door);
+    const room = q.behind;
+    if (!room || m.pose?.turnsWith.has(q.key)) return [];
     const { o, u, v, open } = room;
     const { at, way } = outOfPart(m, q);
     const size = (e: readonly [number, number]) => e[1] - e[0];
     const middle = add(add([o[0] * room.face_m * o[0], o[1] * room.face_m, o[2] * room.face_m], u, (open.u[0] + open.u[1]) / 2), v, (open.v[0] + open.v[1]) / 2);
     const leaf = m.placed.find((x) => leafOf(x.key) === q.key);
     const moved = !!leaf && !same(m.pose?.moved.get(leaf.key), m.pose?.moved.get(q.key));
-    const name = q.whole.name;
-    return [{ id: `${q.key}-door`.toLowerCase().replace(/[^a-z0-9_-]/g, "_"), label: `Inside: ${name}, ${WORDS[room.door.side]}`, at: at(middle), facing: way(o), place: "inside", key: q.key, side: room.door.side, shut: (q.built.shut === true) !== moved, clear_m: [size(open.u), size(open.v)], room }];
+    const name = q.part.name;
+    return [{ id: `${q.key}-door`.toLowerCase().replace(/[^a-z0-9_-]/g, "_"), label: q.built.door ? `Inside: ${name}, ${WORDS[room.door.side]}` : `Inside: ${name}`, at: at(middle), facing: way(o), place: "inside", key: q.key, side: room.door.side, shut: builtShut(q.built) !== moved, clear_m: [size(open.u), size(open.v)], room }];
   });
   const twice = new Set(out.map((d) => d.label).filter((l, i, a) => a.indexOf(l) !== i));
   for (const d of out) if (twice.has(d.label)) d.label += `, ${Math.round(d.at[0])} m along`;
