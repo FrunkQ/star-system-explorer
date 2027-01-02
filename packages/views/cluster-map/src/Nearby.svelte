@@ -20,7 +20,7 @@
   import NearbyGalaxies from "./NearbyGalaxies.svelte";
   import GalaxyName from "../../galaxy-chart/src/GalaxyName.svelte";
   import { wireInk, wireSvg, type WireLook } from "../../galaxy-chart/src/wire.ts";
-  import { constant, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyLabel, type GalaxyNames, galaxyDistanceWords, colourOutside, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, projectNearby, readableFactor, readableAt, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type FrameMark, type FrameTime, type HomeGalaxy, type ViewPort, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { constant, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyLabel, type GalaxyNames, type Grade, galaxyDistanceWords, colourOutside, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, projectNearby, readableFactor, readableAt, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type FrameMark, type FrameTime, type HomeGalaxy, type ViewPort, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -42,6 +42,7 @@
     onname,
     picture = null,
     exposure = 1,
+    grade = null,
     reframe = 0,
     onturned,
     onport,
@@ -79,6 +80,8 @@
     picture?: LevelPicture | null;
     /** The camera's own brightness over auto's. */
     exposure?: number;
+    /** True: the camera's contrast and filter (renderer grade.ts). */
+    grade?: Grade | null;
     /** Bumped when a way of seeing it is asked for again: framed anew. */
     reframe?: number;
     /** A hand turned True: the way of seeing it is Free. */
@@ -530,7 +533,7 @@
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (the camera takes the arrows and + and − here) -->
       <figure class="map" class:hand={isTrue || !!picture} style:background={isTrue ? SPACE_CSS : undefined} tabindex={isTrue || picture ? 0 : undefined} bind:this={mapEl} bind:clientWidth={mapW} bind:clientHeight={mapH}>
         {#if isTrue && spec}
-          <NearbyGalaxies {read} home={ourGalaxy} at={at3} {seat} camera={spec} exposure={farLonger((width / Math.max(1, mapH)) / (scale === "readable" ? factor : 1))} ev={exposure} size={scale === "readable" ? factor : 1} satellites={playT === null} onstage={(s) => onport?.(s?.port ?? null)} />
+          <NearbyGalaxies {read} home={ourGalaxy} at={at3} {seat} camera={spec} exposure={farLonger((width / Math.max(1, mapH)) / (scale === "readable" ? factor : 1))} ev={exposure} {grade} size={scale === "readable" ? factor : 1} satellites={playT === null} onstage={(s) => onport?.(s?.port ?? null)} />
         {/if}
         {#if read}
         <svg bind:this={wireEl} class:wire={isWire} style={isWire ? `--wire-line: ${ink.line.stroke}; --wire-op: ${ink.line.strokeOpacity}` : undefined} class:over={isTrue} data-nearby-look={look} viewBox="0 0 {S} {S}" role="img" aria-label="Galaxies within {R} megaparsecs of home, {seen === 'above' ? 'seen from above our disc' : seen === 'edge' ? 'seen edge-on along our disc' : seen === 'free' ? 'turned freely: drag to turn' : 'seen tilted'}{isTrue ? ', each in its own light' : ''}" onpointerleave={() => (hover = null)} class:turning={way === "free" && !isTrue} data-nearby-turn={seen === "free" ? `${Math.round(turn.yaw_deg)} ${Math.round(turn.tilt_deg)}` : ""}>
