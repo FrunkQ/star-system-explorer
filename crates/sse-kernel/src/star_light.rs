@@ -247,6 +247,7 @@ fn left(row: &Row, thing: &str) -> Result<Option<Left>, String> {
     starts::note_asked(&doc.id, LIGHT_ASKED, thing, &subject);
     let verdict = starts::verdict(doc, LIGHT_ASKED, &subject, &starts::ById);
     if SURFACE_COLOUR.iter().any(|k| !verdict.gives.contains(*k)) {
+        starts::note_tags(&h.flow, LIGHT_ASKED, thing, vec![]);
         return Ok(None);
     }
     let (mut numbers, mut typed) = (BTreeMap::new(), BTreeMap::new());
@@ -278,6 +279,7 @@ fn left(row: &Row, thing: &str) -> Result<Option<Left>, String> {
         .eval_with(&cx, &numbers, &typed, &Env::empty())
         .map_err(|e| e.to_string())?;
     starts::note(&doc.id, LIGHT_ASKED, thing);
+    starts::note_tags(&h.flow, LIGHT_ASKED, thing, ev.tags());
     let model = crate::systems::light_model();
     let eye = model
         .table

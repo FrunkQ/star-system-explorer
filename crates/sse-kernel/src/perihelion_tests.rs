@@ -63,3 +63,72 @@ fn the_climate_reads_the_perihelion_season() {
         .unwrap_or_else(|| panic!("{c:.400}"));
     assert!((ls - 251.0).abs() < 1.0, "Mars perihelion at Ls {ls}");
 }
+
+const DAY: f64 = 86_400.0;
+
+/// The universe second `days` after J2000.0 (Sol's present).
+fn at(days: f64) -> i64 {
+    crate::clock::present_s() + (days * DAY) as i64
+}
+
+/// The weather's seasons start where the sky has them: northern spring of Earth on 20 March 2000, of Mars on 31 May
+/// 2000 (Piqueux et al. 2015) and of Saturn and Titan on 11 August 2009, asked at dates up to 27 years off. Within
+/// 1.5% of a year: the phase is read from the orbit as it is pulled about at that date (the Moon swings Earth, and
+/// Jupiter and the Sun's own wobble move Saturn by up to 4 degrees), as the ground reads it. Until 1 Jan 2027 the
+/// weather counted its years from the universe's origin, so every world had a season of no meaning.
+#[test]
+fn the_weathers_spring_falls_on_the_real_equinox() {
+    let mut k = open_sol(&[]);
+    let mut wrong = vec![];
+    for (name, equinox, tol) in [
+        ("Earth", 78.8, 3.0),
+        ("Mars", 150.5, 2.0),
+        ("Saturn", 3509.0, 150.0),
+        ("Titan", 3509.0, 150.0),
+    ] {
+        let a = crate::sol_tests::world(&mut k, name)["address"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        for days in [0.0, 6353.0, 9876.0] {
+            let sys = crate::sol_tests::SOL;
+            let (c, _, b, _, _, w) = k.body_weather(sys, &a, Some(at(days)), false).unwrap();
+            let year = c["year_days"].as_f64().unwrap();
+            let spring = k.spring_day(sys, &b, &c, &w, at(days)).unwrap();
+            let off = spring - crate::clock::weather_day(at(equinox));
+            let off = off - (off / year).round() * year;
+            eprintln!("{name} asked {days}: northern spring {off:+.2} days from the published");
+            if off.abs() >= tol {
+                wrong.push(format!("{name} asked {days}: {off:.2} days off"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+/// And the weather op draws by it: Earth's winter polar vortex stands over the north pole in January and over the
+/// south pole in July.
+#[test]
+fn earths_polar_vortex_keeps_to_the_winter_pole() {
+    let mut k = open_sol(&[]);
+    let a = crate::sol_tests::world(&mut k, "Earth")["address"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    for (days, want) in [(9876.0, "-n-"), (9876.0 + 181.0, "-s-")] {
+        let t = at(days);
+        let r = crate::sol_tests::send(
+            &mut k,
+            serde_json::json!({"op":"weather","want":"systems","system":crate::sol_tests::SOL,"body":a,
+                "at_s":t,"day":crate::clock::weather_day(t)}),
+        );
+        let ids: Vec<&str> = r["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|s| s["kind"] == "polar-vortex")
+            .map(|s| s["id"].as_str().unwrap())
+            .collect();
+        assert!(ids.len() == 1 && ids[0].contains(want), "{days}: {ids:?}");
+    }
+}

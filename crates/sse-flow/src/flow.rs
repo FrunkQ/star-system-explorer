@@ -288,6 +288,17 @@ pub fn param_si(units: &Units, v: &ParamValue, dim: Dimension) -> Result<f64, St
 }
 
 impl Flow {
+    /// The dimension of what is wired into a node's first input.
+    pub(crate) fn dim_into(&self, node: &str) -> Dimension {
+        let at = self.doc.nodes.iter().position(|n| n.id == node);
+        match at.and_then(|i| self.nodes.get(i)?.sources.first()) {
+            Some(Source::Input(i)) => self.input_dims.get(*i).copied(),
+            Some(Source::Node(n, o)) => self.out_dims.get(*n).and_then(|d| d.get(*o)).copied(),
+            _ => None,
+        }
+        .unwrap_or(Dimension::NONE)
+    }
+
     /// Validate a document. Returns every problem found, not just the first.
     pub fn compile(doc: FlowDoc, cx: &Context) -> Result<Flow, Vec<FlowError>> {
         let mut errs = Vec::new();
@@ -1222,6 +1233,9 @@ pub struct Explanation {
 }
 
 impl Evaluation<'_> {
+    pub(crate) fn flow(&self) -> &Flow {
+        self.flow
+    }
     pub fn published(&self, kind: &str) -> Option<Quantity> {
         let (n, o) = *self.flow.published.get(kind)?;
         Some(Quantity::si(

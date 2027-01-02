@@ -1,0 +1,71 @@
+// UR6 and UR7: in True one turn of the wheel goes from a whole system to the world under the hand and on down to its
+// ground. No card opens under the hand, and the last picture from orbit stays over the ground's page until the ground is
+// drawn: there is never a blank page between the two. The ground is drawn by the same renderer, on the same canvas, and the
+// way back up is the same in reverse: the ground stays until the world from above is drawn, over the place it was left from.
+import assert from "node:assert/strict";
+import { view } from "./nav.mjs";
+
+const S3D = "[aria-roledescription='3D chart']";
+
+/** The trip on a page opened at the Solar System, in this look. `shot(page, name)` takes the pictures. */
+export async function groundTrip(gm, look, name, shot) {
+  await view(gm, "View style", look);
+  const mars = gm.locator(`${S3D} [data-body$='/body:mars']`);
+  await mars.waitFor({ timeout: 60000 });
+  const MARS = await mars.getAttribute("data-body");
+  const at = await mars.boundingBox();
+  await gm.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  const wheel = async (n, until) => {
+    for (let i = 0; i < n && !(await gm.evaluate(until)); i++) (await gm.mouse.wheel(0, -120), await gm.waitForTimeout(80));
+  };
+  await wheel(60, `document.querySelector("${S3D}")?.dataset.frame === "${MARS}"`);
+  assert.equal(await gm.locator(S3D).getAttribute("data-frame"), MARS, "the wheel goes on to the world under the hand");
+  assert.equal(await gm.locator(S3D).getAttribute("data-selection"), null, "and chooses nothing, so no card comes up under the hand");
+  await shot(gm, `${name}-1-mars`);
+
+  await gm.evaluate(() => (window.__canvas = document.querySelector("[data-level-picture] canvas.gpu")));
+  // What is over the page at every frame from here to the ground.
+  await gm.evaluate(() => {
+    const seen = (window.__seen = { blank: 0, held: 0 });
+    const look = () => {
+      const s = document.querySelector("[data-surface]");
+      if (s && s.dataset.phase !== "down") seen[document.querySelector("[data-level-held]")?.offsetParent ? "held" : "blank"]++;
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  // On down, a notch every second and a half: the wheel waits at the lowest point until the ground there is read.
+  const there = 'document.querySelector("[data-surface]")';
+  for (let i = 0; i < 160 && !(await gm.evaluate(`!!${there}`)); i++) (await gm.mouse.wheel(0, -120), await gm.waitForTimeout(i < 20 ? 80 : 1500));
+  await gm.waitForSelector("[data-surface]", { timeout: 5000 });
+  await shot(gm, `${name}-2-held`);
+  await gm.waitForSelector("[data-surface][data-phase='down']", { timeout: 120000 });
+  await gm.waitForFunction(() => !document.querySelector("[data-level-held]"), null, { timeout: 60000 });
+  const seen = await gm.evaluate(() => window.__seen);
+  assert.ok(seen.held > 0 && seen.blank <= 1, `the picture stays until the ground is drawn: ${JSON.stringify(seen)}`);
+  const same = () => gm.evaluate(() => window.__canvas.isConnected && document.querySelectorAll("[data-level-picture] canvas.gpu").length === 1);
+  assert.ok(await same(), "the ground is drawn on the canvas the web and the worlds are");
+  assert.equal(await gm.locator("[data-surface] .stage canvas.gpu").count(), 1, "and on no other");
+  await shot(gm, `${name}-3-down`);
+
+  // And back up, past the top of the hover.
+  await gm.evaluate(() => {
+    const seen = (window.__up = { blank: 0, held: 0, done: false });
+    const look = () => {
+      const held = document.querySelector("[data-level-held='system']");
+      if (!document.querySelector("[data-surface]")) held ? seen.held++ : seen.held ? (seen.done = true) : seen.blank++;
+      if (!seen.done) requestAnimationFrame(look);
+    };
+    look();
+  });
+  for (let i = 0; i < 120 && (await gm.evaluate(`!!${there}`)); i++) (await gm.mouse.wheel(0, 120), await gm.waitForTimeout(150));
+  await gm.waitForSelector(S3D, { timeout: 20000 });
+  await shot(gm, `${name}-4-held-up`);
+  await gm.waitForFunction(() => window.__up.done, null, { timeout: 60000 });
+  const up = await gm.evaluate(() => window.__up);
+  assert.ok(up.held > 0 && up.blank <= 1, `the ground stays until the world from above is drawn: ${JSON.stringify(up)}`);
+  assert.ok(await same(), "still the one canvas");
+  assert.equal(await gm.locator(S3D).getAttribute("data-frame"), MARS, "back over the world it went down to");
+  assert.equal(await gm.locator(S3D).getAttribute("data-selection"), null, "with no card, as it went");
+  await shot(gm, `${name}-5-up`);
+}

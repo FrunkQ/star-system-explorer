@@ -60,6 +60,7 @@
       <button onclick={() => (takeoff.leave(), onchange())} data-rocket-away>Take it away</button>
     {/if}
   {/if}
+  {#if choice?.worked_out}<span class="says" data-rocket-worked-out>Its nose cone is worked out from its top stage. Its launch record doesn't list one.</span>{/if}
   <button onclick={onclose} data-rockets-close>Close</button>
   {#if said || words}<span class="says" role="status" data-rocket-says>{said || words}</span>{/if}
 {/if}

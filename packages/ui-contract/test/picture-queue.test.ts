@@ -53,3 +53,50 @@ test("a system read asked after a world's ground is answered before it; the grou
     await k.close();
   }
 });
+
+// Earth opened in True showed no stars for 92 s: the sky's brightest step waited behind every picture of every world
+// (1 Jan 2027). It goes ahead of them now, and still behind whatever the page or a person is waiting for.
+test("the sky's brightest stars go ahead of the world pictures still to read, and behind a plain ask", async () => {
+  const k = nodeKernel();
+  try {
+    const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
+    const a = await s.adopt({ import_v3: text("tests/fixtures/v3/synthetic-sol.json") });
+    assert.ok(a.ok);
+    const sys = a.result.systems[0]!;
+    const r = await s.resolvedSystem(sys);
+    assert.ok(r.ok);
+    const world = (name: string) => sceneFromResolved(r.result).subjects.find((b) => b.label === name)!.address;
+    // The page's own asks are done and their moment's wait is past.
+    await new Promise((r) => setTimeout(r, 300));
+    const run = async (name: string, during: () => Promise<unknown>[]) => {
+      const sent: string[] = [];
+      let release!: () => void;
+      let started!: () => void;
+      const held = new Promise<void>((r) => (release = r));
+      const begun = new Promise<void>((r) => (started = r));
+      const raw = k.client.callRaw.bind(k.client);
+      k.client.callRaw = async (req: string) => {
+        const q = JSON.parse(req) as { op: string; tiles?: unknown[]; behind?: unknown };
+        assert.ok(!("behind" in q), "the kernel is not told of the queue");
+        // Noted from the first ground read on (a few plain asks lead up to it), which is held until the rest is asked.
+        const what = q.op === "sky_from_here" ? "sky" : q.tiles ? "ground" : "plain";
+        if (sent.length || what === "ground") sent.push(what);
+        if (sent.length === 1 && what === "ground") (started(), await held);
+        return raw(req);
+      };
+      const ground = s.surfaceTiles(sys, world(name));
+      await begun;
+      const rest = during();
+      release();
+      await Promise.all([ground, ...rest]);
+      k.client.callRaw = raw;
+      return sent;
+    };
+    const stars = () => s.skyFromHere({ limit_mag: 1, band: "V", behind: "first" });
+    assert.deepEqual(await run("Earth", () => [stars()]), ["ground", "sky", "ground"]);
+    const sent = await run("Moon", () => [stars(), s.resolvedSystem(sys, 3e6)]);
+    assert.ok(sent.indexOf("plain") < sent.indexOf("sky"), sent.join(", "));
+  } finally {
+    await k.close();
+  }
+});
