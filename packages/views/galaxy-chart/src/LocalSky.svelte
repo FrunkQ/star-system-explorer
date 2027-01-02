@@ -10,7 +10,7 @@
   import type { EyeAt, LevelPicture, WayPlace } from "../../../renderer/src/index.ts";
   import { camAxes, createStage, holdCam, NO_LIGHT, domeFor, starMapFrame, localField, localLight, orbitCamEye, orbitIn, orbitOfPose, poseOfOrbit, skyDome, skyGainOf, wayMeter, type NearStar, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
   import { GALAXY_TRUE } from "../../../renderer/src/recipes.ts";
-  import { constant, exposureScale, eyeAdapts, meteredAt, pictureFrame, pictureNow, SKY_STEPS, skyStore, type CameraMetered, type CameraSetting, type KeptSky, type SkyLight, type ViewPort, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { constant, exposureScale, eyeAdapts, meteredAt, pictureFrame, pictureNow, SKY_STEPS, skyStore, type CameraMetered, type CameraSetting, type Grade, type KeptSky, type SkyLight, type ViewPort, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -27,6 +27,7 @@
     target,
     camera,
     skyLight,
+    grade = null,
     sky: skyOn = true,
     free = false,
     oncam,
@@ -62,6 +63,8 @@
     target: HTMLElement;
     camera: CameraSetting;
     skyLight: SkyLight;
+    /** True: the camera's contrast and filter (renderer grade.ts). */
+    grade?: Grade | null;
     sky?: boolean;
     /** Seen from is Free: one finger turns the picture. */
     free?: boolean;
@@ -184,7 +187,7 @@
     };
   });
   $effect(() => {
-    void [stage, field, dome, width, height, middle, fov, camera, skyLight, metered];
+    void [stage, field, dome, width, height, middle, fov, camera, skyLight, grade, metered];
     untrack(() => stage?.invalidate());
   });
   $effect(() => {
@@ -238,6 +241,7 @@
         finish: {
           // The eye's stars are already at the scale the eye sees points by.
           exposure: skyLight === "eye" ? 1 : exposureScale(camera, metered?.auto_s, metered?.eye_scale),
+          ...(grade ? { grade } : {}),
           ...(typeof fin["glare_rungs"] === "number" ? { rungs: fin["glare_rungs"] } : {}),
           ...(typeof fin["glare_scale"] === "number" ? { glare_scale: fin["glare_scale"] } : {}),
           ...(fr.quality ? { render_scale: fr.quality.render_scale } : {}),

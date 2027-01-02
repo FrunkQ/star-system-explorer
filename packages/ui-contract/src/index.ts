@@ -71,6 +71,7 @@ export * from "./view-controls.ts";
 export * from "./hud.ts";
 export * from "./camera.ts";
 export * from "./camera-bar.ts";
+export * from "./camera-filters.ts";
 export * from "./wire-look.ts";
 export * from "./crt-glass.ts";
 export * from "./tube.ts";
