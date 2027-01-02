@@ -224,6 +224,7 @@ impl Held {
                 );
                 moving = moved(&sets, &next);
                 if moving.is_empty() {
+                    crate::own_chains::note_tags(&self.flows, WORLD_RESOLVED, &rows);
                     let rows = rows
                         .into_iter()
                         .map(|mut r| {

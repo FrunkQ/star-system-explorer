@@ -1,7 +1,7 @@
 // The stars over a landing site (Land, night) turn round the same pole as the sun, and the eye opens up in the dark.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ADAPT_RANGE, adaptedExposure, nightSkyAlong, starsOverSite } from "../src/night-sky.ts";
+import { ADAPT_RANGE, adaptedExposure, discHeight, nightSkyAlong, starsOverSite } from "../src/night-sky.ts";
 import { sunAt, sunDirection } from "../src/surface-sky.ts";
 import { constant } from "../../ui-contract/src/index.ts";
 
@@ -41,6 +41,25 @@ test("the eye keeps the day's exposure by day and opens up at night, no further 
   const night = adaptedExposure(6, { ...air, sun_z: -0.5 });
   assert.ok(dusk > 6 && night > dusk, `${dusk} ${night}`);
   assert.ok(night <= 6 * ADAPT_RANGE);
+});
+
+test("a star half set still lights the land, so an airless world's picture doesn't open for the night with it in view", () => {
+  const r = 0.0151;
+  near(discHeight(0.5, r), 0.5);
+  near(discHeight(-0.02, r), 0);
+  // Its middle on the horizon: the mean height of a half disc over the whole one, 2/(3π) of its radius.
+  near(discHeight(0, r), (2 * Math.sin(r)) / (3 * Math.PI), 1e-12);
+  // Against a plain sum over the disc.
+  for (const z of [-0.012, -0.004, 0.006, 0.014]) {
+    let sum = 0;
+    let n = 0;
+    for (let i = -400; i <= 400; i++) for (let j = -400; j <= 400; j++) if (i * i + j * j <= 160000) ((sum += Math.max(0, z + (Math.sin(r) * i) / 400)), n++);
+    near(discHeight(z, r), sum / n, 2e-5);
+  }
+  const mercury = { tau_green: 0, radius_m: 2.44e6, scale_height_m: 8000 };
+  const half = adaptedExposure(6, { ...mercury, sun_z: 0, sun_radius: r });
+  assert.ok(half < 2000, `half the Sun up: ${half}`);
+  near(adaptedExposure(6, { ...mercury, sun_z: -0.02, sun_radius: r }), 6 * ADAPT_RANGE, 1e-3);
 });
 
 test("the meter counts the night sky it is pointed at: the dome where it is drawn, and the stars' mean", () => {

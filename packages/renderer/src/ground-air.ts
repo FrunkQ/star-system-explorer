@@ -906,20 +906,33 @@ export function holdDisc(exposure: number, radiance: number, r: number): number 
   return exposure <= most ? exposure : exposure * (most / exposure) ** fills(r);
 }
 
-/** How far a disc this wide is the thing looked at, 0 to 1. */
-function fills(r: number): number {
-  const u = Math.min(1, Math.max(0, (r - DISC_COUNTS[0]) / (DISC_COUNTS[1] - DISC_COUNTS[0])));
+/** How far along from `a` to `b` a radius is, 0 to 1, eased at both ends. */
+function ramp(r: number, [a, b]: readonly [number, number]): number {
+  const u = Math.min(1, Math.max(0, (r - a) / (b - a)));
   return u * u * (3 - 2 * u);
 }
+/** How far a disc this wide is the thing looked at, 0 to 1. */
+const fills = (r: number): number => ramp(r, DISC_COUNTS);
 
 /** A star's face is drawn with its middling part here against white, so that its brighter cells show too. */
 const FACE_WHITE = 0.75;
 
 /**
- * What a wide star's face is dimmed by where the ground's exposure would still burn it out: the space views draw a star's
- * face at white whatever they are exposed for, and this is that same face over the ground (fudge register,
- * GD1-star-disc-held). `brightest` is the exposed radiance of its strongest colour. 1: not dimmed.
+ * A disc the Sun's size from Earth (its angular radius, radians) burns into its own glare, as it does in any picture; one
+ * twice as wide has an edge to be seen, and is drawn no brighter than `DISC_EDGED` of white once exposed. Brighter, its
+ * glare stood several times wider than the disc and over the land in front, so a Sun going down behind Mercury's
+ * horizon shrank and never sank (fudge register, GD1-star-disc-held).
+ */
+const DISC_EDGES = [0.0047, 0.0094] as const;
+const DISC_EDGED = 12;
+
+/**
+ * What a wide star's face is dimmed by where the ground's exposure would still burn it out: first so that its edge shows
+ * past its glare, and then, wide enough to fill the eye, to where the space views draw a star's face whatever they are
+ * exposed for (fudge register, GD1-star-disc-held). `brightest` is the exposed radiance of its strongest colour. 1: not dimmed.
  */
 export function faceDim(brightest: number, r: number): number {
-  return brightest <= FACE_WHITE ? 1 : (FACE_WHITE / brightest) ** fills(r);
+  const edged = brightest <= DISC_EDGED ? 1 : (DISC_EDGED / brightest) ** ramp(r, DISC_EDGES);
+  const left = brightest * edged;
+  return edged * (left <= FACE_WHITE ? 1 : (FACE_WHITE / left) ** fills(r));
 }

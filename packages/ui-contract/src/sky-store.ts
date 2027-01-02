@@ -316,6 +316,8 @@ export function stepOf(steps: readonly SkyStep[], i: number): number {
 }
 
 type Listener = (sky: KeptSky) => void;
+/** When a read runs: with what the page waits for, after that but ahead of the world pictures, or behind them all. */
+type SkyTurn = "soon" | "first" | "behind";
 const now = () => (typeof performance !== "undefined" ? performance.now() : 0);
 
 type GlowRun = { nside: number; bands: { band: string; mag_arcsec2: number[] }[]; strands?: StrandTables };
@@ -342,10 +344,11 @@ export class SkyStore {
   /**
    * The sky from a system (or the Sun's place for null): `on` hears it now if any is kept, then again as each step
    * arrives. Reads only what is not kept yet, once for every view that asks. `soon`: in its turn with what the page is
-   * waiting for, and straight to `upTo` with no brighter step first; else it waits behind every picture. Returns the call
+   * waiting for, and straight to `upTo` with no brighter step first; `first`: behind that, ahead of the world pictures;
+   * else it waits behind every picture. Returns the call
    * that stops listening.
    */
-  read(r: SkyReader, observer: string | null, on: Listener, opts: { onError?: (message: string) => void; upTo?: number; dome?: boolean; soon?: boolean } = {}): () => void {
+  read(r: SkyReader, observer: string | null, on: Listener, opts: { onError?: (message: string) => void; upTo?: number; dome?: boolean; soon?: boolean; first?: boolean } = {}): () => void {
     const key = SkyStore.key(r, observer);
     let set = this.#listeners.get(key);
     if (!set) this.#listeners.set(key, (set = new Set()));
@@ -355,34 +358,34 @@ export class SkyStore {
       this.#touch(key);
       on(hit);
     }
-    this.#want(r, observer, key, opts.upTo ?? SKY_LIMIT, !!opts.dome, !!opts.soon, opts.onError);
+    this.#want(r, observer, key, opts.upTo ?? SKY_LIMIT, !!opts.dome, opts.soon ? "soon" : opts.first ? "first" : "behind", opts.onError);
     return () => void set!.delete(on);
   }
 
   /** The sky from a place once it reaches `limit` (a view that draws only the whole sky, not its steps). */
-  until(r: SkyReader, observer: string | null, limit: number = SKY_LIMIT, soon = false): Promise<KeptSky> {
+  until(r: SkyReader, observer: string | null, limit: number = SKY_LIMIT, soon = false, first = false): Promise<KeptSky> {
     return new Promise((ok, no) => {
       let done = false;
       let stop: (() => void) | undefined;
       const end = () => void ((done = true), stop?.());
-      stop = this.read(r, observer, (k) => void (!done && k.limit_mag >= limit && (end(), ok(k))), { upTo: limit, soon, onError: (m) => void (end(), no(new Error(m))) });
+      stop = this.read(r, observer, (k) => void (!done && k.limit_mag >= limit && (end(), ok(k))), { upTo: limit, soon, first, onError: (m) => void (end(), no(new Error(m))) });
       if (done) stop();
     });
   }
 
   /** Read what is missing up to `upTo` (and the dome, once the stars are whole), once: a read already going is waited for, then asked again. */
-  #want(r: SkyReader, observer: string | null, key: string, upTo: number, dome: boolean, soon: boolean, onError?: (message: string) => void): void {
+  #want(r: SkyReader, observer: string | null, key: string, upTo: number, dome: boolean, turn: SkyTurn, onError?: (message: string) => void): void {
     const hit = this.#kept.get(key);
     const domeDue = dome && upTo >= SKY_LIMIT && !!r.skyGlow && !(hit?.galaxies && hit.nebulae);
     if (hit && hit.limit_mag >= upTo && !domeDue) return;
     // One wanted now does not wait for one that waits for a quiet moment: that may be a long time coming.
-    const going = soon ? `${key}|soon` : key;
-    const busy = this.#reading.get(going);
-    if (busy) return void busy.then(() => this.#want(r, observer, key, upTo, dome, soon, onError));
+    const going = turn === "behind" ? key : `${key}|${turn}`;
+    const busy = this.#reading.get(going) ?? (turn === "behind" ? this.#reading.get(`${key}|first`) : undefined);
+    if (busy) return void busy.then(() => this.#want(r, observer, key, upTo, dome, turn, onError));
     // A view that stops listening (its screen closed) stops the reads still to come: each is seconds of kernel time
     // on a slow device, and a later view that asks picks up from what is kept.
-    const p = this.#fill(r, observer, key, upTo, soon)
-      .then(() => (domeDue && this.#heard(key) ? this.#fillDome(r, observer, key, soon) : undefined))
+    const p = this.#fill(r, observer, key, upTo, turn)
+      .then(() => (domeDue && this.#heard(key) ? this.#fillDome(r, observer, key, turn === "soon") : undefined))
       .catch((e: unknown) => onError?.(e instanceof Error ? e.message : String(e)))
       .finally(() => this.#reading.delete(going));
     this.#reading.set(going, p);
@@ -499,7 +502,8 @@ export class SkyStore {
     }
   }
 
-  async #fill(r: SkyReader, observer: string | null, key: string, upTo: number, soon: boolean): Promise<void> {
+  async #fill(r: SkyReader, observer: string | null, key: string, upTo: number, turn: SkyTurn): Promise<void> {
+    const soon = turn === "soon";
     const have = this.#kept.get(key);
     let from: "system" | "sun" = have?.from ?? (observer ? "system" : "sun");
     let reached = have?.limit_mag ?? -Infinity;
@@ -509,7 +513,7 @@ export class SkyStore {
       if (reached >= limit || (soon && limit < upTo)) continue;
       if (reached > -Infinity && !this.#heard(key)) break;
       reached = limit;
-      const ask = { ...(soon ? {} : { behind: true }), limit_mag: limit, band: SKY_EYE, bands: [...SKY_BANDS], galaxies: false, points: true };
+      const ask = { ...(soon ? {} : { behind: turn === "first" ? turn : true }), limit_mag: limit, band: SKY_EYE, bands: [...SKY_BANDS], galaxies: false, points: true };
       const t0 = now();
       const prev = this.#kept.get(key);
       let kept: KeptSky;
@@ -518,7 +522,7 @@ export class SkyStore {
       // system shares the one kept copy of the Sun's sky, read once.
       if (res && !res.ok) from = "sun";
       if (from === "sun" && observer !== null) {
-        const sun = await this.until(r, null, limit, soon);
+        const sun = await this.until(r, null, limit, soon, turn === "first");
         kept = { ...sun, key, observer, from, steps: [...(prev?.steps ?? []), { limit_mag: limit, n: sun.points.n, at_ms: now() }], limit_mag: sun.limit_mag, done: sun.limit_mag >= SKY_LIMIT, read_ms: [...(prev?.read_ms ?? []), Math.round(now() - t0)], bytes: 0 };
       } else {
         const got = res ?? (await inParts(r, ask));

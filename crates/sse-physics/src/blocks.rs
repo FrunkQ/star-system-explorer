@@ -63,6 +63,10 @@ pub struct Blocks {
     /// CB1: the blocks worked in kernel code (their working is locked).
     pub(crate) code: std::collections::BTreeSet<String>,
     pub(crate) hash: ContentHash,
+    /// The blocks of crates above the physics (`extra` of
+    /// [`Blocks::from_stack`]: the kernel's logic and tag blocks). A flow in
+    /// force may hold them, so a start point runs it with them.
+    pub(crate) above: Arc<Vec<Arc<dyn Atom>>>,
 }
 
 impl std::fmt::Debug for Blocks {
@@ -472,12 +476,16 @@ impl Blocks {
             })
             .collect();
         let hash = ContentHash::of(&(&rust, &sources, &worked)).expect("the block library hashes");
+        let mut above = AtomRegistry::default();
+        extra(&mut above);
+        let above = Arc::new(above.into_atoms().map(Arc::from).collect());
         Ok(Blocks {
             by_id,
             edits,
             workings,
             code,
             hash,
+            above,
         })
     }
 
@@ -545,6 +553,7 @@ impl Blocks {
             workings: self.workings.clone(),
             code: self.code.clone(),
             hash,
+            above: self.above.clone(),
         })
     }
 
@@ -617,6 +626,7 @@ impl Blocks {
             workings,
             code: self.code.clone(),
             hash,
+            above: self.above.clone(),
         })
     }
 
@@ -653,6 +663,16 @@ impl Blocks {
     pub fn registry(&self) -> AtomRegistry {
         let mut r = AtomRegistry::default();
         self.insert_into(&mut r);
+        r
+    }
+
+    /// As [`Blocks::registry`], with the blocks of the crates above too: what
+    /// a flow in force was compiled against, so what it runs against.
+    pub fn flow_registry(&self) -> AtomRegistry {
+        let mut r = self.registry();
+        for a in self.above.iter() {
+            r.insert(Box::new(Shared(a.clone())));
+        }
         r
     }
 

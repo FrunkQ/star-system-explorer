@@ -18,6 +18,7 @@ export const CLUSTER_CONTROLS: ViewControlsSpec = {
   hud: true,
   hudDraws: ["names", "scale", "orbits"],
   hudWhy: { places: "Your places are not marked among the galaxies nearby yet" },
+  grade: true,
 };
 
 /** The halo cells: one cube of the web, its haloes seen from above as a catalogue, with the mass function. A page. */

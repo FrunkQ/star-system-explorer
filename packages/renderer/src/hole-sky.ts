@@ -9,6 +9,7 @@ import type { SkyLight } from "../../ui-contract/src/index.ts";
 import type { HoleSky } from "./gpu-light-path.ts";
 import type { SeenLight } from "./stars-behind.ts";
 import { domeFor, domeSample, type SkyDome } from "./sky-dome.ts";
+import { toeTakes, toneChoice } from "./star-light.ts";
 
 /** A star behind the hole: galactic unit direction and its light per channel (stars-behind.ts `seenLights`). */
 export type HoleSkyStar = SeenLight;
@@ -111,13 +112,15 @@ export function holeSky(key: string, toward: V3, fine: readonly HoleSkyStar[], a
   const gain = nth > 0 ? Math.max(1, omegaPatch / (Math.PI * nth)) : 1;
   if (o.dome) {
     const how = o.light ?? "lifted";
-    const { dome, dome_gain } = domeFor(o.dome, how, how === "lifted" ? gain : 1);
+    const { dome, dome_gain, dome_shown } = domeFor(o.dome, how, how === "lifted" ? gain : 1);
+    const toe = dome_shown && toneChoice() === "neutral";
     const k = how === "lifted" ? dome_gain / gain : 1;
     const c: V3 = [0, 0, 0];
     const lay = (out: Float32Array, at: number, x: number, y: number, z: number) => {
       // Camera frame (x right, y up, z ahead) to galactic.
       domeSample(dome, fr.right[0] * x + fr.up[0] * y - fr.back[0] * z, fr.right[1] * x + fr.up[1] * y - fr.back[1] * z, fr.right[2] * x + fr.up[2] * y - fr.back[2] * z, c);
-      for (let q = 0; q < 3; q++) out[at + q] = out[at + q]! + c[q]! * k;
+      const back = toe ? toeTakes(Math.min(c[0], c[1], c[2]) * dome_gain) / gain : 0;
+      for (let q = 0; q < 3; q++) out[at + q] = out[at + q]! + c[q]! * k + back;
       out[at + 3] = 1;
     };
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) lay(patch, (j * n + i) * 4, (((i + 0.5) / n) * 2 - 1) * o.half, (((j + 0.5) / n) * 2 - 1) * o.half, 1);
