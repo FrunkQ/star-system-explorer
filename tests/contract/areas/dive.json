@@ -1,0 +1,6 @@
+[
+  {"op": "load_stack", "packs": ["$pack:base-physics"]},
+  {"op": "plan_dive", "world": "Venus", "bar": 0.55, "craft": {"name": "Trial diver", "mass_kg": 150000, "area_m2": 400, "cd": 1.2, "nose_radius_m": 5, "length_m": 40, "width_m": 10, "engine": {"thrust_n": 4000000.0, "isp_s": 900, "propellant_kg": 105000}, "heat_limit_w_cm2": 70, "g_limit": 8, "touchdown_m_s": 3}, "docked": true, "takes_t": 1000},
+  {"op": "plan_dive", "world": "Venus", "bar": 40, "craft": {"name": "Trial diver", "mass_kg": 150000, "area_m2": 400, "cd": 1.2, "nose_radius_m": 5, "length_m": 40, "width_m": 10, "engine": {"thrust_n": 4000000.0, "isp_s": 900, "propellant_kg": 105000}, "heat_limit_w_cm2": 70, "g_limit": 8, "touchdown_m_s": 3}},
+  {"op": "plan_dive", "world": "Venus", "bar": 200, "craft": {"design": "kittiwake"}}
+]
