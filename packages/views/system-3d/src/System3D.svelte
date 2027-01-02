@@ -27,7 +27,7 @@
   import { reducedMotion } from "../../../chart-grammar/src/motion.ts";
   import HeatKey from "../../../chart-grammar/src/HeatKey.svelte";
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
-  import { groundAhead, nearOut } from "../../../renderer/src/close-up.ts";
+  import { fromAxes, groundAhead, nearOut } from "../../../renderer/src/close-up.ts";
   import { rangeRingLines } from "./range-rings.ts";
   import { shipNames } from "../../system-chart/src/ship-names.ts";
   import { besideOf, CraftFaces, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, visitFrom, type CraftHere, carried } from "./crafts.ts";
@@ -492,7 +492,7 @@
   let roll = $state(0);
   // FC5: Follow (design 4.4): the camera keeps a body framed as the clock runs; null when it follows nothing.
   let following = $state<string | null>(null);
-  const closeUp = $derived(isTrue && centreR > 0 && pan[0] === 0 && pan[1] === 0 && !pan[2] && !lookingAround && !visitAt);
+  const closeUp = $derived((isTrue || !!wire) && centreR > 0 && pan[0] === 0 && pan[1] === 0 && !pan[2] && !lookingAround && !visitAt);
   const MIN = $derived(visitedForm ? visitR * (visitedForm.near ?? (visitedForm.from ? 0.05 : HULL_NEAR)) : visitAt ? visitR * VISIT_NEAR : closeUp ? closeMin(centreR, centreBody?.radius_m, centreStar) : realScale ? 0.3 : 4);
   const MAX = $derived(visitAt ? visitR * VISIT_FAR : 60);
   let w = $state(0);
@@ -2491,6 +2491,13 @@
     // camera's angle, slide and field are taken and its distance is kept where it is.
     const f = camFrame() ?? (centreBody?.id === p.about && centreR > 0 && now.dist > 0 && p.eye_m > 0 ? { about: p.about, m_per_unit: p.eye_m / now.dist, fovY: FOV, frame: "still" as const } : null);
     if (!f) return "this view has no world at its centre to stand the camera by";
+    // A pose that rides with the ground (from Land, as the wheel comes back up) is told in the world's own axes: turned to
+    // where they point now. Looking at the world, its up is this view's own.
+    const axes = p.frame === "turning" && centreBody ? ownAxes(centreBody) : null;
+    if (axes) {
+      const out = (v: Vec3) => fromAxes(v, axes);
+      p = { ...p, eye_dir: out(p.eye_dir), up: p.look ? out(p.up) : [0, 0, 1], ...(p.look && "dir" in p.look ? { look: { dir: out(p.look.dir) } } : {}) };
+    }
     const c = orbitOfPose(p, f, camLimits(), { slide: true, hold: true, placeOf: (id) => aboutFrame(drawnAt(id)) });
     if (typeof c === "string") return c;
     return { ...now, ...c, held: c.held ?? null, roll: c.roll ?? 0, fov: p.fov_deg > 0 && p.fov_deg < 170 ? p.fov_deg * RAD : now.fov };
