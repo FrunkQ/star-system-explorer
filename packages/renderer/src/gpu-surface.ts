@@ -1818,6 +1818,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       uLow.value = 0;
       const sea = f.sea;
       uEyeXY.value.set(f.eye[0], f.eye[1], 0);
+      const trains = trainsOf(sea);
       uRipples.value = ripplesLeft(f.wave_slopes ?? GLINT_FALLBACK.slope_variance, trains);
       uWind.value = trains[0]?.dir ?? 0;
       uGravity.value = sea?.gravity_m_s2 ?? f.weather?.gravity_m_s2 ?? 9.8;
@@ -1830,7 +1831,6 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         uLightAt[i]!.value.set(...x.dir, discSlopes(x.half));
         uLightRgb[i]!.value.set(x.light[0] * T[0]!, x.light[1] * T[1]!, x.light[2] * T[2]!);
       });
-      const trains = trainsOf(sea);
       trains.forEach((t, i) => (uTrain[i]!.value.set(t.k, t.a, t.w, t.dir), (uTrainPh[i]!.value = t.phase)));
       const froth = sea?.optics ? frothToDraw(sea.optics, sea.dir_rad) : null;
       uFoamCover.value = froth?.cover ?? 0;
