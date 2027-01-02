@@ -18,8 +18,10 @@ Alex, 2 Jan 2027: "our oceans reflect and refact - we would see moon light in it
 - `sea-sky.test.ts`: the glint matches the globe's from high up, never sends back more light than lands, and makes a path long toward the eye and narrow across it; the ripples keep the sea's whole slope; the small picture holds all the stars' light.
 - `tests/ui/sea-sky.mjs`, run at the end of `weather-light.e2e.mjs`: the small picture is the right way round; a moon's path points at the eye and is nowhere else; an aurora greens the sea.
 - Pictures: project files `sse4/handover-screens/SEA1-screens/` (before and after for the aurora and the Sun test scene; the Moon after only).
-- Cost on a software card at 480 by 320 with the sea over half the view: a frame takes 6% longer by day, 26% with a moon and stars, 20% with an aurora. Not yet measured on a real card.
-- A landing at 12.9 km ran slower on the PC joined than with the clouds alone (2 Jan 2027: 40 to 60 drawings a second on the RTX 4070 against 60). In software the two versions' scripts differ by a few per cent, so the cause is not found here. Mended on the way, about 0.5 ms a picture: the water's sky is drawn again only when it has changed, or while a resting picture is averaged; an aurora's brightest place is looked for only for a long exposure; its ovals are sorted once; a star's colour is worked out once.
+- Cost on a software card at 480 by 320 with the sea over half the view: a frame takes 6% longer by day, 26% with a moon and stars, 20% with an aurora.
+- On the PC (RTX 4070, WebGPU, 1920 by 1080, Full, the jungle landing at 12.9 km, 2 Jan 2027) the joined version draws 61 pictures a second, as the clouds alone do; the card takes 0.4 to 2 ms more a picture. The first run of the day was slow (45 a second, a pause of 1.9 s while some 38 shaders were built); it was the clouds alone.
+- Made once, not for every picture: the water's sky is drawn again only when it has changed, or while a resting picture is averaged; an aurora's brightest place is looked for only for a long exposure; its ovals are sorted once; a star's colour is worked out once. About 0.5 ms a picture.
+- Cloud before a light dims the light and its path together. Off Florida on 29 August 2026 the Moon still looks white behind cloud that leaves its path nearly black; the evening before, in a clearer sky, the path is broad and bright.
 - Looked at in the app (WebGL2): the Moon off Florida, the aurora of 4 August 2026 on Hudson Bay, and Titan's methane sea by day.
 
 ## Not done
