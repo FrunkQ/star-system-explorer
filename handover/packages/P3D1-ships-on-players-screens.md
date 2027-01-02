@@ -243,7 +243,8 @@ planted, and the first whole picture waits for every shader in it. So while the 
 plants to come (`living_next`): none stands anywhere, but a mesh of each part with nothing in it is in the scene, and
 three.js builds its shader with the land's (`standBy`, `gpu-plants.ts`). A mesh with nothing in it never holds a picture
 back. `plants-same-place.test.ts` checks that every shader the wood needs was asked for before it stood (red before); in the
-page, with the read held back, they are asked for 80 s sooner. Owed: the time to the first real ground, on the PC.
+page, with the read held back, they are asked for 80 s sooner. Seen on the PC: asked for with the land's and ready 7 s after,
+where they came at 20.6 s.
 
 ## The ground's shaders were prepared too late, and for the wrong size, 1 Jan 2027
 
@@ -254,3 +255,17 @@ it then listened for a measuring long over, for its full 20 s. It now takes the 
 with the backend it was measured in, and waits on the measuring itself when one is under way (`speedSettled`, `device.ts`).
 `device-speed.test.ts`; the old wait ran out in the first two of its cases. In Chrome with WebGPU the two agree, so only
 browsers that fall back to WebGL2 gain. Seen on the PC: 1 ms in place of 20 s, and the ground prepared at High.
+
+## The ground fell to Light before its first picture was ready, 2 Jan 2027
+
+With the plants' shaders early, the first real ground still came at 41 s (two landings, RTX 4070, WebGL2). The ground fell to
+Light at 22 s, 1 s before the last of its shaders at High was ready, and then waited 18 s more for Light's own land shader.
+The card took 3 ms a frame; the frames came every 34 to 44 ms, and what they drew was the flat stand-in. A moving frame drawn
+while its shaders are still being built is no longer judged on a device measured quick, nor are the slow frames just after
+(`standsIn`, `true-run.ts`; asked in `stage.ts` `tick`). A whole picture that stays slow is lowered as before, and a slow or
+unmeasured device gives way at once as before. Checked in `true-run.test.ts`. Owed: the first real ground's time, on the PC.
+
+The land's shader text is a third longer than on 30 Dec (209,000 to 283,000 letters), much of it the rain shafts and the cloud
+tops. Built on the RTX 4070 with either or both cut out it took 7.6 to 9.7 s, and 6.6 and 10.4 s whole: no clear saving there.
+The last shader the first picture waits for is the standing rock's and cave faces', asked for only once they are known (about
+15 s, ready at 23 s). Built ahead for every ground it would cost slow devices a long build that most grounds never use, so it is left.

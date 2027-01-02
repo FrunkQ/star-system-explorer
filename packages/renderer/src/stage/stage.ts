@@ -627,7 +627,7 @@ export function createStage(o: StageOptions): Stage {
         run.moved(wall);
         if (notTimed > 0) notTimed--;
       }
-      else if (run) {
+      else if (run && !(late && run.standsIn(wall))) {
         // A layer's own card time says how sharp it may be, not what it may leave out: the ground's quality is set by what
         // the page can keep up with (GOV3). Told the card's 28 to 38 ms, an AMD 890M that kept a German wood's trees
         // went down to Light and lost them (29 Dec 2026).
