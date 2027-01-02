@@ -25,6 +25,9 @@ the ones above it. One renderer and one canvas draw every level from the web to 
 frame either way, no card. `wheel-to-ground.e2e.mjs` runs it in True (the PC's list), `local-galaxy.e2e.mjs` in Wireframe (the cloud).
 Pictures: project files `sse4/handover-screens/UR7-screens/`.
 
+**Page size.** Level: 7,565,869 bytes of page code before, 7,569,124 after. The ground already used the same renderer code; what went
+is the second device, canvas and meter running at once, not a second copy of the code.
+
 **Traps**
 - `reads(body)` is what the seat may see, not whether there is ground there: on the GM's seat it is true of a giant.
 - A canvas moved or a renderer's state left changed by one turn shows in the other: tone mapping, output colour, clear colour and the
