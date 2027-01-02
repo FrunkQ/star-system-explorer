@@ -28,12 +28,9 @@ export async function glareAt(spots: readonly (readonly [number, number])[]): Pr
   const out: number[] = [];
   for (const [x, y] of spots) {
     point.position.set(x + 0.5, H - y - 0.5, 0);
-    // The blurs are drawn once per animation frame, so the second frame holds this place's own.
-    for (let i = 0; i < 2; i++) {
-      await new Promise(requestAnimationFrame);
-      await new Promise((r) => setTimeout(r, 20));
-      finish.render(scene, camera, { exposure: 1, pixel_deg: 50 / H });
-    }
+    // No page frame between one place and the next: each picture must wear its own glare, never the one before's (once it
+    // was blurred once a page frame, and a Sun path showed where the camera had pointed before).
+    finish.render(scene, camera, { exposure: 1, pixel_deg: 50 / H });
     g.drawImage(c, 0, 0);
     const d = g.getImageData(0, 0, W, H).data;
     let sum = 0;
