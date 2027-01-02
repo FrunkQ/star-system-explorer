@@ -81,15 +81,18 @@ try {
       const page = await browser.newPage();
       await page.goto(server.base);
       await page.waitForFunction(() => window.__sum);
-      const got = await page.evaluate(([gl, p]) => window.__sum(gl, [Object.fromEntries(Object.entries(p).map(([k, v]) => [k, Float32Array.from(v)]))]), [webgl, part]);
+      const sum = (most) => page.evaluate(([gl, p, most]) => window.__sum(gl, [Object.fromEntries(Object.entries(p).map(([k, v]) => [k, Float32Array.from(v)]))], most), [webgl, part, most]);
+      const got = await sum();
       if (!webgl && got.backend !== "webgpu") {
         console.log(`${label}: not available here, skipped`);
         continue;
       }
       // Against each sum itself, and the brightest for those near nothing: a bead at the very edge of its reach.
       const off = Math.max(...want.map((w, i) => Math.abs(got.out[0][i] - w) / Math.max(w, 1e-3 * most)));
-      const ok = got.out[0].length === want.length && off < 2e-3;
-      console.log(`${ok ? "ok" : "FAIL"} ${label}: ${dirs.length} sight lines, worst ${off.toExponential(1)} off the float64 sum`);
+      // A small card is given fewer rows a draw (at-once.ts): the same numbers, to the last digit.
+      const parted = (await sum(1)).out[0].every((x, i) => x === got.out[0][i]);
+      const ok = got.out[0].length === want.length && off < 2e-3 && parted;
+      console.log(`${ok ? "ok" : "FAIL"} ${label}: ${dirs.length} sight lines, worst ${off.toExponential(1)} off the float64 sum; a row a draw ${parted ? "the same" : "DIFFERS"}`);
       if (!ok) failed = true;
     } finally {
       await browser.close();

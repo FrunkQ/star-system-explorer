@@ -7,6 +7,7 @@ import type { AppliedEdit, Workspace } from "./view.ts";
 import type { SceneFact } from "./scene.ts";
 import type { ViewSession } from "./session.ts";
 import { commitEdit, factEdit } from "./edit.ts";
+import { isCloudBody, nameSmallBody } from "./small-bodies.ts";
 
 /** The longest name, in letters (the kernel's `MAX_NAME`). */
 export const NAME_LETTERS = 64;
@@ -24,6 +25,8 @@ export async function renameThing(session: ViewSession, ws: Workspace, address: 
   const t = readName(text);
   if (!t.ok) return t.message;
   if (t.name === fact.value) return null;
+  // A body of a belt or cloud nobody has named before is made real by it.
+  if (isCloudBody(address) && fact.source !== "authored") return nameSmallBody(session, ws, address, t.name);
   const e = factEdit(fact, t.name);
   const r = await commitEdit(session, ws, { address, field: e.field, value: e.value, display: t.name, before: { value: e.before, display: fact.display } });
   if (r.status === "applied") return null;

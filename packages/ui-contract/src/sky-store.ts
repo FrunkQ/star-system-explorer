@@ -472,8 +472,8 @@ export class SkyStore {
     // galaxies are not held back for them; the dome is baked again when they come.
     if (!this.#heard(key)) return;
     const nebulae: RawNebula[] = [];
-    for (let part = 0; part < SKY_PARTS; part++) {
-      const n = await r.skyFromHere({ ...lane, ...(kept.from === "system" && observer ? { observer } : {}), limit_mag: SKY_GALAXY_LIMIT, band: SKY_EYE, bands, stars: false, galaxies: false, nebulae: true, part });
+    const from = kept.from === "system" && observer ? { observer } : {};
+    for (const n of await eachPart(!soon, (part) => r.skyFromHere({ ...lane, ...from, limit_mag: SKY_GALAXY_LIMIT, band: SKY_EYE, bands, stars: false, galaxies: false, nebulae: true, part }))) {
       if (!n.ok) throw new Error(n.message);
       nebulae.push(...((n.sky as { nebulae?: RawNebula[] }).nebulae ?? []).filter((x) => Array.isArray(x.dir)));
     }
@@ -556,24 +556,42 @@ export class SkyStore {
   }
 }
 
+/**
+ * The parts in their order. Behind clicks and edits they are all asked at once, and go side by side where the kernel has
+ * workers. In their turn with clicks they are asked one by one, so that a click waits for one part and not for the sky.
+ */
+async function eachPart<T>(behind: boolean, read: (part: number) => Promise<T>, from = 0): Promise<T[]> {
+  const parts = Array.from({ length: SKY_PARTS - from }, (_, i) => from + i);
+  if (behind) return Promise.all(parts.map(read));
+  const got: T[] = [];
+  for (const part of parts) got.push(await read(part));
+  return got;
+}
+
 /** The glow in `SKY_PARTS` parts, each the next run of the map's pixels, so they are laid end to end. */
 async function glowRuns(r: SkyReader, ask: Record<string, unknown>, each?: (run: GlowRun) => Promise<void>): Promise<GlowRun[]> {
   const runs: GlowRun[] = [];
-  for (let part = 0; part < SKY_PARTS; part++) {
-    const g = await r.skyGlow!({ ...ask, part });
+  const read = (part: number) => r.skyGlow!({ ...ask, part });
+  const add = async (g: Awaited<ReturnType<typeof read>>) => {
     if (!g.ok) throw new Error(g.message);
     const run = g.glow as GlowRun;
     await each?.(run);
     runs.push(run);
-  }
+  };
+  // Where something is done with each, the first shows whether it can be.
+  if (each) await add(await read(0));
+  for (const g of await eachPart(!!ask.behind, read, runs.length)) await add(g);
   return runs;
 }
 
-/** One star step, asked in `SKY_PARTS` parts one after another (each behind clicks and edits) and merged. */
+/** One star step, asked in `SKY_PARTS` parts (each behind clicks and edits) and merged. */
 async function inParts(r: SkyReader, ask: Record<string, unknown>): Promise<{ ok: true; sky: Raw } | { ok: false; code: string; message: string }> {
   const parts: Raw[] = [];
-  for (let part = 0; part < SKY_PARTS; part++) {
-    const got = await r.skyFromHere({ ...ask, part });
+  const read = (part: number) => r.skyFromHere({ ...ask, part });
+  // Not every system has a place to see from: the first part alone says so.
+  const first = ask.observer ? [await read(0)] : [];
+  if (first[0] && !first[0].ok) return first[0];
+  for (const got of [...first, ...(await eachPart(!!ask.behind, read, first.length))]) {
     if (!got.ok) return got;
     parts.push(got.sky as Raw);
   }

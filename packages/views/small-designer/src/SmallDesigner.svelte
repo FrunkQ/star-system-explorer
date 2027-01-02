@@ -39,7 +39,7 @@
     makeup: { metal: number; rock: number; carbon: number; ice: number };
     history: { says: string }[];
     takes?: { about: string; says: string; needs_pa: number; holds_pa: number }[];
-    activity?: { active: boolean; dominant?: string | null; gas_kg_s: number; coma_km: number; dust_tail_km: number; ion_tail_km: number; r_au: number };
+    activity?: { active: boolean; dominant?: string | null; gas_kg_s: number; dust_kg_s: number; coma_km: number; ion_speed_km_s: number; r_au: number };
     made_from?: string;
   };
   let body = $state<Body | null>(null);
@@ -238,7 +238,7 @@
       <p>Type {body.type_label}: {body.type_why}.{#if depth !== "curious"} Bulk density {densitySaid(body.bulk_density_kg_m3)}, reflects {pct(body.albedo)} of the light.{/if}</p>
       {#if body.pair.origin}<p>Its pair: {PAIR_WORDS[body.pair.origin] ?? body.pair.origin}.</p>{/if}
       {#if body.activity}
-        <p data-activity>{#if body.activity.active}At its closest it is awake: {ICE_WORDS[body.activity.dominant ?? ""] ?? "its ice"} boils off at {massSaid(body.activity.gas_kg_s)} a second, with a coma {lengthSaid(body.activity.coma_km)} across and a dust tail {lengthSaid(body.activity.dust_tail_km)} long.{:else}At its closest it stays asleep: too far from its star for its ice to boil.{/if}</p>
+        <p data-activity>{#if body.activity.active}At its closest it is awake: {ICE_WORDS[body.activity.dominant ?? ""] ?? "its ice"} boils off at {massSaid(body.activity.gas_kg_s)} a second, carrying off {massSaid(body.activity.dust_kg_s)} of dust. The gas reaches {lengthSaid(body.activity.coma_km)} out before sunlight breaks it, and the star's wind sweeps what is left away at {lengthSaid(body.activity.ion_speed_km_s)} a second.{:else}At its closest it stays asleep: too far from its star for its ice to boil.{/if}</p>
       {/if}
       {#if body.takes?.length}
         <div class="takes" data-takes>

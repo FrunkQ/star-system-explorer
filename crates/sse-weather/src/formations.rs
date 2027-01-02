@@ -229,6 +229,25 @@ pub fn t_at(p: &Prepared, c: &Conditions, lat: f64, phase: f64) -> f64 {
     p.core.lerp(&sea.t_k, lat)
 }
 
+/// IF3: whether any wind could lift dust: somewhere, the wind that starts
+/// sand moving (`sse_climate::saltation`) is slower than sound. In air as
+/// thin as Triton's it would have to be three times faster, so its air is
+/// clear between its plumes. True where the laws cannot say.
+// plumbing: asks the sand laws and the speed of sound at each of the climate's latitudes.
+pub(crate) fn dust_rises(s: &crate::WeatherSettings, c: &Conditions, p: &Prepared) -> bool {
+    use sse_climate::{air_heat::air_cp, saltation as salt};
+    *p.dust_rises.get_or_init(|| {
+        let (ss, cl) = (&s.climate.saltation, &p.core);
+        cl.lat_deg.iter().any(|&la| {
+            let t = cl.t_at(la);
+            let lifts = salt::at(ss, cl, la, salt::grain_for(ss, t)).fluid_wind_m_s;
+            let cp = air_cp(&s.climate, c, t);
+            sse_physics::run("sse.launch.sound_speed", &[t, c.mean_molar_kg, cp])
+                .map_or(true, |v| lifts < v[0])
+        })
+    })
+}
+
 /// Weather draws are keyed by the world's address (which carries its
 /// universe), a stream per kind of system, and a counter per day of birth.
 fn seed() -> Seed {
@@ -500,7 +519,7 @@ pub fn systems(
         }
     }
     // Dust on dry thin-air worlds.
-    if regime == "thin-air" && c.liquid.is_none() && c.solid_surface {
+    if regime == "thin-air" && c.liquid.is_none() && c.solid_surface && dust_rises(s, c, p) {
         let du = &fs.dust;
         let d = draws(c, "weather.dust.v1");
         let year = m::floor(crate::rules::years(c, day)) as i64;
@@ -638,6 +657,7 @@ pub fn imprint(
         && c.liquid.is_none()
         && c.solid_surface
         && fs.dust.background_optical_depth > 0.0
+        && dust_rises(s, c, p)
     {
         cell.aerosols.push(Aerosol {
             kind: "dust".into(),

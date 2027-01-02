@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| IF2-crack-layout: `packs/base-surface/pack.json` `top_layer.cracks`, `crates/sse-surface/src/tide_cracks.rs` | How far apart the great lines lie (three thicknesses of the shell), how fast a crack runs (0.8 to 200 m/s), how long it is, when it stops and how far the shell has slipped round since are drawn from ranges; at most 240 lines | The pull says which way each crack runs and where one can open (Hoppa et al. 1999), not where the next begins | Cracks that take up the pull around them, one after another over the shell's life | Open |

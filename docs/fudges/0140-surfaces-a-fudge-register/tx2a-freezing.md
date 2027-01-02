@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `sse.fault.ocean_swelling` and `sse.fault.shell_growth`: straight melting lines, 0.09 for what denser deep ice gains on melting | pure water, ice that only conducts, and a melting point that does not fall as the sea is squeezed | gives the swelling of a freezing ocean to about a tenth for a small moon | ammonia and salt in the sea (they keep it liquid longer), ice that turns over (it thins the shell), and the squeezed sea pushing its own melting point down | simplified |

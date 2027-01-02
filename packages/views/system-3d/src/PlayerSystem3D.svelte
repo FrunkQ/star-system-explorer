@@ -19,7 +19,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { subjectName, viewOptions, type PlayerContext, type PlayerScene, type ViewChoice, type ViewControlsSpec, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { drawnSmall, subjectName, viewOptions, type PlayerContext, type PlayerScene, type ViewChoice, type ViewControlsSpec, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { SEAT_SYSTEM_CONTROLS, SYSTEM_CHART_CONTROLS } from "../../system-chart/src/controls.ts";
   import SystemPicture from "../../system-chart/src/SystemPicture.svelte";
   import { FormsFeed } from "../../system-chart/src/forms-feed.svelte.ts";
@@ -120,7 +120,7 @@
 
 <div class="p3d" data-sent-pose={sent?.pose ? (poseNote ? "refused" : "taken") : ""} data-sent-lens={viewed?.lens.id ?? ""} {...marks}>
   {#if picture}
-    <SystemPicture ctx={picture.ctx} scene={picture.scene} forms={built.laid} faces={picture.faces} shipsHere={picture.ctx.ships?.() ?? null} names={ctx.params.labels !== false} onport={(p) => (port = p)} bind:marks />
+    <SystemPicture ctx={picture.ctx} scene={drawnSmall(picture.scene, picture.ctx.workspace.view ?? FREE, picture.ctx.workspace.selection)} forms={built.laid} faces={picture.faces} shipsHere={picture.ctx.ships?.() ?? null} names={ctx.params.labels !== false} onport={(p) => (port = p)} bind:marks />
   {:else}
   <System3D
     {bodies}

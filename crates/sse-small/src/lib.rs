@@ -20,7 +20,9 @@
 
 #![forbid(unsafe_code)]
 
+pub mod arrivals;
 pub mod comet;
+pub mod comet_light;
 pub mod dust;
 pub mod figure;
 mod member;
@@ -28,7 +30,10 @@ pub mod ring;
 pub mod settings;
 pub mod takes;
 
-pub use comet::{activity, ice_shares, keeps_surface_ice, onset_au, Activity, Volatile};
+pub use comet::{
+    activity, ice_shares, keeps_surface_ice, onset_au, shares_of, Activity, Nucleus, Volatile,
+    Waking,
+};
 pub use figure::{jacobi_axes, maclaurin_c_over_a, Q_BIFURCATION, Q_JACOBI_END, Q_MACLAURIN_MAX};
 pub use member::{
     designed_field, made_field, makeup_for_density, makeup_for_density_and_size, mass_for_diameter,
@@ -41,6 +46,8 @@ pub use takes::{takes, Take};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+#[cfg(test)]
+mod arrivals_tests;
 #[cfg(test)]
 mod comet_tests;
 #[cfg(test)]
@@ -55,7 +62,7 @@ mod shape_tests;
 mod tests;
 
 /// The star and system a cloud belongs to.
-#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct Host {
     pub luminosity_lsun: f64,
     pub mass_msun: f64,
@@ -122,7 +129,8 @@ impl Orbit {
     /// the block cannot say (an orbit that is not an ellipse).
     pub fn place(&self) -> Place {
         let deg = 180.0 / sse_core::math::PI;
-        let e = self.e.clamp(0.0, 0.99);
+        // Up to a comet fresh from the far cloud, whose orbit all but never closes.
+        let e = self.e.clamp(0.0, 0.999_999_9);
         let out = sse_physics::run(
             "sse.orbit.kepler_position",
             &[self.mean_anomaly_deg / deg, e],

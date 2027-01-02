@@ -1,0 +1,255 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.tide-cracks",
+  "version": "0.1.0",
+  "hook": "ice.tide_cracks",
+  "starts": [
+    {
+      "at": "world.resolved",
+      "when": {
+        "if": "all",
+        "of": [
+          {
+            "if": "range",
+            "field": "body.mass",
+            "above": 0
+          },
+          {
+            "if": "range",
+            "field": "orbit.semi_major_axis",
+            "above": 0
+          },
+          {
+            "if": "range",
+            "field": "orbit.eccentricity",
+            "above": 0
+          },
+          {
+            "if": "range",
+            "field": "body.surface_gravity",
+            "above": 0
+          }
+        ]
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "name": "host_mass",
+      "kind": "orbit.host_mass"
+    },
+    {
+      "name": "mass",
+      "kind": "body.mass"
+    },
+    {
+      "name": "radius",
+      "kind": "body.radius"
+    },
+    {
+      "name": "semi_major_axis",
+      "kind": "orbit.semi_major_axis"
+    },
+    {
+      "name": "eccentricity",
+      "kind": "orbit.eccentricity"
+    },
+    {
+      "name": "gravity",
+      "kind": "body.surface_gravity"
+    },
+    {
+      "name": "peak",
+      "kind": "icy.pull_share"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "stretch",
+      "atom": "sse.icy.daily_stretch"
+    },
+    {
+      "id": "crack",
+      "atom": "sse.icy.crack_opens"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.host_mass",
+      "to": "stretch.host_mass"
+    },
+    {
+      "from": "in.mass",
+      "to": "stretch.mass"
+    },
+    {
+      "from": "in.radius",
+      "to": "stretch.radius"
+    },
+    {
+      "from": "in.semi_major_axis",
+      "to": "stretch.distance"
+    },
+    {
+      "from": "in.eccentricity",
+      "to": "stretch.eccentricity"
+    },
+    {
+      "from": "stretch.pull",
+      "to": "crack.pull"
+    },
+    {
+      "from": "in.peak",
+      "to": "crack.peak"
+    },
+    {
+      "from": "in.gravity",
+      "to": "crack.gravity"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "icy.stretch",
+      "from": "stretch.stretch"
+    },
+    {
+      "kind": "icy.stress",
+      "from": "stretch.pull"
+    },
+    {
+      "kind": "icy.crack_depth",
+      "from": "crack.depth"
+    },
+    {
+      "kind": "icy.opens",
+      "from": "crack.opens"
+    }
+  ],
+  "tests": [
+    {
+      "name": "Europa: the daily tide opens cracks some tens of metres deep (Lee et al. 2005; Hoppa et al. 1999)",
+      "inputs": {
+        "host_mass": {
+          "value": 1.898e+27,
+          "unit": "kg"
+        },
+        "mass": {
+          "value": 4.8e+22,
+          "unit": "kg"
+        },
+        "radius": {
+          "value": 1560.8,
+          "unit": "km"
+        },
+        "semi_major_axis": {
+          "value": 670900.0,
+          "unit": "km"
+        },
+        "eccentricity": {
+          "value": 0.0094,
+          "unit": "one"
+        },
+        "gravity": {
+          "value": 1.315,
+          "unit": "m_s2"
+        },
+        "peak": {
+          "value": 1.69,
+          "unit": "one"
+        }
+      },
+      "expect": {
+        "icy.opens": {
+          "value": 4.2,
+          "unit": "one",
+          "tol": 0.7
+        },
+        "icy.crack_depth": {
+          "value": 36.0,
+          "unit": "m",
+          "tol": 10.0
+        }
+      }
+    },
+    {
+      "name": "Enceladus: a pull of some hundreds of kilopascals in the thin shell model opens it easily",
+      "inputs": {
+        "host_mass": {
+          "value": 5.683e+26,
+          "unit": "kg"
+        },
+        "mass": {
+          "value": 1.08e+20,
+          "unit": "kg"
+        },
+        "radius": {
+          "value": 252.1,
+          "unit": "km"
+        },
+        "semi_major_axis": {
+          "value": 238040.0,
+          "unit": "km"
+        },
+        "eccentricity": {
+          "value": 0.0047,
+          "unit": "one"
+        },
+        "gravity": {
+          "value": 0.113,
+          "unit": "m_s2"
+        },
+        "peak": {
+          "value": 1.69,
+          "unit": "one"
+        }
+      },
+      "expect": {
+        "icy.opens": {
+          "value": 223.0,
+          "unit": "one",
+          "tol": 40.0
+        }
+      }
+    },
+    {
+      "name": "Ganymede: a rounder orbit, and its shell is not cracked by today's tide",
+      "inputs": {
+        "host_mass": {
+          "value": 1.898e+27,
+          "unit": "kg"
+        },
+        "mass": {
+          "value": 1.482e+23,
+          "unit": "kg"
+        },
+        "radius": {
+          "value": 2634.1,
+          "unit": "km"
+        },
+        "semi_major_axis": {
+          "value": 1070400.0,
+          "unit": "km"
+        },
+        "eccentricity": {
+          "value": 0.0013,
+          "unit": "one"
+        },
+        "gravity": {
+          "value": 1.428,
+          "unit": "m_s2"
+        },
+        "peak": {
+          "value": 1.69,
+          "unit": "one"
+        }
+      },
+      "expect": {
+        "icy.opens": {
+          "value": 0.0,
+          "unit": "one",
+          "tol": 0.1
+        }
+      }
+    }
+  ]
+}

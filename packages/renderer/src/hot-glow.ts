@@ -38,6 +38,8 @@ export interface HotGlow {
   rgb: [number, number, number];
   /** The glow's luminance over that white's (CIE Y over Y), unclipped: how bright the glow is against daylight. */
   ratio: number;
+  /** The same light unclipped, for a glow smaller than the spot it is drawn in (lava on the ground, eruptions.ts). */
+  full: [number, number, number];
   /** One sentence for the note. */
   why: string;
 }
@@ -54,7 +56,8 @@ export function hotGlow(t_k: number | null | undefined, star?: Daylight | null):
   const lit = star && star.t_k > 0 && star.r_m > 0 && star.d_m > star.r_m;
   if (!lit) {
     const m = Math.max(...own);
-    return { rgb: own.map((v) => Math.max(0, v / m)) as [number, number, number], ratio: Infinity, why: `It glows by its own heat (${Math.round(t_k)} K), the only light it has.` };
+    const rgb = own.map((v) => Math.max(0, v / m)) as [number, number, number];
+    return { rgb, full: rgb, ratio: Infinity, why: `It glows by its own heat (${Math.round(t_k)} K), the only light it has.` };
   }
   const dil = daylightDilution(star);
   const white = xyz(thermal(star.t_k))[1] * dil;
@@ -64,7 +67,7 @@ export function hotGlow(t_k: number | null | undefined, star?: Daylight | null):
   const top = Math.max(...scaled);
   const rgb = top > 1 ? (scaled.map((v) => v / top) as [number, number, number]) : scaled;
   const how = ratio >= 1 ? "brighter than its own daylight" : ratio >= 0.01 ? `${pct(ratio)} of its daylight` : `${sci(ratio)} of its daylight, a faint ember on the night side`;
-  return { rgb, ratio, why: `It glows by its own heat (${Math.round(t_k)} K), ${how} (Planck, seen by the eye).` };
+  return { rgb, full: scaled, ratio, why: `It glows by its own heat (${Math.round(t_k)} K), ${how} (Planck, seen by the eye).` };
 }
 
 /** Linear radiance under this (about 1/255 once encoded, bottom step) is no glow on any screen: not drawn. */

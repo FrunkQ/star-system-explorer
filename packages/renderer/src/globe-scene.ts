@@ -309,6 +309,7 @@ export function globeScene(g: GlobeLook): { scene: StageScene; camera: StageCame
     if (!l.air && atm && g.air) item.air = airOf(g.air, num(atm.thickness, 1));
     if (item.air) top = Math.max(top, (1 + 10 * item.air.shape.scale_height) * 1.01);
     if (l.rings) top = Math.max(top, l.rings.outer * 1.01);
+    for (const p of l.eruptions?.draw.plumes ?? []) top = Math.max(top, (1 + p.height) * 1.01);
     if (g.aurora) {
       item.aurora = { key: `aurora:${g.aurora.layers.length}|${g.aurora.top}`, draw: g.aurora, pole: frame[2] };
       top = Math.max(top, g.aurora.top * 1.01);

@@ -18,6 +18,10 @@ mod afloat;
 mod afloat_tests;
 #[cfg(test)]
 mod aged_pairs_tests;
+#[cfg(test)]
+mod aloft_tests;
+#[cfg(test)]
+mod any_ship_tests;
 mod ascent;
 #[cfg(test)]
 mod ascent_tests;
@@ -64,6 +68,9 @@ mod class_sample_tests;
 mod clock;
 #[cfg(test)]
 mod code_blocks_tests;
+mod comet;
+#[cfg(test)]
+mod comet_tests;
 #[cfg(test)]
 mod companion_worlds_tests;
 mod composition;
@@ -99,6 +106,8 @@ mod fact_units_tests;
 mod falling;
 #[cfg(test)]
 mod falling_tests;
+#[cfg(test)]
+mod fault_cliffs_tests;
 mod features;
 #[cfg(test)]
 mod features_tests;
@@ -248,6 +257,9 @@ mod physics_tests;
 mod place_chain;
 #[cfg(test)]
 mod place_chain_tests;
+pub mod pool;
+#[cfg(test)]
+mod pool_tests;
 #[cfg(test)]
 mod power_books_tests;
 #[cfg(test)]
@@ -293,6 +305,8 @@ mod slot;
 #[cfg(test)]
 mod slot_tests;
 mod small;
+#[cfg(test)]
+mod small_kept_tests;
 #[cfg(test)]
 mod small_tests;
 #[cfg(test)]
@@ -1107,6 +1121,8 @@ pub struct Kernel {
     /// lives here, keyed by its record, the physics hash and the kernel
     /// stamp; dropping any of it changes no answer.
     kept: sse_kept::Store,
+    /// EXPERIMENT: the work given out to other kernels ([`pool`]).
+    queue: pool::Queue,
     /// The kernel stamp in every key: the hash of the kernel's own code where
     /// the host gives it ([`Kernel::set_stamp`]), else the crate version.
     stamp: String,
@@ -1155,7 +1171,9 @@ pub fn error_kind(code: &str) -> &'static str {
         "missing_input" | "dimension" | "empty_batch" | "exclusive_tag" | "mixed_batch"
         | "not_a_giant" => "bad_argument",
         "already_adopted" | "already_imported" | "already_made" | "not_from_a_sheet" | "taken"
-        | "grown_from_star" | "is_a_copy" | "copy_behind" | "copy_differs" => "conflict",
+        | "grown_from_star" | "is_a_copy" | "copy_behind" | "copy_differs" | "not_kept" => {
+            "conflict"
+        }
         "not_started_here" | "not_enough" | "rules" | "capture_apart" | "voyage_too_far"
         | "program_limit" | "not_permitted" | "cannot_fly" | "cannot_hold" | "too_many_tiles"
         | "nothing_to_fix" | "out_of_range" | "cannot_float" | "too_shallow" => "refused",
@@ -1837,6 +1855,7 @@ impl Kernel {
             reports: vec![],
             reference: None,
             kept: sse_kept::Store::new(keep_mode(), sse_kept::DEFAULT_BUDGET),
+            queue: Default::default(),
             stamp: format!("sse-kernel {KERNEL_VERSION}"),
             caller: sse_core::access::Caller::gm(),
             rules: None,
@@ -1965,6 +1984,10 @@ impl Kernel {
 
     /// Handle one JSON request; always returns one JSON response.
     pub fn handle_json(&mut self, req: &str) -> String {
+        #[cfg(test)]
+        if let Some(answer) = pool_tests::through_a_pool(self, req) {
+            return answer;
+        }
         let resp = match serde_json::from_str::<Request>(req) {
             Ok(r) => self.handle(r),
             Err(e) => parse_error(req, e),
@@ -3425,7 +3448,12 @@ impl Kernel {
 
     /// `withdraw` and `restore`: the authored `withdrawn` mark on one
     /// address (paste support, `withdraw.rs`).
-    fn set_withdrawn(&mut self, address: &str, at_s: i64, on: bool) -> Result<Response, Response> {
+    pub(crate) fn set_withdrawn(
+        &mut self,
+        address: &str,
+        at_s: i64,
+        on: bool,
+    ) -> Result<Response, Response> {
         let u = self.universe()?;
         let a = in_universe(&u.root, address)?;
         let state = u.chronicle.state_at(UniverseTime::seconds(at_s));

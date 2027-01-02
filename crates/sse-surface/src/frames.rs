@@ -257,6 +257,7 @@ pub fn surface_frames(
         history: &hist,
         water: &water,
         pressure_bar: body.pressure_bar,
+        ice_km: crate::ice_ground::ice_depth_km(body, &e),
         plates: Some(&h),
         // The frames read only when and where plains erupted, not their
         // outlines, so level ground (disc floods) is enough here.

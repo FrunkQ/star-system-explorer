@@ -522,6 +522,13 @@ export const cubeBytes = (n: number) => Math.round(6 * n * n * 8 * (4 / 3));
 /** How much the bakes of one view may hold on the GPU (an LRU evicts beyond it, but never one the frame draws): 48 MB on basic; above, one world at its largest (403 MB) and a few small ones beside it, or two views that take turns would each throw out the other's. */
 export const BAKE_BUDGET: Readonly<Record<Tier | "gpu-ultra", number>> = { text: 0, canvas: 0, "gpu-basic": 48e6, "gpu-high": 448e6, "gpu-ultra": 448e6, still: 448e6 };
 
+/** The largest face whose bake fits in `bytes` (colour and normal, as `Baked.bytes` counts it). */
+export function faceWithin(bytes: number): number {
+  let n = FACE_CAP.still;
+  while (n > FACE_MIN && cubeBytes(n) * 1.5 > bytes) n /= 2;
+  return n;
+}
+
 /** The HUD's words for the face drawn: the finest ground read, in the body's own units. */
 export function faceWords(c: Composite, radius_m: number): string {
   let best = Infinity;

@@ -22,7 +22,7 @@ import type { StageCamera } from "./stage/project.ts";
 import { globeScene, underWorn, type GlobeLook } from "./globe-scene.ts";
 import type { TrueBody } from "./true-body.ts";
 
-export { deviceReadout, measureAgain, quality, setQuality } from "./device.ts";
+export { cardNow, cardTold, deviceReadout, measureAgain, quality, setQuality, tellCard, threadsMeasured } from "./device.ts";
 
 /**
  * One relief rule (world-pictures design WP4, accepted by Alex 1 Dec 2026): every True picture of a world draws its
