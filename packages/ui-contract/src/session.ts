@@ -669,7 +669,8 @@ export interface ViewSession {
   skyAt?(ask: { position_pc: readonly [number, number, number]; limit_mag: number; part: number }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }>;
   /** Y3: the light of every star the sky draw leaves out, as a HEALPix map per band (kernel `sky_glow`); read only. */
   skyGlow(ask: Omit<SkyAsk, "observer"> & { nside?: number; behind?: boolean; strands_apart?: boolean }): Promise<{ ok: true; glow: Json } | { ok: false; code: string; message: string }>;
-  weather(ask: WeatherAsk): Promise<{ ok: true; want: string; world: string; provenance: Json; data: Json } | { ok: false; code: string; message: string }>;
+  /** `picture`: a world's picture is drawn from it (a giant's has some 18 such reads), so it goes with the picture reads, several at once. */
+  weather(ask: WeatherAsk, how?: { picture?: boolean }): Promise<{ ok: true; want: string; world: string; provenance: Json; data: Json } | { ok: false; code: string; message: string }>;
   readActivity(ask: { stars: Json[]; seed?: string; at_s?: number; window?: { from_s: number; to_s: number; min_energy_j?: number }; prominences?: { from_s: number; to_s: number } }, o?: { background?: boolean }): Promise<{ ok: true; stars: Json[] } | { ok: false; code: string; message: string }>;
   /** XO19: a star's light now and its light curve (kernel `read_light_curve`): whether a heat valve works in it, its
    * modes with periods from its own density, swing and shape, the star at `at_s`, its light now with every modulator,
@@ -2505,8 +2506,9 @@ export class Session implements ViewSession {
     return r.type === "sky_glowed" ? { ok: true, glow: (r as unknown as { glow: Json }).glow } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async weather(ask: WeatherAsk): Promise<{ ok: true; want: string; world: string; provenance: Json; data: Json } | { ok: false; code: string; message: string }> {
-    const r = await this.#call({ op: "weather", ...ask } as Json);
+  async weather(ask: WeatherAsk, how: { picture?: boolean } = {}): Promise<{ ok: true; want: string; world: string; provenance: Json; data: Json } | { ok: false; code: string; message: string }> {
+    const request = { op: "weather", ...ask } as Json;
+    const r = await (how.picture ? this.#track(() => this.#picture((k) => call(k, request)), true) : this.#call(request));
     if (r.type !== "weather_read") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const x = r as unknown as { want: string; world: string; provenance: Json; data: Json };
     return { ok: true, want: x.want, world: x.world, provenance: x.provenance, data: x.data };

@@ -868,7 +868,7 @@ export function forgetCloudRows(): void {
 
 /** The kernel door this needs (a ViewSession has both). */
 export interface AirReader {
-  weather(ask: Record<string, unknown>): Promise<{ ok: true; data: unknown } | { ok: false; message: string }>;
+  weather(ask: Record<string, unknown>, how?: { picture?: boolean }): Promise<{ ok: true; data: unknown } | { ok: false; message: string }>;
   readMatter(ask: { table?: string; id?: string }): Promise<{ ok: true; value: unknown } | { ok: false; message: string }>;
 }
 
@@ -911,16 +911,19 @@ export const AIR_N_GROUND = 48;
 
 /** A world's weather field, all six faces at level 0, on a day (the Body globe asks the same way). */
 export async function readAirTiles(k: AirReader, system: string, body: string, opts: { day?: number; at_s?: number; n?: number; colour?: boolean } = {}): Promise<{ ok: true; tiles: WeatherTile[] } | { ok: false; message: string }> {
-  const tiles: WeatherTile[] = [];
   const when = { ...(opts.at_s !== undefined ? { at_s: opts.at_s } : {}), day: opts.day ?? 0 };
-  // A giant's colours from above (P2); a kernel that cannot give them is asked again without.
-  let colour = !!opts.colour;
-  for (const face of [0, 1, 2, 3, 4, 5]) {
-    let r = await k.weather({ want: "field", system, body, ...when, tile: [face, 0, 0, 0], n: opts.n ?? AIR_N, ...(colour ? { colour: true } : {}) });
-    if (!r.ok && colour && face === 0) {
-      colour = false;
-      r = await k.weather({ want: "field", system, body, ...when, tile: [face, 0, 0, 0], n: opts.n ?? AIR_N });
-    }
+  const face = (f: number, more: Record<string, unknown>) => ({ want: "field", system, body, ...when, tile: [f, 0, 0, 0], n: opts.n ?? AIR_N, ...more });
+  const FACES = [0, 1, 2, 3, 4, 5];
+  if (opts.colour) {
+    // A giant's colours from above (P2), and no more of its cells. All six at once, among the picture reads: several
+    // kernels work them out side by side, and no other ask comes between them.
+    const read = await Promise.all(FACES.map((f) => k.weather(face(f, { colour: true, seen_only: true }), { picture: true })));
+    if (read.every((r) => r.ok)) return { ok: true, tiles: read.map((r) => (r as { data: unknown }).data as WeatherTile) };
+  }
+  // A giant whose colours the kernel cannot give is read whole, as any other world.
+  const tiles: WeatherTile[] = [];
+  for (const f of FACES) {
+    const r = await k.weather(face(f, {}));
     if (!r.ok) return { ok: false, message: r.message };
     tiles.push(r.data as WeatherTile);
   }
@@ -1228,7 +1231,22 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   // the quick picture first; Alex 9 Dec: the side globe showed a world seconds before the main view did).
   if (ground) opts.ground?.(ground);
   const groundWhy = s.ok ? String((s.refused[0] as { why?: string } | undefined)?.why ?? "no surface tiles") : s.message;
-  const air = ground && early?.ok ? early : await readAirTiles(k, system, body, { ...date, colour: giantDeck, n: ground ? AIR_N_GROUND : giantDeck ? GIANT_AIR_N : AIR_N });
+  const day = at_s !== undefined ? at_s / constant("day") : 0;
+  const dated = { system, body, ...(at_s !== undefined ? { at_s } : {}), day };
+  const asPicture = { picture: true };
+  const tilesRead = ground && early?.ok ? Promise.resolve(early) : readAirTiles(k, system, body, { ...date, colour: giantDeck, n: ground ? AIR_N_GROUND : giantDeck ? GIANT_AIR_N : AIR_N });
+  // Its storms and poles read closer, and what its stirring needs, asked for while its decks are still being read: the
+  // tiles stand first in the line, so the first face comes no later for it.
+  const mode = giantDeck && !ground && opts.detail !== false ? stirMode(opts.stir) : "off";
+  const detailRead = giantDeck && !ground && opts.detail !== false ? readGiantDetail(k, system, body, { ...(at_s !== undefined ? { at_s } : {}), day }, opts.detail_px) : Promise.resolve(null);
+  const mixingRead = mode !== "off" ? k.weather({ want: "mixing", ...dated }, asPicture) : null;
+  // Looked at below, or never where its decks could not be read.
+  detailRead.catch(() => {});
+  mixingRead?.catch(() => {});
+  // The data sheet's colours, asked for now: at the end of the line they kept a giant's first face waiting.
+  const sheetRead = giantDeck ? Promise.all([readSheetSubstances(k), readCloudRows(k)]) : null;
+  sheetRead?.catch(() => {});
+  const air = await tilesRead;
   const { shell, haze } = ground ? await gasOver(k, system, body, air.ok ? air.tiles : null) : { shell: null, haze: undefined };
   const hazeSaid = haze ? [`Its haze is drawn in its air's rim and tints the light on its ground; it is spread up like the gas, as the weather gives no haze height yet.`] : [];
   const lagSaid = s.ok && !giantDeck ? lagWords(s.tiles) : [];
@@ -1240,7 +1258,7 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const stained = s.ok && !giantDeck ? stainNote("", stainFacts(s.record), stains) : "";
   const withStains = <T extends AirLook>(l: T): T => (stained ? { ...l, said: [stained, ...l.said] } : l);
   if (!air.ok) return ground ? withStains(withGas({ tex: ground, ground, said: [`Its clouds are not shown: ${air.message}`] })) : groundWhy;
-  const colours = sheetColours(await readSheetSubstances(k), await readCloudRows(k));
+  const colours = sheetColours(...(await (sheetRead ?? Promise.all([readSheetSubstances(k), readCloudRows(k)]))));
   await breathe();
   if (ground) return withStains(withGas(withAir(ground, air.tiles, colours, null, `${system}|${body}`, at_s)));
   // The kernel's colours from above hold the deep air and the gas over the decks; only without them are those read here.
@@ -1251,70 +1269,71 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   if (!giant) return groundWhy;
   if (at_s !== undefined) giant.at_s = at_s;
   opts.first?.(giant);
-  const day = at_s !== undefined ? at_s / constant("day") : 0;
   // Its storms and poles read closer, turned by their winds, with curls at the band edges (giant-detail.ts).
-  const detail = opts.detail === false ? null : await readGiantDetail(k, system, body, { ...(at_s !== undefined ? { at_s } : {}), day }, opts.detail_px);
-  const look: AirLook = detail ? await (async () => {
-    const d = await detailGiantOff(giant.tex, giant.flow, detail, colours, { deep: gg?.deep ?? null, tint: gg?.tint ?? null, ...(opts.detail_px ? { width: opts.detail_px } : {}) });
-    return { ...giant, tex: d.tex, said: [...giant.said, ...d.said], ...(d.flow ? { flow: d.flow } : {}) };
-  })() : giant;
-  if (at_s !== undefined) look.at_s = at_s;
-  const mode = detail ? stirMode(opts.stir) : "off";
-  const stir = mode !== "off";
+  const detail = await detailRead;
+  const laid = (source: boolean) => detailGiantOff(giant.tex, giant.flow, detail!, colours, { deep: gg?.deep ?? null, tint: gg?.tint ?? null, ...(source ? { source } : {}), ...(opts.detail_px ? { width: opts.detail_px } : {}) });
+  const over = (d: Awaited<ReturnType<typeof laid>>, tex = d.tex): AirLook => ({ ...giant, tex, said: [...giant.said, ...d.said], ...(d.flow ? { flow: d.flow } : {}) });
   // The mixed face (JB3, design SSE4-jet-barriers-design.md 5.4): the old cloud's share of the stirred picture, each
   // band flat in its own mean colour with a sharp edge where a jet holds, storms kept. It needs no GPU, so a stirred
-  // giant shows it first on every device, and the stirred still settles in over it.
+  // giant shows it first on every device, and the stirred still settles in over it. It, the folds and the still are all
+  // made from one laying of the face with no winding or curls (`src`): made for each, it took a second of a giant's wait.
+  let look: AirLook = giant;
   let mixed: TrueTexture | undefined;
-  if (stir && detail) {
-    const mx = await k.weather({ want: "mixing", system, body, ...(at_s !== undefined ? { at_s } : {}), day });
-    if (mx.ok) {
+  let src: Awaited<ReturnType<typeof laid>> | undefined;
+  // The winds its cloud is carried by are worked out while its first face is laid.
+  const carryRead = detail && mode !== "off" && typeof document !== "undefined" ? k.weather({ want: "carry", ...dated }, asPicture) : null;
+  carryRead?.catch(() => {});
+  if (detail) {
+    const mx = mixingRead && (await mixingRead);
+    if (mx?.ok) {
       const p = mx.data as MixingProfile;
-      const src = await detailGiantOff(giant.tex, giant.flow, detail, colours, { deep: gg?.deep ?? null, tint: gg?.tint ?? null, source: true, ...(opts.detail_px ? { width: opts.detail_px } : {}) });
+      src = await laid(true);
       // Each storm kept where the face draws it (its own place for the day, as giant-detail.ts reads it), not along
       // its coarse track, which put Jupiter's great oval 34° from where it is drawn and dropped it (AC-ProArt, 4 Dec).
       const storms = liveSystems({ day, systems: [...detail.systems] } as WeatherMap).map((x) => ({ lat_deg: x.lat_deg, lon_deg: x.lon_deg, size_km: x.size_km, aspect: (x as WeatherSystem & { aspect?: number }).aspect ?? 1 }));
       mixed = await mixedFaceOff(src.tex, p, p.radius_m, storms);
-      look.tex = mixed;
+      look = over(src, mixed);
       look.said = [...look.said, "Its old cloud is drawn mixed: each band in its own mean colour, spread as far as its eddies carry it and stopped where a jet holds."];
-    }
+    } else look = over(await laid(false));
   }
+  if (at_s !== undefined) look.at_s = at_s;
+  // The winds that carry its cloud and the face they carry, for the folds and the still alike: asked for once.
+  let carried: Promise<{ table: CarryTable; face: TrueTexture } | null> | undefined;
+  const carry = () =>
+    (carried ??= (async () => {
+      const ct = await (carryRead ?? k.weather({ want: "carry", ...dated }, asPicture));
+      return ct.ok ? { table: ct.data as CarryTable, face: (src ?? (await laid(true))).tex } : null;
+    })());
   // The stirred still (WS5): the same face with no winding or curls, carried back along the kernel's winds on a GPU
   // of its own; the view shows the face above until it comes. Only where a page can make a GPU (never in node).
   // Settling happens only in a page (never in node, where nothing is drawn); asked for by name, the folds run anywhere.
+  const key = `${system}|${body}|${at_s ?? "now"}|${opts.detail_px ?? "-"}`;
   if (detail && (mode === "folds" || (mode === "settle" && typeof document !== "undefined"))) {
     // The folds (JB6): the face folded by its eddies acting in turn, on a GPU of its own or on the processor.
-    const width = opts.detail_px;
     const folds = (async () => {
-      const key = `${system}|${body}|${at_s ?? "now"}|${width ?? "-"}`;
       const { keptFolds, foldFace } = await import("./stirred-folds-runner.ts");
       const have = keptFolds(key);
       if (have) return have;
-      const ct = await k.weather({ want: "carry", system, body, ...(at_s !== undefined ? { at_s } : {}), day });
-      if (!ct.ok) return null;
-      const src = await detailGiantOff(giant.tex, giant.flow, detail, colours, { deep: gg?.deep ?? null, tint: gg?.tint ?? null, source: true, ...(width ? { width } : {}) });
-      return foldFace(key, src.tex, ct.data as CarryTable, mixed);
+      const c = await carry();
+      return c && foldFace(key, c.face, c.table, mixed);
     })().catch(() => null);
     if (mode === "folds") look.stirred = folds;
     else look.stirredSoon = folds;
   }
   if (detail && (mode === "trace" || (mode === "settle" && !opts.quick)) && typeof document !== "undefined") {
-    const width = opts.detail_px;
     // Settling, the traced still waits for the folds, so the two never hold the GPU at once and the quick one comes
     // first.
     const before = look.stirredSoon ?? Promise.resolve(null);
     look.stirred = (async () => {
-      const key = `${system}|${body}|${at_s ?? "now"}|${width ?? "-"}`;
       const { keptStill, stirFace } = await import("./stirred-runner.ts");
       const { deviceSlow } = await import("./stir-pace.ts");
       const have = keptStill(key);
       if (have) return have;
       await before;
       if (deviceSlow()) return null;
-      const ct = await k.weather({ want: "carry", system, body, ...(at_s !== undefined ? { at_s } : {}), day });
-      if (!ct.ok) return null;
-      const src = await detailGiantOff(giant.tex, giant.flow, detail, colours, { deep: gg?.deep ?? null, tint: gg?.tint ?? null, source: true, ...(width ? { width } : {}) });
+      const c = await carry();
       // The old cloud's share is read from the mixed face (JB3), the young cloud's from the face itself.
-      return stirFace(key, src.tex, ct.data as CarryTable, mixed);
+      return c && stirFace(key, c.face, c.table, mixed);
     })().catch(() => null);
   }
   // A giant read closer carries its storms where the face draws them (JB7: the GPU rolls each whole); otherwise only a

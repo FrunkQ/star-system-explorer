@@ -1580,6 +1580,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         colour: Option<bool>,
+        /// With `colour`: each cell carries only what its picture from above
+        /// is drawn from (its place, `seen_rgb` and the layer the eye stops
+        /// at, with its cover, depth and wind), a seventh of the whole.
+        #[serde(default)]
+        #[ts(optional)]
+        seen_only: Option<bool>,
         /// The light's black-body temperature for `colour`, K; default the
         /// Sun's.
         #[serde(default)]

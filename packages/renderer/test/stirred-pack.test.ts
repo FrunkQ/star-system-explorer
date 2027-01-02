@@ -27,6 +27,10 @@ for (const name of ["neptune", "saturn"] as const) {
     const t = fx[name].table;
     const p = packCarry(t);
     assert.ok(p.list.length / p.listW <= p.listW, "the list is no taller than it is wide");
+    // Only the days a path reaches back to are filed, with all of them in: from the last read age, and a step past it.
+    const oldest = Math.max(...Array.from(p.ages));
+    assert.ok(p.day0 <= t.day - oldest - GRID_D || p.day0 === t.day0, `filed from day ${p.day0}; the oldest read is ${oldest} days before ${t.day}`);
+    const filed = t.eddies.filter((e) => e.ends > p.day0 && e.born < t.day + GRID_D);
     const a = t.radius_m;
     let checked = 0;
     let s = 1;
@@ -34,10 +38,10 @@ for (const name of ["neptune", "saturn"] as const) {
     for (let k = 0; k < 4000; k++) {
       const lat = Math.asin(2 * rnd() - 1) * (180 / Math.PI);
       const lon = rnd() * 360 - 180;
-      const day = t.day0 + rnd() * (t.day1 - t.day0);
-      const here = listAt(p, lat, lon, day - t.day0);
+      const day = p.day0 + rnd() * (t.day - p.day0);
+      const here = listAt(p, lat, lon, day - p.day0);
       const pp = unit(lat, lon);
-      t.eddies.forEach((e, idx) => {
+      filed.forEach((e, idx) => {
         if (!(day >= e.born && day < e.ends)) return;
         const clon = wrap(e.lon_deg + ((e.drift_m_s * (day - e.born) * DAY_S) / (a * Math.max(Math.cos((e.lat_deg * Math.PI) / 180), 1e-6))) * (180 / Math.PI));
         const c = unit(e.lat_deg, clon);

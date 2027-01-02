@@ -631,6 +631,7 @@ Weather from the rule-based weather block (weather track): `want` is `climate`, 
 | `sources` | any JSON | optional | Smoke, ash and smog sources (volcanoes, eruptions, impacts, fires, industry), `sse_weather::aerosols::Sources`. |
 | `block` | any JSON | optional | Which weather block, `{id, version, level}`; default the rule block. |
 | `colour` | true or false | optional | `want: "field"` or `"patch"` on a giant: each cell also carries `seen_rgb`, its colour seen from above (linear sRGB as a reflectance, 0 to 1), worked out layer by layer from the gas mix, the decks and the hazes (picture quality P2). |
+| `seen_only` | true or false | optional | With `colour`: each cell carries only what its picture from above is drawn from (its place, `seen_rgb` and the layer the eye stops at, with its cover, depth and wind), a seventh of the whole. |
 | `light_t_k` | number (kelvin) | optional | The light's black-body temperature for `colour`, K; default the Sun's. |
 | `height_m` | number (metres) | optional | `want: "place"`: the height pressed on above the datum, m, and whether it is under the sea. Neither given: the band's own mix. |
 | `sea` | true or false | optional |  |

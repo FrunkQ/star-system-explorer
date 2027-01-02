@@ -154,7 +154,7 @@ export function carryProgram() {
     const poleS = t.poles.find((q) => !q.north);
     A.value = t.radius_m;
     TURN.value = t.turn;
-    uDay.value = t.day - t.day0;
+    uDay.value = t.day - p.day0;
     uStorms.value = p.stormCount;
     sidesN.value = poleN?.polygon_sides ?? 0;
     sidesS.value = poleS?.polygon_sides ?? 0;

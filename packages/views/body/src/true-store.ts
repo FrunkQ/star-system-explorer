@@ -307,6 +307,9 @@ export async function readTrueWorld(ctx: StoreContext, system: string, address: 
       trueRoughAirs.set(key, a);
       hooks.sky?.(l.tex, a);
     };
+    // Its shape is asked for now, not after its face: at the end of the line it held a finished face back.
+    const shapeRead = readTrueShape(ctx.session as unknown as ShapeReader, system, address);
+    shapeRead.catch(() => {});
     const f = await readTrueFace(reader, system, address, { first, ...(rough ? { rough, sky } : {}), ...(quick ? { quick: true } : {}), ...(hooks.at_s !== undefined ? { at_s: hooks.at_s } : {}), ...(ground ? { ground } : {}) });
     if (typeof f !== "string") trueSaid.set(key, f.said);
     const gen = (readGen.get(key) ?? 0) + 1;
@@ -342,7 +345,7 @@ export async function readTrueWorld(ctx: StoreContext, system: string, address: 
       };
     }
     // How much its spin flattens it (TA6), or a locked moon's three axes (P10b).
-    const shape = await readTrueShape(ctx.session as unknown as ShapeReader, system, address);
+    const shape = await shapeRead;
     // The campaign's own chains that start when True draws a world, after the kernel's (CT2).
     if (ctx.workspace) void reachStart(ctx.session, ctx.workspace, PICTURE_DRAWN, address);
     if (typeof shape !== "string") trueSaid.set(key, [...(trueSaid.get(key) ?? []), `${label}: ${shape.said}.`]);

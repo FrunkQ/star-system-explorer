@@ -148,6 +148,7 @@ impl Kernel {
             sources,
             block,
             colour,
+            seen_only,
             light_t_k,
             height_m,
             sea,
@@ -230,6 +231,7 @@ impl Kernel {
             spring_day,
             sheet: self.observe.reference.clone(),
             colour: colour.unwrap_or(false),
+            seen_only: seen_only.unwrap_or(false),
             light_t_k,
             ground: (height_m.is_some() || sea.is_some()).then(|| sse_weather::place::Ground {
                 height_m: height_m.unwrap_or(0.0),

@@ -39,6 +39,8 @@ pub(crate) struct Ask {
     pub sheet: std::sync::Arc<sse_reference::Reference>,
     /// `field` and `patch`: each cell's colour seen from above (P2).
     pub colour: bool,
+    /// With `colour`: only what the picture from above is drawn from.
+    pub seen_only: bool,
     pub light_t_k: Option<f64>,
     /// `place`: the ground pressed on, its height above the datum and
     /// whether it is under the sea.
@@ -61,9 +63,13 @@ fn with_colour(
     c: &Conditions,
     a_sheet: &sse_reference::Reference,
     light_t_k: Option<f64>,
+    seen_only: bool,
 ) -> Result<serde_json::Value, Response> {
     let k = crate::giant_colour::colour_cells(gs, c, a_sheet, light_t_k, cells)
         .map_err(|e| err("no_colour", e))?;
+    if seen_only {
+        out["cells"] = cells.iter().map(seen_from_above).collect();
+    }
     if let Some(list) = out.get_mut("cells").and_then(|v| v.as_array_mut()) {
         for (cell, rgb) in list.iter_mut().zip(&k.seen) {
             cell["seen_rgb"] = serde_json::json!(rgb);
@@ -71,6 +77,25 @@ fn with_colour(
     }
     out["colour_said"] = serde_json::json!(k.said);
     Ok(out)
+}
+
+/// A cell as its picture from above reads it (`seen_only`): its place, and the topmost layer thick enough to stop the
+/// eye (else the top one), whose wind carries what is seen. The renderer finds the same layer in the whole cell
+/// (true-air.ts `seenStack`).
+fn seen_from_above(c: &sse_weather::contract::Cell) -> serde_json::Value {
+    let stops = |l: &&sse_weather::contract::Layer| l.cloud_cover > 0.05 && l.optical_depth > 0.1;
+    let seen = c.layers.iter().rev().find(stops).or(c.layers.last());
+    let layers: Vec<_> = seen
+        .map(|l| {
+            serde_json::json!({
+                "cloud_cover": l.cloud_cover,
+                "optical_depth": l.optical_depth,
+                "wind_m_s": l.wind_m_s,
+            })
+        })
+        .into_iter()
+        .collect();
+    serde_json::json!({"lat_deg": c.lat_deg, "lon_deg": c.lon_deg, "layers": layers})
 }
 
 /// The rule block the weather op reads (the giant lab lays out its decks with the same one).
@@ -96,6 +121,9 @@ pub(crate) fn fixture(w: &str) -> Result<Conditions, Response> {
 }
 
 pub(crate) fn weather(a: Ask) -> Out {
+    if let Some(r) = crate::pool::cells(&a) {
+        return r;
+    }
     let sources: sse_weather::aerosols::Sources = match a.sources {
         Some(v) => serde_json::from_value(v)
             .map_err(|e| err("bad_sources", format!("not weather sources: {e}")))?,
@@ -211,13 +239,19 @@ pub(crate) fn weather(a: Ask) -> Out {
                 None => block.field_with(&c, date, key, n, &pins, map),
             };
             if a.colour {
+                let whole = if a.seen_only {
+                    serde_json::json!({"key": t.key, "n": t.n})
+                } else {
+                    to_json(&t)
+                };
                 with_colour(
                     &block.giants,
-                    to_json(&t),
+                    whole,
                     &t.cells,
                     &c,
                     &a.sheet,
                     a.light_t_k,
+                    a.seen_only,
                 )?
             } else {
                 to_json(&t)
@@ -290,13 +324,19 @@ pub(crate) fn weather(a: Ask) -> Out {
             let n = a.n.unwrap_or(16).clamp(1, 64);
             let t = block.patch(&c, date, a.lat, a.lon, half, n, &pins, map);
             if a.colour {
+                let whole = if a.seen_only {
+                    serde_json::json!({"lat_deg": t.lat_deg, "lon_deg": t.lon_deg, "half_km": t.half_km, "n": t.n})
+                } else {
+                    to_json(&t)
+                };
                 with_colour(
                     &block.giants,
-                    to_json(&t),
+                    whole,
                     &t.cells,
                     &c,
                     &a.sheet,
                     a.light_t_k,
+                    a.seen_only,
                 )?
             } else {
                 to_json(&t)

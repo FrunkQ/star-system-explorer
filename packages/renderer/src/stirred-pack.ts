@@ -61,6 +61,8 @@ export interface PackedCarry {
   /** The list's texture width: the narrowest of 2048, 4096, 8192, 16384 no taller than it is wide. */
   listW: number;
   bins: number;
+  /** The day the packed times count from: the start of the first bin a path reaches back to. */
+  day0: number;
   /** Per band, the ages its cloud is read at, youngest first, days (`readsOf`; at most `MOST_READS`, unused slots 0). */
   ages: Float32Array;
   /** How many ages each pixel is read at. */
@@ -73,8 +75,24 @@ export const MOST_READS = 4;
 const rowsOf = (n: number) => Math.max(1, Math.ceil(n / W));
 const padded = (n: number, per: number) => new Float32Array(W * rowsOf(n) * per);
 
-/** File a carry table for the GPU (on the processor; a few tens of milliseconds for Jupiter). */
-export function packCarry(t: CarryTable): PackedCarry {
+/** The oldest age any band's cloud is read at, days. */
+function oldestRead(t: CarryTable): number {
+  const j = Math.max(t.jets, 1);
+  let most = 0;
+  for (let b = 0; b < 2 * j; b++) most = Math.max(most, ...readsOf(t, bandLat(t, (b % j) + 0.5) * (b < j ? 1 : -1)).ages);
+  return most;
+}
+
+/**
+ * File a carry table for the GPU (on the processor; a few tens of milliseconds). The kernel's table reaches back two
+ * renewals of the cloud, and a path no further than its last read age: 31 days of Saturn's 1,134, so only the eddies of
+ * those days are filed (all of them took 1.2 s and a texture of 260 MB, 2 Jan 2027).
+ */
+export function packCarry(whole: CarryTable): PackedCarry {
+  const from = Math.max(0, Math.floor((whole.day - oldestRead(whole) - whole.day0) / GRID_D) - 1);
+  const day0 = whole.day0 + from * GRID_D;
+  const near = whole.eddies.map((e, i) => [e, whole.eddy_holds?.[i]] as const).filter(([e]) => e.ends > day0 && e.born < whole.day + GRID_D);
+  const t: CarryTable = { ...whole, day0, eddies: near.map((x) => x[0]), ...(whole.eddy_holds ? { eddy_holds: near.map((x) => x[1]!) } : {}) };
   const a = t.radius_m;
   const rel = (d: number) => (d <= -1e300 ? -FOREVER : d >= 1e300 ? FOREVER : d - t.day0);
   const u = padded(t.u_m_s.length, 1);
@@ -175,7 +193,7 @@ export function packCarry(t: CarryTable): PackedCarry {
     reads = r.length;
     ages.set(r, b * 4);
   }
-  return { table: t, u, psiN, psiS, storms, stormCount: ns, eddies, grid, rates, list, listW, bins, ages, reads };
+  return { table: whole, u, psiN, psiS, storms, stormCount: ns, eddies, grid, rates, list, listW, bins, day0, ages, reads };
 }
 
 

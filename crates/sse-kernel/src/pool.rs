@@ -147,6 +147,152 @@ pub(crate) fn sky(s: Sky) -> Result<serde_json::Value, Response> {
     s.read()
 }
 
+/// The record of a giant's cells seen from above (the weather op's coloured `field` and `patch`), whole but for the data
+/// sheet, which every kernel holds: its fingerprint stands for it.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct Cells {
+    want: String,
+    conditions: serde_json::Value,
+    spring_day: Option<f64>,
+    day: f64,
+    tile: Option<[u32; 4]>,
+    n: Option<u32>,
+    lat: f64,
+    lon: f64,
+    half_km: Option<f64>,
+    pins: Vec<serde_json::Value>,
+    sources: Option<serde_json::Value>,
+    light_t_k: Option<f64>,
+    seen_only: bool,
+}
+
+/// The data sheet, and its fingerprint worked out once.
+type Sheet = (Arc<sse_reference::Reference>, [u8; 32]);
+fn told_apart(sheet: &Arc<sse_reference::Reference>) -> Sheet {
+    thread_local! {
+        static LAST: RefCell<Option<Sheet>> = const { RefCell::new(None) };
+    }
+    LAST.with_borrow_mut(|last| match last {
+        Some(x) if Arc::ptr_eq(&x.0, sheet) => x.clone(),
+        _ => last
+            .insert((sheet.clone(), sse_kept::by_serde(&**sheet).1 .0))
+            .clone(),
+    })
+}
+
+#[derive(Serialize)]
+pub(crate) struct CellsAsk<'a> {
+    of: &'a Cells,
+    #[serde(skip)]
+    sheet: &'a Arc<sse_reference::Reference>,
+    sheet_is: [u8; 32],
+}
+
+struct CellsRead;
+impl sse_kept::Stage for CellsRead {
+    const ID: &'static str = "weather.cells";
+    const VERSION: u32 = 1;
+    /// The page lays them into the giant's face and asks no more.
+    const HANDED_OVER: bool = true;
+    type Ask<'a> = CellsAsk<'a>;
+    type Out = Result<Piece, String>;
+    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = |ask| {
+        let c = ask.of.clone();
+        let r = crate::weather::weather(crate::weather::Ask {
+            want: c.want,
+            world: None,
+            conditions: Some(c.conditions),
+            day: c.day,
+            tile: c.tile,
+            n: c.n,
+            lat: c.lat,
+            lon: c.lon,
+            half_km: c.half_km,
+            span_days: 0.0,
+            pins: c.pins,
+            sources: c.sources,
+            block: None,
+            epoch_myr: 0.0,
+            raisers: None,
+            spring_day: c.spring_day,
+            sheet: ask.sheet.clone(),
+            colour: true,
+            seen_only: c.seen_only,
+            light_t_k: c.light_t_k,
+            ground: None,
+            frozen_sea: false,
+            atlas: Default::default(),
+            dose_sv_s: None,
+            map: None,
+        });
+        match r {
+            Ok(Response::WeatherRead {
+                world,
+                provenance,
+                data,
+                ..
+            }) => Ok(Piece(serde_json::json!([world, provenance, data]), vec![])),
+            other => Err(format!("{other:?}")),
+        }
+    };
+}
+
+/// A giant's cells seen from above, from a worker where there are any: a face is some 18 such reads, each as long as the
+/// next. None: work them out here.
+pub(crate) fn cells(a: &crate::weather::Ask) -> Option<Result<Response, Response>> {
+    let coloured = a.colour && a.block.is_none() && matches!(&a.want[..], "field" | "patch");
+    if !planning() || !coloured {
+        return None;
+    }
+    let conditions = a.conditions.clone()?;
+    let c: sse_weather::Conditions = serde_json::from_value(conditions.clone()).ok()?;
+    if !sse_weather::giants::is_giant(&c) {
+        return None; // its ground tells it where it rains, and that stays here
+    }
+    let of = Cells {
+        want: a.want.clone(),
+        conditions,
+        spring_day: a.spring_day,
+        day: a.day,
+        tile: a.tile,
+        n: a.n,
+        lat: a.lat,
+        lon: a.lon,
+        half_km: a.half_km,
+        pins: a.pins.clone(),
+        sources: a.sources.clone(),
+        light_t_k: a.light_t_k,
+        seen_only: a.seen_only,
+    };
+    let (sheet, sheet_is) = told_apart(&a.sheet);
+    let key = sse_kept::key::<CellsRead>(&CellsAsk {
+        of: &of,
+        sheet: &sheet,
+        sheet_is,
+    })?;
+    if let Some(r) = sse_kept::held::<CellsRead>(&key) {
+        let Ok(Piece(v, _)) = &*r else { return None };
+        let world = v[0].as_str()?.to_string();
+        return Some(Ok(Response::WeatherRead {
+            want: of.want,
+            world,
+            provenance: v[1].clone(),
+            data: v[2].clone(),
+        }));
+    }
+    if sse_kept::holds_key(&key) || at_home(&key) || !crosses(&of) {
+        return None;
+    }
+    want(Wanted {
+        key,
+        ground: None,
+        warm: None,
+        work: Work::Cells(Box::new(of)),
+    });
+    // Never seen: the half-made answer is thrown away.
+    Some(Err(err("needs_files", "worked out by other kernels")))
+}
+
 /// Whether a record arrives as it left, every field of it: some are worked out and laid on, and never written down (a
 /// star's `afar`, `drawn` and `pushed`). One that does not is worked out where it is.
 // ponytail: a campaign with a structure round a pinned star reads its skies on one kernel; send what is laid on if that is slow
@@ -165,6 +311,7 @@ enum Work {
         samples: Option<u32>,
     },
     Sky(Box<Sky>, bool),
+    Cells(Box<Cells>),
 }
 
 /// What comes back: the key the worker filed it under, and the result. None where it could not be worked out there.
@@ -174,6 +321,7 @@ enum Made {
     Envelope(Box<SurfaceEnvelope>),
     Tile(Box<Result<Tile, Refusal>>),
     Sky(Result<Piece, String>),
+    Cells(Result<Piece, String>),
 }
 #[derive(Serialize, Deserialize)]
 struct Done {
@@ -227,8 +375,8 @@ impl Done {
             .map(|r| r.take())
             .collect();
         self.runs = runs.iter().map(Vec::len).collect();
-        // What is not runs, that is; a read of the sky is JSON already.
-        let whole = |m: &Made| matches!(m, Made::Sky(_)) || crosses(m);
+        // What is not runs, that is; a read of the sky or of a giant's cells is JSON already.
+        let whole = |m: &Made| matches!(m, Made::Sky(_) | Made::Cells(_)) || crosses(m);
         if !self.made.as_ref().is_none_or(whole) {
             return Done { made: None, ..self }.send();
         }
@@ -595,6 +743,7 @@ impl Kernel {
             Some(Made::Envelope(e)) => self.kept.file::<Envelope>(key, *e),
             Some(Made::Tile(t)) => self.kept.file::<AtlasTile>(key, *t),
             Some(Made::Sky(s)) => self.kept.file::<SkyRead>(key, s),
+            Some(Made::Cells(s)) => self.kept.file::<CellsRead>(key, s),
             None => self.queue.went.refused += 1,
         }
         self.queue.over(&key, noted)
@@ -623,7 +772,7 @@ impl Kernel {
         // and working for the one world it is on.
         self.base_physics = Default::default();
         let done = match serde_json::from_slice::<(Option<Ground>, Work)>(job) {
-            Ok((ground, work)) => self.standing(|| run(ground, work)),
+            Ok((ground, work)) => self.standing(|| run(ground, work, &self.observe.reference)),
             Err(_) => None,
         };
         self.kept.cool(1);
@@ -655,6 +804,7 @@ impl Kernel {
     /// physics and build, and no universe.
     pub fn worker(&self) -> impl FnOnce() -> Kernel + Send + 'static {
         let (physics, stamp) = (self.physics.clone(), self.stamp.clone());
+        let sheet = self.observe.reference.clone();
         #[cfg(test)]
         let reference = crate::cosmos::is_reference_home();
         move || {
@@ -664,6 +814,7 @@ impl Kernel {
             }
             let mut k = Kernel::new();
             (k.physics, k.stamp) = (Arc::new(physics.again()), stamp);
+            k.observe.reference = sheet;
             k.kept.set_mode(sse_kept::Mode::On);
             k
         }
@@ -678,7 +829,11 @@ fn make<S: sse_kept::Stage>(ask: &S::Ask<'_>) -> Option<(Key, S::Out)> {
     (sse_kept::partials() == before).then_some((key, out))
 }
 
-fn run(ground: Option<Ground>, work: Work) -> Option<(Key, Made)> {
+fn run(
+    ground: Option<Ground>,
+    work: Work,
+    sheet: &Arc<sse_reference::Reference>,
+) -> Option<(Key, Made)> {
     let s = sse_surface::settings();
     match work {
         Work::Envelope(b) => {
@@ -718,6 +873,15 @@ fn run(ground: Option<Ground>, work: Work) -> Option<(Key, Made)> {
             // An ask the sky refuses is answered by the master, in the op's own words.
             r.as_ref().ok()?;
             Some((key, Made::Sky(r)))
+        }
+        Work::Cells(c) => {
+            let (key, r) = make::<CellsRead>(&CellsAsk {
+                of: &c,
+                sheet,
+                sheet_is: told_apart(sheet).1,
+            })?;
+            r.as_ref().ok()?;
+            Some((key, Made::Cells(r)))
         }
     }
 }

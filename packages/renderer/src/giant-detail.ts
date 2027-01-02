@@ -435,7 +435,7 @@ export function detailGiant(
   const curlE = new Float32Array(CW * CH);
   const curlN = new Float32Array(CW * CH);
   let curled = false;
-  if (res && res.drawn && g.jets && g.jets.lat_deg.length > 1) {
+  if (res && res.drawn && !opts.source && g.jets && g.jets.lat_deg.length > 1) {
     const jt = g.jets;
     rs = rungs(res, discScale(a, CW / Math.PI, CW / Math.PI), "gpu-high", g.t_s, ladderSeed(g.address));
     const shares = facts.curl_share as number[];
@@ -555,7 +555,7 @@ export function detailGiant(
 
 /** The kernel doors the finer face needs (a ViewSession has them). */
 export interface DetailReader {
-  weather(ask: Record<string, unknown>): Promise<{ ok: true; data: unknown } | { ok: false; message: string }>;
+  weather(ask: Record<string, unknown>, how?: { picture?: boolean }): Promise<{ ok: true; data: unknown } | { ok: false; message: string }>;
   resolvedSystem?(system: string): Promise<{ ok: true; result: { facts: Record<string, Record<string, unknown>> } } | { ok: false; message: string }>;
 }
 
@@ -574,29 +574,30 @@ function radiusFromPatch(p: FieldPatch): number | null {
  */
 export async function readGiantDetail(k: DetailReader, system: string, body: string, when: { at_s?: number; day: number }, width = GIANT_W): Promise<GiantFacts | null> {
   const ask = { system, body, ...(when.at_s !== undefined ? { at_s: when.at_s } : {}), day: when.day };
-  const sy = await k.weather({ want: "systems", ...ask });
+  // Everything that does not wait on another answer is asked at once: one at a time, each waited behind whatever else the
+  // page asked meanwhile, and a giant's storms came seconds late (2 Jan 2027).
+  const how = { picture: true };
+  const [sy, cl, rs] = await Promise.all([k.weather({ want: "systems", ...ask }, how), k.weather({ want: "climate", ...ask }, how), k.resolvedSystem?.(system)]);
   if (!sy.ok) return null;
   const all = sy.data as WeatherSystem[];
   const systems = all.filter((s) => s.born <= when.day && when.day < s.ends);
-  const cl = await k.weather({ want: "climate", ...ask });
   const jets = cl.ok ? (((cl.data as { jets?: GiantJets }).jets ?? null) as GiantJets | null) : null;
   // The radius: the system's facts, else the first patch's own geometry.
   let radius_m: number | null = null;
-  if (k.resolvedSystem) {
-    const rs = await k.resolvedSystem(system);
+  if (rs) {
     const r = rs.ok ? rs.result.facts[body]?.["body.radius"] : undefined;
     if (typeof r === "number" && r > 0) radius_m = r;
   }
-  // Without a radius yet, ask one pole's patch first to learn it, then size the rest.
+  // Without a radius the patches are sized for a middling giant, and their own geometry tells it.
   const asks = patchesFor(systems, radius_m ?? 7e7, width);
-  const patches: FieldPatch[] = [];
-  for (const p of asks) {
-    // Each cell's colour from above (P2); a kernel that cannot give it is asked again without.
-    let r = await k.weather({ want: "patch", ...ask, lat: p.lat, lon: p.lon, half_km: p.half_km, n: p.n, colour: true });
-    if (!r.ok) r = await k.weather({ want: "patch", ...ask, lat: p.lat, lon: p.lon, half_km: p.half_km, n: p.n });
-    if (r.ok) patches.push(r.data as FieldPatch);
-    radius_m ??= patches[0] ? radiusFromPatch(patches[0]) : null;
-  }
+  const read = await Promise.all(asks.map(async (p) => {
+    // Each cell's colour from above (P2) and no more of it; a kernel that cannot give it is asked again for the whole.
+    const at = { want: "patch", ...ask, lat: p.lat, lon: p.lon, half_km: p.half_km, n: p.n };
+    const r = await k.weather({ ...at, colour: true, seen_only: true }, how);
+    return r.ok ? r : k.weather(at, how);
+  }));
+  const patches = read.flatMap((r) => (r.ok ? [r.data as FieldPatch] : []));
+  radius_m ??= patches[0] ? radiusFromPatch(patches[0]) : null;
   if (!radius_m) return null;
   return { address: body, radius_m, t_s: when.at_s ?? when.day * constant("day"), systems, patches, jets };
 }

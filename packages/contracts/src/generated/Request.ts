@@ -222,6 +222,12 @@ block?: unknown,
  */
 colour?: boolean, 
 /**
+ * With `colour`: each cell carries only what its picture from above
+ * is drawn from (its place, `seen_rgb` and the layer the eye stops
+ * at, with its cover, depth and wind), a seventh of the whole.
+ */
+seen_only?: boolean, 
+/**
  * The light's black-body temperature for `colour`, K; default the
  * Sun's.
  */

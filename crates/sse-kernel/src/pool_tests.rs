@@ -162,6 +162,20 @@ fn stars(limit: f64, part: u8) -> String {
     json!({"op":"sky_from_here","points":true,"nebulae":true,"galaxies":false,"bands":["B","V","Ks"],"limit_mag":limit,"part":part})
         .to_string()
 }
+/// A giant's cells from above: a face of its globe, and a closer patch.
+fn giant(body: &str, seen_only: bool) -> [String; 2] {
+    let ask = |rest: J| {
+        let mut a = json!({"op":"weather","system":SOL,"body":body,"at_s":0,"day":0.0,"n":24,"colour":true,"seen_only":seen_only});
+        a.as_object_mut()
+            .unwrap()
+            .extend(rest.as_object().unwrap().clone());
+        a.to_string()
+    };
+    [
+        ask(json!({"want":"field","tile":[2,0,0,0]})),
+        ask(json!({"want":"patch","lat":-19.0,"lon":40.0,"half_km":9000.0})),
+    ]
+}
 fn fresh(mode: Mode) -> Kernel {
     INSIDE.set(true); // these tests are their own hosts, under `SSE_POOL` too
     let k = crate::sol_tests::open_sol(&[]);
@@ -223,7 +237,13 @@ fn several_kernels_give_one_kernels_answers() {
     let mut k = fresh(Mode::On);
     let system = json!({"op":"resolved_system","system":SOL}).to_string();
     let mars = body(&mut k, "Mars");
+    let saturn = body(&mut k, "Saturn");
+    let [face, patch] = giant(&saturn, true);
+    let [whole, _] = giant(&saturn, false);
     let asks = [
+        face,
+        patch,
+        whole,
         system,
         globe(&body(&mut k, "Io")),
         globe(&mars),
@@ -244,6 +264,35 @@ fn several_kernels_give_one_kernels_answers() {
         assert!(started > 0, "nothing was given out");
         let w = k.went();
         assert_eq!((w.refused, w.lost), (0, 0), "{w:?}");
+    }
+}
+
+/// What a giant's picture is drawn from is the same whether the rest of the cells comes with it or not.
+#[test]
+fn a_giants_cells_seen_from_above_are_the_whole_cells() {
+    let mut k = fresh(Mode::On);
+    let saturn = body(&mut k, "Saturn");
+    for (few, all) in giant(&saturn, true).iter().zip(giant(&saturn, false)) {
+        let (few_s, all_s) = (k.handle_json(few), k.handle_json(&all));
+        assert!(few_s.len() * 4 < all_s.len());
+        let read = |s: &str| -> Vec<J> {
+            let v: J = serde_json::from_str(s).unwrap();
+            v["data"]["cells"].as_array().unwrap().clone()
+        };
+        let (few, all) = (read(&few_s), read(&all_s));
+        assert_eq!((few.len(), all.len()), (24 * 24, 24 * 24));
+        for (f, a) in few.iter().zip(&all) {
+            for k in ["lat_deg", "lon_deg", "seen_rgb"] {
+                assert_eq!(f[k], a[k]);
+            }
+            let l = &f["layers"][0];
+            let same = |x: &&J| {
+                ["cloud_cover", "optical_depth", "wind_m_s"]
+                    .iter()
+                    .all(|k| x[k] == l[k])
+            };
+            assert!(a["layers"].as_array().unwrap().iter().any(|x| same(&x)));
+        }
     }
 }
 
@@ -331,6 +380,12 @@ fn pool_bench() {
         ("Earth's globe", vec![globe(earth)]),
         ("Earth, 24 finer tiles", vec![ground(earth, 1, near)]),
         ("all the worlds' globes", each(&names)),
+        ("Saturn's face, 18 reads", {
+            let saturn = &names.iter().find(|x| x.0 == "Saturn").unwrap().1;
+            (0..18)
+                .map(|i| json!({"op":"weather","system":SOL,"body":saturn,"at_s":0,"day":0.0,"n":48,"colour":true,"seen_only":true,"want":if i < 6 {"field"} else {"patch"},"tile":[i % 6,0,0,0],"lat":-80.0 + 9.0 * i as f64,"lon":10.0,"half_km":9000.0}).to_string())
+                .collect()
+        }),
         (
             "stars to 5.5, 8 parts",
             (0..8).map(|p| stars(5.5, p)).collect(),
