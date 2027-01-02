@@ -3,7 +3,7 @@
 // The Surface view keeps one of these and asks it for the camera and the picture each frame; a seat's is set from what the
 // game master's screen sent, and plans the same climb on its own kernel.
 import { NO_SPEED, speedShown, HOP_VERDICT_WORDS, packDesigns, pictureFrame, pictureNow, type AscentAsk, type AscentPlan, type LaunchShow, type Part, type PartsPalette, type StageHome, type ViewSession } from "../../../ui-contract/src/index.ts";
-import { ascentAt, BIG_FLAME_K, flameBright, cutAt, cutTakeoff, filmTime, flameAt, FLAMES, heldBuilds, homeAsk, homeBurn, homeFrom, homeView, HOME_FILM, inner, lampOf, launchCloud, launchScene, launchStands, padFor, PAD_LOOKS, playOn, playRate, rocketAt, rocketRecipe, stagedRocket, takeoffClock, takeoffSpan, takeoffView, TAKEOFF_FILM, type BuildRecipe, type RocketFlame, type LampLight, type LaunchScene, type PadLook, type PlacedFlame, type StagedRocket, type SurfaceGpu, type TakeoffCamera, type TakeoffCut, type TakeoffShot } from "../../../renderer/src/index.ts";
+import { ascentAt, asDesigned, BIG_FLAME_K, flameBright, cutAt, cutTakeoff, filmTime, flameAt, FLAMES, heldBuilds, homeAsk, homeBurn, homeFrom, homeView, HOME_FILM, inner, lampOf, launchCloud, launchScene, launchStands, padFor, PAD_LOOKS, playOn, playRate, rocketAt, rocketRecipe, stagedRocket, takeoffClock, takeoffSpan, takeoffView, TAKEOFF_FILM, type BuildRecipe, type RocketFlame, type LampLight, type LaunchScene, type PadLook, type PlacedFlame, type StagedRocket, type SurfaceGpu, type TakeoffCamera, type TakeoffCut, type TakeoffShot } from "../../../renderer/src/index.ts";
 import { climbLens, climbOf } from "../../ship-display/src/index.ts";
 import { packParts } from "./held-here.ts";
 import { OneAsk } from "./one-ask.ts";
@@ -27,7 +27,7 @@ export function rocketsIn(packs: readonly { id: string }[], palette: PartsPalett
   const parts = new Map<string, Part>([...palette.parts, ...held.parts].map((p) => [p.id, p]));
   const whole = { ...palette, parts: [...parts.values()] };
   const burns = (b: BuildRecipe) => b.parts.some((p) => (parts.get(p.part)?.figures["propellant_t"]?.v ?? 0) > 0) && b.parts.some((p) => parts.get(p.part)?.kind === "engine");
-  const built = packDesigns(packs).flatMap(({ design: d }) => ("build" in d.made && burns(d.made.build as unknown as BuildRecipe) ? [{ id: `design:${d.id}`, name: d.name ?? d.id, build: () => d.made && ("build" in d.made ? (d.made.build as unknown as BuildRecipe) : null) }] : []));
+  const built = packDesigns(packs).flatMap(({ design: d }) => ("build" in d.made && burns(d.made.build as unknown as BuildRecipe) ? [{ id: `design:${d.id}`, name: d.name ?? d.id, build: () => d.made && ("build" in d.made ? asDesigned(d.made.build as unknown as BuildRecipe, d) : null) }] : []));
   const names = new Set(built.map((b) => b.name));
   const stacks = held.rockets.filter((r) => !names.has(r.name)).map((r) => ({ id: `rocket:${r.id}`, name: r.name, build: () => rocketRecipe(r, whole).build }));
   const by = (a: RocketChoice, b: RocketChoice) => a.name.localeCompare(b.name);
