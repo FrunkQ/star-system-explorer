@@ -660,6 +660,9 @@ pub fn afloat(p: &FloatPack, h: &Hull, q: &Liquid) -> Result<Afloat, String> {
             let d = match (symmetric, i) {
                 (true, 0) => nudge,
                 (true, i) if i == steps => 180.0 - nudge,
+                // Right round: both ends are one lean, just past upside down, so that a balance there falls inside once.
+                (false, 0) => nudge - 180.0,
+                (false, i) if i == steps => 180.0 + nudge,
                 _ => at(i),
             };
             (d, lever(d))

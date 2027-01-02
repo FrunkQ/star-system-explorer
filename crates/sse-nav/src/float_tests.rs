@@ -166,6 +166,34 @@ fn it_settles_where_it_rests() {
     );
 }
 
+/// What stands on a barge lifts its weight past the middle of its depth, and it still floats deck up.
+#[test]
+fn a_loaded_barge_floats_deck_up() {
+    for mass_up_m in [2.0, 2.9, 3.0, 3.02, 3.15, 4.0, 6.0] {
+        let end = |at_m: f64| Station {
+            at_m,
+            width_m: 30.0,
+            depth_m: Some(6.0),
+            up_m: 3.0,
+        };
+        let h = Hull {
+            name: "barge".into(),
+            mass_kg: 4.0e6,
+            mass_at_m: 45.0,
+            mass_up_m,
+            stations: vec![end(0.0), end(90.0)],
+            square: true,
+            ..Hull::default()
+        };
+        let f = afloat(&settings().float, &h, &sea()).unwrap();
+        let r = f.from(90.0).unwrap();
+        assert!((r.lean_deg - 90.0).abs() < 1.0, "{mass_up_m}: {r:?}");
+        // No lean belongs to two rests.
+        let all: f64 = f.rests.iter().map(|r| r.from_deg[1] - r.from_deg[0]).sum();
+        assert!(all < 360.1, "{mass_up_m}: {:?}", f.rests);
+    }
+}
+
 #[test]
 fn a_boat_keeps_its_deck_up_and_a_long_hull_hardly_feels_short_waves() {
     let p = &settings().float;
