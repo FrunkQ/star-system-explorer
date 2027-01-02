@@ -16,6 +16,7 @@ Alex, 2 January 2027: "Sams6 landing pad should have the colony within sight, so
 - **Now**: 150 m in the set and 158 m as put down in the sample universe, along the valley, the pad where it was, so the way in, the hour and the aurora are unchanged. The ground between fell 15 m; a made-up track joins the two (`TRACK_HALF_M`), 5 m down in 105 m, with a light half way. The lights and buildings keep the trees off it.
 - **150 m is ours**: a jet of thrust F turned outward by the ground blows at about sqrt(F / air density) / r; the Dunlin's 190 kN gives about 4 m/s at the base's wall, 120 m off. ESTIMATED, by hand, from the usual law of a wall jet.
 - **Off the river**: the second one moves straight back from the channel until its levelled ground leaves the banks alone (`offTheRiver`); else the base's bench buried the bank and its boat dock stood on dry land.
+- **The light half way** keeps its share of the way between the two, so it stands by the track although the base moved back (`settle-set.ts`; the test goes red at 35 m without it).
 - **Parked on the ground as it will be**: vehicles were parked by the slope before the levelling, so one truck stood half in the river. `flatOnceWorked` (`base-round.ts`) parks them on the top of what is levelled, never on its banks. Seen: both trucks level, one of them by the pad; dock and boat on the water.
 - **Postcards**: ground cards find their things by name in each campaign, so they go to the new places. The landing zone, landing drop and drop ship cards wait for the new drop ship's shape.
 
