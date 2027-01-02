@@ -177,6 +177,16 @@ fn the_studies_voyages_fly_in_sol() {
             json!({"op": "plan_voyage", "fixture": "sol", "from": "Earth", "to": to, "ship": ship}),
         );
         assert_eq!(v["type"], "voyage_planned", "{id}: {v}");
+        // Two gentle drives cannot climb out of low Earth orbit and down to
+        // Jupiter's on their tanks, and say so. Their studies leave from near
+        // the Moon for Callisto: `the_studies_gentle_drives_spiral_...` in the
+        // kernel's own tests flies that.
+        if ["paper.hope-nep", "paper.ffre-callisto"].contains(&id.as_str()) {
+            assert!(v["voyage"]["voyage"].is_null(), "{id}: {v}");
+            let why = v["voyage"]["refusals"].to_string();
+            assert!(why.contains("not short kicks"), "{id}: {why}");
+            continue;
+        }
         let legs = v["voyage"]["voyage"]["legs"].as_array().unwrap();
         assert!(!legs.is_empty(), "{id}");
         // Days on the way: the ship's days less any wait for a launch window.
@@ -198,8 +208,6 @@ fn the_studies_voyages_fly_in_sol() {
             "paper.discovery-ii-saturn" => Some((1.0, 1.3)),
             // DRA 5.0: SSE4 193 days on a Lambert arc, the study 180.
             "paper.dra5-ntr" => Some((0.9, 1.2)),
-            // HOPE NEP and the fission fragment ship stop at the Main Belt
-            // for fuel, and belt legs do not spiral yet: no band (RK6.md, part 3).
             _ => None,
         };
         if let Some((lo, hi)) = band {

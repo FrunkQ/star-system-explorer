@@ -229,8 +229,13 @@
      "giant_prior": {"base": 0.07, "mass_exp": 1.0, "feh_exp": 1.2, "cap": 0.9},
      "refuel": {
       "kinds": {
-       "skim": {"words": "a gas giant to skim", "needs": "scoop", "gives": ["hydrogen", "deuterium", "helium-3"], "why": "a giant's envelope is mostly molecular hydrogen with deuterium at about 2e-5 of it and helium-3 at about 1.5e-4 of the helium (Galileo probe: Mahaffy et al. 1998, Space Science Reviews 84, 251. doi:10.1023/A:1005091806594)"},
-       "ice": {"words": "ice to crack", "needs": "ice processor", "gives": ["water", "hydrogen", "hydrogen-oxygen", "deuterium"], "why": "water ice melts to water and electrolyses to hydrogen and oxygen; heavy water gives deuterium at about 1.5e-4 of the hydrogen"},
+       "skim": {"words": "a gas giant to skim", "needs": "scoop", "gives": ["hydrogen", "deuterium", "helium-3"], "why": "a giant's envelope is mostly molecular hydrogen with deuterium at about 2e-5 of it and helium-3 at about 1.5e-4 of the helium (Galileo probe: Mahaffy et al. 1998, Space Science Reviews 84, 251. doi:10.1023/A:1005091806594)",
+        "makes": [{"gives": "h2", "from": {"h": 2}, "reach": "envelope"}, {"gives": "d2", "from": {"isotope:h2": 2}, "reach": "envelope"}, {"gives": "he", "from": {"he": 1}, "reach": "envelope"}, {"gives": "he3", "from": {"isotope:he3": 1}, "reach": "envelope"}]},
+       "ice": {"words": "ice or water to crack", "needs": "ice processor", "gives": ["water", "hydrogen", "hydrogen-oxygen", "deuterium"], "why": "water ice melts to water and electrolyses to hydrogen and oxygen; heavy water gives deuterium at about 1.5e-4 of the hydrogen",
+        "makes": [{"gives": "h2o", "from": {"h2o": 1}}, {"gives": "h2", "from": {"h2o": 1}}, {"gives": "o2", "from": {"h2o": 2}}, {"gives": "d2", "from": {"isotope:h2": 2}}]},
+       "air": {"words": "air to scoop", "needs": "scoop", "gives": [], "air_from_bar": 0.001, "why": "a scoop takes in an air as it is: methane on Titan, nitrogen on Earth. Air thinner than a thousandth of a bar is taken as too little to gather (an estimate; Mars has about 0.006)"},
+       "plant": {"words": "air and water to make fuel from", "needs": "ice processor", "gives": [], "why": "hydrogen from cracked water and carbon dioxide from the air make methane and water (the Sabatier reaction, CO2 + 4 H2 = CH4 + 2 H2O), so on balance CO2 + 2 H2O = CH4 + 2 O2; carbon dioxide alone splits to oxygen and carbon monoxide",
+        "makes": [{"gives": "ch4", "from": {"co2": 1, "h2o": 2}}, {"gives": "o2", "from": {"co2": 2}}, {"gives": "co", "from": {"co2": 1}}]},
        "port": {"words": "a port", "needs": "docking", "gives": ["hydrogen", "water", "hydrogen-oxygen", "deuterium"], "why": "a port sells what an ordinary economy makes; helium-3, tritium and antimatter only where a port lists them as stock"}
       }
      }
@@ -325,6 +330,12 @@
      "miss_m": 25.0,
      "clear_m": 200.0,
      "reserve": 0.1
+    },
+    "fuelling": {
+     "shares": [0.01, 0.02, 0.04, 0.07, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0],
+     "near": 0.02,
+     "near_most_left": 0.06,
+     "pushes": [1.0, 0.5]
     },
     "descent": {
      "step_s": 0.1,

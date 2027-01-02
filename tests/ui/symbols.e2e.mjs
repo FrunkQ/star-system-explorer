@@ -28,7 +28,19 @@ try {
     const hash = await page.getAttribute("[data-state-hash]", "data-state-hash");
     const chartMark = (body) => page.locator(`.area-chart [role=button][aria-label^='${body}'] [data-mark]`).getAttribute("data-mark");
 
+    // The chart opens as plain balls in a colour for each kind, and its key says the kinds.
+    assert.match(await chartMark("Tarn"), /^disc solid #cc6600$/i, "Tarn is a rocky world");
+    assert.match(await chartMark("Vault"), /#cc0000/i, "Vault is a gas giant");
+    await page.getByText(/^Key · /).click();
+    const kinds = await page.getByRole("figure", { name: "Key to the chart's marks" }).innerText();
+    assert.match(kinds, /Rocky world[\s\S]*Gas giant/, "the key names the colours");
+    await shot(page, "chart-key-kinds");
+
     // Diagrammatic on the chart, with a key generated from the marks.
+    await go(page, "symbols");
+    await page.getByRole("region", { name: "Symbols" }).getByRole("radio", { name: /^Diagrammatic/ }).click();
+    await go(page, "system");
+    await page.waitForFunction(() => /band/.test(document.querySelector(".area-chart [role=button][aria-label^='Tarn'] [data-mark]")?.getAttribute("data-mark") ?? ""));
     const tarn = await chartMark("Tarn");
     assert.match(tarn, /^disc band$/, "Tarn is an ocean world: banded disc");
     assert.match(await chartMark("Vault"), /stipple ring$/, "Vault is a ringed gas giant");
@@ -83,7 +95,7 @@ try {
     // Back to the shipped symbols.
     await go(page, "symbols");
     await sym.getByRole("button", { name: "Back to the shipped symbols" }).click();
-    assert.equal(await sym.getByRole("radio", { name: /^Diagrammatic/ }).getAttribute("aria-checked"), "true");
+    assert.equal(await sym.getByRole("radio", { name: /^Colour-coded/ }).getAttribute("aria-checked"), "true");
 
     // Map colours (OV4): the theme's eight map colours and a sample sector in the Atlas look, drawn from holdings by
     // the reach rule, with its key; pointing names the holder, the key lifts one territory; the GM's secret in pencil.
@@ -133,8 +145,9 @@ try {
     await players.locator("[data-view='sse.view.card'] article").waitFor();
     await players.getByRole("group", { name: "Sensor data" }).getByRole("button", { name: "Scanned" }).click();
     const pmark = () => players.locator(".pchart [role=button][aria-label^='Tarn'] [data-mark]").getAttribute("data-mark");
-    await players.waitForFunction(() => /band/.test(document.querySelector(".pchart [role=button][aria-label^='Tarn'] [data-mark]")?.getAttribute("data-mark") ?? ""));
     await seatMore(players);
+    await players.getByLabel("Symbols").selectOption({ label: "Diagrammatic" });
+    await players.waitForFunction(() => /band/.test(document.querySelector(".pchart [role=button][aria-label^='Tarn'] [data-mark]")?.getAttribute("data-mark") ?? ""));
     await players.getByLabel("Symbols").selectOption({ label: "Colour-coded" });
     await players.getByLabel("Theme").selectOption("chart");
     assert.match(await pmark(), /#[0-9A-F]{6}/i, "colour under a full-colour theme");

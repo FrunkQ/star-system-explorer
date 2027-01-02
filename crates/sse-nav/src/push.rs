@@ -56,10 +56,21 @@ pub fn push_at(p: &Piece, t_s: i64, eph: &dyn Ephemeris) -> Option<Push> {
                 along: one_long(burns.push_at(into))?,
             })
         }
-        Course::Spiral { from_m, to_m, .. } => {
+        Course::Spiral {
+            from_m,
+            to_m,
+            around,
+            ..
+        } => {
             // Outward it is pushed the way it flies, though it slows; inward against it.
             let (r0, r1) = (norm(*from_m), norm(*to_m));
             let v = crate::flightplan::at_solved(course, p, t_s, eph).v_m_s?;
+            // Round a planet it is pushed along its way round that, not along the planet's own.
+            let carried = around
+                .as_ref()
+                .and_then(|w| eph.place(w, Instant::seconds(t_s)))
+                .map_or([0.0; 3], |(_, v, _)| v);
+            let v = sub(v, carried);
             let way = if r1 >= r0 { 1.0 } else { -1.0 };
             Some(Push {
                 along: scale(one_long(v)?, way),
@@ -223,6 +234,8 @@ mod tests {
                 from_m: [a, 0.0, 0.0],
                 to_m: [0.0, b, 0.0],
                 sweep_deg: 450.0,
+                around: None,
+                normal: None,
                 to: None,
             };
             let p = piece(0, Some(10_000_000), State::Course { course });

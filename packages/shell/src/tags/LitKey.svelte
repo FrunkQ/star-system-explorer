@@ -1,20 +1,20 @@
 <!--
-  Tags lit on the map (TG10; Alex, 30 Dec 2026: highlight a tag category, such as ownership, and see it on the map in
+  Tags, or a resource (RF1), lit on the map (TG10; Alex, 30 Dec 2026: highlight a tag category, such as ownership, and see it on the map in
   each tag's colour, as SSE3 did). It marks whatever is drawn for each thing (a world, a ship, a station, a whole system
   on the map of systems) wherever a view says which thing it is, and shows the key. Presentation only: nothing here is
   sent or kept, and players' screens never have it.
 -->
 <script lang="ts">
-  import { badgesOfSystems, groupOf, litMarks, litSystems, type LitBadge, type LitTags, type TagsRead, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { badgesOfSystems, groupOf, litSystems, type LitBadge, type LitMarks, type LitTags, type TagsRead, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   import TagMark from "../../../chart-grammar/src/TagMark.svelte";
   import TagShow from "../../../chart-grammar/src/TagShow.svelte";
 
-  let { tags, lit, session, edits, systems, onoff }: { tags: TagsRead; lit: LitTags; session: ViewSession; edits: boolean; systems: readonly string[]; onoff: () => void } = $props();
+  /** `of`: the tags that are lit, where it is tags; what a world holds or a ship can burn has none. */
+  let { marks: m, of, systems, onoff }: { marks: LitMarks; of?: { tags: TagsRead; lit: LitTags; session: ViewSession; edits: boolean }; systems: readonly string[]; onoff: () => void } = $props();
 
-  const m = $derived(litMarks(tags, lit));
   /** The category lit, or the one the lit tag is in: it says what shows. */
-  const group = $derived("group" in lit ? tags.groups.find((g) => g.id === lit.group) : groupOf(tags, lit.tag));
+  const group = $derived(!of ? undefined : "group" in of.lit ? of.tags.groups.find((g) => g.id === (of.lit as { group: string }).group) : groupOf(of.tags, (of.lit as { tag: string }).tag));
   const brightness = (hex: string) => {
     const [r, g, b] = [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
     return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
@@ -95,13 +95,13 @@
     {#each flags as f (f.key)}<span style:display="none" data-lit-flag={f.key}>{#each f.badges as b (b.tag)}<b class:named={b.name}>{b.name ?? ""}{#if b.picture}<TagMark colour="" picture={b.picture} size={14} />{/if}</b>{/each}</span>{/each}
   </div>
 {/if}
-<aside class="key" aria-label="Tags lit on the map" data-lit-key>
+<aside class="key" aria-label="{m.title} lit on the map" data-lit-key>
   <p><b>{m.title}</b><button type="button" onclick={onoff} aria-label="Turn off {m.title}" title="Turn it off" data-lit-off>×</button></p>
   <ul>
     {#each m.key as k (k.tag)}<li data-lit-tag-key={k.tag}>{#if k.picture}<i style:background={k.colour} aria-hidden="true"></i>{/if}<TagMark colour={k.colour} picture={k.picture} />{k.label}<span class="n">{k.count}</span></li>
     {:else}<li>Nothing carries it now.</li>{/each}
   </ul>
-  {#if group}<TagShow {group} {session} disabled={!edits} />{/if}
+  {#if group && of}<TagShow {group} session={of.session} disabled={!of.edits} />{/if}
 </aside>
 
 <style>

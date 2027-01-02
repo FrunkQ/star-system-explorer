@@ -49,6 +49,10 @@ pub struct VoyageSystem {
     /// Fuel the crew knows of here ("gas giant", "ice", "port").
     #[serde(default)]
     pub fuel: Vec<String>,
+    /// What each way of refuelling would really give here, where the place's
+    /// makeup is known (RF2); `fuel` then only names the ways.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sources: Option<Vec<crate::refuel::SourceAt>>,
     /// The crew has surveyed this system (so an empty `fuel` means dry).
     #[serde(default)]
     pub surveyed: bool,
@@ -511,6 +515,7 @@ pub fn plan_from_drift(
         name: "where it drifts".into(),
         xyz_pc: drift.at_pc,
         fuel: vec![],
+        sources: None,
         surveyed: true,
         fuel_odds: None,
         odds_from: String::new(),
@@ -938,7 +943,7 @@ pub fn search(
                     dead: false,
                 };
                 // Refuel here when the crew knows of fuel (or gambles on it).
-                let offer = set.refuel.offers(ship, &b.fuel);
+                let offer = set.refuel.offers_at(ship, b);
                 let known = offer.is_some();
                 let odds = b.fuel_odds.unwrap_or(0.0);
                 // The odds are of a giant, so a gamble needs a ship that can skim one.
@@ -1264,7 +1269,7 @@ fn refusals(
         .collect();
     // Fuel is known nearby but none of it suits this ship.
     let rules = &set.refuel;
-    if !known.is_empty() && known.iter().all(|s| rules.offers(ship, &s.fuel).is_none()) {
+    if !known.is_empty() && known.iter().all(|s| rules.offers_at(ship, s).is_none()) {
         let why = known
             .iter()
             .flat_map(|s| s.fuel.iter().map(move |e| (s, e)))
@@ -1274,7 +1279,7 @@ fn refusals(
                     "{} at {}: {name} {}",
                     rules.words(e),
                     nm(s),
-                    rules.usable(ship, e).err().unwrap_or_default()
+                    rules.refusal_at(ship, s, e)
                 )
             })
             .collect::<Vec<_>>()

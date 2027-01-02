@@ -263,6 +263,126 @@
    }
   },
   {
+   "id": "sse.surface.void_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "void_share",
+     "letter": "v"
+    }
+   ],
+   "constants": {
+    "G": "constants/G"
+   },
+   "params": [
+    {
+     "param": "most_hollow",
+     "letter": "vm",
+     "default": 0.58,
+     "range": [
+      0.0,
+      0.9
+     ],
+     "description": "empty share of the most hollow rocky body measured: Ryugu, gaps between its boulders and pores inside them (Grott et al. 2020)"
+    },
+    {
+     "param": "shut_pressure",
+     "letter": "ps",
+     "default": 50000000.0,
+     "range": [
+      100000.0,
+      10000000000.0
+     ],
+     "description": "weight at the middle that leaves no gaps, Pa: that of a rocky body 400 km across, above which asteroids show none (Carry 2012)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "mass",
+     "says": "the mass"
+    },
+    {
+     "port": "radius",
+     "says": "the radius"
+    }
+   ],
+   "references": [
+    "Carry, B. 2012, Planetary and Space Science 73, 98: density of asteroids; bodies under about 400 km can have large voids, the dwarf planets none. doi:10.1016/j.pss.2012.03.009",
+    "Grott, M., Biele, J. et al. 2020, JGR Planets 125, e2020JE006519: macroporosity and grain density of rubble pile asteroid (162173) Ryugu; bulk porosity 58 per cent. doi:10.1029/2020JE006519"
+   ],
+   "shown": "φ = φ₀ (1 − 3GM²/8πR⁴p₀)",
+   "equation": {
+    "name": "How hollow a small world could be",
+    "formula": "p = 3 * G * M * M / (8 * pi * R * R * R * R)\nv = vm * max(0, 1 - p / ps)",
+    "inputs": {
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "how heavy the world is"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "how far it is from the middle to the ground"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     },
+     "vm": {
+      "kind": "body.void_share",
+      "unit": "1",
+      "name": "how empty the most hollow body measured is"
+     },
+     "ps": {
+      "kind": "material.yield_strength",
+      "unit": "Pa",
+      "name": "the weight at the middle that squeezes every gap shut"
+     }
+    },
+    "outputs": {
+     "v": {
+      "kind": "body.void_share",
+      "unit": "1",
+      "name": "the most of the world that could be empty gaps"
+     }
+    },
+    "source": {
+     "text": "Carry, B. 2012, Planetary and Space Science 73, 98: density of asteroids",
+     "doi": "10.1016/j.pss.2012.03.009",
+     "where": "large voids below 400 km across, none in the dwarf planets; a straight line between is ours"
+    },
+    "explain": {
+     "curious": "A small moon can be a heap of rubble, half holes. Weigh it and it seems too light to be rock, though it is nothing but rock. A big world squeezes its holes shut.",
+     "science": "The pressure at the middle of an even ball, 3GM²/8πR⁴, against the one that leaves no gaps. It is the most a world could hide, not what it has."
+    },
+    "examples": [
+     {
+      "M": 1.06e+16,
+      "R": 11166.7,
+      "v": 0.5793321830410738
+     },
+     {
+      "M": 9.384e+20,
+      "R": 469700.0,
+      "v": 0.0
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.surface.ice_share_from_density",
    "version": "1.0.0",
    "cost": "trivial",

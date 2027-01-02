@@ -49,6 +49,14 @@ test("with no cloud, or cloud too high to watch it come out of, nobody on the gr
   }
 });
 
+test("a craft that never comes down is still up there when the film ends", () => {
+  const d = flight(0);
+  d.outcome = { ...d.outcome, result: "still-descending" };
+  const [tel, kernel] = [toTouchdown(d), d.telemetry];
+  assert.equal(tel.at(-1)!.altitude_m, kernel.at(-1)!.altitude_m);
+  assert.equal(tel.at(-1)!.t_s, kernel.at(-1)!.t_s);
+});
+
 test("no engine burns before the kernel lit it, though its samples stand ten seconds apart", () => {
   const d = flight(100);
   d.telemetry = d.telemetry.map((s) => (s.t_s >= 960 ? { ...s, thrust: 0.4, phase: "powered" } : s));

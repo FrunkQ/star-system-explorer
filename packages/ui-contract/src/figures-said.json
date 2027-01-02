@@ -216,6 +216,11 @@
      { "id": "si", "family": "si", "rungs": [{ "unit": "kg", "exponent": true }] },
      { "id": "imperial", "family": "imperial", "rungs": [{ "unit": "lb", "exponent": true }] }
     ],
+    "*.amount": [
+     { "id": "tonnes", "family": "scientific", "rungs": [{ "unit": "kg" }, { "unit": "tonne", "from": 1, "words": true, "exponent": true }] },
+     { "id": "si", "family": "si", "rungs": [{ "unit": "kg", "exponent": true }] },
+     { "id": "imperial", "family": "imperial", "rungs": [{ "unit": "lb", "exponent": true }] }
+    ],
     "*.water": [
      { "id": "oceans", "family": "scientific", "rungs": [{ "unit": "ocean_earth" }] },
      { "id": "si", "family": "si", "rungs": [{ "unit": "kg", "exponent": true }] },

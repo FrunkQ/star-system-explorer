@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { kernelsFor, placedOnly, setPictureBudget, pictureBudgetFor, knownAt, stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, DEFAULT_VIEW, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, levelOfPlace, type Level, LEVEL_SCALE, WHOLE_WEB_ID, FILAMENT_WEB_ID, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, viewByLevel, VIEW_BY_LEVEL, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingMoved, landingTitle, orbitTitle, ORBIT_SCREEN, safeHref, besideable } from "../../ui-contract/src/index.ts";
+  import { inAir, type AirWay, litMarks, litRefuel, litResource, navFor, subjectName, type WorldResources, kernelsFor, placedOnly, setPictureBudget, pictureBudgetFor, knownAt, stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, DEFAULT_VIEW, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, levelOfPlace, type Level, LEVEL_SCALE, WHOLE_WEB_ID, FILAMENT_WEB_ID, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, viewByLevel, VIEW_BY_LEVEL, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingMoved, landingTitle, orbitTitle, ORBIT_SCREEN, safeHref, besideable } from "../../ui-contract/src/index.ts";
   import { PLACE_SCREENS } from "./documents/scales.ts";
   import FlightFollower from "./run/FlightFollower.svelte";
   import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewContext, type ViewSession } from "../../ui-contract/src/index.ts";
@@ -224,11 +224,22 @@
     if (c.wire) savePref("wire", c.wire);
     if (c.wireDetail !== undefined) savePref("wire-detail", String(c.wireDetail));
   }
+  /** A view pressed for: the chart's two faces are one camera, so Chart tips over, or up to lie flat, before it is changed (CF1). */
+  let laying: ViewChoice | null = null;
+  function pressView(c: ViewChoice) {
+    const face = (v: ViewChoice | undefined) => (v && viewSpec && !("length" in viewSpec) ? viewOptions(viewSpec, v).chartFace : null);
+    const [from, to] = [face(ws.view), face(c)];
+    laying = null;
+    if (!levelPicture || !from || !to || from === to) return setView(c);
+    if (to === "turned") return levelPicture.turn(), setView(c);
+    laying = c;
+    levelPicture.lay(() => laying === c && ((laying = null), setView(c)));
+  }
   ws.turned = () => {
     if (ws.view?.seen !== "free") setView({ ...ws.view!, seen: "free" });
   };
   // A view's own press may set the choice for the viewer (the size comparison's Gallery opens in True).
-  ws.pickView = (c) => setView(c);
+  ws.pickView = (c) => pressView(c);
   // Orac is not connected yet (A2): its sample requests come from a fixture document.
   for (const r of (oracDoc as unknown as { requests: ChangeRequest[] }).requests) ws.fileRequest(r);
   let scene = $state<SystemScene>(base);
@@ -2076,11 +2087,33 @@
   let findAsk = $state.raw<{ q?: string; n: number; from?: HTMLElement | null } | null>(null);
   // What the campaign's own chains last put on or took off: the tags are read again where that moves.
   const tagged = $derived(JSON.stringify(Object.values(ws.own ?? {}).flatMap((rows) => rows.flatMap((r) => (r.tags ? [[r.flow, r.thing, r.tags]] : [])))));
+  const countedSystem = $derived(scene.system);
   $effect(() => {
-    const s = session;
+    const [s, system] = [session, countedSystem];
     void tagged;
     if (!s || s.seat.authority !== "gm") return void (ws.tags = null);
-    return followTags(s, (t) => (ws.tags = t));
+    return followTags(s, (t) => (ws.tags = t), system);
+  });
+  // RF1: what this system's worlds hold, read while a resource is lit.
+  let litWorlds = $state.raw<WorldResources[] | null>(null);
+  let litShip = $state("");
+  $effect(() => {
+    void ws.revision;
+    const [s, kind, system] = [session, ws.litResource, scene.system];
+    const ship = ws.litRefuel;
+    if (!s?.inventory || (!kind && !ship)) return void (litWorlds = null);
+    let live = true;
+    litWorlds = null;
+    void (async () => {
+      const known = ship ? await s.scene(ship.slice(0, ship.lastIndexOf("/"))) : null;
+      const craft = known?.ok ? known.scene.subjects.find((x) => x.address === ship) : undefined;
+      const nav = craft ? await navFor(s, craft) : undefined;
+      const r = ship && !nav ? null : await s.inventory!(system, undefined, nav ?? undefined);
+      if (!live) return;
+      litShip = craft ? subjectName(craft) : "this ship";
+      litWorlds = r?.ok ? r.worlds : [];
+    })();
+    return () => (live = false);
   });
   const lit = $derived(describeLight(litFromSystem(shown)));
   const lightNames = $derived(new Map(shown.subjects.map((x) => [x.address, x.label])));
@@ -3461,11 +3494,13 @@
     pickBody(address);
   }
   /** See a craft where it is (UR8): beside its world in True, or in the air it floats in. */
-  async function seeCraft(construct: string) {
-    const air = shipsFeed.now?.ships.find((x) => x.construct === construct && x.aloft && x.with);
-    if (!air) return void drive("camera", { address: construct, move: "frame" });
-    ws.airAsk = { id: construct, body: air.with! };
-    ws.select(air.with!);
+  async function seeCraft(construct: string, through?: { world: string; way: AirWay }) {
+    // What is docked with something afloat is seen with it.
+    const air = through ? undefined : inAir(shipsFeed.now?.ships, construct);
+    if (!air && !through) return void drive("camera", { address: construct, move: "frame" });
+    const body = through?.world ?? air!.with!;
+    ws.airAsk = { id: air?.construct ?? construct, body, ...(through ? { way: through.way } : {}) };
+    ws.select(body);
     await drive("screen", { screen: "surface" });
   }
   async function cameraAction(address: string, move: "frame" | "orbit" | "look-at" | "look-from") {
@@ -3580,6 +3615,15 @@
     lightTags: (l) => {
       if (l && !ws.tags) return "The campaign's tags are not read yet";
       ws.litTags = l;
+      if (l) ws.litResource = ws.litRefuel = null;
+    },
+    lightResource: (kind) => {
+      ws.litResource = kind;
+      if (kind) ws.litTags = ws.litRefuel = null;
+    },
+    lightRefuel: (ship) => {
+      ws.litRefuel = ship;
+      if (ship) ws.litTags = ws.litResource = null;
     },
     openJourney,
     travel,
@@ -3746,7 +3790,7 @@
 
   /** The context every view is mounted with (and a postcard's still is drawn with). */
   function viewContext(params: Record<string, Json> = {}): ViewContext {
-    return { get session() { return onWhatIf(session!, ws.branch?.id); }, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goBeside: (c) => void seeCraft(c), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), making: { desk: making, run: async (c, a) => { const r = await drive(c, a); return r.status === "done" ? undefined : r.why; } }, openScenario: (scenario) => void drive("scenario_open", { scenario }), setScenario: (figure, value) => void drive("scenario_set", { figure, value }), resetScenario: (figure) => void drive("scenario_reset", figure ? { figure } : {}), flyScenario: async (on) => { const r = await drive(on ? "scenario_fly" : "scenario_unfly"); return r.status === "done" ? undefined : r.why; }, toEdit: () => void drive("desk", { desk: "build" }), pages: { screens: PAGE_SCREENS, open: (a) => fromStart(a), get back() { return { to: about.start ? "the start sheet" : beforeAbout.scale === "workshop" ? (SCREENS[beforeAbout.screen]?.label ?? scene.title) : scene.title, go: () => void drive("back") }; } }, startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), lightTags: (l) => void drive("light_tags", l ?? {}), find: (query) => void drive("find", { query }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(oracHost ? { askOrac: (r: string) => void drive("agents", { orac: r }) } : {}), openHelp: (page) => void drive("help", { page }), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
+    return { get session() { return onWhatIf(session!, ws.branch?.id); }, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goBeside: (c, through) => void seeCraft(c, through), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), making: { desk: making, run: async (c, a) => { const r = await drive(c, a); return r.status === "done" ? undefined : r.why; } }, openScenario: (scenario) => void drive("scenario_open", { scenario }), setScenario: (figure, value) => void drive("scenario_set", { figure, value }), resetScenario: (figure) => void drive("scenario_reset", figure ? { figure } : {}), flyScenario: async (on) => { const r = await drive(on ? "scenario_fly" : "scenario_unfly"); return r.status === "done" ? undefined : r.why; }, toEdit: () => void drive("desk", { desk: "build" }), pages: { screens: PAGE_SCREENS, open: (a) => fromStart(a), get back() { return { to: about.start ? "the start sheet" : beforeAbout.scale === "workshop" ? (SCREENS[beforeAbout.screen]?.label ?? scene.title) : scene.title, go: () => void drive("back") }; } }, startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), lightTags: (l) => void drive("light_tags", l ?? {}), lightResource: (k) => void drive("light_resource", k ? { resource: k } : {}), lightRefuel: (s) => void drive("light_refuel", s ? { ship: s } : {}), find: (query) => void drive("find", { query }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(oracHost ? { askOrac: (r: string) => void drive("agents", { orac: r }) } : {}), openHelp: (page) => void drive("help", { page }), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
   }
   // The one picture behind the levels, and the wheel across them (UR4b, renderer stage/level-picture.ts).
   let between = $state<HTMLElement | undefined>();
@@ -3993,7 +4037,9 @@
     <main class="problem" aria-busy="true"><p>Opening the chart…</p></main>
   {:else}
     <div class="middle">
-      {#if ws.tags && ws.litTags && ws.screen !== "tags" && canLight(ws.tags, ws.litTags)}<LitKey tags={ws.tags} lit={ws.litTags} {session} edits={!deskTries(ws.desk)} systems={[base.system, ...adoptedSystems.map((a) => a.system)]} onoff={() => void drive("light_tags")} />{/if}
+      {#if ws.tags && ws.litTags && ws.screen !== "tags" && canLight(ws.tags, ws.litTags)}<LitKey marks={litMarks(ws.tags, ws.litTags)} of={{ tags: ws.tags, lit: ws.litTags, session, edits: !deskTries(ws.desk) }} systems={[base.system, ...adoptedSystems.map((a) => a.system)]} onoff={() => void drive("light_tags")} />{/if}
+      {#if litWorlds && ws.litResource}<LitKey marks={litResource(litWorlds, ws.litResource)} systems={[]} onoff={() => void drive("light_resource")} />{/if}
+      {#if litWorlds && ws.litRefuel}<LitKey marks={litRefuel(litWorlds, litShip)} systems={[]} onoff={() => void drive("light_refuel")} />{/if}
       <div class="between" bind:this={between} data-between-levels hidden></div>
       {#key ws.screen}
       <Stage
@@ -4002,7 +4048,7 @@
         lensId={lens.id}
         ahead={!!ahead}
         {viewSpec}
-        {setView}
+        setView={pressView}
         {chartMount}
         cardMount={mountFor("card")}
         {openings}

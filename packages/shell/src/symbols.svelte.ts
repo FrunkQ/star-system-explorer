@@ -9,7 +9,8 @@ import namesDoc from "./documents/symbology.names.json";
 import v3Tokens from "./documents/v3-colour-tokens.json";
 import { loadPref, savePref } from "./prefs.ts";
 
-export const SHIPPED: readonly SymbologyDoc[] = [diagrammatic, colourCoded, mixed] as unknown as SymbologyDoc[];
+/** What an untouched campaign opens with is first: the Symbols screen goes back to it. */
+export const SHIPPED: readonly SymbologyDoc[] = [colourCoded, diagrammatic, mixed] as unknown as SymbologyDoc[];
 export const CLASS_NAMES: Readonly<Record<string, string>> = namesDoc.names;
 
 function keptDocs(): SymbologyDoc[] {

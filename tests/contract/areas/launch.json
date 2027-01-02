@@ -74,5 +74,37 @@
   "lon_deg": 23.5,
   "to_lat_deg": 0.7,
   "craft": "moon-lander"
+ },
+ {
+  "op": "plan_visit",
+  "fixture": "Moon",
+  "quick": true,
+  "lat_deg": 0.7,
+  "lon_deg": 23.5,
+  "craft": {
+   "design": "fulmar"
+  },
+  "cargo_down_kg": 1000,
+  "deck": {
+   "name": "Pad 1",
+   "rated_kg": 100000,
+   "radius_m": 20
+  }
+ },
+ {
+  "op": "plan_visit",
+  "fixture": "Moon",
+  "quick": true,
+  "lat_deg": 0.7,
+  "lon_deg": 23.5,
+  "craft": {
+   "design": "fulmar"
+  },
+  "cargo_down_kg": -1,
+  "deck": {
+   "name": "Pad 1",
+   "rated_kg": 100000,
+   "radius_m": 20
+  }
  }
 ]

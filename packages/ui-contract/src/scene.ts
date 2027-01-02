@@ -212,6 +212,11 @@ export function childrenOf(scene: Pick<SystemScene, "subjects">, centre: string)
     .sort((a, b) => a.orbit!.a_au - b.orbit!.a_au);
 }
 
+/** The moons of `world` a ship can be sent to, nearest first: those with a mass, since the flight computer needs its pull. */
+export function moonsIn(scene: Pick<SystemScene, "subjects">, world: string): SceneSubject[] {
+  return childrenOf(scene, world).filter((s) => s.kind === "moon");
+}
+
 /** Every body in tree order: the primary, then each planet followed by its moons. */
 export function systemOrder(scene: Pick<SystemScene, "subjects">): SceneSubject[] {
   const out: SceneSubject[] = [];

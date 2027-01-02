@@ -344,7 +344,7 @@ branch?: string, } | { "op": "make_small_body", system: string, address: string,
  * what an implausible one would need. In a system with no
  * formation record the body is made of a designed field.
  */
-pair?: string, makeup?: Array<number>, structure?: string, spin_hours?: number, battered?: number, size_ratio?: number, } | { "op": "small_shape", system: string, address: string, diameter_km?: number, mass_kg?: number, ice?: number, spin_hours?: number, a_au?: number, } | { "op": "read_inventory", system: string, body?: string, kinds?: Array<string>, at_s?: bigint, } | { "op": "read_photometry", stars: unknown[], bands?: Array<string>, } | { "op": "survey_planets", survey: unknown, } | { "op": "read_nebulae", at_s: number, seed?: string, deaths?: unknown[], planetary?: unknown[], remnants?: unknown[], glows?: unknown[], 
+pair?: string, makeup?: Array<number>, structure?: string, spin_hours?: number, battered?: number, size_ratio?: number, } | { "op": "small_shape", system: string, address: string, diameter_km?: number, mass_kg?: number, ice?: number, spin_hours?: number, a_au?: number, } | { "op": "read_inventory", system: string, body?: string, kinds?: Array<string>, at_s?: bigint, ship?: unknown, } | { "op": "read_photometry", stars: unknown[], bands?: Array<string>, } | { "op": "survey_planets", survey: unknown, } | { "op": "read_nebulae", at_s: number, seed?: string, deaths?: unknown[], planetary?: unknown[], remnants?: unknown[], glows?: unknown[], 
 /**
  * Cool giants losing mass (`sse_nebula::outflow::GiantInput`): their
  * dusty shells (O3b).
@@ -533,9 +533,10 @@ branch?: string, } | { "op": "read_ground_character", system?: string, body?: st
  */
 branch?: string, } | { "op": "read_dams", system?: string, body?: string, fixture?: string, at_s?: number, quick?: boolean, wall?: Array<[number, number]>, crest_m?: number, through?: [number, number], height_m?: number, freeboard_m?: number, most?: number, near?: Array<[number, number]>, within_m?: number, storm?: DamStorm, } | { "op": "plan_descent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, lander: unknown, lat_deg: number, lon_deg: number, entry?: unknown, 
 /**
- * GC2: a built deck at the site, judged in place of the bare ground.
+ * GC2: a built deck at the site, judged in place of the bare ground. With `length_m` it is a
+ * runway, `radius_m` half its width: what rolls to a stop must do it in that length.
  */
-deck?: { name: string; rated_kg: number; radius_m: number; height_m?: number; catches?: boolean }, 
+deck?: { name: string; rated_kg: number; radius_m: number; length_m?: number; height_m?: number; catches?: boolean }, 
 /**
  * The rough air on the way down (the weather column's bands, metres
  * above the site): the answer then has `ride`, how far the craft
@@ -558,6 +559,16 @@ blast?: { exit_width_m: number; engines?: number; engine_ring_m?: number; nozzle
  * broken-by-the-splash. Left out: a site under a liquid is no place to land.
  */
 splash?: { hull: Record<string, unknown>; lean_deg?: number }, 
+/**
+ * FU1: fly it at a range of fuel loads instead of once. The answer then has `fuelling` in place of the
+ * flight: each load with what it burns and what it leaves, and the loads worth naming (`least`, `fill` with the
+ * reserve left, `most_left`, `heaviest`). With `flights` it stops early; give `flown` back to go on.
+ */
+loads?: { most_kg?: number; reserve?: number; leave_kg?: number; flown?: Record<string, unknown>[]; flights?: number }, 
+/**
+ * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+ */
+branch?: string, } | { "op": "plan_visit", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, craft: unknown, lat_deg: number, lon_deg: number, propellant_kg?: number, cargo_down_kg?: number, cargo_up_kg?: number, refuel_kg?: number, up?: unknown, deck?: { name: string; rated_kg: number; radius_m: number; length_m?: number; height_m?: number; catches?: boolean }, heading_deg?: number, orbit_m?: number, 
 /**
  * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
  */
@@ -598,6 +609,12 @@ pad_height_m?: number,
  * has `afloat`.
  */
 afloat?: boolean, 
+/**
+ * FU1: fly it at a range of fuel loads instead of once. The answer then has `fuelling` in place of the
+ * flight: each load with what it burns and what it leaves, and the loads worth naming (`least`, `fill` with the
+ * reserve left, `most_left`, `heaviest`). With `flights` it stops early; give `flown` back to go on.
+ */
+loads?: { most_kg?: number; reserve?: number; leave_kg?: number; flown?: Record<string, unknown>[]; flights?: number }, 
 /**
  * LA5: it leaves from the air in place of a pad, let go by what held it up: `{height_m}` over the ground, or a
  * craft as `plan_descent`'s `lander` gives one (`{design}`, `{build}`), from where its own gas bag holds it. The
@@ -789,7 +806,60 @@ brakes_n?: number,
 /**
  * How near the line's two ends may come before the craft touch, m.
  */
-meet_m?: number, run_s: number, } | { "op": "hang_line", 
+meet_m?: number, run_s: number, } | { "op": "plan_dive", 
+/**
+ * The world: its address, or a weather fixture's name.
+ */
+world: string, lat?: number, 
+/**
+ * How deep: the pressure of the level. Absent: where `station` floats, or where `ship` is in the air.
+ */
+bar?: number, 
+/**
+ * The station it goes to, by address: its level, and where over the world it is as the craft gets there.
+ */
+station?: string, 
+/**
+ * The craft's own address: it leaves and comes back to the orbit it goes round in, and in the air already
+ * (or docked to something there) only the climb is planned.
+ */
+ship?: string, 
+/**
+ * It comes from a parking orbit it is not in yet, on a journey planned ahead: where the record has it is not asked.
+ */
+ahead?: boolean, 
+/**
+ * Over what longitude it is to get to its level (default 0).
+ */
+lon?: number, 
+/**
+ * When it starts down, or up (default `at_s`).
+ */
+start_s?: number, 
+/**
+ * The craft, as `plan_descent`'s `lander` gives one.
+ */
+craft: { design: string } | { build: unknown, year?: number } | unknown, 
+/**
+ * What it has aboard in its parking orbit, t (default full).
+ */
+aboard_t?: number, 
+/**
+ * It hangs on a station there, its engines at rest; else they hold it up.
+ */
+docked?: boolean, 
+/**
+ * The most propellant it can take on there, t (default none).
+ */
+takes_t?: number, stays_s?: number, 
+/**
+ * The parking orbit, in the world's radii from its middle (default the one `ship` is in, else the planner's).
+ */
+parking_radii?: number, at_s?: number, 
+/**
+ * Tell where its hull really gives way too: the GM's alone, refused to any other seat. Without it only its makers' rating is told.
+ */
+true_limit?: boolean, } | { "op": "hang_line", 
 /**
  * The world whose air it is let down into: its address, or a weather fixture's name.
  */
@@ -918,6 +988,16 @@ aloft_bar?: number,
  */
 fill?: string, 
 /**
+ * Something already made that hangs under the envelope (DV2), t: a
+ * station or a ship given one; with no people asked for, that alone.
+ */
+hangs_t?: number, 
+/**
+ * What craft may weigh, docked to it at once, t: its envelope holds
+ * them up as well.
+ */
+docks_t?: number, 
+/**
  * What its dishes are for (BM7), ids of the rules' `radio.links`: who
  * it talks to and what it listens for. The answer's `links` say how
  * many dishes each takes and how wide; one whose distance is a share
@@ -1033,7 +1113,15 @@ fixture?: string, nav?: unknown, system?: string, at_s: bigint, } | { "op": "poi
 /**
  * The pressure round it, Pa; absent: none, in space.
  */
-outside_pa?: number, at_s: bigint, } | { "op": "destroy_craft", address: string, cause: string, at_m: { [key in string]?: [number, number, number] }, push_m_s2?: number, outside_pa?: number, 
+outside_pa?: number, at_s: bigint, } | { "op": "doors_of", address: string, visitor?: string, at_s: bigint, } | { "op": "ask_door", address: string, 
+/**
+ * The key of the part it is in.
+ */
+door: string, open: boolean, visitor?: string, 
+/**
+ * When that craft is through the door.
+ */
+through_s?: bigint, at_s: bigint, } | { "op": "destroy_craft", address: string, cause: string, at_m: { [key in string]?: [number, number, number] }, push_m_s2?: number, outside_pa?: number, 
 /**
  * Which way it points, where the record does not say.
  */
@@ -1051,7 +1139,7 @@ to_held_t?: number,
  * The game master's word that a hose was run (AT3): the two must be
  * held together, but a mount on the way need not name the line.
  */
-authored?: boolean, at_s: bigint, } | { "op": "staging_dv", stages: { construct?: string, dry_kg?: number, propellant_kg?: number, exhaust_m_s: number, drops?: boolean, thrust_n?: number, beside?: { construct?: string, dry_kg?: number, propellant_kg?: number, exhaust_m_s: number, drops?: boolean, thrust_n?: number }[] }[], payload?: Array<string>, payload_kg?: number, at_s: bigint, } | { "op": "intent_decide", proposal: string, approve: boolean, at_s?: bigint, } | { "op": "programs", at_s?: bigint, } | { "op": "attach_program", address: string, program: string, seat: string, at_s: bigint, } | { "op": "detach_program", address: string, at_s: bigint, } | { "op": "programs_step", at_s: bigint, } | { "op": "codes", scope: string, sheet?: string, at_s: bigint, } | { "op": "import_sector", text: string, format?: string, sheet?: string, apply: boolean, 
+authored?: boolean, at_s: bigint, } | { "op": "staging_dv", stages: { construct?: string, dry_kg?: number, propellant_kg?: number, exhaust_m_s: number, drops?: boolean, thrust_n?: number, beside?: { construct?: string, dry_kg?: number, propellant_kg?: number, exhaust_m_s: number, drops?: boolean, thrust_n?: number }[] }[], payload?: Array<string>, payload_kg?: number, at_s: bigint, } | { "op": "intent_decide", proposal: string, approve: boolean, at_s?: bigint, } | { "op": "programs", at_s?: bigint, } | { "op": "attach_program", address: string, program: string, seat?: string, at_s: bigint, } | { "op": "detach_program", address: string, at_s: bigint, } | { "op": "programs_step", at_s: bigint, } | { "op": "codes", scope: string, sheet?: string, at_s: bigint, } | { "op": "import_sector", text: string, format?: string, sheet?: string, apply: boolean, 
 /**
  * With `apply`: grow each world's whole system first (formation
  * pinned to the coded main world, giant and belt counts searched),

@@ -262,9 +262,14 @@ jobs:
       - run: node tests/ui/base-maker.e2e.mjs --screens ui-screens/base-maker
       # A drop ship brings a vehicle down, lets it go and leaves without it, a player's screen watching.
       - run: node tests/ui/drop-ship.e2e.mjs --screens ui-screens/drop-ship
+      - run: node tests/ui/ramp-down.e2e.mjs --screens ui-screens/ramp-down
       # A helicopter flown by hand past where the ground used to end, and why one stays down on the Moon.
       - run: node tests/ui/flying.e2e.mjs --screens ui-screens/flying
       - run: node tests/ui/base-afloat.e2e.mjs --screens ui-screens/base-afloat
+      # A ship dives to a station afloat and deeper, is watched going down, and is kept on a postcard there (DV1).
+      - run: node tests/ui/dive.e2e.mjs --screens ui-screens/dive
+      - run: node tests/ui/dive-seen.e2e.mjs --screens ui-screens/dive
+      - run: node tests/ui/air-postcard.e2e.mjs --screens ui-screens/dive
       - run: node tests/ui/base-yard.e2e.mjs --screens ui-screens/base-yard
       # A base by a lake has a dock and boats afloat, and never stands in the liquid; an older base gains vehicles as it grows.
       - run: node tests/ui/base-shore.e2e.mjs --screens ui-screens/base-shore
@@ -380,6 +385,8 @@ jobs:
       - run: node tests/ui/pack-pages.e2e.mjs --screens ui-screens/pack-pages
       # Tags (TG10): put on, told, held off, found, lit on the map in their colours, kept in Your tags, automatic ones.
       - run: node tests/ui/tags.e2e.mjs --screens ui-screens/tags
+      # Resources (RF1): what a world holds on its card, lit on the map, likely mines on its globe.
+      - run: node tests/ui/resources.e2e.mjs --screens ui-screens/resources
       # Consoles (CN1): what stays on each player's screen, secrets waiting for the GM; the big screen from any view.
       - run: node tests/ui/consoles.e2e.mjs --screens ui-screens/consoles
       - run: node tests/ui/big-screen.e2e.mjs --screens ui-screens/big-screen
@@ -410,7 +417,7 @@ jobs:
       matrix:
         include:
           - group: 1
-            tests: body-pictures bookmarks chart-feel clip cluster delivery editing embed foam galaxy galaxy-names galaxy3d groundworks hollows known-replay kernels known takeoff
+            tests: afloat body-pictures bookmarks chart-feel clip cluster delivery editing embed foam galaxy galaxy-names galaxy3d groundworks hollows known-replay kernels known takeoff
             expected: ""
           - group: 2
             tests: any-ship bug-hunt catch find-anywhere for-all-mankind landing-table listen mag pack-systems page-turn party picker place-notes place playbook power reference replay run-through view-controls

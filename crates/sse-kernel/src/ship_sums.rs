@@ -623,6 +623,8 @@ impl crate::Kernel {
             wares,
             aloft_bar,
             fill,
+            hangs_t,
+            docks_t,
             links,
         }: crate::protocol::args::BaseSums,
     ) -> Result<Response, Response> {
@@ -649,6 +651,11 @@ impl crate::Kernel {
         if let Some(id) = &people {
             if !rules.people.iter().any(|p| &p.id == id) {
                 return Err(err("bad_value", format!("no such people: {id}")));
+            }
+        }
+        for (what, t) in [("hangs_t", hangs_t), ("docks_t", docks_t)] {
+            if t.is_some_and(|t| !(t.is_finite() && t >= 0.0)) {
+                return Err(err("bad_value", format!("{what} must be zero or more")));
             }
         }
         let aloft = match aloft_bar {
@@ -682,6 +689,8 @@ impl crate::Kernel {
                 .filter(|(_, m)| *m > 0.0)
                 .collect(),
             fill,
+            hangs_kg: hangs_t.unwrap_or(0.0) * 1000.0,
+            docks_kg: docks_t.unwrap_or(0.0) * 1000.0,
         });
         let alloy =
             alloy_of(&self.observe.reference, &rules.wall.alloy).and_then(|a| a.yield_strength);

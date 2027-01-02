@@ -28,7 +28,7 @@ use sse_core::Address;
 use sse_reference::Reference;
 use std::collections::BTreeMap;
 
-pub const VERSION: &str = "composition-v1";
+pub const VERSION: &str = "composition-v2";
 
 /// The formation materials an element can ride in.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Serialize, Deserialize)]
@@ -85,6 +85,9 @@ pub struct Sheet {
     /// A gas envelope's elements by mass: hydrogen and helium at their
     /// protosolar shares (MP8c).
     pub gas: BTreeMap<String, f64>,
+    /// Each substance's elements by mass, for the gases of an air and the
+    /// liquid of a sea.
+    pub substances: BTreeMap<String, BTreeMap<String, f64>>,
     /// Isotopes with a protosolar share: id to (element, atom fraction of
     /// the element, mass in u), for isotope resources (helium-3).
     pub isotopes: BTreeMap<String, (String, f64, f64)>,
@@ -152,11 +155,20 @@ impl Sheet {
                 }
             }
         }
+        let substances: BTreeMap<String, BTreeMap<String, f64>> = r
+            .tables
+            .get("substances")
+            .into_iter()
+            .flat_map(|rows| rows.keys())
+            .map(|id| (id.clone(), mass_shares(r, id)))
+            .filter(|(_, shares)| !shares.is_empty())
+            .collect();
         let Some(rows) = r.tables.get("elements") else {
             return Sheet {
                 elements,
                 water,
                 gas,
+                substances,
                 isotopes,
             };
         };
@@ -201,6 +213,7 @@ impl Sheet {
             elements,
             water,
             gas,
+            substances,
             isotopes,
         }
     }
@@ -228,11 +241,33 @@ pub struct Bulk {
     pub water_kg: f64,
     /// Water at the surface now (oceans, ice caps), kg.
     pub surface_water_kg: f64,
+    /// Ice and water lying round the rock of an icy world, its sea apart, kg:
+    /// more than rock can hold in its minerals, so it is on the outside.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub ice_kg: f64,
     /// Air, kg (surface pressure times area over gravity).
     pub air_kg: f64,
     /// A gas envelope of hydrogen and helium, kg (MP8c).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub gas_kg: f64,
+    /// Its gas hides any ground (`sse_core::body::deep_envelope`): its rock,
+    /// metal and ice lie under it, and none of them is a crust to dig.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub buried: bool,
+    /// Each gas of the air by substance, kg, where its mix is known.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub gases: BTreeMap<String, f64>,
+    /// The sea's liquid where it is not water, with its mass, kg.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub other_sea: Option<(String, f64)>,
+    /// The metal is a measured or estimated core, so iron the core does not
+    /// hold is still to be found in the rock (`sse.composition.rock_iron`).
+    /// Formation's ledger and makeup facts already say where the metal went.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub metal_is_core: bool,
+    /// Materials nothing says the amount of: not known, which is not zero.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unknown: Vec<Material>,
     /// Al-26 heat per kg left after it formed (0 when unknown).
     pub al26_j_kg: f64,
     /// Where the materials came from, in words.
@@ -247,9 +282,50 @@ fn is_zero(x: &f64) -> bool {
 /// `M_ocean_earth`).
 pub const OCEAN_KG: f64 = sse_core::sheet::M_OCEAN_EARTH;
 
+fn is_water(liquid: &str) -> bool {
+    liquid == "h2o" || liquid == "water"
+}
+
+/// Water lying round the rock: all but the sea, on a world with more water
+/// than the density reading trusts rock to hide (`DENSITY_ICE_MIN_SHARE`).
+fn outer_ice_kg(mass: f64, water: f64, sea: f64) -> f64 {
+    if water >= crate::ice_ground::DENSITY_ICE_MIN_SHARE * mass {
+        (water - sea).max(0.0)
+    } else {
+        0.0
+    }
+}
+
+/// A mixture's density off the sheet in force, kg/m³.
+fn mixture_density(id: &str) -> Result<f64, String> {
+    sse_physics::row("mixtures", id)
+        .and_then(|r| sse_physics::row_number(&r, &["density"]))
+        .ok_or_else(|| format!("the sheet has no density for {id}"))
+}
+
+/// Each gas's share of the air's mass: its share by volume times its molar
+/// mass off the sheet in force, over the mix's own.
+fn gas_masses(mix: &BTreeMap<String, f64>, air_kg: f64) -> BTreeMap<String, f64> {
+    let physics = sse_physics::in_force();
+    let weighed: Vec<(&String, f64)> = mix
+        .iter()
+        .filter(|(_, x)| **x > 0.0)
+        .filter_map(|(g, x)| Some((g, x * physics.sheet().gas_molar_mass_kg_mol(g)?)))
+        .collect();
+    let total: f64 = weighed.iter().map(|(_, w)| w).sum();
+    if total <= 0.0 || air_kg <= 0.0 {
+        return BTreeMap::new();
+    }
+    weighed
+        .into_iter()
+        .map(|(g, w)| (g.clone(), air_kg * w / total))
+        .collect()
+}
+
 impl Bulk {
     /// From a surface body: metal is the core share, water its water share
-    /// or, failing that, its oceans as the outgassed part of what formation
+    /// (typed, or read off its density, `ice_ground::water_share`) or,
+    /// failing that, its oceans as the outgassed part of what formation
     /// left (Elkins-Tanton 2008's retained share), rock the rest.
     pub fn of_body(b: &crate::Body) -> Self {
         if let Some(mk) = &b.makeup {
@@ -257,14 +333,21 @@ impl Bulk {
         }
         let mass = b.mass_earth * M_EARTH;
         let radius = b.radius_earth * R_EARTH_MEAN;
-        let surface_water = b.oceans.max(0.0) * OCEAN_KG;
-        let water = if b.water_fraction > 0.0 {
-            b.water_fraction * mass
+        let sea = b.oceans.max(0.0) * OCEAN_KG;
+        let other_sea = b
+            .sea_liquid
+            .as_ref()
+            .filter(|l| sea > 0.0 && !is_water(l))
+            .map(|l| (l.clone(), sea));
+        let surface_water = if other_sea.is_some() { 0.0 } else { sea };
+        let icy = crate::ice_ground::water_share(b);
+        let water = if icy > 0.0 {
+            (icy * mass).max(surface_water)
         } else {
             surface_water / (1.0 - sse_formation::early::mantle_retained())
         };
         let solid = mass.min(mass - water).max(0.0);
-        let metal = b.core_mass_fraction.clamp(0.0, 1.0) * solid;
+        let metal = (b.core_mass_fraction.clamp(0.0, 1.0) * mass).min(solid);
         let g = sse_core::constants::g() * mass / (radius * radius).max(1.0);
         let air = if g > 0.0 {
             b.pressure_bar.max(0.0) * 1e5 * 4.0 * sse_core::math::PI * radius * radius / g
@@ -280,8 +363,20 @@ impl Bulk {
             carbon_kg: 0.0,
             water_kg: water,
             surface_water_kg: surface_water.min(water),
+            ice_kg: outer_ice_kg(mass, water, surface_water),
             air_kg: air,
             gas_kg: 0.0,
+            buried: b.deep_envelope,
+            gases: gas_masses(&b.air, air),
+            other_sea,
+            metal_is_core: true,
+            unknown: [
+                Some(Material::Carbon),
+                (water <= 0.0 && b.water_from_density).then_some(Material::Water),
+            ]
+            .into_iter()
+            .flatten()
+            .collect(),
             al26_j_kg: 0.0,
             source: "the body's core share and water".into(),
         }
@@ -301,6 +396,9 @@ impl Bulk {
         x.water_kg = mk.ice.clamp(0.0, 1.0) * mass;
         x.gas_kg = mk.gas.clamp(0.0, 1.0) * mass;
         x.surface_water_kg = x.surface_water_kg.min(x.water_kg);
+        x.ice_kg = outer_ice_kg(mass, x.water_kg, x.surface_water_kg);
+        x.metal_is_core = false;
+        x.unknown = vec![];
         x.source = "the body's makeup facts".into();
         x
     }
@@ -324,6 +422,9 @@ impl Bulk {
         self.carbon_kg *= k;
         self.water_kg *= k;
         self.surface_water_kg = self.surface_water_kg.min(self.water_kg);
+        // A giant has no outside for ice to lie on.
+        self.ice_kg = 0.0;
+        self.metal_is_core = false;
         self.gas_kg = (1.0 - zp) * self.mass_kg;
         self.source = format!("{} with a giant's envelope", self.source);
         Ok(self)
@@ -356,6 +457,13 @@ impl Bulk {
         self.carbon_kg = by_group[2] * k;
         self.water_kg = (by_group[3] + by_group[4] + by_group[5]) * k;
         self.surface_water_kg = self.surface_water_kg.min(self.water_kg);
+        self.ice_kg = if gas > 0.0 {
+            0.0
+        } else {
+            outer_ice_kg(self.mass_kg, self.water_kg, self.surface_water_kg)
+        };
+        self.metal_is_core = false;
+        self.unknown = vec![];
         self.source = "formation's ledger of what the body collected".into();
         self
     }
@@ -369,6 +477,9 @@ pub struct Reservoirs {
     pub crust_kg: f64,
     pub sea_kg: f64,
     pub air_kg: f64,
+    /// An icy world's ice and water round its rock, its sea apart.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub ice_kg: f64,
     /// A giant's hydrogen and helium envelope (MP8c).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub envelope_kg: f64,
@@ -376,7 +487,13 @@ pub struct Reservoirs {
 
 impl Reservoirs {
     pub fn total(&self) -> f64 {
-        self.core_kg + self.mantle_kg + self.crust_kg + self.sea_kg + self.air_kg + self.envelope_kg
+        self.core_kg
+            + self.mantle_kg
+            + self.crust_kg
+            + self.sea_kg
+            + self.air_kg
+            + self.ice_kg
+            + self.envelope_kg
     }
 }
 
@@ -473,17 +590,49 @@ pub fn compose(
     let w_h2o = if h_share > 0.0 { ci_h / h_share } else { 0.0 };
     let w_water = w_h2o + weight(Material::Water);
 
+    let strength = if bulk.radius_m > 0.0 {
+        sse_physics::run(
+            "sse.composition.separation_strength",
+            &[bulk.mass_kg, bulk.radius_m, bulk.al26_j_kg],
+        )?[0]
+    } else {
+        0.0
+    };
+    // Iron the core did not take is in the rock, as its oxide.
+    let iron = riders.iter().find(|e| e.id == "fe");
+    let rock_feo = match iron {
+        Some(fe) if bulk.metal_is_core && bulk.radius_m > 0.0 && w_rock > 0.0 && w_metal > 0.0 => {
+            let in_metal = share_in.run1(&[fe.ci, r("fe"), 0.0, w_metal])?;
+            sse_physics::run(
+                "sse.composition.rock_iron",
+                &[
+                    bulk.metal_kg,
+                    bulk.rock_kg,
+                    bulk.water_kg,
+                    bulk.radius_m,
+                    strength,
+                    in_metal,
+                    share_in.run1(&[fe.ci, r("fe"), 0.0, w_rock])?,
+                    fe.oxide_oxygen,
+                    mixture_density("formation-metal")?,
+                    mixture_density("surface-ice")?,
+                ],
+            )?[0]
+        }
+        _ => 0.0,
+    };
+
     // Mass of each element by the material it came in.
-    let mut by_mat: BTreeMap<String, [f64; 5]> = BTreeMap::new();
+    let mut by_mat: BTreeMap<String, [f64; 6]> = BTreeMap::new();
     let mut add = |id: &str, slot: usize, kg: f64| {
         if kg > 0.0 {
-            by_mat.entry(id.to_string()).or_insert([0.0; 5])[slot] += kg;
+            by_mat.entry(id.to_string()).or_insert([0.0; 6])[slot] += kg;
         }
     };
     for e in &riders {
         let (mat_kg, total, slot) = match e.rides_in {
             Material::Metal => (bulk.metal_kg, w_metal, 0),
-            Material::Rock => (bulk.rock_kg, w_rock, 1),
+            Material::Rock => (bulk.rock_kg * (1.0 - rock_feo), w_rock, 1),
             Material::Carbon => (bulk.carbon_kg, w_carbon, 2),
             Material::Water => (bulk.water_kg, w_water, 3),
             Material::Gas => continue,
@@ -498,6 +647,12 @@ pub fn compose(
         add(&e.id, slot, mat_kg * share[0]);
         add("o", slot, mat_kg * share[1]);
     }
+    if let Some(fe) = iron {
+        let feo = bulk.rock_kg * rock_feo;
+        let bound = fe.oxide_oxygen / (1.0 + fe.oxide_oxygen);
+        add("fe", 1, feo * (1.0 - bound));
+        add("o", 1, feo * bound);
+    }
     if w_water > 0.0 {
         let h2o_kg = bulk.water_kg * w_h2o / w_water;
         for (el, f) in &sheet.water.formula {
@@ -508,15 +663,13 @@ pub fn compose(
     for (el, f) in &sheet.gas {
         add(el, 4, bulk.gas_kg * f);
     }
-
-    let strength = if bulk.radius_m > 0.0 {
-        sse_physics::run(
-            "sse.composition.separation_strength",
-            &[bulk.mass_kg, bulk.radius_m, bulk.al26_j_kg],
-        )?[0]
-    } else {
-        0.0
-    };
+    // The air's own gases, where its mix is known.
+    for (gas, kg) in &bulk.gases {
+        for (el, f) in sheet.substances.get(gas).into_iter().flatten() {
+            add(el, 5, kg * f);
+        }
+    }
+    let air_known = !bulk.gases.is_empty();
     let metal_fraction = {
         let mr = bulk.metal_kg + bulk.rock_kg;
         if mr > 0.0 {
@@ -528,7 +681,7 @@ pub fn compose(
     let silicate_kg = bulk.rock_kg;
     let crust_fraction = if level != Level::Survey {
         None
-    } else if silicate_kg > 0.0 && bulk.radius_m > 0.0 {
+    } else if !bulk.buried && silicate_kg > 0.0 && bulk.radius_m > 0.0 {
         let v = sse_physics::run(
             "sse.composition.crust_fraction",
             &[bulk.radius_m, silicate_kg],
@@ -536,6 +689,19 @@ pub fn compose(
         Some(v[0])
     } else {
         Some(0.0)
+    };
+    // The part of a world that never separated keeps its elements mixed
+    // evenly, so a crust's depth of it holds them all.
+    let skin = match crust_fraction {
+        Some(_) if !bulk.buried && bulk.radius_m > 0.0 => sse_physics::run(
+            "sse.composition.unsorted_skin",
+            &[
+                bulk.radius_m,
+                sse_physics::setting("sse.composition.crust_fraction", "thickness")?,
+                strength,
+            ],
+        )?[0],
+        _ => 0.0,
     };
     let outgassed = if bulk.water_kg > 0.0 {
         (bulk.surface_water_kg / bulk.water_kg).clamp(0.0, 1.0)
@@ -565,22 +731,30 @@ pub fn compose(
                 // outgassed, the rest staying in the mantle.
                 let solid = kg[0] + kg[1] + kg[2];
                 let core = solid * to_core.run1(&[d, metal_fraction, strength])?;
-                let crust = (solid - core) * to_crust.run1(&[e, fc, strength])?;
+                let risen = (solid - core) * to_crust.run1(&[e, fc, strength])?;
+                let crust = risen + (solid - core - risen) * skin;
                 let up = kg[3] * outgassed;
                 let (sea, air) = if in_formula(id) {
                     (up, 0.0)
-                } else if bulk.air_kg > 0.0 {
+                } else if bulk.air_kg > 0.0 && !air_known {
                     (0.0, up)
                 } else {
                     (0.0, 0.0)
                 };
+                let air = air + kg[5];
+                let ice = if !bulk.buried && bulk.water_kg > 0.0 {
+                    (kg[3] * bulk.ice_kg / bulk.water_kg).min(kg[3] - sea)
+                } else {
+                    0.0
+                };
                 let envelope = kg[4];
-                let kept = sea + air + envelope;
+                let kept = sea + air + ice + envelope;
                 Ok(Reservoirs {
                     core_kg: core,
                     crust_kg: crust,
                     sea_kg: sea,
                     air_kg: air,
+                    ice_kg: ice,
                     envelope_kg: envelope,
                     mantle_kg: (total - core - crust - kept).max(0.0),
                 })
@@ -607,6 +781,9 @@ pub fn compose(
             "no formation run for this system, so its star's elements read as the Sun's".into(),
         );
     }
+    if bulk.unknown.contains(&Material::Water) {
+        stand_ins.push("nothing says how much water this body holds, so none is counted".into());
+    }
     if bulk.carbon_kg <= 0.0 {
         stand_ins.push("no carbon material known for this body, so no carbon".into());
     }
@@ -632,7 +809,10 @@ pub fn compose(
 
 // ---------------------------------------------------------------- MP8 deposits
 
-pub const HOLDINGS_VERSION: &str = "deposit-holdings-v1";
+pub const HOLDINGS_VERSION: &str = "deposit-holdings-v2";
+
+/// The deposit kind that holds ice, not ore.
+const COLD_TRAP: &str = "ice-shadowed";
 
 /// One element a deposit kind holds.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -654,11 +834,15 @@ pub struct Holding {
     pub elements: Vec<Held>,
 }
 
-/// One point deposit's share (an impact melt sheet, a cold trap).
+/// One place's share: a point deposit (an impact melt sheet, a cold trap) or
+/// a province, plate cells of one kind that touch, at its middle.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct PlaceHolding {
     pub id: String,
     pub kind: String,
+    pub lat_deg: f64,
+    pub lon_deg: f64,
+    pub footprint_km2: f64,
     pub elements: Vec<Held>,
 }
 
@@ -682,6 +866,46 @@ pub struct Holdings {
     pub crust: Vec<CrustSplit>,
     pub references: Vec<String>,
     pub stand_ins: Vec<String>,
+}
+
+/// Plate cells of one deposit kind that touch make one province: its cells,
+/// and the cell nearest its middle. Largest first.
+// plumbing: groups touching cells of a grid, no law of nature
+fn provinces(grid: &crate::plates::Grid, cells: &[u8], code: u8) -> Vec<(usize, usize)> {
+    let mut seen = vec![false; cells.len()];
+    let mut out = vec![];
+    for start in 0..cells.len().min(grid.len()) {
+        if seen[start] || cells[start] != code {
+            continue;
+        }
+        seen[start] = true;
+        let mut group = vec![start];
+        let mut at = 0;
+        while at < group.len() {
+            for c in grid.neighbours(group[at]) {
+                if c < cells.len() && !seen[c] && cells[c] == code {
+                    seen[c] = true;
+                    group.push(c);
+                }
+            }
+            at += 1;
+        }
+        let mut sum = [0.0; 3];
+        for c in &group {
+            for (k, x) in sum.iter_mut().enumerate() {
+                *x += grid.dirs[*c][k];
+            }
+        }
+        let near = |c: &usize| (0..3).map(|k| sum[k] * grid.dirs[*c][k]).sum::<f64>();
+        let middle = group
+            .iter()
+            .copied()
+            .reduce(|a, b| if near(&b) > near(&a) { b } else { a })
+            .unwrap_or(start);
+        out.push((group.len(), middle));
+    }
+    out.order_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    out
 }
 
 /// MP8: what a world's deposits hold, drawn from its crust (Survey
@@ -725,6 +949,7 @@ pub fn holdings(
             0.0
         }
     };
+    let grid = (layers.cell_n > 0).then(|| crate::plates::Grid::new(layers.cell_n));
     // Footprints: plate cells and point discs, per kind.
     let mut kinds: Vec<Holding> = vec![];
     let mut places: Vec<PlaceHolding> = vec![];
@@ -759,8 +984,25 @@ pub fn holdings(
             places.push(PlaceHolding {
                 id: d.id.clone(),
                 kind: kind.clone(),
+                lat_deg: d.lat_deg,
+                lon_deg: d.lon_deg,
+                footprint_km2: disc(d) / 1.0e6,
                 elements: held(disc(d))?,
             });
+        }
+        if let (Some(grid), true) = (&grid, cells > 0) {
+            for (n, middle) in provinces(grid, &layers.cell_deposit, code) {
+                let (lat_deg, lon_deg) = sse_core::sphere::lat_lon(grid.dirs[middle]);
+                let area = n as f64 * cell_area;
+                places.push(PlaceHolding {
+                    id: format!("{kind}@cell-{middle}"),
+                    kind: kind.clone(),
+                    lat_deg,
+                    lon_deg,
+                    footprint_km2: area / 1.0e6,
+                    elements: held(area)?,
+                });
+            }
         }
         kinds.push(Holding {
             kind: kind.clone(),
@@ -769,6 +1011,39 @@ pub fn holdings(
             // All of the ore: the block's amount of something the ore is made of whole.
             ore_kg: amount.run1(&[area, 1.0, 1.0])?,
             elements: held(area)?,
+        });
+    }
+    // Ice in permanent shadow lies on the ground: it is no part of the crust.
+    let traps: Vec<_> = layers
+        .deposits
+        .iter()
+        .filter(|d| d.kind == COLD_TRAP)
+        .collect();
+    let mut traps_kg = 0.0;
+    let mut traps_m2 = 0.0;
+    let ice_of = |kg: f64| {
+        vec![Held {
+            id: "h2o".into(),
+            kg,
+            grade: 1.0,
+        }]
+    };
+    for d in &traps {
+        let rr = d.radius_km * 1000.0;
+        let m2 = sse_core::math::PI * rr * rr;
+        let kg = sse_physics::run(
+            "sse.composition.cold_trap_ice",
+            &[m2, mixture_density("surface-ice")?],
+        )?[0];
+        traps_kg += kg;
+        traps_m2 += m2;
+        places.push(PlaceHolding {
+            id: d.id.clone(),
+            kind: COLD_TRAP.into(),
+            lat_deg: d.lat_deg,
+            lon_deg: d.lon_deg,
+            footprint_km2: m2 / 1.0e6,
+            elements: ice_of(kg),
         });
     }
     // Never more than the crust holds: scale each element down to it.
@@ -808,6 +1083,15 @@ pub fn holdings(
             disseminated_kg: have - held,
         });
     }
+    if !traps.is_empty() {
+        kinds.push(Holding {
+            kind: COLD_TRAP.into(),
+            places: traps.len(),
+            footprint_km2: traps_m2 / 1.0e6,
+            ore_kg: traps_kg,
+            elements: ice_of(traps_kg),
+        });
+    }
     let mut stand_ins = vec![
         format!(
             "one ore share ({:.1e}) for every kind, calibrated on Earth's porphyry copper; each kind's own endowment is not yet separate",
@@ -818,7 +1102,7 @@ pub fn holdings(
     let unheld: Vec<&str> = DEPOSITS[1..]
         .iter()
         .copied()
-        .filter(|k| !ores.kinds.contains_key(*k))
+        .filter(|k| !ores.kinds.contains_key(*k) && *k != COLD_TRAP)
         .collect();
     if !unheld.is_empty() {
         stand_ins.push(format!("not yet counted: {}", unheld.join(", ")));

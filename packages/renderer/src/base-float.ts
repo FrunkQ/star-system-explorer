@@ -106,6 +106,26 @@ export function makeFloating(o: OrbitOrder, rules: BaseDesignRules, palette: Par
   return { name: o.name, recipe: { format: "sse.build/1", name: o.name, crew: people, parts: out, running_lights: SIMPLE_LIGHTS }, station: null, style, rooms: rules.rooms.map((r) => ({ id: r.id, name: r.name, count: count.get(r.id) ?? 0 })).filter((r) => r.count), why };
 }
 
+/** A build of any kind hung under an envelope of its own, nose up (DV2): on a mast from the foremost thing in its middle
+ * line, as big as the kernel says its weight takes there. */
+export function hungUnder(r: BuildRecipe, lift: BaseSums["lift"]): BuildRecipe {
+  const R = lift?.radius_m ?? FLOAT.sinks_m;
+  const taken = new Set(r.parts.map((p) => p.key));
+  const own = (key: string): string => (taken.has(key) ? own(`${key}-up`) : key);
+  const [mast, bag] = [own("mast"), own("envelope")];
+  // Up the middle line from what the rest is built on.
+  let top = r.parts.find((p) => !p.on)?.key;
+  for (let n = top; n; n = r.parts.find((p) => p.on === n && p.place === "front" && !p.ring_m)?.key) top = n;
+  return {
+    ...r,
+    parts: [
+      ...r.parts,
+      { key: mast, part: "truss", length_m: near(FLOAT.clear * R), radius_m: near(Math.max(0.8, 0.02 * R)), ...(top ? { on: top } : {}), place: "front" },
+      { key: bag, part: "envelope", length_m: near(2 * R), radius_m: near(R), paint: lift?.fill === "hot" ? "#D9B48A" : "#E6E2D6", on: mast, place: "front" },
+    ],
+  };
+}
+
 /** What the air is like where it floats, what holds it up in it, and what that takes. */
 export function aloftWords(s: Pick<BaseSums, "aloft" | "lift">): string[] {
   const [a, l] = [s.aloft, s.lift];

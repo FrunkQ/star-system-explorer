@@ -32,6 +32,7 @@ fn sys(id: &str, x: f64) -> VoyageSystem {
         name: id.into(),
         xyz_pc: [x, 0.0, 0.0],
         fuel: vec!["skim".into()],
+        sources: None,
         surveyed: true,
         fuel_odds: None,
         odds_from: String::new(),

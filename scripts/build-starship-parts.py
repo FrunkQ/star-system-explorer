@@ -14,10 +14,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "spaceflight"))
+sys.path.insert(0, str(ROOT / "scripts"))
+import drop_ship  # noqa: E402
+import show_ship  # noqa: E402
 import working_vehicles  # noqa: E402
 
 OUT = ROOT / "store-packs" / "starship-parts" / "pack.json"
-VERSION = "0.1.3"
+VERSION = "0.1.4"
 # How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
 # intro and a how to use). Checked by tests/ui/store-packs.test.ts.
 INTRODUCTION = {
@@ -443,10 +446,8 @@ def fronts():
 # The light drop ship: base-parts' own Kittiwake drop ship drawn at the size of a small lander, with an engine that
 # throws its hydrogen about twice as fast, because a small hull holds little of it.
 LIGHT = 17.0 / 37.0
-# Where the Kittiwake's fins, wings and engine pods start, metres from its stern (the renderer's own placing of its recipe).
 # The light drop ship with full tanks and its cargo, and its hydrogen: the kernel's own sums of the recipe below.
-WET_KG, FUEL_KG = 19780.0, 8067.0
-FINS, WINGS, PODS = 2.5, (4.0, 18.0), (2.8, 16.8)
+WET_KG, FUEL_KG = 21280.0, 8827.0
 
 
 def kittiwake(pid):
@@ -454,9 +455,9 @@ def kittiwake(pid):
     return next(p for p in other["palette"]["parts"] if p["id"] == pid)
 
 
-def light(pid, of, name, mass, why, kind=None, more=None, **rest):
+def light(pid, of, name, mass, why, kind=None, more=None, like=None, **rest):
     """One of the Kittiwake's flat-sided parts at the light drop ship's size, in one size, with a mass."""
-    b = kittiwake(of)
+    b = like or kittiwake(of)
     sh = b["shape"]
     at = lambda q: {**q, "at": [round(v * LIGHT, 6) for v in q["at"]], "size_m": round(q["size_m"] * LIGHT, 6)}
     turn = b.get("motion")
@@ -471,33 +472,53 @@ def light(pid, of, name, mass, why, kind=None, more=None, **rest):
         grown = {"area_m2": geo(b["figures"]["area_m2"]["v"] * LIGHT**2, "m2", "worked out from its outlines")}
     elif "reach_m" in b["figures"]:
         grown = {"reach_m": geo(b["figures"]["reach_m"]["v"] * LIGHT, "m", "how far it stands below where it is fixed")}
-    return {"id": pid, "name": name, "kind": kind or b["kind"], "alone": False, "figures": {**grown, "mass_t": fig(mass, "t", why), **(more or {})},
-            "points": [at(q) for q in b["points"]],
+    if b["kind"] == "tank":
+        grown = {**grown, **{k: v for k, v in b["figures"].items() if k != "volume_m3"}}
+        rest = {"wall_material": b["wall_material"], **rest}
+    docks = [q for q in b["points"] if q["place"] == "port"]
+    return {"id": pid, "name": name, "kind": kind or b["kind"], "alone": False, "figures": {**grown, **({"mass_t": fig(mass, "t", why)} if mass else {}), **(more or {})},
+            # A docking port is one size whatever the ship.
+            "points": [*(at(q) for q in b["points"] if q not in docks), *((show_ship if like else drop_ship).docks(LIGHT) if docks else [])],
             "shape": {"hint": "box", "length_m": round(sh["length_m"] * LIGHT, 6), "radius_m": round(sh["radius_m"] * LIGHT, 6), "span_m": round(2 * sh["radius_m"] * LIGHT, 6),
-                      "solids": sh["solids"], "shape_src": "base-parts' " + of + ", smaller"},
+                      "solids": sh["solids"], "shape_src": "ours" if like else "base-parts' " + of + ", smaller"},
             "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "comes in one size (ours)"}, **({"motion": turn} if turn else {}), **rest,
             "year": YEAR, "year_src": "ours: a future in which fusion ships are ordinary"}
+
+
+TILE = "ours: 10 kg for each square metre of tile, about what a reusable tile and its glue weigh"
+
+
+def gas_core(pid, name, like=None):
+    return light(pid, "engine-particle-bed", name, 0.45,
+        "ours, and the one guess here: the 1968 study's engine pushes 1.3 times its own weight, this one about twenty", more={
+            "thrust_n": fig(90e3, "N", "ours: four lift the light drop ship at a little under twice Earth's pull"),
+            "exhaust_km_s": fig(18.338, "km s-1", "1,870 s: the closed gas core (nuclear light bulb) of the 1968 study, whose uranium burns as a gas behind clear walls", "cited", "mclafferty1968")},
+        mix="uranium-235", carries=["hydrogen"], energy_from="fuel",
+        like=like, where={"light": "a bright pale plume of hydrogen", "heat": "its hydrogen cools the walls on the way in and carries the heat out", "momentum": "pushes on its own exhaust", "energy": "uranium-235 split, kept behind clear walls"})
+
+
+def avocet_parts():
+    tank = kittiwake("armour-tank")
+    wall = {"figures": {k: v for k, v in tank["figures"].items() if k != "volume_m3"}, "wall_material": tank["wall_material"]}
+    parts, pod = show_ship.parts(light, TILE, LIGHT, wall)
+    return [*parts, gas_core("avocet-pod", "Gas-core nuclear rocket in a polished pod", pod)]
 
 
 def light_drop_ship():
     skin = kittiwake("belly-tiles")["figures"]["area_m2"]["v"] * LIGHT**2 / 2
     plate = kittiwake("pod-tiles")["figures"]["area_m2"]["v"] * LIGHT**2 / 2
-    tile = "ours: 10 kg for each square metre of tile, about what a reusable tile and its glue weigh"
     lamp = kittiwake("floodlight")
     keep = {"light": "none", "heat": "none", "momentum": "none", "energy": "uranium-235, kept apart in small slugs until it is burnt"}
     return [
         body("uranium-magazine", "Uranium magazine", "store", 0.8, 0.3, "ours: a shielded drum of small slugs", lines=FEED, side_ports=0, fixed=True,
              mass=(0.12, "ours: the drum, empty"), holds={"of": "uranium-235", "kg": 20.0}, where=keep),
         light("light-drop-hold", "armour-hold", "Light drop ship hold", 1.3, "ours: about 55 kg for each cubic metre, half as much again as the Multi-Purpose Logistics Module: the bay, its doors and the hull's main frame"),
-        light("light-drop-tiles", "belly-tiles", "Light drop ship belly tiles", 0.01 * skin, tile),
-        light("light-drop-pod-tiles", "pod-tiles", "Light drop ship engine pod tiles", 0.01 * plate, tile),
-        light("light-drop-foot", "folding-foot", "Light drop ship foot", 0.06, "ours: four of them, a few hundredths of the landed weight together"),
-        light("gas-core-pod", "engine-particle-bed", "Gas-core nuclear rocket in a swinging pod", 0.45,
-              "ours, and the one guess here: the 1968 study's engine pushes 1.3 times its own weight, this one about twenty", more={
-                  "thrust_n": fig(90e3, "N", "ours: four lift the light drop ship at a little under twice Earth's pull"),
-                  "exhaust_km_s": fig(18.338, "km s-1", "1,870 s: the closed gas core (nuclear light bulb) of the 1968 study, whose uranium burns as a gas behind clear walls", "cited", "mclafferty1968")},
-              mix="uranium-235", carries=["hydrogen"], energy_from="fuel",
-              where={"light": "a bright pale plume of hydrogen", "heat": "its hydrogen cools the walls on the way in and carries the heat out", "momentum": "pushes on its own exhaust", "energy": "uranium-235 split, kept behind clear walls"}),
+        # Weighed by what is in it, as any cabin is.
+        light("light-drop-cabin", "armour-cabin", "Light drop ship cabin", None, None),
+        light("light-drop-tiles", "belly-tiles", "Light drop ship belly tiles", 0.01 * skin, TILE),
+        light("light-drop-pod-tiles", "pod-tiles", "Light drop ship engine pod tiles", 0.01 * plate, TILE),
+        light("light-drop-leg", "engine-leg", "Light drop ship leg", 0.06, "ours: four of them, a few hundredths of the landed weight together"),
+        gas_core("gas-core-pod", "Gas-core nuclear rocket in a swinging pod"),
         {**{k: v for k, v in lamp.items() if k != "to_read"}, "id": "landing-lamp", "name": "Landing lamp",
          "figures": {**lamp["figures"], "mass_t": fig(0.005, "t", "ours: 5 kg")}},
     ]
@@ -508,46 +529,52 @@ def carried_dropship():
     whole, half = 37.0, 6.2
     out = []
 
-    def add(pid, x=0.0, y=0.0, z=0.0):
+    def add(pid, x=0.0, y=0.0, z=0.0, n=32):
         sh = kittiwake(pid)["shape"]
-        for b in sh["solids"]:
+        for b in sh["solids"][:n]:
             out.append({**({"tone": b["tone"]} if "tone" in b else {}), "stations": [
                 {"at": round((x + st["at"] * sh["length_m"]) / whole, 6), "corners": [[round((y + cy * sh["radius_m"]) / half, 6), round((z + cz * sh["radius_m"]) / half, 6)] for cy, cz in st["corners"]]}
                 for st in b["stations"]]})
 
-    for pid, x in (("armour-tail", 0), ("armour-tank", 9), ("armour-hold", 23), ("armour-cabin", 27), ("armour-nose", 32), ("belly-tiles", 0)):
-        add(pid, x)
-    add("tail-fins", FINS)
-    for x in WINGS:
-        add("stub-wings", x)
-    for x in PODS:
+    # A part holds 32 bodies at most, so of what is bolted on it keeps what is seen from across a hangar.
+    for pid, x in (("armour-hold", 0), ("armour-tail", 5.5), ("armour-tank", 14), ("armour-cabin", 26.8), ("armour-nose", 32), ("belly-tiles", 0)):
+        add(pid, x, n=3 if pid == "armour-cabin" else 1)
+    add("armour-works", 0, n=1)
+    add("tail-fins", 2.5, n=2)
+    for x in drop_ship.ARMS:
+        add("engine-arms", x, n=4)
+    for x in drop_ship.PODS:
         for y in (9.4, -9.4):
-            add("engine-particle-bed", x, y)
-            add("pod-tiles", x + 0.565 * 6.2 - 2.7, y, -1.4)
+            add("engine-particle-bed", x, y, n=2)
+            add("pod-tiles", x, y, -1.4)
     d = body("carried-dropship", "Dropship, carried", "pod", 17.0, half * LIGHT, "", lines=CREW, side_ports=0, fixed=True,
-             mass=(19.8, "ours: the light drop ship with full tanks, as cargo: its engines and tanks do not count in the ship's"))
+             mass=(21.3, "ours: the light drop ship with full tanks, as cargo: its engines and tanks do not count in the ship's"))
     d["figures"].pop("volume_m3")
     d["shape"] = {"hint": "box", "length_m": 17.0, "radius_m": round(half * LIGHT, 6), "span_m": round(2 * half * LIGHT, 6), "solids": out, "shape_src": "base-parts' Kittiwake drop ship, smaller, in one piece"}
     return d
 
 
-def dunlin():
+def light_ship():
     """The light drop ship to fly: the Kittiwake's own recipe with every distance shortened, and the light parts in it."""
     d = json.loads(json.dumps(next(x for x in json.loads((ROOT / "packs/base-parts/pack.json").read_text(encoding="utf-8"))["provides"]["other"]["designs"] if x["id"] == "kittiwake")))
+    d.pop("sizes", None)  # its own are for its own build, and this one is smaller
     name = "Dunlin light drop ship"
-    swap = {"armour-hold": "light-drop-hold", "belly-tiles": "light-drop-tiles", "pod-tiles": "light-drop-pod-tiles", "folding-foot": "light-drop-foot",
+    swap = {"armour-hold": "light-drop-hold", "armour-cabin": "light-drop-cabin", "belly-tiles": "light-drop-tiles", "pod-tiles": "light-drop-pod-tiles", "engine-leg": "light-drop-leg",
             "engine-particle-bed": "gas-core-pod", "floodlight": "landing-lamp"}
     parts = [q for q in d["made"]["build"]["parts"] if q["part"] != "beacon"]
     for q in parts:
-        for k in ("ring_m", "out_m"):
+        for k in ("ring_m", "out_m", "sink_m"):
             if k in q:
                 q[k] = round(q[k] * LIGHT, 6)
         if q["part"] in swap:
             q["part"] = swap[q["part"]]
-        else:
+        elif not q["part"].startswith("docking-port"):
             sh = kittiwake(q["part"])["shape"]
             q["length_m"], q["radius_m"] = round(sh["length_m"] * LIGHT, 6), round(sh["radius_m"] * LIGHT, 6)
-    parts.append({"key": "magazine", "part": "uranium-magazine", "on": "hold", "place": "bay"})
+    if "door" in parts[0]:
+        parts[0]["door"] = {**parts[0]["door"], **{k: round(parts[0]["door"][k] * LIGHT, 3) for k in ("long_m", "across_m")}}
+    # Up under the hold's roof, out of the way of what is loaded.
+    parts.append({"key": "magazine", "part": "uranium-magazine", "on": "hold", "place": "hull", "along": 0.5, "clock_deg": 0, "out_m": -2.3})
     look = d["look"]
     look["soot_m"] = round(look["soot_m"] * LIGHT, 3)
     look["bands"] = [{k: ([round(v * LIGHT, 3) for v in b[k]] if k in ("x", "z") else b[k]) for k in b} for b in look["bands"]]
@@ -558,6 +585,17 @@ def dunlin():
             "lander": {**d["lander"], "name": name, "mass_kg": WET_KG, "area_m2": round(300 * LIGHT**2, 1), "nose_radius_m": round(4 * LIGHT, 2),
                        "engine": {"thrust_n": 330e3, "isp_s": 1700.0, "propellant_kg": FUEL_KG, "vacuum_thrust_n": 360e3, "vacuum_isp_s": 1870.0}},
             "made": {"build": {**d["made"]["build"], "name": name, "crew": 2, "cargo_t": 2.0, "parts": parts}}}
+
+
+def avocet():
+    """The Dunlin's elegant sister: the same engines and work, a body to be looked at."""
+    d, name = light_ship(), "Avocet light drop ship"
+    # As the Dunlin's: the kernel's own sums of its recipe.
+    wet, fuel = 21662.0, 8872.0
+    about = ("The Dunlin's work in evening dress: a pearl hull over black tiles, a long glass canopy, arched wings and polished engines on gold pins. "
+             "Each engine stands on the hoop round its own nozzle. Its forward engines sit closer in than its after ones, so their flames pass under the arches of the wings.")
+    return {**d, "id": "sse.starship-parts.avocet", "name": name, "about": about, "look": show_ship.LOOK, "states": show_ship.states(), "lander": {**d["lander"], "name": name, "mass_kg": wet, "area_m2": round(show_ship.planform() * LIGHT**2, 1), "engine": {**d["lander"]["engine"], "propellant_kg": fuel}},
+            "made": {"build": {**d["made"]["build"], "name": name, "parts": show_ship.recipe(LIGHT)}}}
 
 
 def carrier():
@@ -683,7 +721,7 @@ def star_drive_fittings():
 
 def build():
     parts = [*drives(), radiator("radiator-vane", "Radiator vane", 0.4, "ours: a blade that narrows to its tip"), radiator("radiator-sail", "Radiator sail", 0.08, "ours: a kite; carry its tip forward or aft to shape it"),
-             *power(), fuel_flask(), entry_shield(), *jump(), *rooms(), *cargo(), *weapons(), *fittings(), *hauling(), *housings(), gun_house(True), gun_house(False), *fronts(), carried_dropship(), *light_drop_ship(), *carrier(), *star_drive_fittings()]
+             *power(), fuel_flask(), entry_shield(), *jump(), *rooms(), *cargo(), *weapons(), *fittings(), *hauling(), *housings(), gun_house(True), gun_house(False), *fronts(), carried_dropship(), *light_drop_ship(), *avocet_parts(), *carrier(), *star_drive_fittings()]
     return {
         "format": "sse.pack/2", "id": "sse.starship-parts", "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1", "licence": "CC-BY-4.0",
         "provides": {"other": {
@@ -694,7 +732,7 @@ def build():
                 "fictional": True, "note": "Written by scripts/build-starship-parts.py.",
             },
             "palette": {"parts": parts},
-            "designs": [dunlin()],
+            "designs": [light_ship(), avocet()],
             "sources": SOURCES,
         }},
     }

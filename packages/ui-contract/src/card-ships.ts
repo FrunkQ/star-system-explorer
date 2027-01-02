@@ -108,7 +108,7 @@ function piecesTogether(logs: ReadonlyMap<string, readonly Json[]>, at_s: number
 }
 
 /** A craft that may go on a card: at a world, or between the stars. */
-type OnCard = Pick<ShipNow, "construct" | "name" | "held">;
+type OnCard = Pick<ShipNow, "construct" | "name" | "kind" | "with" | "held">;
 /** Clear of every world and taken beside another craft, those this near it are what the picture has in it, metres. */
 const BESIDE_M = 1e6;
 type Reads = Pick<ViewSession, "shipsAt" | "resolvedSystem" | "flightLog">;
@@ -133,7 +133,12 @@ export async function shipsForCard(session: Reads, o: { system: string; at_s: nu
   const clear = (s: ShipNow) => ["star", o.system].includes(s.near?.with ?? s.with ?? "");
   const shot = now.ships.ships.find((s) => s.construct === o.first && s.near && clear(s));
   const byShot = (s: ShipNow) => !!shot && clear(s) && Math.hypot(...s.r_m.map((x, k) => x - shot.r_m[k]!)) < BESIDE_M;
-  let own: OnCard[] = far !== undefined ? out : now.ships.ships.filter((s) => s.source === "record" && (s.near || s.aloft) && (o.worlds.has(s.near?.with ?? s.with ?? "") || byShot(s)));
+  // One docked at a station afloat in a world's air says only what it is docked with: it is where that is (DV1).
+  const moored = (s: ShipNow) => {
+    const at = s.kind === "docked" && !s.near ? now.ships.ships.find((x) => x.construct === s.with) : undefined;
+    return at?.aloft && at;
+  };
+  let own: OnCard[] = far !== undefined ? out : now.ships.ships.filter((s) => s.source === "record" && ((w) => (w.near || w.aloft) && (o.worlds.has(w.near?.with ?? w.with ?? "") || byShot(w)))(moored(s) || s));
   // As the players know it: the craft they are shown, by the names they are given.
   const called = new Map<string, string>();
   if (o.hides) {
@@ -154,7 +159,10 @@ export async function shipsForCard(session: Reads, o: { system: string; at_s: nu
     return false;
   };
   // What holds a craft goes with it, or it would have nothing to be held by; the one the camera is beside goes first.
-  const holder = (s: OnCard): OnCard => (s.held && by.has(s.held.on) && own.includes(by.get(s.held.on)!) ? holder(by.get(s.held.on)!) : s);
+  const holder = (s: OnCard): OnCard => {
+    const on = by.get(s.held?.on ?? (s.kind === "docked" ? s.with : undefined) ?? "");
+    return on && own.includes(on) ? holder(on) : s;
+  };
   const groups = new Map<OnCard, OnCard[]>();
   for (const s of own) groups.set(holder(s), [...(groups.get(holder(s)) ?? []), s]);
   const has = (g: OnCard[]) => g.some((s) => s.construct === o.first);

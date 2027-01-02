@@ -163,3 +163,5 @@ quiet redo_world # drops what the kernel kept of a world and says so; the next r
 quiet starts_preview # says for how many things a changed start would run, asked of their facts: no physics number of its own
 quiet enter_sheet # copies a catalogue sheet's printed values into the record; reads no physics
 quiet read_eclipse # its laws are five blocks run in two flows, so an edit to a block or a flow moves it; every size, distance and air it needs comes with the ask, so it reads no sheet number to nudge
+quiet doors_of # which doors a craft has, how each stands and whether another goes in: the design's own metres, the record and its dates, never a physics number
+quiet ask_door # writes that a door was asked to open or shut, at a date; reads no physics

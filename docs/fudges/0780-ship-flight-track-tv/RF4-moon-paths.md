@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| RF4-moon-paths | `IN_PLANE` (2%) and `Stretch` in `crates/sse-nav/src/moons.rs`: paths between moons, and their joins | One pull at a time (the moon's, then the planet's, then the star's). A second moon less than 2% out of the first one's plane is met by closing the miss in a straight line across the flight, and the small gap where one pull hands over to the next is closed the same way | One path serves the plan and the flight, and is quick enough to draw every moment. Trips flown this way burn within 1% of their plan | A flight summed step by step under every pull at once, aimed again until it meets the moon | stand-in |

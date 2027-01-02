@@ -24,9 +24,9 @@ export const fromPresent = (s: number | bigint): bigint => PRESENT_S + (typeof s
  * the present. A fixture keeps its own clock and is passed as it is.
  */
 export const FLIGHT_OPS: ReadonlySet<string> = new Set([
-  "plan_route", "log_flight", "flight_log", "solve_flight", "can_fly", "places_for", "commit_flight", "change_flight",
+  "plan_route", "log_flight", "flight_log", "solve_flight", "can_fly", "places_for", "commit_flight", "change_flight", "plan_dive",
   "flight_now", "flight_figures", "ships_at", "flight_track", "ship_at_world", "jump_map", "window_view", "plan_voyage",
-  "mount_construct", "release_construct", "line_construct", "point_construct", "transfer_propellant", "craft_limits", "destroy_craft", "amend_break",
+  "mount_construct", "release_construct", "line_construct", "point_construct", "transfer_propellant", "craft_limits", "destroy_craft", "amend_break", "doors_of", "ask_door",
 ]);
 
 /**
@@ -40,7 +40,7 @@ const ALWAYS_DATES: ReadonlySet<string> = new Set(["epoch_s", "arrive_s", "depar
  * names count from a departure (a course's burns, hazards and slingshot pass, a computer strip's spans), so they are
  * left as they are (the kernel's own types say which: a log's dates are whole i64, a course's offsets are doubles).
  */
-const SCOPED_DATES: ReadonlySet<string> = new Set(["at_s", "from_s", "to_s"]);
+const SCOPED_DATES: ReadonlySet<string> = new Set(["at_s", "from_s", "to_s", "through_s"]);
 const DATED_PARTS: ReadonlySet<string> = new Set(["piece", "event", "legs"]);
 
 const TWO_53 = 2 ** 53;

@@ -37,6 +37,7 @@
     ongpu,
     onmetered,
     ontimes,
+    onshown,
     onport,
     picture = null,
     place = null,
@@ -79,6 +80,8 @@
     onmetered?: (m: CameraMetered | null) => void;
     /** Told how many times longer the neighbourhood's own exposure is than the sky's behind it. */
     ontimes?: (times: number) => void;
+    /** Told how clearly each near star shows, 0 (not at all) to 1, in tenths, when any of them changes. */
+    onshown?: (shown: ReadonlyMap<string, number>) => void;
     onport?: (p: ViewPort | null) => void;
     /** The one picture behind the levels (renderer stage/level-picture.ts), in place of a canvas of its own: the wheel then
      * goes on out to our galaxy, where it is known where in it this is (`place`). */
@@ -112,6 +115,7 @@
   let metered = $state.raw<CameraMetered | null>(null);
   let told = 0;
   let saidTimes = 0;
+  let saidShown: number[] = [];
   const PC_M = constant("pc");
   /** The camera as it stands in the map's own frame: a flown one is an eye and a line of sight. */
   const whole = (c: OrbitCam): OrbitCam => {
@@ -228,6 +232,15 @@
       untrack(() => ontimes?.(light.times));
     }
     const fin = fr.quality?.params["finish"] ?? {};
+    // The eye's stars are already at the scale the eye sees points by.
+    const exposure = skyLight === "eye" ? 1 : exposureScale(camera, metered?.auto_s, metered?.eye_scale);
+    if (onshown) {
+      const tenths = Array.from(light.shown, (x) => Math.round(10 * Math.min(1, x * exposure)));
+      if (tenths.length !== saidShown.length || tenths.some((x, i) => x !== saidShown[i])) {
+        saidShown = tenths;
+        untrack(() => onshown(new Map(tenths.map((x, i) => [field.near.address[i]!, x / 10]))));
+      }
+    }
     return {
       scene: {
         look: "true",
@@ -239,8 +252,7 @@
         space: true,
         ground: NO_LIGHT,
         finish: {
-          // The eye's stars are already at the scale the eye sees points by.
-          exposure: skyLight === "eye" ? 1 : exposureScale(camera, metered?.auto_s, metered?.eye_scale),
+          exposure,
           ...(grade ? { grade } : {}),
           ...(typeof fin["glare_rungs"] === "number" ? { rungs: fin["glare_rungs"] } : {}),
           ...(typeof fin["glare_scale"] === "number" ? { glare_scale: fin["glare_scale"] } : {}),

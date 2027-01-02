@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| RF4-moon-day | `settled` in `crates/sse-nav/src/moonlegs.rs`: `LAP_STEPS` 16, `TRIES` 12, `TURNS_WATCHED` 1.5 | A trip from a moon to another planet is first priced as if the moon stood where its motion helps most; then the day is moved within one lap of the moon to the best of 16 places. Spirals are followed for their last turn and a half round the planet | A moon goes round in days and a trip between planets takes years, so the lap hardly changes the trip | The leaving day and the moon's place searched together, with the whole spiral followed | stand-in |

@@ -1265,7 +1265,7 @@ pub fn lumps_m(b: &Body) -> f64 {
     let x = [
         r,
         mass,
-        crate::ice_ground::water_share(b).clamp(0.0, 1.0),
+        crate::ice_ground::weak_share(b).clamp(0.0, 1.0),
         ice.density,
         rock.density,
         ice.strength,

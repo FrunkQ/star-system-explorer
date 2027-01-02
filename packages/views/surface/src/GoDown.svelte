@@ -9,20 +9,22 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { builtModel, createStage, drawGlares, drawHung, nameInk, type NameInk, type SeenLamp, LOOK_DOWN, standOff, insideAirLayer, readFromHere, skyTable, drawInside, type InsideAirGpu, type InsideView, type LevelPicture, type Stage, type StageFrame, levelAt, pressureAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type OrbitCam, type SkyTable, type BuildRecipe, type BuiltModel } from "../../../renderer/src/index.ts";
-  import { dropInk, fallsPast, strokesPast } from "../../../renderer/src/from-here.ts";
-  import { fallingName, pictureNow, readPartsFile, say, sayNumber, shipChoices, type PartsPalette, type LineHangs, type ViewSession, stackPalette } from "../../../ui-contract/src/index.ts";
+  import { bellyShip, builtModel, createStage, drawGlares, drawHung, nameInk, type NameInk, type SeenLamp, LOOK_DOWN, standOff, insideAirLayer, readFromHere, skyTable, drawInside, type InsideAirGpu, type InsideView, type LevelPicture, type Stage, type StageFrame, levelAt, pressureAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type OrbitCam, type SkyTable, type BuildRecipe, type BuiltModel } from "../../../renderer/src/index.ts";
+  import { dropInk, fallsPast } from "../../../renderer/src/from-here.ts";
+  import { AIR_FILM_S, fallingName, heightOn, pictureNow, readPartsFile, say, sayNumber, shipChoices, type PartsPalette, type LineHangs, type ViewSession, stackPalette } from "../../../ui-contract/src/index.ts";
   import { afloatIn, type Afloat } from "./built-here.ts";
+  import { heardThere, goingOf, stationOn, type Going } from "./air-going.ts";
+  import { AirCast, airPose, drawFalls, inkOf } from "./air-picture.ts";
   import { heldEye, paintHeld, rideEye, RIDE_S, type HeldAir, type HeldSeat, type HeldThing } from "./held-view.ts";
   import { AIR_FOV, heldPose, poseLook, readHeld, sunHeight, type InTheAir } from "./held-read.ts";
   import HeldPanel from "./HeldPanel.svelte";
   import { hearHere } from "../../../sound/src/here.ts";
   import { landerSound } from "../../../sound/src/craft-sound.ts";
-  import type { AirSeat, Pose, SoundAir } from "../../../ui-contract/src/index.ts";
+  import type { AirSeat, AirWay, Pose, SoundAir } from "../../../ui-contract/src/index.ts";
 
   // `depth`: the one HUD's Depth element (design 21.5, UF4), the station's pressure, temperature and height from the one
   // bar level over the picture, by its own tick.
-  let { session, system, body, label, day, since_present_s, first, sunRadius = 0.001, depth = true, startAt = null, startFrom = null, onseat, flashing = false, picture, tier = "auto", from, onup, onground }: { session: ViewSession; system: string; body: string; label: string; day: number; /** The same moment on the flight logs' axis, for what floats there. */ since_present_s?: number; first?: unknown; sunRadius?: number; depth?: boolean; /** The clock runs, so lamps that flash do; else they burn steady. */ flashing?: boolean; /** The one picture every level is drawn in (UR7); none on a players' screen. */ picture?: LevelPicture; /** The tier asked for ("canvas": the processor draws). */ tier?: string; /** Where the wheel came down to it from, and how the camera there stood (UR7c). */ from?: InTheAir; /** Back up to there, past the top of the air. */ onup?: () => void; /** UR8: something afloat to start beside. */ startAt?: string | null; /** And how a card watched it. */ startFrom?: { seat: AirSeat; pose: Pose } | null; /** Told how a held craft is watched, for a card; null when none is. */ onseat?: (at: { pose: Pose; seat: () => AirSeat } | null) => void; /** Back to the ground, on a world that has one. */ onground?: () => void } = $props();
+  let { session, system, body, label, day, since_present_s, first, sunRadius = 0.001, depth = true, startAt = null, startWay = null, startFrom = null, onseat, flashing = false, picture, tier = "auto", from, onup, onground }: { session: ViewSession; system: string; body: string; label: string; day: number; /** The same moment on the flight logs' axis, for what floats there. */ since_present_s?: number; first?: unknown; sunRadius?: number; depth?: boolean; /** The clock runs, so lamps that flash do; else they burn steady. */ flashing?: boolean; /** The one picture every level is drawn in (UR7); none on a players' screen. */ picture?: LevelPicture; /** The tier asked for ("canvas": the processor draws). */ tier?: string; /** Where the wheel came down to it from, and how the camera there stood (UR7c). */ from?: InTheAir; /** Back up to there, past the top of the air. */ onup?: () => void; /** UR8: something afloat to start beside. */ startAt?: string | null; /** And a way through the air to watch it go (DV1). */ startWay?: AirWay | null; /** And how a card watched it. */ startFrom?: { seat: AirSeat; pose: Pose } | null; /** Told how a held craft is watched, for a card; null when none is. */ onseat?: (at: { pose: Pose; seat: () => AirSeat } | null) => void; /** Back to the ground, on a world that has one. */ onground?: () => void } = $props();
 
   let fh = $state<FromHere | null>(null);
   let failed = $state<string | null>(null);
@@ -58,7 +60,7 @@
   // ── What floats there ─
   let afloat = $state.raw<Afloat[]>([]);
   let palette: PartsPalette | null = null;
-  const models = new Map<string, BuiltModel | null>();
+  const cast = new AirCast();
   /** The one the eye has gone to, stood off to its south. */
   let beside = $state<string | null>(null);
   $effect(() => {
@@ -67,41 +69,74 @@
     const st = untrack(() => session.stack());
     const choices = shipChoices([], [...st.base, ...(st.campaign ? [st.campaign] : [])] as unknown as Parameters<typeof shipChoices>[1]);
     let on = true;
-    void Promise.all([afloatIn(untrack(() => session), { system: sys, body: b, since_present_s: at, choices }), readPartsFile()]).then(([list, file]) => {
+    void Promise.all([afloatIn(untrack(() => session), { system: sys, body: b, since_present_s: at, choices, goes: startAt && startWay ? { id: startAt, way: startWay } : null }), readPartsFile()]).then(([list, file]) => {
       if (!on) return;
-      palette = file ? stackPalette(file.palette, st.base) : null;
+      cast.palette = palette = file ? stackPalette(file.palette, st.base) : null;
       afloat = list;
-      asked = untrack(() => startAt);
+      if (untrack(() => startAt) !== went) asked = untrack(() => startAt);
     });
     return () => (on = false);
   });
+  /** The one the page asked for has been gone to: reading the list again at a later second leaves the eye where it is. */
+  let went: string | null = null;
   /** The one asked for, until the air is read and the eye has gone to it. */
   let asked = $state<string | null>(null);
+  /** The view as a card kept it: how deep, where, when and which way. */
+  function asKept(from: { seat: AirSeat; pose: Pose }) {
+    hour = from.seat.hour_deg;
+    ({ yaw, pitch } = poseLook(from.pose));
+    exposure = from.pose.exposure.mode === "long" ? "long" : "as-lit";
+    if (from.seat.lat_deg !== undefined) readLat = lat = from.seat.lat_deg;
+    if (from.seat.bar !== undefined && fh) station = Math.min(Math.max(from.seat.bar, fh.levels[0]!.p_bar), fh.ends_bar);
+  }
+  $effect(() => {
+    if (fh && startAt === body && startFrom && went !== body) untrack(() => ((went = body), asKept(startFrom)));
+  });
   $effect(() => {
     const x = asked && fh ? afloat.find((q) => q.id === asked) : undefined;
     if (!x) return;
     untrack(() => {
       asked = null;
+      went = x.id;
+      if (x.goes) return void (startWay ? watchGo(x) : (goBeside(x), startFrom && asKept(startFrom)));
       station = Math.min(Math.max(x.p_bar, fh!.levels[0]!.p_bar), fh!.ends_bar);
       goBeside(x);
+      if (startFrom && !x.held) asKept(startFrom);
     });
   });
   const besideOne = $derived(afloat.find((x) => x.id === beside) ?? null);
-  function modelOf(x: Afloat): BuiltModel | null {
-    const key = `${x.id} ${JSON.stringify(x.model?.build ?? null)}`;
-    if (!models.has(key)) models.set(key, x.model?.build && palette ? builtModel(x.model.build as unknown as BuildRecipe, palette, {}, 48) : null);
-    return models.get(key)!;
+
+  // ── One on its way down into this air, or up out of it (DV1) ─
+  // Beside it the eye goes with it, at the page's own clock; `watchGo` shows the whole way as a film, sped up.
+  let film = $state.raw<(Going & { began: number }) | null>(null);
+  let filmU = $state(0);
+  const goes = $derived(film?.x.id === beside ? film!.way : (besideOne?.goes ?? null));
+  const goneS = $derived(film ? film.film.at(filmU) : (goes?.gone_s ?? 0));
+  function watchGo(x: Afloat) {
+    const g = fh && goingOf(x, fh);
+    if (!g) return;
+    goBeside(x);
+    [flying, target] = [false, null];
+    filmU = 0;
+    film = { ...g, began: pictureNow() };
   }
-  const names = new Map<BuiltModel, NameInk>();
-  function nameOf(m: BuiltModel): NameInk | null {
-    const l = m.lettered;
-    if (!l) return null;
-    if (!names.has(m)) names.set(m, nameInk(l.host, l.name, l.on));
-    return names.get(m)!;
+  // With no film running, the eye keeps level with it as the clock moves it.
+  $effect(() => {
+    const [w, t, f] = [goes, goneS, fh];
+    if (w && f) untrack(() => (station = stationOn(f, w, t).p_bar));
+  });
+  function filmStep(now: number) {
+    if (!film) return;
+    filmU = reduced ? 1 : Math.min(1, (now - film.began) / 1000 / AIR_FILM_S);
+    station = stationOn(fh!, film.way, film.film.at(filmU)).p_bar;
   }
+  const filming = $derived(!!film && filmU < 1);
+  /** Times faster than it flies, to two figures at most. */
+  const times = $derived(film && filming ? film.film.rate(filmU) : 1);
 
   function goBeside(x: Afloat) {
     beside = x.id;
+    film = null;
     seat = "beside";
     turnedTo = null;
     yaw = 0;
@@ -110,7 +145,8 @@
     hour = x.held ? -40 : -60;
     lat = Math.max(-80, Math.min(80, Math.round(x.lat_deg)));
     readLat = lat;
-    flyTo(x.p_bar);
+    if (x.goes) (pitch = -LOOK_DOWN), (station = stationOn(fh!, x.goes, x.goes.gone_s).p_bar);
+    else flyTo(x.p_bar);
   }
 
   // ── The station and the flown descent ─────────────────────────────────────────────────────
@@ -165,7 +201,7 @@
    * where it came down from. Where it has nothing left to do, and beside a craft held there, it is the page's.
    */
   function wheel(e: WheelEvent) {
-    if (!fh || station === null || held || e.ctrlKey || !e.deltaY) return;
+    if (!fh || station === null || held || filming || e.ctrlKey || !e.deltaY) return;
     const at = target ?? station;
     const top = fh.levels[0]!.p_bar;
     const up = e.deltaY > 0;
@@ -244,10 +280,18 @@
       else ({ yaw, pitch } = heldEye(things!, seat));
     });
   });
+  /** Anywhere in the air, beside something there or with nothing by, as a card keeps it. A film is of a way not flown yet, or of no one moment, so it has none. */
+  const plainSeat = $derived.by((): { pose: Pose; seat: () => AirSeat } | null => {
+    if (!fh || station === null || flying || film) return null;
+    const [f, x, p, la, hr] = [fh, besideOne, station, readLat, hour];
+    const hung = x ? cast.beside(f, x, afloat, p, goneS)[0] : undefined;
+    if (x && !hung) return null;
+    return { pose: airPose(x ? x.id : body, hung ? hung.at : null, yaw, pitch, exposure === "long", AIR_FOV), seat: () => ({ seat: "beside", hour_deg: hr, t_s: clockS(), ...(x?.goes ? {} : { bar: p }), lat_deg: la }) };
+  });
   // Told to the page, so a card taken here keeps it.
   $effect(() => {
     const [x, t] = [held, things];
-    const at = x && t && !flying && rode === null ? { pose: heldPose(x.id, t, seat, yaw, pitch, exposure === "long"), seat: () => ({ seat, hour_deg: hour, t_s: shaking ? clockS() % t.motion.loop_s : 0 }) } : null;
+    const at = x && t && !flying && rode === null ? { pose: heldPose(x.id, t, seat, yaw, pitch, exposure === "long"), seat: () => ({ seat, hour_deg: hour, t_s: shaking ? clockS() % t.motion.loop_s : 0 }) } : x ? null : plainSeat;
     untrack(() => onseat?.(at));
   });
   $effect(() => () => onseat?.(null));
@@ -255,8 +299,37 @@
   const clockS = (): number => ((began ||= performance.now()), (performance.now() - began) / 1000);
   // What it sounds like aboard her: the thin air going by, and her hull as the jolts load it.
   let groundAir = $state.raw<SoundAir | null>(null);
+  /** One flying there on its engines, with no line: on its way, or staying at its depth. A film of it is sped up, so it is not heard. */
+  const flies = $derived(besideOne?.lander && !film && (besideOne.goes || besideOne.stays) ? besideOne : null);
   $effect(() => {
-    const x = held;
+    const [air, x, f] = [groundAir, flies, fh];
+    if (!air || !x || !f) return;
+    const l = x.lander!;
+    const [w, began_s] = [x.goes, clockS()];
+    const deep = w ? Math.min(pressureAt(f, Math.min(...w.path.map((p) => p[2]))), f.ends_bar) : x.p_bar;
+    hearHere({
+      key: `${x.id}/flies`,
+      air,
+      falls: null,
+      lightning: null,
+      craft: landerSound(l as Parameters<typeof landerSound>[0], Math.sqrt(l.area_m2)),
+      plants: null,
+      now: () => {
+        const time_s = clockS();
+        // Between two readings of the page's clock it goes on as it was going.
+        const t = w ? w.gone_s + (flashing ? time_s - began_s : 0) : 0;
+        const z = w ? heightOn(w.path, t) : x.z_m;
+        const p_bar = Math.min(pressureAt(f, z), f.ends_bar);
+        const v_m_s = w && flashing ? Math.abs(heightOn(w.path, t + 1) - z) : 0;
+        const h = heardThere({ fh: f, p_bar, ground_kg_m3: air.density_kg_m3, lander: l, strain: w ? ((w.strain ?? 0) * p_bar) / deep : x.stays!.strain });
+        const at = [0, 0, 0] as const;
+        return { time_s, wind_m_s: 0, under_cloud: false, rate: 1, flight: { t_s: time_s, at, ear: at, heard: "aboard", burn: [h.burn], mass_kg: l.mass_kg, speed_m_s: v_m_s, thinner: h.thinner, ear_thinner: h.thinner, g: 1, load: h.load } };
+      },
+    });
+    return () => hearHere(null);
+  });
+  $effect(() => {
+    const x = held ?? flies;
     groundAir = null;
     if (!x) return;
     let on = true;
@@ -311,20 +384,11 @@
   let beat: ReturnType<typeof setTimeout> | undefined;
   /** What falls past the eye, and its colour: drawn over the kept picture like the lamps, so it moves without a march. */
   const past = $derived(fh && station !== null ? fallsPast(fh, station) : null);
-  const ink = $derived(past && fh && station !== null ? `rgb(${dropInk(fh, station, mu0, exposure).map(Math.round).join()})` : "");
+  const ink = $derived(past && fh && station !== null ? inkOf(dropInk(fh, station, mu0, exposure)) : "");
   const falling = $derived(!!past && !reduced && !held);
   function strokes(g: CanvasRenderingContext2D, w: number, h: number) {
     if (!past) return;
-    g.save();
-    [g.strokeStyle, g.lineCap] = [ink, "round"];
-    for (const s of strokesPast(past, { yaw, pitch, fov: FOV }, reduced ? 0 : clockS(), w, h)) {
-      [g.globalAlpha, g.lineWidth] = [s.shows, s.wide];
-      g.beginPath();
-      g.moveTo(...s.a);
-      g.lineTo(...s.b);
-      g.stroke();
-    }
-    g.restore();
+    drawFalls(g, past, ink, { yaw, pitch, fov: FOV }, reduced ? 0 : clockS(), w, h);
   }
   function flash(g: CanvasRenderingContext2D, h: number) {
     // While something falls the kept picture serves every frame, until something else changes.
@@ -337,7 +401,7 @@
   }
   $effect(() => () => clearTimeout(beat));
   /** How many points across what goes over the air is drawn with: what floats is drawn by the processor. */
-  const across = (own: number) => (flying && !onCard ? 320 : besideOne && !turning ? (shaking ? 960 : 1280) : onCard ? own : 640);
+  const across = (own: number) => (flying && !onCard ? 320 : filming ? (onCard ? 960 : 480) : besideOne && !turning ? (shaking ? 960 : 1280) : onCard ? own : 640);
   /** A frame by the card: the air, and over it whatever there is. False: not drawn yet. */
   function drawAir(f: StageFrame): boolean {
     if (!air || !canvas || !fh || station === null) return false;
@@ -372,6 +436,7 @@
   }
   function paint(g: CanvasRenderingContext2D, f: Pick<StageFrame, "now" | "width" | "height">) {
     if (flying) step(f.now);
+    if (filming) filmStep(f.now);
     if (!fh || station === null) return;
     if (!table || table.p_bar !== station || table.mu0 !== mu0) table = skyTable(fh, station, mu0);
     const view: InsideView = { yaw, pitch, fov: FOV, sun, sun_radius: sunRadius, exposure };
@@ -404,11 +469,9 @@
     }
     const img = g.createImageData(f.width, f.height);
     if (!onCard) drawInside(fh, table, view, f.width, f.height, img.data);
-    const model = besideOne && !besideOne.held ? modelOf(besideOne) : null;
-    if (besideOne && model) {
-      // Its middle rides at its level: seen from over or under it while the eye is on its way.
-      const [e, n, foot] = standOff(model);
-      const drawn = drawHung(fh, station, mu0, view, [{ model, name: nameOf(model), at: [e, n, foot + levelAt(fh, besideOne.p_bar).z_m - levelAt(fh, station).z_m] }], f.width, f.height, img.data);
+    const hung = besideOne && !besideOne.held ? cast.beside(fh, goes ? { ...besideOne, goes } : besideOne, afloat, station, goneS) : [];
+    if (hung.length) {
+      const drawn = drawHung(fh, station, mu0, view, hung, f.width, f.height, img.data);
       canvas!.dataset.afloatPixels = String(drawn.pixels);
       canvas!.dataset.afloatLamps = String(drawn.lamps.length);
       lampsSeen = drawn.lamps;
@@ -429,7 +492,7 @@
       backend: tier === "canvas" ? "canvas2d" : "auto",
       pixelRatio: "rest",
       drawLayer: drawAir,
-      animate: () => flying || shaking || rode !== null || falling,
+      animate: () => flying || filming || shaking || rode !== null || falling,
       paintPlain: drawPlain,
       // The one camera controller on the canvas: looking about from where the line hangs is the controller's look
       // around (the picture follows the hand, the field across the height), its arrows too; the wheel is the
@@ -459,7 +522,7 @@
     };
   });
   $effect(() => {
-    void [fh, station, mu0, exposure, sun, flying, besideOne, turning, flashing, things, seat];
+    void [fh, station, mu0, exposure, sun, flying, filming, goneS, besideOne, turning, flashing, things, seat];
     lampsOnly = false;
     untrack(() => stage)?.invalidate();
   });
@@ -517,6 +580,8 @@
     if (fh) station = Math.min(Math.max(pOf(y), fh.levels[0]!.p_bar), fh.ends_bar);
   }
 
+  const floats = $derived(afloat.filter((x) => !x.goes));
+
   // ── Words ─────────────────────────────────────────────────────────────────────────────────
   const here = $derived(fh && station !== null ? levelAt(fh, station) : null);
   const inDeck = $derived(fh && station !== null ? deckAround(fh, station) : null);
@@ -543,6 +608,8 @@
           <p data-godown-light>{mu0 > 0 ? lightWords(light) : "Night: only the air's own glow"}{inDeck ? ` · inside the ${inDeck.condensate.replace(/ cloud$/, "")} cloud` : ""}</p>
           {#if past}<p data-godown-falls>{fallingName(past.kind, past.of)}, from about {sayNumber(past.deck.falls!.share * 100, 1)}% of the cloud above{past.deck.falls!.way.dries_m !== undefined ? `; all dried up ${fmtZ(past.deck.base_z_m - past.deck.falls!.way.dries_m)} below it` : ""}</p>{/if}
           {#if flying}<p class="sped" data-godown-sped>Sinking, sped up</p>{/if}
+          {#if goes && besideOne}<p data-godown-goes={goes.way}>{besideOne.name} {filming || !film ? (goes.way === "down" ? "going down" : "climbing out") : "is there"}{filming && times > 1 ? ` · ×${sayNumber(times, 2)}` : ""}</p>{/if}
+          {#if besideOne?.stays}<p data-godown-stays>{besideOne.name} holds itself up on its engines{besideOne.stays.strain > 1 ? `. Its hull creaks: ${sayNumber(besideOne.stays.strain, 2)} times what its makers say it stands` : ""}</p>{/if}
           {#if beyondMeasured}<p class="mark" title={fh.stretched_why.join("; ")} data-godown-stretched>Below measured data</p>{/if}
         </div>
       </div>
@@ -570,10 +637,10 @@
               <title>{n.why}</title>
             </g>
           {/each}
-          {#each afloat as x (x.id)}
+          {#each floats as x (x.id)}
             <g class="tick afloat" class:on={x.id === beside} role="button" tabindex="-1" aria-label="Go beside {x.name}" onpointerdown={(e) => e.stopPropagation()} onclick={() => goBeside(x)} onkeydown={() => {}} data-afloat={x.id}>
               <path d="M8 {yOf(x.p_bar) - 5} a4 4 0 1 1 0.01 0 M8 {yOf(x.p_bar) - 5} v5" />
-              <title>{x.name}, afloat at {fmtP(x.p_bar)} bar: press to go beside it</title>
+              <title>{x.name}, {x.stays ? "on its engines" : "afloat"} at {fmtP(x.p_bar)} bar: press to go beside it</title>
             </g>
           {/each}
           <circle cx="20" cy={yOf(station)} r="6" class="handle" data-handle />
@@ -592,8 +659,11 @@
     </div>
     {#if held}<HeldPanel name={held.name} {hangs} why={hangsWhy} {seat} sit={sit} ride={ride} riding={rode !== null} {along} {lies} decks={fh.decks.map((d) => ({ name: d.condensate, from_m: d.top_z_m - overAll, to_m: d.base_z_m - overAll }))} />{/if}
     <p class="quiet ends">{fh.ends_why}.</p>
-    {#if afloat.length}
-      <p class="quiet floats" data-godown-afloat>In the air here: {#each afloat as x, i (x.id)}{i ? ", " : ""}<button type="button" class="link" aria-pressed={x.id === beside} onclick={() => goBeside(x)}>{x.name}</button> at {fmtP(x.p_bar)} bar{/each}.</p>
+    {#each afloat.filter((x) => x.goes) as x (x.id)}
+      <p class="floats" data-godown-going={x.id}>{x.name} is {x.goes!.way === "down" ? "on its way down" : "on its way up"}: <button type="button" class="link" onclick={() => watchGo(x)} data-godown-watch>{film?.x.id === x.id && !filming ? "watch it again" : "watch it go"}</button>{#if !startWay}, or <button type="button" class="link" onclick={() => goBeside(x)} data-godown-ride>go beside it now</button>{/if}.</p>
+    {/each}
+    {#if floats.length}
+      <p class="quiet floats" data-godown-afloat>In the air here: {#each floats as x, i (x.id)}{i ? ", " : ""}<button type="button" class="link" aria-pressed={x.id === beside} onclick={() => goBeside(x)}>{x.name}</button> at {fmtP(x.p_bar)} bar{/each}.</p>
     {/if}
     {#if fh.said.length}
       <details class="said"><summary>What the kernel stood in for</summary><ul>{#each fh.said as s}<li>{s}</li>{/each}</ul></details>

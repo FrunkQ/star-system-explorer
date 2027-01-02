@@ -14,7 +14,7 @@
   const climates = new Map<string, ClimateSummary>();
   const CLIMATES_KEPT = 40;
   // The planet map's places (the survey register's, read with the climate when the map opens); kept per system and body.
-  const mapPlaces = new Map<string, { list: Landmark[]; made: PointOfInterest[]; measured: boolean }>();
+  const mapPlaces = new Map<string, { list: Landmark[]; ores: OrePlace[]; made: PointOfInterest[]; measured: boolean }>();
   /** The largest globe the picture draws, CSS pixels: past this a big screen spends its GPU on pixels the eye does not
    * need at world depth (the governor would only take them back). */
   const GLOBE_MAX_PX = 760;
@@ -41,7 +41,7 @@
   import SpaceBehind from "./SpaceBehind.svelte";
   import ClimateWhy from "./ClimateWhy.svelte";
   import PlanetMap from "./PlanetMap.svelte";
-  import { faceUnder, placesThen, poisFromRecord, type MapOverlay } from "../../../ui-contract/src/index.ts";
+  import { faceUnder, placesThen, poisFromRecord, type MapOverlay, type OrePlace } from "../../../ui-contract/src/index.ts";
   import BodyTimeline from "./BodyTimeline.svelte";
   import BodyMag from "./BodyMag.svelte";
   import BodyHeat from "./BodyHeat.svelte";
@@ -284,7 +284,7 @@
 
   // The planet map: one flat map with overlays switched on together (points of interest, climate zones, ocean
   // currents). Opening it reads the climate and the register's places in one quick survey (kept by the kernel).
-  let places = $state.raw<{ list: Landmark[]; made: PointOfInterest[]; measured: boolean } | null>(null);
+  let places = $state.raw<{ list: Landmark[]; ores: OrePlace[]; made: PointOfInterest[]; measured: boolean } | null>(null);
   // The map is the World's Chart 2D and the globe its Chart 3D (Alex, 1 Jan 2027), both with these overlays.
   const mapOpen = $derived(!!subject && subject.kind !== "star" && viewed.chartFace === "flat" && globeOn);
   const marked = $derived(!!subject && subject.kind !== "star" && viewed.chartFace === "turned" && globeOn && !magOn);
@@ -358,7 +358,7 @@
       if (needPlaces) {
         const facts = (rs?.ok ? rs.result.facts : {}) as Record<string, Record<string, Json>>;
         const f = facts[sub.address] ?? {};
-        places = { list: r.places ?? [], made: poisFromRecord(facts, sub.address), measured: f["surface.heights"] !== undefined && f["surface.heights"] !== null };
+        places = { list: r.places ?? [], ores: r.ores ?? [], made: poisFromRecord(facts, sub.address), measured: f["surface.heights"] !== undefined && f["surface.heights"] !== null };
         mapPlaces.set(`${system}|${sub.address}|${on}`, places);
       }
       if (at === thenKey && on === lineKey) return null;
@@ -1074,7 +1074,7 @@
 
 <!-- The world's overlays, on the flat map or over the turned globe: one drawing. -->
 {#snippet marks(round: { lon: number; lat: number; size: number; radius: number } | null)}
-  {#if subject}<PlanetMap globe={globe} {climate} places={places ? (then ? placesThen(places.list, climate?.zones) : places.list) : null} made={places?.made ?? []} measured={places?.measured ?? false} bind:on={mapOn} label={subject.label} storms={then ? [] : (storms?.list ?? [])} day={storms?.day ?? 0} {giant} mark={spot} onpress={pressPlace} {round} />{/if}
+  {#if subject}<PlanetMap globe={globe} {climate} places={places ? (then ? placesThen(places.list, climate?.zones) : places.list) : null} ores={places?.ores ?? []} made={places?.made ?? []} measured={places?.measured ?? false} bind:on={mapOn} label={subject.label} storms={then ? [] : (storms?.list ?? [])} day={storms?.day ?? 0} {giant} mark={spot} onpress={pressPlace} {round} />{/if}
 {/snippet}
 
 <div class="body" data-body={status}>

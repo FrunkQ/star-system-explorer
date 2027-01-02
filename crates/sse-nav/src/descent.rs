@@ -46,9 +46,16 @@ pub struct Parachute {
     /// (Knacke 1992, Parachute Recovery Systems Design Manual, ch. 5).
     #[serde(default = "fill_s")]
     pub fill_s: f64,
+    /// How far from straight up the craft hangs under it, so that an edge and not a flat face meets a liquid, degrees.
+    #[serde(default, skip_serializing_if = "level_hung")]
+    pub hangs_deg: f64,
     /// Not above this height over the ground, m. Absent: as soon as the air allows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub opens_below_m: Option<f64>,
+}
+
+fn level_hung(v: &f64) -> bool {
+    *v == 0.0
 }
 
 fn fill_s() -> f64 {
@@ -322,12 +329,28 @@ pub struct Deck {
     pub rated_kg: f64,
     /// From its middle to its nearest edge, m.
     pub radius_m: f64,
+    /// A runway: how long it is, m; `radius_m` is then half its width. What rolls to a stop has this much to do it in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub length_m: Option<f64>,
     /// Its top above the ground it stands on, m.
     #[serde(default)]
     pub height_m: f64,
     /// It takes hold of what comes down (a tower's arms): the craft needs nothing of its own to stand on.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub catches: bool,
+    /// It floats (a barge): what holds it up. Its `height_m` is then above that hull's own line, and what the liquid
+    /// here and the waves do to it is worked out (FL5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub afloat: Option<DeckAfloat>,
+}
+
+/// What a floating deck lies on, and the waves going by.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeckAfloat {
+    pub hull: crate::float::Hull,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waves: Vec<crate::float::Passing>,
 }
 
 impl Deck {
@@ -335,6 +358,12 @@ impl Deck {
         let ok = |v: f64| v.is_finite() && v > 0.0;
         if !ok(self.rated_kg) || !ok(self.radius_m) {
             return Err("deck: rated_kg and radius_m are above zero".into());
+        }
+        if self
+            .length_m
+            .is_some_and(|v| !(ok(v) && v >= 2.0 * self.radius_m))
+        {
+            return Err("deck: length_m is the long way, no less than twice radius_m".into());
         }
         if !(self.height_m.is_finite() && (0.0..=1.0e3).contains(&self.height_m)) {
             return Err("deck: height_m is 0 to 1000".into());
@@ -398,10 +427,17 @@ pub fn hazards(v: &Lander, o: &DescentOutcome) -> Vec<Hazard> {
             "touchdown",
             o.touchdown_m_s,
             v.touchdown_m_s,
-            format!(
-                "touchdown at {:.1} m/s, safe up to {:.0}",
-                o.touchdown_m_s, v.touchdown_m_s
-            ),
+            if o.result == "still-descending" {
+                format!(
+                    "it never comes down: still going at {:.0} m/s",
+                    o.touchdown_m_s
+                )
+            } else {
+                format!(
+                    "touchdown at {:.1} m/s, safe up to {:.0}",
+                    o.touchdown_m_s, v.touchdown_m_s
+                )
+            },
         ),
     ];
     if let Some(r) = &o.roll {
@@ -893,7 +929,12 @@ fn fly(
         ) + &if turns == 0.0 {
             String::new()
         } else {
-            format!(", {:.2} km/s through the turning air", speed / 1000.0)
+            let of = if air_at_ground {
+                "through the turning air"
+            } else {
+                "over the turning ground"
+            };
+            format!(", {:.2} km/s {of}", speed / 1000.0)
         },
     }];
     let mut tel = vec![];
@@ -1112,11 +1153,25 @@ fn fly(
                         && air_finishes(speed, z, rho, rho_ground, cd_a, mass, w.gravity_m_s2));
                 // A steered craft waits for the height its stop takes down its
                 // own slope, and what it falls while the guidance takes hold;
-                // the others take the whole length of the stop as height.
-                let (slope, lead) = if v.steered {
-                    (down / speed.max(1.0), down * GUIDE_TAU_S)
+                // the others take the whole length of the stop as height,
+                // which leaves them that much room but where the air has
+                // turned them straight down: there it is counted too, less
+                // the room a stop below full push leaves them already.
+                let taken_s = match &plan {
+                    Some(k) if !v.steered && down <= k.from_m_s => BLAST_TAU_S,
+                    _ => GUIDE_TAU_S,
+                };
+                let slope = if v.steered {
+                    down / speed.max(1.0)
                 } else {
-                    (1.0, 0.0)
+                    1.0
+                };
+                let braking_m = stop_v - plan.as_ref().map_or(0.0, |k| k.from_m);
+                let room = braking_m.max(0.0) * (1.0 - BRAKE_SHARE / s.burn_margin).max(0.0);
+                let lead = match (v.steered, waits) {
+                    (true, _) => down * taken_s,
+                    (_, true) => (down * taken_s - room).max(0.0),
+                    _ => 0.0,
                 };
                 // It goes on falling while it turns.
                 let lead = lead + down * turn_s;

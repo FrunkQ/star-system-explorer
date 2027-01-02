@@ -107,7 +107,8 @@ export function diffFlow(a: FlowDoc, b: FlowDoc): { params: ParamEdit[]; structu
 export function providerOf(packs: readonly PackDoc[], flow: string): { pack: PackDoc; doc: FlowDoc } | undefined {
   for (let i = packs.length - 1; i >= 0; i--) {
     const doc = packs[i]!.provides?.flows?.find((f) => f.id === flow);
-    if (doc) return { pack: packs[i]!, doc };
+    // A pack may leave out the lists that are empty, as the kernel lets it (a flow that only tags publishes nothing).
+    if (doc) return { pack: packs[i]!, doc: doc.inputs && doc.wires && doc.publishes ? doc : { ...doc, inputs: doc.inputs ?? [], wires: doc.wires ?? [], publishes: doc.publishes ?? [] } };
   }
   return undefined;
 }

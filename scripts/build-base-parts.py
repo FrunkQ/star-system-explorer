@@ -33,11 +33,13 @@ Run after editing, and in check.sh with --check:
     python3 scripts/build-base-parts.py [--check]
 """
 import json
+import subprocess
 import math
 import re
 import sys
 from pathlib import Path
 
+import drop_ship
 from base_parts_jets import JETS, UNCOOLED
 
 sys.path.append(str(Path(__file__).resolve().parent / "spaceflight"))
@@ -1028,41 +1030,6 @@ def solid(radius, rows, tone=None):
             "stations": [{"at": at, "corners": [[round(y / radius, 6), round(z / radius, 6)] for y, z in corners]} for at, corners in rows]}
 
 
-def solid_size(b, length, radius):
-    """Its volume and outer area, as the kernel works them (crates/sse-nav/src/build.rs)."""
-    pts = [(st["at"] * length, [(y * radius, z * radius) for y, z in st["corners"]]) for st in b["stations"]]
-    area = lambda c: 0.5 * sum(c[i][0] * c[(i + 1) % len(c)][1] - c[(i + 1) % len(c)][0] * c[i][1] for i in range(len(c)))
-    v, a = 0.0, area(pts[0][1]) + area(pts[-1][1])
-    for (x0, f), (x1, g) in zip(pts, pts[1:]):
-        h = x1 - x0
-        v += h / 6 * (area(f) + 4 * area([((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) for p, q in zip(f, g)]) + area(g))
-        for i in range(len(f)):
-            j = (i + 1) % len(f)
-            d = (h, g[j][0] - f[i][0], g[j][1] - f[i][1])
-            e = (h, g[i][0] - f[j][0], g[i][1] - f[j][1])
-            a += 0.5 * math.sqrt((d[1] * e[2] - d[2] * e[1]) ** 2 + (d[2] * e[0] - d[0] * e[2]) ** 2 + (d[0] * e[1] - d[1] * e[0]) ** 2)
-    return v, a
-
-
-def _hull(belly, z_belly, chine, z_chine, shoulder, z_shoulder, roof, z_roof):
-    """An armoured hull's outline: flat belly, chine, shoulder, flat roof; half-widths and heights, m."""
-    right = [(belly, z_belly), (chine, z_chine), (shoulder, z_shoulder), (roof, z_roof)]
-    return [(-belly, z_belly)] + right + [(-y, z) for y, z in reversed(right)][:-1]
-
-
-HULL_FULL = _hull(4.6, -2.4, 6.2, -1.2, 4.6, 2.0, 2.8, 3.2)
-HULL_TAIL = _hull(3.4, -1.0, 4.6, -0.3, 3.7, 2.1, 2.3, 2.9)
-HULL_BROW = _hull(4.5, -2.4, 6.0, -1.2, 4.4, 1.9, 2.6, 3.1)
-HULL_FACE = _hull(3.4, -2.1, 4.5, -1.15, 3.2, 0.5, 2.0, 1.0)
-HULL_NOSE = _hull(1.1, -1.35, 1.5, -1.0, 1.0, -0.5, 0.6, -0.3)
-
-
-def _tiles(corners, thick=0.25):
-    """The tiled skin under a hull outline: from chine to chine round the belly, standing proud of it."""
-    (_, zb), (b, _), (w, zc) = corners[:3]
-    return [(-b, zb - thick), (b, zb - thick), (w + 0.2, zc - 0.1), (w + 0.2, zc + 0.15), (-w - 0.2, zc + 0.15), (-w - 0.2, zc - 0.1)]
-
-
 def _box(y0, y1, z0, z1):
     return [(y0, z0), (y1, z0), (y1, z1), (y0, z1)]
 
@@ -1072,61 +1039,59 @@ def _ring(r, n=8, squash=1.0):
 
 
 def armour_parts():
-    R = 6.2
+    """The armoured drop ship (JD4, redrawn DS2): every shape of it is drop_ship.py's, at its full size."""
+    R, S = drop_ship.R, drop_ship.Ship()
     out = []
 
-    def part(pid, name, kind, length, radius, solids, figures=None, volume=False, points=None, **more):
-        assert 1 <= len(solids) <= 32, f"{pid}: {len(solids)} solids, and the kernel reads 1 to 32 of them"
-        v, a = map(sum, zip(*(solid_size(b, length, radius) for b in solids)))
+    def part(pid, name, kind, x0, length, radius, bodies, figures=None, volume=False, points=None, more_points=(), **more):
+        solids = drop_ship.shape(bodies, x0, length, radius)
+        v, a = map(sum, zip(*(drop_ship.size(b, length, radius) for b in solids)))
         f = {("volume_m3" if volume else "area_m2"): fig(round(v if volume else a, 6), "m3" if volume else "m2", "geometry", "derived", why="worked out from its outlines")}
         out.append({"id": pid, "name": name, "kind": kind, "alone": False, "figures": {**f, **(figures or {})},
-                    "points": points or axial(4.0, ["air", "people", "power", "propellant"], length),
+                    "points": [*(points or axial(4.0, ["air", "people", "power", "propellant"], length)), *more_points],
                     "shape": {"hint": "box", "length_m": length, "radius_m": radius, "span_m": 2 * radius, "solids": solids},
                     "scale": {"law": "volume" if volume else "area", "stretch": True, "widen": True, ("with_volume" if volume else "with_area"): ["volume_m3" if volume else "area_m2"], "src": "geometry"}, **more})
 
     tank = {"figures": tank_wall_figures(), "volume": True, "wall_material": TANK_WALL}
-    part("armour-tail", "armoured hull, tail tank", "tank", 9.0, R, [solid(R, [(0, HULL_TAIL), (1, HULL_FULL)])], **tank)
-    part("armour-tank", "armoured hull, tank section", "tank", 14.0, R, [solid(R, [(0, HULL_FULL), (1, HULL_FULL)])], **tank)
-    door = [solid(R, [(0.12, _box(min(a, b), max(a, b), -0.95, 0.9)), (0.88, _box(min(a, b), max(a, b), -0.95, 0.9))], "trim") for a, b in ((5.0, 6.1), (-5.0, -6.1))]
-    part("armour-hold", "armoured hull, cargo hold", "bay", 4.0, R, [solid(R, [(0, HULL_FULL), (1, HULL_FULL)]), *door], volume=True)
-    glass = solid(R, [(0.5, _box(-2.2, 2.2, 2.6, 3.0)), (0.94, _box(-1.85, 1.85, 0.9, 1.33))], "dark")
-    part("armour-cabin", "armoured hull, cabin", "habitat", 5.0, R, [solid(R, [(0, HULL_FULL), (0.4, HULL_BROW), (1, HULL_FACE)]), glass], volume=True)
-    part("armour-nose", "armoured hull, nose", "shell", 5.0, R, [solid(R, [(0, HULL_FACE), (1, HULL_NOSE)])])
+    L = drop_ship.LONG
+    part("armour-tail", "armoured hull, tail tank", "tank", 5.5, 8.5, R, [S.hull(5.5, 14)], **tank)
+    part("armour-tank", "armoured hull, tank section", "tank", 14, 12.8, R, [S.hull(14, 26.8)], **tank)
+    part("armour-hold", "armoured hull, cargo hold", "bay", 0, drop_ship.HOLD_TO, R, drop_ship.hold(), volume=True,
+         figures={"mass_t": fig(6.2, "t", "authored", why="ours: the light drop ship's hold (1.3 t at 17 m long) grown by area to 37 m, as a skin and frame grow: the bay, its door, the hull's main frame, and the plates, ducts, engine arms and docking ports fixed to it")})
+    part("armour-cabin", "armoured hull, cabin", "habitat", 26.8, 5.2, R, S.cabin(), volume=True, more_points=drop_ship.docks(1))
+    part("armour-nose", "armoured hull, nose", "shell", 32, 5.0, R, S.nose())
+    part("armour-plates", "armoured hull, its bolted plates", "shell", 0, L, R, S.armour())
+    part("armour-works", "armoured hull, its ducts, vents and frames", "shell", 0, L, R, S.works())
     # The tiles run the whole length of the hull they are made for, stern to nose.
-    L = 37.0
-    rows = [(0, HULL_TAIL), (9, HULL_FULL), (29, HULL_BROW), (32, HULL_FACE), (37, HULL_NOSE)]
-    part("belly-tiles", "belly heat shield, carbon-capped tiles", "shield", L, R, [solid(R, [(round(x / L, 6), _tiles(c)) for x, c in rows])],
+    part("belly-tiles", "belly heat shield, carbon-capped tiles", "shield", 0, L, R, S.tiles(), to_read=["thickness and mass from the entry heating it must take"])
+    part("pod-tiles", "heat shield plate for an engine pod", "shield", 0, drop_ship.POD_LONG, 0.15, drop_ship.pod_plate(),
+         points=[{"id": "root", "place": "hull", "size_m": 0.8, "lines": [], "at": [3.1, 0, 0.15], "facing": [0, 0, 1]}],
          to_read=["thickness and mass from the entry heating it must take"])
-    part("pod-tiles", "heat shield plate for an engine pod", "shield", 5.4, 0.15, [solid(0.15, [(0, _box(-1.35, 1.35, -0.12, 0.12)), (0.8, _box(-1.35, 1.35, -0.12, 0.12)), (1, _box(-0.7, 0.7, 0.2, 0.44))])],
-         points=[{"id": "root", "place": "hull", "size_m": 0.8, "lines": [], "at": [2.7, 0, 0.15], "facing": [0, 0, 1]}],
-         to_read=["thickness and mass from the entry heating it must take"])
-    wing = lambda s: solid(R, [(0, _box(*sorted((s * 4.4, s * 8.4)), 0.2, 0.75)), (1, _box(*sorted((s * 5.4, s * 7.0)), 0.3, 0.65))])
-    part("stub-wings", "stub wings, a pair", "shell", 5.0, R, [wing(1), wing(-1)])
-    fin = lambda s: solid(R, [(0, [(s * y, z) for y, z in ((3.1, 2.0), (3.4, 2.0), (5.3, 6.4), (5.1, 6.4))][::s]), (0.55, [(s * y, z) for y, z in ((3.1, 2.0), (3.4, 2.0), (5.3, 6.4), (5.1, 6.4))][::s]), (1, [(s * y, z) for y, z in ((3.1, 2.0), (3.3, 2.0), (3.5, 2.6), (3.4, 2.6))][::s])])
-    part("tail-fins", "canted tail fins, a pair", "shell", 6.5, R, [fin(1), fin(-1)])
+    part("engine-arms", "engine arms, a pair", "shell", 0, drop_ship.ARM_LONG, R, drop_ship.arms())
+    part("tail-fins", "canted tail fins, a pair", "shell", 0, 6.5, R, drop_ship.fins())
+    # The port under the hull draws in behind the tiles for the air.
+    dock = json.loads(json.dumps(next(p for p in generic_parts() if p["id"] == "docking-port")))
+    out.append({**dock, "id": "docking-port-sinking", "name": "docking port, draws in behind a heat shield", "motion": {"kind": "slide", "axis": [-1, 0, 0], "poses": {"out": 0, "in": 0.8}}})
     # The engine: a particle-bed nuclear rocket in a pod that swings from astern to straight down.
-    r, L = 1.25, 6.2
-    pod = [solid(r, [(0.3, _ring(0.95)), (0.42, _ring(1.3)), (0.8, _ring(1.3)), (1, _ring(0.6))]),
-           solid(r, [(0, _ring(1.05)), (0.12, _ring(0.86)), (0.3, _ring(0.4))], "trim")]
+    r, L = drop_ship.POD_R, drop_ship.POD_LONG
     out.append({"id": "engine-particle-bed", "name": "particle-bed nuclear rocket in a swinging pod", "kind": "engine", "alone": False,
                 "figures": {"exhaust_km_s": fig(9.8, "km s-1", "wiki-timberwind", "derived", check="unverified", why="its specific impulse in vacuum times standard gravity, to two figures"),
                             "isp_s": fig(1000, "s", "wiki-timberwind", check="unverified"),
                             "thrust_n": fig(441300.0, "N", "wiki-timberwind", check="unverified"),
                             "dry_t": fig(1.5, "t", "wiki-timberwind", check="unverified", why="the engine alone: no shielding, no pod")},
                 "points": [{"id": "mount", "place": "front", "size_m": 2 * r, "lines": ["propellant", "power"], "at": [L, 0, 0], "facing": [1, 0, 0]}],
-                "shape": {"hint": "box", "length_m": L, "radius_m": r, "span_m": 2 * r, "solids": pod, "shape_src": "estimated: a pod drawn round an engine of this thrust; the real size is to be read"},
+                "shape": {"hint": "box", "length_m": L, "radius_m": r, "span_m": 2 * r, "solids": drop_ship.shape(drop_ship.pod(), 0, L, r), "shape_src": "estimated: a pod drawn round an engine of this thrust; the real size is to be read"},
                 "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "one engine, one size"},
-                "motion": {"kind": "hinge", "axis": [0, 1, 0], "at": [round(0.6 * L, 6), 0, 0], "poses": {"astern": 0, "down": -90}},
+                "motion": {"kind": "hinge", "axis": [0, 1, 0], "at": [drop_ship.PIVOT, 0, 0], "poses": {"astern": 0, "down": -90, "up-a-little": drop_ship.SPLAY, "down-a-little": -drop_ship.SPLAY}},
                 "mix": "uranium-235", "carries": ["hydrogen"], "energy_from": "fuel", "level": 4, "era": "inner-system", "era_src": "authored: designed about 1990, never flown; the first future era",
                 "to_read": ["the shielding its crew needs", "how it stops and starts again between landing and lift-off"]})
-    r = 0.5
-    foot = [solid(r, [(0.38, _box(-0.16, 0.16, -2.0, 0.1)), (0.62, _box(-0.16, 0.16, -2.0, 0.1))], "trim"), solid(r, [(0, _box(-0.6, 0.6, -2.2, -1.95)), (1, _box(-0.6, 0.6, -2.2, -1.95))], "trim")]
-    out.append({"id": "folding-foot", "name": "landing foot, folds into the belly", "kind": "legs", "alone": False,
-                "figures": {"reach_m": fig(2.2, "m", "geometry", "derived", why="how far it stands below where it is fixed")},
-                "points": [{"id": "root", "place": "hull", "size_m": 0.8, "lines": [], "at": [0.9, 0, 0], "facing": [0, 0, 1]}],
-                "shape": {"hint": "box", "length_m": 1.8, "radius_m": r, "span_m": 2 * r, "solids": foot},
+    leg_long, leg_r = 3.0, 2.1
+    out.append({"id": "engine-leg", "name": "landing leg, slides down an engine's case", "kind": "legs", "alone": False,
+                "figures": {"reach_m": fig(drop_ship.LEG_DOWN, "m", "geometry", "derived", why="how far past the nozzle it stands")},
+                "points": [{"id": "root", "place": "hull", "size_m": 0.8, "lines": [], "at": [leg_long / 2, 0, 0], "facing": [0, 0, 1]}],
+                "shape": {"hint": "box", "length_m": leg_long, "radius_m": leg_r, "span_m": 2 * leg_r, "solids": drop_ship.shape(drop_ship.leg(), 0, leg_long, leg_r)},
                 "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "authored"},
-                "motion": {"kind": "slide", "axis": [0, 0, 1], "poses": {"down": 0, "up": 2.0}},
+                "motion": {"kind": "slide", "axis": [-1, 0, 0], "poses": {"up": 0, "kneel": drop_ship.LEG_KNEEL, "down": drop_ship.LEG_DOWN, "tall": drop_ship.LEG_TALL}},
                 "to_read": ["its size and mass from the landed weight at the world's gravity"]})
     return out
 
@@ -1183,7 +1148,7 @@ def open_lander_parts():
     cabin += [s([(0.38, _box(*sorted((q * 1.4, q * 1.475)), -0.1, 0.5)), (0.62, _box(*sorted((q * 1.4, q * 1.475)), -0.1, 0.5))], "dark") for q in (1, -1)]
     cabin += [s([(0.95, _box(-0.42, 0.42, -1.1, 0.1)), (1.02, _box(-0.42, 0.42, -1.1, 0.1))], "trim")]
     cabin += [s([(round(x / L, 6), [(y, z) for y, z in _box(-w, w, 1.2, 1.48)]) for x, w in ((0.55, 0.25), (0.75, 0.5), (1.35, 0.5), (1.55, 0.25))], "trim")]
-    part("open-cabin", "open lander's cabin", "habitat", L, R, cabin, {"volume_m3": fig(round(sum(solid_size(b, L, R)[0] for b in cabin), 6), "m3", "geometry", "derived", why="worked out from its outlines"), "mass_t": fig(1.6, "t", "authored", why="ours: a two-deck van's room for four in suits")},
+    part("open-cabin", "open lander's cabin", "habitat", L, R, cabin, {"volume_m3": fig(round(sum(drop_ship.size(b, L, R)[0] for b in cabin), 6), "m3", "geometry", "derived", why="worked out from its outlines"), "mass_t": fig(1.6, "t", "authored", why="ours: a two-deck van's room for four in suits")},
          axial(2.0, ["air", "people", "power"], L))
     # The engine: a bell on a short thrust chamber, hung nozzle down under the deck by its hinge.
     L, R = 1.5, 0.48
@@ -1367,28 +1332,36 @@ LANDER_DESIGNS = [
      "lander": {"name": "Kittiwake drop ship", "mass_kg": 111000.0, "area_m2": 300.0, "cd": 1.3, "nose_radius_m": 4.0,
                 "engine": {"thrust_n": 1571200.0, "isp_s": 890.0, "propellant_kg": 74000.0, "vacuum_thrust_n": 1765200.0, "vacuum_isp_s": 1000.0},
                 "heat_limit_w_cm2": 66.0, "touchdown_m_s": 3.0, "lift_to_drag": 0.5, "belly_down": True, "last_blast": True},
-     "look": {"plate": "armour-plate", "tiles": "armour-tiles", "frames": "#5A5B58", "soot_m": 2.2,
-              "bands": [{"x": [29.4, 30.0], "colour": "#B98A2E"}, {"z": [5.4, 6.0], "colour": "#B98A2E"}, {"x": [24.55, 25.05], "colour": "#C9A02C", "stripes": True}],
-              "number": {"digits": "07", "at": [13.4, 1.2], "high_m": 2.1, "colour": "#C9C7BC"}},
+     "look": {"plate": "armour-plate", "tiles": "armour-tiles", "frames": "#5A5B58", "soot_m": 2.2, "wear": 1,
+              "bands": [{"x": [29.4, 30.0], "colour": "#B98A2E"}, {"z": [5.4, 6.0], "colour": "#B98A2E"}, {"x": [23.5, 24.0], "colour": "#C9A02C", "stripes": True}],
+              "number": {"digits": "07", "at": [16.0, 1.0], "high_m": 2.1, "colour": "#C9C7BC"}},
      "crew": 4,
      "fuels": ["hydrogen"],
-     "parts": [{"key": "tail", "part": "armour-tail", "paint": "#4C5350"},
+     "parts": [{"key": "hold", "part": "armour-hold", "paint": "#4C5350", "door": {"side": "stern", "long_m": drop_ship.DOOR_WIDE, "across_m": drop_ship.DOOR_HIGH, "opens": "ramp", "falls_deg": drop_ship.ramp_falls()}},
+               {"key": "tail", "part": "armour-tail", "on": "hold", "place": "front", "paint": "#4C5350"},
                {"key": "tank", "part": "armour-tank", "on": "tail", "place": "front", "paint": "#545B57"},
-               {"key": "hold", "part": "armour-hold", "on": "tank", "place": "front", "paint": "#4C5350"},
-               {"key": "cabin", "part": "armour-cabin", "on": "hold", "place": "front", "paint": "#545B57"},
+               {"key": "cabin", "part": "armour-cabin", "on": "tank", "place": "front", "paint": "#545B57"},
                {"key": "nose", "part": "armour-nose", "on": "cabin", "place": "front", "paint": "#4C5350"},
-               {"key": "tiles", "part": "belly-tiles", "on": "tank", "place": "hull", "clock_deg": 180, "along": round((18.5 - 9) / 14, 9), "out_m": -12.4, "paint": "#303234"},
-               {"key": "fins", "part": "tail-fins", "on": "tank", "place": "behind", "paint": "#454B49"},
-               {"key": "wings-aft", "part": "stub-wings", "on": "tank", "place": "behind", "paint": "#454B49"},
-               {"key": "wings-fore", "part": "stub-wings", "on": "hold", "place": "behind", "paint": "#454B49"},
-               *[x for k, on in (("aft", "tank"), ("fore", "hold")) for side, c in (("right", 90), ("left", 270)) for x in (
-                   {"key": f"engine-{k}-{side}", "part": "engine-particle-bed", "on": on, "place": "behind", "ring_m": 9.4, "clock_deg": c, "paint": "#5D6460"},
-                   {"key": f"plate-{k}-{side}", "part": "pod-tiles", "on": f"engine-{k}-{side}", "place": "hull", "clock_deg": 180, "along": 0.565, "paint": "#303234"})],
-               *[{"key": f"foot-{k}-{side}", "part": "folding-foot", "on": on, "place": "behind", "ring_m": 4.02, "clock_deg": c} for k, on in (("aft", "tank"), ("fore", "cabin")) for side, c in (("right", 124.9), ("left", 235.1))],
-               {"key": "beacon", "part": "beacon", "on": "hold", "place": "hull", "clock_deg": 0, "along": 0.5, "out_m": -2.95},
-               *[{"key": f"lamp-{side}", "part": "floodlight", "on": "nose", "place": "behind", "ring_m": 2.9, "clock_deg": c} for side, c in (("right", 125), ("left", 235))]],
-     "states": [{"id": "landed", "name": "Landing", "poses": {f"engine-{k}-{s}": "down" for k in ("aft", "fore") for s in ("right", "left")}, "to": [{"state": "entry", "s": 12}]},
-                {"id": "entry", "name": "Entry and climb", "poses": {f"foot-{k}-{s}": "up" for k in ("aft", "fore") for s in ("right", "left")}, "to": [{"state": "landed", "s": 12}]}]},
+               # What is fixed to the hull's frame is in what the hold weighs, so it is not weighed again as a shell of its own.
+               *[{"key": k, "part": p, "on": "tank", "place": "hull", "clock_deg": 0, "along": round((18.5 - 14) / 12.8, 9), "out_m": -12.4, "mass_in": "hold", **c} for k, p, c in (("plates", "armour-plates", {"paint": "#545B57"}), ("works", "armour-works", {}))],
+               {"key": "dock-top", "part": "docking-port", "on": "cabin", "place": "port", "point": "top", "mass_in": "hold"},
+               {"key": "dock-belly", "part": "docking-port-sinking", "on": "cabin", "place": "port", "point": "belly", "mass_in": "hold"},
+               {"key": "tiles", "part": "belly-tiles", "on": "tank", "place": "hull", "clock_deg": 180, "along": round((18.5 - 14) / 12.8, 9), "out_m": -12.4, "paint": "#303234"},
+               {"key": "fins", "part": "tail-fins", "on": "hold", "place": "front", "sink_m": 3.0, "paint": "#454B49"},
+               {"key": "arms-aft", "part": "engine-arms", "on": "tail", "place": "front", "sink_m": 14 - drop_ship.ARMS[0], "mass_in": "hold", "paint": "#454B49"},
+               {"key": "arms-fore", "part": "engine-arms", "on": "tank", "place": "front", "sink_m": round(26.8 - drop_ship.ARMS[1], 6), "mass_in": "hold", "paint": "#454B49"},
+               *[x for k, on, sink in (("aft", "tail", 14 - drop_ship.PODS[0]), ("fore", "tank", 26.8 - drop_ship.PODS[1])) for side, c in (("right", 90), ("left", 270)) for x in (
+                   {"key": f"engine-{k}-{side}", "part": "engine-particle-bed", "on": on, "place": "front", "sink_m": round(sink, 6), "ring_m": 9.4, "clock_deg": c, "paint": "#5D6460"},
+                   {"key": f"plate-{k}-{side}", "part": "pod-tiles", "on": f"engine-{k}-{side}", "place": "hull", "clock_deg": 180, "along": 0.5, "paint": "#303234"},
+                   {"key": f"leg-{k}-{side}", "part": "engine-leg", "on": f"engine-{k}-{side}", "place": "hull", "clock_deg": 90, "along": 0.241935, "out_m": -3.35})],
+               {"key": "beacon", "part": "beacon", "on": "tail", "place": "hull", "clock_deg": 0, "along": 0.5, "out_m": -2.1},
+               *[{"key": f"lamp-{side}", "part": "floodlight", "on": "nose", "place": "behind", "ring_m": 4.35, "clock_deg": c} for side, c in (("right", 105), ("left", 255))]],
+     # In space the forward engine of one side leans up and the one behind it down, and the other side the other way about: no
+     # flame meets an engine, and the four pushes add up to one straight ahead (Alex, 1 Jan 2027).
+     "states": [{"id": "space", "name": "In space", "poses": {f"engine-{k}-{s}": "up-a-little" if (k == "fore") == (s == "right") else "down-a-little" for k in ("aft", "fore") for s in ("right", "left")}, "to": [{"state": "entry", "s": 12}]},
+                {"id": "entry", "name": "Entry and climb", "poses": {"dock-belly": "in"}, "to": [{"state": "landed", "s": 12}, {"state": "space", "s": 12}]},
+                {"id": "landed", "name": "Landing", "poses": {"dock-belly": "in", **{f"{p}-{k}-{s}": "down" for p in ("engine", "leg") for k in ("aft", "fore") for s in ("right", "left")}}, "to": [{"state": "entry", "s": 12}, {"state": "unloading", "s": 10}]},
+                {"id": "unloading", "name": "Ramp down", "poses": {"dock-belly": "in", "hold": "open", **{f"engine-{k}-{s}": "down" for k in ("aft", "fore") for s in ("right", "left")}, **{f"leg-{k}-{s}": "kneel" if k == "aft" else "tall" for k in ("aft", "fore") for s in ("right", "left")}}, "to": [{"state": "landed", "s": 10}]}]},
 ]
 
 
@@ -1396,15 +1369,30 @@ LANDER_DESIGNS = [
 # if a few can be used in examples"): what lets the line down is only a state, so any craft's part can be let down the same.
 def _sounder():
     k = next(d for d in LANDER_DESIGNS if d["id"] == "kittiwake")
-    up = {f"foot-{a}-{s}": "up" for a in ("aft", "fore") for s in ("right", "left")}
-    return {"id": "shearwater", "name": "Shearwater air sounder", "about": "The drop ship with an air probe under its hold. It hangs over a world on its engines and drags the probe through the air below on five kilometres of line",
+    return {"id": "shearwater", "name": "Shearwater air sounder", "about": "The drop ship with an air probe under its tank. It hangs over a world on its engines and drags the probe through the air below on five kilometres of line",
             "look": {**k["look"], "number": {**k["look"]["number"], "digits": "12"}}, "crew": k["crew"], "fuels": k["fuels"],
-            "parts": [*k["parts"], {"key": "probe", "part": "hull-section", "on": "hold", "place": "hull", "clock_deg": 180, "along": 0.5, "length_m": 1.6, "radius_m": 0.45, "ends": [0.4, 0.4], "paint": "#C9A02C"}],
-            "states": [{"id": "whole", "name": "Probe stowed", "poses": up, "to": [{"state": "sounding", "s": 1800}]},
-                       {"id": "sounding", "name": "Probe let down on its line", "poses": up, "mounts": {"probe": {"let_out_m": 5000}}, "to": [{"state": "whole", "s": 1800}]}]}
+            "parts": [*k["parts"], {"key": "probe", "part": "hull-section", "on": "tank", "place": "hull", "clock_deg": 180, "along": 0.5, "length_m": 1.6, "radius_m": 0.45, "ends": [0.4, 0.4], "paint": "#C9A02C"}],
+            "states": [{"id": "whole", "name": "Probe stowed", "to": [{"state": "sounding", "s": 1800}]},
+                       {"id": "sounding", "name": "Probe let down on its line", "mounts": {"probe": {"let_out_m": 5000}}, "to": [{"state": "whole", "s": 1800}]}]}
 
 
-SHIP_DESIGNS = [_sounder()]
+# A craft that climbs out of a giant (DV1): Saturn asks about 19 km/s of it from the 1 bar level, so seven parts in eight of it
+# are hydrogen, in one plain round tank, with its engines drawn in behind where the air does not catch them.
+def _diver():
+    hull, dark = "#B9B4A4", "#5D6460"
+    ring = lambda name, n, r: [{"key": f"engine-{name}-{i + 1}", "part": "engine-particle-bed", "on": "tank", "place": "behind", "ring_m": r, "clock_deg": round(360 * i / n, 3), "paint": dark} for i in range(n)]
+    return {"id": "guillemot", "name": "Guillemot cloud diver", "about": "A nuclear ship that flies down into a giant's air and back. It falls on its tiled belly, then stands on its engines. Nearly all of it is hydrogen, so it fills up at a station before it climbs out",
+            "crew": 3, "fuels": ["hydrogen"],
+            "parts": [{"key": "tank", "part": "tank-10m", "length_m": 50, "radius_m": 6.2, "paint": hull},
+                      {"key": "tank-fore", "part": "tank-10m", "on": "tank", "place": "front", "length_m": 6, "radius_m": 4.2, "paint": hull},
+                      {"key": "cabin", "part": "crew-capsule", "on": "tank-fore", "place": "front", "paint": "#D8D6CC"},
+                      {"key": "port", "part": "docking-port", "on": "cabin", "place": "front"},
+                      {"key": "tiles", "part": "belly-tiles", "on": "tank", "place": "hull", "clock_deg": 180, "along": 0.5, "length_m": 50, "radius_m": 6.2, "out_m": -12.4, "paint": "#303234"},
+                      *ring("outer", 12, 4.9), *ring("inner", 4, 2.1),
+                      {"key": "beacon", "part": "beacon", "on": "tank", "place": "hull", "clock_deg": 0, "along": 0.9}]}
+
+
+SHIP_DESIGNS = [_sounder(), _diver()]
 
 # Several designs put down together, each some way from the spot chosen (metres east and north of it): the first stands
 # on the spot itself, so a landing aimed there comes down on it.
@@ -1726,12 +1714,17 @@ def build():
 def main():
     text = json.dumps(build(), indent=1, ensure_ascii=False) + "\n"
     if "--check" in sys.argv:
-        if not OUT.exists() or OUT.read_text() != text:
+        # What each design measures is written after, from its picture (scripts/door-sizes.mjs, which checks it).
+        now = json.loads(OUT.read_text()) if OUT.exists() else None
+        for d in now["provides"]["other"]["designs"] if now else []:
+            d.pop("sizes", None)
+        if now is None or json.dumps(now, indent=1, ensure_ascii=False) + "\n" != text:
             raise SystemExit("build-base-parts: packs/base-parts/pack.json is out of date; run scripts/build-base-parts.py")
         print("base-parts up to date")
         return
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(text)
+    subprocess.run(["node", str(ROOT / "scripts/door-sizes.mjs")], check=True)
     print(f"wrote {OUT.relative_to(ROOT)}")
 
 

@@ -86,6 +86,11 @@ mod copy_tests;
 mod cosmos;
 mod dams;
 mod descent;
+mod dive;
+#[cfg(test)]
+mod dive_tests;
+#[cfg(test)]
+mod doors_tests;
 mod dressing;
 #[cfg(test)]
 mod dressing_tests;
@@ -153,6 +158,9 @@ mod from_here_tests;
 mod from_star_tests;
 #[cfg(test)]
 mod frozen_sea_air_tests;
+mod fuelling;
+#[cfg(test)]
+mod fuelling_tests;
 mod galaxies;
 #[cfg(test)]
 mod galaxy_figures_tests;
@@ -267,12 +275,14 @@ mod power_books_tests;
 #[cfg(test)]
 mod promise_tests;
 pub mod protocol;
+mod pump;
 mod radiation;
 #[cfg(test)]
 mod reach_gate_tests;
 #[cfg(test)]
 mod real_ground_tests;
 mod reference;
+mod resupply;
 mod scenario;
 mod sea;
 #[cfg(test)]
@@ -368,6 +378,9 @@ mod trust;
 mod trust_tests;
 #[cfg(test)]
 mod universe_pack_tests;
+mod visit;
+#[cfg(test)]
+mod visit_tests;
 mod voyage;
 #[cfg(test)]
 mod wake_tests;
@@ -1171,7 +1184,7 @@ pub fn error_kind(code: &str) -> &'static str {
         | "needs_files" => "needs_setup",
         "not_found" | "not_provided" => "not_found",
         "missing_input" | "dimension" | "empty_batch" | "exclusive_tag" | "mixed_batch"
-        | "not_a_giant" => "bad_argument",
+        | "not_a_giant" | "not_aloft" => "bad_argument",
         "already_adopted" | "already_imported" | "already_made" | "not_from_a_sheet" | "taken"
         | "grown_from_star" | "is_a_copy" | "copy_behind" | "copy_differs" | "not_kept" => {
             "conflict"
@@ -1364,6 +1377,8 @@ fn natural_kg(
         sheet,
         kinds,
         kept,
+        None,
+        None,
     );
     match r {
         Ok(Response::InventoryRead { bodies }) => Ok(bodies
@@ -4367,7 +4382,7 @@ fn ephemeris(
     let Some(w) = NavAsk::resolve(Some(&mut *u), fixture, inline, system, None)? else {
         return Ok(None);
     };
-    Ok(Some(nav::flight_system(w.source(Some(u), &[], false))?))
+    Ok(Some(nav::nav_system(w.source(Some(u), &[], false))?.0))
 }
 
 /// Two handlers stay beside the kernel for now, each because of a ledger kept by

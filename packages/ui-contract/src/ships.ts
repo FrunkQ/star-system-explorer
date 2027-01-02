@@ -89,9 +89,9 @@ export interface ShipNow {
   /** On a world's ground (the campaign's own ships): where, the place it stands at, and what wrecked it, if it lies there a wreck. */
   ground?: { lat_deg: number; lon_deg: number; place?: string; wrecked?: string; faces_deg?: number; buried?: number };
   /** Afloat in a world's air (BM4): over what, and at what level, the wind having carried it there by this date. */
-  aloft?: { lat_deg: number; lon_deg: number; p_bar: number; z_m: number; implausible?: string; /** Held up on its engines with a line let down (HL1), not afloat. */ held?: import("./hang-line.ts").HeldThere };
+  aloft?: { lat_deg: number; lon_deg: number; p_bar: number; z_m: number; implausible?: string; /** How hard the air presses on the hull of a craft that dived there, its makers' rating being 1. */ strain?: number; /** Held up on its engines with a line let down (HL1), not afloat. */ held?: import("./hang-line.ts").HeldThere };
   /** On its way over a world's ground from one spot to another (HP1): over what now, how high, and where it comes down. */
-  hop?: { lat_deg: number; lon_deg: number; height_m: number; to_lat_deg: number; to_lon_deg: number; left_s: number };
+  hop?: { lat_deg: number; lon_deg: number; height_m: number; to_lat_deg: number; to_lon_deg: number; left_s: number; /** Down into the world's air, or up out of it (DV1). */ air?: import("./air-way.ts").AirWay };
   words: string;
   progress?: number;
 }
@@ -274,4 +274,20 @@ export function headingDeg(v: V3 | undefined): number | null {
   if (!v) return null;
   const s = Math.hypot(v[0], v[1]);
   return s > 0 ? (Math.atan2(v[1], v[0]) * 180) / Math.PI : null;
+}
+
+/** A door another craft can go through, as `doors_of` answers it (sse-nav doors.rs). */
+export interface DoorThere {
+  /** The key of the part it is in, and that part. */
+  key: string;
+  part: string;
+  stands: { open: boolean; moving?: { to_open: boolean; there_s: number } };
+  /** It opens by itself for a craft that comes. */
+  visitors: boolean;
+  /** Its part turns by itself now, so nothing goes in. */
+  turns: boolean;
+  /** How long it takes to open or to shut, seconds. */
+  takes_s: number;
+  /** For a visitor: whether it goes in, stands part of the way out, or does not go through; null where either is not measured. */
+  fit?: { goes: "in" | "part" | "no"; out_m: number; wants_m: [number, number]; holds: number } | null;
 }

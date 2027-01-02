@@ -57,6 +57,7 @@ export const MAP_OVERLAYS = [
   { id: "zones", label: "Climate zones" },
   { id: "currents", label: "Ocean currents" },
   { id: "storms", label: "Storms" },
+  { id: "ores", label: "Likely mines" },
 ] as const;
 export type MapOverlay = (typeof MAP_OVERLAYS)[number]["id"];
 

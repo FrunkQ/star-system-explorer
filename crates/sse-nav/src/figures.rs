@@ -296,6 +296,9 @@ pub struct Home {
     /// Its stern and its nose along the whole craft, m.
     pub from_m: f64,
     pub to_m: f64,
+    /// Its middle, up from its stern, m: a cone's is low in it.
+    #[serde(skip)]
+    pub middle_m: f64,
     pub shield: HeatFace,
     pub lift_to_drag: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -564,6 +567,30 @@ impl Placed {
                 m::hypot(own[1], own[2]) <= wide * s.radius_m
             }
         }
+    }
+}
+
+/// The middle of a turned shape, as a share of its length from its aft end: a cone's is low in it.
+// plumbing: slices of cones, their volumes and moments (geometry)
+fn heart(s: &crate::part::Shape) -> f64 {
+    let Some(p) = s
+        .profile
+        .as_ref()
+        .filter(|_| !matches!(s.hint.as_str(), "panel" | "dish" | "box" | "truss"))
+    else {
+        return 0.5;
+    };
+    let (mut whole, mut moment) = (0.0, 0.0);
+    for w in p.windows(2) {
+        let (h, a, b) = (w[1][0] - w[0][0], w[0][1], w[1][1]);
+        let v = h * (a * a + a * b + b * b) / 3.0;
+        whole += v;
+        moment += w[0][0] * v + h * h * (a * a + 2.0 * a * b + 3.0 * b * b) / 12.0;
+    }
+    if whole > 0.0 {
+        moment / whole
+    } else {
+        0.5
     }
 }
 
@@ -983,6 +1010,7 @@ pub fn figures(
                 radius_m: rad,
                 from_m: q.c[0] - q.part.shape.length_m / 2.0 - g.lo[0],
                 to_m: q.c[0] + q.part.shape.length_m / 2.0 - g.lo[0],
+                middle_m: heart(&q.part.shape) * q.part.shape.length_m,
                 shield: HeatFace {
                     part: q.part.name.clone(),
                     face: Face::Tail,
@@ -1104,7 +1132,11 @@ pub fn figures(
     // Its middle of mass, from its parts' own weights where they stand.
     let at_m: BTreeMap<String, V3> = placed
         .iter()
-        .map(|q| (q.key.clone(), [q.c[0] - g.lo[0], q.c[1], q.c[2]]))
+        .map(|q| {
+            let off = (heart(&q.part.shape) - 0.5) * q.part.shape.length_m;
+            let c: V3 = core::array::from_fn(|i| q.c[i] + off * q.a[0][i]);
+            (q.key.clone(), [c[0] - g.lo[0], c[1], c[2]])
+        })
         .collect();
     let bodies = crate::breakup::bodies(r, palette, stores, t, &at_m, None);
     let middle = |full: f64| -> V3 {
@@ -1210,7 +1242,7 @@ impl Figures {
         let long = c.to_m - c.from_m;
         let [gyration_m] = crate::sums::run("sse.ship.solid_gyration", &[long, c.radius_m]);
         let front_m2 = m::PI * c.radius_m * c.radius_m;
-        let middle = [long / 2.0, 0.0, 0.0];
+        let middle = [c.middle_m, 0.0, 0.0];
         let share = long / self.length_m.max(1e-9);
         Some(Figures {
             bag: None,
@@ -1237,7 +1269,7 @@ impl Figures {
             lumps: vec![Lump {
                 hull_kg: c.kg,
                 held_kg: 0.0,
-                x_m: long / 2.0,
+                x_m: c.middle_m,
                 gyration_m,
             }],
             front_m2,

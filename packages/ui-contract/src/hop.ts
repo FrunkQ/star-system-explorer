@@ -168,3 +168,44 @@ export function hopLeg(p: Pick<HopPlan, "leg">, leave_s: number, tanks: Record<s
   const state = { ...p.leg.state, ...(places.from ? { place: places.from } : {}), ...(places.to ? { to_place: places.to } : {}) };
   return { from_s: Math.round(leave_s), to_s: Math.round(leave_s) + p.leg.duration_s, mark: "planned", state, tanks } as unknown as Json;
 }
+
+/** What `plan_visit` is asked (LA10): a craft, a place, and what it carries each way. */
+export interface VisitAsk {
+  system: string;
+  body: string;
+  at_s?: number;
+  /** `{design}` or `{build}`, judged on its own parts, or a lander's own figures. */
+  craft: Record<string, unknown> | string;
+  lat_deg: number;
+  lon_deg: number;
+  /** Aboard as it starts down (absent: full, or as its maker has it land), and given to it on the ground. */
+  propellant_kg?: number;
+  refuel_kg?: number;
+  cargo_down_kg?: number;
+  cargo_up_kg?: number;
+  /** The rocket it goes up as, where part of it stays behind. */
+  up?: Record<string, unknown>;
+  deck?: import("./landing.ts").LandingDeck;
+  heading_deg?: number;
+  orbit_m?: number;
+  branch?: string;
+}
+
+/** Whether it can go there and come back, in words and figures. */
+export interface VisitPlan {
+  body: string;
+  label: string;
+  can: "yes" | "no" | "unknown";
+  words: string;
+  /** The round orbit it leaves and comes back to, metres over the mean radius. */
+  orbit_m: number;
+  holds_kg: number;
+  comes_down_with_kg: number;
+  landed_with_kg?: number;
+  leaves_with_kg?: number;
+  back_with_kg?: number;
+  /** The least it must be given on the ground to get back to orbit, where it cannot on what it has. */
+  needs_kg?: number;
+  down: Record<string, unknown>;
+  up?: Record<string, unknown>;
+}

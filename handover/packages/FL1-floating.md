@@ -45,14 +45,10 @@ its first source yet.
 
 - On end, a hull's slices are all under or all out, so slices are cut thinner where the surface crosses them.
 - Lean is 0 on its foot, 90 level with its deck up, 180 on its nose, -90 on its deck.
-- `sd-stage-1` and `sd-stage-2` in `scripts/spaceflight/build_craft.py` share Sea Dragon's mass out wrongly (16,200 and
-  2,100 t; about 11,600 and 5,900 t adds up and reaches orbit). To be put right with the page's part.
 - `packages/renderer/src/floating.ts` still sums a boat's own depth; it moves to `float_craft` next.
 
 ## Next
 
-The page: a rocket drawn standing in the liquid and leaving it, spray, splashdowns, barges, and boats and docks on this
-one mechanism, riding the drawn waves, with a few ready examples. A ship's outline comes from its parts
-(`crates/sse-nav/src/figures.rs`, "Land and launch any ship anywhere").
+The page is FL4 (`FL4-afloat-on-screen.md`).
 
 To look at on the PC in True: waves near the site, the join 1.2 km out, a shore with waves on it, and the frame rate.

@@ -785,6 +785,14 @@ impl MoonPlaces {
         })
     }
 
+    /// Every moon, and the held body it goes round.
+    pub(crate) fn all(&self) -> Vec<(&Address, String)> {
+        self.moons
+            .values()
+            .map(|m| (&m.address, m.planet.to_string()))
+            .collect()
+    }
+
     /// `planet` and everything round it at `t`, from their common barycentre.
     fn around(&self, planet: &Address, t: i64) -> std::rc::Rc<Points> {
         let key = (planet.clone(), t);

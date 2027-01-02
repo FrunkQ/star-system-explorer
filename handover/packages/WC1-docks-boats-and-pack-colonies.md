@@ -36,8 +36,8 @@ used for, where should it be ... they wont bring more than they need"; "have one
 - **Where**: a job has a list of places (`at`), likeliest first, and no two vehicles take one place while another is free. The first is backed right into a
   garage, which is shut (Alex, 19:10: "have the garage closed. it is thhere still... they can  get it from opening the door"; 19:12: "on this one anyway. gms can choose"); long trips start from out on the ground; loads by the works, the pad or the fuel.
 - **Which**: on a wet world with the Mothership ships in the campaign, the Comoco Sawtooth comes first (mothership-ships 0.1.4).
-- **A garage opens** (`room-pieces.ts` `gateOf`): it stands on the ground and not on legs, shut until `gate_up` on the room opens it, and then has room in it with the
-  vehicle there. The floor plan has the button. The general door for any part is `door` (DK1); this gate is to be pointed at it.
+- **A garage opens** (`room-pieces.ts` `gateOf`): it stands on the ground and not on legs, shut until `shut: false` on the room opens it, with the
+  vehicle there. The floor plan has the button. The gate is the general door of DK1 (`gateDoor`).
 - **A dock has its stores at its foot**: a store and a tank, or the one there is room for, with hard ground from there to the dock.
 - The dated packs' bases were laid out again by the same rules: Happy Valley 13 vehicles for its hundreds, most others one or two.
 

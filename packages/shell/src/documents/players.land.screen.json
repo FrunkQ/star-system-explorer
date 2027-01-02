@@ -6,7 +6,7 @@
   "audience": "players",
   "layout": "stack",
   "theme": "chart-room",
-  "symbology": "sse.symbology.diagrammatic",
+  "symbology": "sse.symbology.colour-coded",
   "vocab": "plain",
   "items": [{ "view": "sse.view.surface", "area": "1", "params": { "tier": "auto" } }]
 }

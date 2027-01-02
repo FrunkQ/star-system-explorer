@@ -22,12 +22,17 @@ some ships may dock inside a door. So same general purpose tool - able to be reu
 - **Shipyard**: "Add a door" on the Selected tab. A ship with no states gets "Doors open" and "Doors shut"; one with states gets one more.
 - **Ready examples** (base parts; also to be put in a world): Gannet hangar ship with a skiff inside, Eider freighter with a cargo bay,
   Rover garage with a buggy half inside. Dunnock skiff to dock. New part: "bay, four flat sides".
+- **A base's garage has the same door** (1 Jan 2027, after PR 1557). `gateDoor` in `room-pieces.ts` gives the gate as one leaf and the
+  room behind it; `placeBuild` hangs it as any other leaf, so a state, the Shipyard, the floor plan's button and "Inside" all work on it.
+  The room is always drawn hollow. `shut` on the room, which replaces `gate_up`, is shut when missing (Alex, 31 Dec 19:10, by way of the
+  vehicles thread: shut, with the vehicle right inside, and the GM chooses). Parking reads the same opening; it used to work out its own,
+  and thought a dome's gate 4.0 m wide where it is 2.6 m.
+- **"Swings up"** is a fourth way for any door to open: one leaf that swings out and up, and stands over the way in.
 - `shapeVolume` counts flat sides: a body's radius is to its flats, so it holds more than a round one. It only checks stated volumes and
   scales a stretched part's by a ratio, so no figure moved.
 
 ## Not done
 
-- A base's own garage module (`room-garage`, drawn by the room pieces) keeps its gate until PR 1560 is in; then it is pointed here.
 - Letting a craft go with the door shut is not stopped or remarked on. A shut door on a craft that stands out of it is only said.
 - A part with a real shape of its own (`form`, `solids`: the historic craft, the armoured hulls) takes no door yet.
 - The Shipyard's Cutaway does not cut a part with a door. A leaf in a curved wall that swings about its end edge is drawn in ten flat steps.
@@ -37,4 +42,4 @@ some ships may dock inside a door. So same general purpose tool - able to be reu
 ## Checks
 
 `packages/renderer/test/doors.test.ts` (straight lines through every door on six hulls, open and shut, built and by state),
-`crates/sse-kernel/src/mount_tests.rs`, `tests/ui/doors.e2e.mjs`. Pictures: project files `sse4/handover-screens/DK1-screens/`.
+`crates/sse-kernel/src/mount_tests.rs`, `ship_sums_tests.rs`, `tests/ui/doors.e2e.mjs`. Pictures: project files `sse4/handover-screens/DK1-screens/`.

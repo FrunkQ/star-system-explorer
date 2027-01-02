@@ -13,11 +13,11 @@
   import WhoKnows from "./WhoKnows.svelte";
   import { keepGrown, mineOf, type StandsApart } from "./put-base.ts";
   import { builtRound } from "../../surface/src/built-here.ts";
-  import { designById, PLACED_IS_KNOWN, readPartsFile, type PartsPalette, BOOKKEEPING, ageYears, fromPresent, PRESENT_S, PICTURE_FIELDS, FUEL_FIELDS, KG_PER_T, MANIFEST_WORDS, PERSON, CARGO, aboardLog, flightLines, LOG_RANK, entryFrom, type AboardEntry, type RecordRead, IN_SYSTEM_SHIPS, navShipOf, shipChoices, buildOf, designRefOf, STATE_FIELD, type ShipState, stateWay, shipDesignsHere, sumsAskOf, navFor, secondsToYears, DESIGN_FIELD, type NavShip, byKind, constructsIn, factOf, sincePresent, kindOf, placeHash, knownAt, shipLog, systemShort, templateOf, eyesShow, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type ConstructTemplate, type Json, type ShipLogEntry, type PlayerSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { DOORS_FIELD, designById, PLACED_IS_KNOWN, readPartsFile, type PartsPalette, BOOKKEEPING, ageYears, fromPresent, PRESENT_S, PICTURE_FIELDS, FUEL_FIELDS, KG_PER_T, MANIFEST_WORDS, PERSON, CARGO, aboardLog, flightLines, LOG_RANK, entryFrom, type AboardEntry, type RecordRead, IN_SYSTEM_SHIPS, navShipOf, shipChoices, buildOf, designRefOf, STATE_FIELD, type ShipState, stateWay, shipDesignsHere, sumsAskOf, navFor, secondsToYears, DESIGN_FIELD, type NavShip, byKind, constructsIn, factOf, sincePresent, kindOf, placeHash, knownAt, shipLog, systemShort, templateOf, eyesShow, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type ConstructTemplate, type Json, type ShipLogEntry, type PlayerSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { KnownTo, dateWords, defaultCalendar, fromPackCalendar, opensFrom } from "../../../chart-grammar/src/index.ts";
   import { fieldWords, valueWords } from "./words.ts";
   import { Aboard, Picture } from "../../manifest/src/index.ts";
-  import { AttachRow, DestroyRow, HoldRow, PartyButton, StateRow, TowRow } from "../../ship/src/index.ts";
+  import { AttachRow, DestroyRow, DiveRow, HoldRow, PartyButton, StateRow, TowRow } from "../../ship/src/index.ts";
   import { Power } from "../../flow/src/index.ts";
 
   let { ctx, scene }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
@@ -70,7 +70,7 @@
   const currentTemplate = $derived(current ? templateOf(current, templates) : undefined);
   const shownFacts = $derived.by(() => {
     if (!current) return [];
-    const all = current.facts.filter((f) => f.field !== "name" && f.field !== STATE_FIELD && !PICTURE_FIELDS.includes(f.field) && !(Object.values(FUEL_FIELDS) as string[]).includes(f.field) && (depth === "engine" || !BOOKKEEPING.includes(f.field)));
+    const all = current.facts.filter((f) => f.field !== "name" && f.field !== STATE_FIELD && f.field !== DOORS_FIELD && !PICTURE_FIELDS.includes(f.field) && !(Object.values(FUEL_FIELDS) as string[]).includes(f.field) && (depth === "engine" || !BOOKKEEPING.includes(f.field)));
     return depth === "curious" ? all.filter((f) => f.field.startsWith("construct.")).slice(0, 4) : all;
   });
 
@@ -422,7 +422,7 @@
             {/if}
           </dl>
           {#key current.address}<StateRow {session} construct={current} way={stateWay(ws.desk, gm)} now_s={ws.time?.now_s} tick={ws.revision} bind:standing={craftStanding} bind:design={craftDesign} onlook={() => (pictureOpen = true)} />{/key}
-          {#if craftNow}{#key current.address}<AttachRow {session} system={scene.system} ship={craftNow} ships={ctx.ships?.()?.now.ships ?? []} way={stateWay(ws.desk, gm)} />{/key}{#if ["set", "begin"].includes(stateWay(ws.desk, gm))}{#key current.address}<HoldRow {session} system={scene.system} construct={current} ship={craftNow} standing={craftStanding?.state ?? null} subjects={scene.subjects} /><TowRow {session} system={scene.system} construct={current} ship={craftNow} ships={ctx.ships?.()?.now.ships ?? []} standing={craftStanding?.state ?? null} /><DestroyRow {ctx} system={scene.system} ship={craftNow} ships={ctx.ships?.()?.now.ships ?? []} />{/key}{/if}{/if}
+          {#if craftNow}{#key current.address}<AttachRow {session} system={scene.system} ship={craftNow} ships={ctx.ships?.()?.now.ships ?? []} way={stateWay(ws.desk, gm)} />{/key}{#if ["set", "begin"].includes(stateWay(ws.desk, gm))}{#key current.address}<HoldRow {session} system={scene.system} construct={current} ship={craftNow} standing={craftStanding?.state ?? null} subjects={scene.subjects} /><TowRow {session} system={scene.system} construct={current} ship={craftNow} ships={ctx.ships?.()?.now.ships ?? []} standing={craftStanding?.state ?? null} />{#if ws.time}<DiveRow {session} system={scene.system} construct={current} ship={craftNow} ships={ctx.ships?.()?.now.ships ?? []} subjects={scene.subjects} now_s={ws.time.now_s} onwatch={ctx.goBeside && ((a) => ctx.goBeside!(a.construct, a))} />{/if}<DestroyRow {ctx} system={scene.system} ship={craftNow} ships={ctx.ships?.()?.now.ships ?? []} />{/key}{/if}{/if}
           {#if depth === "curious" && current.facts.length > shownFacts.length}<p class="small muted">More at Science depth.</p>{/if}
           <nav class="links">
             {#if bodyAt(current.address)}<a href={placeHash({ scale: "world", system: scene.system, world: bodyAt(current.address)! })}>Open the world it is at</a>{/if}

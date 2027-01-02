@@ -564,7 +564,16 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
         // MP8: what the deposits hold, drawn from the crust.
         let mut h = crate::composition::holdings(&body, run, l, r.reference)?;
         let kept_ids: Vec<&str> = d.iter().map(|x| x.id.as_str()).collect();
-        h.places.retain(|p| kept_ids.contains(&p.id.as_str()));
+        // Every kept point deposit, and as many of the provinces of each kind.
+        let mut of_kind: std::collections::BTreeMap<String, usize> = Default::default();
+        h.places.retain(|p| {
+            if p.id.contains("@cell-") {
+                let n = of_kind.entry(p.kind.clone()).or_default();
+                *n += 1;
+                return r.limit == 0 || *n <= r.limit;
+            }
+            kept_ids.contains(&p.id.as_str())
+        });
         o.insert("holdings".into(), v(&h));
         o.insert("built".into(), v(&l.built));
         o.insert("built_kinds".into(), v(&l.built_kinds));

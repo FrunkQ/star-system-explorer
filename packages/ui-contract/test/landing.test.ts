@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { Session } from "../src/session.ts";
 import { gmSeat, tableSeat } from "../src/seat.ts";
 import { sceneFromResolved } from "../src/make.ts";
-import { landingLinkSite, landingSeaOf, landingShowOf, landingTimeOf, landingTitle, landmarkOrder, landerHeightOf, landerOverhead, lampRadiance, orbitTitle, groundGrant, ORBIT_SCREEN, roundPose, suggestLander } from "../src/landing.ts";
+import { landingLinkSite, landingSeaOf, landingShowOf, landingTimeOf, landingTitle, landingEnd, landingEndWords, landmarkOrder, landerHeightOf, landerOverhead, lampRadiance, orbitTitle, groundGrant, ORBIT_SCREEN, roundPose, suggestLander } from "../src/landing.ts";
 import { nodeKernel } from "./node-kernel.ts";
 import { caveOpenings, floorFromRefusal, levelFor, patchKeys, readPatch, groundHeightAt } from "../../renderer/src/index.ts";
 
@@ -69,6 +69,16 @@ test("landmarks, descents and the ground round a site on the sample Earth and Mo
     assert.ok(mc.ok);
     assert.equal(mc.plan.verdict, "still-descending");
     assert.ok(mc.plan.descent.outcome.needs_engines);
+    // Nothing stands on the ground after it, and the screen says where it is instead.
+    assert.equal(landingEnd(mc.plan), "up");
+    const said = (p: typeof mc.plan) => landingEndWords(p, (m) => `${Math.round(m)} m`, (v) => `${Math.round(v)} m/s`);
+    const last = mc.plan.descent.telemetry.at(-1)!;
+    assert.ok(last.altitude_m > 1000 && said(mc.plan)!.includes(`${Math.round(last.altitude_m)} m up`), said(mc.plan)!);
+    assert.equal(landingEnd(sea.plan), "stands");
+    assert.equal(said(sea.plan), null);
+    const crashed = { ...sea.plan, verdict: "crash" };
+    assert.equal(landingEnd(crashed), "lost");
+    assert.ok(said(crashed)!.includes("Nothing whole is left"));
 
     // The ground round a site at the fact floor: Earth's level 9 at 76 m, finer refused naming the floor.
     const t0 = await s.surfaceTiles(sys, earth.address);

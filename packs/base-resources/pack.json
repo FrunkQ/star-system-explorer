@@ -8,10 +8,178 @@
  "kernel_range": "^0.1",
  "licence": "Apache-2.0",
  "provides": {
+  "flows": [
+   {
+    "format": "sse.flow/1",
+    "id": "sse.base-resources.tags",
+    "version": "0.1.0",
+    "hook": "resources.tags",
+    "starts": [
+     {
+      "at": "resources.counted"
+     }
+    ],
+    "inputs": [
+     {
+      "name": "mass",
+      "kind": "body.mass"
+     },
+     {
+      "name": "metal",
+      "kind": "resource.metal.held"
+     },
+     {
+      "name": "water",
+      "kind": "resource.water.held"
+     },
+     {
+      "name": "hydrogen",
+      "kind": "resource.hydrogen.held"
+     },
+     {
+      "name": "helium-3",
+      "kind": "resource.helium-3.held"
+     }
+    ],
+    "nodes": [
+     {
+      "id": "share",
+      "atom": "logic.divide"
+     },
+     {
+      "id": "metal-tag",
+      "atom": "tag.add",
+      "params": {
+       "above": 0.4
+      },
+      "config": {
+       "tag": "resource.metal-rich"
+      }
+     },
+     {
+      "id": "water-tag",
+      "atom": "tag.add",
+      "params": {
+       "above": 1e+18
+      },
+      "config": {
+       "tag": "resource.water",
+       "unit": "kg"
+      }
+     },
+     {
+      "id": "hydrogen-tag",
+      "atom": "tag.add",
+      "params": {
+       "above": 1e+20
+      },
+      "config": {
+       "tag": "resource.hydrogen",
+       "unit": "kg"
+      }
+     },
+     {
+      "id": "helium-3-tag",
+      "atom": "tag.add",
+      "params": {
+       "above": 1000000000000.0
+      },
+      "config": {
+       "tag": "resource.helium-3",
+       "unit": "kg"
+      }
+     }
+    ],
+    "wires": [
+     {
+      "from": "in.metal",
+      "to": "share.a"
+     },
+     {
+      "from": "in.mass",
+      "to": "share.b"
+     },
+     {
+      "from": "share.value",
+      "to": "metal-tag.value"
+     },
+     {
+      "from": "in.water",
+      "to": "water-tag.value"
+     },
+     {
+      "from": "in.hydrogen",
+      "to": "hydrogen-tag.value"
+     },
+     {
+      "from": "in.helium-3",
+      "to": "helium-3-tag.value"
+     }
+    ]
+   }
+  ],
+  "quantity_kinds": [
+   {
+    "id": "resource.metal.held",
+    "dim": [
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "range": null,
+    "description": "iron and nickel a place holds now: what is there, less what was taken, plus what was put there"
+   },
+   {
+    "id": "resource.water.held",
+    "dim": [
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "range": null,
+    "description": "water a place holds now: what is there, less what was taken, plus what was put there"
+   },
+   {
+    "id": "resource.hydrogen.held",
+    "dim": [
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "range": null,
+    "description": "hydrogen a place holds now: what is there, less what was taken, plus what was put there"
+   },
+   {
+    "id": "resource.helium-3.held",
+    "dim": [
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "range": null,
+    "description": "helium-3 a place holds now: what is there, less what was taken, plus what was put there"
+   }
+  ],
   "other": {
    "about": {
     "label": "Resources",
-    "text": "What a world holds that a ship could take: kinds counted off its composition, kept on the books (mined out, stocked), and a label while enough is left."
+    "text": "What a world holds that a ship could take: kinds counted off its composition, kept on the books (mined out, stocked), and a tag while enough is left."
    },
    "resources": {
     "kinds": [
@@ -20,10 +188,6 @@
       "name": "Iron and nickel",
       "matter": "fe",
       "reach": "whole",
-      "label": {
-       "tag": "resource.metal-rich",
-       "min_per_kg": 0.4
-      },
       "about": "at least 40% iron by mass, as Mercury (Earth is about 32%): an iron world or the core of a broken one"
      },
      {
@@ -31,10 +195,7 @@
       "name": "Water",
       "matter": "h2o",
       "reach": "surface",
-      "label": {
-       "tag": "resource.water",
-       "min_kg": 1e+18
-      },
+      "family": "Ices and the rest",
       "about": "at least 10^18 kg of water at the surface, a small sea's worth or a thick ice cap"
      },
      {
@@ -42,10 +203,7 @@
       "name": "Hydrogen",
       "matter": "h",
       "reach": "envelope",
-      "label": {
-       "tag": "resource.hydrogen",
-       "min_kg": 1e+20
-      },
+      "family": "Gases",
       "about": "a hydrogen envelope to skim for fuel (at least 10^20 kg)"
      },
      {
@@ -53,11 +211,136 @@
       "name": "Helium-3",
       "matter": "he3",
       "reach": "envelope",
-      "label": {
-       "tag": "resource.helium-3",
-       "min_kg": 1000000000000.0
-      },
+      "family": "Gases",
       "about": "helium-3 in a giant's envelope, at the birth cloud's isotope share (at least a million tonnes)"
+     },
+     {
+      "id": "iron",
+      "name": "Iron",
+      "matter": "fe",
+      "reach": "surface",
+      "family": "Metals",
+      "about": "for steel, hulls and buildings"
+     },
+     {
+      "id": "nickel",
+      "name": "Nickel",
+      "matter": "ni",
+      "reach": "surface",
+      "family": "Metals",
+      "about": "for alloys that stand heat and cold"
+     },
+     {
+      "id": "aluminium",
+      "name": "Aluminium",
+      "matter": "al",
+      "reach": "surface",
+      "family": "Metals",
+      "about": "for light frames and tanks"
+     },
+     {
+      "id": "titanium",
+      "name": "Titanium",
+      "matter": "ti",
+      "reach": "surface",
+      "family": "Metals",
+      "about": "for strong, light parts that stay hot"
+     },
+     {
+      "id": "copper",
+      "name": "Copper",
+      "matter": "cu",
+      "reach": "surface",
+      "family": "Metals",
+      "about": "for wire, motors and coolers"
+     },
+     {
+      "id": "platinum",
+      "name": "Platinum",
+      "matter": "pt",
+      "reach": "surface",
+      "family": "Metals",
+      "about": "for fuel cells and catalysts"
+     },
+     {
+      "id": "iridium",
+      "name": "Iridium",
+      "matter": "ir",
+      "reach": "surface",
+      "family": "Metals",
+      "about": "for crucibles, and parts nothing else survives"
+     },
+     {
+      "id": "gold",
+      "name": "Gold",
+      "matter": "au",
+      "reach": "surface",
+      "family": "Metals",
+      "about": "for contacts, mirrors and money"
+     },
+     {
+      "id": "uranium",
+      "name": "Uranium",
+      "matter": "u",
+      "reach": "surface",
+      "family": "Metals",
+      "about": "for fission reactors"
+     },
+     {
+      "id": "lithium",
+      "name": "Lithium",
+      "matter": "li",
+      "reach": "surface",
+      "family": "Metals",
+      "about": "for batteries, and for breeding tritium"
+     },
+     {
+      "id": "carbon",
+      "name": "Carbon",
+      "matter": "c",
+      "reach": "surface",
+      "family": "Ices and the rest",
+      "about": "for plastics, food and soil"
+     },
+     {
+      "id": "ammonia",
+      "name": "Ammonia",
+      "matter": "nh3",
+      "reach": "surface",
+      "family": "Ices and the rest",
+      "about": "for fertiliser, coolant and propellant"
+     },
+     {
+      "id": "methane",
+      "name": "Methane",
+      "matter": "ch4",
+      "reach": "surface",
+      "family": "Gases",
+      "about": "a rocket fuel, burned with oxygen"
+     },
+     {
+      "id": "oxygen",
+      "name": "Oxygen gas",
+      "matter": "o2",
+      "reach": "air",
+      "family": "Gases",
+      "about": "to breathe, and to burn fuel with"
+     },
+     {
+      "id": "nitrogen",
+      "name": "Nitrogen gas",
+      "matter": "n2",
+      "reach": "air",
+      "family": "Gases",
+      "about": "to fill out the air people breathe"
+     },
+     {
+      "id": "carbon-dioxide",
+      "name": "Carbon dioxide",
+      "matter": "co2",
+      "reach": "air",
+      "family": "Gases",
+      "about": "turned into methane or oxygen where there is power"
      }
     ]
    },

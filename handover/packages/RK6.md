@@ -85,3 +85,8 @@ Alex: "rerender them and add to store"; "that is the idea of that pack to add a 
 - A cluster of small bells: write a few stations by hand; `bell()` spends the triangle budget.
 
 Checks: `paper_spacecraft.rs` (sums, pushes, no gaps, core rule with and without `holds`), `part-form.test.ts`, `craft-joined.test.ts`. Pictures: project files `sse4/handover-screens/RK6-screens/`.
+
+## Part 5 (2 Jan 2027): the gentle drives fly their studies' own voyages (RF4)
+
+- A stop on the way is now only a place where the ship can fill its tanks. Both gentle ships used to pass through the Main Belt without taking any fuel there, and so skipped the check that their burns are short. That route (1,064 and 1,629 days) was never possible. From low Earth orbit to low Jupiter orbit they are now refused, with the reason.
+- Moons are places to go since RF4, so both fly what their studies fly, from the Moon to Callisto, as one slow spiral: the fission fragment ship 2,295 days (its study: over 2,100), HOPE's nuclear electric ship 494 days (832; its study keeps fuel for the way home). Test `the_studies_gentle_drives_spiral_from_the_moon_to_callisto`.

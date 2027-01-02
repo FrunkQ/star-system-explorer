@@ -41,6 +41,8 @@ pub const LIGHT_ASKED: &str = "light.asked";
 pub const MAKEUP_ASKED: &str = "makeup.asked";
 /// A world's climate is worked out, and its ground has lake hollows (TS2).
 pub const CLIMATE_ASKED: &str = "climate.asked";
+/// What a world holds is counted (RF1), for the flows that tag it by that.
+pub const RESOURCES_COUNTED: &str = "resources.counted";
 pub const SHIP_SUMMED: &str = "ship.summed";
 /// A megastructure worked out where it stands (MG1).
 pub const BUILT_WORKED: &str = "built.worked";
@@ -77,7 +79,7 @@ impl StartPoint {
 }
 
 /// Every start point, in the order things happen to a world, then the galaxy's, then the screen's.
-pub const TABLE: [StartPoint; 15] = [
+pub const TABLE: [StartPoint; 16] = [
     row(
         SYSTEM_FORMED,
         "When a system is formed",
@@ -115,6 +117,13 @@ pub const TABLE: [StartPoint; 15] = [
         CLIMATE_ASKED,
         "When a world's climate is worked out",
         "each world with lakes but no ocean",
+        false,
+    )
+    .not_own(),
+    row(
+        RESOURCES_COUNTED,
+        "When a world's resources are counted",
+        "each world with a mass and a size",
         false,
     )
     .not_own(),

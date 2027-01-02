@@ -16,6 +16,7 @@ fn star(id: &str, x: f64) -> VoyageSystem {
         name: String::new(),
         xyz_pc: [x, 0.0, 0.0],
         fuel: vec![],
+        sources: None,
         surveyed: true,
         fuel_odds: None,
         odds_from: String::new(),

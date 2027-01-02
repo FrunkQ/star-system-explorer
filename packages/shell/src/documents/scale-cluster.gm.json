@@ -5,7 +5,7 @@
   "audience": "gm",
   "layout": "chart-room",
   "theme": "chart-room",
-  "symbology": "sse.symbology.diagrammatic",
+  "symbology": "sse.symbology.colour-coded",
   "vocab": "physics",
   "description": "The Galaxies nearby level (U24, UF2): every galaxy round home at its real place, in the one frame; our satellites on their orbits on the time bar; which one to chart.",
   "players": {"seat": "still"},

@@ -10,7 +10,7 @@
 <script lang="ts">
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
-  import { AUTO_DIM_FLOOR, TELESCOPE, besideHeavy, camAxes, closingIn, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, galaxyLightCloudOff, LONG_CLIP, GALAXY_CLOUDS, galaxyLightWords, heightAt, holdCam, LEVEL_WIDTHS, makeDissolve, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitIn, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, movingGalaxy, takenFrom, turnedAt, turnedBy, wayClouds, wayExposure, wayGasScale, wayLeast, wayMeter, wayPointers, targetLight, type WayFrame, type WayNamed, wholeDwarfs, type EyeAt, type GalaxyBand, type LevelPicture, type LightCloud, type OrbitCam, type SharedSeat, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WayStars } from "../../../renderer/src/index.ts";
+  import { ABOVE, type GpuWash, paintWashes, AUTO_DIM_FLOOR, TELESCOPE, besideHeavy, camAxes, closingIn, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, galaxyLightCloudOff, LONG_CLIP, GALAXY_CLOUDS, galaxyLightWords, heightAt, holdCam, LEVEL_WIDTHS, makeDissolve, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitIn, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, movingGalaxy, takenFrom, turnedAt, turnedBy, wayClouds, wayExposure, wayGasScale, wayLeast, wayMeter, wayPointers, targetLight, type WayFrame, type WayNamed, wholeDwarfs, type EyeAt, type GalaxyBand, type LevelPicture, type LightCloud, type OrbitCam, type SharedSeat, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WayStars } from "../../../renderer/src/index.ts";
   import { GALAXY_TRUE } from "../../../renderer/src/recipes.ts";
   import { adaptedKey, constant, discEdge, discNames, HUMAN_EYE, SUBJECT, longerWords, meteredAt, pictureFrame, pictureNow, pictureTime, sayNumber, SEEN_ELEVATION, type CameraMetered, type FaintExposure, type GalaxyChart, type GalaxyMotion, type GalaxyTails, type Grade, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
@@ -49,8 +49,14 @@
     named = [],
     shared = null,
     picture = null,
+    shades = null,
+    green = null,
   }: {
     chart: GalaxyChart;
+    /** The chart, turned: how dark each of its rings is, 0 to 1, as the face-on chart shades them (CF1), and where its green
+     * band is, kpc. */
+    shades?: readonly number[] | null;
+    green?: readonly [number, number] | null;
     /** "3d": the chart's diagram turned in 3D; "true": the galaxy in light. */
     look?: "3d" | "true";
     band?: string;
@@ -307,7 +313,7 @@
   // picture tilted on the 2D canvas below.
   $effect(() => {
     const front = untrack(() => picture);
-    const seat = untrack(() => (front && box ? front.sit(box, { level: "galaxy", frame: () => (goesOn ? { home: [0, 0, 0], m_per_unit: KPC_M } : null), look: () => [pan[0], pan[1], lift], goal: () => (goesIn ? place!.kpc : null), arrive }) : shared));
+    const seat = untrack(() => (front && box ? front.sit(box, { level: "galaxy", frame: () => (goesOn ? { home: [0, 0, 0], m_per_unit: KPC_M } : null), look: () => [pan[0], pan[1], lift], tips: () => !isTrue && !wire, goal: () => (goesIn ? place!.kpc : null), arrive }) : shared));
     const el = seat ? host : canvas?.parentElement;
     if (!el || !host || (!seat && (!canvas || !canvas2d))) return;
     const st = createStage({
@@ -370,6 +376,23 @@
     }
     return out;
   }
+  /** The face-on chart's shaded rings and green band, on the bent disc. */
+  const washes = $derived.by((): GpuWash[] => {
+    if (isTrue || wire || !shades) return [];
+    const ink = token("--sse-ink");
+    const accent = token("--sse-accent");
+    const loops = new Map<number, Vec3[]>();
+    const loop = (r: number) => loops.get(r) ?? (loops.set(r, circle(r, 0, 96)), loops.get(r)!);
+    return chart.rings.flatMap((g, i) => {
+      // A ring the band's edge runs through is two strips.
+      const cuts = [g.inner_kpc, ...(green ?? []).filter((r) => r > g.inner_kpc && r < g.outer_kpc), g.outer_kpc];
+      return cuts.slice(1).map((r1, j): GpuWash => {
+        const r0 = cuts[j]!;
+        const inGreen = green && r0 >= green[0] - 1e-9 && r1 <= green[1] + 1e-9;
+        return { inner: loop(r0), outer: loop(r1), tints: [[ink, 0.06 + (shades[i] ?? 0) * 0.6], ...(inGreen ? [[accent, 0.1] as const] : [])] };
+      });
+    });
+  });
   const armLines = () => chart.arms.map((arm) => arm.map(([r, phi]) => rel([r * Math.cos(phi), r * Math.sin(phi), heightAt(scars, r, phi)])));
 
   // Anything the picture is built from changed: the stage draws again. The camera moved (a framing, the zoom
@@ -404,7 +427,7 @@
     }
     // 3D: the chart's diagram turned, on the theme's ground.
     const edges = chart.rings.filter((g, i) => i % 4 === 3 && g.outer_kpc < outer).map((g) => ({ points: circle(g.outer_kpc), colour: faint }));
-    return { scene: { look: "shaded", items: [], rings: [...armLines().map((points) => ({ points, colour: ink })), ...(edgeOn ? edges : []), ...sun], ground }, camera };
+    return { scene: { look: "shaded", items: [], rings: [...armLines().map((points) => ({ points, colour: ink })), ...(edgeOn ? edges : []), ...(green && shades ? green.map((r) => ({ points: circle(r), colour: accent })) : []), ...scars.rings.filter((g) => g.r_kpc < outer).map((g) => ({ points: circle(g.r_kpc), colour: accent })), ...sun], washes, ground }, camera };
   }
 
   /** No GPU: the face-on picture (or the arm crests) tilted on a canvas; the warp is not drawn. */
@@ -419,6 +442,7 @@
     g.fillStyle = scene.ground;
     g.fillRect(0, 0, w, h);
     const k = (Math.min(w, h) / 2 / Math.tan(FOV / 2)) / dist;
+    paintWashes(g, scene.washes, (q) => projectPoint({ forward: camAxes(cam()).f, up: camAxes(cam()).u, fovY: FOV }, w, h, q));
     g.translate(w / 2, h / 2);
     g.scale(1, Math.max(0.02, Math.sin(pitch)));
     g.rotate(-yaw - Math.PI / 2);
@@ -453,7 +477,8 @@
    * leans over to it, where the disc fills it and before any star stands out (fudge UR5b-lean). */
   const LEAN_KPC = [12, 0.6] as const;
   const leanAt = (d: number) => {
-    if (!goesIn || held) return 0;
+    // A chart's pages turn from one to the next, so a turned chart keeps its flat page's north.
+    if (!goesIn || held || (!isTrue && !wire)) return 0;
     const u = Math.max(0, Math.min(1, Math.log(LEAN_KPC[0] / (2 * d * Math.tan(FOV / 2))) / Math.log(LEAN_KPC[0] / LEAN_KPC[1])));
     return Math.PI * u * u * (3 - 2 * u);
   };
@@ -462,7 +487,7 @@
   /** The wheel brought the camera here from the galaxies nearby: this one looks from the same place. */
   function arrive(at: EyeAt) {
     const o = orbitIn({ home: [0, 0, 0], m_per_unit: KPC_M }, at);
-    setCam({ ...o.cam, pitch: Math.max(-limits.pitch, Math.min(limits.pitch, o.cam.pitch)), dist: Math.max(MIN, Math.min(MAX, o.cam.dist)) });
+    setCam({ ...o.cam, pitch: Math.max(-ABOVE, Math.min(ABOVE, o.cam.pitch)), dist: Math.max(MIN, Math.min(MAX, o.cam.dist)) });
     lift = o.lift;
   }
   /** A kiloparsec in metres (IAU 2015 B2: the parsec from the astronomical unit). */

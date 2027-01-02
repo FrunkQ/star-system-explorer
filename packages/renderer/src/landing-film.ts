@@ -205,6 +205,8 @@ export function toTouchdown(d: DescentPlan["descent"], engine: LandingEngine | n
     return Math.min(1, Math.max(0.05, (engine.gravity_m_s2 + Math.max(0, slows) - air) / engine.full_m_s2));
   };
   const end = d.outcome.duration_s;
+  // It never came down: the film ends with it where the kernel's last sample has it, still up there.
+  if (d.outcome.result === "still-descending") return whole(tel);
   if (!last || !(end > last.t_s + 0.05) || !(last.altitude_m > 0)) return whole(tel);
   const down: DescentSample = { ...last, t_s: end, altitude_m: 0, speed_m_s: d.outcome.touchdown_m_s, vertical_m_s: -d.outcome.touchdown_m_s, downrange_km: d.outcome.downrange_km, heat_w_cm2: 0 };
   if (lit_s === undefined || !(lit_s < end)) return whole([...tel, down]);

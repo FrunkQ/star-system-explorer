@@ -5,6 +5,7 @@
 //        [--only NAME] [--size 1920x1080] [--dpr 1] [--date "20 Feb 2000 12:00"] [--gpu]
 // A moon is named under its world: --world earth/body:moon.
 // SHOTS.json: { "name": { "design": "a pack design's id", "called": "Apollo", "height_km": 400, "views": { "first": [], "low": [[0, -300]] } } }.
+// With "on": { "design": "...", "called": "..." } the craft is attached to that one, as the app attaches it.
 // A view is a list of drags in pixels from the app's own first look (right turns the eye round, up lowers it), each
 // picture written as name-view.png, the panels taken off and cut to the clear part of the screen, which the craft is
 // in the middle of. A craft is put over longitude 0 of the sky, so the date chooses the light: noon there is late March. --gpu is for Chrome on Alex's PC (one job at a time, through the PC lock).
@@ -48,7 +49,7 @@ try {
   if (arg("date")) console.log(JSON.stringify(await drive("date", { when: arg("date") })));
   await desk(page, "Edit");
   const address = `${decodeURIComponent(page.url()).match(/u:[^/]+\/sys:[\w@-]+/)?.[0]}/body:${world}`;
-  for (const [name, s] of shots) {
+  const add = async (name, s) => {
     const put = await drive("add_construct", { at: address });
     if (put.status !== "done") throw new Error(`${name}: ${JSON.stringify(put)}`);
     const form = page.locator("[data-add-construct]");
@@ -59,6 +60,17 @@ try {
     await form.locator("[data-construct-height]").fill(String(s.height_km ?? 400));
     await form.locator("[data-construct-add]").click();
     await form.waitFor({ state: "hidden", timeout: 60000 });
+  };
+  for (const [name, s] of shots) {
+    // Held by another craft: that one is put there first, and this one attached to it as the app does it.
+    if (s.on) await add(name, { height_km: s.height_km, ...s.on });
+    await add(name, s);
+    if (s.on) {
+      const row = page.locator("[data-ship-card] [data-craft-held]");
+      await row.locator("[data-attach-to]").selectOption({ label: s.on.called }, { timeout: 60000 });
+      await row.locator("[data-attach]").click({ timeout: 60000 });
+      await row.locator("[data-detach]").waitFor({ timeout: 60000 });
+    }
     for (const [view, drags] of Object.entries(s.views ?? { first: [] })) {
       // Beside it already, an ask keeps the view as it was turned: leave first, so each view starts from the first look.
       if (await page.locator(".s3d[data-visiting]").count()) await page.locator(".s3d .bar button", { hasText: "‹" }).first().click();

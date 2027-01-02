@@ -88,6 +88,7 @@ fn ideal() -> NavSystem {
         mean_longitude_deg: l,
         port: true,
         stock: vec![],
+        sources: None,
         magnetic_moment_a_m2: None,
         belts: None,
         air: None,
@@ -106,6 +107,7 @@ fn ideal() -> NavSystem {
         structures: vec![],
         system_names: Default::default(),
         moons: None,
+        near: vec![],
     }
 }
 

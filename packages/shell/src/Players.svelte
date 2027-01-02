@@ -234,6 +234,7 @@
         surfaceTilesAt: (system, body, keys) => session!.surfaceTilesAt(system, body, keys),
         planDescent: (ask) => session!.planDescent(ask),
         planAscent: (ask) => session!.planAscent(ask),
+        floatCraft: (ask) => session!.floatCraft(ask),
         surveyCaves: (ask) => session!.surveyCaves(ask),
         groundCharacter: (ask) => session!.groundCharacter(ask),
         livingCover: (ask) => session!.livingCover(ask),

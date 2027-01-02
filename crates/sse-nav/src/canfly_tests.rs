@@ -7,7 +7,14 @@ use crate::Ship;
 use serde_json::json;
 
 fn stop(to: &str, aim: Aim) -> Stop {
-    Stop { to: to.into(), aim }
+    Stop {
+        to: to.into(),
+        aim,
+        refuel: false,
+        if_can: false,
+        aboard_t: None,
+        stores: Default::default(),
+    }
 }
 
 fn torch() -> Ship {
