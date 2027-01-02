@@ -4,9 +4,14 @@
 // then a colony goes into orbit.
 import { keepGlobe } from "./chart-first.mjs";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { desk, go, kernelAsk, more, view } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 keepGlobe();
+
+// Every vehicle the pack has, by the short name it is parked under: which ones a base has goes by its people and its makers' look.
+const motors = JSON.parse(readFileSync(new URL("../../packs/base-parts/pack.json", import.meta.url), "utf8")).provides.other.designs.filter((d) => d.class === "vehicle");
+const VEHICLE = new RegExp(`^Ares Deep (${motors.map((d) => d.name.split(" ")[0]).join("|")})( |$)`);
 
 const { screens } = cli();
 const server = await serve();
@@ -155,7 +160,7 @@ try {
 
   // What stands there under the mine's name that has wheels, and where: for the game master, or for the players.
   const now_s = Number((await kernelAsk(own, { op: "campaign_now" })).at_s) + 128;
-  const driven = async (who = {}) => (await kernelAsk(own, { op: "ships_at", system: mars.replace(/\/body:.*/, ""), at_s: now_s, ...who })).ships.filter((s) => /^Ares Deep (Hare|Zayats|Swallow|Ox|Byk|Rhino|Otter|Badger|Marmot)/.test(s.name)).map((s) => `${s.name} ${JSON.stringify(s.landed ?? s.ground ?? s.at)}`).sort();
+  const driven = async (who = {}) => (await kernelAsk(own, { op: "ships_at", system: mars.replace(/\/body:.*/, ""), at_s: now_s, ...who })).ships.filter((s) => VEHICLE.test(s.name)).map((s) => `${s.name} ${JSON.stringify(s.landed ?? s.ground ?? s.at)}`).sort();
   const parked = await driven();
   assert.ok(parked.length > 0 && parked.length <= drives && parked.length <= drives, JSON.stringify(parked));
   assert.deepEqual(await driven({ audience: "everyone" }), [], "nobody is told of a base's vehicles before its base");
