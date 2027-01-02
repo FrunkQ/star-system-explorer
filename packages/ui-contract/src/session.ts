@@ -977,6 +977,14 @@ const URGENT_HOLD_MS = 50;
  * every gap, and a world with no surface waited 18 s for its few one-line answers (9 Dec 2026, system3d e2e).
  */
 const BACKDROP_GAP_MS = 150;
+/**
+ * How long everything, the sky too, must have been quiet before a search of a whole world starts (`#search`), and how
+ * long one waits for that before it takes the next gap. Once begun it holds its kernel for seconds: a world's caves,
+ * asked for as Land opened, kept the stars from a landing for 22 s on a slow machine (2 Jan 2027).
+ */
+const SEARCH_GAP_MS = 3000;
+const SEARCH_LOOKS = 6;
+const SEARCH_PATIENCE_MS = 240_000;
 
 /** An ask waiting in a lane, run on the kernel it is given; done once its answer is in. */
 type Turn = (kernel: KernelClient) => Promise<void>;
@@ -1022,6 +1030,15 @@ export class Session implements ViewSession {
   readonly #lanes: [Turn[], Turn[], Turn[], Turn[]] = [[], [], [], []];
   /** The sky's brightest stars (`behind: "first"`): ahead of the picture reads, behind everything a person waits on. */
   readonly #firstSky: Turn[] = [];
+  /** Searches of a whole world, behind even the sky, each with when it was asked. */
+  readonly #searches: { turn: Turn; at: number }[] = [];
+  /** When any ask at all last finished; and, for a search waiting, the quiet since: after which ask, from when, and how often looked at. */
+  #anyDone = 0;
+  #quietOf = -1;
+  #quietFrom = 0;
+  #looks = 0;
+  /** Worlds whose caves have been searched for: the kernel keeps what it found, so asking again is quick. */
+  readonly #searched = new Set<string>();
   /** When the last ask that is no picture or backdrop finished. */
   #asksDone = -Infinity;
   #running = false;
@@ -1266,6 +1283,11 @@ export class Session implements ViewSession {
     return this.#enqueue(this.#urgentCall > 0 ? 0 : 3, f, false, first);
   }
 
+  /** A search of a whole world, which takes seconds: once the page, its pictures and the sky have all been quiet a while. */
+  #search<T>(f: (kernel: KernelClient) => Promise<T>): Promise<T> {
+    return this.#enqueue(this.#urgentCall > 0 ? 0 : 3, f, false, false, true);
+  }
+
   /** Run a write in its turn, and on the picture kernel after it. */
   #writeBoth(request: unknown, lane = false): Promise<Raw> {
     this.#owed++;
@@ -1309,9 +1331,9 @@ export class Session implements ViewSession {
     });
   }
 
-  #enqueue<T>(lane: 0 | 1 | 2 | 3, f: (kernel: KernelClient) => Promise<T>, front = false, firstSky = false): Promise<T> {
+  #enqueue<T>(lane: 0 | 1 | 2 | 3, f: (kernel: KernelClient) => Promise<T>, front = false, firstSky = false, search = false): Promise<T> {
     return new Promise<T>((resolve, reject) => {
-      (firstSky && lane === 3 ? this.#firstSky : this.#lanes[lane])[front ? "unshift" : "push"]((kernel) =>
+      const turn: Turn = (kernel) =>
         Promise.resolve(kernel)
           .then((k) => {
             const r = this.#orFirst(k, lane, f);
@@ -1324,8 +1346,10 @@ export class Session implements ViewSession {
           .finally(() => {
             if (lane < 3) this.#aboveDone = performance.now();
             if (lane < 2) this.#asksDone = performance.now();
-          }),
-      );
+            this.#anyDone = performance.now();
+          });
+      if (search && lane === 3) this.#searches.push({ turn, at: performance.now() });
+      else (firstSky && lane === 3 ? this.#firstSky : this.#lanes[lane])[front ? "unshift" : "push"](turn);
       this.#pump();
     });
   }
@@ -1379,7 +1403,7 @@ export class Session implements ViewSession {
     if (this.#urgent > 0 && !this.#held) {
       // An urgent run is between asks (its next one comes once the last answer has reached it): give it a moment
       // rather than start a long read in front of it. Never more than a moment, so nothing stalls.
-      if (this.#hold === undefined && (normal.length || pictures.length || backdrop.length)) {
+      if (this.#hold === undefined && (normal.length || pictures.length || backdrop.length || this.#searches.length)) {
         this.#hold = setTimeout(() => {
           this.#hold = undefined;
           this.#held = true;
@@ -1404,11 +1428,26 @@ export class Session implements ViewSession {
     if (sky && hold <= 0) return this.#firstSky.shift();
     const next = pictures.shift();
     if (sky && !next) this.#again(hold);
-    if (next || !room || !backdrop.length || this.#running || urgent.length || normal.length) return next;
+    if (next || !room || this.#running || urgent.length || normal.length) return next;
+    if (!backdrop.length) return this.#nextSearch();
     // The backdrop waits a moment after another ask, so a chain of asks (a world's picture) keeps its place.
     const wait = this.#aboveDone + BACKDROP_GAP_MS - performance.now();
     if (wait <= 0) return backdrop.shift();
     this.#again(wait);
+    return undefined;
+  }
+
+  /** The next search of a whole world, once nothing has been asked for a while, or it has waited long enough. */
+  #nextSearch(): Turn | undefined {
+    const first = this.#searches[0];
+    if (!first || this.#firstSky.length) return undefined;
+    // Quiet is counted in looks, not read off the clock: a page busy drawing for seconds has had no chance to ask.
+    const now = performance.now();
+    if (this.#quietOf !== this.#anyDone) ((this.#quietOf = this.#anyDone), (this.#quietFrom = now), (this.#looks = 0));
+    else if (this.#gap === undefined && now - this.#quietFrom >= (this.#looks + 1) * (SEARCH_GAP_MS / SEARCH_LOOKS)) this.#looks++;
+    const late = now >= first.at + SEARCH_PATIENCE_MS && now >= this.#aboveDone + BACKDROP_GAP_MS;
+    if (this.#looks >= SEARCH_LOOKS || late) return this.#searches.shift()!.turn;
+    this.#again(SEARCH_GAP_MS / SEARCH_LOOKS);
     return undefined;
   }
 
@@ -2162,11 +2201,13 @@ export class Session implements ViewSession {
     const gm = this.seat.authority === "gm";
     if (!this.#mayLand(ask.system, ask.body) || (!gm && ask.lat_deg === undefined)) return { ok: false, code: "not_gm", message: "only the game master reads which caves a world is known for" };
     const site = ask.lat_deg === undefined || ask.lon_deg === undefined ? {} : { lat_deg: ask.lat_deg, lon_deg: ask.lon_deg };
-    // The list asks behind everything else, as the sky does: the search takes seconds the first time. The ground at a
-    // site asks with the ground's own pictures: its rock is one of them.
+    // The search takes seconds the first time, so it goes behind everything else, the sky too, whoever asks. Once it is
+    // made, the ground at a site asks with the ground's own pictures: its rock is one of them.
+    const world = `${ask.branch ?? ""}|${ask.system}|${ask.body}`;
     const read = (k: KernelClient) => call(k, { op: "record_caves", system: ask.system, body: ask.body, quick: true, ...site, ...(ask.branch ? { branch: ask.branch } : {}) }, true);
-    const r = await this.#track(() => (ask.lat_deg === undefined ? this.#backdrop(read) : this.#picture(read)), true);
+    const r = await this.#track(() => (this.#searched.has(world) ? this.#picture(read) : this.#search(read)), true);
     if (r.type !== "record_caves_found") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+    this.#searched.add(world);
     const caves = (r as unknown as { found: { caves?: import("./record-caves.ts").RecordCave[] } }).found.caves ?? [];
     if (gm) return { ok: true, caves };
     return { ok: true, caves: cavesForPlayers(caves) };
