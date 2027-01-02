@@ -5,6 +5,7 @@ import { createAirTables } from "@r/air-tables.ts";
 import { createWeather } from "@r/gpu-weather.ts";
 import { VOLUME_TIERS } from "@r/gpu-cloud-volume.ts";
 import { createInsideClouds } from "@r/gpu-inside-clouds.ts";
+import { auroraOnGround, type AuroraSky } from "@r/aurora.ts";
 import { drawInside, readFromHere, skyTable } from "@r/from-here.ts";
 let R: any = null;
 let I: any = null;
@@ -93,7 +94,13 @@ export async function shot(o: any): Promise<any> {
   const day = Math.PI * Math.max(0.05, Math.sin(e)) ;
   const soaks = 1 / (1 + 0.1125 * o.deck.optical_depth);
   const under = { ground: [soaks, soaks, soaks], base: [soaks * 1.2, soaks * 1.2, soaks * 1.2], here: [0, 0, 0], through: new Float32Array(64 * 3).fill(1), glow: new Float32Array(64 * 3) };
-  weather.set({ look: "true", weather: { deck: o.deck, falls: null, wind: [0, 0], from: o.from ?? [3.3, 7.7] }, eye: [o.x ?? 0, o.y ?? 0, o.z], gravity_m_s2: 9.8, radius_m: o.R ?? 6e6, time_s: 0, pixel: (o.fov ?? 50) * Math.PI / 180 / o.h, exposure: 1, daylight: [day, day * 0.98, day * 0.94], under, ground_albedo: 0.1 } as any, new Vector3());
+  // An aurora's oval, `colat` degrees round an axis leaning north, its middle `off` degrees north of the eye: it lights the cloud by place.
+  const sun3 = uSun.value.toArray() as [number, number, number];
+  const lean = o.aurora ? ((o.aurora.colat + o.aurora.off) * Math.PI) / 180 : 0;
+  const sky: AuroraSky | null = o.aurora ? { axis: [0, Math.sin(lean), Math.cos(lean)], layers: [{ colatitude_rad: (o.aurora.colat * Math.PI) / 180, width_rad: (o.aurora.width * Math.PI) / 180, diffuse: false, radius: 1 + 1.1e5 / (o.R ?? 6e6), thickness: 0.003, rgb: o.aurora.rgb }], says: "", lift: 1 } : null;
+  const glow = sky ? auroraOnGround(sky, sun3) : [0, 0, 0];
+  const light = [day, day * 0.98, day * 0.94].map((x, i) => (sky ? 0.002 : x) + glow[i]!);
+  weather.set({ look: "true", weather: { deck: o.deck, falls: null, wind: [0, 0], from: o.from ?? [3.3, 7.7] }, eye: [o.x ?? 0, o.y ?? 0, o.z], gravity_m_s2: 9.8, radius_m: o.R ?? 6e6, time_s: 0, pixel: (o.fov ?? 50) * Math.PI / 180 / o.h, exposure: 1, daylight: light, aurora: sky ? { sky, sun: sun3 } : null, over: [o.x ?? 0, o.y ?? 0], under, ground_albedo: 0.1 } as any, new Vector3());
   weather.volume.show(o.volume ? { ...(VOLUME_TIERS as any)[o.volume], ...(o.tier ?? {}) } : null);
   const one = () => { const ready = weather.volume.draw(r, cam, o.w, o.h, (o.fov ?? 50) * Math.PI / 180 / o.h); r.setRenderTarget(null); quad.render(r); return ready; };
   while (!one()) await new Promise((f) => setTimeout(f, 20));
