@@ -198,6 +198,8 @@ mod lab_giant;
 #[cfg(test)]
 mod lab_giant_tests;
 pub mod lane;
+#[cfg(test)]
+mod lessons_tests;
 mod levels;
 #[cfg(test)]
 mod levels_tests;

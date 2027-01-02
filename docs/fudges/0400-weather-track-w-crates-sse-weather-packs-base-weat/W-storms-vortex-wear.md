@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| How fast a great vortex wears (`sse.weather.vortex_width_left` and `sse.weather.vortex_wear_life`, `wear_share` 8.4e-5) | One share of the eddies' speed, fitted on one vortex: the Great Red Spot, 39,000 km long in 1879 and 12.1 by 8 degrees in 2023 (Sánchez-Lavega et al. 2024, doi 10.1029/2024gl108993) | The only great vortex measured for over a century. The rate holds whatever small vortices it took in, so it is the net of growth and loss | A budget of the vortices it swallows against the filaments it sheds, worked out from the eddies round it | fitted to one storm, editable; used for every giant |

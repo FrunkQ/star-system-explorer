@@ -57,6 +57,8 @@ python3 -I scripts/build-blakes-7-pack.py --check
 python3 -I scripts/build-ships-with-faces-pack.py --check
 # The Solar System highlights pack: its cards, and a picture for each (SHL1).
 node scripts/build-sol-highlights.mjs --check
+# Getting up and back again: its pages and cards, and what each card must show (UB1).
+node scripts/build-up-and-back.mjs --check
 # The Another Bug Hunt fan pack is written by its script.
 python3 -I scripts/build-another-bug-hunt-pack.py --check
 # The starship parts pack, and the Mothership ships fan pack built from it, are written by their scripts.

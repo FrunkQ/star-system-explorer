@@ -3,12 +3,12 @@
     {
       "a_over_ld": 68.14671120240713,
       "burger": 0.00021533280476185743,
-      "eddies_day_1000_span_5": 3366,
+      "eddies_day_1000_span_5": 3761,
       "eddy_power_w_kg": 7.4472757029000005e-6,
-      "field": "3bfbd452bff7a7f63f8d0ec21c57ca44a15373d88c3b15e1c1ef33cf0023855d",
-      "flow": "bd4b645bf7bf80db71b4932e801b91a275ab235ceb6abac2457b803d6e9bdf92",
+      "field": "518aeadbda278a9ece11574eea629add839743fb1c173d94f5497ef44ccaab27",
+      "flow": "a18f7ab8a155867f0832cfd5269f1731675ac2724c4da746ee6318e55ccc3e95",
       "jets": 13,
-      "layout": "7a235cd1e2ec5350e88351407fe4f00d71cbb78be08fc78239632454d1c2b21b",
+      "layout": "974351bf99a71bfdc7223a6f7957de13f1e0a5874b68619bb770d10a73cfb646",
       "polar_jet_lat_deg": 79.5308296932358,
       "poles": [
         {
@@ -25,20 +25,20 @@
         }
       ],
       "polygon_waves": 15.090251367112309,
-      "systems": "b2da4f031cf5b896a00d8d9ed75046268c75a05378d17540cdeed9d1d2c494e2",
-      "systems_day_1000": 17,
-      "systems_day_9000": 25,
+      "systems": "4d3f28375ed9ad00dbabbddc5d950708ae82e0270f74224708544990040de70d",
+      "systems_day_1000": 18,
+      "systems_day_9000": 26,
       "world": "Jupiter"
     },
     {
       "a_over_ld": 25.00028750407022,
       "burger": 0.0015999632001138205,
-      "eddies_day_1000_span_5": 380,
+      "eddies_day_1000_span_5": 406,
       "eddy_power_w_kg": 1.0192945752e-6,
-      "field": "2d2802b44aa61d14ab7e62bdf1b2269b4826187abb8ace6dcb51e8f770f21f05",
-      "flow": "f849bde32aa3ef6c92498705e1268f24e44b998770a3d45e1fb2861756788330",
+      "field": "6524af6de1c97a3497f3bc29c41aa52094c5306ce8a9c818fee36e62e5fff2aa",
+      "flow": "3c8be83b5224336f87615feb8953d40d6144b17c731e8cb42350d584e0f0395d",
       "jets": 12,
-      "layout": "0108a4e0767de1958300d1803a9246eb3840a54eb2c2cf0e08fbe44bf18f61ad",
+      "layout": "eef0e462d4a4fb204947022ec3bc64179cd84006c93e7ba1607dc1ffb1c490ee",
       "polar_jet_lat_deg": 78.60638781653509,
       "poles": [
         {
@@ -55,7 +55,7 @@
         }
       ],
       "polygon_waves": 5.999922657465071,
-      "systems": "5247c6e122fc9005ebfcee2f892a99e2ebc6611773aef827818225c7feb71e0b",
+      "systems": "76bc6e3d9533751ae813b4e8335b31ecc1ce438cbecde0525f9685afffc0830a",
       "systems_day_1000": 13,
       "systems_day_9000": 8,
       "world": "Saturn"
@@ -65,10 +65,10 @@
       "burger": 0.006048625445322369,
       "eddies_day_1000_span_5": 71,
       "eddy_power_w_kg": 1.3381725499999999e-7,
-      "field": "ea1f092d707d82bbb3cd8f9178dbf7a187b4749a82bf98d9fdbfe057ee53c491",
+      "field": "95f38ae2e22c89381b261c38a3bb686f0d774f60f20d89106c01084698f8207f",
       "flow": "e5e10dfcb4c03183a68c4633643eb2b3d20e889384e60e7d07ac85317924939d",
       "jets": 3,
-      "layout": "bb55b49f524e837753f63115db4cba6eef17c60c61eef123fff0e8a4c7c69ea6",
+      "layout": "f9213c754958b7efa8dfbe13b700c6d000872def4370965951b44a98a3eb873c",
       "polar_jet_lat_deg": 65.53051872750527,
       "poles": [
         {
@@ -95,10 +95,10 @@
       "burger": 0.0032565349591163048,
       "eddies_day_1000_span_5": 151,
       "eddy_power_w_kg": 1.7122553250000003e-7,
-      "field": "52170a3bb0912f7f29d55238abcb9ac61866b34aa4911b84d7f3c93e4072ac45",
+      "field": "d3f0bc6d9bee7215af7b1e6612d7b7e405a7ba147601c35a56e0cf695a0697c6",
       "flow": "41f700a1899b893172d9c117121170a38c51b0598063088f469f4bb99351ff6d",
       "jets": 3,
-      "layout": "87a0befa792eaa66576bee2554f01d574947615de04db144e9f531a7984498ee",
+      "layout": "b87c2f2f3a5706f7963d975b2cd7fc5b957b9285b23128d0f4a56c3cddc859aa",
       "polar_jet_lat_deg": 65.83996386060205,
       "poles": [
         {
