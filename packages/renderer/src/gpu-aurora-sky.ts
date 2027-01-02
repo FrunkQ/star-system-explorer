@@ -7,38 +7,59 @@
 // the air), times its exposure.
 import { AdditiveBlending, BackSide, Mesh, SphereGeometry, Vector3 } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
-import { Fn, dFdx, dFdy, exp, float, length, max, normalize, positionWorld, select, sqrt, uniform, vec3, vec4 } from "three/tsl";
+import { Fn, abs, dFdx, dFdy, dot, exp, float, length, max, min, normalize, positionWorld, select, sqrt, uniform, vec3, vec4 } from "three/tsl";
 import type { AuroraSky } from "./aurora.ts";
 import { SKY_STEPS } from "./aurora-curtains.ts";
 import { makeAuroraMarch } from "./gpu-aurora-march.ts";
+import type { WeatherGpu } from "./gpu-weather.ts";
+
+/** From over the layer, the sheet stands at this share of the eye's height. */
+const NEARER = 0.25;
+const ID = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 
 export interface AuroraSkyGpu {
   mesh: Mesh;
   /**
    * Set for this frame: the sky plan, the eye's height over the ground in globe radii, the sun (site frame), the air
-   * (optical depth straight up at the eye, R/H for the air mass) and the view's exposure.
+   * (optical depth straight up at the eye, R/H for the air mass), the view's exposure and the glow in the air
+   * (aurora.ts `auroraInAir`).
    */
-  set(a: AuroraSky | null, o: { eye: number; sun: [number, number, number]; tauEye: [number, number, number]; k: number; exposure: number }): void;
+  set(a: AuroraSky | null, o: { eye: number; sun: [number, number, number]; tauEye: [number, number, number]; k: number; radius_m: number; exposure: number; air?: readonly [number, number, number] }): void;
   dispose(): void;
 }
 
-export function makeAuroraSky(radius = 2.95e6): AuroraSkyGpu {
+/** `weather`: the cloud and rain before it, which hide it as they hide any sky. */
+export function makeAuroraSky(weather: Pick<WeatherGpu, "lets" | "farEdge">, radius = 2.95e6): AuroraSkyGpu {
   const march = makeAuroraMarch(SKY_STEPS);
   const uTau = uniform(new Vector3(0, 0, 0));
   const uK = uniform(1000);
   const uEye = uniform(1);
   const uExp = uniform(1);
+  const uAir = uniform(new Vector3(0, 0, 0));
+  // The globe's axes in the eye's frame: the look is followed in the globe's own frame, where the folds are laid.
+  const G = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)].map((v) => uniform(v));
+  const inGlobe = (v: readonly number[]) => G.map((g) => g.value.x * v[0]! + g.value.y * v[1]! + g.value.z * v[2]!);
   const mat = new MeshBasicNodeMaterial({ side: BackSide, transparent: true, depthWrite: false });
   mat.blending = AdditiveBlending;
   const airMass = (mu: Node<"float">) => sqrt(uK.mul(mu).mul(uK.mul(mu)).add(uK.mul(2)).add(1)).sub(uK.mul(mu));
   mat.colorNode = Fn(() => {
     const d = normalize(positionWorld).toVar();
     const turn = max(length(dFdx(d)), length(dFdy(d))).toVar();
-    const sum = march.along(vec3(0, 0, uEye), d, (s) => turn.mul(s));
-    // The air between the eye and the light, and nothing below the horizon.
-    const T = exp(uTau.mul(airMass(max(d.z, float(0.02)))).negate());
-    const above = select(d.z.lessThan(0), float(0), float(1));
-    return vec4(sum.mul(T).mul(uExp).mul(above), 1);
+    // The air between the eye and the light. A look under the level goes down to its lowest place and out again: from high
+    // up, the glow beyond the world's edge stands right down to that edge.
+    const out = airMass(abs(d.z)).toVar();
+    const low = uEye.mul(sqrt(max(float(1).sub(d.z.mul(d.z)), 0)));
+    // Kept to a figure that fits: straight down the lowest place is the world's middle.
+    const round = exp(min(uEye.sub(low).mul(uK), float(60))).mul(2).mul(airMass(float(0))).sub(out);
+    const T = exp(uTau.mul(select(d.z.lessThan(0), round, out)).negate());
+    // The march stops at the ground. From over the layer the near part of a look down through it stands before all the
+    // cloud and the air; only what is past the lowest place is seen through them.
+    const toGlobe = (v: Node<"vec3">) => vec3(dot(v, G[0]!), dot(v, G[1]!), dot(v, G[2]!)).toVar();
+    const lets = weather.lets(weather.farEdge(d) as typeof d, float(1e7)).toVar();
+    const beyond = T.mul(lets).toVar();
+    // What the air takes out of a look it mostly sends on from elsewhere (the ground's own looks have this from gpu-surface.ts `airTo`).
+    const sent = vec3(uAir).mul(float(1).sub(T)).mul(lets).mul(select(d.z.lessThan(0).and(low.lessThan(1)), float(0), float(1)));
+    return vec4(march.along(toGlobe(vec3(0, 0, uEye)), toGlobe(d), (s) => turn.mul(s), beyond).add(sent).mul(uExp), 1);
   })();
   const mesh = new Mesh(new SphereGeometry(radius, 96, 48), mat);
   mesh.renderOrder = 999;
@@ -47,12 +68,17 @@ export function makeAuroraSky(radius = 2.95e6): AuroraSkyGpu {
   return {
     mesh,
     set(a, o) {
-      mesh.visible = !!a && march.set(a.layers, a.axis, o.sun);
+      (a?.globe ?? ID).forEach((v, i) => G[i]!.value.set(v[0]!, v[1]!, v[2]!));
+      mesh.visible = !!a && march.set(a.layers, inGlobe(a.axis), inGlobe(o.sun));
       if (!a) return;
+      // From over the layer the ground is behind the glow and mustn't hide it: the sheet it is drawn on then comes nearer
+      // than any ground, and still stays far past the craft the eye rides in, which hides it.
+      mesh.scale.setScalar(o.eye > march.low() ? Math.min(1, (NEARER * (o.eye - 1) * o.radius_m) / radius) : 1);
       uTau.value.set(o.tauEye[0], o.tauEye[1], o.tauEye[2]);
       uK.value = o.k;
       uEye.value = o.eye;
       uExp.value = o.exposure;
+      uAir.value.set(...(o.air ?? [0, 0, 0]));
     },
     dispose() {
       mesh.geometry.dispose();

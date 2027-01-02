@@ -389,7 +389,7 @@ test("trees and bushes keep off what is built and a craft's landing place, and g
   assert.ok(least(kept.tall) >= 300, `${least(kept.tall)} m`);
   assert.ok(kept.seen(0).green > 1.1 * wild.seen(0).green, `${kept.seen(0).green} against ${wild.seen(0).green} under the wood`);
   assert.equal(kept.seen(0).carpet_m, 0);
-  assert.ok(Math.abs(kept.seen(840).carpet_m - wild.seen(840).carpet_m) < 1e-6 && kept.seen(840).green === wild.seen(840).green, "the wood beyond is as it was");
+  assert.ok(Math.abs(kept.seen(480).carpet_m - wild.seen(480).carpet_m) < 1e-6 && kept.seen(480).green === wild.seen(480).green, "the wood is whole again well inside twice the clearing");
   const ring = (r: number) => {
     const of = Array.from({ length: 72 }, (_, k) => [r * Math.cos((k * Math.PI) / 36), r * Math.sin((k * Math.PI) / 36)] as const).map(([x, y]) => kept.seen(x, y).carpet_m / wild.seen(x, y).carpet_m);
     return { mean: of.reduce((p, c) => p + c, 0) / of.length, thin: of.filter((c) => c > 0.05 && c < 0.95).length };

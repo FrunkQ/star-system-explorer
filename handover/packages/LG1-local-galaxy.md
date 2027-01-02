@@ -68,3 +68,54 @@ vector/wireframe will need a similar view in window. And chart - something quite
   its own ink, Vector with a beam glow; Chart ruled (every fifth square line heavier) and numbered along its top and
   left edges.
 - Checked in `tests/ui/local-galaxy.e2e.mjs`; screens in `sse4/handover-screens/LG1-screens/overlays/`.
+
+## LG2: stars in motion (Alex 6 Dec: "each star has a vector"; built from 9 Dec)
+
+Built 9 Dec on branch `claude/project-thread-c0zq2q`, never merged; brought onto the one engine (PR 1589) on 1 Jan 2027,
+branch `claude/project-thread-4f3ahx` (thread "Bring back moving stars"). What changed on the way:
+
+- The walk fault LG2c mended is mended on main another way (PR 1389: the galaxy's own speed in `walk_centre`,
+  `strayed_pc`), so that part is dropped and **no line of the core golden moves**.
+- Spans are seconds (`stream_s`), as the house rule now asks, and the strip law is a block,
+  `sse.upheaval.passing_star`, with its worked examples, that a pack can edit.
+- The strip law's number is mended: the kick is averaged round the orbit, as its words said, which the old one was not
+  (200 au, 1 km/s, sun past sun: 87.8 au, was 76.7).
+- The arrows are the HUD's "Paths of motion" on both maps: one tick takes them away, and True opens without them. In
+  True they are drawn through its own camera.
+
+- **LG2a, every star's arrow.** Local galaxy map: each star and placed system draws where its present
+  velocity (`local_stars` v_kms, closed-form orbit) takes it in a chosen span: 10,000 years by default
+  (100,000 years drew arrows longer than a 10 pc map), 100,000 years, a million years, or none; measured
+  against the centre system or the local standard of rest. `motionOnMap`, `arrowHead` in
+  `ui-contract/local-map.ts`.
+- **LG2b, galaxies drift.** Galaxies nearby: each non-satellite galaxy's drift against ours
+  (`sky_from_here` drift_kms, the web's Zel'dovich velocity) as an arrow over 100 Myr, 1 Gyr or 5 Gyr
+  (default: in the sample campaign the one big neighbour drifts at 8 km/s, too slow to draw over 1 Gyr), comoving (the expansion taken out); the card says how fast it nears or leaves us. Satellites keep
+  their orbits (Play) as their motion. `driftEnd` in `galaxies-nearby.ts`.
+- **LG2c, the stream.** `local_stars` takes `stream_s` (at most a million years on) and adds `stream`: every star
+  whose orbit brings it inside the reach in the window, frame by frame of the fill (pins throughout), with
+  enter, leave and closest time and distance (closest found on the straight line and refined once on both
+  orbits), which of them are close passes (inside the galaxy's `encounter_pc`), and `expected_crossings` /
+  `expected_passes` from the event layer's statistical rate for the same reach and window. Level row `star-stream`
+  (packs/base-cosmos/levels.json, plug-in `cosmos.stars.stream`), held to the engine harness: closure against the
+  statistical rate (tolerance 0.5) and order of looking; the nearest pass read from either star agrees to a
+  micro-parsec and a tenth of a year.
+
+- **LG2d, close passes collapse to reality.** `site_history`: over the campaign's lived time (from the
+  frame holding its start to the end of the frame holding its now, anchored at the start so it only
+  grows and a found pass never changes; at most 10 Myr) the close passes are the galaxy's own stars
+  passing on their orbits (`real_passes`, the stream through `encounter_pc`), and the drawn ones there
+  are dropped: none counted twice. Outside it (before the campaign, and the future) they are drawn from
+  the same rate. New `real_passes {from_myr, to_myr, found}` and `passes[]`: for every pass, real or
+  drawn, the orbit beyond which it unbinds the system's bodies (impulse approximation, Binney and Tremaine 2008
+  section 8.2, averaged round the orbit: a^3 = 3 M_host b^4 v^2 / (8 G M_pass^2), never past b) and whether
+  the passer is slow enough to keep one (below the pair's escape speed at b: field passes never are, so
+  a swap is a birth-cluster event). Area golden: the grand-zoom `site_history` line.
+
+- **LG2e, on screen.** Your systems: a "Close passes" fold for the centre system (GM), read when opened
+  from `site_history` over the last 100 Myr and next 10 Myr: the real passes of the campaign's time named,
+  the drawn ones counted, the closest with its strip edge, a warning if any of its worlds would go
+  (`closePassWords` in local-map.ts). It sits in the card beside the map.
+
+Next: apply a strip to the system's worlds (a world whose orbit lies past a pass's edge goes, or joins the
+passer when a capture is possible), the stream on the map in play, and passes on the history screen.

@@ -229,7 +229,7 @@ export function homeView(camera: TakeoffCamera, p: TakeoffPlace & { home: StageH
     const g = p.ground(x, y);
     return [x, y, (Number.isFinite(g) ? g : p.ground_z) + up];
   };
-  if (camera === "home" || camera === "beside" || camera === "aboard" || camera === "behind") {
+  if (camera === "home" || camera === "beside" || camera === "aboard" || camera === "parting" || camera === "behind") {
     // Flying with it on the side of its way the pad's south is, a little over it, so the ground it goes back to lies behind it.
     const side = norm(cross(r.up, r.on));
     const out = 1.55 * L;

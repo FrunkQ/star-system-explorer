@@ -105,6 +105,7 @@ export const FACTS = {
   "field.present": { shape: "flag", stability: "settling", describes: "has a magnetic field of its own" },
   "field.tilt": { shape: "number", unit: "rad", stability: "settled", describes: "tilt of the magnetic dipole from the spin axis" },
   "field.tilt_grade": { shape: "choice", stability: "settling", describes: "how the dipole tilt is known" },
+  "field.tilt_longitude": { shape: "number", unit: "rad", stability: "settling", describes: "east longitude the magnetic dipole leans toward, on the world's own map" },
   "galaxy.history_edits": { shape: "list", stability: "internal", describes: "GM edits to a galaxy's history" },
   "gm.notes": { shape: "text", stability: "settling", describes: "GM notes shown to the GM only" },
   "gm.plot": { shape: "text", stability: "settling", describes: "GM plot note" },

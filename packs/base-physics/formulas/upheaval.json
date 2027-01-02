@@ -1511,6 +1511,130 @@
    }
   },
   {
+   "id": "sse.upheaval.passing_star",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "host_mass",
+     "letter": "M"
+    },
+    {
+     "port": "passing_mass",
+     "letter": "m"
+    },
+    {
+     "port": "distance",
+     "letter": "b"
+    },
+    {
+     "port": "speed",
+     "letter": "v"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "loose_beyond",
+     "letter": "a"
+    },
+    {
+     "port": "keeps_below",
+     "letter": "k"
+    }
+   ],
+   "positive": [
+    {
+     "port": "host_mass",
+     "says": "host mass"
+    },
+    {
+     "port": "passing_mass",
+     "says": "passing star's mass"
+    },
+    {
+     "port": "distance",
+     "says": "distance it passes at"
+    }
+   ],
+   "constants": {
+    "G": "constants/G"
+   },
+   "references": [
+    "Binney, J. and Tremaine, S. 2008, Galactic Dynamics, second edition. doi:10.1515/9781400828722"
+   ],
+   "shown": "a³ = 3 M b⁴ v² / (8 G m²), never past b",
+   "equation": {
+    "name": "What a passing star pulls loose",
+    "formula": "e = b * cbrt(3 * M * b * v * v / (8 * G * m * m))\na = min(e, b)\nk = sqrt(2 * G * (M + m) / b)",
+    "inputs": {
+     "M": {
+      "kind": "orbit.host_mass",
+      "unit": "kg",
+      "name": "mass of the star or stars being passed"
+     },
+     "m": {
+      "kind": "passing.star_mass",
+      "unit": "kg",
+      "name": "mass of the star going by"
+     },
+     "b": {
+      "kind": "passing.distance",
+      "unit": "m",
+      "name": "how close it comes"
+     },
+     "v": {
+      "kind": "passing.speed",
+      "unit": "m s-1",
+      "name": "how fast it goes by"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     }
+    },
+    "outputs": {
+     "a": {
+      "kind": "passing.loose_beyond",
+      "unit": "m",
+      "name": "worlds and comets circling farther out than this are pulled loose"
+     },
+     "k": {
+      "kind": "passing.keeps_below",
+      "unit": "m s-1",
+      "name": "only a star going by slower than this could take one for its own"
+     }
+    },
+    "source": {
+     "text": "Binney, J. and Tremaine, S. 2008, Galactic Dynamics, second edition",
+     "doi": "10.1515/9781400828722",
+     "where": "section 8.2, the distant-tide and impulse approximations, averaged over where the body is on its orbit"
+    },
+    "explain": {
+     "curious": "Our Sun's far comet cloud is jostled by passing stars, but its planets have been safe: a star would have to come nearly as close as they are.",
+     "science": "A fast pass kicks a body at a against its host by about 2 G m a/(b² v). Averaged round the orbit that adds 4 G² m² a²/(3 b⁴ v²) of energy, which equals the binding energy G M/(2a) at this size. The kick is a tide only while the body is well inside the pass, so the edge stops at b. To keep a body the passer must be slower than the pair's own escape speed at b; stars of the field go by far faster."
+    },
+    "examples": [
+     {
+      "M": 2e+30,
+      "m": 2e+30,
+      "b": 30000000000000.0,
+      "v": 1000.0,
+      "a": 13153061651542.219,
+      "k": 4218.783394929554
+     },
+     {
+      "M": 2e+30,
+      "m": 1e+30,
+      "b": 150000000000000.0,
+      "v": 30000.0,
+      "a": 150000000000000.0,
+      "k": 1633.927782981855
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.upheaval.belt_hits",
    "version": "1.0.0",
    "cost": "trivial",

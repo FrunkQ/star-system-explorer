@@ -866,6 +866,7 @@ sse.upheaval.kicked_eccentricity | formula | yes | escape_speed impact.speed_kms
 sse.upheaval.largest_remnant | formula | yes | total_mass impact.mass [kg], reduced_mass impact.mass [kg], speed impact.speed_si [m s^-1] | kept impact.share [1]
 sse.upheaval.orbit_angles | formula | yes | direction_draw impact.draw [1], node_draw impact.draw [1], tilt_draw impact.draw [1] | pericentre orbit.angle_radians [1], node orbit.angle_radians [1], inclination orbit.angle_radians [1]
 sse.upheaval.pair_crossing | formula | yes | distance orbit.separation_au [1], host_mass star.mass_msun [1], draw impact.draw [1] | time growth.step_years [1], safe_spacing orbit.hill_spacing [1]
+sse.upheaval.passing_star | formula | yes | host_mass orbit.host_mass [kg], passing_mass passing.star_mass [kg], distance passing.distance [m], speed passing.speed [m s^-1] | loose_beyond passing.loose_beyond [m], keeps_below passing.keeps_below [m s^-1]
 sse.upheaval.safronov_number | formula | yes | mass body.mass_earths [1], host body.mass_earths [1], distance orbit.separation_au [1], radius orbit.separation_au [1] | safronov impact.safronov_number [1]
 sse.upheaval.scattered_orbit | formula | yes | side_draw impact.draw [1], distance_draw impact.draw [1], touch_draw impact.draw [1] | outward impact.yes_no [1], distance_ratio impact.distance_ratio [1], touch_ratio impact.distance_ratio [1]
 sse.upheaval.star_reach | formula | yes | host_mass star.mass_msun [1] | distance orbit.separation_au [1]
