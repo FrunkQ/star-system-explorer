@@ -303,11 +303,18 @@ export function nearbyRadius(g: Pick<NearGalaxy, "half_light_kpc">, size: number
 }
 
 /**
- * The Readable factor for a reach, a round number so the chip can say it: big enough that a disc in the group shows
+ * The Readable factor for a reach, a round number at each reach offered so the chip can say it, evenly between as the
+ * wheel zooms: big enough that a disc in the group shows
  * its shape, and the neighbourhood's biggest, half their light within about 2 kpc, their real faces;
  * at our satellites' reach only 2, so our own disc does not cover the satellites' orbits.
  */
-export const readableFactor = (reach_mpc: number): number => (reach_mpc <= 0.5 ? 2 : reach_mpc <= 2 ? 8 : 30);
+const READABLE: readonly (readonly [reach_mpc: number, factor: number])[] = [[0.1, 1], [0.4, 2], [1.5, 8], [12, 30]];
+export function readableFactor(reach_mpc: number): number {
+  const i = READABLE.findIndex(([r]) => reach_mpc <= r);
+  if (i <= 0) return READABLE.at(i)![1];
+  const [[a, x], [b, y]] = [READABLE[i - 1]!, READABLE[i]!];
+  return reach_mpc === b ? y : x * (y / x) ** (Math.log(reach_mpc / a) / Math.log(b / a));
+}
 
 /** The same for a picture any width across (True, under the wheel): their own size where the galaxy level takes over, and
  * `readableFactor`'s for the neighbourhood by the width that shows it, evenly between (fudge UR4b-readable-by-width). */

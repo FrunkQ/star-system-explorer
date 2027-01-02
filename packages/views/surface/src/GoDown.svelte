@@ -10,13 +10,14 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { builtModel, createStage, drawGlares, drawHung, nameInk, type NameInk, type SeenLamp, LOOK_DOWN, standOff, readFromHere, skyTable, drawInside, type Stage, type StageFrame, levelAt, pressureAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type OrbitCam, type SkyTable, type BuildRecipe, type BuiltModel } from "../../../renderer/src/index.ts";
-  import { pictureNow, readPartsFile, say, sayNumber, shipChoices, type PartsPalette, type LineHangs, type ViewSession, stackPalette } from "../../../ui-contract/src/index.ts";
+  import { dropInk, fallsPast, strokesPast } from "../../../renderer/src/from-here.ts";
+  import { fallingName, pictureNow, readPartsFile, say, sayNumber, shipChoices, type PartsPalette, type LineHangs, type ViewSession, stackPalette } from "../../../ui-contract/src/index.ts";
   import { afloatIn, type Afloat } from "./built-here.ts";
   import { heldEye, paintHeld, rideEye, RIDE_S, type HeldAir, type HeldSeat, type HeldThing } from "./held-view.ts";
   import { AIR_FOV, heldPose, poseLook, readHeld, sunHeight } from "./held-read.ts";
   import HeldPanel from "./HeldPanel.svelte";
   import { hearHere } from "../../../sound/src/here.ts";
-  import { landerHull } from "../../../sound/src/lander-hull.ts";
+  import { landerSound } from "../../../sound/src/craft-sound.ts";
   import type { AirSeat, Pose, SoundAir } from "../../../ui-contract/src/index.ts";
 
   // `depth`: the one HUD's Depth element (design 21.5, UF4), the station's pressure, temperature and height from the one
@@ -250,10 +251,13 @@
       air,
       falls: null,
       lightning: null,
-      hull: landerHull({ name: x.name, mass_kg: h.ship.mass_t * 1000, area_m2: (Math.PI / 4) * x.held!.hull.width_m ** 2 }),
+      craft: landerSound({ name: x.name, mass_kg: h.ship.mass_t * 1000, area_m2: (Math.PI / 4) * x.held!.hull.width_m ** 2 }, x.held!.hull.width_m),
+      plants: null,
       now: () => {
         const time_s = clockS();
-        return { time_s, speed_m_s: h.ship.speed_m_s, thinner: h.ship.density_kg_m3 / air.density_kg_m3, under_cloud: false, load: h.ship.hull_load * (moves ? t.motion.at(time_s).bears : 1) };
+        const thinner = air.density_kg_m3 > 0 ? h.ship.density_kg_m3 / air.density_kg_m3 : 0;
+        const at = [0, 0, 0] as const;
+        return { time_s, wind_m_s: 0, under_cloud: false, rate: 1, flight: { t_s: time_s, at, ear: at, heard: "aboard", burn: [], mass_kg: h.ship.mass_t * 1000, speed_m_s: h.ship.speed_m_s, thinner, ear_thinner: thinner, g: 1, load: h.ship.hull_load * (moves ? t.motion.at(time_s).bears : 1) } };
       },
     });
     return () => hearHere(null);
@@ -277,9 +281,28 @@
   let lampsSeen: SeenLamp[] = [];
   let lampsOnly = false;
   let beat: ReturnType<typeof setTimeout> | undefined;
+  /** What falls past the eye, and its colour: drawn over the kept picture like the lamps, so it moves without a march. */
+  const past = $derived(fh && station !== null ? fallsPast(fh, station) : null);
+  const ink = $derived(past && fh && station !== null ? `rgb(${dropInk(fh, station, mu0, exposure).map(Math.round).join()})` : "");
+  const falling = $derived(!!past && !reduced && !held);
+  function strokes(g: CanvasRenderingContext2D, w: number, h: number) {
+    if (!past) return;
+    g.save();
+    [g.strokeStyle, g.lineCap] = [ink, "round"];
+    for (const s of strokesPast(past, { yaw, pitch, fov: FOV }, reduced ? 0 : clockS(), w, h)) {
+      [g.globalAlpha, g.lineWidth] = [s.shows, s.wide];
+      g.beginPath();
+      g.moveTo(...s.a);
+      g.lineTo(...s.b);
+      g.stroke();
+    }
+    g.restore();
+  }
   function flash(g: CanvasRenderingContext2D, h: number) {
-    lampsOnly = false;
+    // While something falls the kept picture serves every frame, until something else changes.
+    lampsOnly = falling;
     g.putImageData(still!, 0, 0);
+    strokes(g, still!.width, h);
     const left_s = drawGlares(g, lampsSeen, h, flashing && !reduced ? pictureNow() / 1000 : null);
     clearTimeout(beat);
     if (Number.isFinite(left_s) && !flying) beat = setTimeout(() => ((lampsOnly = true), stage?.invalidate()), 1000 * left_s + 5);
@@ -340,7 +363,7 @@
       canvas2d: canvas,
       backend: "canvas2d",
       pixelRatio: (w) => (flying ? 320 : besideOne && !turning ? (shaking ? 960 : 1280) : 640) / Math.max(1, w),
-      animate: () => flying || shaking || rode !== null,
+      animate: () => flying || shaking || rode !== null || falling,
       paintPlain: paint,
       // The one camera controller on the canvas: looking about from where the line hangs is the controller's look
       // around (the picture follows the hand, the field across the height), its arrows too; no zoom, so the wheel stays
@@ -443,7 +466,8 @@
         <canvas bind:this={canvas} aria-label="The view from {fmtP(station)} bar inside {label}; drag to look about" data-godown-canvas></canvas>
         <div class="hud">
           {#if depth}<p data-godown-depth><strong>{fmtP(station)} bar</strong> · {here ? fmtT(here.t_k) : ""} · {here ? fmtZ(here.z_m) : ""} {overGround ? "above the ground" : "from the 1 bar level"}</p>{/if}
-          <p data-godown-light>{mu0 > 0 ? lightWords(light) : "Night: only the air's own glow"}{inDeck ? ` · inside the ${inDeck.condensate} cloud` : ""}</p>
+          <p data-godown-light>{mu0 > 0 ? lightWords(light) : "Night: only the air's own glow"}{inDeck ? ` · inside the ${inDeck.condensate.replace(/ cloud$/, "")} cloud` : ""}</p>
+          {#if past}<p data-godown-falls>{fallingName(past.kind, past.of)}, from about {sayNumber(past.deck.falls!.share * 100, 1)}% of the cloud above{past.deck.falls!.way.dries_m !== undefined ? `; all dried up ${fmtZ(past.deck.base_z_m - past.deck.falls!.way.dries_m)} below it` : ""}</p>{/if}
           {#if flying}<p class="sped" data-godown-sped>Sinking, sped up</p>{/if}
           {#if beyondMeasured}<p class="mark" title={fh.stretched_why.join("; ")} data-godown-stretched>Below measured data</p>{/if}
         </div>

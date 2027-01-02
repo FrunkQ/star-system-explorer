@@ -4,7 +4,7 @@
 // overlay. A record for people, never a test gate. Films go to project files, never the repo.
 //
 //   node scripts/trailer/landing-film.mjs --out DIR [--takes film,outside,window,chase,above,ground] [--fps 60]
-//        [--width 1920] [--height 1080] [--scale 1] [--later-h 18.5] [--flight-s 60] [--gpu --channel chrome] [--base URL]
+//        [--width 1920] [--height 1080] [--scale 1] [--later-h 18.5] [--gpu --channel chrome] [--base URL]
 //        [--heat-s 4] [--tail-s 3] [--every 1] [--from-u 0] [--to-u 1] [--draw-ms 0] [--storm-min 10] [--quality full] [--scan 0] [--no-encode] [--at U,U,U] [--storm-at S] [--alert U,U]
 //
 // Lightning: flashes are keyed draws from the kernel's rate at the place, the same on every screen. Nothing is added
@@ -19,13 +19,14 @@
 // `--every N` takes one picture in N, 100 at most (a quick look). Writes DIR/<take>/00000.jpg..., DIR/<take>.json (each picture's
 // `data-film-now`: height, speed, heat, face temperature, camera and craft), DIR/<take>.mp4 and DIR/report.json.
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import "../../tests/ui/chart-first.mjs";
 import { flashesBetween } from "../../packages/ui-contract/src/flash.ts";
 import { startAt } from "../../tests/ui/harness.mjs";
 import { go, more, view } from "../../tests/ui/nav.mjs";
+import { FilmSound } from "./film-sound.mjs";
 import { GPU_ARGS } from "./match-frame.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -35,7 +36,7 @@ const flag = (k) => argv.includes(k);
 const n = (k, d) => Number(arg(k, d));
 const out = resolve(arg("--out", "/tmp/landing-film"));
 const takes = arg("--takes", "film,outside,window,chase,above,ground").split(",").filter(Boolean);
-const [fps, width, height, scale, laterH, flightS, heatS, tailS, every, fromU, toU, drawMs, stormMin, scanH] = [n("--fps", 60), n("--width", 1920), n("--height", 1080), n("--scale", 1), n("--later-h", 18.5), n("--flight-s", 60), n("--heat-s", 4), n("--tail-s", 3), n("--every", 1), n("--from-u", 0), n("--to-u", 1), n("--draw-ms", 0), n("--storm-min", 10), n("--scan", 0)];
+const [fps, width, height, scale, laterH, heatS, tailS, every, fromU, toU, drawMs, stormMin, scanH] = [n("--fps", 60), n("--width", 1920), n("--height", 1080), n("--scale", 1), n("--later-h", 18.5), n("--heat-s", 4), n("--tail-s", 3), n("--every", 1), n("--from-u", 0), n("--to-u", 1), n("--draw-ms", 0), n("--storm-min", 10), n("--scan", 0)];
 mkdirSync(out, { recursive: true });
 const t0 = Date.now();
 const log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4), ...a);
@@ -139,7 +140,8 @@ try {
     report.errors.push(`never settled: ${what}`);
     return last;
   };
-  const pick = (id) => page.evaluate((v) => document.querySelector(`[data-film-view="${v}"]`).click(), id);
+  // A camera held all the way down follows her at true speed (13 minutes): every take runs at the film's own speeds, so they cut together.
+  const pick = (id) => page.evaluate((v) => { document.querySelector(`[data-film-view="${v}"]`).click(); const e = document.querySelector("[data-film-pace]"); e.value = 1; e.dispatchEvent(new Event("input", { bubbles: true })); }, id);
   // --alert U,U: called and called off as the game master does it, by the button beside the ship's screen.
   const [alertFrom, alertTo] = (arg("--alert") ?? "-1").split(",").map(Number);
   const alertAt = (u) => (alertFrom >= 0 ? page.evaluate((want) => { const b = document.querySelector("[data-call-alert]"); if (b && (b.getAttribute("aria-pressed") === "true") !== want) b.click(); }, u >= alertFrom && u < (alertTo || 1)) : null);
@@ -253,6 +255,7 @@ try {
   await pick("film");
   await at(0);
   const first = await now();
+  const flightS = first.film_s;
   const heights = [];
   for (let i = 0; i < 50; i++) (await at(i / 50), heights.push(await now()));
   const hottest = heights.reduce((a, b) => (b.heat_w_cm2 > a.heat_w_cm2 ? b : a));
@@ -297,6 +300,7 @@ try {
     await settled(`${take}'s start`);
     const records = [];
     let after = 0;
+    const sound = new FilmSound(page);
     for (let i = 0, k = 0; i < (flightS * fps * 1.3) / every; i++) {
       if (i) await wind((1000 / fps) * every);
       // Down: a few seconds more, the first of them on the same camera, the rest from the ground with no figures of the flight.
@@ -310,12 +314,15 @@ try {
       const file = `${String(k++).padStart(5, "0")}.jpg`;
       await picture(join(out, take, file));
       records.push({ file, ...s, ...((await page.evaluate(() => !!document.querySelector("[data-red-alert]"))) ? { alert: true } : {}) });
+      await sound.take(((k - 1) * every) / fps);
       if (s && k % 100 === 0) log(take, k, "u", s.u.toFixed(3), (s.altitude_m / 1000).toFixed(1), "km", s.camera, s.quality);
     }
     writeFileSync(join(out, `${take}.json`), JSON.stringify(records));
     report.takes[take] = records.length;
     log(take, records.length, "pictures");
     encode(take);
+    const video = join(out, `${take}.mp4`);
+    sound.save(join(out, take), (records.length * every) / fps, existsSync(video) ? video : undefined, arg("--ffmpeg", "ffmpeg"));
   }
   // The hottest moment with the flight stopped there: only the fire and the lamps move.
   if (heatS > 0) {

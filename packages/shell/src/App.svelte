@@ -77,7 +77,7 @@
   import { ATLAS_CONTROLS } from "../../views/atlas/src/controls.ts";
   import { partsOf } from "../../ui-contract/src/index.ts";
   import { dataViewEntries, dataViewTarget, lookEntries, screenTarget, styleTarget, symbologyTarget } from "../../agents/src/orac-looks.ts";
-  import { orbitScene, voicesFromSystem, cardReachable, cardRefusal, cardsFrom, layoutsFrom, oldScreensArgs, readOldScreens, makeCard, playbookFrom, sendOf, reachWords, PHOTO_MOST_CHARS, access, type SentPhoto, type Card, type ViewRecord, type Whereabouts } from "../../ui-contract/src/index.ts";
+  import { orbitScene, voicesFromSystem, cardReachable, cardRefusal, cardsFrom, layoutsFrom, oldScreensArgs, readOldScreens, makeCard, playbookFrom, consolesFrom, emptyConsoles, sendOf, reachWords, PHOTO_MOST_CHARS, access, type SentPhoto, type Card, type ViewRecord, type Whereabouts } from "../../ui-contract/src/index.ts";
   import { anchorOf, skyCalendar, universeSecondOf, yearsToSeconds, epochSecond, seenSecond, tableClock } from "../../ui-contract/src/index.ts";
   import { compareScenes, dropWhatIf, keepWhatIf, onWhatIf, openWhatIf } from "../../ui-contract/src/index.ts";
   import { readStarFacts, withStarFacts, type StarFacts } from "../../ui-contract/src/index.ts";
@@ -139,7 +139,9 @@
   import { trying } from "./scenarios/trying.svelte.ts";
   import { draftsFrom, MakingDesk } from "../../ui-contract/src/index.ts";
   import { makeKinds } from "./making/kinds.ts";
+  import { canLight, deskTries } from "../../ui-contract/src/index.ts";
   import LitKey from "./tags/LitKey.svelte";
+  import TagGroups from "../../chart-grammar/src/TagGroups.svelte";
   import { TAG_SCREENS } from "./tags/your-tags.svelte.ts";
   import { followTags } from "./tags/feed.svelte.ts";
   import { planHere } from "./scenarios/here.svelte.ts";
@@ -148,6 +150,7 @@
   import { OrbitsFeed } from "./chart/orbits-feed.svelte.ts";
   import Bookmarks from "./run/Bookmarks.svelte";
   import OnAir from "./run/OnAir.svelte";
+  import BigScreen from "./run/BigScreen.svelte";
   import { tablePort } from "./run/table-port.ts";
   import { createWorkspace } from "./workspace.svelte.ts";
   import { loadPref, savePref } from "./prefs.ts";
@@ -1128,6 +1131,12 @@
     const l = $state.snapshot(ws.layouts ?? []) as unknown as Json[];
     if (share) share.host.setState({ layouts: l });
   });
+  // What each role keeps on its console (CN1), with the postcards and tags its tabs are drawn from.
+  $effect(() => {
+    const src = { consoles: $state.snapshot(ws.consoles) ?? emptyConsoles(), bookmarks: $state.snapshot(ws.bookmarks ?? []) as Card[], tags: ws.tags ?? null };
+    const sh = share;
+    if (sh) untrack(() => sh.setConsoles(src));
+  });
   // How the campaign's old screens look (tube.ts): kept with it, drawn here, and sent to every players' screen.
   $effect(() => {
     const o = readOldScreens($state.snapshot(ws.old_screens));
@@ -1277,6 +1286,7 @@
     const rawLayouts = [...(Array.isArray(save.workspace.layouts) ? save.workspace.layouts : []), ...(u.layouts ?? [])] as Json[];
     ws.bookmarks = cardsFrom(rawMarks);
     ws.playbook = playbookFrom(save.workspace.playbook ?? u.playbook);
+    ws.consoles = consolesFrom(save.workspace.consoles);
     ws.layouts = layoutsFrom(rawLayouts);
     ws.old_screens = save.workspace.old_screens ? readOldScreens(save.workspace.old_screens) : undefined;
     ws.speed_marks = save.workspace.speed_marks === false ? false : undefined;
@@ -1329,7 +1339,7 @@
   /** All of it but where the clock stands: what someone made or chose. */
   function madeNow() {
     void madeChanges;
-    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], ...(ws.drafts?.length ? { drafts: ws.drafts } : {}), party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.old_screens ? { old_screens: ws.old_screens } : {}), ...(ws.speed_marks === false ? { speed_marks: false } : {}), ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(ws.homes?.length ? { homes: ws.homes } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade() }));
+    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], ...(ws.drafts?.length ? { drafts: ws.drafts } : {}), party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, ...(ws.consoles?.items.length || ws.consoles?.example ? { consoles: ws.consoles } : {}), layouts: ws.layouts ?? [], ...(ws.old_screens ? { old_screens: ws.old_screens } : {}), ...(ws.speed_marks === false ? { speed_marks: false } : {}), ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(ws.homes?.length ? { homes: ws.homes } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade() }));
   }
   async function currentSave(): Promise<CampaignSave | null> {
     const s = session;
@@ -3602,6 +3612,7 @@
     addConstruct: openAddConstruct,
     typeAdd: () => (ws.adding?.what === "construct" ? showConstruct(constructPlaceAt(null, freeOrbit(addOrbitsRoundStar))) : showAdd()),
     go,
+    openBigScreen: () => (bigScreen = !bigScreen),
     openBookmarks: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
     postcardPicture: (front, id) => (front === "here" ? pictureFromRide() : wholeRouteFront(id)),
     postcardNext: (answer) => (!coming ? "No postcard is waiting to be gone on to" : answer === "go" ? goNext() : dropNext()),
@@ -3715,20 +3726,22 @@
     if (levelPicture) c.picture = levelPicture;
     return c;
   };
-  function crossTo(to: Level): boolean {
-    const system = viewing?.system ?? "";
+  function crossTo(to: Level, _from?: Level, into?: string): boolean {
+    const system = (to === "system" ? into : null) ?? viewing?.system ?? "";
     const scale = LEVEL_SCALE[to];
     if (!session || !scale) return false;
     crossing = to;
     // It is home the wheel goes in to and out from, whatever galaxy was picked on the way.
     if (cellHalo(ws.selection)) ws.select(null);
-    goPlace({ scale, system, ...(to === "web" ? { id: WHOLE_WEB_ID } : to === "filament" ? { id: FILAMENT_WEB_ID } : to === "galaxy" ? { id: "home" } : {}) });
+    goPlace({ scale, system, ...(to === "local" ? { screen: LOCAL_GALAXY_SCREEN } : to === "web" ? { id: WHOLE_WEB_ID } : to === "filament" ? { id: FILAMENT_WEB_ID } : to === "galaxy" ? { id: "home" } : {}) });
     return true;
   }
   $effect(() => {
     // Gone somewhere else than the wheel was going: its picture does not stay on.
-    const there = !!crossing && LEVEL_SCALE[crossing] === railScale && ws.screen !== LOCAL_GALAXY_SCREEN;
-    if (!there) (crossing = null), levelPicture?.drop();
+    const there = !!crossing && LEVEL_SCALE[crossing] === railScale && (crossing === "local") === (ws.screen === LOCAL_GALAXY_SCREEN);
+    // Down to the ground the last picture stays until the ground has drawn its own (`hold`).
+    const landing = railScale === "world" && ws.screen === "surface";
+    if (!there) (crossing = null), !(landing && levelPicture?.held) && levelPicture?.drop();
   });
   $effect(() => () => levelPicture?.dispose());
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
@@ -3791,6 +3804,7 @@
     ws.select(bodies[(i + by + bodies.length) % bodies.length]!.address);
   }
 
+  let bigScreen = $state(false);
   function onkeydown(e: KeyboardEvent) {
     // The start sheet takes no chart keys; Escape leaves it for the chart.
     if (startOpen) {
@@ -3874,6 +3888,8 @@
     {#if railScale === "system" || railScale === "world" || railScale === "workshop"}<div class="kicker" class:gone={kickerW < 140} bind:clientWidth={kickerW} title="{scene.subtitle} · {ageWords(ws.now_yr, starsOf(scene))}">{scene.subtitle} · {ageWords(ws.now_yr, starsOf(scene))}</div>{/if}
     <!-- What (2.3): the desk. Explore looks, Build changes, Run is the table. -->
     <Segmented label="Desk" value={desk} options={DESKS} onchange={(d) => void drive("desk", { desk: d })} slide />
+    <!-- The big screen, from anywhere (CN1): always on Play, and on every desk while a screen is up; S opens it wherever you are. -->
+    {#if share && session && ws.table && (partShows("big-screen", desk) || share.state.link || bigScreen)}<BigScreen table={ws.table} {ws} {session} bind:open={bigScreen} prepare={photographForSend} onswitchboard={() => void drive("screen", { screen: "switchboard" })} />{/if}
     {#if share && desk === "run"}<OnAir {share} onswitchboard={() => void drive("screen", { screen: "switchboard" })} bar />{/if}
     {#if session}
       <!-- The desk's own small menu: see the same place through another lens, for this desk only. -->
@@ -3943,7 +3959,7 @@
     <main class="problem" aria-busy="true"><p>Opening the chart…</p></main>
   {:else}
     <div class="middle">
-      {#if ws.tags && ws.litTags && ws.screen !== "tags"}<LitKey tags={ws.tags} lit={ws.litTags} systems={[base.system, ...adoptedSystems.map((a) => a.system)]} onoff={() => void drive("light_tags")} />{/if}
+      {#if ws.tags && ws.litTags && ws.screen !== "tags" && canLight(ws.tags, ws.litTags)}<LitKey tags={ws.tags} lit={ws.litTags} {session} edits={!deskTries(ws.desk)} systems={[base.system, ...adoptedSystems.map((a) => a.system)]} onoff={() => void drive("light_tags")} />{/if}
       <div class="between" bind:this={between} data-between-levels hidden></div>
       {#key ws.screen}
       <Stage
@@ -4214,6 +4230,11 @@
   <OldScreens value={oldScreens.now} onchange={(c) => void drive("old_screens", oldScreensArgs(c))} />
   <h3>Films</h3>
   <p class="row"><label><input type="checkbox" checked={speedMarks.on} onchange={(e) => void drive("speed_marks", { on: e.currentTarget.checked })} data-speed-marks /> Show how fast a film is running (×2, ×5) in its corner, here and on players' screens</label></p>
+  {#if session && ws.tags}
+    <h3>Tag groups</h3>
+    <p class="hint">Untick the ones you are not interested in: they appear nowhere, here or on players' screens. Nothing else changes, and a flow that starts on one of their tags still runs.</p>
+    <TagGroups read={ws.tags} {session} disabled={deskTries(ws.desk)} />
+  {/if}
   <h3>New campaign</h3>
   <p class="hint" data-universe>This campaign's universe is {ROOT}{universe.id === SAMPLE_UNIVERSE.id ? ", the sample" : ""}, made from the seed “{universe.seed}”. The same seed always makes the same universe.</p>
   {#if confirmFresh}
@@ -4617,6 +4638,15 @@
     /* Named through the bar, so the plain rule further down doesn't undo it. */
     .bar .lens select {
       max-width: 128px;
+    }
+  }
+  /* A small tablet: the seat's list and the gaps give way, so the line keeps clear of Find beside the Big screen button (CN1). */
+  @media (min-width: 761px) and (max-width: 900px) {
+    .bar {
+      gap: 6px;
+    }
+    .bar .lens select {
+      max-width: 84px;
     }
   }
   .lens {

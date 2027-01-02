@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| UR5b-behind. Our galaxy behind the stars near home on the way in, `renderer/src/stage/level-picture.ts` `BEHIND_TO` | The gas and glow of the galaxy level stay behind the Local stars level as the wheel goes in and are faded out evenly in the logarithm of the width, whole at 300 pc across and gone at 25 | The two levels are each a read of their own and each has its own exposure; cut at the join, the nebulae went black in one picture | One scene whose near clouds are the same ones at every width (UR6, UR7) | stand-in |

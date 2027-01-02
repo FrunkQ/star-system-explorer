@@ -232,6 +232,8 @@ pub fn year(
     ocean: Option<crate::ocean::Gyres>,
 ) -> Climate {
     let ns = cs.seasons.max(1);
+    let mut seasons = seasons;
+    crate::still_air::lay(cs, c, &cl, &mut seasons);
     let annual = ebm::mean(&seasons);
     let n = annual.lat_deg.len();
     let rho = ebm::liquid(cs, c)

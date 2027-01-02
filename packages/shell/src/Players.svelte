@@ -16,11 +16,16 @@
   import SiteUpdate from "./SiteUpdate.svelte";
   import FillScreen from "./FillScreen.svelte";
   import SeatFrame from "./players/SeatFrame.svelte";
+  import RoleTabs from "./players/RoleTabs.svelte";
+  import { tagPictures } from "../../chart-grammar/src/tag-pictures.ts";
+  import ConsoleTabs from "./players/ConsoleTabs.svelte";
+  import ConsoleList from "./players/ConsoleList.svelte";
+  import { seenKeys, type ConsoleEntry, type SeatPart } from "../../ui-contract/src/index.ts";
   import Journey from "./journey/Journey.svelte";
   import { findIndex, lastOf, DEFAULT_VIEW, seatLevel, systemFromPlayer, type SeatFill, type ViewChoice } from "../../ui-contract/src/index.ts";
   import { screenJourney, travelKey } from "../../ui-contract/src/index.ts";
   import { controlSetOf, kitScreen, resolveKit, reroot, SAMPLE_UNIVERSE, screenFor, SHIP_DISPLAY, situationOf, sentPart, withSentPart, DEFAULT_FREEDOM, FREEDOM_WORDS } from "../../ui-contract/src/index.ts";
-  import { sayNumber, checkPlayerScene, checkScreen, screenKey, landingViewKey, enterFacts, gmSeat, markerFor, observeOf, playerSubjectOf, subjectName, type AuthoredFacts, type CheckedScreen, type PlayerScene, type ScreenDoc, type Vocab, type ViewSession } from "../../ui-contract/src/index.ts";
+  import { refPicture, sayNumber, checkPlayerScene, checkScreen, screenKey, landingViewKey, enterFacts, gmSeat, markerFor, observeOf, playerSubjectOf, subjectName, type AuthoredFacts, type CheckedScreen, type PlayerScene, type ScreenDoc, type Vocab, type ViewSession } from "../../ui-contract/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { PlayerReplica, SealedReplica, audienceOf, broadcastHub, relayHub, sharedTableSeat, type Hub, type OwnRequest, type ReplicaStatus, type Shown, type HeldGround } from "../../ui-contract/src/index.ts";
   import { APP_VERSION } from "./share.svelte.ts";
@@ -100,6 +105,8 @@
   const AUDIENCE = "everyone";
   // Joined through a seat's link, the scene is built for that seat's audience (and lens, if it has one).
   let audience = $state(AUDIENCE);
+  // Several joined (CN2) read as words.
+  const heard = $derived(audience.split("+").join(" and "));
   let lens = $state<string | null>(null);
   let seatLabel = $state("");
   let mayAsk = $state(true);
@@ -279,6 +286,52 @@
   /** What a request asks for, in words. */
   const askWords = (i: OwnRequest["intent"]) => (i.kind !== "set_value" ? i.kind : i.field === STATE_FIELD ? (craftStateOf(i.value)?.state ?? "a change of state").replaceAll("-", " ") : `"${i.value}"`);
   const seatId = new URLSearchParams(location.search).get("seat") ?? "table";
+  // This role's console (CN1): its tabs, the one open and, in a tag's list, the thing opened from it.
+  let tabs = $state.raw<readonly ConsoleEntry[]>([]);
+  let open = $state.raw<{ tab: string; row?: string } | null>(null);
+  // The roles this screen plays besides its own (CN2): a tab for each, and the one in front.
+  let parts = $state.raw<readonly SeatPart[]>([]);
+  let playing = $state(seatId);
+  let ownRole = $state.raw<{ label: string; tabs: readonly ConsoleEntry[] }>({ label: "", tabs: [] });
+  const partNow = () => parts.find((p) => p.id === playing);
+  function play(role: string) {
+    playing = role;
+    open = null;
+    travelEnded = "";
+    follow();
+  }
+  /** What each role it plays was last sent: a new send brings that role to the front. */
+  const sentKeys = new Map<string, { key: string; turn?: string }>();
+  let follow: () => void = () => {};
+  const seenAt = () => `${screenKey(room, new URLSearchParams(location.search).get("part"))}.console.${seatId}`;
+  let seen = $state.raw<ReadonlySet<string>>(readSeen());
+  function readSeen(): Set<string> {
+    try {
+      return new Set(JSON.parse(sessionStorage.getItem(seenAt()) ?? "[]") as string[]);
+    } catch {
+      return new Set();
+    }
+  }
+  function markSeen(e: ConsoleEntry) {
+    const keys = seenKeys(e);
+    if (keys.every((k) => seen.has(k))) return;
+    seen = new Set([...seen, ...keys]);
+    try {
+      sessionStorage.setItem(seenAt(), JSON.stringify([...seen]));
+    } catch {
+      /* a private window: it lasts this visit */
+    }
+  }
+  function openTab(tab: string | null, row?: string) {
+    const e = tabs.find((x) => x.id === tab);
+    open = e ? { tab: e.id, ...(row !== undefined ? { row } : {}) } : null;
+    if (e) markSeen(e);
+    // Opened again, a travelogue plays again.
+    travelEnded = "";
+    follow();
+  }
+  /** The tag's list in front, when one is open and nothing has been opened from it. */
+  const listOpen = $derived(open && open.row === undefined ? (tabs.find((x) => x.id === open!.tab && x.rows) ?? null) : null);
   // The seat's join key from its link: without it the game master's machine joins this screen as the table.
   const seatKey = seatKeyOf(location.hash);
   // This screen (Switchboard, PB1): an id kept in this tab, so a reload comes back as the same screen, and a name the
@@ -329,7 +382,37 @@
   // A window the GM opened on one of their own displays (PB9) says so: the board marks it "this computer".
   const hello = { id: screenId, name: screenName, role: seatId, ...(new URLSearchParams(location.search).get("clean") === "1" ? { output: true } : {}), ...(new URLSearchParams(location.search).get("local") === "1" ? { local: true } : {}) };
   // What this screen is shown: its own line if the GM gave it one, else its seat's, else the table's.
-  const shownFor = (r: PlayerReplica) => r.shown();
+  // A tab of its console the player opened (CN1) is in front of that until the game master shows something else.
+  const shownFor = (r: PlayerReplica): Shown | undefined => {
+    const seat = r.seats().find((x) => x.id === seatId);
+    parts = seat?.parts ?? [];
+    ownRole = { label: seatId === "table" ? "Table" : (seat?.label ?? ""), tabs: seat?.console ?? [] };
+    const sent = new Map([[seatId, { shown: r.shown(), ...(seat?.turn ? { turn: seat.turn } : {}) }], ...parts.map((p): [string, { shown?: Shown; turn?: string }] => [p.id, p])]);
+    if (!sent.has(playing)) playing = seatId;
+    const fresh: string[] = [];
+    for (const [id, x] of sent) {
+      const was = sentKeys.get(id);
+      const key = JSON.stringify(x.shown ?? null);
+      if (was ? was.key !== key || (!!x.turn && !!was.turn && x.turn !== was.turn) : id === seatId) fresh.push(id);
+      sentKeys.set(id, { key, ...(x.turn ? { turn: x.turn } : {}) });
+    }
+    for (const id of sentKeys.keys()) if (!sent.has(id)) sentKeys.delete(id);
+    // What every role is sent leaves the one in front where it is.
+    if (fresh.length && !fresh.includes(playing)) playing = fresh[0]!;
+    const s = sent.get(playing)!.shown;
+    tabs = (partNow() ?? seat)?.console ?? [];
+    if (fresh.includes(playing)) {
+      const t = s && "scope" in s ? tabs.find((x) => x.id === s.console) : undefined;
+      open = t ? { tab: t.id } : null;
+      if (t) markSeen(t);
+    }
+    const tab = open ? tabs.find((x) => x.id === open!.tab) : undefined;
+    const row = open?.row !== undefined ? tab?.rows?.find((x) => x.address === open!.row) : undefined;
+    // Taken off while it was open: back to what the game master shows.
+    if (open && (!tab || (open.row !== undefined && !row?.shown))) open = null;
+    const mine = open ? (open.row !== undefined ? row!.shown : tab!.shown) : undefined;
+    return mine && s && "scope" in s && "scope" in mine ? { ...mine, ...(s.freedom ? { freedom: s.freedom } : {}) } : s;
+  };
   if (isSealed) {
     const id = `player-${Math.random().toString(36).slice(2, 10)}`;
     void roomHub(id).then((hub) => {
@@ -431,10 +514,14 @@
         return `${asked ?? ""}|${kitWay}|${sentPart(shown) ?? ""}|${asked?.startsWith("mine.") ? JSON.stringify(replica.layouts.find((d) => (d as unknown as ScreenDoc).id === asked) ?? null) : ""}`;
       };
       replica.onUpdate = () => {
+        sentPictures = replica.pictures;
         oldScreens.now = replica.oldScreens;
         speedMarks.on = replica.speedMarks;
         viewsTold = replica.dataViews;
-        const mine = replica.seats().find((x) => x.id === seatId);
+        const sent = shownFor(replica);
+        // The role in front says what the screen wears; with one role, that is the seat's own.
+        const own = replica.seats().find((x) => x.id === seatId);
+        const mine = own && partNow() ? { ...partNow()!, live: own.live } : own;
         if (!new URLSearchParams(location.search).get("screen")) seatScreen = mine ? (mine.screens?.[0] ?? null) : seatScreen;
         if (mine && mine.kit !== seatKit) seatKit = mine.kit;
         if (mine && mine.palette !== seatPalette) seatPalette = mine.palette;
@@ -445,7 +532,6 @@
         if (JSON.stringify(clock) !== JSON.stringify(told)) told = clock;
         const ship = partyOf(replica.party());
         if (JSON.stringify(ship) !== JSON.stringify(party)) party = ship;
-        const sent = shownFor(replica);
         if (JSON.stringify(sent ?? null) !== JSON.stringify(shown ?? null)) {
           const was = shown && "scope" in shown ? shown.screen : undefined;
           shown = sent;
@@ -462,6 +548,7 @@
         }
         if (session && screenDoc) void refresh();
       };
+      follow = () => replica.onUpdate();
       replica.join(hello, seatKey);
       // Ask again until the GM answers (the GM's page may open after this one).
       const ask = setInterval(() => (link.state === "joining" ? replica.join(hello, seatKey) : clearInterval(ask)), 1500);
@@ -585,7 +672,25 @@
     void scene;
     if (tagKey) void session?.tagWords?.().then((w) => JSON.stringify(w) !== JSON.stringify(tagWords) && (tagWords = w));
   });
-  const vocab = $derived({ ...VOCABS[vocabId]!, tags: { ...tagWords, ...VOCABS[vocabId]!.tags } });
+  // And what each wears (TG16): a colour, and a picture that ships or that the game master's machine has sent.
+  let sentPictures = $state.raw<Readonly<Record<string, string>>>({});
+  let tagLooks = $state.raw<NonNullable<Vocab["tag_looks"]>>({});
+  $effect(() => {
+    void scene;
+    const keys = tagKey.split(" ").filter(Boolean);
+    const sent = sentPictures;
+    if (!keys.length) return;
+    void session?.tagLooks?.().then(async (all) => {
+      const mine = keys.flatMap((t) => (all[t] ? [[t, all[t]!] as const] : []));
+      const held = await tagPictures(mine.flatMap(([, l]) => l.image ?? []), Object.fromEntries(Object.entries(sent).map(([ref, src]) => [ref, { src }])));
+      const next = Object.fromEntries(mine.map(([t, l]) => {
+        const picture = refPicture({ things: {}, tags: [], groups: [], tiers: [], images: held }, l.image);
+        return [t, { ...(l.colour && /^#[0-9a-f]{3,6}$/i.test(l.colour) ? { colour: l.colour } : {}), ...(picture ? { picture } : {}), ...(l.mute ? { mute: l.mute } : {}), ...(l.off ? { off: true as const } : {}) }];
+      }));
+      if (JSON.stringify(next) !== JSON.stringify(tagLooks)) tagLooks = next;
+    });
+  });
+  const vocab = $derived({ ...VOCABS[vocabId]!, tags: { ...tagWords, ...VOCABS[vocabId]!.tags }, tag_looks: tagLooks });
   // Symbols are the player's choice, apart from the theme; the theme says what it can carry.
   const savedSym = loadPref("player-symbology");
   let symbology = $state(SHIPPED.some((d) => d.id === savedSym) ? savedSym! : SHIPPED[0]!.id);
@@ -753,7 +858,14 @@
       {#snippet sound()}
         {#if scene}<div class="soundbar"><SoundControl scene={orbitScene(scene.scope, voicesFromPlayers(scene))} key="sound.players" /></div>{/if}
       {/snippet}
+      {#snippet roletabs()}
+        {#if parts.length}<RoleTabs roles={[{ id: seatId, ...ownRole }, ...parts.map((p) => ({ id: p.id, label: p.label, tabs: p.console ?? [] }))]} {playing} {seen} onplay={play} />{/if}
+      {/snippet}
+      {#snippet tabstrip()}
+        {#if tabs.length}<ConsoleTabs {tabs} open={open?.tab ?? null} {seen} locked={readOnly} onopen={openTab} />{/if}
+      {/snippet}
       {@render stage()}
+      {#if listOpen && !standBy}<ConsoleList entry={listOpen} onopen={(a) => openTab(listOpen!.id, a)} />{/if}
     </SeatFrame>
   {/if}
   {#if travelling && travelSent}
@@ -763,7 +875,7 @@
       <div class="travel-wait" class:going={travelSent.play !== undefined} data-travel-wait={travelSent.play !== undefined ? "playing" : "waiting"}><p>▶ {travelSent.title ?? "Travelogue"}</p></div>
     {/if}
   {/if}
-  <footer class="status" hidden={bare} data-state-hash={stateHash} data-scene-hash={sceneHash} data-sealed={isSealed || undefined} data-seat={joined ? seatId : undefined} data-audience={audience} data-link={joined ? link.state : "local"} data-via={via}>Scene: live from {isSealed ? "the game master's machine (sealed seat: this screen holds no seed and runs no kernel)" : joined ? "this screen's kernel, in step with the game master" : "the kernel"} {via ? ` (via ${via === "relay" ? "the site's relay" : "this browser"})` : ""} for {seatLabel && seatId !== "table" ? `the seat ${seatLabel}, ` : ""}the {audience} audience{sceneHash ? ` · scene ${sceneHash.slice(0, 10)}` : ""}{stateHash ? ` · state ${stateHash.slice(0, 10)}` : ""} {joined ? "" : screenDoc?.data_view ? ` · fixed to the ${screenDoc.data_view} view by the screen document` : ` · the Scanned control stands in for the GM's button and taps it for ${target ? subjectName(target) : "the body in focus"}`}</footer>
+  <footer class="status" hidden={bare} data-state-hash={stateHash} data-scene-hash={sceneHash} data-sealed={isSealed || undefined} data-seat={joined ? seatId : undefined} data-audience={audience} data-link={joined ? link.state : "local"} data-via={via}>Scene: live from {isSealed ? "the game master's machine (sealed seat: this screen holds no seed and runs no kernel)" : joined ? "this screen's kernel, in step with the game master" : "the kernel"} {via ? ` (via ${via === "relay" ? "the site's relay" : "this browser"})` : ""} for {seatLabel && seatId !== "table" ? `the seat ${seatLabel}, ` : ""}the {heard} audience{sceneHash ? ` · scene ${sceneHash.slice(0, 10)}` : ""}{stateHash ? ` · state ${stateHash.slice(0, 10)}` : ""} {joined ? "" : screenDoc?.data_view ? ` · fixed to the ${screenDoc.data_view} view by the screen document` : ` · the Scanned control stands in for the GM's button and taps it for ${target ? subjectName(target) : "the body in focus"}`}</footer>
 </div>
 
 {#snippet steeredNotes()}
@@ -803,7 +915,7 @@
     {:else if shown.card}
       <main class="problem off held" data-screens-off data-held={shown.card} data-held-kind={shown.kind ?? "plain"}><div class="words"><p class="card">{shown.card}</p>{#if shown.by}<p class="by" data-held-by>{shown.by}</p>{/if}</div></main>
     {:else}
-      <main class="problem off" data-screens-off><p>The game master has the screens off for now.</p></main>
+      <main class="problem off" data-screens-off><p>Nothing to show here for now. The game master chooses what comes up.</p></main>
     {/if}
   {:else if (checked && !checked.ok) || sceneErrors.length}
     <main class="problem" role="alert"><h2>This screen cannot be shown</h2><ul>{#each [...(checked && !checked.ok ? checked.errors : []), ...sceneErrors] as e}<li>{e}</li>{/each}</ul></main>

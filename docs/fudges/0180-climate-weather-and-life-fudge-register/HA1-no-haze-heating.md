@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `sse-air/src/high.rs` (HA1) | Only gases catch starlight and shed heat above the weather. Hazes, clouds and ozone's own infrared do not. The starlight's strengths are taken at one temperature and 3 hPa, and its way through the air is twice straight down | The engine's hazes are not yet tied to height. Left out it costs most on Venus (197 K at 100 hPa, measured about 230). The rest was tried in the log's table of worlds | Haze and cloud layers by height in the same sum, and line strengths by warmth and pressure | Open |

@@ -19,7 +19,7 @@ from form_kit import around, band, form, hull, rods  # noqa: E402
 
 OUT = ROOT / "store-packs" / "blakes-7" / "pack.json"
 NS = "fan.blakes-7"
-VERSION = "0.1.3"
+VERSION = "0.1.4"
 CARDS = OUT.parent / "postcards.json"  # taken in the app; see the README
 # How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
 # intro and a how to use). Checked by tests/ui/store-packs.test.ts.
@@ -790,8 +790,8 @@ def build():
             "introduction": INTRODUCTION,
             "pages": [SIZE_PAGE],
             "about": {
-                "label": "Blake's 7: ships and Space Command (unofficial fan pack)",
-                "title": "Blake's 7: ships and Space Command (unofficial fan pack)",
+                "label": "Blake's 7 (unofficial fan pack)",
+                "title": "Blake's 7 (unofficial fan pack)",
                 "text": "The Liberator, the London, the Scorpio, a Federation pursuit ship and Space Command, ready to open in the Shipyard, with the Standard by and Time Distort scales for their star drives, a page of their sizes, and two postcards.",
                 "fictional": True,
                 "note": "Free fan content. Not built into SSE4, not featured, never sold. Built by scripts/build-blakes-7-pack.py.",

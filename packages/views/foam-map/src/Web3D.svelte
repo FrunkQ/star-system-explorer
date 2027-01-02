@@ -199,7 +199,7 @@
   const offFor = (width: number) => width / 2 / Math.tan(FOV / 2);
   const end = $derived(LEVEL_WIDTHS.find((l) => l.level === level)!);
   // Where the wheel goes on to another level, this one reaches a little past where it gives way.
-  const goesOn = $derived(!!picture && !!homeAt && shrink === 1 && isTrue && !wire);
+  const goesOn = $derived(!!picture && !!homeAt && shrink === 1);
   const MIN = $derived(goesOn ? Math.min(half * 0.3, offFor(end.down! * 0.9)) : half * 0.3);
   const MAX = $derived(goesOn && end.up ? Math.max(half * 10, offFor(end.up * 1.1)) : half * 10);
   /** The wheel's and the buttons' zoom: closing on home as it comes in, unless the hand has slid it elsewhere. */
@@ -280,7 +280,7 @@
           if (aim) return "a journey is carrying this view's camera";
           const c = orbitOfPose(p, camFrame(), limits, { slide: true });
           if (typeof c === "string") return c;
-          (lift = 0), (byHand = Math.hypot(...(c.pan ?? [0, 0])) > 0);
+          (lift = 0), (byHand = Math.hypot(...(c.pan ?? [0, 0]).map((x) => x ?? 0)) > 0);
           return { ...now, ...c, pan: c.pan ?? [0, 0] };
         },
       },

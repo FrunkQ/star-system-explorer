@@ -1,7 +1,7 @@
 // The sound engine (N1): Web Audio in the browser. It turns a SoundScene's
 // score into sound through data-only recipes, behind a four-layer mixer.
-// Nothing is created until the user turns sound on (browsers also require a
-// user action before audio may start), and nothing it makes is read back.
+// Nothing is created until there is something to hear and the user has pressed
+// something (browsers require that before audio may start), and nothing it makes is read back.
 import { groundSound, type GroundSound } from "./ground.ts";
 import type { HeardHere } from "./here.ts";
 import { SOUND_LAYERS, checkRecipe, score, voiceLimit, type ScoreNote, type SoundLayer, type SoundRecipe, type SoundScene, type SoundSettings } from "../../ui-contract/src/index.ts";
@@ -46,7 +46,8 @@ export function createEngine(recipes: Map<string, SoundRecipe>, settings: SoundS
   const ctx: Ctx = new AC();
   void ctx.resume();
   const master = ctx.createGain();
-  master.gain.value = 0.9;
+  // Between its samples a wave stands up to 1.2 dB over them (measured on a close strike, 1 Jan 2027).
+  master.gain.value = 0.85;
   master.connect(ctx.destination);
   const layers = Object.fromEntries(
     SOUND_LAYERS.map((l) => {
@@ -170,7 +171,7 @@ export function createEngine(recipes: Map<string, SoundRecipe>, settings: SoundS
   }
 
   function schedule(w: number) {
-    if (!scene || !st.on) return;
+    if (!scene || !st.on || !st.tones) return;
     const notes = score(scene, w, st.dial, seed);
     const limit = voiceLimit(st.tier);
     const base = started + w * scene.window_s;
@@ -195,7 +196,7 @@ export function createEngine(recipes: Map<string, SoundRecipe>, settings: SoundS
   }
 
   function tick() {
-    if (!scene || !st.on || place) return;
+    if (!scene || !st.on || !st.tones || place) return;
     const now = ctx.currentTime - started;
     const w = Math.floor(now / scene.window_s);
     // Keep the next window scheduled a little ahead.
@@ -231,9 +232,9 @@ export function createEngine(recipes: Map<string, SoundRecipe>, settings: SoundS
       const was = st;
       st = next;
       applyMixer();
-      if (!next.on) stopAll();
+      if (!next.on || !next.tones) stopAll();
       if (next.on !== was.on) follow();
-      if (next.on && (!was.on || was.dial !== next.dial || was.tier !== next.tier)) {
+      if (next.on && (!was.on || (next.tones && !was.tones) || was.dial !== next.dial || was.tier !== next.tier)) {
         stopAll();
         started = ctx.currentTime + 0.1;
         window = -1;

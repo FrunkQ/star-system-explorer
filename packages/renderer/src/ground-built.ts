@@ -15,6 +15,7 @@
 import { createWireShapes, wireAskKey, type WireAsk } from "./gpu-wire-shapes.ts";
 import { lineRgb } from "./line-colour.ts";
 import { lightsSetting, runningLights } from "./running-lights.ts";
+import { warningLights } from "./warning-lights.ts";
 import { BufferAttribute, BufferGeometry, DoubleSide, Group, Matrix4, Mesh, SphereGeometry, Vector3, Vector4, LineSegments } from "three";
 import { MeshBasicNodeMaterial, type Node, LineBasicNodeMaterial } from "three/webgpu";
 import { attribute, distance, float, max, mix, mx_noise_float, normalGeometry, positionGeometry, select, smoothstep, uniform, vec2, vec3 } from "three/tsl";
@@ -370,7 +371,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     ...(wheels && flyFigures(placed) ? { flies: true } : {}),
     ...(floats ? { floats } : {}),
     doors: rooms.map(doorOf).filter((d) => d !== null),
-    lamps: [...lampsOf(placed, plan ? floorOf : null, !!wheels || !!floats), ...runningLights(placed, lightsSetting(recipe, placed)).map(({ key: _on, ...l }): BuiltLamp => ({ ...l, aim: [1, 0, 0] }))],
+    lamps: [...lampsOf(placed, plan ? floorOf : null, !!wheels || !!floats), ...runningLights(placed, lightsSetting(recipe, placed)).map(({ key: _on, ...l }): BuiltLamp => ({ ...l, aim: [1, 0, 0] })), ...warningLights(placed).map(({ key, ...l }): BuiltLamp => ({ ...l, aim: [1, 0, 0], ...(plan ? { on: floorOf(key) } : {}) }))],
     ...(panes.length
       ? {
           glass: {

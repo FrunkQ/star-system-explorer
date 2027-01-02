@@ -31,6 +31,7 @@ pub mod stages;
 pub mod stirred;
 pub mod swap;
 pub mod synoptic;
+pub mod way_down;
 pub mod zonal;
 
 pub use conditions::Conditions;
@@ -52,3 +53,5 @@ mod rb6w_tests;
 mod stages_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod way_down_tests;

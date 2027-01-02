@@ -663,5 +663,89 @@
   ],
   "expect": false,
   "why": "a tiered item where no view applies"
+ },
+ {
+  "fn": "sees",
+  "args": [
+   "pilot+sensors",
+   [
+    "sensors"
+   ],
+   null,
+   null
+  ],
+  "expect": true,
+  "why": "a screen playing two roles sees what either does"
+ },
+ {
+  "fn": "sees",
+  "args": [
+   "pilot+sensors",
+   [
+    "spies"
+   ],
+   null,
+   null
+  ],
+  "expect": false,
+  "why": "and nothing neither does"
+ },
+ {
+  "fn": "seat_audience",
+  "args": [
+   "player",
+   "everyone+pilot+sensors"
+  ],
+  "expect": {
+   "ok": true
+  },
+  "why": "a seat may play several roles, the table's among them"
+ },
+ {
+  "fn": "seat_audience",
+  "args": [
+   "player",
+   "pilot+gm"
+  ],
+  "expect": {
+   "refused": true
+  },
+  "why": "never the GM's as one of them"
+ },
+ {
+  "fn": "seat_audience",
+  "args": [
+   "player",
+   "pilot+"
+  ],
+  "expect": {
+   "refused": true
+  },
+  "why": "every one of them is a name"
+ },
+ {
+  "fn": "audience_name",
+  "args": [
+   "pilot+sensors"
+  ],
+  "expect": {
+   "refused": true
+  },
+  "why": "a reveal goes to one role, never to a joined audience"
+ },
+ {
+  "fn": "audience_for",
+  "args": [
+   {
+    "seat": "pilot",
+    "authority": "player",
+    "audience": "pilot+sensors"
+   },
+   "sensors"
+  ],
+  "expect": {
+   "refused": true
+  },
+  "why": "a player names its own audience or none"
  }
 ]

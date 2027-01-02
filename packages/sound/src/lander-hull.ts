@@ -10,7 +10,7 @@ const SKIN = { thick_m: 0.006, metal_m_s: 5100, metal_ring: 0.7 };
 /** A part of a light craft weighs about this, kg. */
 const PART_KG = 8;
 
+export const hullOf = (key: string, mass_kg: number, radius_m: number): HullSpec => ({ key, radius_m, ...SKIN, parts: Math.min(1500, Math.max(60, Math.round(mass_kg / PART_KG))) });
 export function landerHull(l: Lander): HullSpec {
-  const area = figure(l, "area_m2") ?? 10;
-  return { key: l.name, radius_m: Math.sqrt(area / Math.PI), ...SKIN, parts: Math.min(1500, Math.max(60, Math.round(l.mass_kg / PART_KG))) };
+  return hullOf(l.name, l.mass_kg, Math.sqrt((figure(l, "area_m2") ?? 10) / Math.PI));
 }
