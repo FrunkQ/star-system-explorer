@@ -472,7 +472,7 @@ def light(pid, of, name, mass, why, kind=None, more=None, **rest):
     elif "reach_m" in b["figures"]:
         grown = {"reach_m": geo(b["figures"]["reach_m"]["v"] * LIGHT, "m", "how far it stands below where it is fixed")}
     docks = [q for q in b["points"] if q["place"] == "port"]
-    return {"id": pid, "name": name, "kind": kind or b["kind"], "alone": False, "figures": {**grown, "mass_t": fig(mass, "t", why), **(more or {})},
+    return {"id": pid, "name": name, "kind": kind or b["kind"], "alone": False, "figures": {**grown, **({"mass_t": fig(mass, "t", why)} if mass else {}), **(more or {})},
             # A docking port is one size whatever the ship.
             "points": [*(at(q) for q in b["points"] if q not in docks), *(drop_ship.docks(LIGHT) if docks else [])],
             "shape": {"hint": "box", "length_m": round(sh["length_m"] * LIGHT, 6), "radius_m": round(sh["radius_m"] * LIGHT, 6), "span_m": round(2 * sh["radius_m"] * LIGHT, 6),
@@ -493,6 +493,8 @@ def light_drop_ship():
         body("uranium-magazine", "Uranium magazine", "store", 0.8, 0.3, "ours: a shielded drum of small slugs", lines=FEED, side_ports=0, fixed=True,
              mass=(0.12, "ours: the drum, empty"), holds={"of": "uranium-235", "kg": 20.0}, where=keep),
         light("light-drop-hold", "armour-hold", "Light drop ship hold", 1.3, "ours: about 55 kg for each cubic metre, half as much again as the Multi-Purpose Logistics Module: the bay, its doors and the hull's main frame"),
+        # Weighed by what is in it, as any cabin is.
+        light("light-drop-cabin", "armour-cabin", "Light drop ship cabin", None, None),
         light("light-drop-tiles", "belly-tiles", "Light drop ship belly tiles", 0.01 * skin, TILE),
         light("light-drop-pod-tiles", "pod-tiles", "Light drop ship engine pod tiles", 0.01 * plate, TILE),
         light("light-drop-leg", "engine-leg", "Light drop ship leg", 0.06, "ours: four of them, a few hundredths of the landed weight together"),
@@ -541,7 +543,7 @@ def light_ship():
     """The light drop ship to fly: the Kittiwake's own recipe with every distance shortened, and the light parts in it."""
     d = json.loads(json.dumps(next(x for x in json.loads((ROOT / "packs/base-parts/pack.json").read_text(encoding="utf-8"))["provides"]["other"]["designs"] if x["id"] == "kittiwake")))
     name = "Dunlin light drop ship"
-    swap = {"armour-hold": "light-drop-hold", "belly-tiles": "light-drop-tiles", "pod-tiles": "light-drop-pod-tiles", "engine-leg": "light-drop-leg",
+    swap = {"armour-hold": "light-drop-hold", "armour-cabin": "light-drop-cabin", "belly-tiles": "light-drop-tiles", "pod-tiles": "light-drop-pod-tiles", "engine-leg": "light-drop-leg",
             "engine-particle-bed": "gas-core-pod", "floodlight": "landing-lamp"}
     parts = [q for q in d["made"]["build"]["parts"] if q["part"] != "beacon"]
     for q in parts:

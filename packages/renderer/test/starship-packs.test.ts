@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Box3, Matrix4, Vector3, type BufferAttribute } from "three";
-import { buildSize, placeBuild, type BuildRecipe } from "../src/ship-build.ts";
+import { buildSize, partToBuild, placeBuild, type BuildRecipe } from "../src/ship-build.ts";
 import { partShapes } from "../src/builder-shapes.ts";
 import { bellyShip } from "../src/belly-lander.ts";
 import { dockPlaces, skinOf } from "../src/berth.ts";
@@ -155,4 +155,19 @@ test("a drop ship stands on the legs its engines carry, a shoe each side of ever
       assert.ok(ys.every((y) => Math.abs(y) > nozzle) && ys.some((y) => y > 0) && ys.some((y) => y < 0), `${q.key}: the flame goes out between its shoes`);
     }
   }
+});
+
+test("the drop ship's belly port stands out in space and is behind its tiles in the air and on the ground", () => {
+  const d = other("store-packs/starship-parts").designs.find((q: { id: string }) => q.id === "sse.starship-parts.dunlin") as { made: { build: BuildRecipe }; states: ShipState[] };
+  const { placed } = placeBuild(d.made.build, PALETTE);
+  const reach = (key: string, state: string) => {
+    const s = d.states.find((q) => q.id === state)!;
+    const { moved } = shipPose(placed, s, s, 1);
+    const q = placed.find((p) => p.key === key)!;
+    return Math.min(...[0, q.part.shape.length_m].map((x) => new Vector3(...partToBuild(q, [x, 0, 0])).applyMatrix4(moved.get(key) ?? new Matrix4()).z));
+  };
+  // The tiles' own face under the cabin: the hull's floor and a quarter of a metre of tile at the Kittiwake's size.
+  const tiles = -2.75 * (17 / 37);
+  assert.ok(reach("dock-belly", "space") < tiles - 0.4, `${reach("dock-belly", "space")} against ${tiles}`);
+  for (const s of ["entry", "landed", "unloading"]) assert.ok(reach("dock-belly", s) > tiles + 0.1, `${s}: ${reach("dock-belly", s)} against ${tiles}`);
 });

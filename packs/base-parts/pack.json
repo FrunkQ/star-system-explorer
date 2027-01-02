@@ -18507,7 +18507,7 @@
         "at": [
          1.7,
          0,
-         2.5
+         2.7
         ],
         "facing": [
          0,
@@ -18527,7 +18527,7 @@
         "at": [
          1.7,
          0,
-         -1.85
+         -2.05
         ],
         "facing": [
          0,
@@ -25336,7 +25336,7 @@
        ],
        "poses": {
         "out": 0,
-        "in": 0.6
+        "in": 0.8
        }
       }
      },
@@ -102202,6 +102202,7 @@
        "id": "landed",
        "name": "Landing",
        "poses": {
+        "dock-belly": "in",
         "engine-aft-right": "down",
         "engine-aft-left": "down",
         "engine-fore-right": "down",
@@ -102226,6 +102227,7 @@
        "id": "unloading",
        "name": "Ramp down",
        "poses": {
+        "dock-belly": "in",
         "hold": "open",
         "engine-aft-right": "down",
         "engine-aft-left": "down",

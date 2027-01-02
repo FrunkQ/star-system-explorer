@@ -1069,7 +1069,7 @@ def armour_parts():
     part("tail-fins", "canted tail fins, a pair", "shell", 0, 6.5, R, drop_ship.fins())
     # The port under the hull draws in behind the tiles for the air.
     dock = json.loads(json.dumps(next(p for p in generic_parts() if p["id"] == "docking-port")))
-    out.append({**dock, "id": "docking-port-sinking", "name": "docking port, draws in behind a heat shield", "motion": {"kind": "slide", "axis": [-1, 0, 0], "poses": {"out": 0, "in": 0.6}}})
+    out.append({**dock, "id": "docking-port-sinking", "name": "docking port, draws in behind a heat shield", "motion": {"kind": "slide", "axis": [-1, 0, 0], "poses": {"out": 0, "in": 0.8}}})
     # The engine: a particle-bed nuclear rocket in a pod that swings from astern to straight down.
     r, L = drop_ship.POD_R, drop_ship.POD_LONG
     out.append({"id": "engine-particle-bed", "name": "particle-bed nuclear rocket in a swinging pod", "kind": "engine", "alone": False,
@@ -1357,8 +1357,8 @@ LANDER_DESIGNS = [
      # flame meets an engine, and the four pushes add up to one straight ahead (Alex, 1 Jan 2027).
      "states": [{"id": "space", "name": "In space", "poses": {f"engine-{k}-{s}": "up-a-little" if (k == "fore") == (s == "right") else "down-a-little" for k in ("aft", "fore") for s in ("right", "left")}, "to": [{"state": "entry", "s": 12}]},
                 {"id": "entry", "name": "Entry and climb", "poses": {"dock-belly": "in"}, "to": [{"state": "landed", "s": 12}, {"state": "space", "s": 12}]},
-                {"id": "landed", "name": "Landing", "poses": {f"{p}-{k}-{s}": "down" for p in ("engine", "leg") for k in ("aft", "fore") for s in ("right", "left")}, "to": [{"state": "entry", "s": 12}, {"state": "unloading", "s": 10}]},
-                {"id": "unloading", "name": "Ramp down", "poses": {"hold": "open", **{f"engine-{k}-{s}": "down" for k in ("aft", "fore") for s in ("right", "left")}, **{f"leg-{k}-{s}": "kneel" if k == "aft" else "tall" for k in ("aft", "fore") for s in ("right", "left")}}, "to": [{"state": "landed", "s": 10}]}]},
+                {"id": "landed", "name": "Landing", "poses": {"dock-belly": "in", **{f"{p}-{k}-{s}": "down" for p in ("engine", "leg") for k in ("aft", "fore") for s in ("right", "left")}}, "to": [{"state": "entry", "s": 12}, {"state": "unloading", "s": 10}]},
+                {"id": "unloading", "name": "Ramp down", "poses": {"dock-belly": "in", "hold": "open", **{f"engine-{k}-{s}": "down" for k in ("aft", "fore") for s in ("right", "left")}, **{f"leg-{k}-{s}": "kneel" if k == "aft" else "tall" for k in ("aft", "fore") for s in ("right", "left")}}, "to": [{"state": "landed", "s": 10}]}]},
 ]
 
 

@@ -221,7 +221,7 @@ DOOR_WIDE, DOOR_HIGH = 8.2, 4.5
 
 
 # The docking port (base-parts) is one size whatever the ship: 1.2 m deep, most of it sunk in the hull.
-DOCK_DEEP, DOCK_PROUD = 1.2, 0.3
+DOCK_DEEP, DOCK_PROUD = 1.2, 0.5
 
 
 def docks(scale):
