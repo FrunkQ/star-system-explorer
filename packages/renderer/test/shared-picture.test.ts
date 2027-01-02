@@ -1,7 +1,8 @@
 // UR4: several levels in one picture, and the galaxies nearby in 3D by quick type.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sharedFinish, togetherAs } from "../src/stage/shared.ts";
+import { drawnWhole, sharedFinish, togetherAs } from "../src/stage/shared.ts";
+import { veiled } from "../src/gpu-light-cloud.ts";
 import { farAxes, farGalaxies, farLight, farLonger, farParts, movedGalaxies } from "../src/galaxies-far.ts";
 import type { NearGalaxy } from "../../ui-contract/src/index.ts";
 
@@ -21,6 +22,17 @@ test("the finish goes from one level's to the next's with no jump", () => {
   const at = (b: number) => sharedFinish([{ light: 1 - b, finish: { exposure: 1, stretch: 20 } }, { light: b, finish: { exposure: 1, stretch: 5 } }])!.stretch!;
   assert.ok(Math.abs(at(0) - 20) < 1e-9 && Math.abs(at(1) - 5) < 1e-9);
   for (let b = 0.05; b <= 1; b += 0.05) assert.ok(at(b) < at(b - 0.05) && at(b) > at(b - 0.05) * 0.7, `at ${b}`);
+});
+
+test("a level's first trace of light does not change how the others are printed", () => {
+  const plain = { exposure: 1 };
+  const at = (b: number) => sharedFinish([{ light: 1, finish: plain }, { light: b, finish: { exposure: 1, stretch: 0.2 } }])!;
+  // What the finish makes of light `l` (finish.ts): the contrast about middle grey, then the stretch.
+  const shown = (l: number, f: { stretch?: number; print?: number }) => (f.stretch ? l + (Math.asinh((l * (l / 0.18) ** 0.35) / f.stretch) * f.stretch - l) * f.print! : l);
+  for (const l of [0.005, 0.03, 0.2, 1, 50]) assert.ok(Math.abs(shown(l, at(0.002)) / shown(l, at(0)) - 1) < 0.01, `light of ${l}`);
+  assert.equal(at(1).print, 1, "a print once the level printed so is all there");
+  assert.equal(sharedFinish([{ light: 1, finish: { exposure: 1, stretch: 5 } }])!.print, 1);
+  assert.equal(sharedFinish([{ light: 0.1, finish: { exposure: 1, stretch: 5 } }])!.print, 1, "one coming up by itself is a print from the start");
 });
 
 test("a galaxy by quick type keeps its light, whatever its type and however it is turned", () => {
@@ -63,4 +75,59 @@ test("a galaxy goes from its place in the web to its own, whole; and one that is
   for (let i = 0; i < f.of.length; i++) for (let q = 0; q < 3; q++) assert.ok(Math.abs(half[3 * i + q]! - f.at[3 * i + q]! - (f.of[i] === 0 ? [0.5, -1, 0.25][q]! : 0)) < 1e-6);
   assert.equal(farLonger(0), 1);
   assert.ok(farLonger(1e-2) > farLonger(1e-3));
+});
+
+test("a level told in other axes than the one in front is turned into its", () => {
+  const axes = [[0, 1, 0], [1, 0, 0], [0, 0, -1]];
+  const back = part("back", 0.5, { stars: { key: "s", dirs: new Float32Array(3), share: new Float32Array(3) } });
+  const front = part("front", 0.5);
+  const told = togetherAs([back, { ...front, camera: { ...front.camera, axes } }])!;
+  assert.deepEqual(told.scene.lightClouds!.map((c) => [c.key, c.lies]), [["front", undefined], ["back", [[0, 1, 0], [1, 0, 0], [0, 0, -1]]]]);
+  assert.deepEqual(told.scene.stars!.lies, [[0, 1, 0], [1, 0, 0], [0, 0, -1]]);
+  assert.equal(togetherAs([back, front])!.scene.lightClouds![1]!.lies, undefined);
+});
+
+test("a wider level's light is drawn before the dust of the one in front of it, and a level with dust of its own keeps its layers", () => {
+  const dust = { at: new Float32Array(3), sigma: new Float32Array(1), depth: new Float32Array(3), shape: new Float32Array(6) };
+  const of = (key: string, dusty: boolean) => ({ ...part(key, 1), scene: { ...part(key, 1).scene, lightClouds: [{ key, at: new Float32Array(3), sigma: new Float32Array(1), rgb: new Float32Array(3), origin: [0, 0, 0] as [number, number, number], scale: 1, pixel_sr: 1, ...(dusty ? { dust } : {}) }] } });
+  const flags = (a: boolean, b: boolean) => Object.fromEntries(togetherAs([of("web", a), of("disc", b)])!.scene.lightClouds!.map((c) => [c.key, !!c.behind]));
+  assert.deepEqual(flags(false, true), { disc: false, web: true });
+  assert.deepEqual(flags(true, true), { disc: false, web: false });
+});
+
+test("the web's galaxies seen through our disc are at the disc's exposure, and beside it at their own", () => {
+  const cloud = { at: new Float32Array(3), sigma: new Float32Array(1), rgb: new Float32Array(3), pixel_sr: 1 };
+  const dust = { at: new Float32Array(3), sigma: new Float32Array(1), depth: new Float32Array(3), shape: new Float32Array(6) };
+  const scene = (key: string, c: object) => ({ ...part(key, 1).scene, lightClouds: [{ key, ...cloud, ...c }] });
+  // The eye is 40 over the disc, which has a scale length of 3; the web is metered a thousand times longer.
+  const disc = { ...part("disc", 1), scene: scene("disc", { origin: [0, 0, 40], scale: 2, dust, disc: 3 }) } as Parameters<typeof togetherAs>[0][number];
+  const web = { ...part("web", 1), scene: scene("web", { origin: [0, 0, 0], scale: 2000, points: new Float32Array(3), points_rgb: new Float32Array(3) }) } as typeof disc;
+  const veilIn = (front: typeof disc, back: typeof disc) => togetherAs([back, front])!.scene.lightClouds!.find((c) => c.key === "web")!.veil!;
+  const v = veilIn(disc, web);
+  assert.ok(Math.abs(veiled(v, [0, 0, -1]) - 1e-3) < 1e-9);
+  assert.equal(veiled(v, [1, 0, -1]), 1);
+  assert.equal(veiled(v, [0, 0, 1]), 1, "what is behind the eye's back is not behind the disc");
+  const part_way = veiled(v, [19.5 / 40, 0, -1]);
+  assert.ok(part_way > 1e-3 && part_way < 1, String(part_way));
+  // Seen edge on it is thin: just over it the sky is whole.
+  const edge = veilIn({ ...disc, scene: scene("disc", { origin: [40, 0, 0], scale: 2, dust, disc: 3 }) } as typeof disc, web);
+  assert.ok(veiled(edge, [-1, 0, 0]) < 2e-3);
+  assert.equal(veiled(edge, [-1, 0, 0.1]), 1);
+  // In a web told in other axes it is the same line of sight; and a disc half come up dims by half as many stops.
+  const turned = veilIn({ ...disc, camera: { ...disc.camera, axes: [[0, 0, 1], [1, 0, 0], [0, 1, 0]] } } as typeof disc, web);
+  const down = [0, 1, 2].map((i) => -turned.normal[i]!) as [number, number, number];
+  assert.ok(Math.abs(veiled(turned, down) - 1e-3) < 1e-9);
+  assert.deepEqual(turned.eye, turned.normal.map((n) => 40 * n));
+  assert.ok(Math.abs(veilIn({ ...disc, light: 0.5 }, web).to - Math.sqrt(1e-3)) < 1e-9);
+  // A web metered no longer than the disc needs no veil.
+  assert.equal(togetherAs([{ ...web, scene: scene("web", { origin: [0, 0, 0], scale: 1, points: new Float32Array(3), points_rgb: new Float32Array(3) }) } as typeof disc, disc])!.scene.lightClouds!.find((c) => c.key === "web")!.veil, null);
+});
+
+test("whoever asks for a level's whole picture while it is being looked at is answered by it, unless the level has changed", () => {
+  const told: string[] = [];
+  const level = { stamp: 3, ready: false, waiting: [() => void told.push("late")] };
+  drawnWhole(level, 2, [() => void told.push("early")]);
+  assert.deepEqual([told, level.ready, level.waiting.length], [["early"], false, 1], "changed since: the late one waits for the next picture");
+  drawnWhole(level, 3, []);
+  assert.deepEqual([told, level.ready, level.waiting.length], [["early", "late"], true, 0]);
 });

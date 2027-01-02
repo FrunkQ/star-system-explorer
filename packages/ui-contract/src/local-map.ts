@@ -31,23 +31,17 @@ export interface Projected {
 /**
  * A map point as a turned view shows it. `stretch` multiplies heights above and below the plane (the depth stretch
  * of SSE3's 3D map): a display aid only, never a distance. Seen from above (tilt 90) a height is invisible, and
- * edge-on (tilt 0) the plane is a line.
+ * edge-on (tilt 0) the plane is a line; a tilt below it is seen from underneath.
  */
 export function projectPoint(p: MapPoint, turn: MapTurn, stretch = 1): Projected {
   const yaw = (turn.yaw_deg * Math.PI) / 180;
-  const tilt = (Math.max(0, Math.min(90, turn.tilt_deg)) * Math.PI) / 180;
+  const tilt = (Math.max(-90, Math.min(90, turn.tilt_deg)) * Math.PI) / 180;
   const c = Math.cos(yaw);
   const s = Math.sin(yaw);
   const x = p.x * c - p.y * s;
   const y = p.x * s + p.y * c;
   const z = p.z * stretch;
   return { x, y: y * Math.sin(tilt) + z * Math.cos(tilt), depth: y * Math.cos(tilt) - z * Math.sin(tilt) };
-}
-
-/** A drag of `dx`, `dy` screen pixels turns the map: across turns it about its up axis, up and down tilts it. */
-export function dragTurn(t: MapTurn, dx: number, dy: number, degPerPx = 0.4): MapTurn {
-  const yaw = (((t.yaw_deg + dx * degPerPx + 180) % 360) + 360) % 360 - 180;
-  return { yaw_deg: yaw, tilt_deg: Math.max(0, Math.min(90, t.tilt_deg + dy * degPerPx)) };
 }
 
 /** The frame that fits points into a square drawing `size` across with a margin: map units per drawing unit, and the centre. */

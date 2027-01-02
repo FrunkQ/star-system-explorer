@@ -68,9 +68,26 @@ pub fn winds(cs: &ClimateSettings, c: &Conditions, circ: &crate::Circulation) ->
 /// Land's share of the whole world. The circulation's winds are the world's over its mean ground, so where a belt has
 /// more land or more sea than the world, the same push moves them slower or faster.
 // plumbing: the mean over the bands by their area
-fn world_land(cs: &ClimateSettings, c: &Conditions) -> f64 {
+pub(crate) fn world_land(cs: &ClimateSettings, c: &Conditions) -> f64 {
     let weight: Vec<f64> = ebm::lats(cs).iter().map(|l| m::cos(ebm::rad(*l))).collect();
     ebm::weighted_mean(&weight, &ebm::band_land(cs, c))
+}
+
+/// SA1: how hard the wind blows over land against the same push over the world's mean ground (block
+/// `sse.climate.wind_by_ground`); all of it on a world with no sea.
+pub fn land_wind_share(cs: &ClimateSettings, c: &Conditions) -> f64 {
+    if ebm::liquid(cs, c).is_none() {
+        return 1.0;
+    }
+    let (z, k) = (cs.saltation.wind_height_m, cs.saltation.karman);
+    let mut by = [0.0; 2];
+    let split = Laws::take().and_then(|l| {
+        let land = l.drag.run1(&[z, cs.wind10.roughness_m, k]).ok()?;
+        l.split
+            .run_into(&[1.0, world_land(cs, c), land, FIRST_DRAG], &mut by)
+            .ok()
+    });
+    split.map_or(1.0, |_| by[0])
 }
 
 /// The wind over a sea at `t` K and how fast the sea trades heat and vapour with the air, C_E U (both in m/s, 0 where
