@@ -380,6 +380,8 @@ export interface LandingShow {
    * or rough for it), so every seat stands it on the same spot; each seat settles it on its own drawn ground there.
    */
   rest?: [number, number];
+  /** It has been told to do what it does next once down: its ramp is let down, its knees bent (renderer belly-lander.ts `next`). */
+  next?: true;
   /** The sun's hour angle in degrees (the Land screen's time of day). */
   hour_deg: number;
   /** The star's declination in the world's sky, in degrees (from its tilt and season). */

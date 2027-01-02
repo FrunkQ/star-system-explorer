@@ -231,3 +231,24 @@ test("with its after legs drawn in and its fore legs out, the ramp lies on the g
   assert.ok(Math.abs(Math.min(...tip)) < 0.2, `its tip is ${Math.min(...tip)} m off the ground`);
   assert.ok((Math.atan2(aft.z - fore.z, fore.x - aft.x) * 180) / Math.PI > 3, "it does not tip");
 });
+
+test("once down it can let its ramp down: the hull tips with its legs on the ground, and nothing of it goes under", () => {
+  const next = ship.next!;
+  assert.equal(next.name, "Ramp down");
+  assert.ok(Math.min(...next.lean_m) < -0.3 && Math.max(...next.lean_m) > 0.2, `${next.lean_m}`);
+  const f = shipFooting(ship.landed as never, ship);
+  const H = ship.landed.bounds[1][2] - ship.landed.bounds[0][2];
+  const r = settle(f, H, 0, [0, 0], () => 5, next.lean_m);
+  // Unturned, its nose is where x is greatest: that end is the higher.
+  assert.ok(r.tilt_deg > 3 && r.slope[0] > 0.05 && Math.abs(r.slope[1]) < 1e-6, `${r.tilt_deg} ${r.slope}`);
+  r.legs_m.forEach((l, i) => assert.ok(Math.abs(l - next.lean_m[i]!) < 1e-6, "each leg reaches as it was told"));
+  assert.ok(next.onTheWay(1).has("hold.door-1") && !next.onTheWay(0).has("hold.door-1"), "shut until it begins");
+  // The ramp's own points, as the ground view draws them: its tip meets the ground, and no part goes through it.
+  const m = next.onTheWay(1).get("hold.door-1")!;
+  const [lo, mid] = [ship.landed.bounds[0][2], f.feet.length && ship.feet.reduce((a, p) => a + p[0] / ship.feet.length, 0)];
+  const heights = ship.landed.moves.filter((q) => q.key === "hold.door-1").flatMap((q) => [...Array(q.to - q.from)].map((_, i) => {
+    const v = new Vector3().fromArray(ship.landed.positions, 3 * (q.from + i)).applyMatrix4(m);
+    return r.base_m + r.slope[0] * (v.x - mid) + (v.z - lo) * Math.cos((r.tilt_deg * Math.PI) / 180) - 5;
+  }));
+  assert.ok(Math.abs(Math.min(...heights)) < 0.35, `its tip is ${Math.min(...heights)} m off the ground`);
+});

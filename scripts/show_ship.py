@@ -72,10 +72,14 @@ def strake(x0=12.0, x1=40.5, drop=0.0, thick=0.3):
     return body(*rows)
 
 
-def plank(a, b, lift=0.0, thin=1.0, cut=None):
+def plank(a, b, lift=0.0, thin=1.0, lap=0.12):
     """One straight piece of a wing between two of its ribs, each (y, z, front edge, back edge, thickness): swept, sharp at both edges."""
     d = (b[0] - a[0], b[1] - a[1])
     l = math.hypot(*d)
+    # Each piece runs on a little into the next, or the bend between two opens a crack down to the tiles.
+    if lap:
+        k = lap / l
+        a, b = [[p + (p - q) * k for p, q in zip(u, v)] for u, v in ((a, b), (b, a))]
     n = (-d[1] / l, d[0] / l)
     at = lambda u: [p + (q - p) * u for p, q in zip(a, b)]
     shapely = lambda f: max(0.06, 4 * f * (1 - f)) ** 0.6
@@ -119,7 +123,7 @@ def wings(tiles=False):
     out = []
     for ribs in (WING, FORE):
         for a, b in zip(ribs, ribs[1:]):
-            out += both(plank(a, b, *((-0.1, 0.96) if tiles else ())))
+            out += both(plank(a, b, *((-0.1, 0.96, 0) if tiles else ())))
     return out
 
 
@@ -133,7 +137,7 @@ def pins():
 
 
 def fins():
-    return [p for a, b in zip(TAIL, TAIL[1:]) for p in both(plank(a, b))]
+    return [p for a, b in zip(TAIL, TAIL[1:]) for p in both(plank(a, b, lap=0))]
 
 
 def canopy():

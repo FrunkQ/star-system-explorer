@@ -102,16 +102,16 @@ export function needsFrom(k: ShipNeeds, over: DesignOverrides = {}): Needs {
   };
 }
 
-/** One solid of the layout. Axis x runs from the stern (0) to the nose; y is to the side, z is up.
- * A "body" is a solid of revolution about a line parallel to x through (y, z), radius r0 at x0 and r1 at x1.
- * A "panel" is flat in the x-y plane: from x0 to x1 at its root (y), reaching `span` outward (sign of y), its tip
- * swept back by `sweep` metres. */
 /** Which way a rounded skin faces at each corner of an outline. */
 export interface SkinWays {
   from: [number, number, number][];
   to: [number, number, number][];
 }
 
+/** One solid of the layout. Axis x runs from the stern (0) to the nose; y is to the side, z is up.
+ * A "body" is a solid of revolution about a line parallel to x through (y, z), radius r0 at x0 and r1 at x1.
+ * A "panel" is flat in the x-y plane: from x0 to x1 at its root (y), reaching `span` outward (sign of y), its tip
+ * swept back by `sweep` metres. */
 export interface Piece {
   system: SystemKind;
   shape: "body" | "panel";
