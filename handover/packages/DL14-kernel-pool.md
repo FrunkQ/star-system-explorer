@@ -4,7 +4,7 @@ Outside contribution, 31 Dec 2026. Kept-results design 3.7 (KR4). An experiment 
 
 ## How it works
 - **The master** is the picture kernel (DL13). The first kernel, which answers clicks and edits, is as it was. The master holds the universe and the one kept-results store. Where a read would work out something slow that it does not keep, it writes the stage's whole record down as a job; the half-made answer is thrown away. When the jobs are in, it runs the read again and finds them kept.
-- **Workers** are the same build with the same physics and no universe. They start when there is work and close after 30 s with none. A desktop that has a picture kernel today (8 GB reported, not a phone or tablet) gets up to three of them, by its cores; every other device is as before. `?kernels=n` sets the number of kernels in all, for trials: 1 alone, 2 with the picture kernel, more with workers.
+- **Workers** are the same build with the same physics and no universe. They start when there is work and close after 30 s with none. A desktop that has a picture kernel today (8 GB reported, not a phone or tablet) gets up to four of them, by its cores and memory (DL16); every other device is as before. `?kernels=n` sets the number of kernels in all, for trials: 1 alone, 2 with the picture kernel, more with workers.
 - **Jobs:** a world's envelope, a ground tile, one part of the stars, glow, galaxies or nebulae.
 - **What runs beside what** (`Queue::next`). A job exists only once its record can be written: no tile before every world's envelope is in. A tile also needs its world's atlas, which stays on the kernel that made it; the other tiles wait for that kernel, unless more than six wait for each kernel that has it (a globe has five).
 - **Writes** still go to the first kernel and then the master, in one order, and no read starts before the writes asked ahead of it. A write doesn't wait for reads already with workers. A read that is waiting then is answered for the changed world, as a picture still queued behind an edit already is.
@@ -106,5 +106,5 @@ What is left in a worker is about 160 MB to start, and about 110 MB more while i
 - The kernel file is 23.06 MiB, 1.94 under the limit. The pool was 0.50 MiB of it before the join.
 
 ## Joined to main, 1 Jan 2027
-- Alex chose to merge it switched on, then three workers at most, not the four measured above, on a desktop that reports 8 GB: about 0.4 GB less, a quarter slower (Node).
+- Alex chose to merge it switched on, then (1 Jan, before DL16) three workers at most, not the four measured above, on a desktop that reports 8 GB: about 0.4 GB less, a quarter slower (Node). On 2 Jan he took DL16 as sent, with up to four by the machine's memory and cores, and it goes in with this.
 - Next: `WantLoader` reads one thing at a time, so it never fills the pool; a job can't be dropped or moved up; `scene_node` is not a job.

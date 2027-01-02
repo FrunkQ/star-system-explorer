@@ -23,7 +23,8 @@ import { openDevice } from "./stage/device.ts";
 import type { AirLuts, AirShape } from "./air-luts.ts";
 import { flattenScale, towardBasis } from "./true-shape.ts";
 import { makeAirShell, type AirShell } from "./gpu-air-shell.ts";
-import { BAKE_BUDGET, faceSize, levelFor } from "./texture-ladder.ts";
+import { BAKE_BUDGET, faceSize, faceWithin, levelFor } from "./texture-ladder.ts";
+import { cardNow } from "./device.ts";
 import { noteGroundWant } from "./ground-wants.ts";
 import { createTextureBaker } from "./texture-ladder-gpu.ts";
 import { makeShade, type ShadeState } from "./gpu-shade.ts";
@@ -487,11 +488,11 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     const finest = Math.max(...c.faces.map((f) => f?.n ?? 0));
     if (!finest) return null;
     // No finer than four texels a tile sample (beyond that the bake adds nothing the sampler does not).
-    const want = Math.min(faceSize(disc_px, ladderTier), Math.max(64, 4 * finest));
+    const want = Math.min(faceSize(disc_px, ladderTier), Math.max(64, 4 * finest), faceWithin(cardNow().bakes));
     if (want <= 0) return null;
     // Keep a bake within a factor of two of what is wanted, so a world drifting on screen is not baked again.
     const had = bakedSize.get(it.surface.key);
-    const size = had && had >= want / 2 && had <= want * 2 ? had : want;
+    const size = had && had >= want / 2 && had <= Math.min(want * 2, faceWithin(cardNow().bakes)) ? had : want;
     bakedSize.set(it.surface.key, size);
     const b = baker.get(it.surface.key, c, size, c.radius_m);
     b.setStack(it.surface.texture.stack ?? null);
@@ -1052,7 +1053,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       }
       // Once a frame, when every world in it has asked for its own: trimmed as each one asked, a small world threw out
       // the large one drawn beside it, which was then made again, 400 MB, every frame.
-      baker.trim(BAKE_BUDGET[ladderTier]);
+      baker.trim(Math.min(BAKE_BUDGET[ladderTier], cardNow().bakes));
       for (const ring of o.rings) {
         const line = wide ? kept.mesh(ribbon(ring.points, wide, o.ortho ? o.forward : undefined), ribbonMat(ring.colour, ring.over, ring.opacity ?? 1)) : kept.line(thin(ring.points), lineMat(ring.colour, ring.over, ring.opacity ?? 1));
         line.userData.dots = true;
