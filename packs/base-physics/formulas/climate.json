@@ -5475,6 +5475,527 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.climate.sky_glow",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "surface_temperature",
+     "letter": "T"
+    },
+    {
+     "port": "outgoing",
+     "letter": "o"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "glow_share",
+     "letter": "e"
+    }
+   ],
+   "params": [
+    {
+     "param": "slant",
+     "letter": "D",
+     "default": 1.66,
+     "range": [
+      1,
+      2
+     ],
+     "description": "how much longer the average path up is than straight up"
+    }
+   ],
+   "constants": {
+    "sigma": "constants/sigma_SB"
+   },
+   "references": [
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: chapter 4, the grey air. doi:10.1017/CBO9780511780783"
+   ],
+   "shown": "e = 1 − e^(−D τ),  τ = 4/3 (σT⁴ / OLR − 1)",
+   "equation": {
+    "name": "How much of the ground's glow the sky gives back",
+    "formula": "tau = 4 / 3 * max(sigma * T ^ 4 / o - 1, 0)\ne = 1 - exp(-D * tau)",
+    "inputs": {
+     "T": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "temperature of the ground and the air over it"
+     },
+     "o": {
+      "kind": "planet.outgoing_longwave",
+      "unit": "W m-2",
+      "name": "heat the place sheds to space"
+     },
+     "D": {
+      "kind": "model.slant_path",
+      "unit": "1",
+      "name": "how much longer the average path up is than straight up"
+     },
+     "sigma": {
+      "kind": "constant.sigma_SB",
+      "unit": "W m-2 K-4",
+      "name": "the Stefan-Boltzmann constant"
+     }
+    },
+    "outputs": {
+     "e": {
+      "kind": "climate.sky_glow_share",
+      "unit": "1",
+      "name": "the air's glow down on the ground, over what the ground itself glows"
+     }
+    },
+    "source": {
+     "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+     "doi": "10.1017/CBO9780511780783",
+     "where": "chapter 4: the grey air, and the heat that gets through it"
+    },
+    "explain": {
+     "curious": "Air glows with its own warmth, and half the art of staying warm is having a sky that glows back. A dry polar sky gives little back, a cloudy one nearly all.",
+     "science": "The place's own outgoing heat against its ground's glow says how grey its air is (T⁴ = T_bare⁴ (1 + ¾ τ), turned about). What such an air lets through on the slant is what the ground loses for good."
+    },
+    "examples": [
+     {
+      "T": 250.0,
+      "o": 180.0,
+      "D": 1.66,
+      "e": 0.39967494319628427
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.still_air",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "surface_temperature",
+     "letter": "T"
+    },
+    {
+     "port": "glow_share",
+     "letter": "e"
+    },
+    {
+     "port": "ground_sunlight",
+     "letter": "s"
+    },
+    {
+     "port": "ground_store",
+     "letter": "q"
+    },
+    {
+     "port": "air_density",
+     "letter": "r"
+    },
+    {
+     "port": "air_heat_capacity",
+     "letter": "c"
+    },
+    {
+     "port": "drag_coefficient",
+     "letter": "C"
+    },
+    {
+     "port": "wind",
+     "letter": "U"
+    },
+    {
+     "port": "surface_gravity",
+     "letter": "g"
+    },
+    {
+     "port": "wind_height",
+     "letter": "z"
+    },
+    {
+     "port": "warmest_air",
+     "letter": "H"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "ground_chill",
+     "letter": "x"
+    }
+   ],
+   "params": [
+    {
+     "param": "stability_slope",
+     "letter": "b",
+     "default": 5.0,
+     "range": [
+      1,
+      10
+     ],
+     "description": "how fast a stable layer weakens the wind's stirring: Businger and Dyer's measured slope"
+    }
+   ],
+   "constants": {
+    "sigma": "constants/sigma_SB"
+   },
+   "references": [
+    "van de Wiel, B. J. H., Vignon, E., Baas, P. and others 2017, Regime transitions in near-surface temperature inversions: a conceptual model, Journal of the Atmospheric Sciences 74, 1057. doi:10.1175/JAS-D-16-0180.1",
+    "King, J. C., Connolley, W. M. and Derbyshire, S. H. 2001, Sensitivity of modelled Antarctic climate to surface and boundary-layer flux parametrizations, Quarterly Journal of the Royal Meteorological Society 127, 779. doi:10.1002/qj.49712757304"
+   ],
+   "positive": [
+    {
+     "port": "surface_temperature",
+     "says": "temperature"
+    },
+    {
+     "port": "glow_share",
+     "says": "sky glow"
+    },
+    {
+     "port": "wind",
+     "says": "wind"
+    }
+   ],
+   "shown": "(1 − e) σT⁴ − S − Q = h Δ / (1 + 2b g z Δ / (T U²)) + 4σT³ e (2 − e) Δ,  h = ρ c C U,  x = e min(Δ, H − T)",
+   "equation": {
+    "name": "How cold still air gets on ground that glows its heat away",
+    "formula": "N = max((1 - e) * sigma * T ^ 4 - s - q, 0)\nh = r * c * C * U\nk = 2 * b * g * z / (T * U * U)\nl = 4 * sigma * T ^ 3 * e * (2 - e)\nB = h + l - N * k\nd = 2 * N / (B + sqrt(B * B + 4 * l * k * N))\nx = e * min(d, max(H - T, 0))",
+    "inputs": {
+     "T": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "temperature the ground and its air would share if well mixed"
+     },
+     "e": {
+      "kind": "climate.sky_glow_share",
+      "unit": "1",
+      "name": "share of the ground's glow the sky gives back"
+     },
+     "s": {
+      "kind": "climate.ground_sunlight",
+      "unit": "W m-2",
+      "name": "sunlight the ground takes in"
+     },
+     "q": {
+      "kind": "climate.ground_store_heat",
+      "unit": "W m-2",
+      "name": "heat the ground gives up from its own store"
+     },
+     "r": {
+      "kind": "ocean.air_density",
+      "unit": "kg m-3",
+      "name": "density of the air at the ground"
+     },
+     "c": {
+      "kind": "layer.specific_heat",
+      "unit": "J kg-1 K-1",
+      "name": "heat to warm a kilogram of the air by one kelvin"
+     },
+     "C": {
+      "kind": "ocean.drag_coefficient",
+      "unit": "1",
+      "name": "the ground's drag coefficient"
+     },
+     "U": {
+      "kind": "surface.mean_wind_speed",
+      "unit": "m s-1",
+      "name": "wind near the ground"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "gravity"
+     },
+     "z": {
+      "kind": "climate.wind_height",
+      "unit": "m",
+      "name": "height that wind is told at"
+     },
+     "b": {
+      "kind": "model.stability_slope",
+      "unit": "1",
+      "name": "how fast a stable layer weakens the wind's stirring"
+     },
+     "sigma": {
+      "kind": "constant.sigma_SB",
+      "unit": "W m-2 K-4",
+      "name": "the Stefan-Boltzmann constant"
+     },
+     "H": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "warmest air near the ground anywhere on the world that season"
+     }
+    },
+    "outputs": {
+     "x": {
+      "kind": "climate.ground_chill",
+      "unit": "K",
+      "name": "how much colder the ground and the air on it are than well-mixed air"
+     }
+    },
+    "source": {
+     "text": "van de Wiel, B. J. H., Vignon, E., Baas, P. and others 2017, Regime transitions in near-surface temperature inversions: a conceptual model, Journal of the Atmospheric Sciences 74, 1057",
+     "doi": "10.1175/JAS-D-16-0180.1",
+     "where": "the balance of a stable layer: what the ground loses, what the wind brings down to it, and what its own cooling saves"
+    },
+    "explain": {
+     "curious": "On a clear, calm winter night the ground glows its warmth away, and the air touching it goes cold and heavy. Cold air lies still, so it gets colder yet. A wind stirs the warmth back down.",
+     "science": "Ground and air are held to shed to space what they would well mixed, so the air aloft is warmer as the ground is colder: x below, x (1 − e)/e above, Δ = x/e between them. The wind's hold weakens as the layer grows stable (bulk Richardson number g z Δ/(T U²)); its first weakening is the measured (1 − b Rb)², with a long tail so that the balance has one answer. With no air to speak of, e and x are nothing. Under thick air N is nothing. The gap is never wider than from here to the warmest air on the world, for the wind can bring no heat warmer than that."
+    },
+    "examples": [
+     {
+      "T": 250.0,
+      "e": 0.6,
+      "s": 5.0,
+      "q": 5.0,
+      "r": 1.4,
+      "c": 1000.0,
+      "C": 0.00335,
+      "U": 5.0,
+      "g": 9.8,
+      "z": 10.0,
+      "b": 5.0,
+      "x": 2.8849300353377223,
+      "H": 300.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.air_remade_time",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "air_heat",
+     "letter": "A"
+    },
+    {
+     "port": "air_density",
+     "letter": "r"
+    },
+    {
+     "port": "air_heat_capacity",
+     "letter": "c"
+    },
+    {
+     "port": "drag_coefficient",
+     "letter": "C"
+    },
+    {
+     "port": "wind",
+     "letter": "U"
+    },
+    {
+     "port": "surface_temperature",
+     "letter": "T"
+    },
+    {
+     "port": "glow_share",
+     "letter": "e"
+    },
+    {
+     "port": "sea_share",
+     "letter": "w"
+    },
+    {
+     "port": "latent_heat",
+     "letter": "L"
+    },
+    {
+     "port": "liquid_molar_mass",
+     "letter": "M"
+    },
+    {
+     "port": "vapour_share",
+     "letter": "q"
+    },
+    {
+     "port": "vapour_pressure",
+     "letter": "v"
+    },
+    {
+     "port": "surface_gravity",
+     "letter": "g"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "remade",
+     "letter": "t"
+    }
+   ],
+   "constants": {
+    "sigma": "constants/sigma_SB",
+    "R": "sheet/R_gas"
+   },
+   "references": [
+    "McKinnon, K. A., Stine, A. and Huybers, P. 2013, Journal of Climate 26, 7852: the annual cycle at a place follows the time its air has spent over land and over ocean. doi:10.1175/JCLI-D-13-00021.1",
+    "van de Wiel, B. J. H., Vignon, E., Baas, P. and others 2017, Regime transitions in near-surface temperature inversions: a conceptual model, Journal of the Atmospheric Sciences 74, 1057. doi:10.1175/JAS-D-16-0180.1",
+    "Siler, N., Roe, G. H. and Armour, K. C. 2018, Insights into the zonal-mean response of the hydrologic cycle to global warming from a diffusive energy balance model, J. Climate 31, 7481: the same heat as a diffusion of moist static energy, with a smaller diffusivity. doi:10.1175/JCLI-D-18-0081.1",
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
+   ],
+   "positive": [
+    {
+     "port": "surface_temperature",
+     "says": "temperature"
+    },
+    {
+     "port": "surface_gravity",
+     "says": "gravity"
+    }
+   ],
+   "shown": "t = (A + v c L M / (g s R T)) / (ρ C U (c + w q L · L M / (R T²)) + 4 e σT³)",
+   "equation": {
+    "name": "How long air remembers the ground it came from",
+    "formula": "k = L * M / (R * T * T)\nV = v * c * T * k / (g * s)\nW = r * C * U * (c + w * q * L * k)\nt = (A + V) / (W + 4 * sigma * T ^ 3 * e)",
+    "inputs": {
+     "A": {
+      "kind": "climate.air_column_heat",
+      "unit": "J m-2 K-1",
+      "name": "heat a column of the air holds for each kelvin"
+     },
+     "r": {
+      "kind": "ocean.air_density",
+      "unit": "kg m-3",
+      "name": "density of the air at the ground"
+     },
+     "c": {
+      "kind": "layer.specific_heat",
+      "unit": "J kg-1 K-1",
+      "name": "heat to warm a kilogram of the air by one kelvin"
+     },
+     "C": {
+      "kind": "ocean.drag_coefficient",
+      "unit": "1",
+      "name": "the ground's drag coefficient"
+     },
+     "U": {
+      "kind": "surface.mean_wind_speed",
+      "unit": "m s-1",
+      "name": "mean wind near the ground"
+     },
+     "T": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "the ground's temperature"
+     },
+     "e": {
+      "kind": "climate.sky_glow_share",
+      "unit": "1",
+      "name": "share of the ground's glow that the air takes up"
+     },
+     "sigma": {
+      "kind": "constant.sigma_SB",
+      "unit": "W m-2 K-4",
+      "name": "the Stefan-Boltzmann constant"
+     },
+     "w": {
+      "kind": "planet.ocean_fraction",
+      "unit": "1",
+      "name": "share of the ground that is open sea"
+     },
+     "L": {
+      "kind": "climate.latent_heat",
+      "unit": "J kg-1",
+      "name": "heat taken to boil a kilogram of the liquid"
+     },
+     "M": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "molar mass of the liquid"
+     },
+     "q": {
+      "kind": "climate.vapour_share",
+      "unit": "1",
+      "name": "the liquid's vapour in the air near the ground, by mass"
+     },
+     "v": {
+      "kind": "material.vapour_pressure",
+      "unit": "Pa",
+      "name": "pressure of that vapour near the ground"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "gravity"
+     },
+     "s": {
+      "kind": "model.lapse_share",
+      "unit": "1",
+      "name": "how fast air cools with height, against dry air"
+     },
+     "R": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "gas constant"
+     }
+    },
+    "outputs": {
+     "t": {
+      "kind": "climate.air_remade_time",
+      "unit": "s",
+      "name": "time the ground takes to remake the air over it"
+     }
+    },
+    "source": {
+     "text": "McKinnon, K. A., Stine, A. and Huybers, P. 2013, Journal of Climate 26, 7852",
+     "doi": "10.1175/JCLI-D-13-00021.1",
+     "where": "land and ocean exchanging heat with an air that moves"
+    },
+    "explain": {
+     "curious": "Sea air stays mild for days as it crosses a frozen country. Heavy air remembers longest. A strong wind makes it forget sooner.",
+     "science": "A column's heat, its vapour's with it, over what it trades with the ground for each kelvin between them: the wind's bulk exchange, what the sea gives off as vapour, and the glow each takes from the other. Vapour shortens it most, for a warmer sea fills the air faster than it warms it. Cold air over a warm sea is seen to change in two to three days."
+    },
+    "examples": [
+     {
+      "A": 10400000.0,
+      "r": 1.2,
+      "c": 1000.0,
+      "C": 0.00335,
+      "U": 7.0,
+      "T": 288.0,
+      "e": 0.75,
+      "w": 0.7,
+      "L": 2500000.0,
+      "M": 0.018,
+      "q": 0.008,
+      "v": 1300.0,
+      "g": 9.8,
+      "s": 0.66,
+      "t": 244811.70873115852
+     },
+     {
+      "A": 10400000.0,
+      "r": 1.2,
+      "c": 1000.0,
+      "C": 0.00335,
+      "U": 7.0,
+      "T": 288.0,
+      "e": 0.75,
+      "w": 0.0,
+      "L": 0.0,
+      "M": 0.0,
+      "q": 0.0,
+      "v": 0.0,
+      "g": 9.8,
+      "s": 0.66,
+      "t": 322945.3074156696
+     }
+    ]
+   },
+   "params": [
+    {
+     "param": "lapse_share",
+     "letter": "s",
+     "default": 0.66,
+     "range": [
+      0.1,
+      1
+     ],
+     "description": "how fast air cools with height, against dry air"
+    }
+   ]
   }
  ]
 }

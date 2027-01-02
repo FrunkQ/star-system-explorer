@@ -18,7 +18,7 @@
   import { COMPARE_CONTROLS } from "./controls.ts";
   import Lineup3D from "./Lineup3D.svelte";
   import GiantLab from "./GiantLab.svelte";
-  import { SECONDS_PER_TURN, smallBodyMesh } from "../../../renderer/src/index.ts";
+  import { SECONDS_PER_TURN, smallBodyMesh, smallBodyOutline } from "../../../renderer/src/index.ts";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
 
@@ -166,16 +166,18 @@
   const H = $derived(narrow ? 220 : 300);
   const labelH = 78;
   const base = $derived(H - labelH);
-  // RW16a: in the globe looks a body below the round size is its own lump, asked of the kernel exactly as the chart
+  // RW16a: a body below the round size is its own lump, asked of the kernel exactly as the chart
   // asks it (`small_shape` from the scene's size, mass and day), so it is the same lump; its long end takes its room.
+  // Flat, it is its outline from over its pole (issue 1564).
   let lumps = $state(new Map<string, SmallShape>());
   $effect(() => {
-    if (!globes) return;
     const sys = scene.system;
     const subs = scene.subjects.filter((s) => (sheet ? portraitItems : items).some((i) => i.key === s.address));
     untrack(() => void readShapes(ctx.session, sys, subs, () => scene.system === sys).then((m) => scene.system === sys && (lumps = m)));
   });
+  const outlineOf = (i: CompareItem) => (lumps.has(i.key) ? smallBodyOutline(lumps.get(i.key)!, i.key) : null);
   const reachOf = (f: SmallShape, key: string) => {
+    if (!look) return Math.max(1, ...smallBodyOutline(f, key).map(([x]) => Math.abs(x)));
     const p = smallBodyMesh(f, key).positions;
     let m = 1;
     for (let k = 0; k < p.length; k += 3) m = Math.max(m, Math.hypot(p[k]!, p[k + 1]!, p[k + 2]!));
@@ -184,8 +186,15 @@
   const sheet = $derived(portraits && globes && !noGpu);
   const withLumps = (list: CompareItem[]) => list.map((i) => (lumps.has(i.key) ? { ...i, lump_reach: reachOf(lumps.get(i.key)!, i.key) } : i));
   const grid = $derived(sheet ? layoutPortraits(withLumps(portraitItems), Math.max(280, w - 8), narrow) : null);
-  const laid = $derived(globes ? order.map((i) => (lumps.has(i.key) ? { ...i, lump_reach: reachOf(lumps.get(i.key)!, i.key) } : i)) : order);
+  const laid = $derived(withLumps(order));
   const lineup = $derived(layoutLineup(laid, base - 16, Math.max(280, w - 8), mode, Number(params.limb_ratio ?? 5), narrow ? 64 : 76, globes));
+  /** A lump flat in the lineup: its outline at its own scale, standing on the line. */
+  const lumpPath = (p: { item: CompareItem; x: number; r: number }) => {
+    const o = outlineOf(p.item);
+    if (!o) return "";
+    const foot = Math.min(...o.map(([, y]) => y));
+    return `M${o.map(([x, y]) => `${p.x + x * p.r} ${base - (y - foot) * p.r}`).join("L")}Z`;
+  };
   // Each label (its name and size line) takes the first of three rows where it clears the label before it; a crowded
   // row of small bodies staggers instead of overprinting.
   const labelRows = $derived.by(() => {
@@ -348,8 +357,14 @@
             onclick={() => pick(p.item)}
             onkeydown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), pick(p.item))}
           >
-            <circle class="face" cx={p.x} cy={base - p.r} r={p.r} fill={fill(p.item)} stroke="var(--sse-ink)" stroke-width={p.r < 3 ? 0.6 : 1} />
-            {#if pattern(p.item) && p.r > 4 && !look}<circle cx={p.x} cy={base - p.r} r={p.r} fill={pattern(p.item)} />{/if}
+            {#if !look && lumpPath(p)}
+              {@const d = lumpPath(p)}
+              <path class="face" {d} fill={fill(p.item)} stroke="var(--sse-ink)" stroke-width={p.r < 3 ? 0.6 : 1} data-form="own" />
+              {#if pattern(p.item) && p.r > 4}<path {d} fill={pattern(p.item)} />{/if}
+            {:else}
+              <circle class="face" cx={p.x} cy={base - p.r} r={p.r} fill={fill(p.item)} stroke="var(--sse-ink)" stroke-width={p.r < 3 ? 0.6 : 1} />
+              {#if pattern(p.item) && p.r > 4 && !look}<circle cx={p.x} cy={base - p.r} r={p.r} fill={pattern(p.item)} />{/if}
+            {/if}
             {#if p.tiny}<circle class="tinyring" cx={p.x} cy={base - p.r} r={p.r + 5} />{/if}
             {#if ws.selection === p.item.key}<circle class="sel" cx={p.x} cy={base - p.r} r={p.r + (p.tiny ? 9 : 4)} />{/if}
             <text class="lab" x={lx} y={base + 16 + row * 22} text-anchor="middle">{p.item.label}</text>

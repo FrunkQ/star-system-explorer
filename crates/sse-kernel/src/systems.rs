@@ -607,6 +607,17 @@ pub(crate) fn read_shadow_light(
     Ok(Response::ShadowLightRead { items: out })
 }
 
+/// An eclipse from the ground: the light left here and across the sky.
+pub(crate) fn read_eclipse(items: Vec<sse_light::eclipse::EclipseAsk>) -> Out {
+    let mut out = vec![];
+    for (i, a) in items.iter().enumerate() {
+        let e = sse_light::eclipse::eclipse(a)
+            .map_err(|e| err("bad_eclipse", format!("item {i}: {e}")))?;
+        out.push(serde_json::to_value(e).expect("plain data"));
+    }
+    Ok(Response::EclipseRead { items: out })
+}
+
 pub(crate) fn fog_of_war(seats: Vec<serde_json::Value>) -> Out {
     #[derive(serde::Deserialize)]
     struct FitAsk {

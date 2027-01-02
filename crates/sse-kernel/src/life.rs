@@ -74,19 +74,22 @@ pub(crate) fn star_teff_of(b: &sse_surface::Body, a: &sse_surface::atlas::Atlas)
 pub(crate) fn star_teff(b: &sse_surface::Body, age_s: f64) -> Option<f64> {
     use sse_formation::hurley::Fits;
     use sse_surface::Climate;
-    let age = age_s / MYR_S;
-    match &b.climate {
+    let (life, z, formed) = match &b.climate {
         Climate::Star {
             life,
             z,
-            formed_myr,
+            formed_myr: formed,
             ..
-        } => Some(life.state_at(&Fits::new(*z), formed_myr + age).teff),
-        Climate::Fixed { then: Some(an), .. } => {
-            Some(an.life.state_at(&Fits::new(an.z), an.formed_myr + age).teff)
-        }
-        Climate::Fixed { then: None, .. } => None,
-    }
+        } => (life, *z, *formed),
+        Climate::Fixed { then: Some(an), .. } => (&an.life, an.z, an.formed_myr),
+        Climate::Fixed { then: None, .. } => return None,
+    };
+    Some(life.state_at(&Fits::new(z), formed + age_s / MYR_S).teff)
+}
+
+/// The same at the age the world is now.
+pub(crate) fn star_teff_now(b: &sse_surface::Body) -> Option<f64> {
+    star_teff(b, b.age_gyr * 1.0e3 * MYR_S)
 }
 
 /// Stage `life.world`: the chart's life view and the living cover on its

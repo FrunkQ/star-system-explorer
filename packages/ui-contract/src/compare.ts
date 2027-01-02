@@ -198,6 +198,24 @@ export function starColour(teff_k: number | undefined): string {
   return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
 }
 
+/**
+ * A star's colour in a word and its spectral letter, from a temperature: the Morgan-Keenan class edges (O 30,000 K and
+ * up, B, A from 7,500, F from 6,000, G from 5,200, K from 3,700, M below) and the colour each is seen as. A label for a
+ * card, never fed back into anything (class is a label).
+ */
+export function starColourWord(teff_k: number): { word: string; letter: string } {
+  const edges: [number, string, string][] = [
+    [30000, "blue", "O"],
+    [10000, "blue-white", "B"],
+    [7500, "white", "A"],
+    [6000, "yellow-white", "F"],
+    [5200, "yellow", "G"],
+    [3700, "orange", "K"],
+  ];
+  for (const [t, word, letter] of edges) if (teff_k >= t) return { word, letter };
+  return { word: "red", letter: "M" };
+}
+
 export interface Placed {
   item: CompareItem;
   /** Centre x and radius in px; the disc sits on the baseline. */
@@ -234,8 +252,8 @@ export interface Lineup {
  * label), so small bodies' labels never overprint.
  */
 export function layoutLineup(items: readonly CompareItem[], height: number, maxWidth: number, mode: "true" | "log" = "true", limbRatio = 5, askedSlot = 0, withRings = false): Lineup {
-  // Where globes are drawn, a ringed body takes the room of its rings and a lump the room of its long end, at the same scale as its globe.
-  const reach = (i: CompareItem) => (withRings ? Math.max(reachKm(i) / i.radius_km, i.lump_reach ?? 1) : 1);
+  // Where globes are drawn, a ringed body takes the room of its rings; a lump takes the room of its long end everywhere.
+  const reach = (i: CompareItem) => Math.max(withRings ? reachKm(i) / i.radius_km : 1, i.lump_reach ?? 1);
   const minR = 1.5;
   if (!items.length) return { placed: [], limb: null, km_per_px: 1, width: 0, mode, slot: askedSlot };
   // A crowded row narrows its gaps and slots (to half the slot room, the rest for the large bodies) before it would

@@ -41,11 +41,12 @@ test("cloud is the area's share, and what stands over the place itself where the
 });
 
 test("the world's own liquids and its own day", () => {
-  assert.match(line(at(0), "falling")!, /^Rain, 5\.\d mm a day$/);
+  const mm = (i: number) => at(i).now.falling_mm_day!.toFixed(1);
+  assert.equal(line(at(0), "falling"), `Rain, ${mm(0)} mm a day`);
   const methane = { ...at(0), now: { ...at(0).now, falling_of: "methane" } };
   assert.match(line(methane, "falling")!, /^Methane rain/);
   // FE3f: a day's trace of snow, whose word from the kernel is "none", and Titan's dry day are not named; 3 mm of snow is.
-  assert.match(line(at(2), "falling")!, /^Snow, 3\.\d mm a day$/);
+  assert.equal(line(at(2), "falling"), `Snow, ${mm(2)} mm a day`);
   const trace = { ...at(2), now: { ...at(2).now, falling: "none", falling_mm_day: 0.09 } };
   for (const p of [trace, at(4)]) assert.equal(line(p, "falling"), undefined);
   assert.equal(waitWords(3, 1), "3 days");
@@ -206,4 +207,11 @@ test("the box over the ground says the air at this place as its card does, and t
   const day = { ...warm, airless: { ground_k: [100, 390], sun_w_m2: [0, 1300] }, solar_day_days: 29.5 } as unknown as PlaceWeather;
   assert.equal(outsideFigures(day, world, 12), "no air, ground 117 °C");
   assert.equal(outsideFigures(day, world, 0), "no air, ground −173 °C");
+});
+
+test("where it seldom rains the card says where the next storm is; players are not told", () => {
+  const titan: PlaceWeather = { ...at(0), solar_day_days: 15.9, ahead_days: 10, coming: [], storm_away: { lat_deg: -71, lon_deg: 161, in_days: 2, away_km: 1234 } };
+  assert.match(weatherWords(titan).calm, /seldom rains.*comes in .*1,?2\d\d km away at 71° south, 161° east/);
+  assert.match(weatherWords({ ...titan, storm_away: { ...titan.storm_away!, in_days: 0 } }).calm, /nearest storm is today/);
+  assert.equal(placeWeatherForPlayers(titan, false).storm_away, undefined);
 });

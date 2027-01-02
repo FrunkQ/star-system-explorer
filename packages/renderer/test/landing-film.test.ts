@@ -1,7 +1,7 @@
 // The film of a landing (TV11 to TV13): a flight cut into shots on its own marks, its clock, and where each camera stands.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { DescentPlan, DescentSample } from "../../ui-contract/src/index.ts";
+import { speedStep, type DescentPlan, type DescentSample } from "../../ui-contract/src/index.ts";
 import { craftLight, craftUp, cutAt, cutFilm, descentTrack, eyeLevel, FILM_CAMERAS, filmClock, filmPlace, filmShake, filmStart, rideAt, rockNow, rocked, filmTime, filmView, flownAt, gatesAhead, LANDING_FILM, playOn, playRate, shotShare, telemetryAt, toTouchdown, type FilmPlace } from "../src/index.ts";
 
 const R = 6.371e6;
@@ -21,7 +21,7 @@ function film(peak: number, deck: typeof cloud | null = cloud) {
   const from = filmStart(tel, R);
   const track = descentTrack(tel, 0, R).slice(from);
   const cuts = cutFilm(LANDING_FILM, tel, from, deck);
-  return { tel, from, track, cuts, clock: filmClock(track, 0, R, cuts) };
+  return { tel, from, track, cuts, clock: filmClock(track, cuts) };
 }
 
 test("a flight with fire and cloud is cut into every shot, end to end, on its own marks", () => {
@@ -31,7 +31,7 @@ test("a flight with fire and cloud is cut into every shot, end to end, on its ow
   assert.equal(cuts[cuts.length - 1]!.to_s, 1000, "to the touchdown, not to the last sample");
   for (let i = 1; i < cuts.length; i++) assert.equal(cuts[i]!.from_s, cuts[i - 1]!.to_s, "no time is skipped at a cut");
   const height = (id: string) => telemetryAt(tel, cuts.find((c) => c.shot.id === id)!.to_s).altitude_m;
-  assert.ok(Math.abs(height("into") - 6165) < 1 && Math.abs(height("final") - 1710) < 1, "swallowed well under the cloud's top, watched from the ground before it is out of the base");
+  assert.ok(Math.abs(height("into") - 6165) < 1 && Math.abs(height("final") - 1143) < 1, "swallowed well under the cloud's top, watched from the ground before it is out of the base");
   assert.deepEqual(cuts.slice(-5).map((c) => [c.shot.camera, !!c.shot.screen]), [["outside", false], ["window", false], ["window", true], ["ground", false], ["ground", false]], "in as seen from outside, blind by the ship's screen, then from the ground to the touchdown");
   const [mist, down] = cuts.slice(-2) as [typeof cuts[0], typeof cuts[0]];
   const at = { at: [0, 0, 460] as [number, number, number], height_m: 17, heading: [1, 0, 0] as [number, number, number], radius_m: R, stand: [30, 0, 1.7] as [number, number, number], ground: () => 0 };
@@ -96,8 +96,8 @@ test("the clock only goes forward, and played at film pace takes the film's leng
   for (let i = 1; i < clock.u.length; i++) assert.ok(clock.u[i]! >= clock.u[i - 1]! && clock.t_s[i]! > clock.t_s[i - 1]!);
   assert.ok(Math.abs(filmPlace(clock, filmTime(clock, 0.4)) - 0.4) < 1e-6);
   let [u, s] = [0, 0];
-  while (u < 1 && s < 200) (u = playOn(clock, u, 0.1, 60, 1)), (s += 0.1);
-  assert.ok(s > 55 && s < 66, `${s} s`);
+  while (u < 1 && s < 200) (u = playOn(clock, u, 0.1, clock.length_s, 1)), (s += 0.1);
+  assert.ok(Math.abs(s - clock.length_s) < 1.5, `${s} s against ${clock.length_s}`);
   // Stopped it stands; near nothing it is life; and one slow frame lands where many quick ones do.
   assert.equal(playOn(clock, 0.3, 5, 60, 0), 0.3);
   assert.ok(Math.abs(filmTime(clock, playOn(clock, 0.3, 1, 60, 1e-6)) - filmTime(clock, 0.3) - 1) < 0.01);
@@ -106,6 +106,28 @@ test("the clock only goes forward, and played at film pace takes the film's leng
   assert.ok(Math.abs(playOn(clock, 0.3, 1, 60, 1) - many) < 1e-6);
   assert.ok(playRate(clock, 0.1, 60, 1) > 1 && playRate(clock, 0.1, 60, 0) === 0);
   assert.equal(cutAt(cuts, 1000)!.cut.shot.id, "down");
+});
+
+test("a landing runs at a few steady round speeds, one to a leg, and the last of it as it happened", () => {
+  // Alex, 1 January 2027: "it changes speed far too often". It changed 26 times.
+  for (const [peak, deck] of [[100, cloud], [100, null], [0, cloud]] as const) {
+    const { clock, cuts } = film(peak, deck);
+    const seen: { rate: number; shot: string }[] = [];
+    for (let i = 0; i < 4000; i++) {
+      const rate = playRate(clock, i / 4000, clock.length_s, 1);
+      const shot = cutAt(cuts, filmTime(clock, i / 4000) + 1e-6)!.cut.shot;
+      if (Math.abs(rate - (seen.at(-1)?.rate ?? 0)) > 1e-6) seen.push({ rate, shot: shot.leg! });
+    }
+    assert.ok(seen.length <= 4, `${seen.length} speeds`);
+    for (const x of seen) assert.ok(Math.abs(x.rate - speedStep(x.rate)) < 1e-6, `${x.rate} is no round speed`);
+    assert.deepEqual(seen.map((x) => x.shot), [...new Set(cuts.map((c) => c.shot.leg ?? null).filter((l) => l))], "it changes only where a leg begins");
+  }
+  // Slowed by its engine from 57 m/s, as the film's own craft is, the end is true speed: what she sounds like is what is heard.
+  const t = (t_s: number) => ({ t_s, x: 0, y: 0, z: 0 });
+  const ground = LANDING_FILM.filter((s) => s.leg === "ground" && s.low_cloud);
+  const clock = filmClock([t(0), t(21)], [{ shot: ground[0]!, from_s: 0, to_s: 5 }, { shot: ground[1]!, from_s: 5, to_s: 21 }]);
+  assert.equal(clock.length_s, 21);
+  assert.equal(playRate(clock, 0.5, clock.length_s, 1), 1);
 });
 
 test("every camera sees the craft or, aboard, the ground ahead, from above the ground", () => {

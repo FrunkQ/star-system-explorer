@@ -1,0 +1,75 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.eclipse-sky",
+  "version": "0.1.0",
+  "hook": "eclipse.sky",
+  "starts": [
+    "picture.drawn"
+  ],
+  "inputs": [
+    {
+      "name": "sky_direct",
+      "kind": "shadow.sky_direct"
+    },
+    {
+      "name": "sky_mean",
+      "kind": "shadow.sky_mean"
+    },
+    {
+      "name": "optical_depth",
+      "kind": "atmosphere.scattering_depth"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "sky",
+      "atom": "sse.shadow.sky_left"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.sky_direct",
+      "to": "sky.sky_direct"
+    },
+    {
+      "from": "in.sky_mean",
+      "to": "sky.sky_mean"
+    },
+    {
+      "from": "in.optical_depth",
+      "to": "sky.optical_depth"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "shadow.sky_left",
+      "from": "sky.sky_left"
+    }
+  ],
+  "tests": [
+    {
+      "name": "no eclipse: the sky keeps its light",
+      "inputs": {
+        "sky_direct": {
+          "value": 1,
+          "unit": "one"
+        },
+        "sky_mean": {
+          "value": 1,
+          "unit": "one"
+        },
+        "optical_depth": {
+          "value": 0.1,
+          "unit": "one"
+        }
+      },
+      "expect": {
+        "shadow.sky_left": {
+          "value": 1,
+          "unit": "one",
+          "tol": 1e-12
+        }
+      }
+    }
+  ]
+}

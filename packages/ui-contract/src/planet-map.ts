@@ -158,9 +158,10 @@ export function blendColours(n: number, u: number, v: number, colourOf: (k: numb
  * direction falls in still decides whether there is land to tint.
  */
 export function withZone(rgb: readonly number[], z: ZoneMap | null, d: readonly number[]): [number, number, number] {
-  const a = z ? zoneAt(z, d) : null;
-  if (!z || !a) return [rgb[0]!, rgb[1]!, rgb[2]!];
-  const at = naturalDirection(d, Math.PI / 2 / Math.max(1, z.n));
+  // The nudged direction is most of the work, so it is found once for the cell and for the blend.
+  const at = z ? naturalDirection(d, Math.PI / 2 / Math.max(1, z.n)) : null;
+  const a = z && at ? zoneAt(z, at, false) : null;
+  if (!z || !at || !a) return [rgb[0]!, rgb[1]!, rgb[2]!];
   const { face, u, v } = faceOf([at[0]!, at[1]!, at[2]!]);
   const base = face * z.n * z.n;
   const c =
