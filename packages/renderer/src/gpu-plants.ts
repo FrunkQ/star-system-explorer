@@ -89,7 +89,7 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
     const facing = select(back, n.negate(), n);
     const part = select(back, a.mul(through), a);
     const sky = open.mul(mix(float(0.35), float(1), clamp(n.z.mul(0.5).add(0.5), float(0), float(1))));
-    return light.lit(part, facing, p, sun, float(0)).add(light.lit(a, n, p, float(0), sky)).add(bounceOf(light, a, p, n).mul(open));
+    return light.sunned(part, facing, p, sun).add(light.lit(a, n, p, float(0), sky)).add(bounceOf(light, a, p, n).mul(open));
   };
 
   // One material for every shape there is: what differs (its form, each plant's colour) comes with the mesh. With one each,

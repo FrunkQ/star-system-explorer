@@ -228,6 +228,8 @@ export interface SurfaceFrame {
    * (seconds, wraps like the sea's); `ground_z` the drawn ground's height, for the splashes. Null or absent: clear and dry.
    */
   weather?: { here: GroundWeather; time_s: number; gravity_m_s2: number; ground_z?: (x: number, y: number) => number; lightning?: WeatherFrame["lightning"]; eye_m_s?: readonly [number, number, number] } | null;
+  /** The eye is in a cave from which no sky is seen: the land and the sky are left out of a True picture. */
+  sealed?: boolean;
   /** GD2: plants burning on the ground, and their flames' light in the drawing's units (gpu-fire.ts). Absent: none. */
   fire?: { flames: readonly Flame[]; light: readonly [number, number, number]; time_s: number } | null;
   /** LB1: the dust a landing raises (landing-dust.ts), and the ground's own colour it is of. Absent: none. */
@@ -1324,6 +1326,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   let groundLast: ReturnType<GroundGpu["place"]> | null = null;
   const groundLight = {
     lit: (alb: Node<"vec3">, n: Node<"vec3">, p: Node<"vec3">, shadow: Node<"float">, sky: Node<"float">) => weather.wetted(alb).mul(sunLightOn(n, p).mul(shadow).add(skyLightOn(n, p).mul(sky)).add(lamps.lightOn(n, p))).div(Math.PI).add(weather.sheen(n, p).mul(sky)),
+    sunned: (alb: Node<"vec3">, n: Node<"vec3">, p: Node<"vec3">, shadow: Node<"float">) => weather.wetted(alb).mul(sunLightOn(n, p).mul(shadow)).div(Math.PI),
     seen: (c: Node<"vec3">, p: Node<"vec3">, share?: Node<"float">) => throughAir(c.add(uGlow), p, share).add(lampGlow(p)).mul(uExp),
     sunVis: (p: Node<"vec3">, n: Node<"vec3">) => shadow.sunVis(p, n),
     landVis,
@@ -1340,6 +1343,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   };
 
   const meshes = new Map<string, Mesh>();
+  /** What the last frame left out for an eye shut in a cave (`sealed`), to be shown again. */
+  const shutOut: Object3D[] = [];
   // Each mesh's grid lines for Wireframe (`linesOf`): the same vertices (so the tide moves them too), their own index.
   const edges = new Map<string, LineSegments>();
   /** Grids with fewer cells for Wireframe, made when first drawn so: how many cells go into one, its rows and its faces. */
@@ -1569,6 +1574,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       return { levels: groundLast.drawn, finest_m: groundMap.spacing(groundLast.finest), triangles: groundLast.triangles, baked: groundLast.baked, rocks: groundLast.rocks, plants: groundLast.plants, busy: groundLast.busy || viewJob !== null || farLand.busy() };
     },
     draw(asked) {
+      for (const x of shutOut.splice(0)) x.visible = true;
       // The eye's own height and level, wherever along the flight it is.
       const over = eyeLevel(asked.eye, asked.radius_m);
       const far0 = asked.skyDome;
@@ -1947,6 +1953,11 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         castShadows(lander.group);
         const under = groundMap && ground ? groundMap.heightAt(f.eye[0], f.eye[1]) : Number.NaN;
         shadow.update(renderer, scene, f.eye, f.sun, f.sun_radius, `${groundLast?.rocks ?? 0}|${groundLast?.rocks_version ?? 0}|${groundLast?.standing ?? 0}|${groundLast?.plants.version ?? 0}|${landerKey}|${builtN}|${launchKey}`, Number.isFinite(under) ? under : undefined);
+      }
+      // Deep in a cave nothing outside is drawn: it would be seen only through a hair's gap between two faces, where a
+      // sunlit field at a cave's exposure is a bright spark.
+      if (isTrue && f.sealed) {
+        for (const x of [dome, stars, worlds.group, auroraSky?.mesh, ...meshes.values(), ...(ground?.sealed() ?? [])]) if (x?.visible) ((x.visible = false), shutOut.push(x));
       }
       // True through the shared finish (VP1): half-float light, the eye's glare (the sun's disc and glint bloom by
       // the CIE curve), PBR Neutral and dither; the exposure is already in the materials (`uExp`).

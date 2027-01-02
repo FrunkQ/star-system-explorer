@@ -200,12 +200,12 @@ fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
 }
 
 /// East and north at a point on the unit sphere.
-fn frame(p: [f64; 3]) -> ([f64; 3], [f64; 3]) {
+pub(crate) fn frame(p: [f64; 3]) -> ([f64; 3], [f64; 3]) {
     sphere::tangents(p, 0.999_999)
 }
 
 /// Gnomonic east and north of `p` about `c`, km on a sphere of `r_km`.
-fn plane(c: [f64; 3], e: [f64; 3], n: [f64; 3], p: [f64; 3], r_km: f64) -> (f64, f64) {
+pub(crate) fn plane(c: [f64; 3], e: [f64; 3], n: [f64; 3], p: [f64; 3], r_km: f64) -> (f64, f64) {
     let z = dot(p, c).max(1e-6);
     (r_km * dot(p, e) / z, r_km * dot(p, n) / z)
 }

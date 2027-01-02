@@ -1529,6 +1529,25 @@ Time-lapse frames: a world's surface (a `fixture`, or a `body` of an adopted `sy
 | `frames_max` | integer | optional | At most this many frames, evenly spaced, always ending on the epoch. |
 | `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
+## `record_caves`
+
+The caves a world is known for (its deepest), found by searching the whole world once: where each is, how deep, its pits, halls and passages, and why it is there. An empty list where no ground suits one.
+
+- heavy, reads; needs seat; settling
+- Answers: `record_caves_found`
+- Edge: a survey as survey_surface, then one search of the whole world (a few seconds), kept for the world
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | optional |  |
+| `body` | text | optional |  |
+| `fixture` | text | optional |  |
+| `at_s` | date (universe seconds) | optional |  |
+| `quick` | true or false | optional |  |
+| `lat_deg` | number (degrees) | optional | The site the parts' places (`x_m` east, `y_m` north) are measured from; left out, each cave's own way in. |
+| `lon_deg` | number (degrees) | optional |  |
+| `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
+
 ## `survey_caves`
 
 S14a's cave survey (Site level): survey a world as `survey_surface` does (a `fixture`, or a `body` of an adopted `system` at `at_s`) and place the lava-tube passages within `radius_km` (default 5, at most the pack's window) of `lat_deg`, `lon_deg`. The same tube is the same from any site. Read only.

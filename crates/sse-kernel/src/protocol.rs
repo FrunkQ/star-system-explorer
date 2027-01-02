@@ -3242,6 +3242,42 @@ pub enum Request {
         #[ts(optional)]
         branch: Option<String>,
     },
+    /// The caves a world is known for (its deepest), found by searching the whole world once: where each is, how deep,
+    /// its pits, halls and passages, and why it is there. An empty list where no ground suits one.
+    #[op(
+        heavy,
+        reads,
+        answers = "record_caves_found",
+        edge = "a survey as survey_surface, then one search of the whole world (a few seconds), kept for the world"
+    )]
+    RecordCaves {
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        body: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional)]
+        quick: Option<bool>,
+        /// The site the parts' places (`x_m` east, `y_m` north) are measured from; left out, each cave's own way in.
+        #[serde(default)]
+        #[ts(optional)]
+        lat_deg: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        lon_deg: Option<f64>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
+    },
     /// S14a's cave survey (Site level): survey a world as `survey_surface`
     /// does (a `fixture`, or a `body` of an adopted `system` at `at_s`) and
     /// place the lava-tube passages within `radius_km` (default 5, at most
@@ -8621,6 +8657,13 @@ pub enum Response {
     FramesMade {
         #[ts(type = "unknown")]
         frames: serde_json::Value,
+    },
+    /// `record_caves`: `{body, at_s?, caves: [{id, record, name, rock, lat_deg, lon_deg, ground_m, depth_m, length_m,
+    /// deepest_pit_m, widest_hall_m, one_in, stream_m3_s, liquid, parts (id, kind, points (lat_deg, lon_deg, x_m, y_m,
+    /// floor_m), half_m, high_m, open), falls (part, lat_deg, lon_deg, x_m, y_m, top_m, foot_m), cause, label}]}`.
+    RecordCavesFound {
+        #[ts(type = "unknown")]
+        found: serde_json::Value,
     },
     /// `survey_caves`: `{body, label, source, at_s?, caves (version, lat_deg,
     /// lon_deg, radius_km, level, spacing_m, fields, passages (id, field,

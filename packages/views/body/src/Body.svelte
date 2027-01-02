@@ -41,7 +41,7 @@
   import SpaceBehind from "./SpaceBehind.svelte";
   import ClimateWhy from "./ClimateWhy.svelte";
   import PlanetMap from "./PlanetMap.svelte";
-  import { faceUnder, placesThen, poisFromRecord, type MapOverlay } from "../../../ui-contract/src/index.ts";
+  import { faceUnder, landmarkOfCave, placesThen, poisFromRecord, type MapOverlay } from "../../../ui-contract/src/index.ts";
   import BodyTimeline from "./BodyTimeline.svelte";
   import BodyMag from "./BodyMag.svelte";
   import BodyHeat from "./BodyHeat.svelte";
@@ -357,7 +357,15 @@
         const facts = (rs?.ok ? rs.result.facts : {}) as Record<string, Record<string, Json>>;
         const f = facts[sub.address] ?? {};
         places = { list: r.places ?? [], made: poisFromRecord(facts, sub.address), measured: f["surface.heights"] !== undefined && f["surface.heights"] !== null };
-        mapPlaces.set(`${system}|${sub.address}|${on}`, places);
+        const [mapKey, first] = [`${system}|${sub.address}|${on}`, places];
+        mapPlaces.set(mapKey, first);
+        // The caves it is known for come after: the whole world is searched for them, behind everything else.
+        void session.recordCaves({ system, body: sub.address }).then((c) => {
+          if (!c.ok || !c.caves.length || mapPlaces.get(mapKey) !== first) return;
+          const more = { ...first, list: [...first.list, ...c.caves.map(landmarkOfCave)] };
+          mapPlaces.set(mapKey, more);
+          if (places === first) places = more;
+        });
       }
       if (at === thenKey && on === lineKey) return null;
     }

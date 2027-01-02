@@ -16,7 +16,7 @@
 import { corner } from "./corner.ts";
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, Mesh } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { Fn, abs, attribute, float, floor, fwidth, int, ivec2, length, max, mix, normalWorld, normalize, positionWorld, select, smoothstep, textureLoad, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, If, abs, attribute, float, floor, fwidth, int, ivec2, length, max, mix, normalWorld, normalize, positionWorld, select, smoothstep, textureLoad, vec2, vec3, vec4 } from "three/tsl";
 import type { DataTexture } from "three";
 import { bounceOf, KIT_FADE, standVisOf, WALL_NZ, type GroundLight } from "./gpu-ground.ts";
 import { FACE_HURST, FACE_SLOPE, wallAlong, type Relief } from "./gpu-relief.ts";
@@ -52,7 +52,8 @@ export interface StandingMesh {
   kind: Float32Array;
   /**
    * Per vertex (sun, daylight): whether the direct sun can reach it at all (0 under a cave's roof) and its share of
-   * the sky and bounced light (a roofed cave's scattered share, ground-solids.ts). Absent: (1, 1), open rock.
+   * the sky and bounced light (a roofed cave's scattered share, ground-solids.ts). Absent: (1, 1), open rock. A sun
+   * of -1 is none, on something thin that light comes through (falling water).
    */
   under?: Float32Array;
   /**
@@ -89,6 +90,8 @@ export interface StandingGpu {
 const FOLLOW_READS = 16384;
 /** Sides darker than this share of the sky see only what lies below them (the floor of the open half-space). */
 const SKY_FLOOR = 0.15;
+/** The share of the light on the far side of falling water that comes through it (fudge register GU10-cave-water). */
+const THROUGH = 0.7;
 
 export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb: N, nrm: N, p: N) => N, r: KitReads): StandingGpu {
   const group = new Group();
@@ -134,8 +137,12 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
     const texelLit: N = r.texelLitOf(nearH.h, nMesh, wNear);
     // Rock under a cave's roof: no sun, and only its share of the daylight scattered in (fudge GU10-cave-daylight).
     const under: N = corner("under", "vec2") as N;
-    const sunPart: N = light.lit(sunReflect(ka, alb, nrm, p), nrm, p, standVisOf(light, p, nrm).mul(texelLit).mul(under.x), float(0));
-    const skyPart: N = light.lit(alb, nrm, p, float(0), sky.mul(under.y));
+    const sunPart: N = light.sunned(sunReflect(ka, alb, nrm, p), nrm, p, standVisOf(light, p, nrm).mul(texelLit).mul(max(under.x, float(0))));
+    const skyPart: N = light.lit(alb, nrm, p, float(0), sky.mul(under.y)).toVar();
+    // Falling water lets most of the light on its far side through.
+    If(under.x.lessThan(-0.5), () => {
+      skyPart.addAssign(light.lit(alb, nrm.negate(), p, float(0), float(0)).mul(THROUGH));
+    });
     // Under a roof that light comes off the walls all round, so a floor has it as the roof does (the ground's own bounce
     // reaches only what faces down, which left every cave floor on an airless world black).
     const thrown: N = mix(vec3(0, 0, -1), nrm, under.x);

@@ -32,7 +32,7 @@
   import { CALM, facePlaces, FacePlay, faceWorn, poseOf, type FaceWear, type LanderFace, type PoseData } from "../../../renderer/src/index.ts";
   import { pickChart } from "../../../ui-contract/src/index.ts";
   import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, landerOverhead, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow, DEFAULT_LANDERS } from "../../../ui-contract/src/index.ts";
-  import { liquidDensity, liquidOfPatch, liquidOfRivers, type LiquidAt, type AfloatOver, columnsHit, columnsOf, farthestFrom, madeRound, mustSlow, airDensity, nextMiddle, stainTilesSteps, withGroundSteps, onPatch, together, lightsSetting, litRooms, ROOM_NITS, padCleared, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckMeter, groundWeather, hullSeen, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, rockColour, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, groundMarch, isPhone, levelCount, seedOf, siteFrame, localToDir, nearSea, swellSea, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, FILM_S, FORWARD_PAST, filmClock, filmShake, filmStart, filmTime, filmView, handAt, RESTS_S, windsDown, WINDS_DOWN_S, bellNow, heatSeen, lateBlast, flownAt, gatesAhead, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, seenAt, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, airlessCaveExposure, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow, blastOf, dustNow, stoneRoom, feetAt, nozzlesAft, scarShapes, flipUp, flipTurn, tailFeet, tailSole, caveLooks, siteCloud, COVER_ICE, inTheWay, vehicleEdge, cellsHit, groundBack, CAUGHT_FILM } from "../../../renderer/src/index.ts";
+  import { liquidDensity, liquidOfPatch, liquidOfRivers, type LiquidAt, type AfloatOver, columnsHit, columnsOf, farthestFrom, madeRound, mustSlow, airDensity, nextMiddle, stainTilesSteps, withGroundSteps, onPatch, together, lightsSetting, litRooms, ROOM_NITS, padCleared, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckMeter, groundWeather, hullSeen, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, rockColour, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, groundMarch, isPhone, levelCount, seedOf, siteFrame, localToDir, nearSea, swellSea, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, FILM_S, FORWARD_PAST, filmClock, filmShake, filmStart, filmTime, filmView, handAt, RESTS_S, windsDown, WINDS_DOWN_S, bellNow, heatSeen, lateBlast, flownAt, gatesAhead, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, seenAt, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, airlessCaveExposure, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow, blastOf, dustNow, stoneRoom, feetAt, nozzlesAft, scarShapes, flipUp, flipTurn, tailFeet, tailSole, caveLooks, recordHollows, dripsMesh, fallsMesh, caveRiver, caveLamps, caveClear, caveSealed, siteCloud, COVER_ICE, inTheWay, vehicleEdge, cellsHit, groundBack, CAUGHT_FILM } from "../../../renderer/src/index.ts";
   import { siteLaunchOf, type SiteLaunch } from "../../../ui-contract/src/index.ts";
   import { auroraAlong } from "../../../renderer/src/index.ts";
   import { carriedStar, discRadiance, holdDisc, sunThrough, findShore, hotGlow, keepStar, keptStar, liveFace, readLiveStar, readPlaceAndStar, STAR_SETTLE_MS, starGiven, starKey, type LiveStar, type StarReader } from "../../../renderer/src/index.ts";
@@ -80,7 +80,7 @@
   import { ABOARD, DropCargo } from "./drop-cargo.svelte.ts";
   import TakeoffPanel from "./TakeoffPanel.svelte";
   import { topsOf, type NamedTop, damModel, damStand, tilesNear, GroundWorks, lakeAt, lakeMesh, floodMesh, hollowsAmong, hollowVolume, withHollows, type CaveGround, type FloodHere, type LakeHere, rockMoved, workedCells, workedMesh, type DrawnWork } from "../../../renderer/src/index.ts";
-  import { access, groundPlace, mayScout, placeKey, poisFromCaves, poisFromLandmarks, poisFromRecord, poiWords, PLACED_IS_KNOWN, type PointOfInterest } from "../../../ui-contract/src/index.ts";
+  import { access, caveStops, landmarkOfCave, type RecordCave, groundPlace, mayScout, placeKey, poisFromCaves, poisFromLandmarks, poisFromRecord, poiWords, PLACED_IS_KNOWN, type PointOfInterest } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene, params, follow, onport }: { ctx?: ViewContext; scene?: SystemScene; params: Record<string, Json>; follow?: PlayerContext; onport?: (p: ViewPort | null) => void } = $props();
 
@@ -343,6 +343,12 @@
       if (g !== gen) return;
       marks.set(key, lm);
       landmarks = landmarkOrder(lm);
+      // Its record caves come after: the whole world is searched for them, behind everything else.
+      const caves = lm.some((l) => l.kind === "deepest-cave") ? null : await ctx!.session.recordCaves({ system: sys, body: sub.address });
+      if (!caves?.ok || !caves.caves.length) return;
+      const all = [...lm, ...caves.caves.map(landmarkOfCave)];
+      marks.set(key, all);
+      if (g === gen) landmarks = landmarkOrder(all);
     })();
   });
 
@@ -1008,6 +1014,10 @@
   // The same survey's passages as true 3D pieces (GU10, ground-solids.ts): holes in the drawn ground, their own walls,
   // and floors the walk can stand on inside.
   let caveSurvey: unknown = null;
+  /** The caves this world is known for that come this way (GU10d), as the kernel found them; read behind the picture. */
+  let recordsHere = $state.raw<RecordCave[]>([]);
+  /** Their rock, shaped once for the ground it opens in. */
+  let recordsMade: { from: unknown[]; solids: GroundSolid[]; extra: NonNullable<ReturnType<typeof dripsMesh>>[] } | null = null;
   let solids = $state.raw<GroundSolid[]>([]);
   // Where the holes the solids make in the drawn ground are kept (filled once the solids are built).
   const holeList: import("../../../renderer/src/index.ts").GroundHole[] = [];
@@ -1298,6 +1308,14 @@
         caveSurvey = o.survey;
         built = false;
         void readCharacter();
+        void reads?.recordCaves?.({ system, body: subject!.address, lat_deg: site!.lat, lon_deg: site!.lon }).then((r) => {
+          if (run !== landRun || !near || !r.ok) return;
+          const here = r.caves.filter((c) => c.parts.some((p) => p.points.some((q) => Math.hypot(q.x_m, q.y_m) < 2 * WALK_HALF)));
+          if (!here.length) return;
+          recordsHere = here;
+          built = false;
+          groundStage?.invalidate();
+        });
         if (landedFor === grows) laidFor = landedFor;
         else void replant();
       });
@@ -2322,6 +2340,7 @@
     backUp = null;
     openings = [];
     caveSurvey = null;
+    ((recordsHere = []), (recordsMade = null));
     near = null;
     far = null;
     mid = null;
@@ -2335,6 +2354,7 @@
     hover = null;
     openings = [];
     caveSurvey = null;
+    ((recordsHere = []), (recordsMade = null));
     site = null;
     plan = null;
     near = null;
@@ -2572,6 +2592,10 @@
   let lampForCave = false;
   /** The eye is under a cave's roof, as last drawn. */
   let roofed = false;
+  /** The eye is under the ground in a cave, whether or not it sees the sky up a shaft. */
+  let inHollow = false;
+  /** The same sky with nothing falling from it: what falls is not drawn in a cave, whose long exposure would make it white ropes. */
+  const skyOverCave = $derived(skyHere && { ...skyHere, falls: null, air: undefined });
   let lightParts = $state.raw<Record<string, LightNumbers>>({});
   let placed = $state.raw<PlacedLight[]>([]);
   /** How many lamps the last frame drew (for the page's marks and the tests). */
@@ -2749,6 +2773,32 @@
   const hollowsKey = $derived(JSON.stringify(hollowsDrawn));
   /** Draws the caves with everything dug among them; set each time the ground is built. */
   let layCaves: ((again: boolean) => void) | null = null;
+  /** Places in a record cave here to be put down at: for who runs the game. */
+  const caveWays = $derived.by(() => (mayMark && phase === "down" ? recordsHere.flatMap(caveStops) : []));
+  function goDown(id: string) {
+    const s = caveWays.find((w) => w.id === id);
+    if (!s) return;
+    ((drone = false), (hover = null));
+    walk = { x: s.x, y: s.y, yaw: s.yaw, pitch: s.pitch };
+    feet = s.floor_m + 0.3;
+    groundStage?.invalidate();
+  }
+  /** The record caves' own lamps, lit while their tick is on, and those the eye has a clear line to from where it last stood. */
+  let caveLit = $state(true);
+  const caveBulbs = $derived(world ? recordsHere.map((c) => ({ c, lamps: caveLamps(c, world!.radius_m) })) : []);
+  let bulbs: { of: unknown; at: readonly number[]; lit: LampLight[] } = { of: null, at: [0, 0, 0], lit: [] };
+  /** Whether the eye is shut in a record cave with no sky to see; asked again each metre. A hollow somebody dug may open it elsewhere. */
+  let shut: { at: readonly number[]; of: unknown; yes: boolean } = { at: [1e9, 0, 0], of: null, yes: false };
+  function shutIn(eye: readonly [number, number, number]): boolean {
+    if (hollowsDrawn.length) return false;
+    if (shut.of !== recordsHere || Math.hypot(eye[0] - shut.at[0]!, eye[1] - shut.at[1]!, eye[2] - shut.at[2]!) > 1) shut = { at: [...eye], of: recordsHere, yes: recordsHere.some((c) => caveSealed(c, eye)) };
+    return shut.yes;
+  }
+  function caveLampsNow(eye: readonly number[]): LampLight[] {
+    if (!caveLit || !(below > 1) || !caveBulbs.length) return [];
+    if (bulbs.of !== caveBulbs || Math.hypot(eye[0]! - bulbs.at[0]!, eye[1]! - bulbs.at[1]!, eye[2]! - bulbs.at[2]!) > 1) bulbs = { of: caveBulbs, at: [...eye], lit: caveBulbs.flatMap(({ c, lamps }) => lamps.filter((l) => caveClear(c, eye, l.at))) };
+    return bulbs.lit;
+  }
   let hollowsLaid = "[]";
   $effect(() => {
     if (hollowsKey === hollowsLaid) return;
@@ -3293,6 +3343,7 @@
     const out: LampLight[] = [];
     const hand = lightParts["hand-lamp"];
     if (carry && hand && !drone) out.push(carriedLamp(hand, eye, fwd, true));
+    out.push(...caveLampsNow(eye));
     const flood = lightParts["floodlight"];
     const beacon = lightParts["beacon"];
     if (landerLit && gpu && flood) {
@@ -3553,6 +3604,12 @@
       });
     }
     const cut: CaveGround = { groundZ: surfaceZ, rockAt, radius_m: R, loose: looseAt, rough };
+    if (!clip || !recordsHere.length) recordsMade = null;
+    else if (!charPending) {
+      const from = [nr, groundChar, recordsHere];
+      if (!recordsMade || recordsMade.from.some((v, i) => v !== from[i]))
+        recordsMade = { from, solids: recordsHere.flatMap((c) => withHollows([], recordHollows(c), cut)), extra: recordsHere.flatMap((c) => [dripsMesh(c, rockAt, R), fallsMesh(c, R), caveRiver(c, R)].filter((m) => m !== null)) };
+    }
     // The landforms that are rock with true faces (towers, stacks, hoodoos, buttes, fins and their arches, cliff faces).
     const rocksStanding = () => clip && groundChar ? landformSolids(groundChar.landforms, (la, lo) => {
       const [a, o] = [(la * Math.PI) / 180, (lo * Math.PI) / 180];
@@ -3588,11 +3645,11 @@
     layCaves = (again) => {
       hollowsLaid = hollowsKey;
       const before = solids;
-      const caves = clip ? withHollows(naturalCaves, hollowsDrawn, cut) : [];
+      const caves = clip ? withHollows([...naturalCaves, ...(recordsMade?.solids ?? [])], hollowsDrawn, cut) : [];
       solids = [...caves, ...(standing ? [standing] : [])];
       holeList.length = 0;
       for (const s of solids) holeList.push(...s.holes);
-      gpu?.setStanding(groundMaterialMesh([...(standing ? [{ ...standing.mesh, kind: standing.structures }] : []), ...caves.flatMap((sd) => (sd.open ? [{ ...sd.open, kind: kindOf(sd.open) }] : [])), ...caves.map(roofed)]));
+      gpu?.setStanding(groundMaterialMesh([...(standing ? [{ ...standing.mesh, kind: standing.structures }] : []), ...caves.flatMap((sd) => (sd.open ? [{ ...sd.open, kind: kindOf(sd.open) }] : [])), ...caves.map(roofed), ...(recordsMade?.extra ?? [])]));
       if (!again) return;
       // Only what is new or gone is sent to the other looks.
       const looks = ["wireframe"] as ("true" | "wireframe")[];
@@ -4700,6 +4757,7 @@
     let inCave: number | null = null;
     const above = below > 1 && look === "true" ? caveLooks(solids, eyeL, (x, y) => groundAt(x, y).z)?.([0, 0, 1]) : null;
     roofed = !!above && "n" in above;
+    inHollow = !!above;
     if (lampList.length !== lampsDrawn) lampsDrawn = lampList.length;
     // The sea's waves on the picture's clock (CLK1): real time when the clock runs at real time, faster as it runs
     // faster, still when it is stopped. A players' screen with no clock of its own keeps the page's time. Wrapped to a
@@ -4742,7 +4800,7 @@
       // The amount on the view controls (design 3.7, stops) scales what the eye adapts to.
       exposure: (seenExposure = lookNow === "true" ? cameraOn(openedUp(deckExposed(eyeL[2], airNow ? topOverClear(airNow, skyHere, sunL[2], eyeL[2], starLight[1]) : 1, airNow ? glowOver(airNow, glowNow?.[1] ?? 0, sunL[2], eyeL[2], starLight[1]) : 0) * Math.min(airNow ? eyeIn(airNow, eyeL, over ? over.turn(fwd) : fwd, w / Math.max(1, h), sunL, lampList, luxUnit, flashTime) : (inCave = airlessCave(eyeL, fwd, w / Math.max(1, h), sunL, lampList, luxUnit)) ?? airlessHold(fwd, w / Math.max(1, h), sunL[2], adaptedExposure(6, { sun_z: sunL[2], tau_green: air ? air.zenith_depth[1] : 0, radius_m: world.radius_m, scale_height_m: air?.scale_height_m ?? 8000 })), hullLight > 0 ? HULL_GREY / hullLight : Infinity, !airNow && inCave === null && lampSeen > 0 ? 0.18 / lampSeen : Infinity))) : 6),
       ...(lampList.length ? { lights: lampList, lux_per_unit: luxUnit } : {}),
-      ...(roofed ? { roofed } : {}),
+      ...(inHollow ? { roofed: true, ...(shutIn(eye) ? { sealed: true } : {}) } : {}),
       ...(lookNow === "true" && (siteStars ?? worldPoints) ? { stars: (siteStars ?? worldPoints)!, ...(skyLightOf(shown.camera.mode) === "lifted" ? { star_lift: coronaHeld } : {}) } : {}),
       ...(lookNow === "true" ? { worlds: others.drawn(f.height / (2 * Math.tan(((lens?.fov_deg ?? 60) * Math.PI) / 360)), linear(thermalColour(world.star_k, world.star_left))), eclipse: others.eclipse, ...(others.eclipse && starLive ? { corona_round: cycleActivity(starLive) } : {}) } : {}),
       ...(lookNow === "true" && siteDome ? { skyDome: siteDome } : {}),
@@ -4755,7 +4813,7 @@
       index_ink: tok("--sse-field-out"), // the one brown every theme has
       contour_m: contourFor(eyeL[2] - siteZ),
       ...(screen && siteRelief ? { relief: siteRelief } : {}),
-      ...(skyHere ? { weather: { here: skyHere, time_s: flashTime, gravity_m_s2: world.gravity_m_s2 ?? plan?.gravity_m_s2 ?? 9.8, ...(inAir && shotOn.camera !== "ground" ? { eye_m_s: over ? over.turn(inAir.velocity) : inAir.velocity } : {}), ...(phase === "down" ? { ground_z: groundZ } : {}), ...(lightningHere ? { lightning: { ask: lightningHere, site_z: siteZ, lux_per_unit: luxUnit, colour: linear(thermalColour(CHANNEL_K)), calm, time_s: flashTime } } : {}) } } : {}),
+      ...(skyHere ? { weather: { here: inHollow ? skyOverCave! : skyHere, time_s: flashTime, gravity_m_s2: world.gravity_m_s2 ?? plan?.gravity_m_s2 ?? 9.8, ...(inAir && shotOn.camera !== "ground" ? { eye_m_s: over ? over.turn(inAir.velocity) : inAir.velocity } : {}), ...(phase === "down" ? { ground_z: groundZ } : {}), ...(lightningHere ? { lightning: { ask: lightningHere, site_z: siteZ, lux_per_unit: luxUnit, colour: linear(thermalColour(CHANNEL_K)), calm, time_s: flashTime } } : {}) } } : {}),
       ...(lookNow === "true" ? { fire: fireNow(flashTime), dust: dustHere(now) } : {}),
       ...(flowing ? { flow_time_s: seaTime } : {}),
       ...(flowing && liquidHere ? { liquid: liquidHere } : {}),
@@ -5419,6 +5477,10 @@
           {:else}
           {#if aboard}<button onclick={() => void climbAboard()} disabled={driveBusy} title={flier(aboard) ? "Take the controls: the arrow keys fly it, space climbs, C comes down" : "Take the wheel: the arrow keys drive it"} data-drive>{flier(aboard) ? "Fly" : "Drive"} {aboard.name}</button>{/if}
           <label><input type="checkbox" bind:checked={drone} data-drone /> Drone</label>
+          {#if caveWays.length}
+            <label title="Go to a place in the cave under here">Down the cave <select data-cave-stop onchange={(e) => (goDown(e.currentTarget.value), (e.currentTarget.value = ""))}><option value="">choose</option>{#each caveWays as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select></label>
+            <label title="Lamps set out through the cave, so its halls and pits can be seen whole; off, there is only what you carry"><input type="checkbox" bind:checked={caveLit} onchange={() => groundStage?.invalidate()} data-cave-lit /> Light the cave</label>
+          {/if}
           <!-- With the tools in hand only the walk stays beside them, so they cover less of the ground being shaped. -->
           {#if !(toolsOut && mayShape)}
             <label title="The lander's floodlamps, lit once the sun is down"><input type="checkbox" bind:checked={lamps} data-lamps /> Lamps</label>

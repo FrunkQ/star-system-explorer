@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `renderer/src/ground-record.ts` (`wallBeds`), `ground-dug.ts` (`bedded`, `wander`; GU10d) | The layers in a record cave's walls are the site's own (thickness, hardness, tilt, from the kernel), but each layer's shade is a keyed draw about the rock's colour (even 0.82 to 1.18, soft ones up to 35% darker and redder), beds thinner than 2.5 m are drawn in sets, a wholly soft bed stands back 0.7 m, and the walls' swells and the passages' wander are keyed noise | The kernel has no minerals per layer, and a cave's walls are never smooth | Each layer's own minerals and their reflectance; wall retreat worked from each layer's solubility | stand-in |

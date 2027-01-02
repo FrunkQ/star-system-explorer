@@ -249,7 +249,7 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
       const sky = mix(float(0.15), float(1), max(nrm.z.mul(0.5).add(0.5), float(0))).mul(grain.open).mul(mix(mix(float(FOOT_SKY), float(1), smoothstep(float(0), float(0.6), positionGeometry.z)), float(1), max(face.z, float(0))));
       const p = positionWorld;
       const kind = int(ROCK_STRUCTURE[of] ?? ROCK_STRUCTURE[0]);
-      const lit = light.lit(sunReflect(kind, a, nrm, p), nrm, p, shade.mul(standVisOf(light, p, nrm)), float(0)).add(light.lit(a, nrm, p, float(0), sky)).add(bounceOf(light, a, p, nrm));
+      const lit = light.sunned(sunReflect(kind, a, nrm, p), nrm, p, shade.mul(standVisOf(light, p, nrm))).add(light.lit(a, nrm, p, float(0), sky)).add(bounceOf(light, a, p, nrm));
       return vec4(light.seen(lit, p), 1);
     })();
     return (mats[of] = m);

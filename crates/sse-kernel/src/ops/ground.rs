@@ -313,6 +313,27 @@ impl Kernel {
         Ok(Response::SurfaceSurveyed { survey })
     }
 
+    pub(crate) fn record_caves(&mut self, a: args::RecordCaves) -> Result<Response, Response> {
+        self.on_line(a.branch.clone(), |k| {
+            let w = k.world_ask(a.fixture, a.system, a.body, a.at_s)?;
+            let site = match (a.lat_deg, a.lon_deg) {
+                (Some(la), Some(lo)) if (-90.0..=90.0).contains(&la) && lo.is_finite() => {
+                    Some([la, lo])
+                }
+                (None, None) => None,
+                _ => {
+                    return Err(err(
+                        "bad_request",
+                        "site: lat_deg in -90..90 with a finite lon_deg, or neither",
+                    ))
+                }
+            };
+            let quick = a.quick.unwrap_or(false);
+            let found = caves::record_caves(k.world_from(&w), None, quick, site)?;
+            Ok(Response::RecordCavesFound { found })
+        })
+    }
+
     pub(crate) fn survey_caves(&mut self, a: args::SurveyCaves) -> Result<Response, Response> {
         self.on_line(a.branch.clone(), |k| k.survey_caves_here(a))
     }

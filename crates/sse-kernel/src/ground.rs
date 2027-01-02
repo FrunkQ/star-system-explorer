@@ -315,6 +315,20 @@ impl<'a> Names<'a> {
         }))
     }
 
+    /// A record cave's label: its row's pattern, over its record's name.
+    pub fn record_cave(&self, c: &sse_surface::record_caves::RecordCave) -> Label {
+        let key = sse_surface::named::key_part(&c.id);
+        self.over(
+            self.lab
+                .label(&c.record, Some(landforms::PASSAGE), key, |f| match f {
+                    "length_m" => Some(c.length_m),
+                    "width_m" => Some(c.widest_hall_m),
+                    "depth_m" => Some(c.depth_m),
+                    _ => None,
+                }),
+        )
+    }
+
     /// Any other feature, by its size: the register's (whose name it takes),
     /// a small crater, a vent, a rock.
     pub fn sized(&self, kind: &str, key: &str, size_m: f64) -> Label {

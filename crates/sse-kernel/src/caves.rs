@@ -65,6 +65,103 @@ pub(crate) fn survey_caves(a: Ask) -> Result<serde_json::Value, Response> {
     Ok(o)
 }
 
+fn records_json(
+    caves: &[sse_surface::record_caves::RecordCave],
+    names: &crate::ground::Names,
+) -> serde_json::Value {
+    caves
+        .iter()
+        .map(|c| {
+            let mut v = serde_json::to_value(c).expect("plain data");
+            v["label"] = serde_json::to_value(names.record_cave(c)).expect("plain data");
+            v
+        })
+        .collect()
+}
+
+/// `record_caves`: the caves a world is known for, measured from a site or
+/// each from its own way in.
+pub(crate) fn record_caves(
+    from: From<'_>,
+    options: Option<&sse_surface::survey::SurveyOptions>,
+    quick: bool,
+    site: Option<[f64; 2]>,
+) -> Result<serde_json::Value, Response> {
+    let (_, body, at_s, sv, _, record) = surveyed(from, options, quick)?;
+    let table = sse_surface::landforms::table();
+    let register = sv.register();
+    let register = match register.as_ref() {
+        Some(Ok(r)) => Some(r),
+        _ => None,
+    };
+    let names = crate::ground::Names::new(&sv, &table, register, &record);
+    let mut o = serde_json::json!({
+        "body": body.address.to_string(),
+        "caves": match site {
+            None => records_json(&records_of(&sv).0, &names),
+            Some([la, lo]) => records_json(
+                &records_of(&sv)
+                    .0
+                    .iter()
+                    .map(|c| c.seen_from(la, lo, sv.atlas.radius_m))
+                    .collect::<Vec<_>>(),
+                &names,
+            ),
+        },
+    });
+    if let Some(t) = at_s {
+        o["at_s"] = t.into();
+    }
+    Ok(o)
+}
+
+/// A world's record caves, kept in the store (stage `surface.record_caves`):
+/// the whole world is searched for them, once.
+pub(crate) fn records_of(sv: &crate::survey::Kept) -> std::sync::Arc<Records> {
+    let ground = sse_surface::ground::settings();
+    let table = sse_surface::landforms::table();
+    sse_kept::get::<RecordStage>(&RecordsAsk {
+        from: sv.keyed().key(),
+        survey: sv,
+        ground: &ground,
+        table: &table,
+    })
+}
+
+#[derive(serde::Serialize)]
+struct RecordsAsk<'a> {
+    from: Option<sse_kept::Key>,
+    #[serde(skip)]
+    survey: &'a sse_surface::survey::Survey,
+    ground: &'a sse_surface::ground::GroundSettings,
+    table: &'a sse_surface::landforms::LandformTable,
+}
+
+pub(crate) struct Records(pub Vec<sse_surface::record_caves::RecordCave>);
+sse_kept::weigh_by_serde!(Records);
+
+impl serde::Serialize for Records {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize(s)
+    }
+}
+
+struct RecordStage;
+
+impl sse_kept::Stage for RecordStage {
+    const ID: &'static str = "surface.record_caves";
+    const VERSION: u32 = 1;
+    type Ask<'a> = RecordsAsk<'a>;
+    type Out = Records;
+    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = |a| {
+        Records(
+            sse_surface::ground::GroundWorld::of(a.survey, a.ground)
+                .map(|w| sse_surface::record_caves::record_caves(&w, a.table))
+                .unwrap_or_default(),
+        )
+    };
+}
+
 /// The passages round a site, kept in the store (KR2, stage
 /// `surface.caves`): Land asks again on every return to a landing.
 pub(crate) fn passages_at(
