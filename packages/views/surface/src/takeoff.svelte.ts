@@ -60,6 +60,8 @@ export class Takeoff {
   standing = $state.raw<LaunchShow | null>(null);
   plan = $state.raw<AscentPlan | null>(null);
   planning = $state(false);
+  /** What its climb was asked as: the fuel graph flies the same at other loads. */
+  asked = $state.raw<AscentAsk | null>(null);
   failed = $state<string | null>(null);
   flying = $state(false);
   gone = $state(false);
@@ -128,6 +130,7 @@ export class Takeoff {
     this.homeward.drop();
     this.standing = null;
     this.plan = null;
+    this.asked = null;
     this.home = null;
     this.homeSays = null;
     this.failed = null;
@@ -146,6 +149,7 @@ export class Takeoff {
     const s = this.standing;
     if (!r || !s || !session.planAscent) return void (this.failed = "Nothing here says how this one is pushed.");
     const ask: AscentAsk = { ...at, rocket: r.flown, ...(s.heading_deg !== undefined ? { heading_deg: s.heading_deg } : {}) };
+    if (JSON.stringify(ask) !== JSON.stringify(this.asked)) this.asked = ask;
     if (!this.plan) this.planning = true;
     this.failed = null;
     await this.climb.ask(

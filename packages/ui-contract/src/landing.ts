@@ -98,7 +98,7 @@ export interface DescentEvent {
 export interface DescentPlan {
   body: string;
   label: string;
-  lander: { name: string; mass_kg: number; [k: string]: unknown };
+  lander: { name: string; mass_kg: number; engine?: { propellant_kg: number; [k: string]: unknown } | null; [k: string]: unknown };
   entry: { altitude_m: number; speed_m_s: number; flight_path_deg: number };
   site: LandingSite;
   air_at_site: { density_kg_m3: number; sound_m_s: number; gas: string | null };
@@ -478,6 +478,7 @@ export interface LandingGround {
   planDescent: import("./session.ts").ViewSession["planDescent"];
   planAscent?: import("./session.ts").ViewSession["planAscent"];
   planHop?: import("./session.ts").ViewSession["planHop"];
+  fuelLoads?: import("./session.ts").ViewSession["fuelLoads"];
   surveyCaves?: import("./session.ts").ViewSession["surveyCaves"];
   groundCharacter?: import("./session.ts").ViewSession["groundCharacter"];
   livingCover?: import("./session.ts").ViewSession["livingCover"];

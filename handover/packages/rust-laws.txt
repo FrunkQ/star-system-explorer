@@ -377,6 +377,7 @@ crates/sse-nav/src/flightplan.rs::spiral_sweep
 crates/sse-nav/src/ftl.rs::home_days
 crates/sse-nav/src/ftl.rs::lagrange
 crates/sse-nav/src/ftl.rs::norm
+crates/sse-nav/src/fuelling.rs plumbing 6 grew 2027-01-01: FU1, the search for which fuel loads to fly and what each leaves; a stage's or lander's load set to a share of its tanks
 crates/sse-nav/src/hazards.rs::assess
 crates/sse-nav/src/insystem.rs::belt_legs
 crates/sse-nav/src/insystem.rs::lower_bound

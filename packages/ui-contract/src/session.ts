@@ -2,6 +2,7 @@
 // shells receive a ViewSession and never see the kernel client behind it.
 // Only this file and host-browser.ts may import the kernel client (checked by
 // tests/ui/boundary.test.ts).
+import { fuelRequest, type FuelAnswer, type FuelLoads, type FuelTrip } from "./fuelling.ts";
 import type { Belt, CometsNear } from "./small-bodies.ts";
 import type { OrbitPlaced } from "./orbits.ts";
 import { systemKnown } from "./player-system.ts";
@@ -373,6 +374,8 @@ export interface ViewSession {
   /** A rocket flown up from a site, from its own numbers (LP1). */
   planAscent(ask: import("./launching.ts").AscentAsk): Promise<{ ok: true; plan: import("./launching.ts").AscentPlan } | { ok: false; code: string; message: string }>;
   planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown>; deck?: import("./landing.ts").LandingDeck; rough?: import("./landing.ts").RoughAir[]; blast?: import("./landing.ts").LandingBlast; branch?: string }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }>;
+  /** A launch or a landing flown at a range of fuel loads (FU1, kernel `plan_ascent` and `plan_descent` with `loads`); GM only. */
+  fuelLoads?: NonNullable<import("./fuelling.ts").FuelReader["fuelLoads"]>;
   /** A hop from one place on a world to another, or how far the craft could go when no place is given (HP1, kernel `plan_hop`); GM only. */
   planHop?(ask: import("./hop.ts").HopAsk): Promise<{ ok: true; plan: import("./hop.ts").HopPlan } | { ok: false; code: string; message: string }>;
   /** The lava tube passages within `radius_km` of a site (S14a, kernel `survey_caves` on the quick survey): their fallen-roof openings are cut into the ground (renderer cave-mouths.ts). */
@@ -2178,6 +2181,13 @@ export class Session implements ViewSession {
     if (!this.#mayLand(ask.system, ask.body)) return { ok: false, code: "not_gm", message: "only the game master plans a descent against a world's full record" };
     const r = await this.#call({ op: "plan_descent", system: ask.system, body: ask.body, quick: true, lander: ask.lander as Json, lat_deg: ask.lat_deg, lon_deg: ask.lon_deg, ...(ask.deck ? { deck: ask.deck as unknown as Json } : {}), ...(ask.rough ? { rough: ask.rough as unknown as Json } : {}), ...(ask.blast ? { blast: ask.blast as unknown as Json } : {}), ...(ask.branch ? { branch: ask.branch } : {}) });
     return r.type === "descent_planned" ? { ok: true, plan: (r as unknown as { descent: import("./landing.ts").DescentPlan }).descent } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async fuelLoads(trip: FuelTrip, loads: Parameters<typeof fuelRequest>[1]): Promise<FuelAnswer> {
+    if (!this.#mayLand(trip.system, trip.body)) return { ok: false, code: "not_gm", message: "only the game master weighs fuel loads against a world's full record" };
+    const r = await this.#call(fuelRequest(trip, loads));
+    const got = (r.type === "ascent_planned" ? r.ascent : r.type === "descent_planned" ? r.descent : null) as { fuelling?: FuelLoads } | null;
+    return got?.fuelling ? { ok: true, loads: got.fuelling } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async planHop(ask: import("./hop.ts").HopAsk): Promise<{ ok: true; plan: import("./hop.ts").HopPlan } | { ok: false; code: string; message: string }> {

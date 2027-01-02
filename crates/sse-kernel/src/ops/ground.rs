@@ -668,6 +668,7 @@ impl Kernel {
             rough,
             blast,
             splash,
+            loads,
             ..
         }: args::PlanDescent,
     ) -> Result<Response, Response> {
@@ -689,6 +690,7 @@ impl Kernel {
             rough: rough.as_deref(),
             blast: blast.as_ref(),
             splash: splash.as_ref(),
+            loads: loads.as_ref(),
         };
         let descent = descent::plan_descent(ask(self.world_from(&w)))?;
         Ok(Response::DescentPlanned { descent })
@@ -737,6 +739,7 @@ impl Kernel {
             orbit_m,
             pad_height_m,
             afloat,
+            loads,
             aloft,
             ..
         }: args::PlanAscent,
@@ -766,6 +769,7 @@ impl Kernel {
             afloat: afloat.unwrap_or(false),
             aloft: aloft.as_ref(),
             works: &works,
+            loads: loads.as_ref(),
         })?;
         Ok(Response::AscentPlanned { ascent })
     }

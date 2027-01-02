@@ -153,6 +153,9 @@ mod from_here_tests;
 mod from_star_tests;
 #[cfg(test)]
 mod frozen_sea_air_tests;
+mod fuelling;
+#[cfg(test)]
+mod fuelling_tests;
 mod galaxies;
 #[cfg(test)]
 mod galaxy_figures_tests;
