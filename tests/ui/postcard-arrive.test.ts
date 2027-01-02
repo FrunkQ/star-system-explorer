@@ -122,7 +122,7 @@ test("the base set, made in the sample campaign's own Sol, opens this campaign's
   for (const c of set.cards) {
     const b = cardHere(c.bookmark as Card, "mine", [], STARTER_IDS);
     assert.equal(b.scope, "u:mine/sys:sol", c.id);
-    assert.match(b.pose!.about, /^u:mine\/sys:sol\/body:(earth|moon)$/);
+    assert.match(b.pose!.about, /^u:mine\/sys:sol\/body:(earth|moon|(venus|saturn)\/(ship|station):\w+)$/);
     assert.ok(!JSON.stringify(b).includes("@"), `${c.id} names nothing of the sample's`);
   }
 });

@@ -152,7 +152,7 @@
   p { margin: 0; }
   label { display: inline-flex; align-items: center; gap: 6px; }
   .muted { color: var(--sse-ink-muted); font-size: 12px; }
-  .warn { color: var(--sse-warn, var(--sse-accent)); }
+  .warn { color: var(--sse-alert); }
   select { font: inherit; font-size: 13px; color: inherit; background: transparent; border: 1px solid var(--sse-rule); border-radius: 6px; padding: 4px 6px; max-width: 100%; }
   .fold { justify-self: start; min-height: 32px; padding: 0; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
   .fold:hover { color: var(--sse-accent); }

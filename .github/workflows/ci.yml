@@ -265,6 +265,10 @@ jobs:
       # A helicopter flown by hand past where the ground used to end, and why one stays down on the Moon.
       - run: node tests/ui/flying.e2e.mjs --screens ui-screens/flying
       - run: node tests/ui/base-afloat.e2e.mjs --screens ui-screens/base-afloat
+      # A ship dives to a station afloat and deeper, is watched going down, and is kept on a postcard there (DV1).
+      - run: node tests/ui/dive.e2e.mjs --screens ui-screens/dive
+      - run: node tests/ui/dive-seen.e2e.mjs --screens ui-screens/dive
+      - run: node tests/ui/air-postcard.e2e.mjs --screens ui-screens/dive
       - run: node tests/ui/base-yard.e2e.mjs --screens ui-screens/base-yard
       # A base by a lake has a dock and boats afloat, and never stands in the liquid; an older base gains vehicles as it grows.
       - run: node tests/ui/base-shore.e2e.mjs --screens ui-screens/base-shore

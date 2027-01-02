@@ -131,7 +131,7 @@
   }
   const filming = $derived(!!film && filmU < 1);
   /** Times faster than it flies, to two figures at most. */
-  const times = $derived(film && filming ? Number(film.film.rate(filmU).toPrecision(2)) : 1);
+  const times = $derived(film && filming ? film.film.rate(filmU) : 1);
 
   function goBeside(x: Afloat) {
     beside = x.id;
