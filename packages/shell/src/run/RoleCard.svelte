@@ -10,9 +10,11 @@
   import LogoPicker from "../../../chart-grammar/src/LogoPicker.svelte";
   import { isOldScreen } from "../atlas/kitlook.ts";
   import { ATLAS_LOOKS } from "../atlas/looks.ts";
-  import { SHIPPED_LAYOUTS, SHIPPED_PALETTES, STARTER_KITS, tubePalette, resolveKit, type Palette, EVERYONE, LIVE_OVERRIDES, checkBrand, embedOrigins, redirect, withEmbed, type Board, type SeatBrand, type SeatPort, type TablePort } from "../../../ui-contract/src/index.ts";
+  import { SHIPPED_LAYOUTS, SHIPPED_PALETTES, STARTER_KITS, tubePalette, resolveKit, type Palette, EVERYONE, LIVE_OVERRIDES, checkBrand, embedOrigins, redirect, withEmbed, EVERY_ROLE, READY_ROLES, readyMade, alsoPlays, type ReadyRole, type Workspace, type Board, type SeatBrand, type SeatPort, type TablePort } from "../../../ui-contract/src/index.ts";
 
-  let { table, seats, role, onclose }: { table: TablePort; seats: SeatPort; role: string | null; onclose: (made?: string) => void } = $props();
+  import { addReady } from "./ready.ts";
+
+  let { table, seats, role, ws, onclose }: { table: TablePort; seats: SeatPort; role: string | null; ws?: Workspace; onclose: (made?: string) => void } = $props();
   // The interface a role wears (AT14): a kit, and one of its palettes as swatches; the first is the kit's default.
   function palettesOf(kit: string | undefined): Palette[] {
     if (!kit) return [];
@@ -39,7 +41,8 @@
 
   // A new role's fields.
   let label = $state("");
-  let knows = $state<"fog" | "own" | string>("fog");
+  // A new role starts with what the table has: one that knew nothing read as a broken screen (Mr. Wagyu, 1 Jan 2027).
+  let knows = $state<"fog" | "own" | "crew" | string>("crew");
   let layout = $state("");
   let sealed = $state(false);
   let problem = $state("");
@@ -102,7 +105,7 @@
     const bad = await seats.add({
       label: label.trim(),
       ...(knows === "fog" && fog ? { fog } : {}),
-      ...(knows !== "fog" && knows !== "own" ? { audience: knows } : {}),
+      ...(knows === "crew" ? { withTable: true } : knows !== "fog" && knows !== "own" ? { audience: knows } : {}),
       names,
       autoNames: autoNames && "scope" in scope ? [scope.scope] : [],
       screens: layout ? [layout] : [],
@@ -112,6 +115,21 @@
     });
     problem = bad ?? "";
     if (!bad) onclose(seats.plan().seats.at(-1)?.id);
+  }
+
+  // The ready-made roles (CN2): a press makes one, and the card stays for the next.
+  let busy = $state(false);
+  async function ready(r: ReadyRole) {
+    if (busy) return;
+    busy = true;
+    const got = await addReady(seats, ws, r).finally(() => (busy = false));
+    problem = "problem" in got ? got.problem : "";
+  }
+  // The other roles its screen plays too (CN2). Sealed roles and other GM screens play only themselves.
+  const canPlay = $derived(seat ? alsoPlays(plan, { ...seat, plays: EVERY_ROLE }) : []);
+  const playsNow = $derived(seat ? alsoPlays(plan, seat).map((s) => s.id) : []);
+  function setPlays(id: string, on: boolean) {
+    if (seat) seats.update(seat.id, { plays: on ? [...playsNow, id] : playsNow.filter((x) => x !== id) });
   }
 
   // Discoveries of a fog-of-war role, read back from the kernel's scene for its audience.
@@ -127,7 +145,8 @@
     found = await seats.discovered(foggy.id);
   }
 
-  const knowsWords = $derived(!seat ? "" : seat.audience === EVERYONE ? "what everyone has been shown" : seat.audience === seat.id ? (foggy ? "its own discoveries (fog of war)" : "its own knowledge") : `what ${plan.audiences.find((a) => a.id === seat.audience)?.label ?? seat.audience} knows`);
+  const ownWords = $derived(!seat ? "" : seat.audience === EVERYONE ? "what everyone has been shown" : seat.audience === seat.id ? (foggy ? "its own discoveries (fog of war)" : "its own knowledge") : `what ${plan.audiences.find((a) => a.id === seat.audience)?.label ?? seat.audience} knows`);
+  const knowsWords = $derived(ownWords + (seat?.with_table ? ", and what everyone has been shown" : "") + (playsNow.length ? ", and what each role it plays knows" : ""));
   const requests = $derived(seat ? seats.requests().filter((r) => r.seat === seat.id) : []);
   const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopPropagation(), onclose());
 </script>
@@ -140,14 +159,22 @@
   </header>
 
   {#if making}
+    <div class="ready" role="group" aria-label="Ready-made roles" data-ready-roles>
+      {#each READY_ROLES as r (r.does)}
+        {@const had = readyMade(plan, r)}
+        <button type="button" disabled={busy || !!had} data-ready={r.does} onclick={() => ready(r)}><b>{r.label}{#if had}<span class="sub">&nbsp;· added</span>{/if}</b><span class="sub">{r.says}</span></button>
+      {/each}
+    </div>
+    <p class="sub">Or one of your own:</p>
     <form onsubmit={make}>
       <label>Name <input bind:value={label} placeholder="Sensors, Empire: Vesh, Wall screen" data-role-name /></label>
       <label
         >Knows
         <select bind:value={knows} data-role-knows>
-          {#if fog}<option value="fog">Its own: nothing until you mark discoveries (fog of war)</option>{/if}
-          <option value="own">Its own knowledge</option>
+          <option value="crew">What everyone has been shown, and its own</option>
           <option value={EVERYONE}>What everyone has been shown</option>
+          <option value="own">Its own knowledge</option>
+          {#if fog}<option value="fog">Nothing, until you mark what it discovers (fog of war)</option>{/if}
           {#each plan.audiences.filter((a) => a.id !== EVERYONE) as a (a.id)}<option value={a.id}>What {a.label} knows</option>{/each}
         </select>
       </label>
@@ -169,6 +196,7 @@
     <div class="rows">
       <label>Name <input value={seat.label} disabled={seat.id === "table"} data-role-name onchange={(e) => seats.update(seat.id, { label: e.currentTarget.value })} /></label>
       <p class="row"><span class="k">Knows</span> <span data-role-knows>{knowsWords}</span>{#if seat.sealed}<span class="sub"> · sealed</span>{/if}</p>
+      {#if seat.authority === "player" && seat.audience !== EVERYONE}<label class="check"><input type="checkbox" data-role-with-table checked={!!seat.with_table} onchange={(e) => seats.update(seat.id, { withTable: e.currentTarget.checked })} /> Also knows what everyone has been shown</label>{/if}
       <label
         >Layout
         <select value={seat.screens?.[0] ?? ""} data-role-layout onchange={(e) => seats.update(seat.id, { screen: e.currentTarget.value || null })}>
@@ -192,6 +220,14 @@
             <button type="button" class="swatch" role="radio" aria-checked={on} title={p.name} data-role-palette={p.id} onclick={() => seats.update(seat.id, { palette: i === 0 ? null : p.id })} style:background={p.tokens.ground} style:color={p.tokens.ink} style:border-color={on ? p.tokens.accent : p.tokens["ink-muted"]}><span style:background={p.tokens.accent}></span>{#if p.tokens.alert && p.tokens.alert !== p.tokens.accent}<span style:background={p.tokens.alert}></span>{/if}{p.name}</button>
           {/each}
         </div>
+      {/if}
+      {#if canPlay.length}
+        <fieldset class="plays" data-role-plays>
+          <legend>Its screen also plays</legend>
+          {#if canPlay.length > 1 || seat.plays === EVERY_ROLE}<label class="check"><input type="checkbox" data-plays={EVERY_ROLE} checked={seat.plays === EVERY_ROLE} onchange={(e) => seats.update(seat.id, { plays: e.currentTarget.checked ? EVERY_ROLE : null })} /> Every role</label>{/if}
+          {#each canPlay as o (o.id)}<label class="check"><input type="checkbox" data-plays={o.id} disabled={seat.plays === EVERY_ROLE} checked={playsNow.includes(o.id)} onchange={(e) => setPlays(o.id, e.currentTarget.checked)} /> {o.label}</label>{/each}
+          {#if playsNow.length}<p class="hint">A tab for each on that screen. It knows whatever any of them knows.</p>{/if}
+        </fieldset>
       {/if}
       <p class="row sub">Sensors: a role's bands come with sensors.</p>
       {#if table.state.link}
@@ -269,6 +305,37 @@
 {/snippet}
 
 <style>
+  .ready {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 6px;
+  }
+  .ready button {
+    display: grid;
+    gap: 2px;
+    align-content: start;
+    min-height: 44px;
+    padding: 8px 10px;
+    text-align: left;
+  }
+  .ready button:disabled {
+    opacity: 0.6;
+  }
+  .ready + .sub {
+    margin: 10px 0 4px;
+  }
+  .plays {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .plays .hint {
+    flex-basis: 100%;
+    margin: 0;
+  }
   .card {
     border: var(--sse-line) solid var(--sse-ink);
     background: var(--sse-ground-raised);

@@ -14,6 +14,16 @@ export const GM = "gm";
 export const EVERYONE = "everyone";
 /** In a rule (a tag grant): every audience except the GM's. Never a seat's audience. */
 export const PLAYERS = "players";
+/**
+ * Joins audiences into one (CN2): a screen that plays several roles sees as "cartographer+pilot" and knows whatever any
+ * of them knows. Only a seat or a read names a joined audience; a view, a grant or a reveal is given to one member.
+ */
+export const JOIN = "+";
+/** The audiences `audience` sees as: itself, or each one it joins. */
+export const membersOf = (audience: string): string[] => audience.split(JOIN);
+/** One audience that knows what any of these knows, each named once, in an order of its own. */
+export const joinAudiences = (of: readonly string[]): string => [...new Set(of.flatMap(membersOf))].sort().join(JOIN);
+
 /** The need any seat meets. */
 export const NEED_SEAT = "seat";
 /** The need only the GM meets. */
@@ -73,7 +83,8 @@ export function badAudienceName(a: string): string | null {
 /** Why a seat with this authority may not see as this audience, or null. */
 export function badSeatAudience(authority: Authority, audience: string): string | null {
   if (authority === "gm") return audience === GM ? null : `the game master's seat sees as "gm", not "${audience}"`;
-  return audience === EVERYONE ? null : badAudienceName(audience);
+  for (const a of membersOf(audience)) if (a !== EVERYONE && badAudienceName(a)) return badAudienceName(a);
+  return null;
 }
 
 /** Does a rule written for `rule` (an audience, or "players") apply to `audience`? */
@@ -88,7 +99,7 @@ export function ruleApplies(rule: string, audience: string): boolean {
  */
 export function sees(viewer: string, item: readonly string[], tier?: string | null, shown?: readonly string[] | null): boolean {
   if (viewer === GM) return true;
-  if (!item.some((a) => a === EVERYONE || a === viewer)) return false;
+  if (!item.some((a) => a === EVERYONE || membersOf(viewer).includes(a))) return false;
   return tier == null ? true : !!shown && shown.includes(tier);
 }
 
