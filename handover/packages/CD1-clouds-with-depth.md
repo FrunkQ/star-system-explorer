@@ -15,12 +15,15 @@ after pictures of the jungle and of Jupiter the same evening: "i love the lit cl
   the air between decks walked in even layers. What floats, falls and hangs is laid over by hand as before. Decks that
   share a height are marched as one.
 - **Steps down**: `clouds` in the land recipe: 3 (Ultra), 2 (High), 1 (fewer looks, the first thing a slow card gives up),
-  0 the flat deck (Light, phones). A giant's picture starts by the same rule, times itself, and goes to fewer looks and
+  0 the flat deck (Light, phones; WebGL2 always). A giant's picture starts by the same rule, times itself, and goes to fewer looks and
   then to the picture by hand. Shaders are built in the background; the flat deck stands in meanwhile.
 
 ## Traps
 
-- Nested loops need counters of their own names (`hops`): WebGL2 on Windows drew the clouds wrongly with one name.
+- **WebGL2 gets the flat deck.** On Windows, where Chrome draws WebGL2 through Direct3D, the march comes out wrong on both an
+  NVIDIA and an AMD card (flat white patches; the eye in cloud that is not there), while WebGPU and software WebGL2 are right.
+  Giving each loop's counter its own name (`hops`) did not mend it. In a landing it is the loop toward the star
+  (`sunward: 0` matches WebGPU); inside a giant it is something else. The cloud lab still draws it (`webgl: true`).
 - No haze of its own in front of the deck from the ground: the air shell has it (PQ19d).
 - A look nearly level crosses a deck for hundreds of kilometres: steps lengthen with distance, and past 110 thicknesses a
   giant's deck is its mean.

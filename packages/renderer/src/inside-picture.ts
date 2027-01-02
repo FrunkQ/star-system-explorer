@@ -1,6 +1,6 @@
 // The view from inside a giant as the card draws it (CD1), for the pages that paint it: opened once, off the page, and
 // drawn onto a canvas the page lays its own things over. Where the card is not for it (a phone, a 2D canvas chosen, the
-// Light tier, no card) there is none, and the page draws the same view by hand (from-here.ts `drawInside`).
+// Light tier, no card, WebGL2, which draws the march wrongly through Direct3D) there is none, and the page draws the same view by hand (from-here.ts `drawInside`).
 import type { FromHere, InsideView } from "./from-here.ts";
 import { deviceCaps, deviceSpeed, heat, isPhone, quality } from "./device.ts";
 import { VOLUME_TIERS, type VolumeTier } from "./gpu-cloud-volume.ts";
@@ -50,7 +50,7 @@ export async function openInsidePicture(onready: () => void = () => undefined, p
   if (choice === "canvas" || choice === "light" || isPhone()) return null;
   // Software draws it only when the person asked for the whole picture.
   const d = await openWorkDevice({ hardware: choice === "auto" });
-  if (!d) return null;
+  if (d?.backend !== "webgpu") return void d?.renderer.dispose(), null;
   let tier = await tierHere(d.backend, pixels).catch(() => null);
   if (!tier) return void d.renderer.dispose(), null;
   const { renderer } = d;

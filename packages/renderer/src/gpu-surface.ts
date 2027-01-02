@@ -1944,7 +1944,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       }
       // True through the shared finish (VP1): half-float light, the eye's glare (the sun's disc and glint bloom by
       // the CIE curve), PBR Neutral and dither; the exposure is already in the materials (`uExp`).
-      const depth = isTrue && f.weather?.here?.deck ? (f.quality?.clouds ?? 0) : 0;
+      // WebGPU alone: WebGL2 through Direct3D draws the march wrongly (handover/packages/CD1-clouds-with-depth.md).
+      const depth = isTrue && backend === "webgpu" && f.weather?.here?.deck ? (f.quality?.clouds ?? 0) : 0;
       weather.volume.show(depth >= 3 ? { ...VOLUME_TIERS.full, most: Infinity } : depth >= 2 ? VOLUME_TIERS.full : depth >= 1 ? VOLUME_TIERS.some : null);
       let missing = false;
       if (depth > 0) {
