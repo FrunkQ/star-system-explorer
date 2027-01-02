@@ -792,8 +792,13 @@ impl<'a> Stars<'a> {
     /// When the frame in force began, and how long ago that was.
     // plumbing: a date to the start of its step.
     pub(crate) fn laid(&self, t: f64) -> (f64, f64) {
-        let start = self.frame_of(t) as f64 * self.params.frame_myr;
+        let start = self.frame_span(self.frame_of(t)).0;
         (start, t - start)
+    }
+    /// When a frame's stars begin, and when the next frame's take their place.
+    pub fn frame_span(&self, frame: i64) -> (f64, f64) {
+        let at = |f: i64| f as f64 * self.params.frame_myr;
+        (at(frame), at(frame + 1))
     }
     pub(crate) fn cell_address(&self, cell: [i64; 3]) -> Result<Address, String> {
         self.galaxy

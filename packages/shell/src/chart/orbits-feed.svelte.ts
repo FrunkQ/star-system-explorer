@@ -1,7 +1,7 @@
 // Where every body is on the date shown (U11 part 2), fed: the shell asks the kernel's `orbits_at` (two-body Kepler,
 // local to each host) for the system shown, and the answer goes onto the scene, so the chart, the 3D view and the sound
 // move together. The game master's page and a player's screen each hold one. Every position is the kernel's.
-import { MOTION_STEP_S, axesFrom, motionWord, motionsFrom, orbitBodies, periodsFrom, phasesFrom, placesFrom, withPhases, type SystemScene, type ViewSession } from "../../../ui-contract/src/index.ts";
+import { MOTION_STEP_S, axesFrom, motionWord, motionsFrom, notKept, orbitBodies, periodsFrom, phasesFrom, placesFrom, withPhases, type SystemScene, type ViewSession } from "../../../ui-contract/src/index.ts";
 
 type V3 = [number, number, number];
 interface Read {
@@ -48,7 +48,7 @@ export class OrbitsFeed {
     const w = this.#want;
     this.#want = null;
     this.#busy = true;
-    void w.s.orbitsAt(w.sc.system, [w.at, w.at - BigInt(MOTION_STEP_S)], orbitBodies(w.sc, w.epoch)).then((r) => {
+    void w.s.orbitsAt(w.sc.system, [w.at, w.at - BigInt(MOTION_STEP_S)], orbitBodies(w.sc, w.epoch), notKept(w.sc)).then((r) => {
       this.#busy = false;
       if (r.ok && this.#for === w.key) this.#read = { phases: phasesFrom(r.bodies), places: placesFrom(r.bodies), motions: motionsFrom(r.bodies), motion: { at_s: w.at_s, periods: periodsFrom(r.bodies) }, spins: axesFrom(r.bodies), say: motionWord(r.bodies) };
       this.#pump();

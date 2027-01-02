@@ -124,7 +124,7 @@
   {
    "id": "l12",
    "headline": "The same universe on every screen at the table.",
-   "sentence": "No server holds your campaign. Each device works out the same result from the same seed.",
+   "sentence": "Each device works out the same result from the same seed.",
    "opens": {
     "dialog": "share"
    },

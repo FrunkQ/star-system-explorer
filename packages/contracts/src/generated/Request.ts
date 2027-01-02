@@ -281,7 +281,55 @@ branch?: string, } | { "op": "read_composition", system: string, body?: string, 
  * SB4: distance from the star for an icy body's activity, AU
  * (where its orbit puts it, the answer's `place`, when left out).
  */
-r_au?: number, } | { "op": "ring_structure", system?: string, cloud?: string, ask?: unknown, variant?: bigint, samples?: number, window?: [number, number], 
+r_au?: number, } | { "op": "comet_light", 
+/**
+ * The system it is in.
+ */
+system: string, 
+/**
+ * The body: a world's address, or a belt member's (`<cloud>/obj:<k>`).
+ */
+body: string, 
+/**
+ * The date (the campaign's now when left out).
+ */
+at_s?: number, 
+/**
+ * Facts of a body that is not in the record, by name. With no date for its orbit it is at its closest to the star.
+ */
+facts?: Record<string, number | string>, } | { "op": "belt_members", 
+/**
+ * The system it is in.
+ */
+system: string, 
+/**
+ * The belt's or cloud's address.
+ */
+cloud: string, 
+/**
+ * The first member wanted, counted from the largest (1 when left out).
+ */
+from?: number, 
+/**
+ * How many (12 when left out, 100 at most).
+ */
+count?: number, } | { "op": "comets_near", 
+/**
+ * The system.
+ */
+system: string, 
+/**
+ * The date (the campaign's now when left out).
+ */
+at_s?: number, 
+/**
+ * How far ahead one still to come counts, seconds (a year when left out, a century at most).
+ */
+ahead_s?: number, 
+/**
+ * Most listed of each kind, near the star and still to come (3 when left out, 20 at most).
+ */
+most?: number, } | { "op": "ring_structure", system?: string, cloud?: string, ask?: unknown, variant?: bigint, samples?: number, window?: [number, number], 
 /**
  * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
  */
@@ -447,7 +495,11 @@ frames_max?: number,
 /**
  * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
  */
-branch?: string, } | { "op": "survey_caves", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, lat_deg: number, lon_deg: number, radius_km?: number, 
+branch?: string, } | { "op": "read_eruptions", system?: string, body?: string, fixture?: string, 
+/**
+ * The date. Left out: the universe's present, as the ground is then.
+ */
+at_s?: number, } | { "op": "survey_caves", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, lat_deg: number, lon_deg: number, radius_km?: number, 
 /**
  * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
  */
@@ -483,7 +535,7 @@ branch?: string, } | { "op": "read_dams", system?: string, body?: string, fixtur
 /**
  * GC2: a built deck at the site, judged in place of the bare ground.
  */
-deck?: { name: string; rated_kg: number; radius_m: number; height_m?: number }, 
+deck?: { name: string; rated_kg: number; radius_m: number; height_m?: number; catches?: boolean }, 
 /**
  * The rough air on the way down (the weather column's bands, metres
  * above the site): the answer then has `ride`, how far the craft
@@ -546,6 +598,12 @@ pad_height_m?: number,
  * has `afloat`.
  */
 afloat?: boolean, 
+/**
+ * LA5: it leaves from the air in place of a pad, let go by what held it up: `{height_m}` over the ground, or a
+ * craft as `plan_descent`'s `lander` gives one (`{design}`, `{build}`), from where its own gas bag holds it. The
+ * answer then has `aloft`.
+ */
+aloft?: unknown, 
 /**
  * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
  */
@@ -647,7 +705,12 @@ source?: string, at_s: bigint, } | { "op": "designs", at_s?: bigint, history?: b
 /**
  * The year to read it at (else the part's own).
  */
-year?: bigint, } | { "op": "check_set", pack: unknown, } | { "op": "disclosures", audience: string, at_s: bigint, } | { "op": "rules_step", at_s: bigint, } | { "op": "rules_pending" } | { "op": "rules_decide", proposal: string, approve: boolean, at_s?: bigint, } | { "op": "rules_policy", rule: string, approval: unknown, at_s: bigint, } | { "op": "rules" } | { "op": "orbits_at", system: string, at_s: Array<bigint>, bodies?: unknown[], audience?: string, } | { "op": "ship_power", ship: unknown, flux_w_m2?: number, at_s?: bigint, 
+year?: bigint, } | { "op": "check_set", pack: unknown, } | { "op": "disclosures", audience: string, at_s: bigint, } | { "op": "rules_step", at_s: bigint, } | { "op": "rules_pending" } | { "op": "rules_decide", proposal: string, approve: boolean, at_s?: bigint, } | { "op": "rules_policy", rule: string, approval: unknown, at_s: bigint, } | { "op": "rules" } | { "op": "orbits_at", system: string, at_s: Array<bigint>, bodies?: unknown[], 
+/**
+ * Bodies to place among those on record, for this reading only (a comet
+ * of `comets_near`): as `bodies`. One on record stands as recorded.
+ */
+also?: unknown[], audience?: string, } | { "op": "ship_power", ship: unknown, flux_w_m2?: number, at_s?: bigint, 
 /**
  * The radiator panels (base-ships `ship_design.radiator`:
  * `{emissivity, two_sided}`). Given, the answer's `radiators` sizes
@@ -1015,7 +1078,11 @@ route_tier?: string, at_s: bigint, } | { "op": "roll_profile", program: string, 
  * Also the campaign's own systems that have a place among the
  * stars, wherever they are: `own: [{system, name, star, xyz_pc}]`.
  */
-own?: boolean, } | { "op": "local_stars", centre?: string, position_pc?: [number, number, number], radius_pc?: number, t_myr?: number, systems?: Array<string>, limit?: number, } | { "op": "star_engines", 
+own?: boolean, } | { "op": "local_stars", centre?: string, position_pc?: [number, number, number], radius_pc?: number, t_myr?: number, systems?: Array<string>, limit?: number, 
+/**
+ * How long to follow the stars through the reach, seconds from the date (at most a million years).
+ */
+stream_s?: number, } | { "op": "star_engines", 
 /**
  * The system whose star is pushed.
  */

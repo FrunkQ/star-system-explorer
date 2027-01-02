@@ -1758,6 +1758,9 @@ pub(crate) fn bodies_from_facts(
                 then: anchor.clone(),
             },
         };
+        // Its own age, thousands of millions of years, and the day it was born, s.
+        let old = ((spec.age_myr - formed.unwrap_or(0.0)) / 1000.0).max(0.0);
+        let born = formed.unwrap_or(0.0) * 1.0e6 * JULIAN_YEAR;
         let mut body = sse_surface::Body {
             address: a.clone(),
             label: crate::names::typed_common(r).unwrap_or_else(|| a.to_string()),
@@ -1838,7 +1841,7 @@ pub(crate) fn bodies_from_facts(
             k40_rel,
             r_process_rel,
             // Its own age, from the day it formed where that is known.
-            age_gyr: ((spec.age_myr - formed.unwrap_or(0.0)) / 1000.0).max(0.0),
+            age_gyr: old,
             // When its magma ocean froze, Myr after it formed.
             magma_end_myr: r
                 .get("early.magma_ocean_end")
@@ -1884,7 +1887,7 @@ pub(crate) fn bodies_from_facts(
                 },
             }),
             locked: None,
-            tidal_history: vec![],
+            tidal_history: past_heat(r, born, old * 1.0e9 * JULIAN_YEAR),
             // HF6.1: filled once every world of the system is read (tide_budgets).
             tide_orbit: None,
             tidal_rounding_gyr: None,
@@ -1920,6 +1923,7 @@ pub(crate) fn bodies_from_facts(
                     }
                 }),
             spin_held: set_days.contains(a),
+            jets_pole: r.get("surface.jets_pole").and_then(as_f64),
             // Measured light elements in the core, where the catalogue has them (HF7.2).
             core_light_fraction: r
                 .get("interior.core_light_fraction")
@@ -1982,6 +1986,24 @@ pub(crate) fn bodies_from_facts(
     }
     crate::tides::tide_budgets(facts, catalogued, &mut out, &moons, spec.age_myr, s);
     out
+}
+
+/// Heat a world once had and has no more (TX2a), on its own clock: a flow
+/// through its surface between two dates, s, after its system's birth. No
+/// start means from its own birth (`born` s), no end until now (`age` s old).
+fn past_heat(r: &BTreeMap<String, Value>, born: f64, age: f64) -> Vec<sse_surface::TidalSpan> {
+    let get = |k: &str| r.get(k).and_then(as_f64).filter(|x| *x >= 0.0);
+    let own = |k: &str, or: f64| get(k).map_or(or, |t| (t - born).clamp(0.0, age));
+    let (from, to) = (
+        own("interior.past_heat_start", 0.0),
+        own("interior.past_heat_end", age),
+    );
+    match get("interior.past_heat_flow") {
+        Some(flow) if flow > 0.0 && to > from => {
+            vec![sse_surface::TidalSpan::between(from, to, flow)]
+        }
+        _ => vec![],
+    }
 }
 
 /// A typed makeup's metal as a share of the whole body (the core
@@ -2866,9 +2888,20 @@ pub(crate) fn ground_opts(
     if opts.star_distance_au.is_none() {
         opts.star_distance_au = star_distance_au(bodies, b);
     }
+    // IF4: when its ground was last made anew, where its record says.
+    if opts.ground_age_s.is_none() {
+        opts.ground_age_s = facts
+            .get(&b.address)
+            .and_then(|r| r.get("surface.ground_age"))
+            .and_then(as_f64);
+    }
     // PQ12: fresh ice from its own and its siblings' plumes.
     if opts.fresh_ice_kg_m2_s.is_none() {
         opts.fresh_ice_kg_m2_s = fresh_ice_of(bodies, envelopes, b, seed).map(|x| x.kg_m2_s);
+    }
+    // IF1: dark dust from space and from the small moons outside it.
+    if opts.outer_dust.is_none() {
+        opts.outer_dust = outer_dust_of(facts, bodies, b);
     }
     // PQ10a and PQ10c: the field's particles into its top layer, by face.
     if opts.belt_w_m2.is_none() || opts.plasma.is_none() {
@@ -2892,6 +2925,72 @@ pub(crate) fn ground_opts(
             opts.moons = moons;
         }
     }
+}
+
+/// IF1: the dark dust landing on a moon, from space and from its planet's
+/// outer small moons: the ones in the record, and the swarm its planet's
+/// record counts (`moons.swarm_count` at least `moons.swarm_width` wide).
+/// None for a world that goes round a star.
+pub(crate) fn outer_dust_of(
+    facts: &Facts,
+    bodies: &[sse_surface::Body],
+    b: &sse_surface::Body,
+) -> Option<sse_surface::outer_dust::OuterDust> {
+    let host = b.address.parent()?;
+    let num = |a: &Address, k: &str| facts.get(a)?.get(k).and_then(as_f64);
+    let host_kg = b
+        .orbit
+        .as_ref()
+        .filter(|o| o.host_msun < sse_surface::weathering::STAR_MSUN)?
+        .host_msun
+        * M_SUN_KG;
+    fn moon<'a>(
+        facts: &Facts,
+        body: &'a sse_surface::Body,
+    ) -> sse_surface::outer_dust::DustMoon<'a> {
+        let lean = facts
+            .get(&body.address)
+            .and_then(|r| r.get("orbit.inclination"));
+        let tilt_rad = lean.and_then(as_f64).unwrap_or(0.0);
+        sse_surface::outer_dust::DustMoon { body, tilt_rad }
+    }
+    let others: Vec<_> = bodies
+        .iter()
+        .filter(|x| x.address != b.address && x.address.parent().as_ref() == Some(&host))
+        .filter(|x| x.pressure_bar < sse_surface::weathering::AIR_STOPS_BAR)
+        .map(|x| moon(facts, x))
+        .collect();
+    let swarm = num(&host, "moons.swarm_count")
+        .zip(num(&host, "moons.swarm_width"))
+        .map(|(count, width_m)| sse_surface::outer_dust::Swarm { count, width_m });
+    let me = moon(facts, b);
+    let mut out = sse_surface::outer_dust::outer_dust(&me, &others, host_kg, swarm)?;
+    // The plane its orbit keeps to on average, between its planet's waist
+    // and its planet's path round the star: the seasons it has.
+    let planet_lean = num(&host, "body.obliquity").unwrap_or(0.0);
+    let star_kg = host.parent().and_then(|x| num(&x, "body.mass"));
+    let inner: f64 = others
+        .iter()
+        .filter(|x| x.distance_m() < me.distance_m())
+        .map(|x| 0.5 * x.mass_kg() / host_kg * x.distance_m() * x.distance_m())
+        .sum();
+    let bulge =
+        num(&host, "body.j2").unwrap_or(0.0) * num(&host, "body.radius").map_or(0.0, |r| r * r);
+    out.sun_tilt_rad = match (num(&host, "orbit.semi_major_axis"), star_kg) {
+        (Some(a), Some(star)) => {
+            let x = [
+                planet_lean,
+                bulge + inner,
+                me.distance_m(),
+                a,
+                host_kg,
+                star,
+            ];
+            sse_physics::run("sse.icy.moon_lean", &x).map_or(planet_lean, |o| o[0])
+        }
+        _ => planet_lean,
+    };
+    Some(out)
 }
 
 /// L5: a world's kept vents (level `vent`, `<body>/feature:vent@f.i.j`),
@@ -2934,32 +3033,33 @@ pub(crate) fn ground_of(
     ))
 }
 
-/// A world's Orbit-level ground atlas as the globe draws it: the options
-/// its system gives, at the system's date.
-fn orbit_ground(
-    s: &sse_surface::SurfaceSettings,
-    facts: &Facts,
+/// The record of a world's Orbit-level ground atlas as the globe draws it: the options its system gives, filled into
+/// `opts` and lent to it, at the system's date.
+#[allow(clippy::too_many_arguments)]
+fn orbit_ask<'a>(
+    s: &'a sse_surface::SurfaceSettings,
+    facts: &'a Facts,
     bodies: &[sse_surface::Body],
     envelopes: &[sse_surface::SurfaceEnvelope],
-    b: &sse_surface::Body,
-    seed: &Seed,
+    b: &'a sse_surface::Body,
+    seed: &'a Seed,
     shift_gyr: f64,
-) -> sse_kept::Keyed<Result<sse_surface::survey::Survey, String>> {
-    let mut opts = sse_surface::survey::SurveyOptions::default();
-    ground_opts(&mut opts, s, facts, bodies, envelopes, b, seed);
-    ground_of(
+    opts: &'a mut sse_surface::survey::SurveyOptions,
+) -> sse_surface::kept::AtlasAsk<'a> {
+    ground_opts(opts, s, facts, bodies, envelopes, b, seed);
+    sse_surface::kept::AtlasAsk::new(
         s,
         sse_surface::detail::Level::Orbit,
         b,
         seed,
         (b.age_gyr + shift_gyr).max(0.0),
-        &opts,
+        opts,
         measured_id(facts.get(&b.address)),
     )
 }
 
 /// KR2c: the key of what a world's picture is drawn from: its Orbit atlas's
-/// key in the store (the record [`orbit_ground`] asks with: settings, seed,
+/// key in the store (the record [`orbit_ask`] asks with: settings, seed,
 /// snapped date and options: every fact the ground reads, at the atlas's
 /// grain) and its surface record `v`. Not the raw facts: those age every
 /// second (a meteoroid flux moves at its last digit in a day), so hashing them
@@ -2977,17 +3077,8 @@ fn picture_key(
     v: &serde_json::Value,
 ) -> Option<String> {
     let mut opts = sse_surface::survey::SurveyOptions::default();
-    ground_opts(&mut opts, s, facts, bodies, envelopes, b, seed);
-    let atlas =
-        sse_kept::key::<sse_surface::kept::GroundAtlas>(&sse_surface::kept::AtlasAsk::new(
-            s,
-            sse_surface::detail::Level::Orbit,
-            b,
-            seed,
-            (b.age_gyr + shift_gyr).max(0.0),
-            &opts,
-            measured_id(facts.get(&b.address)),
-        ))?;
+    let ask = orbit_ask(s, facts, bodies, envelopes, b, seed, shift_gyr, &mut opts);
+    let atlas = sse_kept::key::<sse_surface::kept::GroundAtlas>(&ask)?;
     let mut h = sse_kept::Hashing::new("sse-kernel.picture");
     h.bytes(&atlas.0);
     h.value(v).expect("plain data");
@@ -3155,56 +3246,10 @@ pub(crate) const PACKED_CHANNELS: &[(&str, usize, bool)] = &[
 /// base64 text, or raw bytes on the binary lane). A channel the plain tile
 /// leaves out (empty) is left out here too.
 pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Value {
-    fn le<T: Copy, const N: usize>(xs: &[T], f: impl Fn(T) -> [u8; N]) -> Vec<u8> {
-        xs.iter().flat_map(|&x| f(x)).collect()
-    }
-    let t = &mut tile;
-    let take = std::mem::take::<Vec<u8>>;
-    let chans: [(&str, Vec<u8>); 19] = [
-        (
-            "elevation_dm",
-            le(&std::mem::take(&mut t.elevation_dm), i32::to_le_bytes),
-        ),
-        ("material", take(&mut t.material)),
-        ("cover", take(&mut t.cover)),
-        (
-            "slope_ddeg",
-            le(&std::mem::take(&mut t.slope_ddeg), u16::to_le_bytes),
-        ),
-        (
-            "surface_age_myr",
-            le(&std::mem::take(&mut t.surface_age_myr), u32::to_le_bytes),
-        ),
-        (
-            "albedo",
-            le(&std::mem::take(&mut t.albedo), u16::to_le_bytes),
-        ),
-        ("flow", take(&mut t.flow)),
-        ("wetness", take(&mut t.wetness)),
-        ("deposit", take(&mut t.deposit)),
-        ("structure", take(&mut t.structure)),
-        (
-            "colour",
-            le(&std::mem::take(&mut t.colour), u32::to_le_bytes),
-        ),
-        ("maturity", take(&mut t.maturity)),
-        ("snow", take(&mut t.snow)),
-        ("dust", take(&mut t.dust)),
-        ("sand", take(&mut t.sand)),
-        ("plume_s", take(&mut t.plume_s)),
-        ("plume_so2", take(&mut t.plume_so2)),
-        (
-            "top_rgb",
-            le(&std::mem::take(&mut t.top_rgb), u16::to_le_bytes),
-        ),
-        (
-            "lake_dm",
-            le(&std::mem::take(&mut t.lake_dm), u32::to_le_bytes),
-        ),
-    ];
     let mut packed = serde_json::Map::new();
-    for ((k, bytes), (name, width, signed)) in chans.into_iter().zip(PACKED_CHANNELS) {
+    for ((k, channel), (name, width, signed)) in tile.channels().into_iter().zip(PACKED_CHANNELS) {
         debug_assert_eq!(k, *name);
+        let bytes = channel.take();
         // The six channels every tile carries are sent even when empty, as before.
         let always = matches!(
             k,
@@ -3241,7 +3286,8 @@ impl TileAt<'_> {
         let b = found.ok_or_else(|| "no surface body at that address".to_string())?;
         // L7: a real world whose heights are not loaded yet has its tiles refused (needs files).
         measured_of(self.facts.get(&b.address))?;
-        let ground = orbit_ground(
+        let mut opts = sse_surface::survey::SurveyOptions::default();
+        let ground = orbit_ask(
             self.s,
             self.facts,
             self.bodies,
@@ -3249,9 +3295,22 @@ impl TileAt<'_> {
             b,
             self.seed,
             self.shift_gyr,
+            &mut opts,
         );
         // PQ15: the season is the date's, asked of the kept atlas.
         let season = self.year_ma.get(&b.address).copied();
+        let reply = |tile: &Result<sse_surface::atlas::Tile, sse_surface::atlas::Refusal>| {
+            // The tile is kept as raw numbers; JSON and base64 only for the reply.
+            match tile {
+                Ok(tile) if self.packed => Ok(packed_tile(tile.clone())),
+                Ok(tile) => Ok(serde_json::to_value(tile).expect("plain data")),
+                Err(r) => Err(format!("{r:?}")),
+            }
+        };
+        if let Some(kept) = crate::pool::tile(&ground, key, season, tr.samples) {
+            return reply(&*kept?);
+        }
+        let ground = sse_surface::kept::atlas(&ground);
         let ask = sse_surface::kept::TileAsk::of_survey(
             &ground,
             key,
@@ -3259,12 +3318,7 @@ impl TileAt<'_> {
             season,
         )?
         .coarse(tr.samples);
-        // The tile is kept as raw numbers; JSON and base64 only for the reply.
-        match sse_surface::kept::tile(&ask).as_ref() {
-            Ok(tile) if self.packed => Ok(packed_tile(tile.clone())),
-            Ok(tile) => Ok(serde_json::to_value(tile).expect("plain data")),
-            Err(r) => Err(format!("{r:?}")),
-        }
+        reply(&sse_surface::kept::tile(&ask))
     }
 }
 
@@ -3390,7 +3444,7 @@ fn work_out_facts(
         if on && !row.contains_key("field.tilt") {
             row.insert(
                 "field.tilt".to_string(),
-                f(drawn_tilt_deg(seed, &b.address)),
+                f(drawn_tilt_deg(seed, &b.address) * m::PI / 180.0),
             );
             row.insert("field.tilt_grade".to_string(), t("drawn"));
         }
@@ -3554,6 +3608,7 @@ fn worlds_worked_out(
 ) -> Result<Worlds, Response> {
     let s = sse_surface::settings();
     let mut w = worlds_with(ch, system, at_s, run, &s, sets)?;
+    crate::pool::envelopes(&s, &w.bodies)?;
     let envelopes = envelopes_of(&s, &w.bodies);
     work_out_facts(&s, seed, &mut w, &envelopes, run);
     Ok(w)
@@ -3673,6 +3728,7 @@ pub(crate) fn resolved_system(
     // The tiles are the same either way: a tile reads the world's envelope,
     // its siblings' (fresh ice from plumes), its catalogued gases and its
     // distance from the star, all built here exactly as below.
+    crate::pool::envelopes(&s, &w.bodies)?;
     let envelopes = envelopes_of(&s, &w.bodies);
     let dust = if ask.only {
         w.aged_to_date(&s);
@@ -3836,6 +3892,10 @@ pub(crate) fn resolved_system(
                 if let Some(fi) = &fresh {
                     v["fresh_ice"] = serde_json::to_value(fi).expect("plain data");
                 }
+                // IF1: dark dust from its planet's outer moons, where it tells.
+                if let Some(d) = outer_dust_of(&facts, &bodies, b).filter(|d| !d.why.is_empty()) {
+                    v["outer_dust"] = serde_json::to_value(d).expect("plain data");
+                }
                 // PQ10a: the energy its host's belts put into its top layer.
                 let belt = crate::radiation::belt_power_at(
                     &bodies,
@@ -3852,6 +3912,23 @@ pub(crate) fn resolved_system(
                         "cold_ions_trailing_kg_m2_s": p.cold_ions_trailing_kg_m2_s,
                         "why": [p.why],
                     });
+                }
+                // IF2: lines the daily tide cracks in a floating shell.
+                if b.pressure_bar < sse_surface::weathering::AIR_STOPS_BAR {
+                    let w = belt.as_ref().map(|x| x.layer_w_m2);
+                    let p = belt.as_ref().map(|x| x.plasma());
+                    if let Some(c) = sse_surface::tide_cracks::of_world(&s, b, e, w, p, seed) {
+                        v["tide_cracks"] = serde_json::json!({
+                            "rise_m": 3.0 * c.daily.stretch_m,
+                            "pull_pa": c.daily.pull_pa * c.daily.peak,
+                            "depth_m": c.daily.depth_m,
+                            "opens": c.daily.opens,
+                            "lines": c.lines(),
+                            "stain_m": c.reach_m,
+                            "stain_red_share": c.changed,
+                            "why": [c.say()],
+                        });
+                    }
                 }
                 // IG1: why its bare ground is ice, where it is.
                 if let Some(ig) =
@@ -3917,11 +3994,27 @@ pub(crate) fn resolved_system(
                 if tiles.iter().any(|tr| tr.body == b.address.to_string())
                     && measured_of(facts.get(&b.address)).is_ok()
                 {
-                    let ground =
-                        orbit_ground(&s, &facts, &bodies, &envelopes, b, seed, shift_gyr);
+                    let mut o = sse_surface::survey::SurveyOptions::default();
+                    let ground = sse_surface::kept::atlas(&orbit_ask(
+                        &s, &facts, &bodies, &envelopes, b, seed, shift_gyr, &mut o,
+                    ));
                     if let Ok(g) = ground.as_ref() {
                         let a = &g.atlas;
-                        let st = sse_surface::stains::stains_of(b, e, a);
+                        let mut st = sse_surface::stains::stains_of(b, e, a);
+                        // IF3: the tiles themselves carry its soot, place by place.
+                        if let Some(fa) = a.frozen_air() {
+                            st.retain(|x| x.kind != "tholin");
+                            v["frozen_air"] = serde_json::json!({
+                                "gas": fa.gas,
+                                "level_m": fa.level_m,
+                                "plain_share": fa.plain_share,
+                                "chain": fa.chain,
+                                "plain_650_550_450": fa.plain,
+                                "frost_650_550_450": fa.land_at(1.0),
+                                "belt_650_550_450": fa.land_at(0.0),
+                                "why": [fa.say()],
+                            });
+                        }
                         if !st.is_empty() {
                             v["stains"] = serde_json::to_value(st).expect("plain data");
                         }

@@ -120,7 +120,7 @@ export function hiddenFrom(gm: PlayerScene, audience: PlayerScene): string[] {
   const theirs = JSON.stringify(audience.subjects);
   const out: string[] = [];
   for (const s of gm.subjects) {
-    if (!seen.has(s.address) && subjectName(s) !== "Unnamed object") out.push(subjectName(s));
+    if (!seen.has(s.address) && !/^Unnamed (object|comet|asteroid)$/.test(subjectName(s))) out.push(subjectName(s));
     for (const f of s.facts) if (typeof f.value === "string" && !isName(f.field) && f.field !== "kind" && !theirs.includes(JSON.stringify(f.value))) out.push(f.value);
   }
   return [...new Set(out)];

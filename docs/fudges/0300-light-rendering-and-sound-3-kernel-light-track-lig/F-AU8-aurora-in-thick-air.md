@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| F-AU8. Renderer `aurora.ts` `auroraInAir`, `gpu-surface.ts` `airTo` and `gpu-aurora-sky.ts` | Thick air gives back, of an aurora's light it stops, the mean of what comes to the eye's own place from every side. It takes the air as scattering and not soaking up, the same all along the look, and the same toward every side | the sky's tables hold the star's light alone; a second set for a source that fills the sky would cost as much again | the night sky's own light (aurora, stars, moons) put through the same tables as the star's | visual only |
