@@ -1161,6 +1161,40 @@ export class GroundClipmap {
     return !!this.s.clear?.some((c) => Math.hypot(x - c.x, y - c.y) < c.r + more) || !!this.s.worn?.some((w) => offStrip(w, x, y) < foot) || this.fresh(x, y, stone_m) || !!this.s.drowned?.(x, y);
   }
 
+  /**
+   * How much ground level 0 is sure to lie on round the middle, for an eye anywhere within `roam_m` of it each way, m:
+   * half the widest square along east and north that it always covers, the radius of the widest circle it always covers,
+   * and how far east, west, north or south it reaches with the eye in the middle. It is a square of the cube face's nodes: turned from north by
+   * up to 45 degrees, its nodes nearer together than the kernel's spacing says away from the face's middle. So what the
+   * coarser ground leaves open for it is measured here, never from the spacing.
+   */
+  coverage(roam_m: number): { square_m: number; circle_m: number; out_m: number } {
+    const [mx, my] = this.s.middle ?? [0, 0];
+    // The levels sit on even nodes, and the outermost cell is not read.
+    const half = (this.s.n - 1) / 2 - 2;
+    const corners = [[1, 1], [1, -1], [-1, -1], [-1, 1]] as const;
+    const eyes = corners.map(([a, b]) => this.nodeOfLocal(mx + a * roam_m, my + b * roam_m));
+    /** The furthest along a way (not a unit: 1 in its larger part or its length) that every one of those squares holds. */
+    const along = (a: number, b: number): number => {
+      let [lo, hi] = [0, 4 * half * this.s.spacing_m];
+      for (let i = 0; i < 32; i++) {
+        const t = (lo + hi) / 2;
+        const [u, v] = this.nodeOfLocal(mx + a * t, my + b * t);
+        if (eyes.every(([p, q]) => Math.abs(u - p) <= half && Math.abs(v - q) <= half)) lo = t;
+        else hi = t;
+      }
+      return lo;
+    };
+    const round = Array.from({ length: 32 }, (_, i) => along(Math.cos((i * Math.PI) / 16), Math.sin((i * Math.PI) / 16)));
+    const [p, q] = this.nodeOfLocal(mx, my);
+    const rim = corners.map(([a, b]) => this.localOfNode(p + a * (half + 3), q + b * (half + 3)));
+    return {
+      square_m: Math.min(...corners.map(([a, b]) => along(a, b))),
+      circle_m: Math.min(...round),
+      out_m: Math.max(...rim.map(([x, y]) => Math.max(Math.abs(x - mx), Math.abs(y - my)))),
+    };
+  }
+
   /** Metres east and north per level-0 node unit along i and along j, at a point: [dxdi, dxdj, dydi, dydj]. */
   metresPerNode(px: number, py: number): [number, number, number, number] {
     const a = this.localOfNode(px - 0.5, py);

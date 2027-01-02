@@ -3729,7 +3729,7 @@
     };
     layCaves(false);
     // The far ground leaves a hole where the baked ground's coarsest level always covers it, wherever the eye walks.
-    const covered = clip ? ((n - 1) / 2) * nr.spacing_m - WALK_HALF : 0;
+    const baked = clip?.coverage(WALK_HALF) ?? { square_m: 0, circle_m: 0, out_m: 0 };
     /** What is laid again when the ground goes further on: the coarser ground, open where the baked ground is, and what lies on it. */
     function* layCoarse(again = false): Generator<void, Parameters<NonNullable<typeof gpu>["swapMeshes"]>[0], void> {
       const [cx, cy] = middle;
@@ -3740,11 +3740,11 @@
       // 11 Dec 2026). Inside the radius the baked ground always covers, it is laid below the lowest near ground, out of
       // sight under the baked ground; it rises to its own heights by the hole's edge.
       const nc = nm ?? nf;
-      const sinkR = clip ? Math.max(0, covered - nc.step_m) : 0;
+      const sinkR = clip ? Math.max(0, baked.circle_m - nc.step_m) : 0;
       let lowZ = Number.POSITIVE_INFINITY;
       if (sinkR > 0)
         for (let a = -32; a <= 32; a++) for (let b = -32; b <= 32; b++) {
-          const [x, y] = [cx + (a / 32) * Math.min(covered, nr.half_m), cy + (b / 32) * Math.min(covered, nr.half_m)];
+          const [x, y] = [cx + (a / 32) * Math.min(sinkR, nr.half_m), cy + (b / 32) * Math.min(sinkR, nr.half_m)];
           lowZ = Math.min(lowZ, patchPoint(patchAt(x, y), x, y).z);
         }
       // Below the true 3D pieces too: a cave's cut shows what lies under the baked ground, so the sheet goes under the
@@ -3774,12 +3774,13 @@
         if (q === nc && sinkR > 0 && Math.hypot(x - cx, y - cy) <= sinkR && Number.isFinite(lowZ)) return { ...p, z: Math.min(p.z, lowZ - 20) };
         if (q === nf && nm && out < nm.half_m - nf.step_m / 2 && out > nm.half_m - 4 * nf.step_m) p.z = Math.min(p.z, lowestNear(nm, x, y, q.step_m));
         // So does whichever lies round the baked ground: across a valley at its rim the sheet's cells stood as a flat lid.
-        else if (q === nc && clip && Math.max(Math.abs(x - cx), Math.abs(y - cy)) <= bakedHalf) p.z = Math.min(p.z, lowestNear(patchAt(x, y), x, y, q.step_m));
+        else if (q === nc && clip && Math.max(Math.abs(x - cx), Math.abs(y - cy)) <= baked.out_m) p.z = Math.min(p.z, lowestNear(patchAt(x, y), x, y, q.step_m));
         return p;
       };
       // Rings, finest drawn over coarser where they overlap (a higher layer): the near ground (3D, or every look with no
       // baked ground), the middle ground, the far ground; each coarser one leaves a hole where the finer always covers.
-      const innerHole = (q: Patch) => (clip ? Math.max(0, covered - 2 * q.step_m) : NEAR_HALF - 2 * q.step_m);
+      // The plain ground shown until the baked ground is ready is the near ground, so the hole is never wider than that.
+      const innerHole = (q: Patch) => Math.max(0, Math.min(clip ? baked.square_m : Infinity, NEAR_HALF) - 2 * q.step_m);
       const open = { hole_about: middle };
       const out: Parameters<NonNullable<typeof gpu>["swapMeshes"]>[0] = [];
       // Under a middle ground the far ground's hole never moves.
@@ -3790,7 +3791,7 @@
       // As far as the baked ground lies with the walker at the edge of the ground that can be walked.
       if (clip) {
         // True's water stands in waves near the middle; every other look has it level.
-        const sea = nearSea(nr, nc, bakedHalf + WALK_HALF, R, { about: middle, at: patchAt });
+        const sea = nearSea(nr, nc, baked.out_m + WALK_HALF, R, { about: middle, at: patchAt });
         yield;
         const { rest, near: waves } = swellSea(sea, nr.step_m, cx, cy, middle);
         // With no water here the waves of where one came from go.
@@ -3801,7 +3802,6 @@
       if (ahead) out.push({ ...groundMesh("ahead", ahead.n, ahead.half_m, 0, R, (x, y) => patchPoint(patchAt(x, y), x, y), nm ? 2 : 1, undefined, { about: middle }), looks: clip ? ["3d"] : ["true", "3d", "wireframe"] });
       return out;
     }
-    const bakedHalf = clip ? ((n - 1) / 2) * nr.spacing_m : 0;
     gpu.setLand(farLandTable((x, y) => groundHeightAt(Math.abs(x) < nr.half_m && Math.abs(y) < nr.half_m ? nr : nm && Math.abs(x) < nm.half_m && Math.abs(y) < nm.half_m ? nm : nf, x, y), [nf.half_m, nm ? nm.half_m : nf.half_m / 4, nr.half_m], R));
     const nearMesh = groundMesh("near", nr.n, nr.half_m, 0, R, (x, y) => patchPoint(nr, x, y), nm ? 2 : 1);
     gpu.setMeshes([
