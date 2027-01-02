@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { Session } from "../../ui-contract/src/session.ts";
 import { gmSeat } from "../../ui-contract/src/seat.ts";
 import { nodeKernel } from "../../ui-contract/test/node-kernel.ts";
-import { flattenScale, readTrueShape, SHAPE_FLOW, towardBasis, type ShapeReader } from "../src/true-shape.ts";
+import { flattenScale, surfaceToward, readTrueShape, SHAPE_FLOW, towardBasis, type ShapeReader } from "../src/true-shape.ts";
 import { enterSol } from "../../ui-contract/src/sol.ts";
 
 test("the drawn ellipsoid keeps the sphere's volume and its pole is (1 - f) of its equator", () => {
@@ -82,4 +82,13 @@ test("a locked moon drawn with no spin frame lies along its pole and the way to 
   // Seen down the pole the host gives no direction: still a square frame.
   const [x2] = towardBasis([0, 0, 1], [0, 0, 1]);
   assert.ok(Math.abs(Math.hypot(...x2) - 1) < 1e-12 && Math.abs(x2[2]) < 1e-12);
+});
+
+test("the surface under an eye is the drawn one: farther out at a fast spinner's equator, nearer at its pole (UR7c)", () => {
+  // Jupiter: 71,492 km at the equator and 66,854 km at the pole, over the 69,911 km of the same volume.
+  const shape = { flatten: 0.0649 };
+  assert.ok(Math.abs(surfaceToward([0, 7, 0], shape) * 69911 - 71492) < 60);
+  assert.ok(Math.abs(surfaceToward([0, 0, -2], shape) * 69911 - 66854) < 60);
+  assert.equal(surfaceToward([0.3, 0.4, 0.5], undefined), 1);
+  assert.ok(Math.abs(surfaceToward([1, 0, 0], { stretch: [1.01, 1, 0.99] }) - 1.01) < 1e-12);
 });

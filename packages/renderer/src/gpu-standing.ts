@@ -16,8 +16,7 @@
 import { corner } from "./corner.ts";
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, Mesh } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { Fn, abs, attribute, float, floor, fwidth, int, ivec2, length, max, mix, normalWorld, normalize, positionWorld, select, smoothstep, textureLoad, vec2, vec3, vec4 } from "three/tsl";
-import type { DataTexture } from "three";
+import { Fn, abs, attribute, float, floor, fwidth, int, length, max, mix, normalWorld, normalize, positionWorld, select, smoothstep, vec2, vec3, vec4 } from "three/tsl";
 import { bounceOf, KIT_FADE, standVisOf, WALL_NZ, type GroundLight } from "./gpu-ground.ts";
 import { FACE_HURST, FACE_SLOPE, wallAlong, type Relief } from "./gpu-relief.ts";
 import { FADE_TEXELS } from "./ground-materials.ts";
@@ -37,7 +36,8 @@ export interface KitReads {
   sunHeading(axX: N, axY: N, cd: N, sd: N): N;
   texelLitOf(h: N, nrm: N, near: N): N;
   /** The reflectance table (ground-materials.ts reflectanceTable): texel kind·3+2 holds the face structure and its width. */
-  reflTex: DataTexture;
+  /** One of the three texels that say what a structure reflects (gpu-ground.ts). */
+  reflects: (kind: N, i: 0 | 1 | 2) => N;
   /** The eye in the site's frame (uniforms the ground keeps). */
   eyeXY: N;
   eyeZ: N;
@@ -102,7 +102,7 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
     const site: N = vec2(p.x.add(r.eyeXY.x), p.y.add(r.eyeXY.y));
     const z: N = p.z.add(r.eyeZ);
     // The rock face of the ground's structure here, and its repeat width (the reflectance table's third texel).
-    const rc: N = textureLoad(r.reflTex, ivec2(kind0.mul(3).add(2), int(0)));
+    const rc: N = r.reflects(kind0, 2);
     const ka: N = int(rc.x.add(0.5));
     const width: N = max(rc.y, float(0.05));
     // Faces take their picture along and up the face; tops from above. The switch is ragged (the dust picture as
