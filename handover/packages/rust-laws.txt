@@ -604,7 +604,7 @@ crates/sse-formation/src/violent.rs plumbing 8 grew 2026-12-27: the books of an 
 crates/sse-kernel/src/built_ground.rs plumbing 1 grew 2026-12-30: MG16, hands each zone of a planned ground to the life laws and its farms to the flow built.farm, and adds up the shares
 crates/sse-kernel/src/cosmos.rs plumbing 7 grew 2026-12-27: clock to whole seconds; the laws are blocks
 crates/sse-kernel/src/dams.rs plumbing 3 grew 2026-12-27: a direction as a latitude and longitude, which rivers lie near a place, and handing the lake's and storm's numbers to the blocks
-crates/sse-kernel/src/descent.rs plumbing 1 grew 2027-01-01: LA1, the share of their push engines keep in thick air, which a block gives for the craft's own parts, laid on the figure its maker states
+crates/sse-kernel/src/descent.rs plumbing 3 grew 2027-01-01: LA1, the share of their push engines keep in thick air, which a block gives for the craft's own parts, laid on the figure its maker states; LA10 (2027-01-02), a search up through the air and the higher of two heights
 crates/sse-kernel/src/features.rs plumbing 3
 crates/sse-kernel/src/forms.rs plumbing 1 grew 2026-12-30: which side of a shell each star of several is on, from distances the climate keeps; the light itself is the insolation block
 crates/sse-kernel/src/galaxies.rs plumbing 1 grew 2026-12-31: GZ7, geometry, the tilt and long axis of a circle seen at a slant

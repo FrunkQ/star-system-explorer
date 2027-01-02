@@ -13,7 +13,7 @@ use sse_nav::figures::{Figures, Push, Stands};
 
 /// Flies a craft down, or a rocket up, at the place the visit is to.
 type Down<'a> = &'a dyn Fn(&Flies) -> Result<J, Response>;
-type Up<'a> = &'a dyn Fn(&J) -> Result<J, Response>;
+type Up<'a> = &'a dyn Fn(&J, f64) -> Result<J, Response>;
 
 pub(crate) struct Ask<'a> {
     pub craft: Flies,
@@ -210,6 +210,25 @@ pub(crate) fn plan_visit(a: Ask) -> Result<J, Response> {
         o["words"] = words.into();
         Ok(o)
     };
+    // Out of the orbit it waits in, and back into the same one.
+    let orbit = down["left_orbit"].clone();
+    let orbit_m = num(&orbit["orbit_m"]);
+    o["orbit_m"] = orbit_m.into();
+    // Tanks nobody gave a size to are not empty ones: then the burn is left out.
+    let too_little = orbit["too_little"] == true;
+    if too_little && holds_kg > 0.0 {
+        o["down"] = kept(down, "descent");
+        return end(
+            o,
+            "no",
+            format!("It has too little propellant aboard to leave its orbit for {label}."),
+        );
+    }
+    let aboard = if too_little {
+        aboard
+    } else {
+        aboard - num(&orbit["propellant_kg"])
+    };
     let l: Lander = serde_json::from_value(down["lander"].clone())
         .map_err(|e| err("internal", e.to_string()))?;
     let told = &down["can_land"];
@@ -252,7 +271,7 @@ pub(crate) fn plan_visit(a: Ask) -> Result<J, Response> {
     // Up again: as said, or as what came down.
     if let Some(mut r) = a.up {
         r["payload_kg"] = (num(&r["payload_kg"]) + a.cargo_up_kg).into();
-        let up = (a.fly_up)(&r)?;
+        let up = (a.fly_up)(&r, orbit_m)?;
         let (good, back) = (
             in_orbit(&up),
             num(&up["ascent"]["outcome"]["propellant_left_kg"]),
@@ -289,7 +308,7 @@ pub(crate) fn plan_visit(a: Ask) -> Result<J, Response> {
     };
     let mut fly = |kg: f64| {
         rocket.stages[0].propellant_kg = kg;
-        (a.fly_up)(&serde_json::to_value(&rocket).expect("plain"))
+        (a.fly_up)(&serde_json::to_value(&rocket).expect("plain"), orbit_m)
     };
     let back = |v: &J| num(&v["ascent"]["outcome"]["propellant_left_kg"]);
     let leaves = (left + a.refuel_kg).min(holds_kg);

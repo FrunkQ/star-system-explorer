@@ -547,6 +547,7 @@ impl Kernel {
             rough: rough.as_deref(),
             blast: blast.as_ref(),
             splash: splash.as_ref(),
+            parked: None,
         };
         let descent = descent::plan_descent(ask(self.world_from(&w)))?;
         Ok(Response::DescentPlanned { descent })
@@ -629,10 +630,16 @@ impl Kernel {
     }
 
     pub(crate) fn plan_visit(&mut self, a: args::PlanVisit) -> Result<Response, Response> {
-        self.on_line(a.branch.clone(), |k| k.plan_visit_here(a))
+        let visit = self.visit(a)?;
+        Ok(Response::VisitPlanned { visit })
     }
 
-    fn plan_visit_here(&mut self, a: args::PlanVisit) -> Result<Response, Response> {
+    /// The sum itself, for what plans a ship's stops inside the kernel.
+    pub(crate) fn visit(&mut self, a: args::PlanVisit) -> Result<serde_json::Value, Response> {
+        self.on_line(a.branch.clone(), |k| k.visit_here(a))
+    }
+
+    fn visit_here(&mut self, a: args::PlanVisit) -> Result<serde_json::Value, Response> {
         let craft = self.flies(&a.craft, a.at_s)?;
         let w = self.world_ask(a.fixture, a.system, a.body, a.at_s)?;
         let hidden = self.works_hidden(&w)?;
@@ -652,9 +659,10 @@ impl Kernel {
                 rough: None,
                 blast: None,
                 splash: None,
+                parked: Some(descent::Parked { orbit_m: a.orbit_m }),
             })
         };
-        let up = |rocket: &serde_json::Value| {
+        let up = |rocket: &serde_json::Value, orbit_m: f64| {
             ascent::plan_ascent(ascent::Ask {
                 from: self.world_from(&w),
                 options: a.options.as_ref(),
@@ -663,14 +671,14 @@ impl Kernel {
                 lat_deg: a.lat_deg,
                 lon_deg: a.lon_deg,
                 heading_deg: a.heading_deg.unwrap_or(90.0),
-                orbit_m: a.orbit_m,
+                orbit_m: Some(orbit_m),
                 pad_height_m: a.deck.as_ref().map_or(0.0, |d| d.height_m),
                 afloat: false,
                 aloft: None,
                 works: &works,
             })
         };
-        let visit = crate::visit::plan_visit(crate::visit::Ask {
+        crate::visit::plan_visit(crate::visit::Ask {
             craft,
             propellant_kg: a.propellant_kg,
             cargo_down_kg: a.cargo_down_kg.unwrap_or(0.0),
@@ -679,8 +687,7 @@ impl Kernel {
             up: a.up,
             fly_down: &down,
             fly_up: &up,
-        })?;
-        Ok(Response::VisitPlanned { visit })
+        })
     }
 
     pub(crate) fn plan_hop(&mut self, a: args::PlanHop) -> Result<Response, Response> {

@@ -9,6 +9,11 @@ its cargo and back up again, and a check that a runway is long and strong enough
 what it is given on the ground. It flies nothing itself: it asks `plan_descent`, then `plan_ascent` on what is left. It
 answers `can` (yes, no, unknown), `words`, and the fuel at each step.
 
+- It leaves a round orbit and comes back to the same one: `orbit_m`, or where the planner of trips between worlds parks
+  (`parking_radii`, a tenth of the radius up), raised clear of the air where that is higher (Titan: 416 km, not 257). The
+  burn to leave it is counted, by the new block `sse.flight.leaving_orbit`; on an airless world the way down then starts
+  15 km up at the speed it really has there. In air it is aimed at the ground, and the air does the rest.
+- Inside the kernel the same sum is `Kernel::visit`.
 - The craft goes up on the engines that hold it up as it sets down. A belly lander with main engines too may do a little
   better on those once it is up; that is not counted.
 - Where part of the craft stays behind (a lunar module), `up` says what goes up.
@@ -19,10 +24,10 @@ answers `can` (yes, no, unknown), `words`, and the fuel at each step.
 
 | Craft | Place | Answer |
 |---|---|---|
-| Turnstone, 1 t down and 0.5 t up | the Moon | yes, 0.5 t of fuel to spare |
-| Fulmar | the Moon | lands with 6.1 t left, needs about 2 t more to come back |
+| Turnstone, 1 t down and 0.5 t up | the Moon | yes, with fuel to spare |
+| Fulmar | the Moon | lands with 5.8 t left, needs about 3 t more to come back |
 | Kittiwake | the Moon, Mars, Titan | yes |
-| Starship V3, landing as its maker has it | Mars | lands with 32 t left, needs a part load put in there |
+| Starship V3, landing as its maker has it | Mars | lands with 29 t left, needs about 255 t more put in there |
 | Soyuz, Dragonfly, a rover | | no, and why |
 
 It takes about 1 to 3 s native, longer out of air as deep as Titan's (15 to 30 s): keep the answer, do not ask at

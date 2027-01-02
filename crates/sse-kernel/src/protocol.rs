@@ -3557,7 +3557,8 @@ pub enum Request {
     /// `cargo_down_kg`, may be given `refuel_kg` there, and
     /// goes up with `cargo_up_kg`. `up` is the rocket it goes up as, where part of it stays behind (stages
     /// as in `plan_ascent`; absent: the whole craft, on the engines that hold it up). `deck` is the pad or
-    /// runway there. The answer has `can` (yes, no or unknown) and `words`, what is left at each step, and
+    /// runway there. It leaves and comes back to one round orbit, `orbit_m` over the mean radius (absent: where
+    /// trips between worlds park, raised clear of the air), and the burn out of it is counted. The answer has `can` (yes, no or unknown) and `words`, what is left at each step, and
     /// where it cannot get back on what it has, `needs_kg`: the least it must be given there to do it.
     #[op(
         heavy,
@@ -8760,8 +8761,8 @@ pub enum Response {
         #[ts(type = "unknown")]
         ascent: serde_json::Value,
     },
-    /// `plan_visit`: `{body, label, can (yes, no, unknown), words, comes_down_with_kg, landed_with_kg?,
-    /// leaves_with_kg?, back_with_kg?, needs_kg?, holds_kg?, down, up?}`: `down` is `plan_descent`'s answer and
+    /// `plan_visit`: `{body, label, can (yes, no, unknown), words, orbit_m, comes_down_with_kg,
+    /// landed_with_kg?, leaves_with_kg?, back_with_kg?, needs_kg?, holds_kg?, down, up?}`: `down` is `plan_descent`'s answer and
     /// `up` `plan_ascent`'s, without the flights moment by moment.
     VisitPlanned {
         #[ts(type = "unknown")]

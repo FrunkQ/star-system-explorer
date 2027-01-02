@@ -48,10 +48,16 @@ fn a_lander_brings_cargo_to_the_moon_and_comes_back() {
     let used = v["down"]["descent"]["outcome"]["propellant_used_kg"]
         .as_f64()
         .unwrap();
-    assert!(
-        (kg(&v, "comes_down_with_kg") - used - kg(&v, "landed_with_kg")).abs() < 1e-6,
-        "{v}"
-    );
+    let out = v["down"]["left_orbit"]["propellant_kg"].as_f64().unwrap();
+    let all = out + used + kg(&v, "landed_with_kg");
+    assert!((kg(&v, "comes_down_with_kg") - all).abs() < 1e-6, "{v}");
+    // The Moon's parking orbit is the planner's, a tenth of its radius up; leaving it takes some 30 to 40 m/s.
+    assert!((170_000.0..178_000.0).contains(&kg(&v, "orbit_m")), "{v}");
+    let burn = v["down"]["left_orbit"]["burn_m_s"].as_f64().unwrap();
+    assert!((25.0..45.0).contains(&burn), "{burn}");
+    let reached = &v["up"]["ascent"]["outcome"];
+    let low = reached["lowest_m"].as_f64().unwrap();
+    assert!((low - kg(&v, "orbit_m")).abs() < 5_000.0, "{reached}");
     let went_up = v["up"]["mass_kg"].as_f64().unwrap();
     let came_down = v["down"]["lander"]["mass_kg"].as_f64().unwrap() - used;
     assert!(
