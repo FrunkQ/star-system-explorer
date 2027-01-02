@@ -171,3 +171,36 @@ fn dump_jupiter() {
         std::fs::write(path, jupiter().to_string()).unwrap();
     }
 }
+
+#[test]
+fn snow_falls_under_a_giants_clouds_and_dries_up_or_melts_into_rain() {
+    // Jupiter's air with the water and the sulphur the Galileo probe and Juno put in it, which its plain fixture leaves out.
+    let mut c = serde_json::to_value(sse_weather::scenario::fixture("Jupiter")).unwrap();
+    c["gases"]["h2o"] = 0.0025.into();
+    c["gases"]["h2s"] = 8.0e-5.into();
+    let d = read(
+        serde_json::json!({"op":"weather","want":"from_here","conditions":c,"lat":5.0,"lon":0.0,"day":0.0}),
+    );
+    let deck = |has: &str| {
+        let all = d["decks"].as_array().unwrap();
+        all.iter()
+            .find(|k| k["condensate"].as_str().unwrap().contains(has))
+            .unwrap_or_else(|| panic!("no {has}"))
+            .clone()
+    };
+    let ammonia = deck("ammonia ice")["falls"].clone();
+    assert_eq!(ammonia["kind"], "snow");
+    let fell = f(&ammonia["way"]["base_m"]) - f(&ammonia["way"]["dries_m"]);
+    assert!((300.0..8000.0).contains(&fell), "{ammonia}");
+    // The deep water cloud's snow melts, and its rain dries up far under it: nothing to land on.
+    let water = deck("water")["falls"].clone();
+    assert!(water["way"]["melts_m"].is_number(), "{water}");
+    let fell = f(&water["way"]["base_m"]) - f(&water["way"]["dries_m"]);
+    assert!((1000.0..40_000.0).contains(&fell), "{fell} {water}");
+    // A solid two gases make: no one has measured how its grains grow, so nothing is said to fall.
+    assert!(deck("ammonium").get("falls").is_none(), "{}", d["decks"]);
+    let named = d["named"].as_array().unwrap();
+    assert!(named
+        .iter()
+        .any(|n| n["label"] == "The ammonia snow dries up"));
+}

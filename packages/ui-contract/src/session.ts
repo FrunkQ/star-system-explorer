@@ -704,8 +704,12 @@ export interface ViewSession {
   tagsIn?(scope?: string): Promise<{ ok: true; tags: import("./tags.ts").TagsRead } | { ok: false; message: string }>;
   /** TG10: the words for every tag this seat's packs and its copy of the campaign name, by tag id: what a player reads. */
   tagWords?(): Promise<Record<string, string>>;
+  /** TG16: what this screen knows its tags wear, by tag: a colour, and the name of a picture. */
+  tagLooks?(): Promise<Record<string, { colour?: string; image?: string; mute?: string; off?: true }>>;
+  /** TG16: the colour a tag group gives its tags, and what else they carry; an empty text takes one away. GM only. */
+  editTagGroup(g: { id: string; colour?: string; carries?: Record<string, string> }): Promise<{ ok: true } | { ok: false; message: string }>;
   /** TG10: name, colour, group or take off the list one of the campaign's own tags (kernel `edit_tag`); what is left out stays. */
-  editTag(t: { id: string; label?: string; about?: string; colour?: string; group?: string; group_label?: string; gone?: boolean }): Promise<{ ok: true } | { ok: false; message: string }>;
+  editTag(t: { id: string; label?: string; about?: string; colour?: string; carries?: Record<string, string>; group?: string; group_label?: string; gone?: boolean }): Promise<{ ok: true } | { ok: false; message: string }>;
   /** NM6: every name a thing has, by layer (kernel `read_names`); a player seat sees only the layers its view discloses. */
   readNames(address: string): Promise<{ ok: true; value: import("./names.ts").NamesRead } | { ok: false; code: string; message: string }>;
   /** GZM1: every name given to a galaxy, by its address (`read_names` with `kinds`). Empty for a player's seat. */
@@ -1628,13 +1632,13 @@ export class Session implements ViewSession {
     return () => void this.#reopened.splice(this.#reopened.indexOf(listener) >>> 0, 1);
   }
 
-  async [MAKE_COPY](whose: Whose, since?: string): Promise<{ head: string; copy: Json }> {
+  async [MAKE_COPY](whose: Whose, since?: string): Promise<{ head: string; copy: Json; images: string[] }> {
     // Counted with the background's reads: no view of the GM's waits on it, and a press goes ahead of it. It goes ahead
     // of the GM's own queued sums: what a screen is told waits for its copy, and in its turn behind a voyage's sums the
     // players' header said the ship had arrived over 15 s late (31 Dec 2026).
     const r = await this.#track(() => this.#ahead(() => call(this.#client, { op: "audience_copy", ...whose, ...(since ? { since } : {}) } as Json)), true);
     if (r.type !== "copy_made") throw new Error(String(r.message ?? JSON.stringify(r)));
-    return { head: String(r.head), copy: r.copy as Json };
+    return { head: String(r.head), copy: r.copy as Json, images: (r.images as string[] | undefined) ?? [] };
   }
 
   async [TAKE_COPY](copy: Json, stack?: { added: unknown[]; campaign: unknown }): Promise<{ ok: true; head: string } | { ok: false; message: string }> {
@@ -2567,7 +2571,31 @@ export class Session implements ViewSession {
     return Object.fromEntries([...packs, ...(r.type === "campaign_tags_listed" ? of((r.pack as { tags?: unknown } | undefined)?.tags) : [])]);
   }
 
-  async editTag(t: { id: string; label?: string; about?: string; colour?: string; group?: string; group_label?: string; gone?: boolean }): Promise<{ ok: true } | { ok: false; message: string }> {
+  async tagLooks(): Promise<Record<string, { colour?: string; image?: string; mute?: string; off?: true }>> {
+    type Look = { colour?: string; carries?: Record<string, string> };
+    type Block = { groups?: (Look & { id: string })[]; tags?: (Look & { id: string; group?: string })[] };
+    const r = await this.#call({ op: "campaign_tags" });
+    const own = r.type === "campaign_tags_listed" ? (r.pack as { tags?: Block; worn?: Record<string, Look> } | undefined) : undefined;
+    const blocks = [...this.stack().base.flatMap((p) => (p.provides as { other?: { tags?: Block } } | undefined)?.other?.tags ?? []), ...(own?.tags ? [own.tags] : [])];
+    const groups = new Map(blocks.flatMap((b) => b.groups ?? []).map((g) => [g.id, g]));
+    const out: Record<string, { colour?: string; image?: string; mute?: string; off?: true }> = {};
+    const put = (id: string, t: Look, g?: Look) => {
+      const [colour, image, mute] = [t.colour ?? g?.colour, t.carries?.image ?? g?.carries?.image, t.carries?.mute ?? g?.carries?.mute];
+      const off = (t.carries?.off ?? g?.carries?.off) === "yes";
+      if (colour || image || mute || off) out[id] = { ...(off ? { off: true as const } : {}), ...(colour ? { colour } : {}), ...(image ? { image } : {}), ...(mute ? { mute } : {}) };
+    };
+    for (const t of blocks.flatMap((b) => b.tags ?? [])) put(t.id, t, groups.get(t.group ?? t.id.split(".")[0]!));
+    for (const [id, l] of Object.entries(own?.worn ?? {})) put(id, l);
+    return out;
+  }
+
+  async editTagGroup(g: { id: string; colour?: string; carries?: Record<string, string> }): Promise<{ ok: true } | { ok: false; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, message: "the game master keeps the tags" };
+    const w = await this.#write("edit_tag_group", g as unknown as Record<string, Json>);
+    return !w.ok ? { ok: false, message: w.message } : w.reply.type === "tag_group_edited" ? { ok: true } : { ok: false, message: JSON.stringify(w.reply) };
+  }
+
+  async editTag(t: { id: string; label?: string; about?: string; colour?: string; carries?: Record<string, string>; group?: string; group_label?: string; gone?: boolean }): Promise<{ ok: true } | { ok: false; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, message: "the game master keeps the tags" };
     const w = await this.#write("edit_tag", t as unknown as Record<string, Json>);
     return !w.ok ? { ok: false, message: w.message } : w.reply.type === "tag_edited" ? { ok: true } : { ok: false, message: JSON.stringify(w.reply) };

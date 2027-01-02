@@ -659,7 +659,7 @@ crates/sse-surface/src/named.rs plumbing 2 grew 2026-12-27: the middle of a grou
 crates/sse-surface/src/ocean_cover.rs plumbing 2 grew 2026-12-30: draws each gyre, and each ring current right round a world, as lines on the map; the warmth, speed and steering are blocks (OC1, OC3)
 crates/sse-surface/src/plates.rs plumbing 5 grew 2026-12-27: the grid of cells, a random first pattern, plates turned about their poles and their edges found; the laws are blocks
 crates/sse-surface/src/pools.rs plumbing 3 grew 2026-12-31: whether a place lies in a pool (TS2), a place on a circle round a pool's middle, and how closely a drawn level follows a bank; the bank's shape is code block sse.landform.shore_profile (TS1)
-crates/sse-surface/src/rain.rs plumbing 7 grew 2026-12-28: the rain grid (RN1): reads the climate and its blocks onto it, smooths its ground, moves the wind belts with the season, steps the solver, solves a ring, and moves shares between two grids; every law in it is a block; the rain block read off a table for the solver
+crates/sse-surface/src/rain.rs plumbing 8 grew 2027-01-01: the rain grid (RN1): reads the climate and its blocks onto it, smooths its ground, moves the wind belts with the season, steps the solver, solves a ring, and moves shares between two grids; every law in it is a block; the rain block read off a table for the solver; WX7, a block's power undone by halving (how dry the air is over land that gets little rain)
 crates/sse-surface/src/rays.rs plumbing 1 grew 2026-12-27: lays a crater's rays out at random bearings; how far and how thick are blocks
 crates/sse-surface/src/regimes.rs plumbing 5 grew 2026-12-27: edges as cosines, where a place lies from a line or a band, places counted; the shapes are code blocks
 crates/sse-surface/src/rivers.rs plumbing 2 grew 2026-12-27: a point along a great circle, and the walk down the drainage lines near a site; the laws are blocks
@@ -688,9 +688,10 @@ crates/sse-weather/src/formations.rs plumbing 3 grew 2026-12-27: RB6w, a positio
 crates/sse-weather/src/giants.rs plumbing 9 grew 2026-12-27: RB6w, a table read between its rows, a search and levels in pressure round laws that are blocks, a drift round a latitude circle, polygon sides, flat maps round a storm and ellipses
 crates/sse-weather/src/hooks.rs plumbing 1 grew 2026-12-27: RB6w, a storm the GM places, stepped along the steering wind
 crates/sse-weather/src/mixing.rs plumbing 2 grew 2026-12-27: RB6w, doublings the picture can show, from its pixels; one tridiagonal solve, its rates from blocks
-crates/sse-weather/src/place.rs plumbing 1
+crates/sse-weather/src/place.rs plumbing 2 grew 2027-01-01: WX7, the patch of ground a storm comes to and its draw each day
 crates/sse-weather/src/rules.rs plumbing 1 grew 2026-12-27: RB6w, geometry, a point of a flat picture put back on the sphere
 crates/sse-weather/src/sound_air.rs plumbing 2
 crates/sse-weather/src/stirred.rs plumbing 2 grew 2026-12-27: RB6w, the path solver's step control; the singular value and determinant of a 2 by 2 map
 crates/sse-weather/src/synoptic.rs plumbing 6 grew 2026-12-27: RB6w, noise summed and blended over slices, distance from a drawn curve, the normal curve and its inverse, and the older mark
+crates/sse-weather/src/way_down.rs plumbing 2 grew 2027-01-01: WX7, the slope of the sheet's vapour curve by a small step; the length of a step down the air
 crates/sse-weather/src/zonal.rs plumbing 1 grew 2026-12-27: RB6w, a storm's track stepped along the climate's wind

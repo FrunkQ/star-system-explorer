@@ -59,6 +59,8 @@ export interface Vocab {
   fields: Record<string, FieldWords>;
   kinds?: Record<string, string>;
   tags?: Record<string, string>;
+  /** What a tag wears, by tag (TG16): its colour and its picture, only of those this screen has been told of. */
+  tag_looks?: Record<string, { colour?: string; picture?: import("./tags.ts").TagPicture; /** What its category keeps quiet, as it is carried. */ mute?: string; /** Its group is turned off: it is not shown at all. */ off?: true }>;
 }
 
 export type FactText =

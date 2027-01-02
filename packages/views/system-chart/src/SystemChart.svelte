@@ -7,8 +7,8 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, hudShows, hudLayerOn, hudOn, placeLabels, textWidth, DEFAULT_VIEW, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
-  import { coverOf, sameCover } from "../../../renderer/src/index.ts";
+  import { readShapes, type SmallShape, pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, hudShows, hudLayerOn, hudOn, placeLabels, textWidth, DEFAULT_VIEW, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { coverOf, sameCover, smallBodyOutline } from "../../../renderer/src/index.ts";
   import { SYSTEM_CHART_CONTROLS } from "./controls.ts";
   import RangeRings from "./RangeRings.svelte";
   import FlightHud from "./FlightHud.svelte";
@@ -69,6 +69,13 @@
   const framed = $derived(frame ? scene.subjects.find((s) => s.address === frame) : undefined);
   const centre = $derived(framed ?? star);
   const orbiting = $derived(centre ? childrenOf(scene, centre.address) : []);
+  // A body too small to be round is drawn in its own outline (issue 1564), the same lump its globe is.
+  let lumps = $state.raw(new Map<string, SmallShape>());
+  $effect(() => {
+    const [sys, subs] = [scene.system, orbiting];
+    untrack(() => void readShapes(ctx.session, sys, subs, () => scene.system === sys).then((m) => scene.system === sys && m.size && (lumps = new Map([...lumps, ...m]))));
+  });
+  const formOf = (s: SceneSubject) => (lumps.has(s.address) ? smallBodyOutline(lumps.get(s.address)!, s.address) : null);
   const moonsOf = (s: SceneSubject) => childrenOf(scene, s.address).length;
   $effect(() => {
     const sel = ctx.workspace.selection;
@@ -718,10 +725,10 @@
             <circle class="hit" cx={x} cy={y} r={hitRadius(i, m.size)} />
             {#if pencilOn && !atCentre && !knows(s)}
               <!-- Pencil (SV3, the shared pencil kit): the mark of a body the table does not know is quiet, inside a thin dotted ring. -->
-              <g data-pencil><Pencilled pen={penOf("gm_only")} cx={x} cy={y} r={markExtent(m)}><Mark mark={m} cx={x} cy={y} {prefix} /></Pencilled></g>
+              <g data-pencil><Pencilled pen={penOf("gm_only")} cx={x} cy={y} r={markExtent(m)}><Mark mark={m} cx={x} cy={y} {prefix} form={formOf(s)} /></Pencilled></g>
             {:else}
               <!-- The mark lifts a little under the pointer (dynamic minimalism): a body answers before it is pressed. -->
-              <g class="lift" style="transform-origin: {x}px {y}px"><Mark mark={m} cx={x} cy={y} {prefix} /></g>
+              <g class="lift" style="transform-origin: {x}px {y}px"><Mark mark={m} cx={x} cy={y} {prefix} form={formOf(s)} /></g>
             {/if}
             {#each { length: on("moons") ? Math.min(moons, 4) : 0 } as _, k (k)}
               {@const [mx, my] = polar(x, y, markExtent(m) + 5, 200 + k * 28)}
@@ -730,7 +737,7 @@
             {#if sel}<circle class="sel" cx={x} cy={y} r={Math.max(markExtent(m) + 4, m.size * 2 + 6)} />{/if}
             {#if drag?.address === s.address}
               {@const [gx, gy] = polar(cx, cy, rr(drag.a_au), s.orbit!.phase_deg)}
-              <g class="ghost" data-ghost aria-hidden="true"><Mark mark={m} cx={gx} cy={gy} {prefix} /></g>
+              <g class="ghost" data-ghost aria-hidden="true"><Mark mark={m} cx={gx} cy={gy} {prefix} form={formOf(s)} /></g>
               <text class="dragv" data-drag-readout data-caught={drag.caught ?? undefined} x={gx + m.size + 9} y={gy + m.size + 16}>{dist(drag.a_au)}{drag.caught && !drag.caught.startsWith("a round") ? ` · ${drag.caught}` : ""}</text>
             {/if}
           </g>

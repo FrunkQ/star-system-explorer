@@ -136,7 +136,8 @@ export class Listening {
 
   private rains(p: HeardPlace, n: HeardNow, aboard: boolean): void {
     const falls = p.falls;
-    if (!falls || falls.kind === "snow") return;
+    // Snow lands without a sound, and virga never reaches the ears.
+    if (!falls || falls.kind === "snow" || falls.kind === "virga") return;
     if (n.under_cloud) this.doing.push(`${fallingName(falls.kind, falls.of).toLowerCase()} ${aboard ? "on the hull" : "falling"}`);
     const loud = n.under_cloud ? rainLoudness(falls, p.air) * WEATHER.rain : 0;
     for (const id of [OPEN, ON_HULL] as const) {

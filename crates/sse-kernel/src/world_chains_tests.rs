@@ -339,6 +339,21 @@ fn a_condition_may_read_a_class_a_tag_put_on_by_hand_and_tidal_locking() {
     load(&mut k, items.into());
     let r = read(&mut k);
     assert_eq!(r["evidence"][&mars]["body.albedo"]["evidence"], "own-chain");
+    // Its group put out of sight (TG16) changes what screens show, and no more.
+    for e in [
+        json!({"op": "edit_tag", "id": "haunted", "label": "Haunted", "group": "mood",
+               "group_label": "Mood"}),
+        json!({"op": "edit_tag_group", "id": "mood", "carries": {"off": "yes"}}),
+    ] {
+        let r = send(&mut k, e);
+        assert_ne!(r["type"], "error", "{r}");
+    }
+    assert_eq!(
+        starts_for(&mut k, tag("haunted")),
+        std::slice::from_ref(&mars)
+    );
+    let r = read(&mut k);
+    assert_eq!(r["evidence"][&mars]["body.albedo"]["evidence"], "own-chain");
     assert_eq!(r["facts"][&earth], before["facts"][&earth]);
 }
 
