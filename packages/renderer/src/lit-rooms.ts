@@ -17,6 +17,13 @@ import type { LanderPaint } from "./surface-lander.ts";
 
 /** How bright the brightest wall of a lit room is, candela per square metre: a well lit office's (fudge register, IL1-indoor-lights). */
 export const ROOM_NITS = 150;
+/** The same of a cabin whose crew fly in the dark, its lights down so they can see out: a dimmed instrument panel's (fudge register, TV22-night-flight). */
+export const CABIN_NIGHT_NITS = 0.5;
+/** A flying craft's rooms, cd/m²: turned down as its star goes down where it flies (`star_z`: the sine of its height), full by day. */
+export function cabinNits(star_z: number): number {
+  const day = Math.min(1, Math.max(0, (star_z + 0.1) / 0.2));
+  return CABIN_NIGHT_NITS * (ROOM_NITS / CABIN_NIGHT_NITS) ** day;
+}
 /** How far a lit pane stands off the one it is laid over, m. */
 const PROUD_M = 0.02;
 const DARK_PANE = [0.025, 0.028, 0.03] as const;
