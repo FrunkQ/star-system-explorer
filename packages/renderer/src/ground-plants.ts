@@ -193,7 +193,8 @@ export function plantOfCell(life: PlantLife, seed: number, face: number, storey:
     // Wood needs water: on dry ground bushes are low and far apart. A world set to grow thicker keeps what it was set to.
     const fed = life.look.growth ? 1 : Math.min(1, g.moist / BUSH_WET);
     h = k.height_m * bigger(life, storey, k) * (0.5 + 0.7 * size) * fed;
-    share = life.growth.bushes * g.low * fed;
+    // Each crown covers `fed` squared as much, and `fed` as many stand.
+    share = life.growth.bushes * g.low * fed ** 3;
   } else if (storey === "ground") {
     h = k.height_m * bigger(life, storey, k) * (0.6 + 0.6 * size) * (0.45 + 0.55 * Math.sqrt(g.low));
     share = g.low;

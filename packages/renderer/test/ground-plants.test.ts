@@ -106,13 +106,13 @@ test("bushes on dry ground are low and far apart, unless the world is set to gro
     const got = [];
     for (let j = 0; j < 80; j++) for (let i = 0; i < 80; i++) got.push(plantOfCell(life, 7, 2, "bush", 90000 + i, 90000 + j, SPACING, everywhere({ moist, low: 0.63, closure: 0, canopy_m: 0 })));
     const all = got.filter((p) => p !== null);
-    return { crowns: all.reduce((s, p) => s + p.w * p.w, 0), tallest: Math.max(...all.map((p) => p.h)) };
+    return { count: all.length, tallest: Math.max(...all.map((p) => p.h)) };
   };
   const wet = stand(bushy, 0.7);
   const dry = stand(bushy, 0.235);
   assert.ok(wet.tallest > 3, `${wet.tallest}`);
   assert.ok(dry.tallest < 1.4, `${dry.tallest} m tall on dry ground`);
-  assert.ok(dry.crowns < 0.5 * wet.crowns, `${dry.crowns} of ${wet.crowns}`);
+  assert.ok(dry.count > 0 && dry.count < 0.5 * wet.count, `${dry.count} of ${wet.count} bushes`);
   const thick = { ...bushy, growth: { id: "jungle", leaf: 3, apart: 1.2, bushes: 0.4, floor: 0.3 } } as LivingLook;
   assert.equal(stand(thick, 0.235).tallest, stand(thick, 0.7).tallest);
 });
