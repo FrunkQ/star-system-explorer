@@ -1881,6 +1881,8 @@ fn logic_blocks_are_listed() {
 
 /// Triton's air is a hundred-thousandth of Earth's and reaches far up: the drop ships used to go round it until the time
 /// ran out. They come in steeper and land on their engines, and say why; the airless lander's way down is as it was.
+/// The Avocet is broad for its weight, so the air takes enough off it that its steeper entry ends well by itself: it lights
+/// its engines for the last of it, where the others must brake from orbit.
 #[test]
 fn drop_ships_come_down_on_triton() {
     let mut k = crate::Kernel::new();
@@ -1912,7 +1914,13 @@ fn drop_ships_come_down_on_triton() {
         let (d, name) = (&r["descent"], &lander["name"]);
         let o = &d["descent"]["outcome"];
         assert_eq!(o["result"], "landed", "{name}: {o}");
-        assert_eq!(o["method"], "engines-from-orbit", "{name}: {o}");
+        let way = if name == "Avocet light drop ship" {
+            "engines"
+        } else {
+            "engines-from-orbit"
+        };
+        assert_eq!(o["method"], way, "{name}: {o}");
+        assert_eq!(o["needs_engines"], true, "{name}: {o}");
         assert!(
             d["entry"]["flight_path_deg"].as_f64().unwrap() < -2.0,
             "{name}"
