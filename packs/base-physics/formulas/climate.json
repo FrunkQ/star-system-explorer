@@ -1923,6 +1923,100 @@
    }
   },
   {
+   "id": "sse.climate.equatorial_jet_edge",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "radius",
+     "letter": "a"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "latitude",
+     "letter": "p"
+    }
+   ],
+   "params": [
+    {
+     "param": "conducting_depth",
+     "letter": "D",
+     "default": 74000000.0,
+     "range": [
+      1000000.0,
+      1000000000.0
+     ],
+     "description": "how deep a hydrogen giant's winds reach times its gravity, m2/s2. They stop where squeezed hydrogen starts to conduct, near 1e5 bar, and in a hydrogen envelope the pressure at a depth goes as (depth times gravity) squared, so the product is one number for all of them. Set from Juno's gravity measurement on Jupiter: 3,000 km (Kaspi et al. 2018) at 24.8 m/s2. It gives Saturn 7,100 km against about 9,000 km measured (Galanti et al. 2019)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "radius",
+     "says": "the giant's radius"
+    },
+    {
+     "port": "gravity",
+     "says": "the giant's gravity"
+    }
+   ],
+   "references": [
+    "Duer, K., Galanti, E. and Kaspi, Y. 2024, Depth Dependent Dynamics Explain the Equatorial Jet Difference Between Jupiter and Saturn, Geophys. Res. Lett.: the equatorial flow reaches the latitude arccos(1 - L/R), which nearly coincides with the strongest retrograde wind on both planets. doi:10.1029/2023gl107354",
+    "Kaspi, Y., Galanti, E., Hubbard, W. B. et al. 2018, Jupiter's atmospheric jet streams extend thousands of kilometres deep, Nature. doi:10.1038/nature25793",
+    "Liu, J., Goldreich, P. M. and Stevenson, D. J. 2008, Constraints on deep-seated zonal winds inside Jupiter and Saturn, Icarus: conductivity stops the winds at 0.96 of Jupiter's radius and 0.86 of Saturn's. doi:10.1016/j.icarus.2007.11.036"
+   ],
+   "shown": "φ = arccos(1 − D / (g a))",
+   "equation": {
+    "name": "How far a gas giant's equatorial stream reaches",
+    "formula": "x = max(1 - D / (g * a), 0)\np = atan2(sqrt(1 - x * x), x)",
+    "inputs": {
+     "a": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "the giant's radius"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the giant's gravity"
+     },
+     "D": {
+      "kind": "model.conducting_depth",
+      "unit": "m2 s-2",
+      "name": "depth of the winds times gravity"
+     }
+    },
+    "outputs": {
+     "p": {
+      "kind": "orbit.angle_radians",
+      "unit": "1",
+      "name": "the latitude where the wind first turns fully westward"
+     }
+    },
+    "source": {
+     "text": "Duer, K., Galanti, E. and Kaspi, Y. 2024, Geophys. Res. Lett.",
+     "doi": "10.1029/2023gl107354",
+     "where": "section 3.2, the extent of the equatorial zonal flows; the depth's scaling with gravity is this project's reading of a hydrogen envelope"
+    },
+    "explain": {
+     "curious": "A gas giant's winds blow on deep cylinders round its spin axis, until the gas below is squeezed so hard that it conducts electricity and its magnetic field brakes them. The cylinder that just touches that depth marks the edge of the broad fast stream at the equator: near 17 degrees on Jupiter, and further on lighter Saturn.",
+     "science": "Flow outside the tangent cylinder forms one broad prograde jet; inside it the jets alternate at the Rhines scale. With pressure as density squared, pressure at a depth goes as (g L) squared, so the conducting level lies at L = D / g."
+    },
+    "examples": [
+     {
+      "a": 69900000.0,
+      "g": 24.79,
+      "D": 74000000.0,
+      "p": 0.2932998185261658
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.climate.rhines_jet_width",
    "version": "1.0.0",
    "cost": "trivial",

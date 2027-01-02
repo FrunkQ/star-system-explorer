@@ -229,6 +229,42 @@ pub fn mixing_profile(
 }
 
 // plumbing: one tridiagonal solve on the rows; the spreading rate and the renewal time come from their blocks.
+/// Rows a haze's sunlight is spread over, pole to pole (a quarter of a degree: a jet's step is a few rows wide).
+const HAZE_ROWS: usize = 720;
+
+/// A long-lasting haze's sunlight by latitude once the eddies have spread the haze (`sse.weather.eddy_mixing`) over
+/// its particles' life, and the jets that hold eddies have kept it apart (`sse.weather.barrier_hold`): strong eddies
+/// even it out within a band, and it steps at a jet they cannot cross, as Saturn's haze does at its polar hexagon
+/// (Sanz-Requena et al. 2018). `made` is evenly spaced from pole to pole, as the answer is.
+pub fn spread_by_eddies(
+    gs: &GiantSettings,
+    c: &Conditions,
+    l: &GiantLayout,
+    made: &[f64],
+    life_s: f64,
+) -> Vec<f64> {
+    let cores = jet_cores(gs, c, l);
+    let edges: Vec<f64> = (0..=HAZE_ROWS)
+        .map(|i| -90.0 + 180.0 * i as f64 / HAZE_ROWS as f64)
+        .collect();
+    let k: Vec<f64> = edges
+        .iter()
+        .map(|&lat| edge_mixing(gs, c, l, &cores, lat).0)
+        .collect();
+    let src: Vec<f64> = edges
+        .windows(2)
+        .map(|w| crate::colourants::sun_at(made, 0.5 * (w[0] + w[1])))
+        .collect();
+    let rows = spread_rows(&edges, &k, life_s, c.radius_m, &src);
+    // Back to points from pole to pole: each edge is the mean of the rows beside it.
+    (0..=HAZE_ROWS)
+        .map(|i| {
+            let (a, b) = (i.saturating_sub(1), i.min(HAZE_ROWS - 1));
+            0.5 * (rows[a] + rows[b])
+        })
+        .collect()
+}
+
 /// Old cloud's mean on each row, from the face's mean `src` on each row (south to north, `MIX_ROWS` of them):
 /// P − τ (1/cos φ) d/dy(cos φ K dP/dy) = S̄, one tridiagonal solve.
 pub fn mixed_rows(p: &MixingProfile, a_m: f64, src: &[f64]) -> Vec<f64> {
@@ -236,14 +272,25 @@ pub fn mixed_rows(p: &MixingProfile, a_m: f64, src: &[f64]) -> Vec<f64> {
     if n == 0 || p.k_m2_s.len() != n + 1 {
         return src.to_vec();
     }
-    let tau = p.renewal_days * DAY_S;
+    spread_rows(
+        &p.lat_edges_deg,
+        &p.k_m2_s,
+        p.renewal_days * DAY_S,
+        a_m,
+        src,
+    )
+}
+
+// plumbing: one tridiagonal solve on rows between `edges`, each edge with its spreading rate.
+fn spread_rows(edges: &[f64], k: &[f64], tau: f64, a_m: f64, src: &[f64]) -> Vec<f64> {
+    let n = src.len();
     let dy = m::PI * a_m / n as f64;
-    let ce = |i: usize| m::cos(p.lat_edges_deg[i] / DEG).max(0.0);
+    let ce = |i: usize| m::cos(edges[i] / DEG).max(0.0);
     let (mut lo, mut di, mut up) = (vec![0.0; n], vec![0.0; n], vec![0.0; n]);
     for i in 0..n {
-        let cc = m::cos(0.5 * (p.lat_edges_deg[i] + p.lat_edges_deg[i + 1]) / DEG).max(1e-9);
-        let s = ce(i) * p.k_m2_s[i] * tau / (cc * dy * dy);
-        let nn = ce(i + 1) * p.k_m2_s[i + 1] * tau / (cc * dy * dy);
+        let cc = m::cos(0.5 * (edges[i] + edges[i + 1]) / DEG).max(1e-9);
+        let s = ce(i) * k[i] * tau / (cc * dy * dy);
+        let nn = ce(i + 1) * k[i + 1] * tau / (cc * dy * dy);
         lo[i] = s;
         up[i] = nn;
         di[i] = 1.0 + s + nn;
