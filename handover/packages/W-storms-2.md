@@ -38,3 +38,13 @@ Cost: spots 0.3 ms, wakes and plumes under 3 ms, once a picture, natively; nothi
 ## Saturn south of 69 degrees S (GS1a): looked into, not a fault
 
 The graphics card's carrying and the processor's part by up to 25,000 km at 78 to 81 degrees S. At 192 places from 60 to 89 degrees S (WebGL2, this branch's Saturn table) their winds agree to 0.015 m/s and one step back to 50 m; poleward of 69 degrees, to 0.005 m/s and 20 m. The flow near 78 degrees S is chaotic: on the processor alone, a start moved by 1 km moves the read by 2,600 km (youngest read) to 21,600 km (oldest), middle values round that row. So neither answer is the right one, and no place is off by more than half the footprint the still reads there. At 76 degrees S, where the same start moves the oldest read 380 km, the two agree to 24 km. No change made.
+
+## Stored answers moved (2 Jan 2027, both storms packages together)
+
+Giants only, no rocky world; the generator epoch rises (`crates/sse-core/epochs/2027-01-02-giants-have-great-storms.md`).
+
+- `weather.json` (Jupiter's field) and `weather-giants.json` (all four: field and layout; Jupiter and Saturn also systems, eddies and flow): band strengths by latitude, the wide equatorial stream, and the new ovals, spots, barges, wakes and outbreaks.
+- `surface-regimes.json`: Jupiter's surface and tiles are painted from the same bands.
+- Engine: one line of `contract.jsonl` (Jupiter's weather systems), and Jupiter's lines in the areas climate, from-here, place-weather and sound. They read the same clouds.
+- `reach/G/`: twelve new files, one for each new block. No old one moved.
+- Renderer fixtures `carry.json` and `mixing.json`: the tables the drawing is held to, made again from the same kernel.
