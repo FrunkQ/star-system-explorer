@@ -149,8 +149,15 @@ try {
   await row.getByText(/The door is shutting: /).waitFor({ timeout: 30000 });
   assert.equal(await after(64 * 2), false, "it shuts, by itself");
   await hold("skiff-two", "in");
-  assert.equal(await after(64 * 2), true, "and opens for the one that comes");
-  step("a door shuts by itself and opens for a craft that comes");
+  // It was put there at once, so the door is open for it at the minute, and then shuts after it.
+  assert.equal(await after(64), true, "and opens for the one that comes");
+  assert.equal(await after(64 * 3), false, "and shuts after it");
+  // Let go, it has the door open until it is clear.
+  await row.locator("[data-detach]").first().click();
+  await row.locator("[data-attach-to]").waitFor({ timeout: 30000 });
+  assert.equal(await after(64), true, "it opens for one that goes");
+  assert.equal(await after(64 * 2000), false, "and shuts behind it");
+  step("a door is shut by hand, and opens and shuts by itself for craft that come and go");
   await put("kittiwake", "Drop One");
   assert.match(await hold("drop-one", "no"), /Too big for the door: it wants .* by .*, and the door is 22 m by 8 m/);
   assert.match(await card.locator(".prose").first().innerText(), /outside Mother/i);

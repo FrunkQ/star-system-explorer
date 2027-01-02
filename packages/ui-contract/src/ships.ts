@@ -286,6 +286,8 @@ export interface DoorThere {
   visitors: boolean;
   /** Its part turns by itself now, so nothing goes in. */
   turns: boolean;
+  /** How long it takes to open or to shut, seconds. */
+  takes_s: number;
   /** For a visitor: whether it goes in, stands part of the way out, or does not go through; null where either is not measured. */
   fit?: { goes: "in" | "part" | "no"; out_m: number; wants_m: [number, number]; holds: number } | null;
 }

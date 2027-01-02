@@ -16,18 +16,27 @@ arriving ships; the GM can untick any door to keep it shut). Asked for by the th
   and in the floor plan beside the gate's button.
 - **One door asked to move**: `ask_door` writes the fact `construct.doors`, which wins over the craft's state for that door alone, until
   the craft is put in another state. It takes the time the craft's own states give that door, or 60 s. `doors_of` says how each door
-  stands, whether it opens for visitors, and what of a given craft goes in.
+  stands, how long it takes, whether it opens for visitors, and what of a given craft goes in.
+- **What opened by itself shuts by itself** (rule agreed 2 Jan with the coordinator and the fuel trips thread): after the last visitor is
+  through. What somebody opened or shut by hand, or by the craft's state, stays as they left it. The fact keeps both apart: `hand`, and
+  `visits`, one for each craft it opens for, from when until it is through. How the door stands is worked out from those (`doors::stands`,
+  `doorStand` on the screens, both held to `door-stands.json`), so nothing has to be written when it shuts.
+- **Orders are planned in any order**, so an ask is also written into each later writing of the same craft's doors.
+- **A visitor is kept under a code, not its name**: a player who knows a carrier reads its doors, and may not know who calls there.
 - **The card**: a shut door that opens for visitors is offered as readily as an open one, and is asked to open as the craft is attached.
-  "Open it now" and "Shut it" move that door alone.
+  "Open it now" and "Shut it" move that door alone. Let go, a craft inside has the door opened: on Play it waits for it, on Edit it is out
+  at once. The door shuts when the craft is clear, by the push it was given; one given no push keeps it open.
 
 ## For an order
 
-`doors_of {address, visitor, at_s}` gives each door's `fit`. `ask_door {address, door, open: true, visitor: true, at_s}` answers `granted`,
-and `there_s`, when it stands open; a door kept shut answers `granted: false` with `why` in words, and nothing is written. Attach at `there_s`.
+`doors_of {address, visitor, at_s}` gives each door's `fit` and `takes_s`. `ask_door {address, door, open: true, visitor: "<ship>",
+through_s, at_s}` answers `granted`, and `there_s`, when it stands open; a door kept shut answers `granted: false` with `why` in words, and
+nothing is written. Attach at `there_s`. The door shuts from `through_s`. Without it the door stays open for that ship, which then asks
+again with a `through_s`, or with `open: false`. The same ask again by the same ship takes the place of its own.
 
 ## Not done
 
-- A door that opened for a visitor is not shut again by itself.
+- An order taken back leaves its ask of the door where it is, unless it says `open: false` for its ship.
 - Designs in packs from the store have no sizes until they are kept again, so their fit is not known yet to the kernel.
 - While a door asked to move is on its way it is drawn as it was, then as it is.
 

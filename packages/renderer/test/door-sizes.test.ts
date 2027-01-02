@@ -3,10 +3,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
-import { doorsStand, packDesigns, stackPalette, withDoorsAs, type ShipState } from "../../ui-contract/src/index.ts";
+import { doorStand, doorsStand, type DoorAsk, packDesigns, stackPalette, withDoorsAs, type ShipState } from "../../ui-contract/src/index.ts";
 import { acrossOf, designSizes, doorwayOf, withSizes } from "../src/door-sizes.ts";
 import type { DoorSide } from "../src/doors.ts";
-import { doorPlaces, insideOf } from "../src/inside.ts";
+import { doorPlaces, insideOf, doorOfPort, wayClear } from "../src/inside.ts";
 import type { BuildRecipe, BuiltPart } from "../src/ship-build.ts";
 import { spaceModel, type SpaceModel } from "../src/space-built.ts";
 import type { V3 } from "../src/space-stand.ts";
@@ -70,7 +70,7 @@ test("a design is measured in each of its states, with its doors, and the skiff 
 test("one door asked to open stands open once it is there, and nothing else of the ship moves", () => {
   const d = designs.find((x) => x.design.id === "gannet")!.design;
   const shut = d.states!.find((s) => s.id === "doors-shut")!;
-  const asked = { hangar: { open: true, since_s: 100, s: 60, in: "doors-shut" } };
+  const asked = { hangar: { s: 60, hand: { open: true, since_s: 100, in: "doors-shut" } } };
   const at = (now_s: number, state = "doors-shut") => doorsStand(asked, state, now_s);
   assert.deepEqual(at(130), { poses: { hangar: "shut" }, due_s: 160 }, "on its way it is drawn as it was");
   assert.deepEqual(at(160), { poses: { hangar: "open" }, due_s: Infinity });
@@ -90,4 +90,23 @@ test("sizes are always of the build they stand beside", () => {
   const old = withSizes({ ...d, sizes: { across_m: { "": [1, 1, 1] } } }, palette);
   assert.deepEqual(old.sizes, designSizes(buildOf(d), d.states!, palette));
   assert.equal("sizes" in withSizes({ ...d, sizes: { across_m: {} } }, null), false, "with no parts to read, none are said");
+});
+
+test("a door stands as the kernel says it does, for everyone it was asked to open for", () => {
+  const file = JSON.parse(readFileSync(new URL("./door-stands.json", import.meta.url), "utf8")) as { state: string; cases: { say: string; asked: DoorAsk; at: [number, boolean | null, boolean, number | null][] }[] };
+  for (const c of file.cases)
+    for (const [now, open, moving, due] of c.at) assert.deepEqual(doorStand(c.asked, file.state, now), open === null ? null : { open, moving, due_s: due ?? Infinity }, `${c.say}, at ${now}`);
+});
+
+test("one that goes out of a door is clear of it by its own size and the way to the door", () => {
+  const d = designs.find((x) => x.design.id === "gannet")!.design;
+  const on = model(buildOf(d), d.states![0]!)!;
+  const own = model(buildOf(designs.find((x) => x.design.id === "dunnock")!.design))!;
+  const door = doorPlaces(on)[0]!;
+  const { berth } = insideOf(on, door, own, []);
+  const way = wayClear(on, door, own, berth);
+  assert.ok(way > own.radius_m && way < 2 * on.radius_m, `${way} m`);
+  assert.equal(doorOfPort([door], `${door.id}-3`), door);
+  assert.equal(doorOfPort([door], `${door.id}-side`), undefined);
+  assert.equal(doorOfPort([door], null), undefined);
 });

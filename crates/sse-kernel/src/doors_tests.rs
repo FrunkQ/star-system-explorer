@@ -89,7 +89,7 @@ fn doors(k: &mut Kernel, who: &str, visitor: Option<&str>, at_s: i64) -> Vec<J> 
 fn open(k: &mut Kernel, who: &str, door: &str, visitor: bool, at_s: i64) -> J {
     ask(
         k,
-        json!({"op": "ask_door", "address": who, "door": door, "open": true, "visitor": visitor, "at_s": at_s}),
+        json!({"op": "ask_door", "address": who, "door": door, "open": true, "visitor": visitor.then_some(SKIFF), "at_s": at_s}),
     )
 }
 
@@ -185,4 +185,129 @@ fn a_garage_is_shut_until_a_visitor_comes() {
         doors(&mut k, BASE, None, t + 60)[0]["stands"],
         json!({"open": true})
     );
+}
+
+/// One ask for a visitor: through at a second, or standing in the way.
+fn comes(k: &mut Kernel, who: &str, through: Option<i64>, at_s: i64) -> J {
+    let r = ask(
+        k,
+        json!({"op": "ask_door", "address": HOST, "door": "bow", "open": true, "visitor": who, "through_s": through, "at_s": at_s}),
+    );
+    assert_eq!(r["granted"], true, "{r}");
+    r
+}
+fn by_hand(k: &mut Kernel, open: bool, at_s: i64) -> J {
+    ask(
+        k,
+        json!({"op": "ask_door", "address": HOST, "door": "bow", "open": open, "at_s": at_s}),
+    )
+}
+/// Whether the bow door stands open all the way at each of these seconds.
+fn bow(k: &mut Kernel, at: &[i64]) -> Vec<bool> {
+    at.iter()
+        .map(|t| doors(k, HOST, None, *t)[0]["stands"]["open"] == true)
+        .collect()
+}
+
+#[test]
+fn it_shuts_by_itself_after_the_last_visitor_whatever_order_they_were_asked_in() {
+    let t = t0() + 100;
+    // The skiff is through at 200, the base's buggy comes at 100 and is through at 400.
+    let times = [t + 44, t + 45, t + 250, t + 399, t + 400, t + 460];
+    let want = vec![false, true, true, true, false, false];
+    let asks = [(SKIFF, t, t + 200), (BASE, t + 100, t + 400)];
+    for turn in [[0, 1], [1, 0]] {
+        let mut k = campaign();
+        for i in turn {
+            let (who, at, through) = asks[i];
+            comes(&mut k, who, Some(through), at);
+        }
+        assert_eq!(bow(&mut k, &times), want, "{turn:?}");
+    }
+    // And the long stay first, the short one in the middle of it.
+    for turn in [[0, 1], [1, 0]] {
+        let asks = [(SKIFF, t, t + 400), (BASE, t + 100, t + 200)];
+        let mut k = campaign();
+        for i in turn {
+            comes(&mut k, asks[i].0, Some(asks[i].2), asks[i].1);
+        }
+        assert_eq!(bow(&mut k, &times), want, "{turn:?}");
+    }
+}
+
+#[test]
+fn a_door_left_by_hand_stays_as_it_was_left() {
+    let (mut k, t) = (campaign(), t0() + 100);
+    by_hand(&mut k, true, t);
+    // Open already: the visitor is let in, and the door is not its to shut.
+    let r = comes(&mut k, SKIFF, Some(t + 200), t + 100);
+    assert_eq!((&r["there_s"], &r["event_id"]), (&json!(t + 100), &J::Null));
+    assert_eq!(bow(&mut k, &[t + 150, t + 500]), [true, true]);
+    // Opened by hand while it stands open for somebody: it does not move, and stays.
+    let mut k = campaign();
+    comes(&mut k, SKIFF, Some(t + 200), t);
+    by_hand(&mut k, true, t + 100);
+    assert_eq!(bow(&mut k, &[t + 99, t + 100, t + 201, t + 900]), [true; 4]);
+    // Shut by hand in front of them: shut it is, until the next one comes.
+    let mut k = campaign();
+    comes(&mut k, SKIFF, Some(t + 500), t);
+    comes(&mut k, BASE, Some(t + 900), t + 700);
+    by_hand(&mut k, false, t + 100);
+    assert_eq!(
+        bow(
+            &mut k,
+            &[t + 99, t + 100, t + 300, t + 699, t + 800, t + 999]
+        ),
+        [true, false, false, false, true, false]
+    );
+}
+
+#[test]
+fn one_that_stands_in_the_way_keeps_it_open_until_it_says_so() {
+    let (mut k, t) = (campaign(), t0() + 100);
+    comes(&mut k, SKIFF, None, t);
+    comes(&mut k, BASE, Some(t + 200), t + 100);
+    assert_eq!(bow(&mut k, &[t + 300, t + 99_999]), [true, true]);
+    comes(&mut k, SKIFF, Some(t + 1000), t + 900);
+    assert_eq!(
+        bow(&mut k, &[t + 899, t + 999, t + 1000, t + 1045]),
+        [true, true, false, false]
+    );
+    // Or it says it is done; that never shuts it on another.
+    let mut k = campaign();
+    comes(&mut k, SKIFF, None, t);
+    comes(&mut k, BASE, Some(t + 400), t + 100);
+    let done = json!({"op": "ask_door", "address": HOST, "door": "bow", "open": false, "visitor": SKIFF, "at_s": t + 200});
+    assert_eq!(ask(&mut k, done)["granted"], true);
+    assert_eq!(bow(&mut k, &[t + 300, t + 400]), [true, false]);
+    let never = json!({"op": "ask_door", "address": HOST, "door": "bow", "open": true, "visitor": SKIFF, "through_s": t - 1, "at_s": t});
+    assert_eq!(ask(&mut k, never)["code"], "bad_value");
+}
+
+#[test]
+fn one_door_s_ask_is_not_forgotten_by_a_later_one_of_another_nor_names_who_called() {
+    let (mut k, t) = (campaign(), t0() + 100);
+    // Written first, dated later, and of the other door.
+    let r = ask(
+        &mut k,
+        json!({"op": "ask_door", "address": HOST, "door": "hold", "open": true, "at_s": t + 100}),
+    );
+    assert_eq!(r["granted"], true, "{r}");
+    comes(&mut k, SKIFF, Some(t + 300), t);
+    assert_eq!(
+        bow(&mut k, &[t + 90, t + 200, t + 300]),
+        [true, true, false]
+    );
+    assert_eq!(
+        doors(&mut k, HOST, None, t + 200)[1]["stands"]["open"],
+        true
+    );
+    let host: Address = HOST.parse().unwrap();
+    let st = k
+        .universe()
+        .unwrap()
+        .chronicle
+        .state_at(UniverseTime::seconds(t + 200));
+    let kept = serde_json::to_string(st.get(&host, "construct.doors").unwrap()).unwrap();
+    assert!(kept.contains("visits") && !kept.contains("skiff"), "{kept}");
 }

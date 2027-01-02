@@ -3034,18 +3034,19 @@ DK2: a craft's or a building's doors that another can go through, as they stand 
 
 ## `ask_door`
 
-DK2: ask one door to open or shut, nothing else on the craft moving. It takes its own time; `there_s` is when it is done. For a visitor (`visitor: true`) a door the game master keeps shut answers `granted: false` with the reason in words, and nothing is written; one that stands that way already, or is on its way, writes nothing either.
+DK2: ask one door to open or shut, nothing else on the craft moving. It takes its own time; `there_s` is when it is done. By hand it stays as it is left. For a craft that comes or goes (`visitor`, its address) it opens, and shuts by itself from `through_s`, or from the last one's with several; with no `through_s` it stays open until that craft asks again, with one or with `open: false`. A door open already, by hand or by the craft's state, is left alone. One the game master keeps shut answers `granted: false` with the reason in words, and nothing is written.
 
 - light, writes (shared); touches system, flights, record; needs gm; settling
 - Answers: `door_asked`
-- Edge: one universe event
+- Edge: one universe event, and one for each later ask of its doors already written
 
 | argument | type | | what |
 |---|---|---|---|
 | `address` | address | required |  |
 | `door` | text | required | The key of the part it is in. |
 | `open` | true or false | required |  |
-| `visitor` | true or false | optional |  |
+| `visitor` | text | optional |  |
+| `through_s` | integer (seconds) | optional | When that craft is through the door. |
 | `at_s` | date (universe seconds) | required |  |
 
 ## `destroy_craft`

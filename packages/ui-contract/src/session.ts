@@ -449,8 +449,8 @@ export interface ViewSession {
   shipAtWorld(ask: import("./ship-at-world.ts").ShipAtWorldAsk): Promise<{ ok: true; report: import("./ship-at-world.ts").ShipAtWorldReport } | { ok: false; code: string; message: string }>;
   /** DK2: the doors of a craft or a building that another can go through, as they stand; with `visitor`, how that one goes behind each (`fit` null: not known yet). */
   doorsOf?(ask: { address: string; visitor?: string; at_s: number }): Promise<{ ok: true; doors: import("./ships.ts").DoorThere[] } | { ok: false; code: string; message: string }>;
-  /** DK2: ask one door to open or shut, nothing else of the craft moving. `opens: false` says why not. GM only. */
-  askDoor?(ask: { address: string; door: string; open: boolean; visitor?: boolean; at_s: number }): Promise<{ ok: true; granted: boolean; there_s?: number; why?: string } | { ok: false; code: string; message: string }>;
+  /** DK2: ask one door to open or shut, nothing else of the craft moving. By hand it stays as it is left; for a `visitor` it shuts by itself from `through_s`, or with none stays open until that one asks again. `granted: false` says why not. GM only. */
+  askDoor?(ask: { address: string; door: string; open: boolean; visitor?: string; through_s?: number; at_s: number }): Promise<{ ok: true; granted: boolean; there_s?: number; why?: string } | { ok: false; code: string; message: string }>;
   /** AT1: `address` held by `on` at the place its berth says (renderer berth.ts), and let go again; both in the flight logs. GM only. */
   attachCraft(ask: { address: string; on: string; place: "front" | "behind" | "inside" | "hull" | "outside"; port?: string; own_port?: string; /** Where the builds meet; none at a structure's dock. */ berth?: NonNullable<NonNullable<import("./ships.ts").ShipNow["held"]>["berth"]> & { come?: { at_m: [number, number, number]; x: [number, number, number]; y: [number, number, number]; clear_m: number; over_s: number } }; heading?: import("./ships.ts").HeadingSaid; ends?: import("./ships.ts").LineEnds; made?: import("./ships.ts").LineMade; system: string; at_s: number }): Promise<{ ok: true; notes: string[] } | { ok: false; code: string; message: string }>;
   /** AT3: which way a free craft points and how fast it turns, from an exact second (kernel `point_construct`). GM only. */
@@ -2260,9 +2260,9 @@ export class Session implements ViewSession {
     return r.type === "doors_are" ? { ok: true, doors: r.doors as unknown as import("./ships.ts").DoorThere[] } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async askDoor(ask: { address: string; door: string; open: boolean; visitor?: boolean; at_s: number }): ReturnType<NonNullable<ViewSession["askDoor"]>> {
+  async askDoor(ask: { address: string; door: string; open: boolean; visitor?: string; through_s?: number; at_s: number }): ReturnType<NonNullable<ViewSession["askDoor"]>> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the game master opens and shuts doors" };
-    const w = await this.#write("ask_door", { ...ask, at_s: Math.round(ask.at_s) });
+    const w = await this.#write("ask_door", { ...ask, ...(ask.through_s === undefined ? {} : { through_s: Math.ceil(ask.through_s) }), at_s: Math.round(ask.at_s) });
     if (!w.ok) return w;
     const r = w.reply as { granted?: boolean; there_s?: number; why?: string };
     return { ok: true, granted: !!r.granted, ...(r.there_s === undefined ? {} : { there_s: Number(r.there_s) }), ...(r.why ? { why: r.why } : {}) };

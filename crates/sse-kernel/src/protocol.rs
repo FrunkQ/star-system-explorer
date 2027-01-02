@@ -6155,10 +6155,13 @@ pub enum Request {
         at_s: i64,
     },
     /// DK2: ask one door to open or shut, nothing else on the craft moving. It
-    /// takes its own time; `there_s` is when it is done. For a visitor
-    /// (`visitor: true`) a door the game master keeps shut answers
-    /// `granted: false` with the reason in words, and nothing is written; one that stands
-    /// that way already, or is on its way, writes nothing either.
+    /// takes its own time; `there_s` is when it is done. By hand it stays as it
+    /// is left. For a craft that comes or goes (`visitor`, its address) it opens,
+    /// and shuts by itself from `through_s`, or from the last one's with several;
+    /// with no `through_s` it stays open until that craft asks again, with one or
+    /// with `open: false`. A door open already, by hand or by the craft's state,
+    /// is left alone. One the game master keeps shut answers `granted: false`
+    /// with the reason in words, and nothing is written.
     #[op(
         light,
         writes,
@@ -6166,7 +6169,7 @@ pub enum Request {
         needs = "gm",
         touches = "system flights record",
         answers = "door_asked",
-        edge = "one universe event"
+        edge = "one universe event, and one for each later ask of its doors already written"
     )]
     AskDoor {
         address: String,
@@ -6175,7 +6178,11 @@ pub enum Request {
         open: bool,
         #[serde(default)]
         #[ts(optional)]
-        visitor: Option<bool>,
+        visitor: Option<String>,
+        /// When that craft is through the door.
+        #[serde(default)]
+        #[ts(optional)]
+        through_s: Option<i64>,
         at_s: i64,
     },
     /// DS1: the game master destroys a craft at `at_s`. `cause` is how:
@@ -9013,7 +9020,7 @@ pub enum Response {
     },
     /// `doors_of`: each door's part (`key`, `part`), how it `stands` (`{open,
     /// moving?: {to_open, there_s}}`), whether it opens for `visitors`, whether its part `turns` by itself now,
-    /// and, asked for a visitor, its `fit` (`{goes: in | part | no, out_m, wants_m, holds}` or null).
+    /// how long it takes (`takes_s`) and, asked for a visitor, its `fit` (`{goes: in | part | no, out_m, wants_m, holds}` or null).
     DoorsAre {
         address: String,
         #[ts(type = "unknown[]")]

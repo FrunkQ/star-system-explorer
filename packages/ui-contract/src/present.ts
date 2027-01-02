@@ -40,7 +40,7 @@ const ALWAYS_DATES: ReadonlySet<string> = new Set(["epoch_s", "arrive_s", "depar
  * names count from a departure (a course's burns, hazards and slingshot pass, a computer strip's spans), so they are
  * left as they are (the kernel's own types say which: a log's dates are whole i64, a course's offsets are doubles).
  */
-const SCOPED_DATES: ReadonlySet<string> = new Set(["at_s", "from_s", "to_s"]);
+const SCOPED_DATES: ReadonlySet<string> = new Set(["at_s", "from_s", "to_s", "through_s"]);
 const DATED_PARTS: ReadonlySet<string> = new Set(["piece", "event", "legs"]);
 
 const TWO_53 = 2 ** 53;

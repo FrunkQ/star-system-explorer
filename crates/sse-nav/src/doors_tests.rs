@@ -47,10 +47,13 @@ fn a_door_stands_as_asked_else_as_its_state_says_else_as_built() {
     let shut: State = serde_json::from_value(json!({"id": "x", "poses": {"a": "shut"}})).unwrap();
     assert!(!open(&door, Some(&shut), None, 0.0).open);
     let asked = Asked {
-        open: true,
-        since_s: 100.0,
         s: 60.0,
-        within: Some("x".into()),
+        hand: Some(Hand {
+            open: true,
+            since_s: 100.0,
+            within: Some("x".into()),
+        }),
+        ..Asked::default()
     };
     let on_the_way = open(&door, Some(&shut), Some(&asked), 130.0);
     assert!(!on_the_way.open);
@@ -88,5 +91,30 @@ fn sizes_that_are_no_sizes_are_refused() {
     ] {
         let s: Sizes = serde_json::from_value(bad.clone()).unwrap();
         assert!(s.check().is_err(), "{bad}");
+    }
+}
+
+/// The screens' own reading of the same fact is held to the same file
+/// (renderer test `door-sizes.test.ts`).
+#[test]
+fn a_door_stands_as_the_screens_draw_it_for_everyone_it_opened_for() {
+    let all: J = serde_json::from_str(include_str!(
+        "../../../packages/renderer/test/door-stands.json"
+    ))
+    .unwrap();
+    let gate = part(json!({"key": "a", "part": "room-garage", "opening": "gate"}));
+    let x: State = serde_json::from_value(json!({"id": "x"})).unwrap();
+    for c in all["cases"].as_array().unwrap() {
+        let asked: Asked = serde_json::from_value(c["asked"].clone()).unwrap();
+        for r in c["at"].as_array().unwrap() {
+            let s = stands(&gate, Some(&x), Some(&asked), r[0].as_f64().unwrap());
+            let moving = r[2] == true;
+            let goes_to = s.moving.map_or(s.open, |m| m.to_open);
+            assert_eq!(goes_to, r[1] == true, "{} {r}: {s:?}", c["say"]);
+            assert_eq!(s.moving.is_some(), moving, "{} {r}: {s:?}", c["say"]);
+            if let Some(m) = s.moving {
+                assert_eq!(Some(m.there_s), r[3].as_f64(), "{} {r}", c["say"]);
+            }
+        }
     }
 }

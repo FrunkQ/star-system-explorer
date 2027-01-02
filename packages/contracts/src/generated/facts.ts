@@ -72,7 +72,7 @@ export const FACTS = {
   "construct.cargo_capacity": { shape: "number", unit: "kg", stability: "settled", describes: "cargo it can carry" },
   "construct.crew_max": { shape: "number", unit: "1", stability: "settled", describes: "most crew it can carry" },
   "construct.design": { shape: "map", stability: "settling", describes: "its design: a recipe, a kept build, or a named design (an object)" },
-  "construct.doors": { shape: "map", stability: "settling", describes: "its doors that were asked to open or shut by themselves, by the part each is in: open or not, when that began, how long it takes (s) and the state it stood in" },
+  "construct.doors": { shape: "map", stability: "settling", describes: "its doors that were asked to open or shut one by one, by the part each is in: how long it takes (s), how it was left by hand, and the craft it opens for, each from when and until it is through" },
   "construct.heading": { shape: "map", stability: "settling", describes: "the way it points: its forward and starboard directions, held to its orbit, the star or the sky" },
   "construct.length": { shape: "number", unit: "m", stability: "settled", describes: "length" },
   "construct.mass": { shape: "number", unit: "kg", stability: "settled", describes: "mass" },

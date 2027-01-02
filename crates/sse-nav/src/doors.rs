@@ -258,20 +258,92 @@ pub fn has_door(p: &BuiltPart, palette: &Palette) -> bool {
     p.door.is_some() || gate()
 }
 
-/// One door as it was last asked to stand, kept on the craft by the part's key
+/// One door as it was asked to stand, kept on the craft by the part's key
 /// (`construct.doors`): it wins over what the craft's state says of that door
-/// alone, so one door opens and nothing else on the ship moves.
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+/// alone, so one door opens and nothing else on the ship moves. What somebody
+/// asked by hand stays until they ask again; what it opens for a visitor lasts
+/// until the last of them is through.
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Asked {
-    pub open: bool,
-    /// When it began, seconds from the universe's present, and how long it takes.
-    pub since_s: f64,
+    /// How long it takes to open or to shut, seconds.
     pub s: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hand: Option<Hand>,
+    /// The craft it opens for, each by a code of its own.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub visits: BTreeMap<String, Visit>,
+}
+/// Opened or shut by hand. All dates are seconds from the universe's present.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Hand {
+    pub open: bool,
+    pub since_s: f64,
     /// The state the craft stood in: put in another since, its doors stand as
     /// that one says.
     #[serde(default, rename = "in", skip_serializing_if = "Option::is_none")]
     pub within: Option<String>,
+}
+/// One craft the door opens for: from when, and when that craft is through.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Visit {
+    pub from_s: f64,
+    /// None: it stands in the way until it says so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until_s: Option<f64>,
+    #[serde(default, rename = "in", skip_serializing_if = "Option::is_none")]
+    pub within: Option<String>,
+}
+impl Visit {
+    fn end_s(&self, s: f64) -> f64 {
+        self.until_s
+            .map_or(f64::INFINITY, |u| u.max(self.from_s + s))
+    }
+    /// Whether the door is still kept open for it, or on its way there.
+    pub fn holds(&self, s: f64, now_s: f64) -> bool {
+        self.from_s <= now_s && now_s < self.end_s(s)
+    }
+}
+
+/// One thing asked of a door, to be written at its date and again into every
+/// later writing of the same craft's doors, so the order they were asked in
+/// does not count.
+pub enum Ask {
+    Hand(Hand, f64),
+    Visit(String, Visit),
+}
+impl Asked {
+    /// This door with one more thing asked of it.
+    pub fn with(mut self, ask: &Ask) -> Asked {
+        match ask {
+            Ask::Hand(h, at_s) => {
+                if self.hand.as_ref().is_none_or(|x| x.since_s <= h.since_s) {
+                    self.hand = Some(h.clone());
+                    self.visits.retain(|_, v| v.from_s > *at_s);
+                }
+            }
+            Ask::Visit(who, v) => {
+                let by_hand = |h: &Hand| h.since_s > v.from_s && h.within == v.within;
+                if self.hand.as_ref().is_some_and(by_hand) {
+                    return self;
+                }
+                match self.visits.get_mut(who) {
+                    // It comes again later: one stay, where the two touch.
+                    Some(x) if x.from_s > v.from_s => {
+                        if v.end_s(self.s) >= x.from_s {
+                            x.from_s = v.from_s;
+                        }
+                    }
+                    _ => {
+                        self.visits.insert(who.clone(), v.clone());
+                    }
+                }
+            }
+        }
+        self
+    }
 }
 
 /// How a door stands.
@@ -289,32 +361,70 @@ pub struct Moving {
     pub there_s: f64,
 }
 
-/// How a door stands at `now_s` (seconds from the present): as it was last
-/// asked, else as the craft's state says, else as it is built (a door open and
-/// a gate shut, unless its part says).
+/// How a door stands at `now_s` (seconds from the present): open while a craft
+/// it opened for is not through, else as it was left by hand, else as the
+/// craft's state says, else as it is built.
 pub fn stands(p: &BuiltPart, state: Option<&State>, asked: Option<&Asked>, now_s: f64) -> Stands {
+    let left = left_as(p, state, asked, now_s);
+    let held = asked.and_then(|a| held_open(a, state, now_s));
+    match left.moving {
+        None if left.open => left,
+        Some(m) if m.to_open && !held.is_some_and(|h| h.open) => left,
+        _ => held.unwrap_or(left),
+    }
+}
+
+/// How it stands but for visitors: by hand, by the craft's state, or as built
+/// (a door open and a gate shut, unless its part says).
+pub fn left_as(p: &BuiltPart, state: Option<&State>, asked: Option<&Asked>, now_s: f64) -> Stands {
     let here = state.map(|s| s.id.as_str());
-    if let Some(a) = asked.filter(|a| a.within.as_deref() == here) {
-        let there_s = a.since_s + a.s;
-        if now_s < there_s {
-            return Stands {
-                open: false,
-                moving: Some(Moving {
-                    to_open: a.open,
-                    there_s,
-                }),
-            };
-        }
-        return Stands {
-            open: a.open,
-            moving: None,
+    let hand = asked.and_then(|a| Some((a.s, a.hand.as_ref()?)));
+    if let Some((s, h)) = hand.filter(|(_, h)| h.within.as_deref() == here) {
+        return if now_s < h.since_s + s {
+            on_its_way(h.open, h.since_s + s)
+        } else {
+            still(h.open)
         };
     }
-    let open = match state.and_then(|s| s.poses.get(&p.key)) {
+    still(match state.and_then(|s| s.poses.get(&p.key)) {
         Some(pose) => pose == DOOR_POSES[0],
         None => !p.shut.unwrap_or(p.door.is_none()),
-    };
+    })
+}
+fn still(open: bool) -> Stands {
     Stands { open, moving: None }
+}
+fn on_its_way(to_open: bool, there_s: f64) -> Stands {
+    Stands {
+        open: false,
+        moving: Some(Moving { to_open, there_s }),
+    }
+}
+
+/// What its visitors make of it: one opening for all whose stays touch, shut
+/// after the last. None once it is shut again.
+fn held_open(a: &Asked, state: Option<&State>, now_s: f64) -> Option<Stands> {
+    let here = state.map(|s| s.id.as_str());
+    let mut stays: Vec<(f64, f64)> = a
+        .visits
+        .values()
+        .filter(|v| v.within.as_deref() == here && v.from_s <= now_s)
+        .map(|v| (v.from_s, v.end_s(a.s)))
+        .collect();
+    stays.sort_by(|x, y| x.0.total_cmp(&y.0));
+    let (from_s, end_s) =
+        stays
+            .into_iter()
+            .reduce(|g, v| if v.0 <= g.1 { (g.0, g.1.max(v.1)) } else { v })?;
+    if now_s < from_s + a.s {
+        Some(on_its_way(true, from_s + a.s))
+    } else if now_s < end_s {
+        Some(still(true))
+    } else if now_s < end_s + a.s {
+        Some(on_its_way(false, end_s + a.s))
+    } else {
+        None
+    }
 }
 
 /// How long this door takes: the quickest change between two of the design's

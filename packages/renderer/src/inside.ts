@@ -225,3 +225,13 @@ export function insidePort(at: DoorPlace, taken: (id: string) => boolean): strin
   while (taken(`${at.id}-${n}`)) n++;
   return `${at.id}-${n}`;
 }
+
+/** The door a craft held at `port` stands behind, if it was put inside by one (`insidePort`). */
+export const doorOfPort = (places: readonly DoorPlace[], port: string | null | undefined): DoorPlace | undefined =>
+  places.find((p) => port?.startsWith(`${p.id}-`) && /^\d+$/.test(port.slice(p.id.length + 1)));
+
+/** How far a craft at this berth goes before all of it is out of the door, metres: never less, by the ball round it. */
+export function wayClear(carrier: SpaceModel, door: DoorPlace, held: SpaceModel, berth: Pick<Berth, "at_m">): number {
+  const face = dot(add(door.at, carrier.centre_m, -1), door.facing);
+  return Math.max(0, face - dot(berth.at_m, door.facing)) + held.radius_m;
+}
