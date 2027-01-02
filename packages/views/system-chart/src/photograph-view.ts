@@ -74,7 +74,9 @@ export async function photographView(o: ViewPhotoOptions): Promise<ViewPhoto> {
     const birth_s = o.birth_s ?? ws.birth_s ?? at;
     Object.assign(ws, { birth_s, time: { ...ws.time, now_s: at, view_s: at, rate: 0 }, clock: o.faces_as_read ? undefined : stoppedAt(Number(at - ws.time.epoch_s)) });
   }
-  const ctx: ViewContext = { ...o.ctx, workspace: ws as ViewContext["workspace"], ...(ships ? { ships: () => ({ now: ships, at_s: ships.at_s, tracks: new Map() }) } : {}) };
+  // Not in the one picture behind the levels: that is the screen's, and a card drawn in it took it from the view there and
+  // half as long again to come (the two ships' card, 2 Jan 2027).
+  const ctx: ViewContext = { ...o.ctx, picture: undefined, workspace: ws as ViewContext["workspace"], ...(ships ? { ships: () => ({ now: ships, at_s: ships.at_s, tracks: new Map() }) } : {}) };
   const out = document.createElement("canvas");
   out.width = o.width;
   out.height = o.height;

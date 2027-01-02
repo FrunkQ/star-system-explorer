@@ -191,6 +191,12 @@ export function standOver(eye: Vec3, look: Vec3, centre: Vec3, r: number, radius
   };
 }
 
+/** The star's hour at a longitude, degrees: 0 at its noon, over 0 after it. `toStar` is the way to it in the drawing. */
+export function starHour(lon_deg: number, toStar: Vec3, axes: Axes): number {
+  const s = intoAxes(toStar, axes);
+  return ((((lon_deg - (Math.atan2(s[1], s[0]) * 180) / Math.PI + 180) % 360) + 360) % 360) - 180;
+}
+
 /** The orbit camera of a view about the world at its centre: turned `yaw` about the pole, raised `pitch`, at `dist`. */
 export interface Orbit {
   yaw: number;

@@ -75,7 +75,7 @@ export interface HeldAir {
   data: ImageData;
 }
 
-export function paintHeld(g: CanvasRenderingContext2D, a: { fh: FromHere; table: SkyTable; mu0: number; view: InsideView; station: number; x: HeldThing; seat: HeldSeat; now: HeldNow; air: HeldAir | null; layer: HTMLCanvasElement; /** On a ride down the line: where the eye is from its steady top, east, north and up. */ riding?: V3; /** Seconds the air has gone by for. */ t_s?: number }, w: number, h: number): { air: HeldAir; pixels: number } {
+export function paintHeld(g: CanvasRenderingContext2D, a: { fh: FromHere; table: SkyTable; mu0: number; view: InsideView; station: number; x: HeldThing; seat: HeldSeat; now: HeldNow; air: HeldAir | null; layer: HTMLCanvasElement; /** On a ride down the line: where the eye is from its steady top, east, north and up. */ riding?: V3; /** Seconds the air has gone by for. */ t_s?: number; /** On a clear layer: the air is drawn under it, for the view `seen`. */ clear?: boolean }, w: number, h: number): { air: HeldAir | null; pixels: number; seen: InsideView } {
   const { fh, table, mu0, view, station, x, seat, now } = a;
   // The air.
   const { riding } = a;
@@ -83,7 +83,8 @@ export function paintHeld(g: CanvasRenderingContext2D, a: { fh: FromHere; table:
   const [W, H] = [w, h].map((v) => Math.round((v * (1 + 2 * MARGIN)) / coarse)) as [number, number];
   const key = JSON.stringify([station, mu0, view, W, H]);
   let air = a.air;
-  if (air?.key !== key) {
+  if (a.clear) air = null;
+  else if (air?.key !== key) {
     const canvas = document.createElement("canvas");
     [canvas.width, canvas.height] = [W, H];
     const c = canvas.getContext("2d")!;
@@ -114,19 +115,21 @@ export function paintHeld(g: CanvasRenderingContext2D, a: { fh: FromHere; table:
     [dx, dy] = [-f * yawed * Math.cos(view.pitch), f * (seen.pitch - view.pitch)];
     from = add(moved(eye), toEast(now.at, x.heading_deg));
   }
-  g.save();
-  g.translate(w / 2, h / 2);
-  g.rotate(-turn);
-  g.drawImage(air.canvas, (-W * coarse) / 2 + dx, (-H * coarse) / 2 + dy, W * coarse, H * coarse);
-  g.restore();
+  if (air) {
+    g.save();
+    g.translate(w / 2, h / 2);
+    g.rotate(-turn);
+    g.drawImage(air.canvas, (-W * coarse) / 2 + dx, (-H * coarse) / 2 + dy, W * coarse, H * coarse);
+    g.restore();
+  } else g.clearRect(0, 0, w, h);
   // What is thicker in the layers goes by as fast as she flies through them.
   const by = toEast([x.speed_m_s * (a.t_s ?? 0), 0, 0], x.heading_deg);
   const where = riding ?? (seat === "end" ? toEast(steady.line[steady.line.length - 1]!, x.heading_deg) : ([0, 0, 0] as V3));
   const wisps = drawWisps(g, fh, station, mu0, seen, [by[0] + where[0], by[1] + where[1], levelAt(fh, station).z_m], w, h);
   // The part of the air behind the picture, for what lies between her and the eye.
-  const behind = riding || wisps ? g.getImageData(0, 0, w, h).data : new Uint8ClampedArray(w * h * 4);
+  const behind = !air ? undefined : riding || wisps ? g.getImageData(0, 0, w, h).data : new Uint8ClampedArray(w * h * 4);
   const [ox, oy] = [(W - w) >> 1, (H - h) >> 1];
-  if (!riding && !wisps) for (let y = 0; y < h; y++) behind.set(air.data.data.subarray(((y + oy) * W + ox) * 4, ((y + oy) * W + ox + w) * 4), y * w * 4);
+  if (air && behind && !riding && !wisps) for (let y = 0; y < h; y++) behind.set(air.data.data.subarray(((y + oy) * W + ox) * 4, ((y + oy) * W + ox + w) * 4), y * w * 4);
 
   const n = now.line.length - 1;
   const last = now.line[n]!;
@@ -172,5 +175,5 @@ export function paintHeld(g: CanvasRenderingContext2D, a: { fh: FromHere; table:
   g.drawImage(a.layer, 0, 0);
   if (seat === "aboard" && !riding) drawLine(g, fh, station, mu0, seen, wire, w, h, behind);
   g.restore();
-  return { air, pixels: drawn.pixels };
+  return { air, pixels: drawn.pixels, seen: { ...seen, roll: turn } };
 }
