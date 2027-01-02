@@ -236,7 +236,14 @@ stand-in, a hash of the world's address, so all of its trees were others, and we
 runs there; the camera and the lander had not changed. Now no plants are laid before the read, as no rocks are. The ground
 also says it is waiting as soon as its fine tiles are here: between those and the read, while the caves are surveyed, it was
 laid once more, rough and wooded. `aurora.e2e` asks for no early plants; with the read held back 70 s here, it was red on the
-old page and is green on this one. Owed: seen on the PC.
+old page and is green on this one. Seen on the PC: the trees come once and stay.
+
+That alone put the first real ground back by some 6 s there: the plants' shaders were then asked for only when the wood was
+planted, and the first whole picture waits for every shader in it. So while the read is awaited the ground is handed the
+plants to come (`living_next`): none stands anywhere, but a mesh of each part with nothing in it is in the scene, and
+three.js builds its shader with the land's (`standBy`, `gpu-plants.ts`). A mesh with nothing in it never holds a picture
+back. `plants-same-place.test.ts` checks that every shader the wood needs was asked for before it stood (red before); in the
+page, with the read held back, they are asked for 80 s sooner. Owed: the time to the first real ground, on the PC.
 
 ## The ground's shaders were prepared too late, and for the wrong size, 1 Jan 2027
 
@@ -246,4 +253,4 @@ at Light. `groundTier` (`stage/warm-page.ts`) asked for the device's speed under
 it then listened for a measuring long over, for its full 20 s. It now takes the speed this page has, or one kept from before,
 with the backend it was measured in, and waits on the measuring itself when one is under way (`speedSettled`, `device.ts`).
 `device-speed.test.ts`; the old wait ran out in the first two of its cases. In Chrome with WebGPU the two agree, so only
-browsers that fall back to WebGL2 gain. Owed: seen on the PC.
+browsers that fall back to WebGL2 gain. Seen on the PC: 1 ms in place of 20 s, and the ground prepared at High.

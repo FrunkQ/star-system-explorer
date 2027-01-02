@@ -3471,7 +3471,7 @@
     clip = clipTiles.length
       ? new GroundClipmap({
           // The kernel's own seed for what it places on this world, so a rock drawn is the rock it keeps. Until its read
-          // lands the ground is drawn smooth, with nothing placed: no plants either (`living` below), or a wood of
+          // lands the ground is drawn smooth, with nothing placed: no plants either (`living_next` below), or a wood of
           // other trees stood for seconds and was swapped, one trunk of it across the picture (RTX 4070, 31 Dec 2026).
           seed: groundChar?.seed ?? seedOf(subject!.address),
           tiles: clipTiles,
@@ -3501,7 +3501,7 @@
           clear: clearList,
           woods: woodsList,
           worn: wornHere,
-          ...(clipLiving && (groundChar || !charPending) ? { living: clipLiving } : {}),
+          ...(clipLiving ? (groundChar || !charPending ? { living: clipLiving } : { living_next: clipLiving }) : {}),
         })
       : null;
     // The caves as true 3D pieces: walls meet the drawn ground where it is baked, else the kernel's.
