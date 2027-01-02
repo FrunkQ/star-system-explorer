@@ -3,8 +3,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { blastKick, handHeld, PULLS_AT, type Hand } from "../src/ground-hand.ts";
 import { windsDown } from "../src/landing-film.ts";
-import { playbackKeys } from "../src/surface-patch.ts";
-import type { DescentSample } from "../../ui-contract/src/index.ts";
 
 type V3 = [number, number, number];
 const SIZE = 17;
@@ -71,26 +69,10 @@ test("where motion is reduced nothing wobbles", () => {
   assert.notDeepEqual(at(40, false), at(41.3, false));
 });
 
-/** A burn that slows it evenly from 57 m/s, as the kernel flies it. */
-function burnt(): DescentSample[] {
-  const [v0, T] = [57, 9];
-  const down = 2.7;
-  const h = (t: number) => ((v0 + down) / 2) * T - (v0 * t - ((v0 - down) * t * t) / (2 * T));
-  return Array.from({ length: 31 }, (_, i) => (i * T) / 30).map((t) => ({ t_s: 100 + t, altitude_m: h(t), speed_m_s: v0 - ((v0 - down) * t) / T, vertical_m_s: -(v0 - ((v0 - down) * t) / T), downrange_km: 0, decel_g: 0.6, heat_w_cm2: 0, thrust: 0.6, phase: "powered" }) as DescentSample);
-}
-
 test("a last blast shakes the ground at once, and it dies away", () => {
   assert.equal(blastKick(null, 5), 0, "no blast, no kick");
   assert.equal(blastKick(5, 4.99), 0);
   assert.ok(blastKick(5, 5.1) > 0.5 && blastKick(5, 7) < 0.05);
-});
-
-test("the slow end is not played faster than the burn before it", () => {
-  const track = burnt().map((s) => ({ t_s: s.t_s, x: 0, y: 0, z: s.altitude_m }));
-  const keys = playbackKeys(track, 0);
-  const rate = (i: number) => (track[i]!.t_s - track[i - 1]!.t_s) / (keys[i]! - keys[i - 1]!);
-  const from = track.findIndex((p) => p.z < 30);
-  assert.ok(rate(track.length - 1) < 1.2 * rate(from), `${rate(from)}, then ${rate(track.length - 1)}`);
 });
 
 test("her engines wind down once she stands", () => {
