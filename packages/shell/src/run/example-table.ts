@@ -2,9 +2,9 @@
 // imaginations"): one press sets up three players with consoles, tags, a secret and presets, on the system in view, and
 // one press takes exactly that away again. It is made with the same calls the GM's own presses make, so what it shows is
 // what the Switchboard does. What it added is kept with the consoles, so it can be cleared after a reload too.
-import { addCard, addPage, addPreset, keepFrom, knownAt, makePlaceCard, putOn, removeCard, removePart, removeTag, SYSTEM_INSTRUMENT, takeOff, typeTag, emptyConsoles, emptyPlaybook, type Consoles, type Preset, type TableLine, type TablePort, type TagsRead, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+import { addCard, addPage, addPreset, keepFrom, knownAt, makePlaceCard, putOn, READY_ROLES, removeCard, removePart, removeTag, SYSTEM_INSTRUMENT, takeOff, typeTag, emptyConsoles, emptyPlaybook, type Consoles, type Preset, type TableLine, type TablePort, type TagsRead, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
 
-const ROLES = { navigator: "Navigator", sensors: "Sensors", aliens: "The Carsonids" } as const;
+const ROLES = { cartographer: "Cartographer", sensors: "Sensors", aliens: "The Carsonids" } as const;
 const TAGS = { ports: "Ports of call", signals: "Strange signals", home: "Carsonid worlds" } as const;
 
 /** Why it cannot be set up here, or null when it was. */
@@ -23,10 +23,12 @@ export async function setUpExample(session: ViewSession, ws: Workspace, table: T
   const note = () => (ws.consoles = { ...consoles(), example: JSON.parse(JSON.stringify(made)) as typeof made });
   const at = knownAt(ws);
 
-  const role: Record<keyof typeof ROLES, string> = { navigator: "", sensors: "", aliens: "" };
+  const role: Record<keyof typeof ROLES, string> = { cartographer: "", sensors: "", aliens: "" };
   for (const k of Object.keys(ROLES) as (keyof typeof ROLES)[]) {
     const had = new Set(seats.plan().seats.map((s) => s.id));
-    const bad = await seats.add({ label: ROLES[k] });
+    // The two of the crew are as the ready-made ones are (CN2), less the tags those fill from.
+    const ready = READY_ROLES.find((r) => r.label === ROLES[k]);
+    const bad = await seats.add({ label: ROLES[k], ...(ready ? { withTable: true, roles: [ready.does], screens: ready.screen ? [ready.screen] : [] } : {}) });
     if (bad) return (note(), bad);
     role[k] = seats.plan().seats.find((s) => !had.has(s.id))!.id;
     made.roles.push(role[k]);
@@ -37,7 +39,7 @@ export async function setUpExample(session: ViewSession, ws: Workspace, table: T
   const moon = gm.scene.subjects.find((s) => worlds.some((w) => s.address.startsWith(`${w.address}/`)) && /\/body:[^/]+$/.test(s.address));
   const secret = moon?.address ?? worlds[worlds.length - 1]!.address;
   const open = worlds.filter((w) => w.address !== secret);
-  for (const audience of ["everyone", role.navigator, role.sensors]) {
+  for (const audience of ["everyone", role.cartographer, role.sensors]) {
     const r = await session.send({ kind: "set_known", address: secret, audience, landmark: "gm_only", scope: "this", ...at });
     if (r.status === "applied" && r.event_id) made.told.push(r.event_id);
   }
@@ -86,7 +88,7 @@ export async function setUpExample(session: ViewSession, ws: Workspace, table: T
     return id;
   };
   put("everyone", { postcard: chart }, [role.aliens]);
-  const ports = put(role.navigator, { tag: tag.ports });
+  const ports = put(role.cartographer, { tag: tag.ports });
   const signals = put(role.sensors, { tag: tag.signals });
   put(role.aliens, { tag: tag.home });
   const theirs = put(role.aliens, { tag: tag.signals });
@@ -97,8 +99,8 @@ export async function setUpExample(session: ViewSession, ws: Workspace, table: T
   const preset = (title: string, lines: Record<string, TableLine>): Omit<Preset, "id"> => ({ title, to: "everyone", steps: [{ table: { lines } }] });
   let book = pb.pb;
   for (const p of [
-    preset("Under way", { everyone: { bookmark: chart }, [role.navigator]: { bookmark: port, console: ports } }),
-    preset("A strange signal", { everyone: { bookmark: chart }, [role.sensors]: { bookmark: signal, console: signals }, [role.navigator]: { bookmark: signal }, [role.aliens]: { bookmark: signal, console: theirs } }),
+    preset("Under way", { everyone: { bookmark: chart }, [role.cartographer]: { bookmark: port, console: ports } }),
+    preset("A strange signal", { everyone: { bookmark: chart }, [role.sensors]: { bookmark: signal, console: signals }, [role.cartographer]: { bookmark: signal }, [role.aliens]: { bookmark: signal, console: theirs } }),
     preset("Everyone waits", { everyone: { hold: "plain" } }),
   ])
     book = addPreset(book, section, p).pb;

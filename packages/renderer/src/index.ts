@@ -71,7 +71,7 @@ export type { GlobeRun, GlobeRunOptions, GlobeStatus } from "./runtime.ts";
 // stills (stage/stage.ts). three.js loads only when a stage starts its GPU.
 export { createStage, type RestStep, type Stage, type StageBackend, type StageCameraSpec, type StageDevice, type StageFrame, type Insets, type StageOptions, type StageScene, type StageStatus } from "./stage/stage.ts";
 export { createSharedPicture, sharedFinish, togetherAs, type Share, type SharedPicture, type SharedSeat } from "./stage/shared.ts";
-export { closingIn, createLevelPicture, CROSS_MS, LEVEL_WIDTHS, levelOfWidth, type EyeAt, type LevelPicture, type SitAt } from "./stage/level-picture.ts";
+export { closingIn, createLevelPicture, CROSS_MS, starMapFrame, placeFrame, skyUpIn, outEnd, orbitIn, LEVEL_WIDTHS, levelOfWidth, pageHand, type EyeAt, type LevelFrame, type LevelPicture, type PageAt, type SitAt } from "./stage/level-picture.ts";
 import type { StageDevice } from "./stage/stage.ts";
 export { cameraAxes, clearCentre, coverOf, sameCover, discPx, pickItem, pixelScale, projectPoint, type StageCamera } from "./stage/project.ts";
 export { drawStill, withStills, STILL_IDLE_MS, type Still, type StillOptions, type StillScene } from "./stage/stills.ts";
@@ -149,6 +149,7 @@ export { addCrewWheel, crewWheelOf, setCrewWheel, spinCrewWheel, wheelLimits, wh
 export { movingHits, type MovingHit } from "./moving-hits.ts";
 export type { Fleet, Budget, BuildPlace, BuildRecipe, BuildTotals, BuiltPart, BuiltWay, FreePoint, PlacedPart } from "./ship-build.ts";
 export { beatAt, indoorLights, lightsSetting, partLamps, runningLights, SIMPLE_LIGHTS, type ShipLamp } from "./running-lights.ts";
+export { warningLights, type WarningLight } from "./warning-lights.ts";
 export { windowed } from "./hull-windows.ts";
 export { litRooms, ROOM_NITS } from "./lit-rooms.ts";
 export { asDesigned, lookOf, assemblyAt, assemblySteps, craftModel, dayAt, dayOf, dressed, everyPart, heldBuilds, packDesigns } from "./assembly.ts";
@@ -167,7 +168,7 @@ export { TAKEOFF_CAMERAS, TAKEOFF_CAMERA_WORDS, TAKEOFF_FILM, HOME_FILM, ascentA
 export { BIG_FLAME_K, exhaustOf, flameAt, flameBright, type RocketFlame, type Puff } from "./launch-fire.ts";
 export { catchStands, padFor, launchCloud, launchScene, launchStands, type LaunchScene } from "./launch-scene.ts";
 export type { LaunchFrame, PlacedFlame } from "./gpu-launch.ts";
-export { FILM_CAMERAS, FILM_CAMERA_WORDS, CAUGHT_FILM, LANDING_FILM, SHIP_SCREEN, SHEATH_SEEN, FLAMES, FLAME_K, FLAME_SIZE, chuteRadius, bellNow, heatSeen, craftLight, flameLumens, craftUp, cutAt, shotShare, cutFilm, filmClock, filmPlace, filmShake, rideAt, rockNow, rocked, loadNow, SHAKE_A_G, filmStart, filmTime, filmView, handAt, RESTS_S, WINDS_DOWN_S, windsDown, flownAt, gatesAhead, onCraft, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type Exhaust, type FilmCamera, type FilmCut, type FilmShot, flipUp, flipTurn } from "./landing-film.ts";
+export { FILM_CAMERAS, FILM_CAMERA_WORDS, CAUGHT_FILM, FILM_S, FORWARD_PAST, LANDING_FILM, SHIP_SCREEN, SHEATH_SEEN, FLAMES, FLAME_K, FLAME_SIZE, chuteRadius, bellNow, heatSeen, craftLight, flameLumens, craftUp, cutAt, shotShare, cutFilm, filmClock, filmPlace, filmShake, rideAt, rockNow, rocked, loadNow, SHAKE_A_G, filmStart, filmTime, filmView, handAt, RESTS_S, WINDS_DOWN_S, windsDown, flownAt, gatesAhead, onCraft, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type Exhaust, type FilmCamera, type FilmCut, type FilmShot, flipUp, flipTurn } from "./landing-film.ts";
 export { type Hand } from "./ground-hand.ts";
 export { lateBlast, type LateBlast } from "./late-blast.ts";
 export { RELIEF_WITHIN_M, reliefRange, SCREEN_RED, diamondsAhead, displayView, flashOn, keptPlaces, landingAlarms, landingCraft, landingFigures, SKIN_HOT_K, skinAt, onTape, pastHorizon, pathLeft, redAlert, siteRing, tapeMarks, type Alarm, type LandingCraft, type LandingFigures } from "./landing-display.ts";
@@ -192,7 +193,7 @@ export function stationLayer(...a: Parameters<typeof import("./gpu-station.ts").
   return async (d: StageDevice) => (await import("./gpu-station.ts")).stationLayer(...a)(d);
 }
 
-export { onPatch, curveDrop, eyeLevel, nearSea, swellSea, swellShare, descentTrack, floorFromRefusal, flownEyeZ, groundBack, groundColours, groundMesh, heightAt as groundHeightAt, horizonDistance, levelFor, localToDir, patchHasSea, patchKeys, patchPoint, seenAt, wetCover, COVER_ICE, playbackKeys, readPatch, siteFrame, sunSeenFrom, tileSpot, wetOnly } from "./surface-patch.ts";
+export { onPatch, curveDrop, eyeLevel, nearSea, swellSea, swellShare, descentTrack, floorFromRefusal, flownEyeZ, groundBack, groundColours, groundMesh, heightAt as groundHeightAt, horizonDistance, levelFor, localToDir, patchHasSea, patchKeys, patchPoint, seenAt, wetCover, COVER_ICE, readPatch, siteFrame, sunSeenFrom, tileSpot, wetOnly } from "./surface-patch.ts";
 export type { GroundPoint, Patch, TileKey as SurfaceTileKey } from "./surface-patch.ts";
 // The baked ground below the fact floor (GU2).
 export { finestLevel, levelCentre, levelSpacing, stackPlan, stackSignature, STACK_HALF_TILES, STACK_LEVELS, STACK_N, STACK_PX_PER_SAMPLE, STACK_TILES, STACK_TOP, type GroundStack, type StackLevel, type StackView } from "./ground-stack.ts";
@@ -204,7 +205,7 @@ export type { ClipmapTier, GroundDetail } from "./ground-clipmap.ts";
 export { seedOf } from "./place-noise.ts";
 export { LANDFORM_SHAPES, LandformStamps, landformProfile, unpackGroundTiles } from "./ground-landforms.ts";
 export type { GroundCharacterTile, Landform, PackedGroundTile } from "./ground-landforms.ts";
-export { RIVER_BANK_SLOPE, RIVER_FROTH_MAX, RiverCarves, riverFroth, riverMesh, riverWater } from "./ground-rivers.ts";
+export { RIVER_BANK_SLOPE, RIVER_FROTH_MAX, RiverCarves, riverFroth, riverMesh, riverWaterAt } from "./ground-rivers.ts";
 export type { River, RiverMesh, RiverVertex } from "./ground-rivers.ts";
 export { GroundWorks, rockMoved } from "./ground-works.ts";
 export { blastOf, scarShapes } from "./landing-scar.ts";
@@ -304,7 +305,7 @@ export { putSet, type PutSet } from "./put-set.ts";
 export { readStains, stainFacts, stainHue, stainNote, stainPrepared, stainTiles, stainTilesSteps, STAIN_GRAIN_UM } from "./stain-look.ts";
 export type { StainFact, StainHue, StainReader } from "./stain-look.ts";
 // Small bodies' own shapes in True (SB3, small-body.ts).
-export { figureRadius, meanRadius, smallBodyColour, smallBodyMesh, smallBodyShape } from "./small-body.ts";
+export { figureRadius, meanRadius, smallBodyColour, smallBodyMesh, smallBodyOutline, smallBodyShape } from "./small-body.ts";
 export { COMET_REFERENCES, comaSpot, cometNote, cometTails, hexLinear, ionColour, isActive, linearCss, showing, tailGrains } from "./comet.ts";
 export type { CometActivity } from "./comet.ts";
 export { loadSystemAurorae, type AuroraSystemReader } from "./true-aurora.ts";

@@ -35,7 +35,7 @@ const EARTH_COASTS: [f64; 18] = [
     1.9,
 ];
 
-fn earth() -> Conditions {
+pub(crate) fn earth() -> Conditions {
     let mut e = world("Earth");
     e.land_by_lat = EARTH_LAND.to_vec();
     e.coasts_by_lat = EARTH_COASTS.to_vec();

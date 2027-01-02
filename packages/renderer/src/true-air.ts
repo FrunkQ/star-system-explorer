@@ -20,6 +20,7 @@ import type { CarryTable, FlowTable } from "./stirred-carry.ts";
 import { flowRows } from "./deck-folds.ts";
 import { coverFrequency, coverOffsets, coverThreshold, type CloudDecks } from "./cloud-cover.ts";
 import type { MixingProfile } from "./mixed-face.ts";
+import { noneWaited } from "./stand-aside.ts";
 import { DIFFUSIVITY, addAbsorbing, addLayers, albedoOfColour, CLOUD_G, HAZE_G, liveSystems, slabReflectance, stormAt, type WeatherCell, type WeatherMap, type WeatherSystem, type WeatherTile } from "./weather.ts";
 export { albedoOfColour };
 
@@ -1126,11 +1127,13 @@ export function stirMode(asked?: boolean): StirMode {
  * Let the page take a press and draw a frame between the long steps of reading a world's face (each a tenth of a
  * second or more of work on the page's thread on a laptop): without it a press made while "Reading surfaces" ran was
  * taken only when the whole world was done, seconds later (7 Dec 2026). Nothing waits in node.
+ * It also stands aside while a photograph is drawn (stand-aside.ts).
  */
-export const breathe = (): Promise<void> => {
-  if (typeof document === "undefined") return Promise.resolve();
+export const breathe = async (): Promise<void> => {
+  if (typeof document === "undefined") return;
   const s = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
-  return s?.yield ? s.yield() : new Promise((r) => setTimeout(r, 0));
+  await (s?.yield ? s.yield() : new Promise<void>((r) => setTimeout(r, 0)));
+  await noneWaited();
 };
 
 /**
@@ -1204,6 +1207,7 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const early = opts.rough && opts.sky ? await readAirTiles(k, system, body, { ...date, n: AIR_N_GROUND }) : null;
   if (early?.ok) {
     const { shell } = await gasOver(k, system, body, early.tiles);
+    await breathe();
     const l = withAir(opts.rough!, early.tiles, sheetColours(await readSheetSubstances(k), await readCloudRows(k)), null, `${system}|${body}`, at_s);
     opts.sky!(shell ? { ...l, air: shell } : l);
     await breathe();

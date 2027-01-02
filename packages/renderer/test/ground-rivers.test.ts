@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { seedOf } from "../src/place-noise.ts";
 import { GroundClipmap, type ClipmapSetup } from "../src/ground-clipmap.ts";
-import { RIVER_BANK_SLOPE, RIVER_FROTH_MAX, riverFroth, riverMesh, riverWater, type River, type RiverVertex } from "../src/ground-rivers.ts";
+import { RIVER_BANK_SLOPE, RIVER_FROTH_MAX, riverFroth, riverMesh, riverWaterAt, type River, type RiverVertex } from "../src/ground-rivers.ts";
 import { faceOf, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { siteFrame } from "../src/surface-patch.ts";
 
@@ -84,13 +84,13 @@ test("the water is a ribbon at its surface carrying the flow; ice is dry and whi
   assert.ok(ice.wet.every((w) => w === 0) && ice.flow.every((f) => f === 0) && ice.albedo[0]! > 0.5);
   assert.equal(riverMesh([eastward("dry", { width_m: 0, depth_m: 0, speed_m_s: 0 })], local, R, 9.8), null);
   // The walk stands on the water, not the bed, and on the ground off it.
-  assert.ok(Math.abs(riverWater([eastward("flowing")], local)(0, 10) - 98) < 1e-6);
-  assert.ok(Number.isNaN(riverWater([eastward("flowing")], local)(0, 40)));
+  assert.ok(Math.abs(riverWaterAt([eastward("flowing")], local)(0, 10) - 98) < 1e-6);
+  assert.ok(Number.isNaN(riverWaterAt([eastward("flowing")], local)(0, 40)));
 });
 
 test("the water found near by is what asking every stretch of every river finds", () => {
   const rivers = [eastward("flowing"), eastward("frozen", { width_m: 900, z_m: 97 }), eastward("dry", { width_m: 5000 })];
-  const water = riverWater(rivers, local);
+  const water = riverWaterAt(rivers, local);
   const all = (x: number, y: number): number => {
     let best = Number.NaN;
     for (const r of rivers.slice(0, 2))

@@ -3,12 +3,11 @@
 // the ground, the campaign's other system and a pack's system nobody has opened are all in it, to browse or to type, and
 // a press goes straight there: the ship in the picture, the ground beside the base, the world itself.
 // Usage: node tests/ui/find-anywhere.e2e.mjs [--screens DIR]
-import { keepGlobe } from "./chart-first.mjs";
+import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { level, more } from "./nav.mjs";
 import { TRUE } from "./true.mjs";
 import { chromium, cli, collectErrors, drive, serve, shooter, startAt } from "./harness.mjs";
-keepGlobe();
 
 const { screens } = cli();
 const shot = shooter(screens, { settle: 900 });

@@ -306,7 +306,7 @@ const WATER_CELLS = 400;
  * asks thousands of points a picture, and laying every river again for each took most of the page's time (22 of 38 ms,
  * RTX 4070 in the jungle, 2 Jan 2027).
  */
-export function riverWater(rivers: readonly River[], local: (d: [number, number, number]) => [number, number]): (x: number, y: number) => number {
+export function riverWaterAt(rivers: readonly River[], local: (d: [number, number, number]) => [number, number]): (x: number, y: number) => number {
   interface Stretch { ax: number; ay: number; bx: number; by: number; a: RiverVertex; b: RiverVertex }
   const cells = new Map<number, Stretch[]>();
   const long: Stretch[] = [];

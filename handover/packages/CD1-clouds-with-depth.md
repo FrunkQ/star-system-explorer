@@ -32,7 +32,7 @@ after pictures of the jungle and of Jupiter the same evening: "i love the lit cl
 - Steps too long near by show as dots on thin edges; steps too short far off leave a straight horizon between heads.
 - A landing that stays slow however few looks the clouds take is held by the page, not the card. On 2 Jan 2027 the page took
   about 38 ms a picture, most of it finding river water: every river was laid again for each point the view asked. They are
-  laid once now (`riverWater`). Read the page's script time before taking looks away.
+  laid once now (`riverWaterAt`). Read the page's script time before taking looks away.
 - The cloud toward the star is the dearest part: asked again only once the last answer has stood for 5% of the light.
 
 ## To look at it without the kernel

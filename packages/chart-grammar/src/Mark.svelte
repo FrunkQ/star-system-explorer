@@ -5,13 +5,31 @@
 -->
 <script lang="ts">
   import type { Mark } from "../../ui-contract/src/index.ts";
-  let { mark, cx, cy, prefix }: { mark: Mark; cx: number; cy: number; prefix: string } = $props();
+  let {
+    mark,
+    cx,
+    cy,
+    prefix,
+    form = null,
+  }: {
+    mark: Mark;
+    cx: number;
+    cy: number;
+    prefix: string;
+    /** A body that is not round: its outline about its middle, y up, drawn in place of the symbol's shape with its long end at the mark's size. */
+    form?: readonly (readonly [number, number])[] | null;
+  } = $props();
   const r = $derived(mark.size);
   const ink = $derived(`var(--sse-${mark.tone === "accent" ? "accent" : mark.tone === "muted" ? "ink-muted" : "ink"})`);
   const patterned = $derived(mark.fill_pattern !== "solid" && mark.fill_pattern !== "hollow");
   // Under a pattern or a hollow mark: the colour if there is one, else the ground.
   const under = $derived(mark.colour ?? (mark.fill_pattern === "solid" ? ink : "var(--sse-chart-ground)"));
   const d = $derived.by(() => {
+    if (form?.length) {
+      // Never so small that its shape is lost.
+      const k = Math.max(r, 6) / Math.max(...form.map(([x, y]) => Math.hypot(x, y)));
+      return `M${form.map(([x, y]) => `${cx + x * k} ${cy - y * k}`).join("L")}Z`;
+    }
     if (mark.shape === "square") return `M${cx - r} ${cy - r}h${r * 2}v${r * 2}h${-r * 2}Z`;
     if (mark.shape === "diamond") return `M${cx} ${cy - r * 1.3}L${cx + r * 1.3} ${cy}L${cx} ${cy + r * 1.3}L${cx - r * 1.3} ${cy}Z`;
     if (mark.shape === "triangle") return `M${cx} ${cy - r * 1.3}L${cx + r * 1.2} ${cy + r * 0.8}L${cx - r * 1.2} ${cy + r * 0.8}Z`;
@@ -37,7 +55,7 @@
   });
 </script>
 
-<g class="mark" aria-hidden="true" data-mark="{mark.shape} {mark.fill_pattern}{mark.colour ? ` ${mark.colour}` : ''}{mark.ring ? ' ring' : ''}">
+<g class="mark" aria-hidden="true" data-mark="{mark.shape} {mark.fill_pattern}{mark.colour ? ` ${mark.colour}` : ''}{mark.ring ? ' ring' : ''}" data-form={form ? "own" : undefined}>
   <path {d} fill={under} stroke={ink} stroke-width={edge} />
   {#if patterned}<path {d} fill="url(#{prefix}-m-{mark.fill_pattern})" />{/if}
   {#if mark.ring}

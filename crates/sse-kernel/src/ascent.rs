@@ -7,6 +7,7 @@ use crate::err;
 use crate::protocol::Response;
 use crate::survey::{surveyed, From};
 use sse_nav::ascent::{ascend_from, hazards, spin_along, AirAt, Rocket, Site, Wet};
+use sse_surface::air_above::AirAbove;
 use sse_surface::site::{site_over, SiteLimits};
 
 pub(crate) struct Ask<'a> {
@@ -33,23 +34,27 @@ fn first(id: &str, x: &[f64]) -> f64 {
     sse_physics::run(id, x).map_or(f64::NAN, |v| v[0])
 }
 
-/// A world's air by height, as a flight up or across reads it: nothing where it has none.
-pub(crate) fn air_over<'a>(
-    air: &'a sse_surface::cover::Air,
-    cover: &'a sse_surface::cover::CoverSettings,
-    g: f64,
-) -> impl Fn(f64) -> AirAt + 'a {
+/// A world's air by height, as a flight up, down or across reads it: nothing where it has none.
+pub(crate) fn air_over(
+    sv: &sse_surface::survey::Survey,
+    layers: &sse_surface::cover::Layers,
+    star_k: Option<f64>,
+) -> impl Fn(f64) -> AirAt {
+    let air = layers.air.clone();
     let molar = air.molar_kg.max(1e-4);
+    let above = sv.climate.as_ref().and_then(|c| {
+        let c = &c.climate.conditions;
+        AirAbove::of(&air, &sv.settings.cover, &sv.settings.climate, c, star_k)
+    });
     move |z: f64| -> AirAt {
-        if air.pressure_bar <= 0.0 {
+        let Some(above) = &above else {
             return AirAt::default();
-        }
-        let (t, p_bar) = air.profile(cover, g, z);
+        };
+        let (t, p_bar) = above.at(z);
         let (t, p) = (t.max(1.0), p_bar * 1.0e5);
         AirAt {
             density_kg_m3: first("sse.air.ideal_gas_density", &[p, molar, t]),
-            sound_m_s: sse_physics::run("sse.launch.sound_speed", &[t, molar, air.cp_j_kg_k])
-                .map_or(f64::NAN, |v| v[0]),
+            sound_m_s: first("sse.launch.sound_speed", &[t, molar, air.cp_j_kg_k]),
             pressure_pa: p,
         }
     }
@@ -98,7 +103,7 @@ pub(crate) fn plan_ascent(a: Ask) -> Result<serde_json::Value, Response> {
     // Over a sea or a lake the pad stands on a platform at its surface, or on its ice.
     let stands_m = ground.surface_m;
     let g = sv.envelope.gravity_m_s2;
-    let air_fn = air_over(&layers.air, &sv.settings.cover, g);
+    let air_fn = air_over(&sv, layers, crate::life::star_teff_of(&body, &sv.atlas));
     // The day the climate reads, its sense with it.
     let spin = sv.climate.as_ref().map_or(0.0, |c| {
         let h = c.climate.conditions.rotation_hours;

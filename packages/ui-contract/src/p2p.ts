@@ -748,7 +748,7 @@ export class GmHost {
     const shown = this.#shownTo(p);
     const seat = this.#seatOf(p);
     // A tab of its console is opened on the screen itself, so the ground it shows goes with the copy too (CN1).
-    const grounds = [...new Set([shown, ...(seat?.console ?? []).map((e) => e.shown)].flatMap((s) => (s && "scope" in s ? (groundGrant(s, () => true)?.body ?? []) : [])))];
+    const grounds = [...new Set([shown, ...(seat?.console ?? []).map((e) => e.shown), ...(seat?.parts ?? []).flatMap((x) => [x.shown, ...(x.console ?? []).map((e) => e.shown)])].flatMap((s) => (s && "scope" in s ? (groundGrant(s, () => true)?.body ?? []) : [])))];
     const lens = seat?.lens;
     return { audience: this.#audience(p), ...(lens ? { lens } : {}), ...(grounds.length ? { grounds } : {}) };
   }
@@ -758,7 +758,7 @@ export class GmHost {
     const seat = this.#seatOf(p);
     const shown = this.#shownTo(p);
     const { shown: _own, ...bare } = seat ?? {};
-    const wears = new Set([...(seat?.screens ?? []), ...(shown && "scope" in shown && shown.screen ? [shown.screen] : [])]);
+    const wears = new Set([seat, ...(seat?.parts ?? [])].flatMap((x) => [...(x?.screens ?? []), ...[x === seat ? shown : x?.shown].flatMap((s) => (s && "scope" in s && s.screen ? [s.screen] : []))]));
     return {
       seats: seat ? [structuredClone(bare) as Seat] : [],
       party: this.#party === undefined ? null : this.#full(p) ? this.#party : this.partyAs(this.#party, this.#audience(p)),
