@@ -90,8 +90,8 @@ test("the Starship to Mars plans come out at the totals its own script works out
   assert.deepEqual(problems, []);
   const [first, growing] = found[0]!.scenarios.map((s) => countScenario(found[0]!.books, s));
   const totals = (c: typeof first) => [c!.all.launches, c!.all.tankers, c!.all.stores, c!.all.ships, c!.all.people.length, ...[c!.all.poured_t, c!.all.boiled_t, c!.all.landed_t].map(Math.round)];
-  assert.deepEqual(totals(first), [193, 158, 10, 25, 12, 14203, 746, 2460]);
-  assert.deepEqual(totals(growing), [334, 266, 21, 47, 60, 32424, 1575, 6480]);
+  assert.deepEqual(totals(first), [193, 158, 10, 25, 12, 14430, 744, 2460]);
+  assert.deepEqual(totals(growing), [334, 266, 21, 47, 60, 33012, 1573, 6480]);
 });
 
 const starshipScenarios = (): Scenario[] => JSON.parse(readFileSync(new URL("../../../store-packs/starship-to-mars/pack.json", import.meta.url), "utf8")).provides.other.scenarios;
@@ -101,10 +101,10 @@ test("a changed figure moves every number it names, in step, and never the pack'
   const was = JSON.stringify(sc);
   assert.ok(canChange(sc!));
   const f = sc!.figures!.find((x) => x.id === "landing")!;
-  assert.equal(packFigure(sc!, f), 55);
-  const out = changedScenario(sc!, { landing: 110, "ships-2028": 8 });
-  assert.equal(out.steps[0]!.plan!.fleets[0]!.ship.landing!.fuel_t, 110);
-  assert.equal(out.steps[1]!.plan!.fleets[1]!.ship.landing!.fuel_t, 76, "the crew ship's 38 t doubles with it");
+  assert.equal(packFigure(sc!, f), 58);
+  const out = changedScenario(sc!, { landing: 116, "ships-2028": 8 });
+  assert.equal(out.steps[0]!.plan!.fleets[0]!.ship.landing!.fuel_t, 116);
+  assert.equal(out.steps[1]!.plan!.fleets[1]!.ship.landing!.fuel_t, 80, "the crew ship's 40 t doubles with it");
   assert.equal(out.steps[0]!.plan!.fleets[0]!.ship.count, 8);
   assert.equal(JSON.stringify(sc), was);
   const boil = sc!.figures!.find((x) => x.id === "boil")!;

@@ -168,9 +168,8 @@ export { TAKEOFF_CAMERAS, TAKEOFF_CAMERA_WORDS, TAKEOFF_FILM, HOME_FILM, ascentA
 export { BIG_FLAME_K, exhaustOf, flameAt, flameBright, type RocketFlame, type Puff } from "./launch-fire.ts";
 export { catchStands, padFor, launchCloud, launchScene, launchStands, type LaunchScene } from "./launch-scene.ts";
 export type { LaunchFrame, PlacedFlame } from "./gpu-launch.ts";
-export { FILM_CAMERAS, FILM_CAMERA_WORDS, CAUGHT_FILM, FILM_S, FORWARD_PAST, LANDING_FILM, SHIP_SCREEN, SHEATH_SEEN, FLAMES, FLAME_K, FLAME_SIZE, chuteRadius, bellNow, heatSeen, craftLight, flameLumens, craftUp, cutAt, shotShare, cutFilm, filmClock, filmPlace, filmShake, rideAt, rockNow, rocked, loadNow, SHAKE_A_G, filmStart, filmTime, filmView, handAt, RESTS_S, WINDS_DOWN_S, windsDown, flownAt, gatesAhead, onCraft, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type Exhaust, type FilmCamera, type FilmCut, type FilmShot, flipUp, flipTurn } from "./landing-film.ts";
-export { type Hand } from "./ground-hand.ts";
-export { lateBlast, type LateBlast } from "./late-blast.ts";
+export { FILM_CAMERAS, FILM_CAMERA_WORDS, CAUGHT_FILM, FILM_S, FORWARD_PAST, LANDING_FILM, RUNWAY_FILM, gliderNose, SHIP_SCREEN, SHEATH_SEEN, FLAMES, FLAME_K, FLAME_SIZE, chuteRadius, bellNow, heatSeen, craftLight, flameLumens, craftUp, cutAt, shotShare, cutFilm, filmClock, filmPlace, filmShake, rideAt, rockNow, rocked, loadNow, SHAKE_A_G, filmStart, filmTime, filmView, handAt, RESTS_S, WINDS_DOWN_S, windsDown, flownAt, gatesAhead, onCraft, playOn, playRate, legOf, telemetryAt, toTouchdown, upAt, type Exhaust, type FilmCamera, type FilmCut, type FilmShot, flipUp, flipTurn } from "./landing-film.ts";
+export { blastKick, type Hand } from "./ground-hand.ts";
 export { RELIEF_WITHIN_M, reliefRange, SCREEN_RED, diamondsAhead, displayView, flashOn, keptPlaces, landingAlarms, landingCraft, landingFigures, SKIN_HOT_K, skinAt, onTape, pastHorizon, pathLeft, redAlert, siteRing, tapeMarks, type Alarm, type LandingCraft, type LandingFigures } from "./landing-display.ts";
 export { fitAbilities, fittedChecks, outlineOf, passGlow } from "./ship-abilities.ts";
 export type { Abilities, AbilityRules, AskShipAtWorld, FitResult, Fitted, ShieldKind } from "./ship-abilities.ts";
@@ -227,6 +226,9 @@ export type { FromHere, FromHereDeck, FromHereLevel, FromHereNamed, InsideView, 
 export { between, blinked, CALM, eyeNumbers, eyePaint, FACE_REACH, FACE_STYLES, FACE_STYLE_WORDS, facePicture, poseOf, type FacePose, type FaceStyle, type PoseData } from "./faces/face-look.ts";
 export { FACE_IRIS, FACE_LID, facePlaces, faceSheet, faceWorn, type FacePlace, type FaceWear } from "./faces/face-patch.ts";
 export { blinkAt, FacePlay } from "./faces/face-play.ts";
+export { onlyPart } from "./ship-build.ts";
+export { wayDown, wayDownAt } from "./on-the-way-down.ts";
+export { bodyWidth, rollGear, wheelsOut, type RollGear } from "./roll-gear.ts";
 export type { LanderFace, LanderPose, LanderShip } from "./surface-lander.ts";
 export { bellyMean } from "./surface-lander.ts";
 export { nearestWorn, offStrip, WAY_HALF_M, standOnTrack, standOnDeck, standToWatch, wornGround, type TrackEnd, type WornStrip } from "./ground-tracks.ts";

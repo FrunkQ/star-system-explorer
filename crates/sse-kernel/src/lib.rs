@@ -18,6 +18,10 @@ mod afloat;
 mod afloat_tests;
 #[cfg(test)]
 mod aged_pairs_tests;
+#[cfg(test)]
+mod aloft_tests;
+#[cfg(test)]
+mod any_ship_tests;
 mod ascent;
 #[cfg(test)]
 mod ascent_tests;

@@ -535,7 +535,7 @@ branch?: string, } | { "op": "read_dams", system?: string, body?: string, fixtur
 /**
  * GC2: a built deck at the site, judged in place of the bare ground.
  */
-deck?: { name: string; rated_kg: number; radius_m: number; height_m?: number }, 
+deck?: { name: string; rated_kg: number; radius_m: number; height_m?: number; catches?: boolean }, 
 /**
  * The rough air on the way down (the weather column's bands, metres
  * above the site): the answer then has `ride`, how far the craft
@@ -598,6 +598,12 @@ pad_height_m?: number,
  * has `afloat`.
  */
 afloat?: boolean, 
+/**
+ * LA5: it leaves from the air in place of a pad, let go by what held it up: `{height_m}` over the ground, or a
+ * craft as `plan_descent`'s `lander` gives one (`{design}`, `{build}`), from where its own gas bag holds it. The
+ * answer then has `aloft`.
+ */
+aloft?: unknown, 
 /**
  * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
  */

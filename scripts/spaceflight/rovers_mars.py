@@ -265,6 +265,18 @@ BODIES = [
 ]
 
 
+# One of its two rotors. They turn in the same ring of air, so each counts for half of it.
+_UNSURE = "from memory, not yet checked against NASA's papers: "
+BLADES = {k: {"v": v, "unit": u, "src": s, "mark": "estimated", "why": w, "check": "unverified"} for k, v, u, s, w in [
+    ("mass_t", 0.00005, "t", "authored", _UNSURE + "about 35 to 70 g each"),
+    ("blade_m2", 0.085, "m2", "authored", _UNSURE + "its blades cover 0.148 of the ring they sweep, both rotors together"),
+    ("disc_m2", 0.575, "m2", "ingenuity-rotor", "half of a ring 1.21 m across"),
+    ("tip_m_s", 177.0, "m s-1", "ingenuity-wiki", "2,800 turns a minute, the fastest it was flown at"),
+    ("lift_coef", 0.8, "1", "authored", _UNSURE + "the most such thin blades lift in such thin air"),
+    ("fly_w", 175.0, "W", "authored", _UNSURE + "about 350 W for both"),
+    ("merit", 0.5, "1", "authored", _UNSURE + "small blades in thin air waste about half")]}
+
+
 def parts(part):
     out = []
     for id_, name, L, R, year, look, wheels, figures in BODIES:
@@ -276,9 +288,12 @@ def parts(part):
         p = part(id_, name, "legs", "lathe", W, R, look="wheel", points=[pt("hub", "behind", [0, 0, 0], [-1, 0, 0], 0.1)], figures=figures, year=year, scale={**FIXED, "src": "one size"}, why=SEEN)
         p["form"] = look()
         out.append(p)
-    p = part("ingenuity-body", "Ingenuity's body, legs and solar panel", "truss", "box", I_L, 0.35, points=ends(I_L, 0.1), year=2020, alone=True, scale={**FIXED, "src": "one size"}, why=SEEN)
+    p = part("ingenuity-body", "Ingenuity's body, legs and solar panel", "truss", "box", I_L, 0.35, points=ends(I_L, 0.1), year=2020, alone=True, figures={
+        "mass_t": {"v": 0.0017, "unit": "t", "src": "ingenuity-wiki", "mark": "cited", "why": "1.8 kg in all, less its rotors"},
+        "feet": {"v": 4, "unit": "1", "src": "ingenuity-wiki", "mark": "cited", "why": "four sprung legs"},
+        "max_heat_flux_w_m2": {"v": 2000.0, "unit": "W m-2", "src": "authored", "mark": "estimated", "why": "a light shell of foil and plastic round a battery: about what would keep its skin at 160 C", "check": "unverified"}}, scale={**FIXED, "src": "one size"}, why=SEEN)
     p["form"] = ingenuity_body()
-    r = part("ingenuity-rotor", "Ingenuity's rotor, two blades", "truss", "box", 0.03, 0.605, points=ends(0.03, 0.1), year=2020, scale={**FIXED, "src": "one size"}, why=SEEN)
+    r = part("ingenuity-rotor", "Ingenuity's rotor, two blades", "truss", "box", 0.03, 0.605, points=ends(0.03, 0.1), year=2020, figures={**BLADES, "turns_hz": {"v": 2.2, "unit": "Hz", "src": "authored", "mark": "estimated", "why": "as fast as reads well on a screen; at its true speed it would seem to stand still"}}, scale={**FIXED, "src": "one size"}, why=SEEN)
     r["form"] = ingenuity_rotor()
     return [*out, p, r]
 
@@ -302,7 +317,7 @@ def designs(B, design):
     b.add("ingenuity-rotor", c, "front", key="rotor-low", sink_m=round(I_L - 0.295, 4))
     b.add("ingenuity-rotor", c, "front", key="rotor-high", sink_m=round(I_L - 0.394, 4), turn_deg=62)
     fly = design("ingenuity", "Ingenuity", b, year=2020, cls="vehicle", about="The helicopter Perseverance carried to Mars: 1.8 kg, two rotors turning opposite ways in air a hundredth as thick as ours, and a solar panel on top. It has no main engine: electric motors turn the rotors. It was built for five flights and made 72.")
-    fly["made"]["build"].update(structure_t=0.0018, crew=0)
+    fly["made"]["build"].update(crew=0)
     fly["vehicle"] = {"moves": "flies_on_air"}
     return [
         rolls(B, design, "sojourner", "Sojourner", "rover-mpf-body", [], "rover-mpf-wheel", SO_L, year=1996, tonnes=0.0106,

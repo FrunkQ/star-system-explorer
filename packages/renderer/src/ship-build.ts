@@ -208,6 +208,15 @@ export interface PlacedPart {
   whole?: Part;
 }
 
+/** A build with only one of its parts left, standing where it began: a capsule that comes home alone. No part named, or none so called: as it is. */
+export function onlyPart(build: BuildRecipe | undefined, key: string | undefined): BuildRecipe | undefined {
+  const it = key ? build?.parts.find((p) => p.key === key) : undefined;
+  if (!build || !it) return build;
+  const { on: _on, place: _place, along: _along, clock_deg: _clock, out_m: _out, ...alone } = it;
+  void [_on, _place, _along, _clock, _out];
+  return { ...build, parts: [alone] };
+}
+
 /** What holds a floating build up: such a build hangs with its x upwards. */
 export const isEnvelope = (q: PlacedPart) => q.built.part === "envelope";
 
