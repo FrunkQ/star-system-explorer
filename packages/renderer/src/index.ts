@@ -149,6 +149,7 @@ export { addCrewWheel, crewWheelOf, setCrewWheel, spinCrewWheel, wheelLimits, wh
 export { movingHits, type MovingHit } from "./moving-hits.ts";
 export type { Fleet, Budget, BuildPlace, BuildRecipe, BuildTotals, BuiltPart, BuiltWay, FreePoint, PlacedPart } from "./ship-build.ts";
 export { beatAt, indoorLights, lightsSetting, partLamps, runningLights, SIMPLE_LIGHTS, type ShipLamp } from "./running-lights.ts";
+export { warningLights, type WarningLight } from "./warning-lights.ts";
 export { windowed } from "./hull-windows.ts";
 export { litRooms, ROOM_NITS } from "./lit-rooms.ts";
 export { asDesigned, lookOf, assemblyAt, assemblySteps, craftModel, dayAt, dayOf, dressed, everyPart, heldBuilds, packDesigns } from "./assembly.ts";
@@ -306,7 +307,7 @@ export { putSet, type PutSet } from "./put-set.ts";
 export { readStains, stainFacts, stainHue, stainNote, stainPrepared, stainTiles, stainTilesSteps, STAIN_GRAIN_UM } from "./stain-look.ts";
 export type { StainFact, StainHue, StainReader } from "./stain-look.ts";
 // Small bodies' own shapes in True (SB3, small-body.ts).
-export { figureRadius, meanRadius, smallBodyColour, smallBodyMesh, smallBodyShape } from "./small-body.ts";
+export { figureRadius, meanRadius, smallBodyColour, smallBodyMesh, smallBodyOutline, smallBodyShape } from "./small-body.ts";
 export { COMET_REFERENCES, comaSpot, cometNote, cometTails, hexLinear, ionColour, isActive, linearCss, showing, tailGrains } from "./comet.ts";
 export type { CometActivity } from "./comet.ts";
 export { loadSystemAurorae, type AuroraSystemReader } from "./true-aurora.ts";
