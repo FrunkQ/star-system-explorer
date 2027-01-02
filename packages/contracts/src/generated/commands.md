@@ -2416,6 +2416,33 @@ HL1: one craft towing another, or a lump of stated mass, on a line in empty spac
 | `meet_m` | number (metres) | optional | How near the line's two ends may come before the craft touch, m. |
 | `run_s` | number (seconds) | required |  |
 
+## `plan_dive`
+
+DV1: a dive from a craft's parking orbit to a level in a world's air, a stop there, and the climb back: whether it can, in words, with the fuel and time each way, how its hull stands the pressure and the warmth, and what it gains by filling up. Any craft, any world with air. Too deep is told, never refused.
+
+- heavy, reads; needs seat; settling
+- Answers: `dive_planned`
+- Edge: the world's own conditions, one way down and up to three climbs (a second native)
+
+| argument | type | | what |
+|---|---|---|---|
+| `world` | text | required | The world: its address, or a weather fixture's name. |
+| `lat` | number | optional |  |
+| `bar` | number | optional | How deep: the pressure of the level. Absent: where `station` floats, or where `ship` is in the air. |
+| `station` | text | optional | The station it goes to, by address: its level, and where over the world it is as the craft gets there. |
+| `ship` | text | optional | The craft's own address: it leaves and comes back to the orbit it goes round in, and in the air already (or docked to something there) only the climb is planned. |
+| `ahead` | true or false | optional | It comes from a parking orbit it is not in yet, on a journey planned ahead: where the record has it is not asked. |
+| `lon` | number | optional | Over what longitude it is to get to its level (default 0). |
+| `start_s` | integer (seconds) | optional | When it starts down, or up (default `at_s`). |
+| `craft` | any JSON | required | The craft, as `plan_descent`'s `lander` gives one. |
+| `aboard_t` | number (tonnes) | optional | What it has aboard in its parking orbit, t (default full). |
+| `docked` | true or false | optional | It hangs on a station there, its engines at rest; else they hold it up. |
+| `takes_t` | number (tonnes) | optional | The most propellant it can take on there, t (default none). |
+| `stays_s` | number (seconds) | optional |  |
+| `parking_radii` | number | optional | The parking orbit, in the world's radii from its middle (default the one `ship` is in, else the planner's). |
+| `at_s` | date (universe seconds) | optional |  |
+| `true_limit` | true or false | optional | Tell where its hull really gives way too: the GM's alone, refused to any other seat. Without it only its makers' rating is told. |
+
 ## `hang_line`
 
 HL1: a ship held low over a world on her engines, leaning the way she flies, with a line let down into its air: the speed her lean goes with, how the line lies and how hard it pulls, what stirs the air there, and with `run_s` that many seconds of how they shake (moments of rock, jolt and pull, and the line's shapes).
@@ -2551,6 +2578,8 @@ BM1: what a base on the ground needs of its people and its spot: the wall that h
 | `wares` | list of text | optional | Which of the rules' `stores.wares` its people work at, by id: what a gas field, a refinery or a mine keeps till a ship takes it. |
 | `aloft_bar` | number | optional | It floats in the world's air (BM4) at this pressure, bar; 0 asks for the level as warm as its people keep it. The air there stands in for the ground's, and the answer's `aloft` says what it is. |
 | `fill` | text | optional | What its envelope is filled with, one of the rules' `float.fills`; left out, the first that lifts enough. |
+| `hangs_t` | number (tonnes) | optional | Something already made that hangs under the envelope (DV2), t: a station or a ship given one; with no people asked for, that alone. |
+| `docks_t` | number (tonnes) | optional | What craft may weigh, docked to it at once, t: its envelope holds them up as well. |
 | `links` | list of text | optional | What its dishes are for (BM7), ids of the rules' `radio.links`: who it talks to and what it listens for. The answer's `links` say how many dishes each takes and how wide; one whose distance is a share of the world's own from its star needs the `world`. |
 
 ## `log_flight`
