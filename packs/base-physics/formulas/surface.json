@@ -6741,6 +6741,197 @@
    }
   },
   {
+   "id": "sse.surface.lumps_held",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "water_share",
+     "letter": "w"
+    },
+    {
+     "port": "ice_density",
+     "letter": "ri"
+    },
+    {
+     "port": "rock_density",
+     "letter": "rr"
+    },
+    {
+     "port": "ice_strength",
+     "letter": "si"
+    },
+    {
+     "port": "rock_strength",
+     "letter": "sr"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "lumps",
+     "letter": "h"
+    }
+   ],
+   "constants": {
+    "G": "constants/G"
+   },
+   "params": [
+    {
+     "param": "one",
+     "letter": "s1",
+     "default": 1,
+     "range": [
+      1,
+      1
+     ],
+     "description": "one pascal, to take logarithms against"
+    },
+    {
+     "param": "lumpiest",
+     "letter": "j",
+     "default": 0.12,
+     "range": [
+      0,
+      0.3
+     ],
+     "description": "how far broken, gathered bodies typically stand from a ball where nothing flattens them, over their radius (small bodies are 0.26 to 0.85 as tall as they are long, Slyuta and Voropaev 1997)"
+    },
+    {
+     "param": "tallest",
+     "letter": "k",
+     "default": 2.5,
+     "range": [
+      1,
+      5
+     ],
+     "description": "how many times the typical lump the tallest one is"
+    }
+   ],
+   "positive": [
+    {
+     "port": "radius",
+     "says": "the radius"
+    },
+    {
+     "port": "mass",
+     "says": "the mass"
+    }
+   ],
+   "references": [
+    "Johnson, T. V. and McGetchin, T. R. 1973, Icarus 18, 612: the topography a satellite's strength can hold up. https://doi.org/10.1016/0019-1035(73)90064-X",
+    "Turcotte, D. L., Willemann, R. J., Haxby, W. F. and Norberry, J. 1981, J. Geophys. Res. 86, 3951: a small world's stiff shell holds up its topography by pushing along itself, like a dome. https://doi.org/10.1029/JB086iB05p03951",
+    "Slyuta, E. N. and Voropaev, S. A. 1997, Icarus 129, 401: how lumpy small bodies and how round larger ones are, and the strength that implies. https://doi.org/10.1006/icar.1997.5798"
+   ],
+   "shown": "h/R = m where the middle holds (m = Y/2P ≥ ½), else 2m²",
+   "equation": {
+    "name": "How lumpy a world of this size can be",
+    "formula": "rho = M / (4 / 3 * pi * R * R * R)\na = w / ri\nb = (1 - w) / rr\nf = if a + b > 0 then a / (a + b) else 0\ns = s1 * exp(f * ln(si / s1) + (1 - f) * ln(sr / s1))\nm = s / (4 / 3 * pi * G * rho * rho * R * R)\nt = min(m, 2 * m * m)\nh = R * min(j, t / k)",
+    "inputs": {
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "how far it is from the middle to the ground"
+     },
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "how heavy the world is"
+     },
+     "w": {
+      "kind": "body.water_share",
+      "unit": "1",
+      "name": "how much of its mass is water or ice, 0 to 1"
+     },
+     "ri": {
+      "kind": "material.ice_density",
+      "unit": "kg m-3",
+      "name": "how dense its ice is"
+     },
+     "rr": {
+      "kind": "material.rock_density",
+      "unit": "kg m-3",
+      "name": "how dense its rock is"
+     },
+     "si": {
+      "kind": "material.yield_strength",
+      "unit": "Pa",
+      "name": "how hard a push makes the ice give way"
+     },
+     "sr": {
+      "kind": "material.yield_strength",
+      "unit": "Pa",
+      "name": "how hard a push makes the rock give way"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     },
+     "s1": {
+      "kind": "material.yield_strength",
+      "unit": "Pa",
+      "name": "one pascal, to take logarithms against"
+     },
+     "j": {
+      "kind": "model.lumpiest",
+      "unit": "1",
+      "name": "how far unflattened bodies typically stand from a ball, over their radius"
+     },
+     "k": {
+      "kind": "model.tallest_lump",
+      "unit": "1",
+      "name": "how many times the typical lump the tallest one is"
+     }
+    },
+    "outputs": {
+     "h": {
+      "kind": "surface.lumps",
+      "unit": "m",
+      "name": "how far its ground typically stands from a ball, in lumps left from how it formed"
+     }
+    },
+    "source": {
+     "text": "Johnson, T. V. and McGetchin, T. R. 1973, Icarus 18, 612: the topography a satellite's strength can hold up",
+     "doi": "10.1016/0019-1035(73)90064-X",
+     "where": "a height h presses its base at about ρgh, so strength Y holds up h/R = m = Y/(2P), P the pressure at the middle. Where P is more than Y (m under a half) the middle gives way and only an outer shell, mR deep, is stiff: a dome of thickness mR carries ρgh at a push of ρghR/(2mR), which reaches Y at h/R = 2m² (Turcotte and others 1981)"
+    },
+    "explain": {
+     "curious": "Hyperion looks like a bath sponge someone sat on; Mimas, not much bigger, is nearly a ball. A world's own weight pulls it round, and the bigger it is the less its ice or rock can hold out.",
+     "science": "While the middle of a world is stronger than the weight on it, its lumps may stand h/R = Y/(2P). Once the middle gives way only a shell holds them up, and that falls as the square: twice as wide a world has sixteen times less, over its radius. The two meet exactly where the middle gives way, so there is no step."
+    },
+    "examples": [
+     {
+      "R": 135000.0,
+      "M": 5.62e+18,
+      "w": 1.0,
+      "ri": 930.0,
+      "rr": 3500.0,
+      "si": 1000000.0,
+      "sr": 40000000.0,
+      "h": 16200.0
+     },
+     {
+      "R": 262700.0,
+      "M": 2.59e+20,
+      "w": 0.0,
+      "ri": 930.0,
+      "rr": 3500.0,
+      "si": 1000000.0,
+      "sr": 40000000.0,
+      "h": 6676.015551616193
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.surface.haze_yield",
    "version": "1.0.0",
    "cost": "trivial",

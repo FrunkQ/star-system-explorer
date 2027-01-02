@@ -28,3 +28,8 @@ export function srgb255(v: number): number {
 export function linear255(byte: number): number {
   return DEC[Math.max(0, Math.min(255, Math.round(byte)))]!;
 }
+
+/** A linear colour as a CSS rgb() colour. */
+export function linearCss(c: readonly [number, number, number]): string {
+  return `rgb(${Math.round(srgb255(c[0]))}, ${Math.round(srgb255(c[1]))}, ${Math.round(srgb255(c[2]))})`;
+}

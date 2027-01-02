@@ -5,3 +5,4 @@ export { readRings, ringAskFor, RING_SAMPLES, sculptorsOf, type RingReader } fro
 export { readSmallSample, SAMPLE_RANKS, type SmallReader, type SmallSample } from "./small-sample.ts";
 export { rangeRingLines, type RangeRingLine } from "./range-rings.ts";
 export { type CraftHere } from "./crafts.ts";
+export { cometsToAsk, readComet, type CometKept, type CometReader } from "./comet-read.ts";

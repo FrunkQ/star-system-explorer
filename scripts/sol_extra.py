@@ -38,6 +38,24 @@ SOURCES = [
 ]
 
 
+# Comet Halley (track SB5). What is measured, and nothing that says what it does: when its ice wakes and what follows is
+# the comet chain's to work out.
+SOURCES += [
+    {"id": "lamy2004", "text": "Lamy, P. L., Toth, I., Fernandez, Y. R. and Weaver, H. A. 2004, in Comets II, 223: the sizes, shapes, albedos, and colors of cometary nuclei (1P/Halley: effective radius about 5.5 km, geometric albedo 0.04)",
+     "status": "unverified", "url": "https://arxiv.org/abs/astro-ph/0409402"},
+    {"id": "rickman1989", "text": "Rickman, H. 1989, Advances in Space Research 9, 59: the nucleus of comet Halley, surface structure, mean density, gas and dust production (mass about 2.2e14 kg, from the push of its own gas)",
+     "status": "unverified", "doi": "10.1016/0273-1177(89)90241-X"},
+    {"id": "krankowsky1986", "text": "Krankowsky, D. et al. 1986, Nature 321, 326: in situ gas and ion measurements at comet Halley (Giotto: water at least 80 percent of the gas by volume, carbon dioxide about 3.5 percent of the water)",
+     "status": "unverified", "doi": "10.1038/321326a0"},
+    {"id": "eberhardt1987", "text": "Eberhardt, P. et al. 1987, A&A 187, 481: the CO and N2 abundance in comet P/Halley (carbon monoxide up to about 15 percent of the water, much of it let go by grains in the coma)",
+     "status": "unverified", "url": "https://ui.adsabs.harvard.edu/abs/1987A&A...187..481E"},
+    {"id": "lis2019", "text": "Lis, D. C. et al. 2019, A&A 625, L5: terrestrial deuterium-to-hydrogen ratio in water in hyperactive comets (the table of active fractions: 1P/Halley 0.33 +/- 0.10)",
+     "status": "verified", "doi": "10.1051/0004-6361/201935554"},
+    {"id": "jpl-halley", "text": "JPL Small-Body Database and Horizons, 1P/Halley, as quoted by Wikipedia's article on the comet (read 1 Jan 2027): epoch JD 2474040.5, q 0.59278 au, i 161.96, node 59.396, argument of perihelion 112.05 degrees; perihelion on 9 February 1986 and 28 July 2061",
+     "status": "unverified", "url": "https://en.wikipedia.org/wiki/Halley%27s_Comet"},
+]
+
+
 def val(v, unit, src, **kw):
     out = {"v": v, "unit": unit, "src": src}
     out.update(kw)
@@ -59,6 +77,33 @@ BODIES = [
                            note="the paper's Ceres average in the clear filter; whether it is a Bond albedo was not confirmed from the text"),
     }},
 ]
+
+
+# Halley's orbit is one ellipse that stands at its closest to the Sun on both dates it is known to: 9.46 February 1986
+# and 28 July 2061. The planets change it a little each time round, which one ellipse leaves out (fudge SB-one-orbit).
+_HALLEY_1986, _HALLEY_2061, _J2000 = 2446470.96, 2474034.0, 2451545.0
+_HALLEY_A = ((_HALLEY_2061 - _HALLEY_1986) / 365.25636) ** (2 / 3)
+_HALLEY_FIT = "one ellipse through both perihelia, 9 February 1986 and 28 July 2061"
+BODIES.append({"id": "halley", "name": "Halley's Comet", "kind": "comet", "host": "sun", "values": {
+    "body.mass": val(2.2e14, "kg", "rickman1989", note="2.2e14 kg, give or take 0.9e14"),
+    "body.radius": val(5.5e3, "m", "lamy2004", note="the sphere of the same volume; it is 15 km long and 7 to 8 km across"),
+    "body.albedo_geometric": val(0.04, "1", "lamy2004"),
+    "body.rotation_period": val(52.8 * HOUR, "s", "jpl-halley", check="unverified", note="about 2.2 days; it tumbles, which one period leaves out"),
+    "makeup.ice": val(0.25, "1", "lis2019", check="unverified", grade="estimate",
+                      note="an estimate: comets carry more dust than ice, two to four times by mass; no one has weighed Halley's"),
+    "makeup.ices.h2o": val(0.797, "1", "krankowsky1986", note="of its ice, by mass: 100 water to 3.5 carbon dioxide to 11 carbon monoxide, by molecules"),
+    "makeup.ices.co2": val(0.068, "1", "krankowsky1986", note="of its ice, by mass"),
+    "makeup.ices.co": val(0.135, "1", "eberhardt1987", note="of its ice, by mass; part of it is let go by grains in the coma"),
+    "body.active_fraction": val(0.33, "1", "lis2019", note="0.33 +/- 0.10: the water it gives off over what its whole surface could, grains in the coma included"),
+    "orbit.semi_major_axis": val(round(_HALLEY_A, 5) * AU, "m", "jpl-halley", note=_HALLEY_FIT),
+    "orbit.eccentricity": val(round(1 - 0.59278 / _HALLEY_A, 6), "1", "jpl-halley", note="from its closest distance, 0.59278 au"),
+    "orbit.inclination": val(161.96, "deg", "jpl-halley", note="above 90 degrees: it goes round the other way from the planets"),
+    "orbit.ascending_node": val(59.396, "deg", "jpl-halley"),
+    "orbit.argument_of_periapsis": val(112.05, "deg", "jpl-halley"),
+    "orbit.mean_anomaly_at_epoch": val(0.0, "deg", "jpl-halley", note="at its closest to the Sun at the epoch"),
+    "orbit.epoch_from_present": val(round((_HALLEY_1986 - _J2000) * 86400.0), "s", "jpl-halley",
+                                    note="its perihelion of 9.46 February 1986, in seconds after J2000.0 (the universe's present for the real Sol)"),
+}})
 
 
 KM = 1e3

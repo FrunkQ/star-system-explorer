@@ -1,0 +1,38 @@
+{
+  "format": "sse.levels/1",
+  "about": "The one collapse engine's level rows for small bodies (R4, handover/design/SSE4-one-engine-interface.md). A belt, disc or far cloud is a stock of matter and a size law until somebody looks at one member; that one is worked out from its address alone, and is kept once it is named, visited, scanned or edited.",
+  "levels": [
+    {
+      "id": "small-body",
+      "about": "One body of a belt, disc, ring or far cloud: the k-th largest by the cloud's own size law, at <cloud>/obj:<k>; or a comet on its way in, at <cloud>/obj:<supply>@<stretch>.<class>.<n>. Kept, it is a body like any other, and its mass is its own and no longer the cloud's.",
+      "parent": "cloud",
+      "child_kind": "obj",
+      "key": { "family": "keyed64", "salt": "formation.leftovers", "version": 1 },
+      "stock": { "type": "budgets", "ids": ["mass"] },
+      "count": { "plugin": "small.size-law" },
+      "share": { "plugin": "small.size-law" },
+      "place": { "plugin": "small.size-law" },
+      "life": { "plugin": "small.arrivals" },
+      "flows": [],
+      "keep_on": ["name", "visit", "scan", "edit"],
+      "look_keeps": false,
+      "facts": "body",
+      "also_facts": ["orbit", "makeup"],
+      "below": null,
+      "kinds": ["new", "caught", "handed"]
+    },
+    {
+      "id": "passing-star",
+      "about": "A star that went by, or will, written by hand, at <system>/pass:@<slug>. The galaxy's own passing stars are drawn; one written by hand stands beside them, or in place of one (passing.instead_of). Near enough, it shakes the far cloud and comets follow.",
+      "parent": "sys",
+      "child_kind": "pass",
+      "key": { "family": "authored", "version": 1 },
+      "stock": { "type": "none", "why": "Made by hand: a star that only passes claims nothing from the system." },
+      "flows": [],
+      "keep_on": ["name", "visit", "scan", "edit"],
+      "look_keeps": false,
+      "facts": "passing",
+      "below": null
+    }
+  ]
+}

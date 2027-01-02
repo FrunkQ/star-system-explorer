@@ -96,6 +96,12 @@ export const CAUGHT_FILM: readonly FilmShot[] = LANDING_FILM.filter((s) => s.id 
   s.id === "mist" ? { ...s, until: { at: "height", m: 900 } } : s.id === "under" ? { ...s, until: { at: "height", m: 1100 } } : s.id === "down" ? { ...s, seconds: 20 } : s,
 );
 
+/** The same for a craft that comes in on wings: followed down to its wheels' touch, then watched from where it stops as it rolls up. */
+export const RUNWAY_FILM: readonly FilmShot[] = [
+  ...LANDING_FILM.map((s): FilmShot => (s.id === "down" ? { ...s, camera: "chase", until: { at: "height", m: 0 } } : s)),
+  { id: "roll", camera: "ground", seconds: 9, until: { at: "touchdown" } },
+];
+
 /** One shot as cut into this flight: from when to when, seconds of the flight. */
 export interface FilmCut {
   shot: FilmShot;
@@ -417,6 +423,7 @@ export function telemetryAt(tel: readonly DescentSample[], t_s: number): Descent
     heat_w_cm2: mix(a.heat_w_cm2, b.heat_w_cm2),
     phase: b.phase,
     thrust: mix(a.thrust, b.thrust),
+    ...(b.nose_up_deg !== undefined ? { nose_up_deg: mix(a.nose_up_deg ?? b.nose_up_deg, b.nose_up_deg) } : {}),
   };
 }
 
@@ -464,8 +471,21 @@ export function craftUp(velocity: V3, up: V3, lift_to_drag = 0): V3 {
   return norm([up[0] + (back[0] - up[0]) * w, up[1] + (back[1] - up[1]) * w, up[2] + (back[2] - up[2]) * w]);
 }
 
-/** How far a craft that falls belly first has turned onto its tail: 0 on its belly, 1 upright. The turn is over as its engines light. */
-export const flipTurn = (t_s: number, lit_s: number | null, turn_s: number): number => (lit_s === null ? 0 : smooth(lit_s - Math.max(0.1, turn_s), lit_s, t_s));
+/** Which way a winged craft's nose points: `nose_up_deg` above the wind it meets, as the kernel flies it; level, along `heading`, as it stands. */
+export function gliderNose(velocity: V3, up: V3, heading: V3, nose_up_deg: number): V3 {
+  const wind = norm(Math.hypot(...velocity) > 0.5 ? velocity : heading);
+  const along = up[0] * wind[0] + up[1] * wind[1] + up[2] * wind[2];
+  const lift = norm([up[0] - along * wind[0], up[1] - along * wind[1], up[2] - along * wind[2]]);
+  const a = (nose_up_deg * Math.PI) / 180;
+  return norm([0, 1, 2].map((k) => wind[k]! * Math.cos(a) + lift[k]! * Math.sin(a)) as V3);
+}
+
+/** How far a craft that falls belly first has turned onto its tail: 0 on its belly, 1 upright. Its engines light and swing it: the same steady push one way, then the other, as the kernel flies (`sse.flight.turned_so_far`). */
+export const flipTurn = (t_s: number, lit_s: number | null, turn_s: number): number => {
+  if (lit_s === null || t_s <= lit_s) return 0;
+  const x = Math.min(1, (t_s - lit_s) / Math.max(0.1, turn_s));
+  return x < 0.5 ? 2 * x * x : 1 - 2 * (1 - x) * (1 - x);
+};
 
 /**
  * The same for a craft that falls on its belly and lands on its tail (a lander's `flip`): on its belly its length lies

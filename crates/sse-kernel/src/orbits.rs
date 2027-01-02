@@ -312,9 +312,10 @@ fn perifocal(a_m: f64, e: f64, mean: f64, r: &[[f64; 2]; 3]) -> [f64; 3] {
 }
 
 /// A body's spin, read from its facts. Every orbiting body gets one rule,
-/// from what its record holds: a held spin model; else, with no day of its
-/// own, the tides' lock where the locking time is shorter than its system's
-/// age; else its own day and tilt.
+/// from what its record holds: a held spin model; else one face to its host
+/// where its day is as long as its orbit, or, with no day of its own, where
+/// the tides' locking time is shorter than its system's age; else its own day
+/// and tilt.
 fn spin_of(
     facts: &Facts,
     system: &Address,
@@ -333,7 +334,19 @@ fn spin_of(
         .get("body.rotation_period")
         .and_then(num)
         .filter(|p| p.is_finite() && *p > 0.0);
-    let locked = day_s.is_none() && locked_by_tides(facts, system, row, a_m, host_mass);
+    let locked = match day_s {
+        // IF1: a day as long as its orbit is a lock seen, not worked out.
+        Some(day) => {
+            let (au, sun, earth) = (
+                sse_core::quantity::consts::AU,
+                crate::adopt::M_SUN_KG,
+                crate::adopt::M_EARTH_KG,
+            );
+            let mass = row.get("body.mass").and_then(num).unwrap_or(0.0);
+            sse_surface::day_is_its_orbit(day / 3600.0, a_m / au, host_mass / sun, mass / earth)
+        }
+        None => locked_by_tides(facts, system, row, a_m, host_mass),
+    };
     let tilt = row
         .get("body.obliquity")
         .and_then(num)

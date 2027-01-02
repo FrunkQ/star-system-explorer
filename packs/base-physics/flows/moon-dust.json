@@ -1,0 +1,158 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.moon-dust",
+  "version": "0.1.0",
+  "hook": "moon.dust",
+  "starts": [
+    {
+      "at": "world.resolved",
+      "when": {
+        "if": "all",
+        "of": [
+          {
+            "if": "range",
+            "field": "icy.host_pull",
+            "above": 0
+          },
+          {
+            "if": "range",
+            "field": "orbit.semi_major_axis",
+            "above": 0
+          },
+          {
+            "if": "range",
+            "field": "icy.target_area",
+            "above": 0
+          },
+          {
+            "if": "range",
+            "field": "body.density",
+            "above": 0
+          }
+        ]
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "name": "host_pull",
+      "kind": "icy.host_pull"
+    },
+    {
+      "name": "distance",
+      "kind": "orbit.semi_major_axis"
+    },
+    {
+      "name": "density",
+      "kind": "body.density"
+    },
+    {
+      "name": "area",
+      "kind": "icy.target_area"
+    },
+    {
+      "name": "escape_speed",
+      "kind": "dust.encounter_speed"
+    },
+    {
+      "name": "infall",
+      "kind": "surface.layer_supply"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "arrive",
+      "atom": "sse.icy.dust_arrival"
+    },
+    {
+      "id": "throw",
+      "atom": "sse.icy.ejecta_yield"
+    },
+    {
+      "id": "lose",
+      "atom": "sse.icy.dust_thrown_off"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.host_pull",
+      "to": "arrive.host_pull"
+    },
+    {
+      "from": "in.distance",
+      "to": "arrive.distance"
+    },
+    {
+      "from": "in.density",
+      "to": "throw.density"
+    },
+    {
+      "from": "arrive.speed",
+      "to": "throw.speed"
+    },
+    {
+      "from": "in.infall",
+      "to": "lose.infall"
+    },
+    {
+      "from": "arrive.focus",
+      "to": "lose.focus"
+    },
+    {
+      "from": "throw.yield",
+      "to": "lose.yield"
+    },
+    {
+      "from": "in.area",
+      "to": "lose.area"
+    },
+    {
+      "from": "in.escape_speed",
+      "to": "lose.escape_speed"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "dust.mass_inflow",
+      "from": "lose.thrown"
+    }
+  ],
+  "tests": [
+    {
+      "name": "Phoebe: some grams a second of its own ground reach the ring it feeds (Verbiscer et al. 2009)",
+      "inputs": {
+        "host_pull": {
+          "value": 3.793e+16,
+          "unit": "m3_s2"
+        },
+        "distance": {
+          "value": 12929400.0,
+          "unit": "km"
+        },
+        "density": {
+          "value": 1647.0,
+          "unit": "kg_m3"
+        },
+        "area": {
+          "value": 35570000000.0,
+          "unit": "m2"
+        },
+        "escape_speed": {
+          "value": 102.0,
+          "unit": "m_s"
+        },
+        "infall": {
+          "value": 1.364e-16,
+          "unit": "kg_m2_sec"
+        }
+      },
+      "expect": {
+        "dust.mass_inflow": {
+          "value": 0.0004,
+          "unit": "kg_s",
+          "tol": 0.0002
+        }
+      }
+    }
+  ]
+}

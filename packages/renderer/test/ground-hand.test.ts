@@ -1,10 +1,8 @@
-// The ground's own camera as someone holds it, and the late hard burn it sees (Alex, 30 Dec 2026).
+// The ground's own camera as someone holds it, and how a late hard burn shakes it (Alex, 30 Dec 2026).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { handHeld, PULLS_AT, type Hand } from "../src/ground-hand.ts";
-import { lateBlast } from "../src/late-blast.ts";
+import { blastKick, handHeld, PULLS_AT, type Hand } from "../src/ground-hand.ts";
 import { windsDown } from "../src/landing-film.ts";
-import type { DescentSample } from "../../ui-contract/src/index.ts";
 
 type V3 = [number, number, number];
 const SIZE = 17;
@@ -71,36 +69,13 @@ test("where motion is reduced nothing wobbles", () => {
   assert.notDeepEqual(at(40, false), at(41.3, false));
 });
 
-/** A burn that slows it evenly from 57 m/s, as the kernel flies it. */
-function burnt(): DescentSample[] {
-  const [v0, T] = [57, 9];
-  const down = 2.7;
-  const h = (t: number) => ((v0 + down) / 2) * T - (v0 * t - ((v0 - down) * t * t) / (2 * T));
-  return Array.from({ length: 31 }, (_, i) => (i * T) / 30).map((t) => ({ t_s: 100 + t, altitude_m: h(t), speed_m_s: v0 - ((v0 - down) * t) / T, vertical_m_s: -(v0 - ((v0 - down) * t) / T), downrange_km: 0, decel_g: 0.6, heat_w_cm2: 0, thrust: 0.6, phase: "powered" }) as DescentSample);
-}
-
-test("the last burn comes late and hard, then it sinks slowly, and it lands when and as the kernel says", () => {
-  const tel = burnt();
-  const b = lateBlast(tel, SIZE)!;
-  assert.ok(b);
-  const speed = (t: number) => (b.height(t - 0.02) - b.height(t + 0.02)) / 0.04;
-  const kernel = (t: number) => { const i = tel.findIndex((s) => s.t_s >= t); const f = (t - tel[i - 1]!.t_s) / (tel[i]!.t_s - tel[i - 1]!.t_s); return { h: tel[i - 1]!.altitude_m + f * (tel[i]!.altitude_m - tel[i - 1]!.altitude_m), v: -tel[i]!.vertical_m_s }; };
-  assert.ok(Math.abs(b.height(b.from_s) - kernel(b.from_s + 1e-6).h) < 0.5 && Math.abs(speed(b.from_s + 0.03) - kernel(b.from_s).v) < 2, "it parts from the kernel's way without a step");
-  assert.equal(b.height(109), 0);
-  assert.ok(speed(108.9) > 0.3 && speed(108.9) < 2.7, `no faster than the kernel lands it: lands at ${speed(108.9)} m/s`);
-  assert.ok(speed(b.fires_s - 0.05) > 1.25 * kernel(b.fires_s).v, "faster than the kernel for longer");
-  assert.ok(speed(b.fires_s - 0.05) - speed(b.fires_s + 1) > 2.5 * (speed(b.fires_s - 1.05) - speed(b.fires_s - 0.05)), "then slowed hard");
-  for (let t = b.from_s; t < 109; t += 0.05) assert.ok(b.height(t) >= b.height(t + 0.05) && b.height(t) >= 0, "never up again, never under the ground");
-  assert.ok(b.burn(b.fires_s + 0.2) > 2 * b.burn(b.fires_s - 0.2) && b.kick(b.fires_s + 0.1) > 0.5 && b.kick(b.fires_s - 0.01) === 0);
-  assert.equal(lateBlast(tel.map((s) => ({ ...s, thrust: 0 })), SIZE), null, "no engine, no blast");
+test("a last blast shakes the ground at once, and it dies away", () => {
+  assert.equal(blastKick(null, 5), 0, "no blast, no kick");
+  assert.equal(blastKick(5, 4.99), 0);
+  assert.ok(blastKick(5, 5.1) > 0.5 && blastKick(5, 7) < 0.05);
 });
 
-test("she eases onto the ground and her engines wind down", () => {
-  const tel = burnt();
-  const b = lateBlast(tel, 17)!;
-  const end = tel[tel.length - 1]!.t_s;
-  const speed = (t: number) => (b.height(t - 0.05) - b.height(t + 0.05)) / 0.1;
-  assert.ok(speed(end - 0.1) < 0.5 * speed(end - 1), `${speed(end - 1)} then ${speed(end - 0.1)} m/s`);
+test("her engines wind down once she stands", () => {
   assert.equal(windsDown(0), 1);
   assert.equal(windsDown(1), 0);
 });

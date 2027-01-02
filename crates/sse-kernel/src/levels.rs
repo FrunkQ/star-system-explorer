@@ -65,12 +65,21 @@ pub const PLUGINS: &[(&str, &str)] = &[
         "ground.rocks.golombek",
         "sse_surface::rocks: at most one rock a cell of each size class, from the ground's rock share (Golombek and Rapp 1997), as the renderer draws them",
     ),
+    (
+        "small.size-law",
+        "sse_formation::leftovers::Cloud: the k-th largest body of a cloud by its size law, sharing the cloud's whole mass, and its orbit",
+    ),
+    (
+        "small.arrivals",
+        "sse_small::arrivals: when a comet first comes near its star and how many times round it lasts",
+    ),
 ];
 
 /// The built-in levels files, in load order.
 pub const FILES: &[&str] = &[
     "packs/base-cosmos/levels.json",
     "packs/base-surface/levels.json",
+    "packs/base-small-bodies/levels.json",
 ];
 
 /// Every level row the built-in packs declare. A bad row is a build fault,
@@ -86,6 +95,15 @@ pub fn levels() -> &'static Levels {
 
 /// The star level's id.
 pub const STAR: &str = "star";
+
+/// The level of belt members and comets, and of passing stars made by hand.
+pub const SMALL_BODY: &str = "small-body";
+pub const PASSING_STAR: &str = "passing-star";
+
+/// The row every body of a belt or cloud is kept on.
+pub fn small_body() -> &'static sse_resolve::Level {
+    levels().get(SMALL_BODY).expect("the level is built in")
+}
 
 /// Whether an address segment is a world: a `body:`, or a `moon:` of one.
 pub fn is_world(kind: &str) -> bool {

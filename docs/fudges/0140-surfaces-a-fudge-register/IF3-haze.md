@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| IF3-haze: `packs/base-physics/formulas/icy.json` `haze_fall` | Haze falls in step with sunlight from Pluto's figure, and is half red-brown at a methane share of 0.2%, a choice between Pluto and Triton (Gao et al. 2017, Ohno et al. 2021) | The chemistry of a cold methane air is not followed. Triton's comes out about ten times what Ohno et al. need for its haze (2e-14 kg/m² a second), as its methane is scarcer | A haze column for cold air: what light breaks, what condenses, what falls | Open |
