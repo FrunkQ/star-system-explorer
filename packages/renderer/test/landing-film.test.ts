@@ -26,7 +26,7 @@ function film(peak: number, deck: typeof cloud | null = cloud) {
 
 test("a flight with fire and cloud is cut into every shot, end to end, on its own marks", () => {
   const { tel, from, cuts } = film(100);
-  assert.deepEqual(cuts.map((c) => c.shot.id), LANDING_FILM.filter((s) => s.low_cloud !== false).map((s) => s.id));
+  assert.deepEqual(cuts.map((c) => c.shot.id), LANDING_FILM.filter((s) => s.low_cloud !== false && !s.glow).map((s) => s.id));
   assert.equal(cuts[0]!.from_s, tel[from]!.t_s);
   assert.equal(cuts[cuts.length - 1]!.to_s, 1000, "to the touchdown, not to the last sample");
   for (let i = 1; i < cuts.length; i++) assert.equal(cuts[i]!.from_s, cuts[i - 1]!.to_s, "no time is skipped at a cut");

@@ -7,6 +7,7 @@
 import { constant, speedStep } from "../../ui-contract/src/index.ts";
 import type { DescentPlan, DescentSample, RideSample } from "../../ui-contract/src/index.ts";
 import { GREEN_TUBE } from "../../ui-contract/src/index.ts";
+import type { FilmLook } from "./film-take.ts";
 import { handHeld, PULLS_AT, type Hand } from "./ground-hand.ts";
 import { hotGlow, type Daylight } from "./hot-glow.ts";
 import { passGlow } from "./ship-abilities.ts";
@@ -16,16 +17,18 @@ type V3 = [number, number, number];
 
 /**
  * Where a shot is seen from. `window`: aboard, looking out along the way it is going, the ship round the edge. `chase`:
- * just behind and above. `outside`: ahead and to one side, looking back. `above`: over it, the ground below. `ground`:
+ * just behind and above. `outside`: ahead and to one side, looking back. `above`: over it, the ground below. `below`: under
+ * and behind it, the sky past it. `ground`:
  * from where the walk will start, watching it come down.
  */
-export const FILM_CAMERAS = ["window", "chase", "outside", "above", "ground"] as const;
+export const FILM_CAMERAS = ["window", "chase", "outside", "above", "below", "ground"] as const;
 export type FilmCamera = (typeof FILM_CAMERAS)[number];
 export const FILM_CAMERA_WORDS: Record<FilmCamera, { label: string; says: string }> = {
   window: { label: "Window", says: "From aboard, looking out along the way it is going" },
   chase: { label: "Chase", says: "Just behind the craft and a little above it" },
   outside: { label: "Outside", says: "Ahead of the craft and to one side, looking back at it" },
   above: { label: "Above", says: "Over the craft, looking down past it at the ground" },
+  below: { label: "Below", says: "Under the craft and behind it, looking up past it at the sky" },
   ground: { label: "Ground", says: "From beside the landing place, watching it come down" },
 };
 
@@ -40,10 +43,12 @@ export type FilmMark =
   /** `share`: how much of the way from that edge to the other. */
   | { at: "cloud"; edge: "top" | "base"; share?: number; else_m: number }
   | { at: "height"; m: number }
+  /** So many times the height of the aurora on the way in. */
+  | { at: "glow"; times: number }
   | { at: "touchdown" };
 
 /** The legs of a way down, each flown at one steady speed from its first shot to its last. */
-export type FilmLeg = "fire" | "fall" | "cloud" | "ground";
+export type FilmLeg = "night" | "fire" | "fall" | "cloud" | "ground";
 
 export interface FilmShot {
   id: string;
@@ -57,7 +62,17 @@ export interface FilmShot {
   until: FilmMark;
   /** Only in a film that comes out of cloud low enough to be watched from the ground (true), or only in one that does not. */
   low_cloud?: boolean;
+  /** Only in a film whose way in goes down through an aurora in the dark (`cutFilm`'s `glow_m`). */
+  glow?: boolean;
+  /** Which of its places the camera stands in (`FILM_ANGLES`); left out, its first. */
+  angle?: number;
+  /** Other good ways to see this moment, for the other takes (film-take.ts). */
+  looks?: readonly FilmLook[];
+  /** It goes on from the shot before it with no cut to be seen. */
+  runs_on?: boolean;
 }
+/** Without an aurora to open on, the film opens at this share of the flight's peak heating. */
+export const FILM_HEAT = 0.12;
 /** Cloud whose base is no higher than this over the site hides a craft until it is near enough to make out from beside the landing place, m. */
 export const LOW_CLOUD_M = 3000;
 
@@ -68,23 +83,27 @@ export const LOW_CLOUD_M = 3000;
  * out of the grey less of the film than her burn. The long parts are cut with the view from aboard and the ship's screen.
  */
 export const LANDING_FILM: readonly FilmShot[] = [
-  { id: "edge", leg: "fire", camera: "outside", seconds: 7, until: { at: "heat-rises", share: 0.72 } },
-  { id: "fire", camera: "window", seconds: 5, until: { at: "heat-rises", share: 0.88 } },
+  // An aurora on the way in (Alex, 2 Jan 2027: "the whole night appraoch above the planet showing it as we dive right into it"): over it, in it, under it.
+  { id: "over-glow", leg: "night", camera: "chase", angle: 2, seconds: 9, until: { at: "glow", times: 1.06 }, glow: true, looks: [{ camera: "window" }, { camera: "above", angle: 1 }] },
+  { id: "in-glow", leg: "night", camera: "outside", angle: 2, seconds: 8, until: { at: "glow", times: 0.88 }, glow: true, looks: [{ camera: "window" }, { camera: "outside", angle: 1 }] },
+  { id: "under-glow", leg: "night", camera: "below", seconds: 7, until: { at: "heat-rises", share: FILM_HEAT }, glow: true, looks: [{ camera: "below", angle: 1 }] },
+  { id: "edge", leg: "fire", camera: "outside", seconds: 7, until: { at: "heat-rises", share: 0.72 }, looks: [{ camera: "outside", angle: 1 }, { camera: "chase" }] },
+  { id: "fire", camera: "window", seconds: 5, until: { at: "heat-rises", share: 0.88 }, looks: [{ camera: "outside", angle: 2 }] },
   // Her own instruments as the hull heats (Alex, 30 Dec 2026), and back outside for the hottest moment.
-  { id: "gauges", camera: "window", screen: true, seconds: 5, until: { at: "heat-rises", share: 0.97 } },
-  { id: "blaze", camera: "outside", seconds: 8, until: { at: "heat-falls", share: 0.9 } },
-  { id: "plasma", camera: "window", seconds: 6, until: { at: "heat-falls", share: 0.65 } },
-  { id: "fall", leg: "fall", camera: "chase", seconds: 3, until: { at: "heat-falls", share: 0.4 } },
-  { id: "screen", leg: "fall", camera: "window", screen: true, seconds: 5, until: { at: "height", m: 14000 } },
-  { id: "over", leg: "cloud", camera: "above", seconds: 5, until: { at: "cloud", edge: "top", else_m: 7000 }, low_cloud: false },
-  { id: "into", leg: "cloud", camera: "outside", seconds: 12, until: { at: "cloud", edge: "top", share: 0.35, else_m: 7000 }, low_cloud: true },
+  { id: "gauges", camera: "window", screen: true, seconds: 5, until: { at: "heat-rises", share: 0.97 }, looks: [{ camera: "window" }] },
+  { id: "blaze", camera: "outside", seconds: 8, until: { at: "heat-falls", share: 0.9 }, looks: [{ camera: "outside", angle: 1 }, { camera: "outside", angle: 2 }] },
+  { id: "plasma", camera: "window", seconds: 6, until: { at: "heat-falls", share: 0.65 }, looks: [{ camera: "window", screen: true }] },
+  { id: "fall", leg: "fall", camera: "chase", seconds: 3, until: { at: "heat-falls", share: 0.4 }, looks: [{ camera: "chase", angle: 1 }, { camera: "outside", angle: 2 }] },
+  { id: "screen", leg: "fall", camera: "window", screen: true, seconds: 5, until: { at: "height", m: 14000 }, looks: [{ camera: "above" }] },
+  { id: "over", leg: "cloud", camera: "above", seconds: 5, until: { at: "cloud", edge: "top", else_m: 7000 }, low_cloud: false, looks: [{ camera: "above", angle: 1 }, { camera: "chase" }] },
+  { id: "into", leg: "cloud", camera: "outside", seconds: 12, until: { at: "cloud", edge: "top", share: 0.35, else_m: 7000 }, low_cloud: true, looks: [{ camera: "outside", angle: 1 }, { camera: "outside", angle: 2 }, { camera: "chase", angle: 1 }] },
   { id: "cloud", leg: "cloud", camera: "window", seconds: 4, until: { at: "cloud", edge: "base", share: 0.35, else_m: 2500 }, low_cloud: true },
   { id: "final", camera: "window", screen: true, seconds: 5, until: { at: "cloud", edge: "base", share: 0.03, else_m: 2500 }, low_cloud: true },
   { id: "mist", leg: "ground", camera: "ground", seconds: 5, until: { at: "height", m: 450 }, low_cloud: true },
-  { id: "down", leg: "ground", camera: "ground", seconds: 15, until: { at: "touchdown" }, low_cloud: true },
-  { id: "cloud", leg: "cloud", camera: "window", seconds: 6, until: { at: "cloud", edge: "base", else_m: 2500 }, low_cloud: false },
-  { id: "under", camera: "chase", seconds: 6, until: { at: "height", m: 500 }, low_cloud: false },
-  { id: "final", leg: "ground", camera: "window", screen: true, seconds: 6, until: { at: "height", m: 100 }, low_cloud: false },
+  { id: "down", leg: "ground", camera: "ground", seconds: 15, until: { at: "touchdown" }, low_cloud: true, runs_on: true },
+  { id: "cloud", leg: "cloud", camera: "window", seconds: 6, until: { at: "cloud", edge: "base", else_m: 2500 }, low_cloud: false, looks: [{ camera: "outside" }] },
+  { id: "under", camera: "chase", seconds: 6, until: { at: "height", m: 500 }, low_cloud: false, looks: [{ camera: "chase", angle: 1 }, { camera: "above" }, { camera: "outside", angle: 1 }] },
+  { id: "final", leg: "ground", camera: "window", screen: true, seconds: 6, until: { at: "height", m: 100 }, low_cloud: false, looks: [{ camera: "window" }, { camera: "outside", angle: 2 }] },
   { id: "down", leg: "ground", camera: "ground", seconds: 10, until: { at: "touchdown" }, low_cloud: false },
 ];
 
@@ -211,15 +230,18 @@ export function toTouchdown(d: DescentPlan["descent"], engine: LandingEngine | n
 }
 
 /** The first sample of the film: in reach of the ground laid for it, and once the air has begun to heat the craft. */
-export function filmStart(tel: readonly DescentSample[], radius_m: number): number {
+export function filmStart(tel: readonly DescentSample[], radius_m: number, glow_m: number | null = null): number {
+  // With an aurora to come down through it opens over it.
+  if (glow_m) return Math.max(0, Math.min(tel.findIndex((s) => s.altitude_m <= GLOW_FROM * glow_m), tel.length - 2));
   const end = tel[tel.length - 1]?.downrange_km ?? 0;
   const peak = tel.reduce((a, s) => Math.max(a, s.heat_w_cm2), 0);
   const i = tel.findIndex((s) => (end - s.downrange_km) * 1000 <= FILM_REACH * radius_m && (peak <= 0 || s.heat_w_cm2 >= FILM_HEAT * peak));
   return Math.max(0, Math.min(i < 0 ? 0 : i, tel.length - 2));
 }
-/** The film opens within this many of the world's radii of the site, along the ground, and at this share of its peak heating. */
+/** The film opens within this many of the world's radii of the site, along the ground, and at a share of its peak heating (`FILM_HEAT`). */
 export const FILM_REACH = 0.3;
-export const FILM_HEAT = 0.12;
+/** With an aurora on the way in the film opens this many times as high as it glows. */
+export const GLOW_FROM = 1.35;
 
 /** The seconds of the flight at which a quantity crosses a value between samples `from` and the end, or null. */
 function crosses(tel: readonly DescentSample[], from: number, of: (s: DescentSample) => number, value: number, down: boolean): number | null {
@@ -232,10 +254,11 @@ function crosses(tel: readonly DescentSample[], from: number, of: (s: DescentSam
 }
 
 /** When a mark comes in this flight, seconds, or null when it never does. `cloud`: its edges, metres above the site. */
-export function markAt(m: FilmMark, tel: readonly DescentSample[], from: number, cloud: { top_m: number; base_m: number } | null): number | null {
+export function markAt(m: FilmMark, tel: readonly DescentSample[], from: number, cloud: { top_m: number; base_m: number } | null, glow_m: number | null = null): number | null {
   const end = tel[tel.length - 1]!.t_s;
   if (m.at === "touchdown") return end;
   if (m.at === "height") return crosses(tel, from, (s) => s.altitude_m, m.m, true);
+  if (m.at === "glow") return glow_m ? crosses(tel, from, (s) => s.altitude_m, m.times * glow_m, true) : null;
   if (m.at === "cloud") {
     const [edge, other] = m.edge === "top" ? [cloud?.top_m, cloud?.base_m] : [cloud?.base_m, cloud?.top_m];
     return crosses(tel, from, (s) => s.altitude_m, edge === undefined ? m.else_m : edge + (m.share ?? 0) * (other! - edge), true);
@@ -252,14 +275,14 @@ export function markAt(m: FilmMark, tel: readonly DescentSample[], from: number,
 export const FILM_GLOWS_W_CM2 = 1;
 
 /** The shots as they fall in this flight, end to end from the film's first sample to the touchdown. */
-export function cutFilm(shots: readonly FilmShot[], tel: readonly DescentSample[], from: number, cloud: { top_m: number; base_m: number } | null): FilmCut[] {
+export function cutFilm(shots: readonly FilmShot[], tel: readonly DescentSample[], from: number, cloud: { top_m: number; base_m: number } | null, glow_m: number | null = null): FilmCut[] {
   if (tel.length < 2) return [];
   const out: FilmCut[] = [];
   let at = tel[from]!.t_s;
   const low = !!cloud && cloud.base_m <= LOW_CLOUD_M;
   for (const shot of shots) {
-    if (shot.low_cloud !== undefined && shot.low_cloud !== low) continue;
-    const t = markAt(shot.until, tel, from, cloud);
+    if ((shot.low_cloud !== undefined && shot.low_cloud !== low) || (shot.glow && !glow_m)) continue;
+    const t = markAt(shot.until, tel, from, cloud, glow_m);
     if (t === null || t - at < SHORTEST_S) continue;
     out.push({ shot, from_s: at, to_s: t });
     at = t;
@@ -524,13 +547,18 @@ export interface FilmPlace {
 
 /** The window looks this far below the horizon, degrees: the horizon in the upper part, the ground under it. */
 const WINDOW_DOWN_DEG = 9;
-/** Chase, outside and above stand off by these many of the craft's heights: along its heading, to its right, up. */
-const RIGS: Record<"chase" | "outside" | "above", V3> = { chase: [-3.1, 0.9, 1.5], outside: [2.4, 1.7, 0.15], above: [-1.4, 0.5, 5.2] };
+/** Chase, outside, above and below stand off by these many of the craft's heights: along its heading, to its right, up. The first of each is the one a held camera has. */
+export const FILM_ANGLES: Record<"chase" | "outside" | "above" | "below", readonly V3[]> = {
+  chase: [[-3.1, 0.9, 1.5], [-3.1, -1.1, 0.7], [-4.2, 0.8, 2.3]],
+  outside: [[2.4, 1.7, 0.15], [2.4, -1.7, 0.35], [0.5, 3, 0.1]],
+  above: [[-1.4, 0.5, 5.2], [-2.8, -0.7, 4.6]],
+  below: [[-3, 1.1, -1.7], [-2.6, -1.3, -2.1]],
+};
 /** How far the outside camera drifts round over its shot, radians. */
 const DRIFT = 0.35;
 
-/** A shot's camera at a moment; `share` is how far through the shot. */
-export function filmView(camera: FilmCamera, p: FilmPlace, share: number): FilmView {
+/** A shot's camera at a moment; `share` is how far through the shot, `angle` which of its places it stands in. */
+export function filmView(camera: FilmCamera, p: FilmPlace, share: number, angle = 0): FilmView {
   const up = upAt(p.at, p.radius_m);
   const right = norm(cross(p.heading, up));
   const ahead = norm(cross(up, right));
@@ -549,7 +577,7 @@ export function filmView(camera: FilmCamera, p: FilmPlace, share: number): FilmV
     return { eye, forward: norm([0, 1, 2].map((k) => ahead[k]! * Math.cos(down) - up[k]! * Math.sin(down)) as V3), up, fov_deg: 60 };
   }
   if (camera === "ground") return handHeld(p.stand, mid, H, p.hand);
-  const r = RIGS[camera];
+  const r = FILM_ANGLES[camera][angle] ?? FILM_ANGLES[camera][0]!;
   const turn = camera === "outside" ? DRIFT * (share - 0.5) : 0;
   const [c, s] = [Math.cos(turn), Math.sin(turn)];
   const eye = clear(add([(r[0] * c - r[1] * s) * H, (r[0] * s + r[1] * c) * H, (r[2] + 0.5) * H]), 0.3 * H);

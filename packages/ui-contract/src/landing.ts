@@ -370,7 +370,7 @@ export interface LandingShow {
   flight_s: number;
   fly_u?: number;
   /** TV13: the camera the game master has on the way down (the film's own cuts, or one held) and the Play speed, 0 still to 1 the film's own. */
-  film?: { camera: string; pace: number; /** The game master called a red alert on the ship's own screen, or called it off; absent: its instruments decide. */ alert?: boolean };
+  film?: { camera: string; pace: number; /** The game master called a red alert on the ship's own screen, or called it off; absent: its instruments decide. */ alert?: boolean; /** TV22: which take of the film it is (absent: the one cut by hand) and the kinds of picture left out of it. */ take?: number; without?: string[] };
   pose?: LandingPose;
   launch?: LaunchShow;
   /** Arms wait for it here. */
