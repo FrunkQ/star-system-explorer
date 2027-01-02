@@ -281,6 +281,9 @@ impl RuleBlock {
             aerosols::prepare(&self.aerosols, &self.settings, c, date, &self.sources)
         });
         aerosols::imprint(ap, &self.aerosols, c, sea, &mut cell);
+        // What a great eruption or impact leaves high in the air dims the
+        // Sun on the ground under it (VE4).
+        cell.temp_offset_k += ap.coolings.at(&self.aerosols, lat);
         self.blooms.imprint(
             &self.formations,
             &self.settings,

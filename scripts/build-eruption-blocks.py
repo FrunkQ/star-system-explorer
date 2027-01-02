@@ -7,6 +7,7 @@ when it rests. Any liquid or ice, driven by any heat, runs the same way (VE3): o
 flows says what starts it (`sse.base.eruption-lava`: lava; `-ocean`: water
 under cracked ice; `-sunlit`: sunlight caught under clear ice), then one flow,
 `sse.base.eruption`, makes the plume, and `sse.base.eruption-spell` says when.
+`sse.base.eruption-great` is the rare bursts that reach high into thick air (VE4).
 Run: python3 scripts/build-eruption-blocks.py (--check says whether it is stale)"""
 import json
 import math
@@ -21,6 +22,7 @@ LAVA = os.path.join(PHYS, "flows", "eruption-lava.json")
 OCEAN = os.path.join(PHYS, "flows", "eruption-ocean.json")
 SUNLIT = os.path.join(PHYS, "flows", "eruption-sunlit.json")
 SPELL = os.path.join(PHYS, "flows", "eruption-spell.json")
+GREAT = os.path.join(PHYS, "flows", "eruption-great.json")
 
 ME83 = ("McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191: two classes of volcanic plumes on Io", "10.1016/0019-1035(83)90075-1")
 GM08 = ("Geissler, P. E. and McMillan, M. T. 2008, Icarus 197, 505: Galileo observations of volcanic plumes on Io", "10.1016/j.icarus.2008.05.005")
@@ -39,6 +41,12 @@ PO17 = ("Porco, C. C. et al. 2017, Astrobiology 17, 876: could it be snowing mic
 GA15 = ("Gao, P. et al. 2015, Icarus 264, 227: aggregate particles in the plumes of Enceladus", "10.1016/j.icarus.2015.09.030")
 SC08 = ("Schmidt, J. et al. 2008, Nature 451, 685: slow dust in Enceladus' plume from condensation and wall collisions in tiger stripe fractures", "10.1038/nature06491")
 SH23 = ("Sharma, H. et al. 2023, Planet. Sci. J. 4, 108: new insights into variations in Enceladus plume particle launch velocities from Cassini-VIMS spectral data", "10.3847/psj/acd5d4")
+
+RO18 = ("Rougier, J. et al. 2018, Earth Planet. Sci. Lett. 482, 621: the global magnitude-frequency relationship for large explosive volcanic eruptions", "10.1016/j.epsl.2017.11.015")
+GA23 = ("Galetto, F. et al. 2023, Rev. Geophys. 61, e2022RG000783: spatial and temporal quantification of subaerial volcanism from 1980 to 2019", "10.1029/2022rg000783")
+SB24 = ("Schindlbeck-Belo, J. C. et al. 2024, Earth Syst. Sci. Data 16, 1063: PalVol v1, volcanic stratospheric sulfur injection for the last glacial cycle", "10.5194/essd-16-1063-2024")
+SE04 = ("Self, S. et al. 2004, Geophys. Res. Lett. 31, L20608: magma volume, volatile emissions, and stratospheric aerosols from the 1815 eruption of Tambora", "10.1029/2004gl020925")
+EN25 = ("Enger, E. R. et al. 2025, J. Geophys. Res. Atmos. 130, e2024JD041098: saturation in forcing efficiency and temperature response of large volcanic eruptions", "10.1029/2024jd041098")
 
 HE07 = ("Herzberg, C. et al. 2007, Geochem. Geophys. Geosyst. 8, Q02006: temperatures in ambient mantle and plumes, constraints from basalts, picrites, and komatiites", "10.1029/2006gc001390")
 
@@ -598,6 +606,175 @@ atoms.append(atom(
     "Each vent throws and rests in a steady round of its own. Real ones are irregular; what is right is how long a spell lasts and how many vents throw at once. The lava goes on giving off its heat between spells.",
     [dict(o=o, L=L, u=u, s=s, **spell(o, L, u, s)) for o, L, u, s in ((8.0e8, 1.5e6, 0.3, 2.0), (8.0e8, 3.0e8, 0.3, 1.0), (1.0e6, 1.5e6, 0.45, 2.0), (1.0e6, 1.5e6, 0.3, 2.0), (0.0, 1.0e6, 0.0, 0.0))]))
 
+# VE4: the rare great bursts, whose haze high in the air cools the world for years.
+R_GAS = 8.31446261815324
+
+
+def bursts(F, w, p, T, a=0.036, G=0.04, g=0.003, c=0.75, D=2500.0, M=0.018):
+    n = g + w * (G - g)
+    v = n * R_GAS * T / (M * max(p, 1.0))
+    f = v / (v + (1 - n) / D)
+    return {"n": n, "f": f, "E": F * a * n / G * min(1.0, max(0.0, (f - c) / (0.95 - c)))}
+
+
+atoms.append(atom(
+    "sse.eruption.bursts",
+    [("lava_flow", "F"), ("wet", "w"), ("pressure", "p"), ("lava_temperature", "T")],
+    [("magma_gas_share", "n"), ("froth", "f"), ("burst_flow", "E")],
+    [par("burst_share", "a", 0.036, [0.0, 1.0], "Share of a wet world's lava that bursts out of the ground rather than wells up, most of it under the sea. Set so that Earth has an eruption of Pinatubo's size in 110 years (Rougier et al. 2018)."),
+     par("wet_gas", "G", 0.04, [0.001, 0.2], "Gas in magma that sea water has got into, by mass."),
+     par("dry_gas", "g", 0.003, [0.0, 0.2], "Gas in magma on a world with no sea to feed it, by mass."),
+     par("froth_breaks", "c", 0.75, [0.3, 0.94], "Share of bubbles, by volume, at which froth flies apart into ash.")],
+    [cite(RO18, "how often Earth has great eruptions."), cite(GA23, "about 43 parts in a hundred of what volcanoes on land put out is thrown out, the rest is lava.")],
+    "E = a (n/n_w) F clamp((φ − φ_c)/(0.95 − φ_c)), φ = bubbles by volume at the ground's pressure",
+    "How much of a world's lava bursts out",
+    "n = g + w * (G - g)\nv = n * R * T / (M * max(p, o))\nf = v / (v + (1 - n) / D)\nE = F * a * n / G * min(1, max(0, (f - c) / (b - c)))",
+    {"F": port("eruption.lava_flow", "kg s-1", "lava the whole world lets out each second"),
+     "w": port("eruption.wet", "1", "1 where a sea feeds water to its magma, 0 on a dry world"),
+     "p": port("atmosphere.surface_pressure", "Pa", "how hard the air presses on the ground"),
+     "T": port("eruption.lava_temperature", "K", "how hot the lava is when it comes out"),
+     "a": port("eruption.burst_share", "1", "share of a wet world's lava that bursts out"),
+     "G": port("eruption.gas_share", "1", "gas in wet magma, by mass"),
+     "g": port("eruption.gas_share", "1", "gas in dry magma, by mass"),
+     "c": port("eruption.froth", "1", "bubbles by volume at which froth flies apart"),
+     "b": port("model.froth_all_breaks", "1", "bubbles by volume at which all of it does"),
+     "D": port("model.magma_density", "kg m-3", "density of magma with no bubbles"),
+     "M": port("model.magma_gas_molar_mass", "kg mol-1", "what a mole of the gas weighs: steam"),
+     "o": port("model.one_pascal", "Pa", "the least air that is told from none"),
+     "R": port("constant.R_gas", "J mol-1 K-1", "gas constant")},
+    {"n": port("eruption.gas_share", "1", "gas in the magma, by mass"),
+     "f": port("eruption.froth", "1", "bubbles in the magma at the ground, by volume"),
+     "E": port("eruption.burst_flow", "kg s-1", "magma thrown out in bursts, averaged over a long time")},
+    src(RO18, "table 2, for the share"),
+    "Magma bursts for the reason a shaken bottle does. Gas that was squeezed into it comes out as bubbles, and when three parts in four are bubbles the froth flies apart. Under air as thick as Venus's the bubbles stay small, and the lava just wells up.",
+    "The bubbles are worked out at the ground's own air pressure, for gas that has all come out of the melt. Water is what makes Earth's magma burst, and it gets there where sea floor sinks. A dry world's magma holds less than a tenth as much gas.",
+    [dict(F=F, w=w, p=p, T=T, **bursts(F, w, p, T)) for F, w, p, T in ((9.3e5, 1.0, 1.014e5, 1550.0), (2.3e6, 0.0, 9.2e6, 1800.0), (4.0e7, 0.0, 1.0e-4, 1800.0))],
+    constants={"R": "sheet/R_gas"},
+    models={"b": {"value": 0.95, "grade": "assumed", "source": "froth is ash well before it is all gas"},
+            "D": {"value": 2500.0, "grade": "measured", "source": "density of magma as solid rock, as weather's ash reads it"},
+            "M": {"value": 0.018, "grade": "measured", "source": "steam, 18 g/mol"},
+            "o": {"value": 1.0, "grade": "assumed", "source": "one pascal"}}))
+
+
+def great_sizes(E, v, m=2.0e12, l=1.0e11, h=1.0e16, b=1.04):
+    X, Y = h / m, l / m
+    t = X ** -b
+    I = (math.log(X / Y) if abs(b - 1) * 1024 < 1 else b / (1 - b) * (X ** (1 - b) - Y ** (1 - b))) / (1 - t)
+    return {"N": E / (m * I), "q": m * (t + v * (1 - t)) ** (-1 / b)}
+
+
+atoms.append(atom(
+    "sse.eruption.great_sizes",
+    [("burst_flow", "E"), ("rank_draw", "v")],
+    [("how_often", "N"), ("mass", "q")],
+    [par("least", "m", 2.0e12, [1.0e11, 1.0e14], "The smallest eruption counted as great, kg: about a sixth of Pinatubo. Smaller ones leave no cooling that could be measured."),
+     par("smallest_burst", "l", 1.0e11, [1.0e8, 1.0e12], "The smallest burst that shares in what is thrown out, kg."),
+     par("largest", "h", 1.0e16, [1.0e14, 1.0e18], "The largest a world can have, kg: the Fish Canyon Tuff, Earth's greatest known."),
+     par("steepness", "b", 1.04, [0.5, 2.0], "How fast eruptions get rarer with size: ten times the mass, about eleven times as rare.")],
+    [cite(RO18, "return times of 14, 110, 1,200 and 17,000 years for 10^12, 10^13, 10^14 and 10^15 kg and over.")],
+    "N(>m) ∝ m^(−b) up to the largest, with ∫ m dN = E",
+    "How often a great eruption comes, and how big one is",
+    "X = h / m\nY = l / m\nt = X ^ (-b)\nI = (if abs(b - 1) * 32 ^ 2 < 1 then ln(X / Y) else b / (1 - b) * (X ^ (1 - b) - Y ^ (1 - b))) / (1 - t)\nN = E / (m * I)\nq = m * (t + v * (1 - t)) ^ (-1 / b)",
+    {"E": port("eruption.burst_flow", "kg s-1", "magma thrown out in bursts, averaged over a long time"),
+     "v": port("surface.vent_draw", "1", "this eruption's own draw, 0 to 1: the share of great eruptions that are bigger than it"),
+     "m": port("eruption.great_mass", "kg", "the smallest counted"),
+     "l": port("eruption.great_mass", "kg", "the smallest that shares in the flow"),
+     "h": port("eruption.great_mass", "kg", "the largest"),
+     "b": port("eruption.steepness", "1", "how fast they get rarer with size")},
+    {"N": port("eruption.great_often", "s-1", "great eruptions in a second, on average"),
+     "q": port("eruption.great_mass", "kg", "magma this one throws out")},
+    src(RO18, "table 2, the authors' own estimates"),
+    "Earth has an eruption like Pinatubo's about once a century, one like Tambora's about once in twelve centuries, and one ten times that about every seventeen thousand years.",
+    "The sizes follow one power law, and the count follows from it: all the eruptions together must throw out what the world's magma supplies. A world with ten times the lava has each size ten times as often.",
+    [dict(E=E, v=v, **great_sizes(E, v)) for E, v in ((3.2e4, 1.0), (3.2e4, 0.1), (3.2e5, 0.001))]))
+
+
+def great_burst(q, g, s=1.9e-3, e=0.8, w=0.7, r=3.0e8, k=0.5, m=1.0e13):
+    z = r * (q / m) ** k
+    return {"S": s * m * (q / m) ** e * math.exp(math.log(10) * w * (2 * g - 1)), "z": z, "D": q / z}
+
+
+atoms.append(atom(
+    "sse.eruption.great_burst",
+    [("mass", "q"), ("sulphur_draw", "g")],
+    [("sulphur", "S"), ("rate", "z"), ("duration", "D")],
+    [par("sulphur_share", "s", 1.9e-3, [0.0, 0.1], "Sulphur dioxide from an eruption of 10^13 kg, as a share of its mass."),
+     par("sulphur_power", "e", 0.8, [0.3, 1.5], "How the sulphur grows with the mass."),
+     par("sulphur_spread", "w", 0.7, [0.0, 2.0], "How far one eruption may be from the next, in powers of ten each way."),
+     par("rate_at", "r", 3.0e8, [1.0e6, 1.0e11], "Magma a second from an eruption of 10^13 kg, kg/s: Pinatubo's nine hours."),
+     par("rate_power", "k", 0.5, [0.0, 1.0], "How the rate grows with the mass.")],
+    [cite(SB24, "sulphur against size for eruptions since the last ice age, table 1 and figure 4."), cite(SE04, "Tambora's 30 to 33 cubic kilometres of magma and 53 to 58 million tonnes of sulphur dioxide in about a day.")],
+    "S = s m₀ (m/m₀)^0.8 · 10^(w(2g − 1)), ṁ = r (m/m₀)^½, D = m/ṁ",
+    "What one great eruption lets go, and how fast",
+    "z = r * (q / m) ^ k\nD = q / z\nS = s * m * (q / m) ^ e * 10 ^ (w * (2 * g - 1))",
+    {"q": port("eruption.great_mass", "kg", "magma it throws out"),
+     "g": port("surface.vent_draw", "1", "its own draw, 0 to 1, for how sulphurous it is"),
+     "s": port("eruption.sulphur_share", "1", "sulphur dioxide over magma, by mass"),
+     "e": port("eruption.steepness", "1", "how sulphur grows with size"),
+     "w": port("eruption.sulphur_spread", "1", "the spread, in powers of ten"),
+     "r": port("eruption.great_rate", "kg s-1", "magma a second at the reference size"),
+     "k": port("eruption.steepness", "1", "how the rate grows with size"),
+     "m": port("model.great_reference", "kg", "the size the figures are given at")},
+    {"S": port("eruption.great_sulphur", "kg", "sulphur dioxide it puts into the air"),
+     "z": port("eruption.great_rate", "kg s-1", "magma it throws out each second"),
+     "D": port("eruption.great_duration", "s", "how long it goes on")},
+    src(SB24, "table 1"),
+    "The sulphur matters more than the ash. Ash falls in days; sulphur turns to a fine haze of acid drops that hangs above the weather for years. El Chichon threw out a tenth of Pinatubo's rock and nearly half its sulphur.",
+    "A line through the ice-core and satellite figures, with their scatter drawn for each eruption. It comes from Earth's magmas; a world whose rock holds more sulphur would give more.",
+    [dict(q=q, g=g, **great_burst(q, g)) for q, g in ((1.26e13, 0.5), (8.0e13, 0.2), (1.26e15, 0.5))],
+    models={"m": {"value": 1.0e13, "grade": "assumed", "source": "magnitude 6, near Pinatubo's"}}))
+
+
+def veil_cools(x, C):
+    return {"y": C * (1 - math.exp(-x / C))}
+
+
+atoms.append(atom(
+    "sse.eruption.veil_cools",
+    [("alone", "x"), ("most", "C")],
+    [("cooling", "y")],
+    [],
+    [cite(EN25, "however much sulphur goes up, the forcing stops at about 65 W/m2 and the cooling at about 10 K.")],
+    "ΔT = C (1 − e^(−x/C))",
+    "How much haze can cool a world at most",
+    "y = C * (1 - exp(-x / C))",
+    {"x": port("eruption.veil_cooling", "K", "cooling if each part of the haze did as much as the first"),
+     "C": port("eruption.veil_cooling", "K", "the most it can come to")},
+    {"y": port("eruption.veil_cooling", "K", "the cooling there is")},
+    src(EN25, "abstract: about 10 K at most"),
+    "Twice the haze does not cool twice as much. With more sulphur in the air the drops grow bigger, fall sooner and turn back less light for their weight.",
+    "A small haze cools in proportion. A great one runs up against a limit that several climate models agree on.",
+    [dict(x=x, C=C, **veil_cools(x, C)) for x, C in ((0.36, 10.0), (1.1, 10.0), (60.0, 10.0))],
+    positive=[("most", "the most it can come to")]))
+
+def haze_over(R, T, E=6.371e6, K=288.0):
+    h = (E / R) ** 2
+    return {"h": h, "c": h * T / K}
+
+
+atoms.append(atom(
+    "sse.eruption.haze_over",
+    [("radius", "R"), ("ground_temperature", "T")],
+    [("thicker", "h"), ("stronger", "c")],
+    [],
+    [cite(EN25, "haze dims sunlight by a share that goes with how thick it is.")],
+    "h = (R⊕/R)², c = h T/T⊕",
+    "How far the same sulphur goes on another world",
+    "h = (E / R) ^ 2\nc = h * T / K",
+    {"R": port("body.radius", "m", "the world's radius"),
+     "T": port("climate.surface_temperature", "K", "how warm its ground is"),
+     "E": port("constant.R_earth_mean", "m", "radius of the Earth, where the sulphur's effect was measured"),
+     "K": port("model.earth_warmth", "K", "how warm the Earth's ground is")},
+    {"h": port("eruption.haze_thicker", "1", "how much thicker the haze lies than it would on Earth"),
+     "c": port("eruption.haze_stronger", "1", "how much more it cools than it would on Earth")},
+    src(EN25, "the forcing against the haze's depth"),
+    "An eruption like Pinatubo's on a world half as wide as Earth would spread the same haze over a quarter of the ground, so it would be four times as thick.",
+    "The haze spreads over the whole world, so its depth goes with the area. It turns back a share of the sunlight, and a world that loses a share of its sunlight cools by a quarter of that share of its own temperature.",
+    [dict(R=R, T=T, **haze_over(R, T)) for R, T in ((3.39e6, 214.0), (7e6, 300.0))],
+    constants={"E": "sheet/R_earth_mean"},
+    models={"K": {"value": 288.0, "grade": "measured", "source": "Earth's mean ground temperature"}},
+    positive=[("radius", "the world's radius")]))
+
 d = {"format": "sse.formulas/1", "family": "eruption",
      "about": "Physics blocks whose maths is a formula: a volcanic vent at work on any world whose inside is hot enough (track L5, VE1). Its heat comes from the world's own core history; the flows sse.base.eruption and sse.base.eruption-spell join these to the older vent blocks in the surface family.",
      "atoms": atoms}
@@ -744,7 +921,24 @@ spells = make([("spell", "sse.eruption.spell", {})],
                 "inputs": {"date": q(0.0, "s"), "spell": q(1.8e6, "s"), "round_draw": q(0.5, "one"), "style": q(2.0, "one")},
                 "expect": {"eruption.throwing": {"value": 0.0, "unit": "one", "tol": 0.001}, "eruption.until": {"value": 9.0e5, "unit": "s", "tol": 10.0}}}])
 
-for path, doc, indent in ((OUT, d, 1), (FLOW, flow, 2), (LAVA, lava, 2), (OCEAN, ocean, 2), (SUNLIT, sun, 2), (SPELL, spells, 2)):
+EARTH = {"power": q(1.777e12, "w"), "mantle_temperature": q(1625.0, "k"), "ground_temperature": q(288.0, "k"), "wet": q(1.0, "one"), "pressure": q(1.014e5, "pa"), "rank_draw": q(0.187, "one"), "sulphur_draw": q(0.5, "one")}
+great = make([
+    ("melt", "sse.eruption.lava_temperature", {}),
+    ("lava", "sse.eruption.lava_out", {}),
+    ("bursts", "sse.eruption.bursts", {}),
+    ("sizes", "sse.eruption.great_sizes", {}),
+    ("one", "sse.eruption.great_burst", {"mass": "sizes.mass"}),
+], {"id": "sse.base.eruption-great", "version": "0.1.0", "hook": "surface.eruption-great", "starts": starts_if("surface.vent_power"),
+    "gives": ["eruption.great_often", ("eruption.great_mass", "sizes.mass"), "eruption.great_sulphur", ("eruption.great_rate", "one.rate"), "eruption.great_duration"]},
+    [{"name": "Earth: a great eruption about every 20 years, one of Pinatubo's size in about 110 (Rougier et al. 2018), with about 20 million tonnes of sulphur dioxide in about nine hours",
+      "inputs": EARTH,
+      "expect": {"eruption.great_often": {"value": 1.58e-9, "unit": "hz", "tol": 2.0e-10}, "eruption.great_mass": {"value": 1.0e13, "unit": "kg", "tol": 1.5e12}, "eruption.great_sulphur": {"value": 1.9e10, "unit": "kg", "tol": 4.0e9},
+                 "eruption.great_duration": {"value": 3.3e4, "unit": "s", "tol": 4.0e3}}},
+     {"name": "The same world under Venus's air, and dry: its lava wells up and nothing bursts",
+      "inputs": {**EARTH, "wet": q(0.0, "one"), "pressure": q(9.2e6, "pa")},
+      "expect": {"eruption.great_often": {"value": 0.0, "unit": "hz", "tol": 1.0e-14}}}])
+
+for path, doc, indent in ((OUT, d, 1), (FLOW, flow, 2), (LAVA, lava, 2), (OCEAN, ocean, 2), (SUNLIT, sun, 2), (SPELL, spells, 2), (GREAT, great, 2)):
     text = json.dumps(doc, indent=indent, ensure_ascii=False) + "\n"
     if "--check" in sys.argv:
         with open(path, encoding="utf-8") as f:

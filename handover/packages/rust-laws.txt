@@ -714,3 +714,5 @@ crates/sse-kernel/src/ops/small.rs plumbing 1 grew 2027-01-01: R4, gathers the g
 crates/sse-kernel/src/small.rs plumbing 3 grew 2027-01-01: R4, gathers the masses in a system, writes a picked body's record, and adds up what has left a cloud
 crates/sse-small/src/arrivals.rs plumbing 12 grew 2027-01-01: R4, which comets a date has: picks the planets, clouds and passing stars, runs the sse.comet blocks on them, and makes keyed draws from their rates
 crates/sse-small/src/dust.rs plumbing 1 grew 2027-01-01: R4, one comparison that was already here, now shared with the comets
+crates/sse-kernel/src/great.rs plumbing 1 grew 2027-01-02: VE4, each great eruption put in the weather's own words and days
+crates/sse-surface/src/great_eruptions.rs plumbing 2 grew 2027-01-02: VE4, a count read off one draw, and each year's keyed draws given to the flow sse.base.eruption-great

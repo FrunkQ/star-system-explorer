@@ -1193,7 +1193,7 @@
      "residence_years": 1.0,
      "response_years": 0.7,
      "cooling_k_per_tg_so2": 0.02,
-     "max_cooling_k": 5.0,
+     "max_cooling_k": 10.0,
      "tau_per_tg_so2": 0.007,
      "tropics_deg": 20.0,
      "other_hemisphere": 0.3,
@@ -1202,7 +1202,7 @@
       0.92,
       0.96
      ],
-     "source": "A stratospheric sulphate veil: sulphate aerosol e-folding residence about 1 year; large eruptions cool the globe (tropical) or a hemisphere for 2 to 3 years, most about 1 year after (Robock 2000). SO2-to-sulphate conversion time, the climate response time (set so the cooling peaks near a year), cooling per Tg SO2 (about 0.4 K for Pinatubo's 20 Tg; NOT verified), optical depth per Tg, the tropical band and the other hemisphere's share are fudges (docs/fudges.md)"
+     "source": "A stratospheric sulphate veil: sulphate aerosol e-folding residence about 1 year; large eruptions cool the globe (tropical) or a hemisphere for 2 to 3 years, most about 1 year after (Robock 2000). SO2-to-sulphate conversion time, the climate response time (set so the cooling peaks near a year), cooling per Tg SO2 (about 0.4 K for Pinatubo's 20 Tg; NOT verified), optical depth per Tg, the tropical band and the other hemisphere's share are fudges (docs/fudges.md). All the sulphate together cools by no more than max_cooling_k, which it nears smoothly (block sse.eruption.veil_cools): about 10 K in several climate models (Enger et al. 2025, doi:10.1029/2024jd041098). The figures per Tg are Earth's; block sse.eruption.haze_over carries them to a world of another size and warmth"
     },
     "impact": {
      "density_kg_m3": 3000.0,

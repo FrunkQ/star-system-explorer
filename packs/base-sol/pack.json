@@ -516,6 +516,237 @@
          "src": "iers2010",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/earth-orientation.json)"
         },
+        "great_eruptions.recorded_until": {
+         "v": 852076800,
+         "unit": "s",
+         "src": "toohey-sigl2017",
+         "note": "Earth's great eruptions are all known up to 2027-01-01, in seconds after the universe's present (J2000.0): none is drawn before it"
+        },
+        "great_eruption.samalas-1257.from_present": {
+         "v": -23428396800,
+         "unit": "s",
+         "src": "toohey-sigl2017",
+         "note": "59.4 million tonnes of sulphur in ice cores; 40 cubic km of magma (Vidal et al. 2016); between May and October, the day is not known (Lavigne et al. 2013)"
+        },
+        "great_eruption.samalas-1257.latitude": {
+         "v": -8.42,
+         "unit": "deg",
+         "src": "toohey-sigl2017",
+         "note": "59.4 million tonnes of sulphur in ice cores; 40 cubic km of magma (Vidal et al. 2016); between May and October, the day is not known (Lavigne et al. 2013)"
+        },
+        "great_eruption.samalas-1257.longitude": {
+         "v": 116.47,
+         "unit": "deg",
+         "src": "toohey-sigl2017",
+         "note": "59.4 million tonnes of sulphur in ice cores; 40 cubic km of magma (Vidal et al. 2016); between May and October, the day is not known (Lavigne et al. 2013)"
+        },
+        "great_eruption.samalas-1257.mass": {
+         "v": 100000000000000.0,
+         "unit": "kg",
+         "src": "toohey-sigl2017",
+         "note": "59.4 million tonnes of sulphur in ice cores; 40 cubic km of magma (Vidal et al. 2016); between May and October, the day is not known (Lavigne et al. 2013)"
+        },
+        "great_eruption.samalas-1257.so2_mass": {
+         "v": 119000000000.0,
+         "unit": "kg",
+         "src": "toohey-sigl2017",
+         "note": "59.4 million tonnes of sulphur in ice cores; 40 cubic km of magma (Vidal et al. 2016); between May and October, the day is not known (Lavigne et al. 2013)"
+        },
+        "great_eruption.huaynaputina-1600.from_present": {
+         "v": -12618547200,
+         "unit": "s",
+         "src": "adams2001",
+         "note": "11 cubic km of magma; the ice says 16 to 55 million tonnes of sulphur (Dietterich and de Silva 2010)",
+         "check": "unverified"
+        },
+        "great_eruption.huaynaputina-1600.latitude": {
+         "v": -16.61,
+         "unit": "deg",
+         "src": "adams2001",
+         "note": "11 cubic km of magma; the ice says 16 to 55 million tonnes of sulphur (Dietterich and de Silva 2010)",
+         "check": "unverified"
+        },
+        "great_eruption.huaynaputina-1600.longitude": {
+         "v": -70.85,
+         "unit": "deg",
+         "src": "adams2001",
+         "note": "11 cubic km of magma; the ice says 16 to 55 million tonnes of sulphur (Dietterich and de Silva 2010)",
+         "check": "unverified"
+        },
+        "great_eruption.huaynaputina-1600.mass": {
+         "v": 27500000000000.0,
+         "unit": "kg",
+         "src": "adams2001",
+         "note": "11 cubic km of magma; the ice says 16 to 55 million tonnes of sulphur (Dietterich and de Silva 2010)",
+         "check": "unverified"
+        },
+        "great_eruption.huaynaputina-1600.so2_mass": {
+         "v": 38000000000.0,
+         "unit": "kg",
+         "src": "adams2001",
+         "note": "11 cubic km of magma; the ice says 16 to 55 million tonnes of sulphur (Dietterich and de Silva 2010)",
+         "check": "unverified"
+        },
+        "great_eruption.tambora-1815.from_present": {
+         "v": -5829494400,
+         "unit": "s",
+         "src": "self2004",
+         "note": "30 to 33 cubic km of magma, 53 to 58 million tonnes of sulphur dioxide"
+        },
+        "great_eruption.tambora-1815.latitude": {
+         "v": -8.25,
+         "unit": "deg",
+         "src": "self2004",
+         "note": "30 to 33 cubic km of magma, 53 to 58 million tonnes of sulphur dioxide"
+        },
+        "great_eruption.tambora-1815.longitude": {
+         "v": 118.0,
+         "unit": "deg",
+         "src": "self2004",
+         "note": "30 to 33 cubic km of magma, 53 to 58 million tonnes of sulphur dioxide"
+        },
+        "great_eruption.tambora-1815.mass": {
+         "v": 80000000000000.0,
+         "unit": "kg",
+         "src": "self2004",
+         "note": "30 to 33 cubic km of magma, 53 to 58 million tonnes of sulphur dioxide"
+        },
+        "great_eruption.tambora-1815.so2_mass": {
+         "v": 56000000000.0,
+         "unit": "kg",
+         "src": "self2004",
+         "note": "30 to 33 cubic km of magma, 53 to 58 million tonnes of sulphur dioxide"
+        },
+        "great_eruption.krakatau-1883.from_present": {
+         "v": -3671568000,
+         "unit": "s",
+         "src": "mandeville1996",
+         "note": "12.5 cubic km of magma; sulphur from ice cores (Toohey and Sigl 2017)",
+         "check": "unverified"
+        },
+        "great_eruption.krakatau-1883.latitude": {
+         "v": -6.1,
+         "unit": "deg",
+         "src": "mandeville1996",
+         "note": "12.5 cubic km of magma; sulphur from ice cores (Toohey and Sigl 2017)",
+         "check": "unverified"
+        },
+        "great_eruption.krakatau-1883.longitude": {
+         "v": 105.42,
+         "unit": "deg",
+         "src": "mandeville1996",
+         "note": "12.5 cubic km of magma; sulphur from ice cores (Toohey and Sigl 2017)",
+         "check": "unverified"
+        },
+        "great_eruption.krakatau-1883.mass": {
+         "v": 31000000000000.0,
+         "unit": "kg",
+         "src": "mandeville1996",
+         "note": "12.5 cubic km of magma; sulphur from ice cores (Toohey and Sigl 2017)",
+         "check": "unverified"
+        },
+        "great_eruption.krakatau-1883.so2_mass": {
+         "v": 18700000000.0,
+         "unit": "kg",
+         "src": "mandeville1996",
+         "note": "12.5 cubic km of magma; sulphur from ice cores (Toohey and Sigl 2017)",
+         "check": "unverified"
+        },
+        "great_eruption.agung-1963.from_present": {
+         "v": -1161129600,
+         "unit": "s",
+         "src": "dhomse2020",
+         "note": "7 to 9 million tonnes of sulphur dioxide, over two eruptions",
+         "check": "unverified"
+        },
+        "great_eruption.agung-1963.latitude": {
+         "v": -8.34,
+         "unit": "deg",
+         "src": "dhomse2020",
+         "note": "7 to 9 million tonnes of sulphur dioxide, over two eruptions",
+         "check": "unverified"
+        },
+        "great_eruption.agung-1963.longitude": {
+         "v": 115.51,
+         "unit": "deg",
+         "src": "dhomse2020",
+         "note": "7 to 9 million tonnes of sulphur dioxide, over two eruptions",
+         "check": "unverified"
+        },
+        "great_eruption.agung-1963.mass": {
+         "v": 1000000000000.0,
+         "unit": "kg",
+         "src": "dhomse2020",
+         "note": "7 to 9 million tonnes of sulphur dioxide, over two eruptions",
+         "check": "unverified"
+        },
+        "great_eruption.agung-1963.so2_mass": {
+         "v": 8000000000.0,
+         "unit": "kg",
+         "src": "dhomse2020",
+         "note": "7 to 9 million tonnes of sulphur dioxide, over two eruptions",
+         "check": "unverified"
+        },
+        "great_eruption.el-chichon-1982.from_present": {
+         "v": -559958400,
+         "unit": "s",
+         "src": "schindlbeck-belo2024",
+         "note": "magnitude 5.1; 4.0 million tonnes of sulphur seen from space"
+        },
+        "great_eruption.el-chichon-1982.latitude": {
+         "v": 17.36,
+         "unit": "deg",
+         "src": "schindlbeck-belo2024",
+         "note": "magnitude 5.1; 4.0 million tonnes of sulphur seen from space"
+        },
+        "great_eruption.el-chichon-1982.longitude": {
+         "v": -93.23,
+         "unit": "deg",
+         "src": "schindlbeck-belo2024",
+         "note": "magnitude 5.1; 4.0 million tonnes of sulphur seen from space"
+        },
+        "great_eruption.el-chichon-1982.mass": {
+         "v": 1260000000000.0,
+         "unit": "kg",
+         "src": "schindlbeck-belo2024",
+         "note": "magnitude 5.1; 4.0 million tonnes of sulphur seen from space"
+        },
+        "great_eruption.el-chichon-1982.so2_mass": {
+         "v": 8000000000.0,
+         "unit": "kg",
+         "src": "schindlbeck-belo2024",
+         "note": "magnitude 5.1; 4.0 million tonnes of sulphur seen from space"
+        },
+        "great_eruption.pinatubo-1991.from_present": {
+         "v": -269740800,
+         "unit": "s",
+         "src": "toohey-sigl2017",
+         "note": "18 +/- 4 million tonnes of sulphur dioxide seen from space (Guo et al. 2004, as quoted there); magnitude 6.1"
+        },
+        "great_eruption.pinatubo-1991.latitude": {
+         "v": 15.13,
+         "unit": "deg",
+         "src": "toohey-sigl2017",
+         "note": "18 +/- 4 million tonnes of sulphur dioxide seen from space (Guo et al. 2004, as quoted there); magnitude 6.1"
+        },
+        "great_eruption.pinatubo-1991.longitude": {
+         "v": 120.35,
+         "unit": "deg",
+         "src": "toohey-sigl2017",
+         "note": "18 +/- 4 million tonnes of sulphur dioxide seen from space (Guo et al. 2004, as quoted there); magnitude 6.1"
+        },
+        "great_eruption.pinatubo-1991.mass": {
+         "v": 12600000000000.0,
+         "unit": "kg",
+         "src": "toohey-sigl2017",
+         "note": "18 +/- 4 million tonnes of sulphur dioxide seen from space (Guo et al. 2004, as quoted there); magnitude 6.1"
+        },
+        "great_eruption.pinatubo-1991.so2_mass": {
+         "v": 18000000000.0,
+         "unit": "kg",
+         "src": "toohey-sigl2017",
+         "note": "18 +/- 4 million tonnes of sulphur dioxide seen from space (Guo et al. 2004, as quoted there); magnitude 6.1"
+        },
         "surface.charted": {
          "v": 30.0,
          "unit": "m",
@@ -3613,6 +3844,12 @@
      ],
      "sources": [
       {
+       "id": "adams2001",
+       "text": "Adams, N. K. et al. 2001, Bull. Volcanol. 62, 493: The physical volcanology of the 1600 eruption of Huaynaputina, southern Peru",
+       "status": "verified",
+       "doi": "10.1007/s004450000105"
+      },
+      {
        "id": "archinal2011",
        "text": "Archinal, B. A. et al. 2011, Celest. Mech. Dyn. Astr. 109, 101: Report of the IAU Working Group on Cartographic Coordinates and Rotational Elements: 2009 (Phobos and Deimos)",
        "doi": "10.1007/s10569-010-9320-4",
@@ -3713,6 +3950,12 @@
        "text": "Cottereau, L. et al. 2010, A&A 523, A87: a precise modeling of Phoebe's rotation (orbit to Saturn's equator; read through Wikipedia's table, 1 Jan 2027)",
        "status": "unverified",
        "doi": "10.1051/0004-6361/201015296"
+      },
+      {
+       "id": "dhomse2020",
+       "text": "Dhomse, S. S. et al. 2020, Atmos. Chem. Phys. 20, 13627: Evaluating the simulated radiative forcings, aerosol properties, and stratospheric warmings from the 1963 Mt Agung, 1982 El Chichon, and 1991 Mt Pinatubo volcanic aerosol clouds",
+       "status": "verified",
+       "doi": "10.5194/acp-20-13627-2020"
       },
       {
        "id": "dickson2024",
@@ -3936,6 +4179,12 @@
        "text": "USGS Astrogeology: Moon LRO LROC WAC Global Morphology Mosaic 100m",
        "status": "verified",
        "url": "https://astrogeology.usgs.gov/search/map/moon_lro_lroc_wac_global_morphology_mosaic_100m"
+      },
+      {
+       "id": "mandeville1996",
+       "text": "Mandeville, C. W., Carey, S. and Sigurdsson, H. 1996, J. Volcanol. Geotherm. Res. 74, 243: Magma mixing, fractional crystallization and volatile degassing during the 1883 eruption of Krakatau volcano, Indonesia",
+       "status": "verified",
+       "doi": "10.1016/S0377-0273(96)00060-1"
       },
       {
        "id": "marchi2023",
@@ -4173,6 +4422,18 @@
        "doi": "10.1016/j.icarus.2007.07.004"
       },
       {
+       "id": "schindlbeck-belo2024",
+       "text": "Schindlbeck-Belo, J. C. et al. 2024, Earth Syst. Sci. Data 16, 1063: PalVol v1, volcanic stratospheric sulfur injection for the last glacial cycle",
+       "status": "verified",
+       "doi": "10.5194/essd-16-1063-2024"
+      },
+      {
+       "id": "self2004",
+       "text": "Self, S. et al. 2004, Geophys. Res. Lett. 31, L20608: Magma volume, volatile emissions, and stratospheric aerosols from the 1815 eruption of Tambora",
+       "status": "verified",
+       "doi": "10.1029/2004GL020925"
+      },
+      {
        "id": "sentinel2",
        "text": "ESA Copernicus Sentinel-2 MultiSpectral Instrument: land surface imaged at 10 m (visible and near-infrared bands)",
        "status": "unverified",
@@ -4227,6 +4488,12 @@
        "text": "Tollefson, J. et al. 2019, Astron. J. 157, 251: Neptune's latitudinal variations as viewed with ALMA (nominal deep air: H2S 30 times protosolar, NH3 1 times, protosolar S/H2 2.89e-5 and N/H2 1.48e-4)",
        "status": "unverified",
        "doi": "10.3847/1538-3881/ab1fdf"
+      },
+      {
+       "id": "toohey-sigl2017",
+       "text": "Toohey, M. and Sigl, M. 2017, Earth Syst. Sci. Data 9, 809: Volcanic stratospheric sulfur injections and aerosol optical depth from 500 BCE to 1900 CE (eVolv2k)",
+       "status": "verified",
+       "doi": "10.5194/essd-9-809-2017"
       },
       {
        "id": "trujillo2001",

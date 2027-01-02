@@ -1,0 +1,237 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.eruption-great",
+  "version": "0.1.0",
+  "hook": "surface.eruption-great",
+  "starts": [
+    {
+      "at": "vent.worked",
+      "when": {
+        "if": "range",
+        "field": "surface.vent_power",
+        "above": 0
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "name": "mantle_temperature",
+      "kind": "interior.mantle_temperature"
+    },
+    {
+      "name": "power",
+      "kind": "surface.vent_power"
+    },
+    {
+      "name": "ground_temperature",
+      "kind": "climate.surface_temperature"
+    },
+    {
+      "name": "wet",
+      "kind": "eruption.wet"
+    },
+    {
+      "name": "pressure",
+      "kind": "atmosphere.surface_pressure"
+    },
+    {
+      "name": "rank_draw",
+      "kind": "surface.vent_draw"
+    },
+    {
+      "name": "sulphur_draw",
+      "kind": "surface.vent_draw"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "melt",
+      "atom": "sse.eruption.lava_temperature"
+    },
+    {
+      "id": "lava",
+      "atom": "sse.eruption.lava_out"
+    },
+    {
+      "id": "bursts",
+      "atom": "sse.eruption.bursts"
+    },
+    {
+      "id": "sizes",
+      "atom": "sse.eruption.great_sizes"
+    },
+    {
+      "id": "one",
+      "atom": "sse.eruption.great_burst"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.mantle_temperature",
+      "to": "melt.mantle_temperature"
+    },
+    {
+      "from": "in.power",
+      "to": "lava.power"
+    },
+    {
+      "from": "melt.lava_temperature",
+      "to": "lava.lava_temperature"
+    },
+    {
+      "from": "in.ground_temperature",
+      "to": "lava.ground_temperature"
+    },
+    {
+      "from": "lava.lava_flow",
+      "to": "bursts.lava_flow"
+    },
+    {
+      "from": "in.wet",
+      "to": "bursts.wet"
+    },
+    {
+      "from": "in.pressure",
+      "to": "bursts.pressure"
+    },
+    {
+      "from": "melt.lava_temperature",
+      "to": "bursts.lava_temperature"
+    },
+    {
+      "from": "bursts.burst_flow",
+      "to": "sizes.burst_flow"
+    },
+    {
+      "from": "in.rank_draw",
+      "to": "sizes.rank_draw"
+    },
+    {
+      "from": "sizes.mass",
+      "to": "one.mass"
+    },
+    {
+      "from": "in.sulphur_draw",
+      "to": "one.sulphur_draw"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "eruption.great_often",
+      "from": "sizes.how_often"
+    },
+    {
+      "kind": "eruption.great_mass",
+      "from": "sizes.mass"
+    },
+    {
+      "kind": "eruption.great_sulphur",
+      "from": "one.sulphur"
+    },
+    {
+      "kind": "eruption.great_rate",
+      "from": "one.rate"
+    },
+    {
+      "kind": "eruption.great_duration",
+      "from": "one.duration"
+    }
+  ],
+  "tests": [
+    {
+      "name": "Earth: a great eruption about every 20 years, one of Pinatubo's size in about 110 (Rougier et al. 2018), with about 20 million tonnes of sulphur dioxide in about nine hours",
+      "inputs": {
+        "power": {
+          "value": 1777000000000.0,
+          "unit": "w"
+        },
+        "mantle_temperature": {
+          "value": 1625.0,
+          "unit": "k"
+        },
+        "ground_temperature": {
+          "value": 288.0,
+          "unit": "k"
+        },
+        "wet": {
+          "value": 1.0,
+          "unit": "one"
+        },
+        "pressure": {
+          "value": 101400.0,
+          "unit": "pa"
+        },
+        "rank_draw": {
+          "value": 0.187,
+          "unit": "one"
+        },
+        "sulphur_draw": {
+          "value": 0.5,
+          "unit": "one"
+        }
+      },
+      "expect": {
+        "eruption.great_often": {
+          "value": 1.58e-09,
+          "unit": "hz",
+          "tol": 2e-10
+        },
+        "eruption.great_mass": {
+          "value": 10000000000000.0,
+          "unit": "kg",
+          "tol": 1500000000000.0
+        },
+        "eruption.great_sulphur": {
+          "value": 19000000000.0,
+          "unit": "kg",
+          "tol": 4000000000.0
+        },
+        "eruption.great_duration": {
+          "value": 33000.0,
+          "unit": "s",
+          "tol": 4000.0
+        }
+      }
+    },
+    {
+      "name": "The same world under Venus's air, and dry: its lava wells up and nothing bursts",
+      "inputs": {
+        "power": {
+          "value": 1777000000000.0,
+          "unit": "w"
+        },
+        "mantle_temperature": {
+          "value": 1625.0,
+          "unit": "k"
+        },
+        "ground_temperature": {
+          "value": 288.0,
+          "unit": "k"
+        },
+        "wet": {
+          "value": 0.0,
+          "unit": "one"
+        },
+        "pressure": {
+          "value": 9200000.0,
+          "unit": "pa"
+        },
+        "rank_draw": {
+          "value": 0.187,
+          "unit": "one"
+        },
+        "sulphur_draw": {
+          "value": 0.5,
+          "unit": "one"
+        }
+      },
+      "expect": {
+        "eruption.great_often": {
+          "value": 0.0,
+          "unit": "hz",
+          "tol": 1e-14
+        }
+      }
+    }
+  ]
+}

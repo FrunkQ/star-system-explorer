@@ -1,0 +1,1 @@
+A great eruption's haze now cools the ground and the weather of its world, and every world with molten rock to erupt has such eruptions of its own, drawn by date. The cooling no longer grows without limit: a strong veil cools a little less than its share, so the stored veil answers after an eruption of Pinatubo's size fall by up to 2 in 100.

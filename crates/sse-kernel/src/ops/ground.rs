@@ -160,6 +160,7 @@ impl Kernel {
         let mut space = None;
         let mut map = None;
         let mut spring_day = None;
+        let mut sources = sources;
         // A place on land gets its own share of its band's rain, off the ground the map shows.
         let rain_share = match (&want[..], &conditions, &system, &body, height_m) {
             ("place", None, Some(s), Some(b), Some(_)) if sea != Some(true) => {
@@ -191,6 +192,24 @@ impl Kernel {
                 epoch_myr = e;
                 map = m;
                 spring_day = at_s.and_then(|t| self.spring_day(&system, &b, &c, &worlds, t));
+                // VE4: what its great eruptions have put high in its air.
+                let age_s = e * 1e6 * crate::clock::JULIAN_YEAR_S;
+                let date = crate::great::date_of(at_s, day, age_s);
+                if let (None, Some(t), Ok(k)) = (&sources, date, serde_json::from_value(c.clone()))
+                {
+                    let ahead_s = span_days.unwrap_or(0.0).max(0.0) * sse_core::sheet::DAY;
+                    let all = self
+                        .great_eruptions(&b, &worlds, &k, age_s, t, ahead_s)
+                        .map_err(|e| err("needs_files", e))?;
+                    if !all.is_empty() {
+                        sources = serde_json::to_value(crate::great::sources(
+                            &all,
+                            t,
+                            day.unwrap_or(0.0),
+                        ))
+                        .ok();
+                    }
+                }
                 if want == "place" {
                     space = serde_json::from_value(c.clone())
                         .ok()
