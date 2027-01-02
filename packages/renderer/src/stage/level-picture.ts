@@ -41,6 +41,8 @@ const BEHIND_TO = 2.5e-5;
 export const CROSS_MS = 600;
 /** A level that never draws gives up its place on the screen, and an unused picture its memory, after this, ms. */
 const GIVE_UP_MS = 30_000;
+/** The longest the view waits for a picture of itself to leave behind before it goes without, ms. */
+const HOLD_WAIT_MS = 4000;
 const LET_GO_MS = 20_000;
 
 /** The camera as one place in space: where the eye is and what it looks at, Mpc from home in the galaxy's axes. */
@@ -132,10 +134,10 @@ export interface LevelPicture {
   page(el: HTMLElement, at: PageAt): { dispose(): void };
   /** The view zoomed by its own buttons: as the hand's. */
   zoomed(): void;
-  /** The view here gives way to the ground under it, or the ground to the world from above: what is on the screen stays, as
+  /** `go` is called once the picture is held: at once, or when one can be taken. The view here gives way to the ground under it, or the ground to the world from above: what is on the screen stays, as
    * it is, over the one that comes until that is drawn, and fades into it. The ground says so itself (`reached`), rough
    * as it first is. */
-  hold(to: Held): void;
+  hold(to: Held, go: () => void): void;
   reached(): void;
   /** What the picture held is waiting for. */
   readonly held: Held | null;
@@ -478,10 +480,28 @@ export function createLevelPicture(o: {
     o.between.style.pointerEvents = "none";
     stow();
   }
-  function hold(to: Held) {
-    if (left || !sitting || sitting.page) return;
-    const still = picture?.stage.copy();
-    if (!still) return;
+  /** Asked to hold, and waiting for a picture to hold. */
+  let holding = false;
+  function hold(to: Held, go: () => void) {
+    if (holding) return;
+    const from = sitting;
+    const until = performance.now() + HOLD_WAIT_MS;
+    // While a shader the view has just come to need is being built, no whole picture can be drawn to be taken (on WebGPU the
+    // first way up from the ground was a cut): the last one is still on the screen, so the view stays until one can.
+    const take = () => {
+      holding = false;
+      if (sitting !== from) return;
+      if (holdStill(to) || performance.now() > until) return go();
+      holding = true;
+      setTimeout(take, 30);
+    };
+    take();
+  }
+  /** False: there is a picture to hold, and it can't be had yet. */
+  function holdStill(to: Held): boolean {
+    if (left || !picture || !sitting || sitting.page) return true;
+    const still = picture.stage.copy();
+    if (!still) return false;
     still.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
     still.setAttribute("aria-hidden", "true");
     still.dataset.levelHeld = to;
@@ -493,6 +513,33 @@ export function createLevelPicture(o: {
     o.between.style.pointerEvents = "none";
     clearTimeout(giveUp);
     giveUp = setTimeout(drop, GIVE_UP_MS);
+    return true;
+  }
+  /** The view that comes may be wider than the one held: what is held goes on past its own edges, turned about them, so the
+   * page is covered to the new edges and no line stands where the old ones were. */
+  function cover(to: DOMRect) {
+    const [b, still] = [box, left?.still as HTMLCanvasElement | null | undefined];
+    // A view not laid out yet (the ground, until its site is read) has no edges to go to.
+    if (!b || !still || !(b.width > 0 && b.height > 0 && to.width > 0 && to.height > 0)) return;
+    const [x0, y0, x1, y1] = [Math.min(b.left, to.left), Math.min(b.top, to.top), Math.max(b.right, to.right), Math.max(b.bottom, to.bottom)];
+    if (x1 - x0 < b.width + 1 && y1 - y0 < b.height + 1) return;
+    const [kx, ky] = [still.width / b.width, still.height / b.height];
+    const wide = still.ownerDocument.createElement("canvas");
+    [wide.width, wide.height] = [Math.round((x1 - x0) * kx), Math.round((y1 - y0) * ky)];
+    const g = wide.getContext("2d");
+    if (!g) return;
+    for (const i of [-1, 0, 1]) {
+      for (const j of [-1, 0, 1]) {
+        g.setTransform(i ? -1 : 1, 0, 0, j ? -1 : 1, (b.left - x0) * kx + (i + (i ? 1 : 0)) * still.width, (b.top - y0) * ky + (j + (j ? 1 : 0)) * still.height);
+        g.drawImage(still, 0, 0);
+      }
+    }
+    wide.style.cssText = still.style.cssText;
+    wide.setAttribute("aria-hidden", "true");
+    wide.dataset.levelHeld = still.dataset.levelHeld;
+    still.replaceWith(wide);
+    left!.still = wide;
+    box = new DOMRect(x0, y0, x1 - x0, y1 - y0);
   }
   function reached() {
     const mine = left;
@@ -521,8 +568,10 @@ export function createLevelPicture(o: {
       if (left && (left.held ?? leaving) !== at.level) end();
       const mine = { at, spec: null as StageCameraSpec | null, el };
       sitting = mine;
-      if (left?.still) overViews();
-      else o.between.hidden = true;
+      if (left?.still) {
+        if (left.held) cover(el.getBoundingClientRect());
+        overViews();
+      } else o.between.hidden = true;
       return {
         picture: { ...p, get parts() { return p.parts; }, join(so, seat) {
           // Its axes go with its camera, for another level's light beside it.

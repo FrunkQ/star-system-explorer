@@ -1505,10 +1505,14 @@
   /** Back to where the zoom came down from: what is on the screen stays until the world from above is drawn. */
   function backAbove(b: NonNullable<Arrive["back"]>) {
     if (!ctx?.goPlace) return;
-    onePicture?.hold("system");
-    ctx.goPlace(b.place);
-    if (!b.chosen) ctx.workspace.select(null);
-    if (b.camera) ctx.workspace.aim = b.camera;
+    const c = ctx;
+    const go = () => {
+      c.goPlace!(b.place);
+      if (!b.chosen) c.workspace.select(null);
+      if (b.camera) c.workspace.aim = b.camera;
+    };
+    if (onePicture) onePicture.hold("system", go);
+    else go();
   }
   /** DN5: while scouting, the wheel moves the eye up and down over the ground, a step a fixed share of its height. */
   function hoverWheel(e: WheelEvent) {
