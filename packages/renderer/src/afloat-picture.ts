@@ -129,7 +129,7 @@ export function drawLine(g: CanvasRenderingContext2D, fh: FromHere, p_bar: numbe
     // not as the picture's numbers are, or a pale line on a dark ground all but goes out.
     const [mx, my] = [Math.round((xa + xb) / 2), Math.round((ya + yb) / 2)];
     const at = behind && mx >= 0 && my >= 0 && mx < w && my < h ? (my * w + mx) * 4 : -1;
-    g.globalAlpha = at < 0 ? share : 1;
+    g.globalAlpha = at < 0 ? share ** (1 / 2.2) : 1;
     g.strokeStyle = `rgb(${(at < 0 ? rgb : rgb.map((v, k) => Math.round(255 * mixed(v / 255, behind![at + k]! / 255, share)))).join()})`;
     g.lineWidth = Math.max(1, wide);
     g.beginPath();
@@ -202,9 +202,10 @@ export function drawHung(fh: FromHere, p_bar: number, mu0: number, view: InsideV
             const light = ((mix(m.colours, k) * (1 - inked) + (name?.ink[k] ?? 0) * inked) / Math.PI) * (beam[k]! * sun + over[k]! * (0.5 + 0.5 * nu) + under[k]! * (0.5 - 0.5 * nu));
             const through = Math.exp(-takes[k]! * far);
             // What the air takes from it, the air that lay behind it stands in for.
-            out[4 * i + k] = shown(light, exposure) * through + air[4 * i + k]! * (1 - through);
+            out[4 * i + k] = air[4 * i + 3] ? shown(light, exposure) * through + air[4 * i + k]! * (1 - through) : shown(light, exposure);
           }
-          out[4 * i + 3] = 255;
+          // On a clear layer it is as solid as what the air lets through of it.
+          out[4 * i + 3] = air[4 * i + 3] ? 255 : (255 * (Math.exp(-takes[0] * far) + Math.exp(-takes[1] * far) + Math.exp(-takes[2] * far))) / 3;
         }
     }
   }

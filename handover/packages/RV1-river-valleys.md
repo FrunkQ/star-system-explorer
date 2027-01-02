@@ -47,3 +47,10 @@ line of the core file (the drawn Earth's survey) changed with it. The block adds
 The made-up Earth has new continents (PR 1363), so its saved answers were made again on top: its survey in
 `contract.jsonl` (one line), `areas/landforms.jsonl` and `surface-wear.json`. It has 351 reaches of valley where the old
 one had over 500: less of its land drains far, so the test asks for 200.
+
+## 2 Jan 2027: the rivers are laid once
+
+On an RTX 4070 a landing's view took about 38 ms of the page's own time a picture (12.9 km over the jungle), 58% of it in
+`riverWaterAt`: it laid every river in the site's plane again for each point the view asked. It now lays them once for a
+site and returns what answers a point, asking only the stretches within its 500 m cell. The answers are the same
+(`ground-rivers.test.ts` compares them with asking every stretch).

@@ -13,6 +13,7 @@
   they never pick the site or steer (seats rule).
 -->
 <script module lang="ts">
+  import type { InTheAir } from "./held-read.ts";
   import type { Arrive, Landmark, LivingLook, NavShip, Part, PartsPalette, PlacedLight, ShipNeeds, ShipState, SurfaceTile, ViewPort } from "../../../ui-contract/src/index.ts";
   import { SURFACE_MATERIALS, exposureScale, meteredAt, nextLightId, onGround } from "../../../ui-contract/src/index.ts";
   import { keepNear, nearFloor, nearTiles } from "../../body/src/finer-tiles.ts";
@@ -177,7 +178,7 @@
   /** The day in view, as the weather counts days: the same day the world was drawn for from orbit (FE3). */
   const campaignDay = (): number => (ctx ? weatherDay(seenSecond(ctx.workspace)) : 0);
   /** A world with no ground: the view goes down into its air instead of landing. */
-  let inside = $state<{ system: string; body: string; label: string; day: number; first: Json; at?: string } | null>(null);
+  let inside = $state<{ system: string; body: string; label: string; day: number; first: Json; at?: string; from?: InTheAir } | null>(null);
   let gen = 0;
   /** The key this world's colours are kept under (`stainsOf`, `opticsOf`, `globes`): its picture key with it, so the finer ground must ask by the same one. */
   let coloursKey = "";
@@ -229,7 +230,11 @@
         const day = campaignDay();
         const probe = await ctx!.session.weather({ want: "from_here", system: sys, body: sub.address, day, lat: 5, lon: 0 });
         if (g !== gen) return;
-        if (probe.ok) return void (inside = { system: sys, body: sub.address, label: sub.label, day, first: probe.data });
+        // The wheel came down to it from above (UR7c): it goes on from there, and back up to there.
+        const site = untrack(() => ctx!.workspace.landing_site);
+        const from = site?.arrive && site.body === sub.address ? { lat_deg: site.lat_deg, lon_deg: site.lon_deg, ...site.arrive } : undefined;
+        if (from) ctx!.workspace.landing_site = null;
+        if (probe.ok) return void (inside = { system: sys, body: sub.address, label: sub.label, day, first: probe.data, ...(from ? { from } : {}) });
       }
       if (!t.ok) return void (failed = t.message);
       if (!t.tiles.length) return void (failed = `${sub.label} has no surface the kernel has built`);
@@ -1498,6 +1503,18 @@
   }
   /** The highest the eye hovers while scouting: System True's lowest point over this world, where the zoom came down. */
   const hoverTop = $derived(world ? Math.max(CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE * world.radius_m) : CLOSE_FLOOR_M);
+  /** Back to where the zoom came down from: what is on the screen stays until the world from above is drawn. */
+  function backAbove(b: NonNullable<Arrive["back"]>) {
+    if (!ctx?.goPlace) return;
+    const c = ctx;
+    const go = () => {
+      c.goPlace!(b.place);
+      if (!b.chosen) c.workspace.select(null);
+      if (b.camera) c.workspace.aim = b.camera;
+    };
+    if (onePicture) onePicture.hold("system", go);
+    else go();
+  }
   /** DN5: while scouting, the wheel moves the eye up and down over the ground, a step a fixed share of its height. */
   function hoverWheel(e: WheelEvent) {
     if (!scout || phase !== "down" || watching) return;
@@ -1506,13 +1523,9 @@
     // At the top already and going up: back to where the zoom came down from, the camera as it was (DN5).
     if (e.deltaY > 0 && h0 >= hoverTop * 0.999 && backUp && ctx?.goPlace) {
       const b = backUp;
-      // The ground stays on the screen until the world from above is drawn, over the place the eye has come to.
+      // Over the place the eye has come to.
       const over = groundStage?.port.pose();
-      onePicture?.hold("system");
-      ctx.goPlace(b.place);
-      if (!b.chosen) ctx.workspace.select(null);
-      if (b.camera) ctx.workspace.aim = over && over.about === b.camera.about && !b.camera.look ? { ...b.camera, eye_dir: over.eye_dir, frame: "turning" } : b.camera;
-      return;
+      return backAbove(b.camera && over && over.about === b.camera.about && !b.camera.look ? { ...b, camera: { ...b.camera, eye_dir: over.eye_dir, frame: "turning" } } : b);
     }
     const next = h0 * Math.exp(Math.max(-1, Math.min(1, e.deltaY / 400)));
     hover = next <= eyeM * 1.05 ? null : Math.min(hoverTop, next);
@@ -2402,6 +2415,7 @@
     if (top > g.z) g.z = top;
     return g;
   };
+  let waterOf: { rivers: unknown; lat: number; lon: number; at: (x: number, y: number) => number } = { rivers: null, lat: NaN, lon: NaN, at: () => NaN };
   const bareGroundAt = (x: number, y: number) => {
     const g = patchPoint(patchAt(x, y), x, y);
     g.kernel_z = g.z;
@@ -2414,7 +2428,9 @@
     // On a river's water (or its ice) the walk stands on the surface, not the carved bed.
     const rv = clip?.s.rivers;
     if (rv?.length) {
-      const w = riverWaterAt(rv, siteLocal, x, y);
+      // Laid once for these rivers and this site.
+      if (rv !== waterOf.rivers || site!.lat !== waterOf.lat || site!.lon !== waterOf.lon) waterOf = { rivers: rv, lat: site!.lat, lon: site!.lon, at: riverWaterAt(rv, siteLocal) };
+      const w = waterOf.at(x, y);
       if (w > g.z) g.z = w;
     }
     return g;
@@ -5342,7 +5358,7 @@
   {:else if !subject || subject.kind === "star"}
     <p class="quiet">Choose a world to land on.</p>
   {:else if inside}
-    <div class="godown-at"><GoDown session={ctx!.session} system={inside.system} body={inside.body} label={inside.label} day={inside.day} since_present_s={goneDownAt} first={inside.first} depth={el("depth")} startAt={inside.at ?? null} startFrom={ctx!.workspace.airAsk?.from ?? null} onseat={(at) => ((ctx!.workspace.camera = at?.pose ?? null), (ctx!.workspace.airSeat = at?.seat ?? null))} flashing={!stopped()} onground={inside.at ? () => (ctx!.workspace.airAsk = null) : undefined} /></div>
+    <div class="godown-at"><GoDown session={ctx!.session} system={inside.system} body={inside.body} label={inside.label} day={inside.day} since_present_s={goneDownAt} first={inside.first} depth={el("depth")} startAt={inside.at ?? null} startFrom={ctx!.workspace.airAsk?.from ?? null} onseat={(at) => ((ctx!.workspace.camera = at?.pose ?? null), (ctx!.workspace.airSeat = at?.seat ?? null))} flashing={!stopped()} picture={onePicture} tier={String(params.tier ?? "auto")} from={inside.from} onup={inside.from?.back ? () => backAbove(inside!.from!.back!) : undefined} onground={inside.at ? () => (ctx!.workspace.airAsk = null) : undefined} /></div>
   {:else if failed}
     <p class="quiet" data-surface-failed>{failed}</p>
   {:else if arriving}
@@ -5394,7 +5410,8 @@
         <canvas bind:this={canvas} class:hidden={using === "canvas"} data-quality={quality || undefined}></canvas>
         <canvas bind:this={line} class:hidden={using !== "canvas"}></canvas>
       {/if}
-      {#if display && landerCraft && filmLens?.screen && world}
+      <!-- Only once the picture has its size: as the next landing begins it has none yet, and the lines came out as NaN. -->
+      {#if display && landerCraft && filmLens?.screen && world && w > 0 && h > 0}
         {@const at = filmLens.screen}
         <!-- Drawn bent, not bent by the page: its lines are as smooth as the picture's. With no graphics card the page bends all of it. -->
         <LandingDisplay craft={landerCraft} {ride} t_s={flyT} lens={filmLens} {w} {h} radius_m={world.radius_m} site={{ at: at.site, ring_m: deckHere?.deck.radius_m ?? landerSize, label: deckHere?.deck.name ?? "Landing site" }} {track} left={trackLeft} place={(t) => craftAt(t, at.rest).at} reach_m={Math.max(2, 0.7 * landerSize)} cloud={cloudOver} names={{ craft: flownPick?.name ?? plan?.lander.name ?? "", phase: tel ? legOf(flightTel, tel) : "" }} f={display.f} alarms={display.alarms} alert={display.alert} seconds={at.at_s} inks={oldScreens.inks} vector={oldScreens.vector} glass={using === "canvas" ? 0 : screenGlass} still={calm} path={el("trajectory")} horizon={el("horizon")} figures={el("landing")} />
