@@ -81,7 +81,7 @@ try {
   const role = (name) => board.locator("[data-role-id]", { hasText: name });
   const link = (name) => role(name).locator("[data-role-link]").getAttribute("href");
   const sensors = await screen(await link("Sensors"), "Scope");
-  const navigator = await screen(await link("Navigator"), "Helm");
+  const cartographer = await screen(await link("Cartographer"), "Helm");
   const chip = role("Sensors").locator("[data-console-item]");
   await chip.locator("[data-waiting='1']").waitFor({ timeout: 30000 }).catch(async (e) => {
     console.log(await board.innerText(), await gm.evaluate(() => JSON.stringify(window.sse?.where?.())));
@@ -119,9 +119,9 @@ try {
   await sensors.locator("[data-console-list]").waitFor({ timeout: 20000 });
   await board.locator("[data-fire][aria-pressed='true']").waitFor();
   await shot(gm, "6-every-screen");
-  await shot(navigator, "7-navigator");
+  await shot(cartographer, "7-cartographer");
   await key("1");
-  await navigator.locator("[data-console-list]").waitFor({ timeout: 20000 });
+  await cartographer.locator("[data-console-list]").waitFor({ timeout: 20000 });
   await sensors.locator("[data-console-list]").waitFor({ state: "detached", timeout: 20000 });
   await key("1");
   await sensors.locator("[data-console-list]").waitFor({ timeout: 20000 });
@@ -141,13 +141,25 @@ try {
   // Everyone but one.
   await board.locator('[data-console="everyone"] [data-console-item]').click();
   await board.locator("[data-console-not]").nth(1).check();
-  await navigator.waitForFunction(() => document.querySelectorAll("[data-console-tab]").length === 2, null, { timeout: 15000 });
+  await cartographer.waitForFunction(() => document.querySelectorAll("[data-console-tab]").length === 2, null, { timeout: 15000 });
+
+  // One player, every role (CN2): the table's screen was told nothing of the secret; playing the Sensors, it knows.
+  const atWall = () => wall.evaluate(() => document.documentElement.outerHTML);
+  assert.ok(!(await atWall()).includes(secret));
+  await board.locator("[data-solo]").click();
+  await wall.locator("[data-role-tab]", { hasText: "Sensors" }).click({ timeout: 20000 });
+  await tab(wall, "Strange signals").click({ timeout: 20000 });
+  await wall.locator(`[data-console-row="${secret}"]`).waitFor({ timeout: 20000 });
+  await shot(wall, "9-one-player");
+  await board.locator("[data-solo]").click();
+  await wall.locator("[data-role-tabs]").waitFor({ state: "detached", timeout: 20000 });
+  await wall.waitForFunction((s) => !document.documentElement.outerHTML.includes(s), secret, { timeout: 20000 });
 
   // On a phone.
-  await navigator.setViewportSize({ width: 390, height: 844 });
-  await tab(navigator, "Ports of call").click();
-  assert.ok(await navigator.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing wider than a phone");
-  await shot(navigator, "8-phone");
+  await cartographer.setViewportSize({ width: 390, height: 844 });
+  await tab(cartographer, "Ports of call").click();
+  assert.ok(await cartographer.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing wider than a phone");
+  await shot(cartographer, "8-phone");
 
   // Kept with the campaign, and cleared at a press.
   await gm.waitForTimeout(1500);
