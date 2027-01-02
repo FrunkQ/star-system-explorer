@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| The ring of sinking air round a polar cyclone (`weather_giants.polar` `shield_r` 1.5, `shield_width` 0.35, `shield_clear` 0.8) | Three typed numbers for where the ring lies and how much cloud it clears | Juno found Jupiter's polar cyclones ringed by air turning the other way, which keeps them apart (Li et al. 2020; Gavriel and Kaspi 2021), but not how much cloud that air clears | The cloud from the ring's own rise and fall, as the bands now have it (`sse.weather.band_overturning`) | stand-in, editable |

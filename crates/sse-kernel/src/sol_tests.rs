@@ -2152,9 +2152,18 @@ fn saturns_top_deck_is_ammonia_from_its_one_bar_temperature() {
         &mut k,
         serde_json::json!({"op":"weather","want":"climate","system":SOL,"body":s["address"]}),
     );
-    // Its own catalogued air, hydrogen and helium, not the default mix.
+    // Its own catalogued air, hydrogen and helium, not the default mix: 0.963 at 1 bar, less the room its deep water
+    // takes (1.1 percent, Li and Ingersoll 2015), and the shares still sum to one, but for its trace of phosphine (5e-6).
     let gases = &c["data"]["core"]["conditions"]["gases"];
-    assert_eq!(gases["h2"], 0.963, "{gases}");
+    assert_eq!(gases["h2"], 0.951587, "{gases}");
+    assert_eq!(gases["h2o"], 0.011, "{gases}");
+    let sum: f64 = gases
+        .as_object()
+        .unwrap()
+        .values()
+        .map(|x| x.as_f64().unwrap())
+        .sum();
+    assert!((sum - 1.0).abs() < 1e-5, "{gases}");
     assert!(gases.get("n2").is_none(), "{gases}");
     assert!(text.contains("ammonia ice"), "{text:.600}");
     assert!(text.contains("chromophore"), "{text:.600}");
@@ -3614,6 +3623,142 @@ fn ceres_and_pluto_stand_where_horizons_puts_them() {
                 off / 1e3,
                 (off / r).to_degrees()
             );
+        }
+    }
+}
+
+/// A giant's mean reflectance at `nm` by 2 degree band of latitude, south to north, over its six faces.
+fn by_latitude<const N: usize>(name: &str, nm: [f64; N]) -> Vec<(f64, [f64; N])> {
+    let mut k = open_sol(&[]);
+    let a = world(&mut k, name)["address"].as_str().unwrap().to_string();
+    let (cj, _, _, _) = k.body_conditions(SOL, &a, None).unwrap();
+    let c: sse_climate::Conditions = serde_json::from_value(cj).unwrap();
+    let block = crate::weather::rule_block();
+    let mut bins = [([0.0; N], 0.0); 90];
+    for f in 0..6u8 {
+        let key = sse_surface::atlas::TileKey::new(f, 0, 0, 0).unwrap();
+        let t = sse_weather::WeatherBlock::field(
+            &block,
+            &c,
+            sse_weather::Date { day: 0.0 },
+            key,
+            48,
+            &[],
+        );
+        let r = crate::giant_colour::reflectance_at_nm(
+            &block.giants,
+            &c,
+            &k.observe.reference,
+            &t.cells,
+            &nm,
+        )
+        .unwrap();
+        for (cell, v) in t.cells.iter().zip(&r) {
+            let b = (((cell.lat_deg + 90.0) / 2.0) as usize).min(89);
+            for (acc, x) in bins[b].0.iter_mut().zip(v) {
+                *acc += x;
+            }
+            bins[b].1 += 1.0;
+        }
+    }
+    bins.iter()
+        .enumerate()
+        .filter(|(_, b)| b.1 > 0.0)
+        .map(|(i, b)| (i as f64 * 2.0 - 89.0, b.0.map(|x| x / b.1)))
+        .collect()
+}
+
+/// Jupiter's belts and zones weaken away from the equator, as Hubble sees them (OPAL 2015, F502N): the spread of
+/// green across 35 to 50 degrees, both sides, is under half the spread across 5 to 20, and 20 to 35 lies between. From one law
+/// (`sse.weather.band_overturning`), not fitted to these latitudes. Until 1 Jan 2027 it was as strong at 45 degrees
+/// as beside the equator.
+#[test]
+fn jupiters_bands_weaken_from_the_equator_as_hubble_sees() {
+    let rows = by_latitude("Jupiter", [395.0, 502.0, 631.0]);
+    for (lat, v) in &rows {
+        eprintln!("row {lat} {:.3} {:.3} {:.3}", v[0], v[1], v[2]);
+    }
+    let spread = |lo: f64, hi: f64| {
+        let mut g: Vec<f64> = rows
+            .iter()
+            .filter(|(l, _)| l.abs() >= lo && l.abs() <= hi)
+            .map(|(_, v)| v[1])
+            .collect();
+        g.sort_by(f64::total_cmp);
+        let n = g.len();
+        let mean = g.iter().sum::<f64>() / n as f64;
+        (g[n * 9 / 10] - g[n / 10]) / mean
+    };
+    let (near, mid, far) = (spread(5.0, 20.0), spread(20.0, 35.0), spread(35.0, 50.0));
+    eprintln!("spread of green: {near:.3} near the equator (Hubble 0.34), {mid:.3} (0.14), {far:.3} (0.10)");
+    assert!(near >= 0.20, "the equator's bands are too faint: {near:.3}");
+    // A known gap: 0.206 against Hubble's 0.14 (Alex, 1 Jan 2027: merge with it logged). Do not raise it.
+    assert!(
+        mid <= 0.21,
+        "the bands at 20 to 35 degrees are too strong: {mid:.3}"
+    );
+    assert!(
+        far <= 0.15,
+        "the bands at 35 to 50 degrees are too strong: {far:.3}"
+    );
+}
+
+/// Prints what each thing in the air takes from a giant's light at the equator and 11 N; not a check.
+#[test]
+#[ignore]
+fn giant_spectra() {
+    let mut k = open_sol(&[]);
+    let nm: Vec<f64> = (0..33).map(|i| 390.0 + 10.0 * i as f64).collect();
+    for name in ["Jupiter", "Saturn"] {
+        let a = world(&mut k, name)["address"].as_str().unwrap().to_string();
+        let (cj, _, _, _) = k.body_conditions(SOL, &a, None).unwrap();
+        let c: sse_climate::Conditions = serde_json::from_value(cj).unwrap();
+        let block = crate::weather::rule_block();
+        let key = sse_surface::atlas::TileKey::new(0, 0, 0, 0).unwrap();
+        let t = sse_weather::WeatherBlock::field(
+            &block,
+            &c,
+            sse_weather::Date { day: 0.0 },
+            key,
+            48,
+            &[],
+        );
+        for want in [0.0, 11.0, 24.0] {
+            let cell = t
+                .cells
+                .iter()
+                .min_by(|p, q| {
+                    (p.lat_deg - want)
+                        .abs()
+                        .total_cmp(&(q.lat_deg - want).abs())
+                })
+                .unwrap()
+                .clone();
+            println!(
+                "CELL {name} {want} {}",
+                serde_json::to_string(&cell).unwrap()
+            );
+            let mut kinds: Vec<String> = cell.aerosols.iter().map(|x| x.kind.clone()).collect();
+            kinds.insert(0, "all".into());
+            kinds.push("none".into());
+            for kind in kinds {
+                let mut x = cell.clone();
+                match kind.as_str() {
+                    "all" => {}
+                    "none" => x.aerosols.clear(),
+                    k => x.aerosols.retain(|y| y.kind != k),
+                }
+                let r = crate::giant_colour::reflectance_at_nm(
+                    &block.giants,
+                    &c,
+                    &k.observe.reference,
+                    &[x],
+                    &nm,
+                )
+                .unwrap();
+                let v: Vec<f64> = r[0].iter().map(|y| (y * 1000.0).round() / 1000.0).collect();
+                println!("SPEC {name} {want} without {kind} {v:?}");
+            }
         }
     }
 }

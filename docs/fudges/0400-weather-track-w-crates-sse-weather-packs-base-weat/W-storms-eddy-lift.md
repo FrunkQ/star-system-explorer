@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| What an eddy does to the cloud (`weather_giants.stirring.eddies_lift`, `eddies::lifts`) | The law for bands (`sse.weather.band_overturning`) used at an eddy's own speed and width, its cloud made and lost over the deck's renewal time, drawn as a bell curve that the winds slant into a streak once the eddy stops; a streak thinner than the smallest eddy is left out | Mendonça et al. 2025 tie the rise to which way the air turns, which holds for an eddy as for a band, but no paper gives the cloud over a small eddy | The cloud balance inside each eddy, and the eddies' stirring of each other's streaks | this project's reading, can be switched off in the pack |

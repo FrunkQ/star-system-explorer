@@ -101,7 +101,10 @@ fn ws4_the_weights_sum_to_one_and_the_ages_to_tau() {
     }
 }
 
-/// The aspect of an outline carried back one renewal and read: today's storm frame, √(Σx² / Σy²).
+/// The aspect of an outline carried back one renewal and read: today's storm frame, the ellipse (x/A)² + (y/B)² = 1
+/// nearest the points, A / B. Its points turn with the storm, faster along its flat sides than round its ends, so they
+/// bunch as they go; a mean over the points, √(Σx² / Σy²), reads that as a change of shape (1.8 to 3.2 on Saturn's
+/// oval at 2.22 while every point stayed within 0.3 per cent of its radius), and the nearest ellipse does not.
 fn carried_aspect(w: &str, day: f64, id: &str, r0: f64) -> (f64, f64, f64) {
     let gs = base_settings();
     let c = world(w);
@@ -121,7 +124,9 @@ fn carried_aspect(w: &str, day: f64, id: &str, r0: f64) -> (f64, f64, f64) {
     let v = Vortex::of(&s);
     let rr = 0.5 * v.size_km;
     let kk = m::sqrt(v.aspect);
-    let (mut sx, mut sy, mut worst) = (0.0, 0.0, 0.0f64);
+    // Least squares for p = 1/A² and q = 1/B² in p x² + q y² = 1.
+    let (mut xx, mut xy, mut yy, mut sx, mut sy) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    let mut worst = 0.0f64;
     for i in 0..24 {
         let t = i as f64 * m::PI / 12.0;
         let p = crate::rules::patch_dir(
@@ -134,11 +139,16 @@ fn carried_aspect(w: &str, day: f64, id: &str, r0: f64) -> (f64, f64, f64) {
         let r = k.read_place(k.back(p, day, tau), day, tau);
         let (la, lo) = lat_lon(r);
         let (x, y) = crate::giants::storm_xy(c.radius_m, la, lo, v.lat_deg, v.lon_deg);
-        sx += x * x;
-        sy += y * y;
+        let (x, y) = (x * x, y * y);
+        xx += x * x;
+        xy += x * y;
+        yy += y * y;
+        sx += x;
+        sy += y;
         worst = worst.max((storm_r_at(c.radius_m, &v, la, lo) / r0 - 1.0).abs());
     }
-    (m::sqrt(sx / sy), v.aspect, worst)
+    let (p, q) = (sx * yy - sy * xy, sy * xx - sx * xy);
+    (m::sqrt(q / p), v.aspect, worst)
 }
 
 #[test]
@@ -314,7 +324,7 @@ fn jb1_crossing(
         .filter(|x| x.u_m_s > 0.0)
         .map(|x| x.lat_deg)
         .collect();
-    let zone = |la: f64| 0.5 * m::sin(m::PI * sse_climate::circulation::giant_band_x(l.jets, la));
+    let zone = |la: f64| 0.5 * m::sin(m::PI * l.bands().x(la));
     let (mut w_all, mut w_cross, mut kept, mut own) = (0.0, 0.0, 0.0, 0.0);
     for h in [1.0, -1.0] {
         for i in 0..n_lat {
@@ -343,31 +353,32 @@ fn jb1_crossing(
 }
 
 /// Jupiter's eddies one life back, with and without the jets' hold: (crossed, colour kept) each.
-fn jb1_jupiter(n_lat: usize, n_lon: usize) -> ((f64, f64), (f64, f64)) {
+/// The colour is counted on `colour` parcels (lat, lon), the crossings on `n_lat` by `n_lon`.
+fn jb1_jupiter(n_lat: usize, n_lon: usize, colour: (usize, usize)) -> ((f64, f64), f64) {
     let gs = base_settings();
     let c = world("Jupiter");
     let l = layout(&gs, &c);
     let tau = renewal_s(&gs, &climate(), &c, &l).unwrap() / DAY_S;
     let k = Carrier::new(&gs, &c, &l, 1000.0 - tau - 1.0, 1000.0);
     let cross = jb1_crossing(&k, &l, tau, 15.0, 45.0, n_lat, n_lon).0;
-    let kept = jb1_crossing(&k, &l, tau, 15.0, 30.0, n_lat, n_lon).1;
+    let kept = jb1_crossing(&k, &l, tau, 15.0, 30.0, colour.0, colour.1).1;
     // The same eddies with no jet holding them: what WS5 drew.
     let mut free = Carrier::new(&gs, &c, &l, 1000.0 - tau - 1.0, 1000.0);
     free.holds.iter_mut().for_each(|x| x.clear());
     let cross0 = jb1_crossing(&free, &l, tau, 15.0, 45.0, n_lat, n_lon).0;
-    let kept0 = jb1_crossing(&free, &l, tau, 15.0, 30.0, n_lat, n_lon).1;
     eprintln!(
-        "Jupiter, {} parcels, one life of {tau:.1} days: crossed an eastward jet {:.2}% (free {:.2}%), colour kept 15-30° {kept:.3} (free {kept0:.3})",
+        "Jupiter, {} parcels, one life of {tau:.1} days: crossed an eastward jet {:.2}% (free {:.2}%), colour kept 15-30° {kept:.3} ({} parcels)",
         2 * n_lat * n_lon,
         100.0 * cross,
-        100.0 * cross0
+        100.0 * cross0,
+        2 * colour.0 * colour.1
     );
-    ((cross, kept), (cross0, kept0))
+    ((cross, kept), cross0)
 }
 
 #[test]
 fn jb1_jupiters_eastward_jets_hold_its_eddies() {
-    let ((cross, kept), (cross0, _)) = jb1_jupiter(4, 4);
+    let ((cross, kept), cross0) = jb1_jupiter(8, 8, (13, 11));
     assert!(
         cross < 0.01,
         "{:.2}% crossed an eastward jet",
@@ -375,6 +386,9 @@ fn jb1_jupiters_eastward_jets_hold_its_eddies() {
     );
     // 0.9 until 14 Dec 2026; with the bands even in latitude (wider, so the deformation-wide holds cover less of each)
     // eddies mix more across the westward jets: 0.80 (free 0.70). 0.78 with Alex's yes, 15 Dec 2026.
+    // 1 Jan 2027: 5,000 parcels keep 0.88, but the 32 this test used gave anything from 0.74 to 0.93 by where they
+    // fell, so it sent 128. With barges and the widest spots carried whole even 128 on 8 latitudes read 0.77, where
+    // 286, 442 and 646 parcels keep 0.91, 0.88 and 0.88: it now counts colour on 286. The limit is the same.
     assert!(kept > 0.78, "colour kept {kept}");
     assert!(
         cross0 > 0.05,
@@ -387,7 +401,7 @@ fn jb1_jupiters_eastward_jets_hold_its_eddies() {
 #[test]
 #[ignore]
 fn jb1_five_thousand_parcels() {
-    let ((cross, kept), _) = jb1_jupiter(50, 50);
+    let ((cross, kept), _) = jb1_jupiter(50, 50, (50, 50));
     assert!(cross < 0.01 && kept > 0.78);
 }
 
@@ -430,4 +444,45 @@ fn jb1_a_world_with_no_heat_is_unchanged() {
             free.back(unit(lat, lon), 1000.0, 5.0)
         );
     }
+}
+
+/// The widest barges and ovals are carried whole: cloud inside one eight days ago is read inside it today. Left among
+/// the eddies, its belt's shear would have drawn it out along the row.
+#[test]
+fn the_widest_spots_are_carried_whole() {
+    let c = world("Jupiter");
+    let day = 20000.0;
+    let worst = |whole: u32| {
+        let mut gs = base_settings();
+        gs.stirring.spots_whole = whole;
+        let l = layout(&gs, &c);
+        let k = Carrier::new(&gs, &c, &l, day - 8.0, day);
+        let mut barges: Vec<Eddy> = crate::eddies::spots_between(&gs, &c, &l, day, day)
+            .into_iter()
+            .filter(|e| e.sense > 0.0 && e.lat_deg.abs() < 30.0)
+            .collect();
+        barges.sort_by(|p, q| q.size_km.total_cmp(&p.size_km));
+        let mut worst = 0.0f64;
+        for e in &barges[..3] {
+            let v = Vortex {
+                lat_deg: e.lat_deg,
+                lon_deg: e.lon_at(c.radius_m, day),
+                size_km: e.size_km,
+                aspect: e.aspect,
+                strength: e.strength,
+            };
+            let half = 0.25 * v.size_km * crate::giants::stretch(v.aspect);
+            for side in [-1.0, 1.0] {
+                let p = crate::rules::patch_dir(c.radius_m, v.lat_deg, v.lon_deg, side * half, 0.0);
+                let (la, lo) = lat_lon(k.read_place(k.back(p, day, 8.0), day, 8.0));
+                worst = worst.max(storm_r_at(c.radius_m, &v, la, lo));
+            }
+        }
+        (k.storms.len(), worst)
+    };
+    let (few, torn) = worst(0);
+    let (more, held) = worst(base_settings().stirring.spots_whole);
+    assert_eq!(more, few + base_settings().stirring.spots_whole as usize);
+    assert!(held < 0.6, "half way out, read at {held} radii");
+    assert!(torn > 1.0, "left among the eddies: {torn} radii");
 }

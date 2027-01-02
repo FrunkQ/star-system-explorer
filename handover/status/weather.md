@@ -42,6 +42,7 @@ Only the owner thread edits this file. One row per package: update it in the sam
 | CD1 clouds with depth near by: billowing tops and sides on any world and inside giants, simpler steps for slower cards | built 1 Jan 2027 (thread "Make clouds look cloudier up close") | packages/CD1-clouds-with-depth.md |
 | AD1 living layers in the air (`weather_blooms`), haze that takes light on the Chart, organic haze by the methane ratio, opening a pack's own systems; HM1 the Hail Mary fan pack | built 25 Dec 2026 (same thread), pack not published | packages/HM1.md |
 | W-season a world's weather keeps its real season: its years count from the orbit's own northern spring, not from the start of the universe; no climate key moves | built 1 Jan 2027 (thread "Build giant planets' great storms") | packages/W-season.md |
+| W-storms great ovals, polar rings, a polygon jet, band places and strengths, and eddies' cloud, on any giant, as blocks | built 1 Jan 2027 (same thread); next: the many smaller spots, wakes and outbreaks | packages/W-storms.md |
 
 ## Sea drawing contract (agreed 24 Nov with "Build surface time-lapse", the drawing side)
 

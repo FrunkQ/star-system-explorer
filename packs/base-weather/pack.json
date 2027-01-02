@@ -569,6 +569,8 @@
      "equator_ice": -1.0,
      "equatorial_bands_gas": 1,
      "equatorial_bands_ice": 99,
+     "overturning_full_m_s": 0.00083,
+     "overturning_source": "The zone and belt values (cover, depth and colourant) were read over Jupiter's Equatorial Zone and North Equatorial Belt, 7 to 17 N (Braude et al. 2020), so the air's rise and fall there gives the whole difference: sse.weather.band_overturning in the middle of that belt on Jupiter (12.7 N, 8.4 degrees wide), with this pack's eddies (17 m/s at the equator, falling with the cosine of latitude as the band winds do), is 8.3e-4 m/s. Slower air gives a share in proportion, the first-order reading of a tracer carried by a slow flow and relaxed back (the model Duer et al. 2021 use for Jupiter's ammonia, doi 10.1029/2021gl095651); faster air gives no more. No latitude of Hubble's was fitted.",
      "source": "Same jets and band edges as the surface pack's S6 cloud deck (base-surface regime_features.clouds): prograde jets = round(1/2 sqrt(a Omega / U_eddy)) from the Rhines scale: one jet is pi sqrt(2U/beta) wide and eastward jets sit twice that apart (Rhines 1975; the simulations of Gastine et al. 2014 find the same form, taking U from the whole flow, on giants mostly the jets' own, and call the factor of 2 not settled), U_eddy the local eddy speed as Rhines has it (17 m/s on gas giants, inside Jupiter's 10 to 40 m/s, giving Jupiter 13 prograde jets against 6 to 7 a hemisphere observed; 100 m/s on ice giants, below 50 Earth masses, held so Uranus and Neptune keep their 3, docs/fudges.md), jet speed scale about 150 m/s on gas giants and 400 m/s on ice giants for the band winds and the polar jet, 2 x jets bands of one Rhines width each, evenly spaced in latitude (the eddy speed taken to fall poleward with the band winds' cos(latitude) envelope, as the jets' own speed sets their spacing near u_yy ~ beta: Ingersoll et al. 1981, JGR 86, 8733, doi 10.1029/JA086iA10p08733; then beta and U fall together and the width holds; before 14 Dec 2026 the edges were evenly spaced in sin(latitude), which squeezed the equatorial bands to about half the width of Jupiter's), retrograde jets half the prograde. Zones (anticyclonic shear) and belts (cyclonic) alternate from an equatorial zone, so prograde jets sit on the poleward edge of zones (Vasavada and Showman 2005). Gas giants superrotate at the equator; ice giants have one broad retrograde equatorial jet and prograde jets at high latitude (Vasavada and Showman 2005; Smith et al. 1989). Equatorial speed factors are a cartoon (docs/fudges.md)."
     },
     "stratification": {
@@ -590,8 +592,11 @@
      "ring_cyclone_ld": 4.0,
      "ring_gap": 0.5,
      "vortex_ld": 2.0,
+     "shield_r": 1.5,
+     "shield_width": 0.35,
+     "shield_clear": 0.8,
      "polar_jet_u": 0.8,
-     "source": "The Burger number Bu = (L_d / a)^2 is the parameter that decides a giant's polar regime: lowering it goes from one polar cyclone (Saturn-like) to many circumpolar cyclones (Jupiter-like), and the forcing energy hardly changes that (Brueshaber, Sayanagi and Dowling 2019). The cuts a / L_d <= 30 one compact polar cyclone and >= 40 many vortices (Bu <= 6.25e-4 ring, Bu >= 1.111e-3 single, between drawn) are SSE4's split of Brueshaber, Sayanagi and Dowling's regimes. Moist convection drives polar cyclones (O'Neill, Emanuel and Flierl 2015, before Juno, so not a source for Jupiter's ring); their criterion is L_d / a and an energy parameter, and the internal-heat cut of 0.1 W/m2 for a broad cap is SSE4's own. The high-Bu regime is the paper's large cyclonic polar vortex, drawn as a broad cap. Diffuse cap from Bu >= 4e-3, the geometric mean of the Saturn-regime 1.6e-3 and ice-giant 1e-2 values quoted by Brueshaber and Sayanagi 2021. Ring counts 5 to 9 around Juno's 8 (north) and 5 (south) (Adriani et al. 2018). Cyclone sizes in deformation radii and the ring gap fitted to Jupiter's north ring; polar jet 0.8 of the wind scale (docs/fudges.md)."
+     "source": "The Burger number Bu = (L_d / a)^2 is the parameter that decides a giant's polar regime: lowering it goes from one polar cyclone (Saturn-like) to many circumpolar cyclones (Jupiter-like), and the forcing energy hardly changes that (Brueshaber, Sayanagi and Dowling 2019). The cuts a / L_d <= 30 one compact polar cyclone and >= 40 many vortices (Bu <= 6.25e-4 ring, Bu >= 1.111e-3 single, between drawn) are SSE4's split of Brueshaber, Sayanagi and Dowling's regimes. Moist convection drives polar cyclones (O'Neill, Emanuel and Flierl 2015, before Juno, so not a source for Jupiter's ring); their criterion is L_d / a and an energy parameter, and the internal-heat cut of 0.1 W/m2 for a broad cap is SSE4's own. The high-Bu regime is the paper's large cyclonic polar vortex, drawn as a broad cap. Diffuse cap from Bu >= 4e-3, the geometric mean of the Saturn-regime 1.6e-3 and ice-giant 1e-2 values quoted by Brueshaber and Sayanagi 2021. Ring counts 5 to 9 around Juno's 8 (north) and 5 (south) (Adriani et al. 2018). Cyclone sizes in deformation radii and the ring gap fitted to Jupiter's north ring; the ring of sinking air round each (shield_r, shield_width, shield_clear) is a stand-in for how much cloud it clears; polar jet 0.8 of the wind scale (docs/fudges.md)."
     },
     "polar_jet": {
      "source": "The circumpolar jet sits one polar Rhines length from the pole: on the polar gamma-plane f = 2 Omega (1 - r^2 / 2a^2) the Rhines arrest gives L = (U a^2 / 2 Omega)^(1/3) (kernel derivation from Rhines 1975, docs/fudges.md). Saturn: 78.6 degrees, against the hexagon's about 78 degrees N (Godfrey 1988)."
@@ -613,8 +618,8 @@
      "per_year": 0.02,
      "window_days": 3652.5,
      "life_years": [
-      10.0,
-      300.0
+      1.0,
+      400.0
      ],
      "size_band": [
       0.8,
@@ -622,6 +627,7 @@
      ],
      "size_band_north_south": true,
      "min_rossby": 0.33,
+     "wears": true,
      "size_km": [
       0.0,
       0.0
@@ -639,7 +645,7 @@
       0.0
      ],
      "because": "a great oval, a long-lived anticyclone in a zone, where the shear between the neighbouring jets turns the same way as the storm",
-     "source": "Great ovals live in the anticyclonic shear zones between jets and drift with the local wind (Vasavada and Showman 2005). Rate and life (log-uniform 10 to 300 years) tuned so a Jupiter-like giant usually carries one or two, like the Great Red Spot and Oval BA (docs/fudges.md). Size: the north-south extent, 0.8 to 2.2 of its band, since a great oval may be wider than its zone and push the jets either side aside: the Great Red Spot in 2017 was about 16,300 km long with an aspect near 1.36, so about 12,000 km north to south, two of Jupiter's bands, and it is still larger than its latitude band (Simon et al. 2018, AJ, doi 10.3847/1538-3881/aaae01; Simon et al. 2024, Planet. Sci. J., doi 10.3847/psj/ad71d1); the range's foot is set so a smaller oval like BA fits inside its zone (docs/fudges.md). No oval is drawn larger than its winds can hold against the spin: its core's Rossby number (vorticity over f) stays at least 0.33, the lower of the Great Red Spot's 0.45 and white oval BC's 0.33 measured from Voyager (Mitchell et al. 1981, JGR 86, 8751)."
+     "source": "Great ovals live in the anticyclonic shear zones between jets and drift with the local wind (Vasavada and Showman 2005). They begin in the zones whose shear rolls up most readily (sse.weather.zone_roll_up) and each lasts until the eddies round it have worn it down to a deformation radius (sse.weather.vortex_wear_life, fitted on the Great Red Spot's shrinking since 1879), within 1 to 400 years. The rate is tuned so a Jupiter-like giant usually carries one or two (docs/fudges.md). Size: the north-south extent, 0.8 to 2.2 of its band, since a great oval may be wider than its zone and push the jets either side aside: the Great Red Spot in 2017 was about 16,300 km long with an aspect near 1.36, so about 12,000 km north to south, two of Jupiter's bands, and it is still larger than its latitude band (Simon et al. 2018, AJ, doi 10.3847/1538-3881/aaae01; Simon et al. 2024, Planet. Sci. J., doi 10.3847/psj/ad71d1); the range's foot is set so a smaller oval like BA fits inside its zone (docs/fudges.md). No oval is drawn larger than its winds can hold against the spin: its core's Rossby number (vorticity over f) stays at least 0.33, the lower of the Great Red Spot's 0.45 and white oval BC's 0.33 measured from Voyager (Mitchell et al. 1981, JGR 86, 8751)."
     },
     "strings": {
      "kind": "oval",
@@ -706,16 +712,15 @@
      "source": "Neptune's Great Dark Spot, an anticyclone near 22 degrees S about 13000 km across with bright companion clouds (Smith et al. 1989); such spots last years. Rate (0.2 a year) and life (log-uniform 1 to 6 years) tuned (docs/fudges.md)."
     },
     "outbreaks": {
-     "max_t_k": 150.0,
      "chance_per_cycle": 0.85,
      "duration_days": 200.0,
      "encircle_days": 55.0,
-     "head_km": 10000.0,
-     "band_km": 8000.0,
+     "head_ld": 2.6,
+     "band_ld": 2.1,
      "lat_max_deg": 60.0,
      "strength_m_s": 100.0,
-     "because": "a planet-circling outbreak: on a cooler gas giant moist convection is held back for years, then breaks out as a great white spot whose tail wraps the planet",
-     "source": "Saturn's Great White Spots, giant convective storms about every 30 years (about once per Saturn year) whose disturbance encircled the planet within weeks (Sanchez-Lavega et al. 2011). Here: gas giants colder than 150 K at 1 bar, one chance per orbit; the temperature cut, chance, duration, size and encircling time are tuned to Saturn's 2010 storm (docs/fudges.md)."
+     "because": "a planet-circling outbreak: the weight of wet air holds storms back while the heat from inside recharges it, then they break out as a great white spot whose tail wraps the planet",
+     "source": "In hydrogen air wet gas is the heavier, so storms are held back until the heat from inside has recharged the air (Li and Ingersoll 2015, doi 10.1038/ngeo2405): one chance in each span of sse.weather.outbreak_interval, which gives Jupiter years and Saturn decades, as seen (every 3.8 to 5.1 years on Jupiter's fastest jet, Sanchez-Lavega et al. 2026, doi 10.1029/2025gl118481; every 20 to 30 on Saturn). The head's and band's widths in deformation radii, the length and the time to circle are Saturn's 2010 storm's (Sanchez-Lavega et al. 2011); the chance is set by Jupiter's 17 years with none (docs/fudges.md)."
     },
     "clouds": {
      "zone_cover": 0.95,
@@ -780,8 +785,9 @@
         0.5,
         2.0
        ],
-       "held_tau": 0.088,
+       "held_tau": 0.114,
        "held_fill_years": 3.7,
+       "held_lift_m": 31000.0,
        "colour": [
         0.55,
         0.27,
@@ -1031,6 +1037,9 @@
       "stir_reads": 3,
       "stir_face_px": 1024.0,
       "roll_screen_s": 15.0,
+      "eddies_lift": true,
+      "spots_whole": 16,
+      "eddies_lift_source": "Air rises where it turns the high-pressure way and sinks where it turns the low-pressure way, in an eddy as in a band (Mendon\u00e7a et al. 2025, doi 10.1016/j.icarus.2025.116766, tie the rise to the turning and not to the band), so each eddy is a small zone or belt: its rise by sse.weather.band_overturning at its own speed and width against bands.overturning_full_m_s, its cloud following over the deck's renewal time. Applying the bands' law at an eddy's size is this project's reading.",
       "source": "WS2 (design SSE4-stirred-clouds-design.md 3.3): the weather layer down to 1 bar is the mass the heat stirs (convention); eddies cover a quarter of each band's area per doubling of size, and one the shear does not tear lives two of its own turns; a deck whose particle radius the pack does not hold renews as if its particles were 5 um; a giant whose air holds no share of its deepest deck's gas overturns as if it held solar water, 8.4e-4 by molecules from Asplund et al. 2009's O/H in hydrogen and helium (all stand-ins, unverified). Their speed is the blocks sse.weather.eddy_power and sse.weather.cascade_speed, their fate in shear sse.weather.torn_by_shear. JB3 (SSE4-jet-barriers-design.md 5.2 to 5.4): a picture reads young cloud at three ages along each path, and its stir horizon is worked out for a face 1024 pixels round; JB6 (12.4): the clock's rolling rate turns its smallest eddies once in 15 seconds of screen time (picture choices, not physics)."
     },
     "references": [

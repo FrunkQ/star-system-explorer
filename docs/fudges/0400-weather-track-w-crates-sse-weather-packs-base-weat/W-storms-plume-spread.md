@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| The cloud a tall storm leaves (`sse.weather.plume_spread`, `eddies::lifts`) | It fills a zone's whole cloud, spreads to a deformation radius or to its share of the globe, whichever is less, and stays as long as the deck | Spreading stops near a deformation radius by geostrophic adjustment; no measured size for an average plume's cloud was found. The plumes' number still rests on the heat flux inside one, an estimate with its own row | A cloud model of a plume's outflow, or measured sizes | this project's reading |

@@ -171,6 +171,10 @@ pub struct WeatherSystem {
     pub strength: f64,
     /// Days (since the campaign epoch); `f64::MAX` stands for "permanent".
     pub born: f64,
+    /// The day the air it holds was gathered, where that is not the day this
+    /// record began: a vortex made by a merger keeps its parents' air.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub formed: Option<f64>,
     pub ends: f64,
     /// East-west extent over north-south extent of a vortex sheared by the
     /// zonal wind (Moore and Saffman 1971); 0 (left out) for a round or

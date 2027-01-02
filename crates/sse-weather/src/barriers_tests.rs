@@ -16,11 +16,11 @@ fn jb1_jupiters_cores_are_its_jets_and_each_has_a_step() {
     let c = world("Jupiter");
     let l = layout(&gs, &c);
     let cores = jet_cores(&gs, &c, &l);
-    // Jupiter's thirteen jets a hemisphere sit at 90° k / 13 (WS1's bands, even in latitude): each is a core, eastward and
-    // westward in turn, with the polar jet and the equator besides. Those within a band of the polar jet (79.5°: the
+    // Jupiter's thirteen jets a hemisphere sit at its bands' edges (two to the equatorial stream's own edge, then even in
+    // latitude): each is a core, eastward and westward in turn, with the polar jet and the equator besides. Those within a band of the polar jet (79.5°: the
     // last three, at 69°, 76° and 83°) are pulled up to half a degree by the blend into it.
-    for k in 1..13 {
-        let want = 90.0 * k as f64 / 13.0;
+    let edges = l.bands().edges().split_off(l.jets as usize);
+    for (k, &want) in edges.iter().enumerate().take(13).skip(1) {
         let near = if k < 10 { 0.2 } else { 1.0 };
         for h in [1.0, -1.0] {
             assert!(
@@ -39,7 +39,7 @@ fn jb1_jupiters_cores_are_its_jets_and_each_has_a_step() {
             .min_by(|a, b| (a.lat_deg - lat).abs().total_cmp(&(b.lat_deg - lat).abs()))
             .unwrap()
     };
-    let (e, w) = (at(90.0 * 6.0 / 13.0), at(90.0 * 7.0 / 13.0));
+    let (e, w) = (at(edges[6]), at(edges[7]));
     assert!(
         e.u_m_s * w.u_m_s < 0.0,
         "neighbouring cores turn opposite ways"

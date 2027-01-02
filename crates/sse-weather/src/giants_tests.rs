@@ -160,7 +160,7 @@ fn jet_profile_reads_the_eddy_speed_and_matches_the_bands() {
 
 #[test]
 fn band_edges_match_the_s6_cloud_deck() {
-    // sse-surface regimes::cloud_deck, same inputs (its formula, restated): edges even in latitude.
+    // sse-surface regimes::cloud_deck, same inputs (its formula, restated).
     let gs = base_settings();
     for f in fixtures() {
         let c = &f.conditions;
@@ -168,15 +168,13 @@ fn band_edges_match_the_s6_cloud_deck() {
         let omega = std::f64::consts::TAU / (c.rotation_hours * 3600.0);
         let u = if l.ice { 100.0 } else { 17.0 };
         let jets = m::round(0.5 * m::sqrt(c.radius_m * omega / u)).clamp(1.0, 60.0) as u32;
-        let nb = 2 * jets;
-        let edges: Vec<f64> = (0..=nb)
-            .map(|i| -90.0 + 180.0 * i as f64 / nb as f64)
-            .collect();
-        assert_eq!(l.jets, jets, "{}", c.label);
-        assert_eq!(l.band_edges_deg.len(), edges.len());
-        for (a, b) in l.band_edges_deg.iter().zip(&edges) {
-            assert!((a - b).abs() < 1e-9, "{}: {a} {b}", c.label);
-        }
+        // And out to where the winds' depth puts the edge of a hydrogen giant's equatorial stream.
+        let edge = (!l.ice)
+            .then(|| sse_climate::circulation::equatorial_edge_deg(c.radius_m, c.gravity_m_s2))
+            .flatten();
+        let b = sse_climate::circulation::GiantBands::new(jets, edge);
+        assert_eq!(l.jets, b.jets, "{}", c.label);
+        assert_eq!(l.band_edges_deg, b.edges(), "{}", c.label);
     }
     // The surface pack's wind scales and ice threshold are the same numbers.
     let surf = sse_surface::scenario::settings();
@@ -193,19 +191,24 @@ fn zones_and_belts_alternate_symmetrically() {
     let gs = base_settings();
     let c = fixture("Jupiter");
     let l = layout(&gs, &c);
-    let nj = l.jets as f64;
     for k in 0..l.jets {
-        let lat = 90.0 * (k as f64 + 0.5) / nj;
+        let lat = l.bands().lat(k as f64 + 0.5);
         let wn = zone_weight(&gs, &l, lat);
         let ws = zone_weight(&gs, &l, -lat);
         assert_eq!(wn, ws);
-        assert!(
-            if k % 2 == 0 { wn > 0.99 } else { wn < 0.01 },
-            "band {k}: {wn}"
-        );
+        // A band stands off the air between by its own strength: whole near the equator, less towards the poles.
+        let want = l.band_strength[k as usize] * if k % 2 == 0 { 0.5 } else { -0.5 };
+        assert!((wn - 0.5 - want).abs() < 0.01, "band {k}: {wn}");
     }
+    // The equator's belts are whole; the last band before the pole is under half as strong (absolute).
+    assert!(l.band_strength[1] > 0.95, "{:?}", l.band_strength);
+    assert!(
+        *l.band_strength.last().unwrap() < 0.45,
+        "{:?}",
+        l.band_strength
+    );
     // Prograde jet on the poleward edge of the first zone, retrograde next.
-    let edge = |k: f64| 90.0 * k / nj;
+    let edge = |k: f64| l.bands().lat(k);
     assert!(
         zonal_wind(&gs, &l, c.radius_m, edge(1.0))
             > 0.9 * l.wind_scale_m_s * m::cos(edge(1.0) / DEG)
@@ -272,39 +275,42 @@ fn storm_families_follow_their_conditions() {
     assert_eq!(count("Jupiter", "dark-spot"), 0);
     assert!(count("Neptune", "dark-spot") > 0);
     assert_eq!(count("Neptune", "oval"), 0);
-    // Outbreaks only on the cool gas giant: Saturn, not Jupiter (165 K) or ice giants.
-    let sat = fixture("Saturn");
-    let mut outbreaks = std::collections::BTreeSet::new();
-    for k in 0..(4.0 * sat.year_days / 20.0) as u32 {
-        for s in giant_systems(
-            &gs,
-            &sat,
-            Date {
-                day: 20.0 * k as f64,
-            },
-        ) {
-            if s.kind == "outbreak" {
-                outbreaks.insert(s.id.clone());
-                assert!(s.ends - s.born == gs.outbreaks.duration_days);
+}
+
+/// Outbreaks come as often as the heat from inside can recharge the air above the deepest cloud. Seen: every 3.8 to
+/// 5.1 years on Jupiter's fastest jet (Sánchez-Lavega et al. 2026), six on Saturn since 1876 (Li and Ingersoll 2015).
+#[test]
+fn outbreaks_wait_for_the_heat_from_inside() {
+    let gs = base_settings();
+    let years_between = |c: &Conditions| {
+        let (mut seen, years) = (std::collections::BTreeSet::new(), 600.0);
+        let mut day = 0.0;
+        while day < years * YEAR_D {
+            for s in giant_systems(&gs, c, Date { day }) {
+                if s.kind == "outbreak" {
+                    assert!(s.size_km > 1000.0 && s.size_km < 20_000.0, "{s:?}");
+                    assert!((s.ends - s.born - gs.outbreaks.duration_days).abs() < 1e-6);
+                    seen.insert(s.id.clone());
+                }
             }
+            day += 0.5 * gs.outbreaks.duration_days;
         }
-    }
-    assert!(
-        !outbreaks.is_empty() && outbreaks.len() <= 5,
-        "{outbreaks:?}"
-    );
-    let jup = fixture("Jupiter");
-    for k in 0..400 {
-        assert!(giant_systems(
-            &gs,
-            &jup,
-            Date {
-                day: 50.0 * k as f64
-            }
-        )
-        .iter()
-        .all(|s| s.kind != "outbreak"));
-    }
+        years / seen.len() as f64
+    };
+    let (jup, sat) = (fixture("Jupiter"), fixture("Saturn"));
+    // Jupiter's is one place of three.
+    let one_jet = 3.0 * years_between(&jup);
+    assert!((3.5..6.5).contains(&one_jet), "Jupiter {one_jet} years");
+    let planet = years_between(&sat);
+    assert!((15.0..70.0).contains(&planet), "Saturn {planet} years");
+    // Half the heat, twice the wait; no heat, none at all.
+    let l = layout(&gs, &jup);
+    let wait = recharge_s(&jup, &l).unwrap();
+    let mut cool = jup.clone();
+    cool.internal_flux_w_m2 *= 0.5;
+    assert!((recharge_s(&cool, &l).unwrap() / wait - 2.0).abs() < 1e-9);
+    cool.internal_flux_w_m2 = 0.0;
+    assert!(years_between(&cool).is_infinite());
 }
 
 #[test]
@@ -390,17 +396,22 @@ fn chromophore_is_thicker_over_belts_and_decks_carry_their_size() {
         .find(|r| r.id == "chromophore")
         .unwrap();
     let drawn = crate::colourants::drawn_factor(&c, row);
-    let nj = l.jets as f64;
-    let at = |x: f64| 90.0 * x / nj;
+    let at = |x: f64| l.bands().lat(x);
     let read = |lat: f64| {
-        let cell = giant_cell(&gs, &c, &p, lat, 0.0);
-        let a = cell
-            .aerosols
+        // Round the whole row: at one place an eddy has its own way with the cloud.
+        let cells: Vec<_> = (0..90)
+            .map(|k| giant_cell(&gs, &c, &p, lat, 4.0 * k as f64 - 180.0))
+            .collect();
+        let hazes: Vec<_> = cells
             .iter()
-            .find(|a| a.kind == "chromophore")
-            .cloned()
-            .expect("chromophore");
-        (a, cell.layers.last().unwrap().particle_radius_um)
+            .map(|cell| {
+                let of = |a: &&crate::contract::Aerosol| a.kind == "chromophore";
+                cell.aerosols.iter().find(of).expect("chromophore")
+            })
+            .collect();
+        let mut a = hazes[0].clone();
+        a.optical_depth = hazes.iter().map(|a| a.optical_depth).sum::<f64>() / 90.0;
+        (a, cells[0].layers.last().unwrap().particle_radius_um)
     };
     let (z, rz) = read(at(0.5)); // zone centre (band 0 from the equator)
     let (b, _) = read(at(1.5)); // belt centre (band 1)
@@ -439,9 +450,8 @@ fn cells_show_belts_zones_and_storms() {
         .find(|q| q.systems.iter().any(|s| s.kind == "oval"))
         .expect("an oval");
     let l = &p.layout;
-    let nj = l.jets as f64;
-    let zone = 90.0 * 2.5 / nj;
-    let belt = 90.0 * 1.5 / nj;
+    let zone = l.bands().lat(2.5);
+    let belt = l.bands().lat(1.5);
     // Away from any storm: pick the longitude farthest from every system.
     let quiet = |lat: f64| {
         (0..72)
@@ -868,6 +878,7 @@ fn an_oval_is_longer_along_the_wind() {
         size_km: 10000.0,
         strength: 100.0,
         born: 0.0,
+        formed: None,
         ends: 1e9,
         aspect: 2.0,
         count: 0,
@@ -1173,4 +1184,71 @@ fn a_giant_is_chosen_by_its_depth_not_its_label() {
     // A world with ground keeps its own pipeline.
     let earth = crate::scenario::fixture("Earth");
     assert!(!base.prepare(&earth, date).no_ground);
+}
+
+/// Each eddy is a small zone or belt of its own: one turning the high-pressure way lifts cloud, one turning the
+/// low-pressure way clears it, never by more than the whole difference between a zone and a belt, and none where the
+/// pack leaves them out. Jupiter's and Saturn's both show; neither is tuned alone.
+#[test]
+fn eddies_lift_cloud_the_way_they_turn() {
+    let mut gs = base_settings();
+    for label in ["Jupiter", "Saturn"] {
+        let c = fixture(label);
+        let l = layout(&gs, &c);
+        let lifts = crate::eddies::lifts(&gs, &c, &l, 1000.0);
+        let (mut up, mut down, mut sq, mut n) = (0.0f64, 0.0f64, 0.0, 0.0);
+        for e in crate::eddies::eddies_between(&gs, &c, &l, 1000.0, 1000.0) {
+            let v = lifts.at(c.radius_m, e.lat_deg, e.lon_at(c.radius_m, 1000.0));
+            if e.sense < 0.0 {
+                up += v;
+            } else {
+                down += v;
+            }
+            sq += v * v;
+            n += 1.0;
+        }
+        let rms = m::sqrt(sq / n);
+        eprintln!("{label}: {n} eddies, lift rms {rms:.3}, up {up:.1}, down {down:.1}");
+        assert!(up > 0.0 && down < 0.0, "{label}: {up} {down}");
+        assert!(rms > 0.05 && rms < 1.0, "{label}: {rms}");
+    }
+    gs.stirring.eddies_lift = false;
+    let c = fixture("Jupiter");
+    let l = layout(&gs, &c);
+    assert_eq!(
+        crate::eddies::lifts(&gs, &c, &l, 1000.0).at(c.radius_m, 10.0, 0.0),
+        0.0
+    );
+}
+
+/// How deep a giant's winds reach sets how wide its equator's own stream is, and nothing else here knows a planet:
+/// Jupiter's ends near 17 degrees and Saturn's further out (Duer et al. 2024: 17 and 32), where the wind blows most
+/// strongly westward. An ice giant keeps even bands.
+#[test]
+fn the_equators_stream_is_as_wide_as_the_winds_are_deep() {
+    let gs = base_settings();
+    let jc = fixture("Jupiter");
+    let j = layout(&gs, &jc);
+    let (k, e) = j.band_edge.expect("Jupiter's stream has an edge");
+    assert!(k == 2 && (16.0..18.5).contains(&e), "{k} {e}");
+    let mut sc = jc.clone();
+    sc.radius_m = 58.2e6;
+    sc.gravity_m_s2 = 10.4;
+    sc.rotation_hours = 10.66;
+    let s = layout(&gs, &sc);
+    let (_, es) = s.band_edge.expect("Saturn's");
+    assert!((26.0..34.0).contains(&es), "{es}");
+    for (l, c, e) in [(&j, &jc, e), (&s, &sc, es)] {
+        let u = |lat: f64| zonal_wind(&gs, l, c.radius_m, lat);
+        assert!(
+            u(e) < 0.0 && u(e) < u(e - 2.0) && u(e) < u(e + 2.0),
+            "{}",
+            u(e)
+        );
+        let b = l.bands();
+        for lat in [0.0, 5.0, e, 40.0, 88.0, 90.0] {
+            assert!((b.lat(b.x(lat)) - lat).abs() < 1e-9, "{lat}");
+        }
+    }
+    assert!(layout(&gs, &fixture("Neptune")).band_edge.is_none());
 }
