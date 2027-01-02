@@ -13,6 +13,11 @@ twice each, on WebGPU and WebGL2, in True and Wireframe: no blank frames, 60 fra
 - **On the second visit in True on WebGPU a straight-edged triangle of ground is missing**, showing sky, the same one each time and not on WebGL2. Cause not
   found; still open.
 
+**A slowdown that came with UR6 (PR 1589).** A system view drawn off the page for a postcard was handed the one picture behind the levels, took it from
+the screen and drew in that. It draws on a canvas of its own again (`photograph-view.ts`). The two ships' card in software: 20 to 31 s before,
+14 to 18 s after, three runs each. `pack-systems.e2e.mjs` checks whose canvas it is. The cluster test's 25 s more is the test: it also wheels from
+Galaxies nearby to our galaxy, the web and back (27 s here).
+
 **Trap.** A view that has just been put on the page can have no size yet: `cover` leaves it alone, or the picture held spreads to the page's
 corner and over the top bar.
 
