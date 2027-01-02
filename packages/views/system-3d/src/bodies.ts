@@ -403,3 +403,16 @@ export function placedBodies(bodies: readonly Body3D[]): Map<string, { id: strin
   }
   return res;
 }
+
+/** A world's own frame is come to, and gone from, as the camera is this far off in it, its display units (fudge UR6-into-a-world). */
+export const COME_IN = 20;
+export const GO_OUT = 30;
+
+/** The same camera told in a world's own frame (`into`) or in the one round it: `at` is where the world is drawn there and
+ * `size` how many of its units that world's own unit is. What is looked at, and how large the world looks, stay as they are. */
+export function acrossFrames(cam: { pan: readonly [number, number, number?]; dist: number }, at: readonly [number, number, number], size: number, into: boolean): { pan: [number, number, number]; dist: number } {
+  const z = cam.pan[2] ?? 0;
+  return into
+    ? { pan: [(cam.pan[0] - at[0]) / size, (cam.pan[1] - at[1]) / size, (z - at[2]) / size], dist: cam.dist / size }
+    : { pan: [at[0] + cam.pan[0] * size, at[1] + cam.pan[1] * size, at[2] + z * size], dist: cam.dist * size };
+}

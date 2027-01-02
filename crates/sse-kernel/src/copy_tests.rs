@@ -853,6 +853,116 @@ fn a_tag_told_to_one_role_is_in_no_other_copy() {
     assert!(!has("gunner") && !has("everyone"));
 }
 
+/// CN2: a screen that plays two roles sees what either of them does and not a
+/// word more, on the GM's machine and on its own; each role's own knowledge is
+/// as it was, and a reveal names one role, never both as one.
+#[test]
+fn a_screen_playing_two_roles_knows_what_either_knows_and_no_more() {
+    let mut k = kernel();
+    set(
+        &mut k,
+        json!({"address": TARN, "audience": "gunner", "landmark": "known"}),
+    );
+    let wreck = |k: &mut Kernel, name: &str| {
+        done(
+            k,
+            json!({"op":"create","under":TARN,"name":name,"at_s":0,"known":"gm_only",
+                "design":{"id":"wreck","kind":"wreck","label":"Wreck"}}),
+            "created",
+        )["address"]
+            .clone()
+    };
+    let (a, b) = (wreck(&mut k, "Grey Tide"), wreck(&mut k, "Night Courier"));
+    wreck(&mut k, "Sallow Hand");
+    for (at, who) in [(&a, "navigator"), (&b, "gunner")] {
+        set(
+            &mut k,
+            json!({"address": at, "audience": who, "landmark": "known"}),
+        );
+    }
+    for q in [
+        json!({"op":"add_note","address":TARN,"text":"For the navigator","by":"gm","audience":["navigator"],"at_s":5}),
+        json!({"op":"set_link","id":"lane","a":TARN,"b":a,"kind":"lane","name":"Grey lane","audience":["navigator"],"at_s":0}),
+    ] {
+        let r = send(&mut k, q.clone());
+        assert_ne!(r["type"], "error", "{q}: {r}");
+    }
+    let both = "gunner+navigator";
+    let (g, n, all) = (
+        scene(&mut k, "gunner", "u:kestrel"),
+        scene(&mut k, "navigator", "u:kestrel"),
+        scene(&mut k, both, "u:kestrel"),
+    );
+    let of = |s: &J, a: &J| {
+        s["subjects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["address"] == *a)
+            .cloned()
+    };
+    let list = |x: &Option<J>, f: &str| {
+        x.as_ref()
+            .and_then(|x| x[f].as_array().cloned())
+            .unwrap_or_default()
+    };
+    let mut seen = 0;
+    for s in all["subjects"].as_array().unwrap() {
+        let parts = [of(&g, &s["address"]), of(&n, &s["address"])];
+        assert!(parts.iter().any(Option::is_some), "neither knows {s}");
+        for what in ["facts", "tags", "notes"] {
+            for x in list(&Some(s.clone()), what) {
+                let told = parts.iter().any(|p| list(p, what).contains(&x));
+                assert!(told, "neither was told {x}");
+            }
+            // And nothing either was told of is lost, but for the fuller telling.
+            for x in parts.iter().flat_map(|p| list(p, what)) {
+                let same = |y: &J| *y == x || (what == "facts" && y["field"] == x["field"]);
+                assert!(list(&Some(s.clone()), what).iter().any(same), "{x} is lost");
+            }
+        }
+        seen += 1;
+    }
+    for s in [&g, &n] {
+        for x in s["subjects"].as_array().unwrap() {
+            assert!(of(&all, &x["address"]).is_some(), "{x} is lost");
+        }
+    }
+    assert!(seen > 2 && of(&all, &a).is_some() && of(&all, &b).is_some());
+    assert!(of(&g, &a).is_none() && of(&n, &b).is_none());
+    // Where one knows Tarn and the other has heard of it, its values are told.
+    assert_eq!(
+        of(&all, &json!(TARN)).unwrap()["view"],
+        of(&g, &json!(TARN)).unwrap()["view"]
+    );
+
+    let copy = made(&mut k, json!({"audience": both}))["copy"].clone();
+    let words = readable(&copy);
+    for (w, there) in [
+        ("Grey Tide", true),
+        ("Night Courier", true),
+        ("For the navigator", true),
+        ("Grey lane", true),
+        ("Sallow", false),
+    ] {
+        assert_eq!(words.contains(w), there, "{w}");
+    }
+    let mut p = tarn_screen();
+    take(&mut p, &copy);
+    let theirs = scene(&mut p, both, "u:kestrel");
+    assert_eq!(
+        theirs["subjects"],
+        all["subjects"],
+        "{:?}",
+        differ(&all, &theirs)
+    );
+    let r = send(
+        &mut k,
+        json!({"op":"set_known","address":TARN,"audience":both,"landmark":"known","at_s":0}),
+    );
+    assert_eq!(r["code"], "bad_audience", "{r}");
+}
+
 /// TG16: a tag a role knows comes wearing what it carries, its group's where
 /// it has none of its own, and with no word of the group. What a tag they do
 /// not know carries is in no copy, its picture's name neither.
@@ -1163,4 +1273,55 @@ fn a_known_system_has_its_place_among_the_stars() {
     let c = here(&near(&mut p));
     assert_ne!(c["luminosity_lsun"], here(&b)["luminosity_lsun"]);
     assert_eq!(c["system"], here(&b)["system"]);
+}
+
+/// One fact told to a role by name reaches its screen, when what the table knows is what lets it see the thing at all
+/// (Mr. Wagyu's Scout: fog of war, then what everyone has been shown, then the orbits; 1 January 2027).
+#[test]
+fn a_fact_told_to_one_role_reaches_a_screen_that_sees_the_thing_through_another() {
+    let mut k = kernel();
+    done(
+        &mut k,
+        json!({"op":"set_authored_batch","occurred_at_s":crate::clock::present_s(),"edits":[
+            {"address":TARN,"field":"orbit.semi_major_axis","value":9.4e10}]}),
+        "authored",
+    );
+    let alone = scene(&mut k, "everyone", "u:kestrel");
+    set(
+        &mut k,
+        json!({"address": TARN, "audience": "scout", "landmark": "gm_only"}),
+    );
+    set(
+        &mut k,
+        json!({"address": TARN, "audience": "scout", "landmark": "known", "field": "orbit.semi_major_axis"}),
+    );
+    let both = "everyone+scout";
+    let mine = scene(&mut k, both, "u:kestrel");
+    let copy = made(&mut k, json!({"audience": both}))["copy"].clone();
+    let mut p = tarn_screen();
+    take(&mut p, &copy);
+    let theirs = scene(&mut p, both, "u:kestrel");
+    let orbit = |s: &J| {
+        let tarn = s["subjects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["address"] == TARN)
+            .cloned();
+        tarn.and_then(|t| {
+            t["facts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|f| f["field"] == "orbit.semi_major_axis")
+                .cloned()
+        })
+    };
+    assert!(
+        orbit(&mine).is_some_and(|f| f["value"].is_number()),
+        "{:?}",
+        orbit(&mine)
+    );
+    assert_eq!(orbit(&mine), orbit(&theirs));
+    assert!(orbit(&alone).is_none_or(|f| f["value"].is_null()));
 }

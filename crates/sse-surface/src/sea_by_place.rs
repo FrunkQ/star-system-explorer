@@ -78,8 +78,9 @@ pub fn temperatures(
 
     // The air: how long the ground takes to remake it, how far storms stir it meanwhile, and what it loses to space.
     let stir = ebm::air_stirring(cs, c);
-    let (e1, w1) = ebm::air_reach(stir, 1.0);
-    let (remade_s, stirred_m2) = (e1 - w1, e1 * w1);
+    let remade_s = sse_climate::still_air::air_remade_s(cs, c, &kc.circulation);
+    let (e1, w1) = ebm::air_reach(stir, 1.0, remade_s);
+    let stirred_m2 = e1 * w1;
     let cp = sse_climate::air_heat::air_cp(cs, c, c.t_surface_k);
     let holds = cp * c.column_kg_m2();
     let x = [ebm::coefficients(cs, c).1, remade_s, holds];

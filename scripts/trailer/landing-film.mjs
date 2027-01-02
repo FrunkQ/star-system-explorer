@@ -4,7 +4,7 @@
 // overlay. A record for people, never a test gate. Films go to project files, never the repo.
 //
 //   node scripts/trailer/landing-film.mjs --out DIR [--takes film,outside,window,chase,above,ground] [--fps 60]
-//        [--width 1920] [--height 1080] [--scale 1] [--later-h 18.5] [--flight-s 60] [--gpu --channel chrome] [--base URL]
+//        [--width 1920] [--height 1080] [--scale 1] [--later-h 18.5] [--gpu --channel chrome] [--base URL]
 //        [--heat-s 4] [--tail-s 3] [--every 1] [--from-u 0] [--to-u 1] [--draw-ms 0] [--storm-min 10] [--quality full] [--scan 0] [--no-encode] [--at U,U,U] [--storm-at S] [--alert U,U]
 //
 // Lightning: flashes are keyed draws from the kernel's rate at the place, the same on every screen. Nothing is added
@@ -36,7 +36,7 @@ const flag = (k) => argv.includes(k);
 const n = (k, d) => Number(arg(k, d));
 const out = resolve(arg("--out", "/tmp/landing-film"));
 const takes = arg("--takes", "film,outside,window,chase,above,ground").split(",").filter(Boolean);
-const [fps, width, height, scale, laterH, flightS, heatS, tailS, every, fromU, toU, drawMs, stormMin, scanH] = [n("--fps", 60), n("--width", 1920), n("--height", 1080), n("--scale", 1), n("--later-h", 18.5), n("--flight-s", 60), n("--heat-s", 4), n("--tail-s", 3), n("--every", 1), n("--from-u", 0), n("--to-u", 1), n("--draw-ms", 0), n("--storm-min", 10), n("--scan", 0)];
+const [fps, width, height, scale, laterH, heatS, tailS, every, fromU, toU, drawMs, stormMin, scanH] = [n("--fps", 60), n("--width", 1920), n("--height", 1080), n("--scale", 1), n("--later-h", 18.5), n("--heat-s", 4), n("--tail-s", 3), n("--every", 1), n("--from-u", 0), n("--to-u", 1), n("--draw-ms", 0), n("--storm-min", 10), n("--scan", 0)];
 mkdirSync(out, { recursive: true });
 const t0 = Date.now();
 const log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4), ...a);
@@ -140,7 +140,8 @@ try {
     report.errors.push(`never settled: ${what}`);
     return last;
   };
-  const pick = (id) => page.evaluate((v) => document.querySelector(`[data-film-view="${v}"]`).click(), id);
+  // A camera held all the way down follows her at true speed (13 minutes): every take runs at the film's own speeds, so they cut together.
+  const pick = (id) => page.evaluate((v) => { document.querySelector(`[data-film-view="${v}"]`).click(); const e = document.querySelector("[data-film-pace]"); e.value = 1; e.dispatchEvent(new Event("input", { bubbles: true })); }, id);
   // --alert U,U: called and called off as the game master does it, by the button beside the ship's screen.
   const [alertFrom, alertTo] = (arg("--alert") ?? "-1").split(",").map(Number);
   const alertAt = (u) => (alertFrom >= 0 ? page.evaluate((want) => { const b = document.querySelector("[data-call-alert]"); if (b && (b.getAttribute("aria-pressed") === "true") !== want) b.click(); }, u >= alertFrom && u < (alertTo || 1)) : null);
@@ -254,6 +255,7 @@ try {
   await pick("film");
   await at(0);
   const first = await now();
+  const flightS = first.film_s;
   const heights = [];
   for (let i = 0; i < 50; i++) (await at(i / 50), heights.push(await now()));
   const hottest = heights.reduce((a, b) => (b.heat_w_cm2 > a.heat_w_cm2 ? b : a));

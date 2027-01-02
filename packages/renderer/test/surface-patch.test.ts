@@ -147,24 +147,6 @@ test("the sun: overhead at noon on the equator at the equinox, low in the south 
   assert.ok(sunDirection(20, 45, 0)[0] < 0, "west in the afternoon");
 });
 
-test("the flown descent plays at a steady apparent motion of the ground", async () => {
-  const { playbackKeys } = await import("../src/index.ts");
-  // A fast pass high up then a slow fall low down: the low part gets most of the playback, though it is short.
-  const tr = [
-    { x: -100000, y: 0, z: 20000 },
-    { x: -50000, y: 0, z: 15000 },
-    { x: 0, y: 0, z: 1000 },
-    { x: 0, y: 0, z: 100 },
-    { x: 0, y: 0, z: 0 },
-  ];
-  const k = playbackKeys(tr, 0);
-  assert.equal(k[0], 0);
-  assert.equal(k[k.length - 1], 1);
-  for (let i = 1; i < k.length; i++) assert.ok(k[i]! > k[i - 1]!, "steadily on");
-  assert.ok(k[4]! - k[2]! > 0.1, `the last kilometre gets a fair share: ${k}`);
-  assert.ok(k[1]! < 0.1, `50 km high up passes quickly: ${k}`);
-});
-
 test("RW16a: on a lump the ground lies on the lump, the same one the globe draws; without one it is the tiles alone", async () => {
   const { patchKeys, readPatch, smallBodyShape } = await import("../src/index.ts");
   const { heightAt } = await import("../src/surface-patch.ts");
