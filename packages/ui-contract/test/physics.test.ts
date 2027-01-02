@@ -246,3 +246,9 @@ test("RB7: a flow that reads a climate is shown for a world, and the kernel fill
     k.close?.();
   }
 });
+
+test("a flow that only tags may leave its empty lists out", () => {
+  const pack = { format: "sse.pack/2", id: "a", version: "0.1.0", kind: [], kernel_range: "^0.1", licence: "x", provides: { flows: [{ format: "sse.flow/1", id: "f", version: "0.1.0", nodes: [] }] } } as unknown as PackDoc;
+  assert.deepEqual(providerOf([pack], "f")?.doc.publishes, []);
+  assert.deepEqual(flowColumns(providerOf([pack], "f")!.doc).flat().filter(Boolean), []);
+});
