@@ -26,7 +26,7 @@ OUT = ROOT / "store-packs" / "another-bug-hunt" / "pack.json"
 # Taken in the app (BH1 log): each card is a view with its picture, so they are kept as they were taken.
 CARDS = OUT.parent / "postcards.json"
 NS = "fan.another-bug-hunt"
-VERSION = "0.2.6"
+VERSION = "0.2.7"
 
 G = 6.6743e-11
 EARTH_KG, EARTH_M = 5.9722e24, 6.371e6
@@ -97,6 +97,9 @@ def samsa():
             world(6, 0.93, 0.975, 1.39, 0.01, 27.0, 7.0, "The adventure's people walk, climb and run there with no word about weight, so it is close to Earth's", **{
                 "hydrosphere.water_mass": ours(9.0e20, "kg", "about two thirds of Earth's oceans: enough for storms and rivers, with land left over"),
                 **air(1.35, n2=0.787, o2=0.2, ar=0.01, co2=0.003),
+                "field.tilt": ours(52.0, "deg", "its own field, as strong as its core makes it, leans between Neptune's (47 degrees) and Uranus's (59), so the lights round its "
+                                   "magnetic poles pass over warm jungle and not only over the ends of the world"),
+                "field.tilt_longitude": ours(-155.0, "deg", "the side it leans to: west of the colony, so the lights in a storm lie across the way a ship comes in to land"),
                 "life.pigment.flora": story("chlorophyll", "pigment", "a jungle; the green is ours"),
                 "life.plants.growth": story("jungle", "growth", "lush jungle all round the base"),
             }),

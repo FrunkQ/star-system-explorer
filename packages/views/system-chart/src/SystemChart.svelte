@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { readShapes, type SmallShape, pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, hudShows, hudLayerOn, hudOn, placeLabels, textWidth, DEFAULT_VIEW, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { drawnSmall, isCloudBody, pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, hudShows, hudLayerOn, hudOn, placeLabels, textWidth, DEFAULT_VIEW, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort, readShapes, type SmallShape } from "../../../ui-contract/src/index.ts";
   import { coverOf, sameCover, smallBodyOutline } from "../../../renderer/src/index.ts";
   import { SYSTEM_CHART_CONTROLS } from "./controls.ts";
   import RangeRings from "./RangeRings.svelte";
@@ -16,13 +16,14 @@
   import { chartProject, holderAt } from "./range-place.ts";
   import PairPage from "./PairPage.svelte";
   import { pairPage, scenePair } from "./pair-page.ts";
+  import { stretchedPath, type StretchedPath } from "../../system-3d/src/bodies.ts";
   import { ChartGround, HatchDefs, Hatch, Ink, Legend, Mark, Pencilled, PEN_WORDS, penOf, penStyle, Stamp, markExtent, distanceAt, scaleRings, easing, fitScale, motionMs, polar, radius } from "../../../chart-grammar/src/index.ts";
   import SystemPicture from "./SystemPicture.svelte";
   import { FormsFeed } from "./forms-feed.svelte.ts";
 
   let {
     ctx,
-    scene,
+    scene: whole,
     params,
     onport,
     course = null,
@@ -40,6 +41,8 @@
     pressFrames?: boolean;
   } = $props();
 
+  // The small things its viewer has left out are in no style of it (R4); the cards and lists still have them.
+  const scene = $derived(drawnSmall(whole, ctx.workspace.view ?? DEFAULT_VIEW, ctx.workspace.selection));
   const prefix = "sc";
   let w = $state(0);
   let h = $state(0);
@@ -126,11 +129,24 @@
   // A system read from a V3 save is authored there: its names (even "Earth") and values are the save's, not the physics'.
   const authoredImport = $derived(!scene.fixture && scene.subjects.some((s) => s.stamps.includes("imported")));
   const catalogued = $derived(!scene.fixture && !authoredImport && scene.subjects.length > 0 && scene.subjects.every((s) => s.stamps.includes("catalogued")));
+  // A long, stretched orbit (a comet's) is drawn as it is seen from above, each place at its own distance: on a circle
+  // at its orbit's size it would stand far outside the planets on the day it passes among them.
+  const AU_M = KM_PER_AU * 1000;
+  const paths = $derived(
+    new Map<string, StretchedPath>(
+      orbiting.flatMap((s) => {
+        const o = s.orbit!;
+        const p = s.leaving ? null : stretchedPath(o.r_m, o.v_m_s, o.a_au * AU_M, o.period_s);
+        return p ? [[s.address, p] as const] : [];
+      }),
+    ),
+  );
   const scale = $derived(
     fitScale(
       // A sphere round the system (the Oort cloud) is drawn as a haze from where it begins; the fit frames the worlds and
-      // belts, so they fill the chart instead of huddling in the middle of a cloud a thousand times wider.
-      [...(frame ? [] : (scene.drawn_au ?? [])), ...orbiting.filter((s) => !s.leaving).map((s) => s.orbit!.a_au), ...bands.filter((b) => !isShell(b)).flatMap((b) => b.band_au!)],
+      // belts, so they fill the chart instead of huddling in the middle of a cloud a thousand times wider. Nor is it made to fit a
+      // comet or anything else picked out of a cloud.
+      [...(frame ? [] : (scene.drawn_au ?? [])), ...orbiting.filter((s) => !s.leaving && !isCloudBody(s.address)).map((s) => s.orbit!.a_au), ...[...paths].filter(([a]) => !isCloudBody(a)).flatMap(([, p]) => [p.near_m / AU_M, p.far_m / AU_M]), ...bands.filter((b) => !isShell(b)).flatMap((b) => b.band_au!)],
       narrow ? 22 : 34,
       Math.max(60, Math.min(w, band.bottom - band.top) * (narrow ? 0.47 : 0.44) * zoom),
     ),
@@ -204,7 +220,10 @@
       return s && g.rings.length ? [{ ...g, centre_m: s === centre ? ([0, 0] as [number, number]) : holderAt(s.orbit) }] : [];
     }),
   );
-  const pos = (s: SceneSubject): [number, number] => polar(cx, cy, rr(aOf(s)), s.orbit!.phase_deg);
+  /** A place (metres, the system's frame) from above: at its whole distance on the chart's scale. */
+  const fromAbove = (m: readonly [number, number, number]): [number, number] => polar(cx, cy, rr(Math.hypot(...m) / AU_M), (Math.atan2(m[1], m[0]) * 180) / Math.PI);
+  const pos = (s: SceneSubject): [number, number] => (paths.has(s.address) && s.orbit!.r_m ? fromAbove(s.orbit!.r_m) : polar(cx, cy, rr(aOf(s)), s.orbit!.phase_deg));
+  const pathLine = (p: StretchedPath) => `M${p.points_m.map((m) => fromAbove(m).map((x) => Math.round(10 * x) / 10).join(",")).join("L")}Z`;
   // Ships (TV5), as the shell reads them for this system at the date shown; placed by the same log-radial scale as the
   // worlds: the distance from the star on the chart's scale, at the angle round it the kernel gives.
   const shipsHere = $derived(frame ? null : (ctx.ships?.() ?? null));
@@ -666,6 +685,8 @@
             <Ink circle={{ cx, cy, r: r0 }} tone="muted" dash="dotted" />
           {:else}
             <Ink circle={{ cx, cy, r: (r0 + r1) / 2 }} tone="muted" dash="belt" />
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the list of places is the keyboard's way in) -->
+            <circle class="belt-hit" {cx} {cy} r={(r0 + r1) / 2} data-belt-hit={b.address} onclick={() => !measuring && ctx.workspace.select(b.address)} />
           {/if}
         {/each}
         {#each distLabels as d (d.g.au)}
@@ -678,7 +699,8 @@
             <Ink circle={{ cx, cy, r: rr(drag.a_au) }} tone="accent" weight="heavy" dash="dashed" />
           {:else if !s.leaving && (on("orbits") || sel)}
             <!-- Resting on a body lifts its orbit out of the grid, so the eye can follow it round. -->
-            <Ink circle={{ cx, cy, r: rr(s.orbit!.a_au) }} tone={sel ? "accent" : peek?.address === s.address ? "ink" : "faint"} weight={sel ? "heavy" : "line"} />
+            {@const long = paths.get(s.address)}
+            <Ink {...long ? { d: pathLine(long) } : { circle: { cx, cy, r: rr(s.orbit!.a_au) } }} tone={sel ? "accent" : peek?.address === s.address ? "ink" : "faint"} weight={sel ? "heavy" : "line"} />
           {/if}
         {/each}
         {#each bandLabels as l (l.b.address)}
@@ -691,6 +713,10 @@
             {@const p = places.get(s.address)}
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the body's own mark is the keyboard's way in) -->
             {#if p}<rect x={p.box.x} y={p.box.y} width={p.box.w} height={p.box.h} data-name-hit={s.address} onclick={() => (measuring ? measurePick(s) : ctx.workspace.select(s.address))} />{/if}
+          {/each}
+          {#each bandLabels.filter((l) => l.b.kind === "belt") as l (l.b.address)}
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the list of places is the keyboard's way in) -->
+            <rect x={l.box.x} y={l.box.y - 3} width={l.box.w} height={l.box.h + 6} data-name-hit={l.b.address} onclick={() => !measuring && ctx.workspace.select(l.b.address)} />
           {/each}
         </g>
         {#each all as s, i (s.address)}
@@ -1041,6 +1067,13 @@
   }
   .name-hits rect {
     fill: transparent;
+    cursor: pointer;
+  }
+  .belt-hit {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 14;
+    pointer-events: stroke;
     cursor: pointer;
   }
   .name {

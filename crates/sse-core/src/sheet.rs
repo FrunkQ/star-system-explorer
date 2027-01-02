@@ -615,6 +615,24 @@ pub mod triple_point_pa {
     pub const H2SO4: f64 = 0.007589;
 }
 
+/// Critical point temperature, K, by substance (the sheet's `phases.critical_point_k`).
+pub mod critical_point_k {
+    /// ar (tegeler1999).
+    pub const AR: f64 = 150.687;
+    /// he (ortizvega2023-helium).
+    pub const HE: f64 = 5.1953;
+    /// kr (theeuwes-bearman1970).
+    pub const KR: f64 = 209.46;
+    /// xe (sifner-klomfar1994).
+    pub const XE: f64 = 289.734;
+    /// so2 (gao2016-so2).
+    pub const SO2: f64 = 430.64;
+    /// c2h6 (buecker-wagner2006).
+    pub const C2H6: f64 = 305.322;
+    /// c3h8 (lemmon2009-propane).
+    pub const C3H8: f64 = 369.89;
+}
+
 /// Density of the solid at its reference state, kg/m3, by substance (the sheet's `phases.density_solid`).
 pub mod density_solid {
     /// h2o (crc-handbook).

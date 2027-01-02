@@ -1,0 +1,1 @@
+{"key": "mcdonnell1986", "citation": "McDonnell et al. 1986", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-small/src/comet_tests.rs"], "claims": ["// microns at this density (McDonnell et al. 1986): the chain's share of them."], "tier": 3}

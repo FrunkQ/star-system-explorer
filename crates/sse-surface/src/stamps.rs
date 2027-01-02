@@ -604,7 +604,8 @@ impl<'a> Run<'a> {
                 h += crate::regimes::landform_height(l, q, rk).0;
             }
             h = a.carved_last(q, h, ctx.oct);
-            (ctx.lands.settled(ctx.lands.pools.iter(), q, rk, h), p)
+            h = ctx.lands.settled(ctx.lands.pools.iter(), q, rk, h);
+            (a.iced(h), p)
         };
         let (e, nn) = frame(d);
         let sp = a.spacing_m(level);

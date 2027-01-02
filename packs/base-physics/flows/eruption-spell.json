@@ -1,0 +1,107 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.eruption-spell",
+  "version": "0.1.0",
+  "hook": "surface.eruption-spell",
+  "starts": [
+    {
+      "at": "vent.worked",
+      "when": {
+        "if": "range",
+        "field": "eruption.style",
+        "above": 0
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "name": "date",
+      "kind": "eruption.date"
+    },
+    {
+      "name": "spell",
+      "kind": "eruption.spell_length"
+    },
+    {
+      "name": "round_draw",
+      "kind": "surface.vent_draw"
+    },
+    {
+      "name": "style",
+      "kind": "eruption.style"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "spell",
+      "atom": "sse.eruption.spell"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.date",
+      "to": "spell.date"
+    },
+    {
+      "from": "in.spell",
+      "to": "spell.spell"
+    },
+    {
+      "from": "in.round_draw",
+      "to": "spell.round_draw"
+    },
+    {
+      "from": "in.style",
+      "to": "spell.style"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "eruption.throwing",
+      "from": "spell.throwing"
+    },
+    {
+      "kind": "eruption.since",
+      "from": "spell.since"
+    },
+    {
+      "kind": "eruption.until",
+      "from": "spell.until"
+    }
+  ],
+  "tests": [
+    {
+      "name": "A giant with three-week spells, a quarter of the way round from the middle of one: it rests as long as it throws",
+      "inputs": {
+        "date": {
+          "value": 0.0,
+          "unit": "s"
+        },
+        "spell": {
+          "value": 1800000.0,
+          "unit": "s"
+        },
+        "round_draw": {
+          "value": 0.5,
+          "unit": "one"
+        },
+        "style": {
+          "value": 2.0,
+          "unit": "one"
+        }
+      },
+      "expect": {
+        "eruption.throwing": {
+          "value": 0.0,
+          "unit": "one",
+          "tol": 0.001
+        },
+        "eruption.until": {
+          "value": 900000.0,
+          "unit": "s",
+          "tol": 10.0
+        }
+      }
+    }
+  ]
+}

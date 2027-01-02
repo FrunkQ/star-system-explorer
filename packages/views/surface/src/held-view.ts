@@ -75,21 +75,23 @@ export interface HeldAir {
   data: ImageData;
 }
 
-export function paintHeld(g: CanvasRenderingContext2D, a: { fh: FromHere; table: SkyTable; mu0: number; view: InsideView; station: number; x: HeldThing; seat: HeldSeat; now: HeldNow; air: HeldAir | null; layer: HTMLCanvasElement; /** On a ride down the line: where the eye is from its steady top, east, north and up. */ riding?: V3; /** Seconds the air has gone by for. */ t_s?: number }, w: number, h: number): { air: HeldAir; pixels: number } {
+export function paintHeld(g: CanvasRenderingContext2D, a: { fh: FromHere; table: SkyTable; mu0: number; view: InsideView; station: number; x: HeldThing; seat: HeldSeat; now: HeldNow; air: HeldAir | null; layer: HTMLCanvasElement; /** On a ride down the line: where the eye is from its steady top, east, north and up. */ riding?: V3; /** Seconds the air has gone by for. */ t_s?: number; /** The air as the card draws it, where it does (inside-picture.ts), and which of a resting picture's looks this is. */ sky?: (view: InsideView, w: number, h: number) => HTMLCanvasElement | null; look?: number; /** On a ride, how many times coarser than the picture the air is drawn. */ coarse?: number | undefined }, w: number, h: number): { air: HeldAir; pixels: number } {
   const { fh, table, mu0, view, station, x, seat, now } = a;
   // The air.
   const { riding } = a;
-  const coarse = riding ? RIDE_COARSE : 1;
+  const coarse = riding ? (a.coarse ?? RIDE_COARSE) : 1;
   const [W, H] = [w, h].map((v) => Math.round((v * (1 + 2 * MARGIN)) / coarse)) as [number, number];
-  const key = JSON.stringify([station, mu0, view, W, H]);
+  const key = JSON.stringify([station, mu0, view, W, H, a.look ?? 0]);
   let air = a.air;
   if (air?.key !== key) {
     const canvas = document.createElement("canvas");
     [canvas.width, canvas.height] = [W, H];
     const c = canvas.getContext("2d")!;
-    const data = c.createImageData(W, H);
-    drawInside(fh, table, { ...view, fov: 2 * Math.atan((Math.tan(view.fov / 2) * H * coarse) / h) }, W, H, data.data);
-    c.putImageData(data, 0, 0);
+    const wide = { ...view, fov: 2 * Math.atan((Math.tan(view.fov / 2) * H * coarse) / h) };
+    const card = a.sky?.(wide, W, H);
+    if (card) c.drawImage(card, 0, 0);
+    const data = card ? c.getImageData(0, 0, W, H) : c.createImageData(W, H);
+    if (!card) (drawInside(fh, table, wide, W, H, data.data), c.putImageData(data, 0, 0));
     air = { key, canvas, data };
   }
   const eye = riding ?? heldEye(x, seat).eye;

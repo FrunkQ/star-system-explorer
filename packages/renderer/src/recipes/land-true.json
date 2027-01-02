@@ -7,7 +7,9 @@
   "scene": "land",
   "tiers": ["still", "gpu-ultra", "gpu-high", "gpu-basic"],
   "passes": [
-    { "id": "ground", "pass": "true-ground", "tiers": ["still", "gpu-ultra", "gpu-high", "gpu-basic"] },
+    { "id": "ground-ultra", "pass": "true-ground", "params": { "clouds": 3 }, "tiers": ["gpu-ultra"] },
+    { "id": "ground", "pass": "true-ground", "params": { "clouds": 2 }, "tiers": ["still", "gpu-high"] },
+    { "id": "ground-basic", "pass": "true-ground", "params": { "clouds": 0 }, "tiers": ["gpu-basic"] },
     { "id": "finish-ultra", "pass": "true-finish", "params": { "glare_rungs": 6, "glare_scale": 0.5 }, "tiers": ["gpu-ultra"] },
     { "id": "finish", "pass": "true-finish", "params": { "glare_rungs": 6, "glare_scale": 0.5 }, "tiers": ["gpu-high"] },
     { "id": "finish-basic", "pass": "true-finish", "params": { "glare_rungs": 3, "glare_scale": 0.25 }, "tiers": ["gpu-basic"] },
@@ -15,6 +17,7 @@
   ],
   "degrade": [
     { "tier": "gpu-high", "tiers": ["gpu-ultra"], "says": "Dropped to Full: the ground's finest rings and longest shadow marches go first." },
+    { "set": { "pass": "ground", "param": "clouds", "value": 1 }, "tiers": ["gpu-high"], "says": "Clouds near by are drawn with fewer looks into them." },
     { "render_scale": 0.85, "says": "Drawn at a little under full resolution." },
     { "set": { "pass": "finish", "param": "glare_rungs", "value": 4 }, "tiers": ["gpu-high"], "says": "The glare reaches less far." },
     { "tier": "gpu-basic", "tiers": ["gpu-high"], "says": "Dropped to Light: at most a few trees are drawn one by one, and other plants and loose rocks are only the colour and shape they give the ground." },

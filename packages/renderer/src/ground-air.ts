@@ -642,9 +642,10 @@ const METER_WHITE = 0.76;
  * by the shared tables; ground lit by the sun through the air, by the sky table, by any lamp (`lampAt`, lux per unit
  * sunlight), and seen through the air) and maps it to the adapted key above, against grey
  * level ground (0.18) under a 45° sun mapped to `day` (`dayCard`). Without the star's illuminance (`lux`, per unit sunlight) the
- * key stays at day. `skyAt` is the night sky's own light along a look, before the air, per unit sunlight. Capped at a camera's range (camera.ts AUTO_RANGE).
+ * key stays at day. `skyAt` is the night sky's own light along a look, before the air, per unit sunlight; `before`, light that
+ * hangs before the ground and the cloud (an aurora seen from over it). Capped at a camera's range (camera.ts AUTO_RANGE).
  */
-export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly number[], z0: number, looks: readonly ViewSample[], lux = 0, lampAt?: (l: ViewSample) => number, starSky = 0, pools: readonly { L: number; share: number }[] = [], glowAt?: (l: ViewSample) => number, skyAt?: (d: readonly number[]) => number, cloudAt?: (d: readonly number[]) => { hides: number; L: number }, groundGlow = 0, shadeAt?: { sun(l: ViewSample): number; sky(clear: number, z: number): number }, eclipse?: EclipseLight | null): number {
+export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly number[], z0: number, looks: readonly ViewSample[], lux = 0, lampAt?: (l: ViewSample) => number, starSky = 0, pools: readonly { L: number; share: number }[] = [], glowAt?: (l: ViewSample) => number, skyAt?: (d: readonly number[]) => number, cloudAt?: (d: readonly number[]) => { hides: number; L: number }, groundGlow = 0, shadeAt?: { sun(l: ViewSample): number; sky(clear: number, z: number): number }, eclipse?: EclipseLight | null, before?: (d: readonly number[]) => number): number {
   const T = [0, 0, 0];
   const E = [0, 0, 0];
   const S = [0, 0, 0];
@@ -704,6 +705,7 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
       const c = cloudAt(l.d);
       L = L * (1 - c.hides) + c.L * c.hides;
     }
+    if (before) L += before(l.d);
     read.push({ L, w: l.w ?? 1 });
   }
   return openedTo(read, pools, ref, day, lux);
@@ -926,20 +928,33 @@ export function holdDisc(exposure: number, radiance: number, r: number): number 
   return exposure <= most ? exposure : exposure * (most / exposure) ** fills(r);
 }
 
-/** How far a disc this wide is the thing looked at, 0 to 1. */
-function fills(r: number): number {
-  const u = Math.min(1, Math.max(0, (r - DISC_COUNTS[0]) / (DISC_COUNTS[1] - DISC_COUNTS[0])));
+/** How far along from `a` to `b` a radius is, 0 to 1, eased at both ends. */
+function ramp(r: number, [a, b]: readonly [number, number]): number {
+  const u = Math.min(1, Math.max(0, (r - a) / (b - a)));
   return u * u * (3 - 2 * u);
 }
+/** How far a disc this wide is the thing looked at, 0 to 1. */
+const fills = (r: number): number => ramp(r, DISC_COUNTS);
 
 /** A star's face is drawn with its middling part here against white, so that its brighter cells show too. */
 const FACE_WHITE = 0.75;
 
 /**
- * What a wide star's face is dimmed by where the ground's exposure would still burn it out: the space views draw a star's
- * face at white whatever they are exposed for, and this is that same face over the ground (fudge register,
- * GD1-star-disc-held). `brightest` is the exposed radiance of its strongest colour. 1: not dimmed.
+ * A disc the Sun's size from Earth (its angular radius, radians) burns into its own glare, as it does in any picture; one
+ * twice as wide has an edge to be seen, and is drawn no brighter than `DISC_EDGED` of white once exposed. Brighter, its
+ * glare stood several times wider than the disc and over the land in front, so a Sun going down behind Mercury's
+ * horizon shrank and never sank (fudge register, GD1-star-disc-held).
+ */
+const DISC_EDGES = [0.0047, 0.0094] as const;
+const DISC_EDGED = 12;
+
+/**
+ * What a wide star's face is dimmed by where the ground's exposure would still burn it out: first so that its edge shows
+ * past its glare, and then, wide enough to fill the eye, to where the space views draw a star's face whatever they are
+ * exposed for (fudge register, GD1-star-disc-held). `brightest` is the exposed radiance of its strongest colour. 1: not dimmed.
  */
 export function faceDim(brightest: number, r: number): number {
-  return brightest <= FACE_WHITE ? 1 : (FACE_WHITE / brightest) ** fills(r);
+  const edged = brightest <= DISC_EDGED ? 1 : (DISC_EDGED / brightest) ** ramp(r, DISC_EDGES);
+  const left = brightest * edged;
+  return edged * (left <= FACE_WHITE ? 1 : (FACE_WHITE / left) ** fills(r));
 }

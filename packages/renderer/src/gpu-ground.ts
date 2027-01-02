@@ -13,14 +13,14 @@
 // - marches toward the sun over this and coarser levels for the ground's own horizon (soft shadow with the edge
 //   softness of this star's disc), and round four ways for how much sky a point sees.
 // Light and air are the surface view's own (gpu-surface.ts passes them in), so the ground is lit like everything else.
-import { cornerProperty, faceDepth, onFace } from "./corner.ts";
-import { AdditiveBlending, NormalBlending, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, FloatType, Group, HalfFloatType, type Object3D, InstancedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, LineSegments, Mesh, NearestFilter, RedFormat, RepeatWrapping, RGBAFormat, type Sprite, UnsignedByteType, Vector2, Vector3, Vector4 } from "three";
+import { cornerProperty, faceDepth, placeOnFace } from "./corner.ts";
+import { AdditiveBlending, NormalBlending, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, FloatType, Group, HalfFloatType, InstancedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, LineSegments, Mesh, NearestFilter, RedFormat, RepeatWrapping, RGBAFormat, type Sprite, UnsignedByteType, Vector2, Vector3, Vector4, type Object3D } from "three";
 import type { WireLook } from "./wire-look.ts";
 import { dotSprite } from "./screen-dots.ts";
 import { wireStride } from "../../ui-contract/src/index.ts";
 import { LineBasicNodeMaterial, PointsNodeMaterial, MeshBasicNodeMaterial } from "three/webgpu";
 import { Discard, Fn, If, Loop, abs, uniformArray, atan, asin, attribute, clamp, cos, cross, dFdx, dFdy, dot, exp2, float, floor, fract, fwidth, int, ivec2, length, log2, max, min, mix, normalize, positionWorld, pow, select, sign, sin, smoothstep, sqrt, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
-import { cliffOf, FADE_TEXELS, HORIZON_SIZE, KIT_SIZE, KitMaker, kitHas, kitHorizon, kitPicture, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
+import { cliffOf, FADE_TEXELS, HORIZON_SIZE, KIT_SIZE, KitMaker, kitHas, kitHorizon, kitPicture, reflectanceSpan, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
 import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./ground-clipmap.ts";
 import { CARPET_FROM, createPlantsGpu, type PlantsDrawn } from "./gpu-plants.ts";
 import { sunReflectOf } from "./gpu-reflect.ts";
@@ -228,9 +228,9 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   look.wrapS = look.wrapT = RepeatWrapping;
   look.needsUpdate = true;
   const paramData = new Float32Array(PARAMS * levels * 4);
-  const params = new DataTexture(paramData, PARAMS, levels, RGBAFormat, FloatType);
-  params.minFilter = params.magFilter = NearestFilter;
-  params.needsUpdate = true;
+  // As numbers and not a picture: a stage may read 16 pictures, and these are a few hundred numbers, new every frame.
+  const params = Array.from({ length: PARAMS * levels }, () => new Vector4());
+  const uParams = uniformArray(params);
 
   // GU4: the ground recipe per level-0 node (two layers of RGBA bytes, nearest: structure numbers do not blend), the structure
   // kit (one picture a layer, made a few rows a frame), and each structure's reflectance numbers.
@@ -292,9 +292,6 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   let used: number[] = [];
   // The dust picture is also the noise that softens where one sample's recipe gives way to the next: made first.
   maker.want([0]);
-  const reflTex = new DataTexture(reflectanceTable(), kinds * 3, 1, RGBAFormat, FloatType);
-  reflTex.minFilter = reflTex.magFilter = NearestFilter;
-  reflTex.needsUpdate = true;
 
   const uHurst = uniform(0.8);
 
@@ -307,17 +304,21 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   // The holes true 3D pieces make in the ground (ground-solids.ts), every one of them, as two texels each
   // (`holeTexels`), and a grid over the box round them listing in each cell the holes that reach it (`holeGridOf`), so
   // a pixel tests only those. All in one picture, for a device need let the ground read only 16: the grid's cells (first
-  // entry, count), the list's entries in the same texels' blue, and the holes in the rows under them. (The 48 nearest the eye, as uniforms, left farther openings uncut, or cut only by their
+  // entry, count), the list's entries in the same texels' blue, the holes in the rows under them, and in the last row what
+  // each structure reflects (`reflectanceTable`, three texels each), which has nothing to do with holes but for the room. (The 48 nearest the eye, as uniforms, left farther openings uncut, or cut only by their
   // few nearest pieces: ragged ends and flat ground across them, RTX 4070, 15 and 16 Dec 2026.)
   const uHoleBox = uniform(new Vector4(0, 0, -1, -1));
-  const holeData = new Float32Array(HOLE_GRID * (HOLE_GRID + MAX_GROUND_HOLES / HOLE_ROW) * 4);
-  const holeTex = new DataTexture(holeData, HOLE_GRID, HOLE_GRID + MAX_GROUND_HOLES / HOLE_ROW, RGBAFormat, FloatType);
+  const holeData = new Float32Array(HOLE_GRID * (REFLECT_ROW + 1) * 4);
+  const holeTex = new DataTexture(holeData, HOLE_GRID, REFLECT_ROW + 1, RGBAFormat, FloatType);
+  holeData.set(reflectanceTable(), HOLE_GRID * REFLECT_ROW * 4);
   holeTex.minFilter = holeTex.magFilter = NearestFilter;
   holeTex.wrapS = holeTex.wrapT = ClampToEdgeWrapping;
   holeTex.needsUpdate = true;
   let holeKey = "";
+  /** One of the three texels that say what a structure reflects. */
+  const reflects = (kind: N, i: 0 | 1 | 2): N => textureLoad(holeTex, ivec2(kind.mul(3).add(i), int(REFLECT_ROW)));
   /** A structure's numbers for it, two rows of the table. */
-  const numbersOf = (kind: N): [N, N] => [textureLoad(reflTex, ivec2(kind.mul(3), int(0))), textureLoad(reflTex, ivec2(kind.mul(3).add(1), int(0)))];
+  const numbersOf = (kind: N): [N, N] => [reflects(kind, 0), reflects(kind, 1)];
   const sunReflect = (kind: N, alb: N, nrm: N, p: N): N => sunReflectBy(...numbersOf(kind), alb, nrm, p);
   const sunReflectBy = sunReflectOf(uSun);
   // Rocks near the eye as shapes (GU5), on the tiers that draw them; farther and smaller ones are in the heights.
@@ -467,7 +468,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   /** Lit only where the sun stands over the texel's own horizon `h` (its edge as wide as the sun), weighted by `near`. */
   const texelLitOf = (h: N, nrm: N, near: N): N => mix(float(1), smoothstep(h.sub(0.02), h.add(0.02), asin(clamp(dot(uSun, nrm), float(-1), float(1)))), near);
   // Standing rock (hoodoos, towers, fins, cliff faces) in this same material (GU13b).
-  const standing = createStandingGpu(light, sunReflect, { kit, relief, hexKitH, sunHeading, texelLitOf, reflTex, eyeXY: uEyeXY, eyeZ: uEyeZ });
+  const standing = createStandingGpu(light, sunReflect, { kit, relief, hexKitH, sunHeading, texelLitOf, reflects, eyeXY: uEyeXY, eyeZ: uEyeZ });
   group.add(standing.group);
   let standingRefined = -1;
   let standingFollowed = "";
@@ -475,7 +476,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   const uN = float(n);
   const half = (n - 1) / 2;
 
-  const P = (k: N, t: number): N => textureLoad(params, ivec2(int(t), k));
+  const P = (k: N, t: number): N => uParams.element(int(k).mul(PARAMS).add(t));
   /** Height relative to the eye at texel (x, y) of level k (whole numbers, already wrapped). */
   const hAt = (k: N, x: N, y: N): N => textureLoad(heights, ivec2(x, y)).depth(k).x;
   // Whole node numbers into the texture's 0..n-1. Rounded before the floor: v / n in single precision can land just
@@ -540,6 +541,14 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   // cell to the next, on far crater walls (Moon, sun low, 27 Dec 2026).
   const vNumbersP = cornerProperty("vec4", "vGroundReflP");
   const vNumbersQ = cornerProperty("vec4", "vGroundReflQ");
+  // Held to what a mix of structures can be: carried across a face thin as a thread, along the grid's folds, they came out
+  // near nothing, the sum divided by them, and single pixels of sunlight 10,000 times too bright stood as green lamps through
+  // their glow (Starbase from 2 km up, 31 Dec 2026).
+  const range = reflectanceSpan();
+  const heldTo = (v: N, from: number): N => {
+    const four = (a: readonly number[]) => vec4(a[from]!, a[from + 1]!, a[from + 2]!, a[from + 3]!);
+    return clamp(v, four(range.least), four(range.most));
+  };
 
   const makeMaterial = (kind: "true" | "wire" | "flat" | "flat-lit" | "spots"): MeshBasicNodeMaterial | LineBasicNodeMaterial | PointsNodeMaterial => {
     const uK = uniform(0).onObjectUpdate(({ object }) => (object?.userData as { level?: number } | undefined)?.level ?? 0);
@@ -624,7 +633,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const q0 = (texture(rec, luv) as N).depth(int(0)).level(float(0));
       const q1 = (texture(rec, luv) as N).depth(int(1)).level(float(0));
       const kinds = [int(floor(q0.x.mul(255).add(0.5))), int(floor(q0.y.mul(255).add(0.5))), int(floor(q1.x.mul(255).add(0.5)))] as const;
-      const face = int(textureLoad(reflTex, ivec2(kinds[0].mul(3).add(2), int(0))).x.add(0.5));
+      const face = int(reflects(kinds[0], 2).x.add(0.5));
       const [own, second, over, cliff] = [numbersOf(kinds[0]), numbersOf(kinds[1]), numbersOf(kinds[2]), numbersOf(face)];
       const steepHere = float(1).sub(smoothstep(float(WALL_NZ - 0.05), float(WALL_NZ + 0.05), nrm.z));
       const mixed = (r: 0 | 1): N => mix(mix(mix(own[r], second[r], q0.z.mul(0.5)), cliff[r], steepHere), over[r], mix(q0.w, q0.w.mul(0.5), steepHere));
@@ -729,7 +738,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const lk: N = (texture(look, vUv) as N).depth(int(0));
       const nMesh = normalize(vNormal);
       // The mesh sits at the origin with the eye there, so the world position is the camera-relative point.
-      const p = onFace(positionWorld);
+      const p = placeOnFace;
       // GU4 materials. Where on the site: metres east and north of the site (`site`, worked out for the holes above).
       // The recipe of the nearest kernel sample, its edge with the next softened by noise (the dust picture read large).
       const jitter = vec2(kit(site.div(23.7), int(0)).x, kit(site.div(31.3).add(0.37), int(0)).x).sub(0.5).mul(1.2);
@@ -746,7 +755,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const ka0 = int(floor(r0.x.mul(255).add(0.5)));
       // A wall shows its ground's rock face (ground-materials.ts CLIFF_OF: beds, columns, fractures) at that face's own
       // width and upright; between the wall and the flat, a talus band of rubble broken from it shows through.
-      const rc = textureLoad(reflTex, ivec2(ka0.mul(3).add(2), int(0)));
+      const rc = reflects(ka0, 2);
       const ka = select(wall, int(rc.x.add(0.5)), ka0);
       const talus = float(1).sub(smoothstep(float(WALL_NZ), float(TALUS_NZ), nz)).mul(select(wall, float(0), float(1)));
       const kb = select(talus.greaterThan(0.05), int(TALUS_KIND), int(floor(r0.y.mul(255).add(0.5))));
@@ -778,7 +787,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const aN = nearH.t;
       const texelLit = texelLitOf(nearH.h, nMesh, wNear);
       const grain: N = (texture(look, vUv) as N).depth(int(1));
-      const rough = relief.at(plane, axX, axY, px, grain.w, uHurst, select(grain.w.greaterThan(NO_SLOPE + 1), textureLoad(reflTex, ivec2(ka0.mul(3).add(1), int(0))).y, float(0)));
+      const rough = relief.at(plane, axX, axY, px, grain.w, uHurst, select(grain.w.greaterThan(NO_SLOPE + 1), reflects(ka0, 1).y, float(0)));
       // Bumps lie flatter on ground already steep, as the levels' own do (ground-clipmap.ts, SLOPE_DAMP).
       const lies = max(float(1).div(float(1).add(dot(nh, nh).div(max(nMesh.z.mul(nMesh.z), float(1e-3))).mul(3))), float(0.35));
       const bN = hexKit(uA.add(vec2(0.5, 0.21)), lain(kb));
@@ -854,7 +863,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const [topP, topQ] = numbersOf(kTop);
       const sunUp = asin(clamp(uSun.z, float(-1), float(1)));
       const clearSun = select(uSun.z.lessThan(-0.1), float(0), smoothstep(vShade.x.sub(uSunR), vShade.x.add(uSunR), sunUp));
-      const sunPart = light.sunned(sunReflectBy(mix(vNumbersP, topP, wNear), mix(vNumbersQ, topQ, wNear), alb, nrm, p), nrm, p, clearSun.mul(min(openSky.add(0.25), float(1))).mul(sunVisOf(light, p, nrm)).mul(mix(texelLit, float(1), max(cover, fb))));
+      const sunPart = light.sunned(sunReflectBy(mix(heldTo(vNumbersP, 0), topP, wNear), mix(heldTo(vNumbersQ, 4), topQ, wNear), alb, nrm, p), nrm, p, clearSun.mul(min(openSky.add(0.25), float(1))).mul(sunVisOf(light, p, nrm)).mul(mix(texelLit, float(1), max(cover, fb))));
       const skyPart = light.lit(alb, nrm, p, float(0), vShade.y.mul(openSky));
       return vec4(light.seen(sunPart.add(skyPart).add(bounceOf(light, alb, p, nrm).mul(openSky)), p), 1);
     })();
@@ -1080,7 +1089,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
         paramData.set([L.ox * s - L0.ox + mod(L0.ox), L.oy * s - L0.oy + mod(L0.oy), s, c.spacing(k)], o + 28);
         paramData.set([pp ? pp.base - p.base : 0, Pl ? 1 : 0, ((L.ox % step) + step) % step, ((L.oy % step) + step) % step], o + 32);
       }
-      params.needsUpdate = true;
+      for (let i = 0; i < params.length; i++) params[i]!.fromArray(paramData, i * 4);
       const drawn = finest + 1;
       const rocksDrawn = finest >= 0 ? rocks.place(c, f.eye, f.sun, f.look === "true", f.sun_radius) : 0;
       const grown = plants.place(c, f.eye, f.sun, f.look === "true" && finest >= 0, f.sun_radius, want);
@@ -1124,12 +1133,10 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       rec.dispose();
       kitTex.dispose();
       hzTex.dispose();
-      reflTex.dispose();
       holeTex.dispose();
       for (const g of grids.values()) (g.faces.dispose(), g.rows.dispose());
       heights.dispose();
       look.dispose();
-      params.dispose();
       mats.true.dispose();
       mats.wire.dispose();
       dropDots();
@@ -1149,6 +1156,8 @@ export const MAX_GROUND_HOLES = 32 * HOLE_ROW;
 const MAX_HOLE_LIST = HOLE_GRID * HOLE_GRID;
 /** Where the holes' own texels begin in the picture's numbers, under the grid. */
 const HOLES_AT = HOLE_GRID * HOLE_GRID * 4;
+/** The row under the holes, for what the structures reflect. */
+const REFLECT_ROW = HOLE_GRID + MAX_GROUND_HOLES / HOLE_ROW;
 
 /** A hole's two texels for the shader: (ax, ay, bx, by) and (half, shape, bounding radius, arch). */
 export function holeTexels(h: { ax: number; ay: number; bx: number; by: number; half: number; arch?: number }): [number[], number[]] {

@@ -219,6 +219,9 @@ pub struct DesignRules {
     /// How long a burn makes a drive a sustained one (VS4).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub long_burn: Option<crate::endurance::LongBurnRule>,
+    /// What a landing asks of a build that its parts do not say (LA1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub abilities: Option<crate::figures::AbilityRules>,
 }
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct CrewRule {

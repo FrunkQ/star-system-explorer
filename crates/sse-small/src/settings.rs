@@ -127,6 +127,32 @@ pub struct VolatileSettings {
     pub molar_kg_mol: f64,
     #[serde(skip)]
     pub phases: serde_json::Map<String, serde_json::Value>,
+    /// What it becomes when it loses an electron.
+    pub ion: IonSettings,
+}
+
+/// An ion a comet's gas becomes, and how it shines.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct IonSettings {
+    pub id: String,
+    /// Share of the parent's molecules losing an electron each second, 1 AU from the Sun.
+    pub per_s_at_1au: f64,
+    /// The bands the eye sees it shine in, 1 AU from the Sun: where (nm) and how much light each gives (W).
+    pub glow: Vec<[f64; 2]>,
+}
+
+/// A piece of the gas that shines before it breaks up in turn.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct RadicalSettings {
+    pub id: String,
+    /// How many are made for each molecule of `of` given off.
+    pub per_molecule: f64,
+    pub of: String,
+    /// How long until they are made, and how long they then last, 1 AU from the Sun, s.
+    pub made_after_s: f64,
+    pub lasts_s: f64,
+    /// The bands it shines in, as an ion's.
+    pub glow: Vec<[f64; 2]>,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -138,31 +164,40 @@ pub struct CometSettings {
     pub emissivity: f64,
     /// Bond albedo over geometric albedo.
     pub phase_integral: f64,
-    pub dust_to_gas: f64,
-    /// Gas outflow speed at 1 AU, km/s (scales as r^-0.5).
-    pub outflow_km_s_at_1au: f64,
     /// Sublimation counts as activity once it takes this share of the absorbed sunlight.
     pub onset_share: f64,
     /// Insolation share for the onset: 1, the subsolar point (Cowan and A'Hearn 1979's subsolar model).
     pub onset_insolation_share: f64,
     /// Free sublimation rate of an ice under the dust mantle, as a share of the bare rate.
     pub mantle_factor: f64,
-    /// How long dust has been leaving when the tail is drawn, days.
+    /// How long ago the oldest dust in the tail left, days: older dust is too thinly spread to see.
     pub tail_age_days: f64,
-    /// Radiation pressure over gravity for the dust that makes the visible tail.
-    pub dust_beta: f64,
-    pub solar_wind_km_s: f64,
+    /// How much of a grain is holes: a comet's are fluffy.
+    pub grain_porosity: f64,
+    /// Its density, from the sheet's `interplanetary-dust` and its holes.
+    #[serde(default)]
+    pub grain_density_kg_m3: f64,
+    /// Radius of the smallest grain let go, m.
+    pub smallest_grain_m: f64,
+    /// Geometric albedo of a grain.
+    pub grain_albedo: f64,
+    /// How well a grain takes up starlight's push (1: as its shadow).
+    pub grain_push: f64,
+    /// How long an ion goes on shining as it is swept off, 1 AU from the Sun, s.
+    pub ion_lasts_s: f64,
+    /// How fast the tail of ions widens, over how fast it is swept along.
+    pub ion_spread: f64,
+    /// Comets handed in by planets: how tilted they are.
+    #[serde(default)]
+    pub handed_tilt_deg: f64,
+    pub radicals: Vec<RadicalSettings>,
     pub volatiles: Vec<VolatileSettings>,
-    #[serde(skip)]
-    pub sigma_sb: f64,
-    #[serde(skip)]
-    pub r_gas: f64,
     #[serde(skip)]
     pub n_a: f64,
     #[serde(skip)]
-    pub s_sun_w_m2: f64,
+    pub l_sun_w: f64,
     #[serde(skip)]
-    pub gm_sun: f64,
+    pub m_sun_kg: f64,
     #[serde(skip)]
     pub au_m: f64,
     #[serde(skip)]
@@ -317,13 +352,15 @@ impl Settings {
                 .and_then(|v| v.as_f64())
                 .ok_or_else(|| format!("the sheet has no density for {id}"))?;
         }
+        let dust = sheet
+            .row("mixtures", "interplanetary-dust")
+            .and_then(|r| r.get("density"))
+            .and_then(|d| d.get("v"))
+            .and_then(|v| v.as_f64())
+            .ok_or("the sheet has no density for interplanetary-dust")?;
+        out.comet.grain_density_kg_m3 = dust * (1.0 - out.comet.grain_porosity);
         if let Some(d) = out.dust.as_mut() {
-            d.grain_density_kg_m3 = sheet
-                .row("mixtures", "interplanetary-dust")
-                .and_then(|r| r.get("density"))
-                .and_then(|d| d.get("v"))
-                .and_then(|v| v.as_f64())
-                .ok_or("the sheet has no density for interplanetary-dust")?;
+            d.grain_density_kg_m3 = dust;
         }
         let held = |id: &str, key: &str| {
             sheet
@@ -348,11 +385,9 @@ impl Settings {
                 .constant(id)
                 .ok_or_else(|| format!("the sheet has no constant {id}"))
         };
-        c.sigma_sb = k("sigma_SB")?;
-        c.r_gas = k("R_gas")?;
         c.n_a = k("N_A")?;
-        c.s_sun_w_m2 = k("S_sun")?;
-        c.gm_sun = k("GM_sun")?;
+        c.l_sun_w = k("L_sun")?;
+        c.m_sun_kg = k("M_sun")?;
         c.au_m = k("au")?;
         c.day_s = k("day")?;
         out.rings.g = k("G")?;

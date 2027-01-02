@@ -297,6 +297,10 @@ pub struct Ice {
     pub viscosity_melting: f64,
     pub activation: f64,
     pub ocean_density: f64,
+    /// The ice itself: density, where it melts and the heat that takes (TX2a).
+    pub density: f64,
+    pub melts: f64,
+    pub latent: f64,
 }
 
 impl Ice {
@@ -325,7 +329,54 @@ impl Ice {
             viscosity_melting: v(ice, &["creep", "viscosity_melting"])?,
             activation: v(ice, &["creep", "activation"])?,
             ocean_density: v(water, &["phases", "density_liquid"])?,
+            density: v(water, &["phases", "density_solid"])?,
+            melts: r.constant("T0C")?,
+            latent: v(water, &["phases", "latent_fusion"])?,
         })
+    }
+}
+
+/// What a great crater's walls must overcome to slump: how hard a material
+/// is pushed before it gives way, Pa, and its density, kg/m³.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Bearing {
+    pub strength: f64,
+    pub density: f64,
+}
+
+impl Bearing {
+    /// The sheet's (surface-rock, surface-ice) in force: the strengths that
+    /// settle how large a world must be to round itself.
+    pub fn in_force() -> (Bearing, Bearing) {
+        (Bearing::of("surface-rock"), Bearing::of("surface-ice"))
+    }
+
+    /// What rock and ice hold over geological time against a world's own
+    /// weight, the sheet's (formation-rock, formation-water) in force: the
+    /// strengths the small bodies' shapes read.
+    pub fn over_ages() -> (Bearing, Bearing) {
+        (
+            Bearing::of("formation-rock"),
+            Bearing::of("formation-water"),
+        )
+    }
+
+    fn of(name: &str) -> Bearing {
+        let from = |r: &sse_reference::Reference| {
+            let row = r.row("mixtures", name)?;
+            let v = |k: &str| {
+                let x = row.get(k)?;
+                x.get("v").and_then(|v| v.as_f64()).or_else(|| x.as_f64())
+            };
+            Some(Bearing {
+                strength: v("yield_strength")?,
+                density: v("density")?,
+            })
+        };
+        let ph = sse_physics::in_force();
+        from(ph.sheet())
+            .or_else(|| from(base_sheet()))
+            .expect("the base sheet carries every ground's strength")
     }
 }
 

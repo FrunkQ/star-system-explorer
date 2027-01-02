@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| COMETS-kick | `sse.comet.planet_kick` `strength` 2.6, `span` 1.5; `sse.comet.caught` `widest` 6.5 | How hard a planet kicks a passing comet is one number times its share of the star's mass, the same for every distance and tilt, out to one and a half times its orbit. What share of new comets is caught follows from it as a random walk | The kick falls steeply with the nearest distance and depends on the tilt; the mean over arrivals is what the count needs | The kick as a function of nearest distance and tilt (Duncan, Quinn and Tremaine 1987, figure 1), averaged over the arrivals | Stand-in |

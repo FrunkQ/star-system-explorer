@@ -270,12 +270,13 @@ try {
   assert.equal(await role.getAttribute("aria-pressed"), "false");
   await role.click();
   await tags.locator('[data-tag-role][aria-pressed="true"]').waitFor({ timeout: 30000 });
-  assert.match(await blue.innerText(), /Blue Fleet\s*some players/);
+  // The tag's own words come with the tags' read, which can land after the roles' (CI, 2 Jan 2027).
+  await blue.filter({ hasText: /Blue Fleet\s*some players/ }).waitFor({ timeout: 30000 });
   assert.equal(await page.locator('[data-tag-known="gm"]').getAttribute("aria-pressed"), "false");
   await shot(page, "9-one-role");
   await page.locator('[data-tag-known="gm"]').click();
   await tags.locator('[data-tag-role][aria-pressed="false"]').waitFor({ timeout: 30000 });
-  assert.match(await blue.innerText(), /Blue Fleet\s*only you/);
+  await blue.filter({ hasText: /Blue Fleet\s*only you/ }).waitFor({ timeout: 30000 });
 
   // A player's screen: nothing of the tag until it is told, then its name with its flag.
   await go(page, "switchboard");

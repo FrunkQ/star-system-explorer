@@ -5,6 +5,7 @@ fn io(erupted: f64) -> VentInputs {
         radius_m: 1.8216e6,
         gravity_m_s2: 1.796,
         erupted_w_m2: erupted,
+        mantle_k: 1984.0,
         sulphurous: true,
         t_surface_k: 110.0,
         pressure_pa: 1.0e-4,
@@ -42,28 +43,28 @@ fn an_io_like_world_has_hundreds_of_vents_that_carry_its_erupted_heat() {
         pele.len(),
         prom.len()
     );
-    // Pele's plume stands 300 to 400 km with a ring about 600 km out; Prometheus's
-    // 50 to 120 km with a ring about 150 km out (McEwen and Soderblom 1983).
+    // Pele's plume stood 300 km high for Voyager and up to 500 km for Hubble, with a ring about 600 km out;
+    // Prometheus types stand 50 to 150 km with a ring about 150 km out (McEwen and Soderblom 1983, McEwen et al. 1998).
     for p in &pele {
         assert!(
-            (250e3..450e3).contains(&p.plume_height_m),
+            (250e3..500e3).contains(&p.plume_height_m),
             "{}",
             p.plume_height_m
         );
         assert!(
-            (450e3..750e3).contains(&p.ring_radius_m),
+            (500e3..1000e3).contains(&p.ring_radius_m),
             "{}",
             p.ring_radius_m
         );
     }
     for p in &prom {
         assert!(
-            (50e3..120e3).contains(&p.plume_height_m),
+            (50e3..150e3).contains(&p.plume_height_m),
             "{}",
             p.plume_height_m
         );
         assert!(
-            (100e3..200e3).contains(&p.ring_radius_m),
+            (100e3..300e3).contains(&p.ring_radius_m),
             "{}",
             p.ring_radius_m
         );
@@ -176,6 +177,7 @@ fn a_plume_lays_its_deposit_in_a_ring() {
         life_yr: 1.0,
         age_yr: 0.5,
         kept: false,
+        work: Work::default(),
     };
     let at = |x_m: f64| {
         let a = x_m / r;

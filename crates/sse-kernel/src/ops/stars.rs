@@ -143,6 +143,9 @@ impl Kernel {
         if let Some(level) = features::generated(&a) {
             return self.keep_feature(&a, level, why);
         }
+        if small::in_cloud(&a).is_some() {
+            return self.keep_small(&a, why);
+        }
         if !a.to_string().contains("/sys:") || a.last().kind() != "sys" {
             return Err(err(
                 "no_level",

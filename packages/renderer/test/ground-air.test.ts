@@ -8,6 +8,8 @@ import { readFileSync } from "node:fs";
 import { DataUtils } from "three";
 import { airShapeOf } from "../src/air-luts.ts";
 import { adaptedExposureIn, adaptedExposureView, airlessCaveExposure, airFromTables, horizonCosine, skyRow, VT_EL, sunLux, viewLooks, type ViewSample, airyG, cellNear, discRadiance, grainPhase, groundAir, hazeAt, heightAlong, holdDisc, faceDim, meanG, rayLength, scatterAlong, skyFromTables, skyOnGround, skyRadiance, sunThrough, viewTables } from "../src/ground-air.ts";
+import { glareLadder } from "../src/finish-glare.ts";
+import { adaptedExposure } from "../src/night-sky.ts";
 import { STRUCTURES } from "../src/ground-materials.ts";
 import { albedoOfColour, readAirTiles, readTrueAir } from "../src/true-air.ts";
 import type { WeatherCell } from "../src/weather.ts";
@@ -44,6 +46,29 @@ test("a star's disc keeps its light as it swells, and only one that fills the ey
   assert.equal(faceDim(0.5, 0.29), 1, "nor is one that already shows");
   const mid = holdDisc(2, L, 0.09);
   assert.ok(mid < 2 && mid > 1.5 / L, "in between, part of the way");
+});
+
+test("the Sun from Mercury shows its edge: the graphics card's glare stays within reach of the disc, so it sinks as it sets", () => {
+  // The Sun over Mercury's horizon at perihelion, 1.7 degrees wide, on an airless world and the full glare (6 rungs), in a
+  // picture 900 points high and 60 degrees up and down. Each rung is a Gaussian's blur of the disc.
+  const r = 0.0151;
+  const deg = (r * 180) / Math.PI;
+  const px = 60 / 900;
+  const whiteTo = (rungs: number, sun_z: number) => {
+    const exposed = discRadiance(r) * adaptedExposure(6, { sun_z, sun_radius: r, tau_green: 0, radius_m: 2.44e6, scale_height_m: 8000 });
+    const L = exposed * faceDim(exposed, r);
+    assert.ok(L > 1, "the disc itself is still white");
+    const at = (t: number) => glareLadder(px, rungs).reduce((s, k) => {
+      const v = (k.sigma_px * px) ** 2 + (deg * deg) / 4;
+      return s + (k.weight * L * deg * deg * Math.exp((-t * t) / (2 * v))) / (2 * v);
+    }, 0);
+    let w = deg;
+    for (let t = deg; t < 15; t += 0.02) if (at(t) > 0.7) w = t;
+    return w;
+  };
+  // It was white to 9 degrees as the Sun's middle set, ten times the disc, and the land in front of it was lost.
+  for (const sun_z of [0.3, 0.01, 0, -0.01]) for (const rungs of [3, 6]) assert.ok(whiteTo(rungs, sun_z) < 1.2, `${rungs} rungs at ${sun_z}: white to ${whiteTo(rungs, sun_z)} degrees`);
+  assert.equal(faceDim(1e5, 0.0047), 1, "the Sun from Earth is left to burn");
 });
 
 test("GU1 grains: blue's diffraction lobe is narrower than red's, and the mean asymmetry lands in Mars dust's measured range", () => {
