@@ -152,7 +152,7 @@ export function createSeaSky(beyond: (d: V3) => V3, clear: (d: V3) => V3): SeaSk
         (quad.material as MeshBasicNodeMaterial).dispose();
         quad = new QuadMesh(paint(f.aurora));
       }
-      const key = f.stars ? `${f.stars.key}|${f.skip.map((s) => s.map((x) => x.toFixed(4))).join(";")}` : "";
+      const key = f.stars ? `${f.stars.key}|${f.skip.map((s) => s.map((x) => Math.round(x * 1e4))).join(";")}` : "";
       if (key !== starKey) {
         starKey = key;
         const s = f.stars ? starsInSeaSky(f.stars, f.skip) : null;
