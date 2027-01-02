@@ -10,13 +10,17 @@
 // Why not the other ways light is added: a `glow` is one textured sprite per object, a `sheet` a textured plane, and
 // a point source a square one point of the page across (screen-dots.ts).
 import { turnedBy } from "./turned.ts";
-import { CustomBlending, OneFactor, SrcColorFactor, ZeroFactor, Vector3, BufferGeometry, Data3DTexture, DynamicDrawUsage, Float32BufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter, Object3D, RedFormat, RepeatWrapping, Sprite, UnsignedByteType } from "three";
+import { CustomBlending, OneFactor, SrcColorFactor, ZeroFactor, Vector3, Matrix4, Quaternion, BufferGeometry, Data3DTexture, DynamicDrawUsage, Float32BufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter, Object3D, RedFormat, RepeatWrapping, Sprite, UnsignedByteType } from "three";
 import { ADDED } from "./added-light.ts";
 import { dotSprite, roundDots } from "./screen-dots.ts";
 import { PointsNodeMaterial, SpriteNodeMaterial, type Node } from "three/webgpu";
 import { atan, attribute, clamp, dot, exp, float, length, log, log2, max, min, mix, modelViewMatrix, positionView, select, sin, sqrt, smoothstep, tanh, texture, texture3D, uniform, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
 import { GIVEN, LEVEL } from "./soft-volumes.ts";
+
+const rows = new Matrix4();
+/** A turn told as three rows, for a thing drawn. */
+export const liesAs = (q: Quaternion, m: readonly (readonly number[])[]): Quaternion => q.setFromRotationMatrix(rows.set(m[0]![0]!, m[0]![1]!, m[0]![2]!, 0, m[1]![0]!, m[1]![1]!, m[1]![2]!, 0, m[2]![0]!, m[2]![1]!, m[2]![2]!, 0, 0, 0, 0, 1));
 
 /** How far off the picture's middle a cloud is still seen along its own line of sight, as a slope (63°): past any frame's
  * corner, and it keeps what is level with the eye from being drawn out without end. */
@@ -146,6 +150,11 @@ export interface LightCloud {
   /** How far the cloud is turned about its own z axis, radians (0 by default): a disc turns whole, with nothing written
    * again. The origin, the order and all else given with it stay in the cloud's own axes, turned with it. */
   turn?: number;
+  /** How the cloud's axes (after `turn`) lie in the scene's, as three rows, where they are not the same: a level told in
+   * other axes than the one in front (stage/shared.ts). */
+  lies?: readonly (readonly number[])[];
+  /** It lies behind every cloud here that has dust in it: drawn first, so that dust dims it (a wider level's, stage/shared.ts). */
+  behind?: boolean;
   /** Light and dark clouds on their way to being drawn elsewhere: the share of each that goes, for three causes (three
    * numbers each emitter, 0..1, part of what `key` names), and how far along each cause is now. A share told below nought is
    * of a second kind of light (a galaxy's young stars), each cause as far along with those as `young` says. */
@@ -154,6 +163,12 @@ export interface LightCloud {
   size?: number;
   /** cd/m² to the scene's linear units (the view's meter: 0.18 / the metered luminance). */
   scale: number;
+  /** A bright disc in front of its point sources, and how much dimmer they are seen over it: a composite photograph's
+   * sky is exposed for long and the galaxy before it briefly, so what shines through the disc is seen at the disc's own
+   * exposure (stage/shared.ts). `eye` and `normal` in the cloud's axes, `eye` and `radius` in the disc's units, from its middle. */
+  veil?: { eye: Vec3; normal: Vec3; radius: number; to: number } | null;
+  /** This cloud is a disc, flat about its own z axis through its middle, this far across from there (its scale length). */
+  disc?: number;
   /** One pixel's solid angle, steradians, at one pixel a point of the page whatever it is drawn at (point sources' light is spread over it). */
   pixel_sr: number;
   /** A share of the light drawn, 0..1 (a level fading out; 1 by default). */
@@ -183,6 +198,23 @@ export interface LightCloud {
   live?: { stamp: number; count: number; dark: number };
 }
 
+/** A disc outshines the sky behind it out to the first of these, in its scale lengths, and the sky is whole again past the
+ * second; it is taken as this much flatter than it is wide (fudge UR6-sky-over-a-disc). */
+export const VEIL = { within: 5, past: 8, flat: 10 } as const;
+/** The place stretched along the disc's axis, so that the disc is a ball and a line of sight's nearest place to its middle says how deep in it goes. */
+const stretched = (v: Vec3, n: Vec3): Vec3 => {
+  const k = (v[0] * n[0] + v[1] * n[1] + v[2] * n[2]) * (VEIL.flat - 1);
+  return [v[0] + k * n[0], v[1] + k * n[1], v[2] + k * n[2]];
+};
+/** What is left of a point's light seen along `d` past a veil: the shader's own sum, for checks. */
+export function veiled(v: NonNullable<LightCloud["veil"]>, d: Vec3): number {
+  const e = stretched(v.eye, v.normal);
+  const q = stretched(d, v.normal);
+  const t = Math.max(0, -(e[0] * q[0] + e[1] * q[1] + e[2] * q[2]) / (q[0] ** 2 + q[1] ** 2 + q[2] ** 2));
+  const k = Math.max(0, Math.min(1, (Math.hypot(e[0] + t * q[0], e[1] + t * q[1], e[2] + t * q[2]) / v.radius - VEIL.within) / (VEIL.past - VEIL.within)));
+  return v.to ** (1 - k * k * (3 - 2 * k));
+}
+
 interface Built {
   key: string;
   /** The light, one a layer (one only with no dust), and the dark clouds between the layers. */
@@ -208,6 +240,10 @@ interface Built {
   uSlabTo: { value: Vector3 };
   uSlabS: { value: number };
   uEye: { value: Vector3 };
+  uVeilEye: { value: Vector3 };
+  uVeilUp: { value: Vector3 };
+  uVeilR: { value: number };
+  uVeilTo: { value: number };
   uGone: { value: Vector3 };
   uGoneYoung: { value: Vector3 };
   uEase: { value: number };
@@ -227,6 +263,7 @@ export interface LightClouds {
 export function makeLightClouds(): LightClouds {
   const built = new Map<string, Built>();
   let leaving: Built[] = [];
+  const way = new Quaternion();
   // One texture a tile, however many clouds share it.
   const tiles = new Map<Uint8Array, DataTexture>();
   const tileOf = (t: DustGrain["tile"]) => {
@@ -330,6 +367,10 @@ export function makeLightClouds(): LightClouds {
     const uSlabTo = uniform(new Vector3(0, 0, 1));
     const uSlabS = uniform(1);
     const uEye = uniform(new Vector3());
+    const uVeilEye = uniform(new Vector3());
+    const uVeilUp = uniform(new Vector3(0, 0, 1));
+    const uVeilR = uniform(1);
+    const uVeilTo = uniform(1);
     const uGone = uniform(new Vector3());
     const uGoneYoung = uniform(new Vector3());
     /** What is left of a cloud that is going (`goes`). */
@@ -584,12 +625,17 @@ export function makeLightClouds(): LightClouds {
       // Illuminance falls as the square of the distance; spread over one pixel it is that pixel's luminance.
       const keep = varying(select(length(at.sub(uFadeAt)).lessThan(uFadeR), uFadeIn, float(1)));
       const off = modelViewMatrix.mul(vec4(at, 1)).xyz;
-      const seen = varying(attribute("cloudLux", "vec3").div(dot(off, off).add(uNear2)).mul(keep).mul(uPoint));
+      // How deep in the disc before it this line of sight goes (`veiled`, in words of its own).
+      const out = at.sub(uEye);
+      const ray = out.add(uVeilUp.mul(dot(out, uVeilUp).mul(VEIL.flat - 1)));
+      const near = length(uVeilEye.add(ray.mul(max(float(0), dot(uVeilEye, ray).negate().div(max(dot(ray, ray), float(1e-30)))))));
+      const veil = exp(log(uVeilTo).mul(float(1).sub(smoothstep(float(VEIL.within), float(VEIL.past), near.div(uVeilR)))));
+      const seen = varying(attribute("cloudLux", "vec3").div(dot(off, off).add(uNear2)).mul(keep).mul(veil).mul(uPoint));
       const top = max(max(seen.x, seen.y), max(seen.z, float(1e-20)));
       m.colorNode = vec4(seen.mul(min(float(1), uMost.div(top))).mul(max(float(0), float(1).sub(uLeast.div(top)))).mul(starDots.fall), float(1));
       stars = dotSprite({ dotAt: Float32Array.from(c.points), cloudLux: Float32Array.from(c.points_rgb) }, m);
     }
-    return { key: c.key, glow, dust, stars, starDots, uScale, uPoint, uNear2, uMost, uLeast, uTop, uPix, uFadeAt, uFadeR, uFadeIn, uSize, uToward, uHalf, uAlpha, uSlabAt, uSlabTo, uSlabS, uEye, uGone, uGoneYoung, uEase, uEaseDark, stamp: c.live?.stamp ?? 0, rewrite: rewrites.length ? (live) => rewrites.forEach((f) => f(live)) : null };
+    return { key: c.key, glow, dust, stars, starDots, uScale, uPoint, uNear2, uMost, uLeast, uTop, uPix, uFadeAt, uFadeR, uFadeIn, uSize, uToward, uHalf, uAlpha, uSlabAt, uSlabTo, uSlabS, uEye, uVeilEye, uVeilUp, uVeilR, uVeilTo, uGone, uGoneYoung, uEase, uEaseDark, stamp: c.live?.stamp ?? 0, rewrite: rewrites.length ? (live) => rewrites.forEach((f) => f(live)) : null };
   };
   const drop = (b: Built) => {
     for (const o of [b.glow[0], b.dust[0], b.stars]) {
@@ -623,6 +669,8 @@ export function makeLightClouds(): LightClouds {
         b.uAlpha.value = a;
         if (c.slab) (b.uSlabAt.value.set(...c.slab.at), b.uSlabTo.value.set(...c.slab.toward), (b.uSlabS.value = Math.max(1e-30, c.slab.sigma)));
         b.uEye.value.set(...c.origin);
+        b.uVeilTo.value = c.veil ? Math.max(1e-12, Math.min(1, c.veil.to)) : 1;
+        if (c.veil) (b.uVeilEye.value.set(...stretched(c.veil.eye, c.veil.normal)), b.uVeilUp.value.set(...c.veil.normal), (b.uVeilR.value = Math.max(1e-30, c.veil.radius)));
         b.uGone.value.set(...(c.goes?.now ?? [0, 0, 0]));
         b.uGoneYoung.value.set(...(c.goes?.young ?? [0, 0, 0]));
         b.uEase.value = c.gives?.ease ?? 1;
@@ -636,9 +684,12 @@ export function makeLightClouds(): LightClouds {
           if (!o) continue;
           // Layered clouds before anything else drawn see-through, one cloud after another as they are listed.
           if (o.userData.layered) o.renderOrder = -1 + 0.12 * Math.min(turn, 7) + ((o.userData.layer as number) + 1) / 100;
+          // After the sky's dome, before the first layer of any dust.
+          else o.renderOrder = c.behind ? -1.5 : 0;
           const [x, y] = turnedBy(c.origin, c.turn ?? 0);
           o.position.set(-x, -y, -c.origin[2]);
-          o.rotation.z = c.turn ?? 0;
+          o.rotation.set(0, 0, c.turn ?? 0);
+          if (c.lies) (liesAs(way, c.lies), o.position.applyQuaternion(way), o.quaternion.premultiply(way));
           o.scale.setScalar(c.size ?? 1);
           o.userData.lightCloud = true;
           out.push(o);
