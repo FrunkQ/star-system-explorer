@@ -30,6 +30,8 @@ try {
     const errors = [];
     const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
     collectErrors(gm, errors);
+    // A line drawn with no number in it (the flight display at the start of a second landing, 1 Jan 2027) is only a console message.
+    gm.on("console", (m) => /attribute d:.*NaN/.test(m.text()) && errors.push(m.text().slice(0, 120)));
     if (process.env.SL_DEBUG) gm.on("console", (m) => m.type() !== "log" && console.log("console", m.type(), m.text().slice(0, 400)));
     // The most textures any one fragment shader reads. A device need offer only 16, and WebGPU draws nothing past that.
     await gm.addInitScript(() => {

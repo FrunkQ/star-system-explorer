@@ -2414,6 +2414,7 @@
     if (top > g.z) g.z = top;
     return g;
   };
+  let waterOf: { rivers: unknown; lat: number; lon: number; at: (x: number, y: number) => number } = { rivers: null, lat: NaN, lon: NaN, at: () => NaN };
   const bareGroundAt = (x: number, y: number) => {
     const g = patchPoint(patchAt(x, y), x, y);
     g.kernel_z = g.z;
@@ -2426,7 +2427,9 @@
     // On a river's water (or its ice) the walk stands on the surface, not the carved bed.
     const rv = clip?.s.rivers;
     if (rv?.length) {
-      const w = riverWaterAt(rv, siteLocal, x, y);
+      // Laid once for these rivers and this site.
+      if (rv !== waterOf.rivers || site!.lat !== waterOf.lat || site!.lon !== waterOf.lon) waterOf = { rivers: rv, lat: site!.lat, lon: site!.lon, at: riverWaterAt(rv, siteLocal) };
+      const w = waterOf.at(x, y);
       if (w > g.z) g.z = w;
     }
     return g;
@@ -5403,7 +5406,8 @@
         <canvas bind:this={canvas} class:hidden={using === "canvas"} data-quality={quality || undefined}></canvas>
         <canvas bind:this={line} class:hidden={using !== "canvas"}></canvas>
       {/if}
-      {#if display && landerCraft && filmLens?.screen && world}
+      <!-- Only once the picture has its size: as the next landing begins it has none yet, and the lines came out as NaN. -->
+      {#if display && landerCraft && filmLens?.screen && world && w > 0 && h > 0}
         {@const at = filmLens.screen}
         <!-- Drawn bent, not bent by the page: its lines are as smooth as the picture's. With no graphics card the page bends all of it. -->
         <LandingDisplay craft={landerCraft} {ride} t_s={flyT} lens={filmLens} {w} {h} radius_m={world.radius_m} site={{ at: at.site, ring_m: deckHere?.deck.radius_m ?? landerSize, label: deckHere?.deck.name ?? "Landing site" }} {track} left={trackLeft} place={(t) => craftAt(t, at.rest).at} reach_m={Math.max(2, 0.7 * landerSize)} cloud={cloudOver} names={{ craft: flownPick?.name ?? plan?.lander.name ?? "", phase: tel ? legOf(flightTel, tel) : "" }} f={display.f} alarms={display.alarms} alert={display.alert} seconds={at.at_s} inks={oldScreens.inks} vector={oldScreens.vector} glass={using === "canvas" ? 0 : screenGlass} still={calm} path={el("trajectory")} horizon={el("horizon")} figures={el("landing")} />

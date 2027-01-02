@@ -35,6 +35,7 @@ import { makeDeckMaterial, overGround, type DeckMaterial, type DeckTime } from "
 import { makeFaceRoll, type FaceRoll } from "./gpu-face-roll.ts";
 import type { FlowStorm } from "./true-air.ts";
 import type { CloudDecks } from "./cloud-cover.ts";
+import { worldMap } from "./world-map.ts";
 import { STAR_LIGHT, toneChoice } from "./star-light.ts";
 import type { AuroraDraw } from "./aurora.ts";
 import { makeEruptions, type EruptionGpu } from "./gpu-eruptions.ts";
@@ -408,11 +409,8 @@ export function worldsOn({ renderer, backend }: Device, card: CardClock): Gpu {
   const cloudMat = (c: NonNullable<GpuItem["clouds"]>, id: string) => {
     const hit = cloudMats.get(c.key);
     if (hit) return hit;
-    const map = new DataTexture(c.texture.data.slice(), c.texture.width, c.texture.height, RGBAFormat);
+    const map = worldMap(c.texture.data, c.texture.width, c.texture.height);
     map.colorSpace = SRGBColorSpace;
-    map.magFilter = LinearFilter;
-    map.minFilter = LinearFilter;
-    map.needsUpdate = true;
     textures.set(c.key, map);
     const m = new MeshStandardNodeMaterial({ color: 0xffffff, map, roughness: 1, metalness: 0, transparent: true, depthWrite: false });
     // Clouds lie in the same shadows as the ground under them, and never lose to that ground in the depth test.
@@ -450,10 +448,7 @@ export function worldsOn({ renderer, backend }: Device, card: CardClock): Gpu {
     const key = `${c.key}|filter`;
     const hit = filterMats.get(key);
     if (hit) return hit;
-    const map = new DataTexture(filter.slice(), c.texture.width, c.texture.height, RGBAFormat);
-    map.magFilter = LinearFilter;
-    map.minFilter = LinearFilter;
-    map.needsUpdate = true;
+    const map = worldMap(filter, c.texture.width, c.texture.height);
     textures.set(key, map);
     const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
     m.colorNode = textureNode(map);
@@ -546,11 +541,8 @@ export function worldsOn({ renderer, backend }: Device, card: CardClock): Gpu {
   };
   const rolls = new Map<string, FaceRoll>();
   const surfaceTexture = (t: TrueTexture): DataTexture => {
-    const map = new DataTexture(t.data.slice(), t.width, t.height, RGBAFormat);
+    const map = worldMap(t.data, t.width, t.height);
     map.colorSpace = SRGBColorSpace;
-    map.magFilter = LinearFilter;
-    map.minFilter = LinearFilter;
-    map.needsUpdate = true;
     return map;
   };
   const litMat = (it: GpuItem) => {
