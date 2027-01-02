@@ -451,6 +451,13 @@ pub struct BuiltPart {
     /// such a door too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub opening: Option<String>,
+    /// Whether its door, or gate, stands shut as built.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shut: Option<bool>,
+    /// Whether its door opens by itself for a craft that comes to dock or park
+    /// (when missing, it does).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visitors: Option<bool>,
     /// Just where on its carrier it sits (LA1, [`crate::figures`]).
     #[serde(flatten, default, skip_serializing)]
     pub at: Option<At>,

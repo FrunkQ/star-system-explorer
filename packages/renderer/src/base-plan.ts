@@ -20,6 +20,8 @@ export interface PlanRoom {
   opening?: BuiltPart["opening"];
   /** A garage's gate: shut unless this is false. */
   shut?: boolean;
+  /** Its gate opens by itself for a craft that comes, unless this is false. */
+  visitors?: boolean;
 }
 
 export interface BasePlan {
@@ -96,7 +98,7 @@ export function planOfBuild(r: BuildRecipe, palette: PartsPalette): BasePlan | n
     // A room drawn in a little to meet a curve (a rotunda) still belongs to the nearest cells.
     const [se, sn] = snapped(p!, b.turn_deg ?? 0, e, n);
     if (Math.hypot(se - e, sn - n) > 0.3) return null;
-    rooms.push({ key: b.key, part: b.part, e: se, n: sn, turn: quarter(b.turn_deg ?? 0) * 90, ...(b.paint ? { paint: b.paint } : {}), ...(b.style ? { style: b.style } : {}), ...(b.cover_m ? { cover_m: b.cover_m } : {}), ...(b.opening ? { opening: b.opening } : {}), ...(b.shut !== undefined ? { shut: b.shut } : {}) });
+    rooms.push({ key: b.key, part: b.part, e: se, n: sn, turn: quarter(b.turn_deg ?? 0) * 90, ...(b.paint ? { paint: b.paint } : {}), ...(b.style ? { style: b.style } : {}), ...(b.cover_m ? { cover_m: b.cover_m } : {}), ...(b.opening ? { opening: b.opening } : {}), ...(b.shut !== undefined ? { shut: b.shut } : {}), ...(b.visitors === false ? { visitors: false } : {}) });
   }
   return { name: r.name, cell_m: cell, ...(r.crew !== undefined ? { crew: r.crew } : {}), rooms, rest, ways: r.ways ?? [] };
 }
@@ -108,7 +110,7 @@ const ROUND_IN = 0.15;
 export function buildOfPlan(plan: BasePlan, palette: PartsPalette): BuildRecipe {
   const parts = partsById(palette);
   const [root, ...others] = plan.rooms;
-  const own = (r: PlanRoom) => ({ key: r.key, part: r.part, ...(r.turn ? { turn_deg: r.turn } : {}), ...(r.paint ? { paint: r.paint } : {}), ...(r.style ? { style: r.style } : {}), ...(r.cover_m ? { cover_m: r.cover_m } : {}), ...(r.opening ? { opening: r.opening } : {}), ...(r.shut !== undefined ? { shut: r.shut } : {}) });
+  const own = (r: PlanRoom) => ({ key: r.key, part: r.part, ...(r.turn ? { turn_deg: r.turn } : {}), ...(r.paint ? { paint: r.paint } : {}), ...(r.style ? { style: r.style } : {}), ...(r.cover_m ? { cover_m: r.cover_m } : {}), ...(r.opening ? { opening: r.opening } : {}), ...(r.shut !== undefined ? { shut: r.shut } : {}), ...(r.visitors === false ? { visitors: false } : {}) });
   const near = (x: number) => Math.round(x * 1e9) / 1e9;
   const body: BuiltPart[] = root
     ? [

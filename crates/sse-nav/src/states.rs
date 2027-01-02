@@ -305,12 +305,8 @@ pub fn check_against(states: &[State], r: &Recipe, palette: &Palette) -> Result<
                 .get(k.as_str())
                 .ok_or_else(|| format!("state {}: no part {k:?} in the build", s.id))?;
             let part = palette.parts.get(&b.part);
-            let gate = b
-                .opening
-                .as_deref()
-                .or_else(|| part.and_then(|p| p.shape.opening.as_deref()))
-                == Some("gate");
-            if (b.door.is_some() || gate) && crate::build::DOOR_POSES.contains(&pose.as_str()) {
+            let door = crate::doors::has_door(b, palette);
+            if door && crate::build::DOOR_POSES.contains(&pose.as_str()) {
                 continue;
             }
             let motion = part

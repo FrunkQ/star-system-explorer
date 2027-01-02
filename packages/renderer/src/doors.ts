@@ -469,7 +469,7 @@ export function hangLeaves(q: PlacedPart, leaves: readonly Leaf[], shut: boolean
 }
 
 /** Whether a door, or a garage's gate, stands shut as its part is built: a door is open and a gate shut until somebody says otherwise. */
-export const builtShut = (b: Pick<BuiltPart, "door" | "shut">): boolean => b.shut ?? !b.door;
+export const builtShut = (b: Pick<BuiltPart, "door" | "shut">): boolean => !!b.door?.falls_deg || (b.shut ?? !b.door);
 
 /** How long a door is given to open or shut, seconds, until a design says otherwise on its States tab. */
 export const DOOR_S = 60;

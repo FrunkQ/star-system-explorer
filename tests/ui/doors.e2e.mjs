@@ -6,7 +6,7 @@
 // big, by how much, and is held outside.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { desk as chooseDesk, go, more } from "./nav.mjs";
+import { desk as chooseDesk, go, kernelAsk, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
 
 const { screens } = cli();
@@ -109,6 +109,9 @@ try {
   await door.locator('[data-door-opens="ramp"]').click();
   await door.locator("[data-door-long]").fill("2");
   assert.match(await door.locator("[data-door-long] + output").innerText(), /^2(\.0)? m$/);
+  const visitors = door.locator("[data-door-visitors]");
+  assert.equal(await visitors.isChecked(), true, "a door opens for a craft that comes until it is told not to");
+  await visitors.uncheck();
   await shot(page, "5-door-added");
   await b.locator('.states [data-state="doors-shut"]').click();
   assert.equal(await door.locator('[data-door-stands="shut"]').getAttribute("aria-pressed"), "true");
@@ -131,7 +134,7 @@ try {
     await form.locator("[data-construct-add]").click();
     await form.waitFor({ state: "hidden", timeout: 30000 }).catch(async () => assert.fail(await form.innerText()));
   };
-  const hold = async (name, fits) => {
+  const hold = async (name, fits, over_min = 0) => {
     await row.locator("[data-attach-to]").waitFor({ timeout: 60000 });
     await row.locator("[data-attach-to]").selectOption({ label: "Mother" });
     await row.locator("[data-attach]").waitFor({ timeout: 60000 });
@@ -139,6 +142,7 @@ try {
     assert.match(await row.locator("[data-attach-at] option:checked").innerText(), /Inside: bay, door on top/);
     assert.equal(await row.locator("[data-attach-inside]").getAttribute("data-attach-inside"), fits);
     const said = await row.locator("[data-attach-inside]").innerText();
+    if (over_min) await row.locator("[data-attach-min]").fill(String(over_min));
     await row.locator("[data-attach]").scrollIntoViewIfNeeded();
     await shot(page, `6-${name}`);
     await row.locator("[data-attach]").click();
@@ -152,7 +156,34 @@ try {
   assert.doesNotMatch(await card.innerText(), /not checked/);
   await shot(page, "7-inside");
   await put("dunnock", "Skiff Two");
+  // One door is shut alone from the row, in its own minute.
+  // Dates are asked and read whole: a plain number is up to half a minute out, before she was put there.
+  const workers = page.workers();
+  const ask = (req) => kernelAsk(workers, req, { exact: true });
+  const now = async () => BigInt((await ask({ op: "campaign_now" })).at_s);
+  const here = (await ask({ op: "ships_at", system: address.replace(/\/body:.*/, ""), at_s: await now() })).ships;
+  const mother = here.find((s) => s.name === "Mother")?.construct;
+  assert.ok(mother, JSON.stringify(here.map((s) => [s.name, s.construct])));
+  const after = async (s) => (await ask({ op: "doors_of", address: mother, at_s: (await now()) + BigInt(s) })).doors[0].stands.open;
+  assert.equal(await after(0), true);
+  await row.locator("[data-attach-to]").waitFor({ timeout: 60000 });
+  await row.locator("[data-attach-to]").selectOption({ label: "Mother" });
+  await row.locator('[data-attach-door="open"]').click({ timeout: 60000 });
+  await row.getByText(/The door is shutting: /).waitFor({ timeout: 30000 });
+  assert.equal(await after(130), false, "it shuts, alone");
   await hold("skiff-two", "in");
+  assert.equal(await after(130), false, "one put inside at once does not go through it");
+  // Let go, it has the door open until it is clear.
+  await row.locator("[data-detach]").first().click();
+  await row.locator("[data-attach-to]").waitFor({ timeout: 30000 });
+  assert.equal(await after(61), true, "it opens for one that goes");
+  assert.equal(await after(200000), false, "and shuts behind it");
+  // It stays open for one that takes five minutes to come in, and shuts after it.
+  assert.equal(await after(290), false);
+  await hold("skiff-two-comes", "in", 5);
+  assert.equal(await after(290), true, "it opens for one that comes");
+  assert.equal(await after(500), false, "and shuts after it");
+  step("a door is shut by hand, and opens and shuts by itself for craft that come and go");
   await put("kittiwake", "Drop One");
   assert.match(await hold("drop-one", "no"), /Too big for the door: it wants .* by .*, and the door is 22 m by 8 m/);
   assert.match(await card.locator(".prose").first().innerText(), /outside Mother/i);

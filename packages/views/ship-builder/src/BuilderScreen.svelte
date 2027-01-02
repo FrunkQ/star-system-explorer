@@ -6,8 +6,8 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { dressed, type BuildRecipe, type DesignShip } from "../../../renderer/src/index.ts";
-  import { SHIP_DESIGN_FORMAT, STOCK_SHIPS, designIdOf, kindOfDesign, packDesigns, shipRecordOf, type ShipDesign, type ShipState, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { dressed, everyPart, withSizes, type BuildRecipe, type DesignShip } from "../../../renderer/src/index.ts";
+  import { SHIP_DESIGN_FORMAT, STOCK_SHIPS, designIdOf, kindOfDesign, packDesigns, readPartsFile, shipRecordOf, type ShipDesign, type ShipState, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { ShipBuilder } from "../../ship/src/index.ts";
   import BaseYard from "./BaseYard.svelte";
   import { DESIGN_ABOUT } from "./photograph-build.ts";
@@ -96,7 +96,8 @@
     for (let n = 2; !design && taken.has(id); n++) id = `${designIdOf(r.name)}-${n}`;
     // What the builder does not edit (the words about it, the year its parts are read at) stays with the design.
     const { states: _, ...was } = $state.snapshot((design ?? fromPack)?.was ?? null) ?? ({} as Partial<ShipDesign>);
-    const next: ShipDesign = { class: "ship", ...was, format: SHIP_DESIGN_FORMAT, id, name: r.name, made: { build: r }, ...(states.length ? { states } : {}) };
+    const file = await readPartsFile();
+    const next: ShipDesign = withSizes({ class: "ship", ...was, format: SHIP_DESIGN_FORMAT, id, name: r.name, made: { build: r }, ...(states.length ? { states } : {}) }, file && everyPart(file.palette, ctx.session.stack().base));
     const kept = await ctx.session.keepDesign(next);
     if (!kept.ok) return void (note = `${r.name} was not kept: ${kept.message}.`);
     mine = [...mine.filter((d) => d.id !== id), { id, name: r.name, build: r, states, was: next }];

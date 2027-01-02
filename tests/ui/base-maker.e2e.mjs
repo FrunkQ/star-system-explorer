@@ -242,9 +242,8 @@ try {
   assert.deepEqual((await kernelAsk(own, { op: "groundworks_on", world: mars, audience: "everyone" })).groundworks, []);
   // More people have more to drive (GV5): what stood there stands where it did, and the new ones are as secret as the base.
   const larger = await driven();
-  const told = await gm.locator("[data-blocks-said]").innerText();
-  assert.match(told, /It has more to drive: /);
-  assert.ok(larger.length > parked.length && parked.every((v) => larger.includes(v)), JSON.stringify([told, parked, larger]));
+  assert.ok(larger.length > parked.length && parked.every((v) => larger.includes(v)), JSON.stringify([parked, larger]));
+  assert.match(await gm.locator("[data-blocks-said]").innerText(), /It has more to drive: /);
   assert.deepEqual(await driven({ audience: "everyone" }), []);
   await shot(gm, "7-dug-on");
   assert.notEqual(await plan.locator("[data-room]").count(), parts);
@@ -252,8 +251,6 @@ try {
   const ground = (gs) => JSON.stringify(gs.map((g) => [g.id, g.kind, g.name, g.made_for, g.shape]));
   for (let i = 0; i < 60 && ground(await dug()) !== ground(first); i++) await gm.waitForTimeout(250);
   assert.equal(ground(await dug()), ground(first), "one Undo takes it all back");
-  // The last thing done is undone first: the digging, then the vehicles, then the rooms.
-  for (let i = 0; i < 60 && (await driven()).length !== parked.length; i++) await gm.waitForTimeout(250);
   assert.deepEqual(await driven(), parked, "and its new vehicles with it");
   await gm.waitForFunction((n) => document.querySelectorAll("[data-base-blocks] [data-floor-svg] [data-room]").length === n, parts, { timeout: 30000 });
 

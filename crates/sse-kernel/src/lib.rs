@@ -86,6 +86,8 @@ mod copy_tests;
 mod cosmos;
 mod dams;
 mod descent;
+#[cfg(test)]
+mod doors_tests;
 mod dressing;
 #[cfg(test)]
 mod dressing_tests;
