@@ -2887,12 +2887,29 @@ mod slope_wind_tests {
     use super::*;
     use crate::scenario::{fixtures, settings};
 
-    /// PQ19c: on a flat Mars with one broad cone, the night's drainage down
-    /// the cone's flanks sweeps them, though the air there is thinner than
-    /// on the plain round it; with no slope wind the flanks, being high,
-    /// would be the dustiest ground in their latitudes.
+    /// PQ19c: on a flat Mars with one cone, the night's drainage down the
+    /// cone's flanks sweeps them, though the air there is thinner than on the
+    /// plain round it; with no slope wind the flanks, being high, would be the
+    /// dustiest ground in their latitudes. PQ19d: a shield as steep as Olympus
+    /// Mons (22 km high, 300 km in radius) is swept bare. On a rise of half a
+    /// degree the night's air has not come down far enough to be at full
+    /// speed, so it keeps more, though still less than the plain.
     #[test]
     fn slope_winds_sweep_a_cones_flanks() {
+        let (shield, plain) = flanks_and_plain(1.0, 5.0, 22_000.0);
+        assert!(shield < 0.3, "the shield's flanks keep a mantle: {shield}");
+        assert!(plain > 0.5, "the plain round it is bare: {plain}");
+        let (rise, plain) = flanks_and_plain(2.0, 12.0, 6000.0);
+        assert!(
+            shield < rise && rise < plain,
+            "swept {shield} on the shield, {rise} on the rise, {plain} on the plain"
+        );
+    }
+
+    /// The mantle's cover on the middle third of a cone `r0` degrees in radius
+    /// and `top` metres high at 20° S, 0° E, and on the plain in the same
+    /// rows, on a grid of `step` degrees.
+    fn flanks_and_plain(step: f64, r0: f64, top: f64) -> (f64, f64) {
         let s = settings();
         let b = fixtures()
             .into_iter()
@@ -2912,11 +2929,8 @@ mod slope_wind_tests {
             settle: vec![],
         };
         let cl = climate(&w, &inp, None);
-        let (nlat, nlon) = (90, 180);
-        let step = 2.0;
-        // A cone 6 km high, 12° in radius, centred at 20° S, 0° E (a regional
-        // slope of about 0.008, as a Tharsis shield's flank).
-        let (lat0, r0, top) = (-20.0f64, 12.0, 6000.0);
+        let (nlat, nlon) = ((180.0 / step) as usize, (360.0 / step) as usize);
+        let lat0 = -20.0f64;
         let mut hgt = vec![0.0; nlat * nlon];
         let mut dist = vec![f64::INFINITY; nlat * nlon];
         for i in 0..nlat {
@@ -2976,8 +2990,8 @@ mod slope_wind_tests {
         let (fl, pl) = (fl / nf.max(1.0), pl / np.max(1.0));
         eprintln!("PQ19c cone: mantle cover on flanks {fl:.2}, on the plain {pl:.2} ({nf} and {np} cells)");
         assert!(nf > 10.0 && np > 100.0);
-        assert!(fl < 0.3, "the cone's flanks keep a mantle: {fl}");
         assert!(law.is_some(), "winds lift dust");
+        (fl, pl)
     }
 
     /// The slope's sine and its downhill direction from the heights round a place.

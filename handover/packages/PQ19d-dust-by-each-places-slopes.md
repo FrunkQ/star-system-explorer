@@ -29,6 +29,11 @@ walls) and the globe's light draws them. Two other things spoilt the picture.
   0.19. Its swept ground reflects 0.100, its mantled ground 0.296.
 - Tests hold the table's lifting to the sum it is read off, within a tenth on average where it decides between dust and
   bare rock, on every world the surface tests build.
+- The cone test (`slope_winds_sweep_a_cones_flanks`) was lit by Earth's sunlight until PR 1613 gave its Mars 586 W/m². In
+  the right light its cone, a rise of half a degree, keeps a mantle on 0.68 of its flanks (0.12 under the old rule, which
+  had the night's air at full speed on any slope) against 0.83 on the plain. A cone shaped as Olympus Mons is swept bare
+  (0.00), so the test now asks that of it, with the same limit, and of the rise only that it keeps less than the plain.
+- How wide the widest slope may be is two cells of the grid, so the rise reads 0.85 on a grid twice as fine.
 - Pictures of both cards before and after, headless.
 - Time, one run each in Node on the built engine: Mars's six first ground tiles 5.7 s against 4.7 s before, Earth's 4.1 s
   against 3.8 s.
