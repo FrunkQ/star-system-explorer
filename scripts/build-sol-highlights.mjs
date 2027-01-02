@@ -152,7 +152,7 @@ function cards() {
       "body:pluto", secs("2027-01-20T03:00:00Z"), { eye_dir: [-0.184015, 0.745597, 0.640488], up: [-0.677968, 0.624498, -0.387766], eye_m: 4.5e6, fov_deg: 42 }),
     space("comet-that-returns", "Which comet comes back in a lifetime?",
       "Halley's Comet, every 76 years or so. This is 14 March 1986, the night the Giotto probe flew past it. The violet tail is gas, blown straight back by the solar wind. The pale one is dust, falling behind in a curve. Both point away from the Sun, whichever way the comet flies. Try this: set the clock to the summer of 2061.",
-      "body:halley", secs("1986-03-14T00:00:00Z"), { eye_dir: unit([0.3, 0.2, 0.93]), up: unit([-0.35, 0.9, 0]), eye_m: 7.0e8, fov_deg: 26, ev: 2 }),
+      "body:halley", secs("1986-03-14T00:00:00Z"), { eye_dir: unit([0.3, 0.2, 0.93]), up: unit([-0.35, 0.9, 0]), eye_m: 1.3e11, fov_deg: 26, ev: 2 }),
   ];
 }
 

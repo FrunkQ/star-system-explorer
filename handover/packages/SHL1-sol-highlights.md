@@ -19,7 +19,7 @@ Thread "Build a solar system highlights pack", 1 Jan 2027. Alex's asks: a pack o
 - Cameras over a moon are kept as numbers, read from the app's own axes on the card's date (`axesNow` on the 3D chart).
 - The eclipse card looks along the Moon's shadow from 20,000 km above Luxor, because the ground view has one lens (60 degrees) and the Sun is a dot in it.
 - The aurora card's storm is one the app's own Sun throws, not a recorded one, and its caption says so.
-- A comet drawn with the camera turned away from its middle (`pose.look`) lost its tails in the software picture. The card looks straight at it. Not traced.
+- Halley's card stands 1.3e11 m off. A comet's picture grows once its light arrives, and the camera kept its place in drawn units, so a nearer card was shown from about there and a turned one lost the tails. The comets thread has the mend.
 
 ## Still wrong or missing
 - Olympus Mons and Valles Marineris show as dark stains from orbit, with little height (seen on the PC, 1 Jan).
