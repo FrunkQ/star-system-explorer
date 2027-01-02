@@ -78,6 +78,10 @@ packs/base-sol/ground/moon-tranquility-L7.srg
 packs/base-sol/ground/names-mars.json
 packs/base-sol/ground/names-mercury.json
 packs/base-sol/ground/names-moon.json
+packs/base-sol/ground/names-pluto.json
 packs/base-sol/ground/names-venus.json
+packs/base-sol/ground/pluto-L0.srg
+packs/base-sol/ground/pluto-L1.srg
+packs/base-sol/ground/pluto-seen-L0.srg
 packs/base-sol/ground/venus-L0.srg
 packs/base-sol/ground/venus-L1.srg

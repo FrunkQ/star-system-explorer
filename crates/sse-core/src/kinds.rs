@@ -96,6 +96,7 @@ mod tests {
             "light",
             "link",
             "nothing",
+            "pass",
             "ship",
         ];
         let mut seen: BTreeSet<String> = BTreeSet::new();

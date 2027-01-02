@@ -45,4 +45,7 @@ test("a body's velocity is its move between the two times asked, a minute apart"
   assert.deepEqual(m.get("moon"), [0, 1022, 0]);
   assert.equal(m.has("lost") || m.has("once"), false);
   assert.equal(MOTION_STEP_S, 60);
+  // The universe's own clock is about 4e17 seconds on, where neighbouring numbers are 64 apart.
+  const late = motionsFrom([{ address: "moon", placed: true, at: [{ at_s: 435494879564414400, r_m: [3.84e8, 61320, 0], phase_deg: 0 }, { at_s: 435494879564414340, r_m: [3.84e8, 0, 0], phase_deg: 0 }] }]);
+  assert.deepEqual(late.get("moon"), [0, 1022, 0]);
 });

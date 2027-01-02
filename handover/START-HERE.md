@@ -228,6 +228,7 @@ package log. Track letters (AT, XO, GZ and the rest) are for code and logs only,
 | `status/fact-registry.md` | FR: the fact name table and its lint |
 | `status/across-tracks.md` | Work that spans tracks (MF, Y, GH, ND, TG, the converter module) |
 | `status/performance.md` | PF: performance readout and minimum spec |
+| `status/offline.md` | OF: the app and packs kept on a device, and what leaves it |
 
 ### Galaxies, stars and the sky
 
@@ -300,6 +301,7 @@ package log. Track letters (AT, XO, GZ and the rest) are for code and logs only,
 | `status/true-surface.md` | Plumes, frosts, hot glow |
 | `status/rocky-clouds.md` | RC: rocky worlds' clouds by stirring |
 | `status/aurora.md` | Aurorae and night lights |
+| `status/eruptions.md` | Volcanoes that erupt: lava, plumes, dust |
 | `status/lights.md` | LT: one light system for lamps, ships and the camera |
 | `status/surface-timelapse.md` | Surface time-lapse and drawing the sea |
 | `status/wireframe.md` | WF: Wireframe's four looks |

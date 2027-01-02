@@ -290,7 +290,7 @@ fn read_worlds_in(
             free_space_dose_msv_day: None,
             orbits_m: vec![],
             // MF3: the record's tilt, else the drawn one resolved_system gives.
-            magnetic_tilt_deg: fact("field.tilt").unwrap_or_else(|| {
+            magnetic_tilt_deg: fact("field.tilt").map(f64::to_degrees).unwrap_or_else(|| {
                 if moment > 0.0 {
                     crate::adopt::drawn_tilt_deg(seed, &addr)
                 } else {

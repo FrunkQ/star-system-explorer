@@ -157,6 +157,7 @@ pub fn sheet_row(row: &str) -> Option<f64> {
     let materials = [
         ("h2o/conductivity_solid", conductivity_solid::H2O[0]),
         ("h2o/molar_mass", molar_mass::H2O),
+        ("ch4/molar_mass", molar_mass::CH4),
         ("dry-air/heat_capacity", mixture_heat_capacity::DRY_AIR),
     ];
     ALL.iter()

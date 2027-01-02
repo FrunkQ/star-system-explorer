@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { noteWorldChosen, USE_KEEP, USE_KEY, warmCount, warmOrder, warmWorlds, worldUses } from "../../packages/views/body/src/warm-worlds.ts";
+import { faceStale } from "../../packages/views/body/src/true-store.ts";
 import { surfaceKept } from "../../packages/views/body/src/surface.ts";
 import { holdBackground, type SceneSubject } from "../../packages/ui-contract/src/index.ts";
 
@@ -97,6 +98,23 @@ test("the builder draws worlds one at a time, in order, up to its count, and ski
   // kept answer in the page), so the card's globe and map find it drawn; this fake session can answer nothing more, so
   // the read stops there and is not asked again.
   assert.deepEqual(f.asked, ["mercury", "mercury", "earth", "earth", "jupiter", "jupiter", "moon", "moon"]);
+});
+
+test("a kept world wears the weather of the date in view: another card's clouds are read again once the clock rests", () => {
+  const day = 86_400;
+  const jan2027 = 853_315_269;
+  // Earth read at a card of Saturn in 2017, or a day before, then looked at from the Moon.
+  for (const skyAt_s of [548_856_069, jan2027 - day]) assert.equal(faceStale({ skyAt_s }, jan2027, false), true);
+  assert.equal(faceStale({ skyAt_s: jan2027 - 1800 }, jan2027, false), false, "the same hours' weather is kept");
+  assert.equal(faceStale({ skyAt_s: 548_856_069 }, jan2027, true), false, "nothing is read again while the clock runs");
+  assert.equal(faceStale({}, jan2027, false), false, "a world with no clouds keeps its face whatever the date");
+  assert.equal(faceStale(undefined, jan2027, false), false);
+  // A giant's face, as before: two days on while it runs, a quarter of one at rest, and after a quick read.
+  assert.equal(faceStale({ faceAt_s: 0 }, 1.9 * day, true), false);
+  assert.equal(faceStale({ faceAt_s: 0 }, 2 * day, true), true);
+  assert.equal(faceStale({ faceAt_s: 0 }, 0.2 * day, false), false);
+  assert.equal(faceStale({ faceAt_s: 0 }, 0.3 * day, false), true);
+  assert.equal(faceStale({ faceAt_s: 0, quick: true }, 0, false), true);
 });
 
 test("while the page is busy only the chosen world is drawn; the rest wait; a stop ends it between worlds", async () => {

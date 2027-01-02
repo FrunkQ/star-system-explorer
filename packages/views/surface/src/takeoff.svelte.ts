@@ -3,7 +3,7 @@
 // The Surface view keeps one of these and asks it for the camera and the picture each frame; a seat's is set from what the
 // game master's screen sent, and plans the same climb on its own kernel.
 import { NO_SPEED, speedShown, HOP_VERDICT_WORDS, packDesigns, pictureFrame, pictureNow, type AscentAsk, type AscentPlan, type LaunchShow, type Part, type PartsPalette, type StageHome, type ViewSession, stayed } from "../../../ui-contract/src/index.ts";
-import { ascentAt, asDesigned, BIG_FLAME_K, flameBright, cutAt, cutTakeoff, filmTime, flameAt, FLAMES, heldBuilds, homeAsk, homeBurn, homeFrom, homeView, HOME_FILM, inner, lampOf, launchCloud, launchScene, launchStands, padFor, playOn, playRate, rocketAt, rocketRecipe, stagedRocket, takeoffClock, takeoffSpan, takeoffView, TAKEOFF_FILM, type BuildRecipe, type RocketFlame, type LampLight, type LaunchScene, type PlacedFlame, type StagedRocket, type SurfaceGpu, type TakeoffCamera, type TakeoffCut, type TakeoffShot, eased, AFLOAT_FILM, type Ridden, LAUNCH_LOOKS, type LaunchLook } from "../../../renderer/src/index.ts";
+import { ascentAt, asDesigned, BIG_FLAME_K, flameBright, cutAt, cutTakeoff, filmTime, flameAt, FLAMES, heldBuilds, homeAsk, homeBurn, homeFrom, homeView, HOME_FILM, inner, lampOf, launchCloud, launchScene, launchStands, padFor, playOn, playRate, rocketAt, stagedRocket, takeoffClock, takeoffSpan, takeoffView, TAKEOFF_FILM, withTop, type BuildRecipe, type RocketFlame, type LampLight, type LaunchScene, type PlacedFlame, type StagedRocket, type SurfaceGpu, type TakeoffCamera, type TakeoffCut, type TakeoffShot, eased, AFLOAT_FILM, type Ridden, LAUNCH_LOOKS, type LaunchLook } from "../../../renderer/src/index.ts";
 import { climbLens, climbOf } from "../../ship-display/src/index.ts";
 import { packParts } from "./held-here.ts";
 import { OneAsk } from "./one-ask.ts";
@@ -20,6 +20,8 @@ export interface RocketChoice {
   id: string;
   name: string;
   build: () => BuildRecipe | null;
+  /** Its fairing is worked out from its top stage: its launch record has none. */
+  worked_out?: boolean;
 }
 
 /** Every rocket in a stack of packs, by name: built craft first, then the catalogues' stacks. */
@@ -30,7 +32,8 @@ export function rocketsIn(packs: readonly { id: string }[], palette: PartsPalett
   const burns = (b: BuildRecipe) => b.parts.some((p) => (parts.get(p.part)?.figures["propellant_t"]?.v ?? 0) > 0) && b.parts.some((p) => parts.get(p.part)?.kind === "engine");
   const built = packDesigns(packs).flatMap(({ design: d }) => ("build" in d.made && burns(d.made.build as unknown as BuildRecipe) ? [{ id: `design:${d.id}`, name: d.name ?? d.id, build: () => d.made && ("build" in d.made ? asDesigned(d.made.build as unknown as BuildRecipe, d) : null) }] : []));
   const names = new Set(built.map((b) => b.name));
-  const stacks = held.rockets.filter((r) => !names.has(r.name)).map((r) => ({ id: `rocket:${r.id}`, name: r.name, build: () => rocketRecipe(r, whole).build }));
+  const ids = new Set(built.map((b) => b.id));
+  const stacks = held.rockets.filter((r) => !names.has(r.name) && !ids.has(`design:${r.whole}`)).map((r) => ({ id: `rocket:${r.id}`, name: r.name, build: () => withTop(r, whole).build, worked_out: withTop(r, whole).worked_out }));
   const by = (a: RocketChoice, b: RocketChoice) => a.name.localeCompare(b.name);
   return { rockets: [...built.sort(by), ...stacks.sort(by)], palette: whole };
 }

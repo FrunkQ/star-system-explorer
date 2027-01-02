@@ -9,7 +9,7 @@
   import { untrack } from "svelte";
   import { createStage, FAR_EXPOSURE, farGalaxies, movedGalaxies, projectPoint, SPACE_CSS, SPACE_MARK_CSS, TELESCOPE, type LightCloud, type SharedSeat, type Stage, type StageCamera, type StageCameraSpec, type StageFrame, type StageScene } from "../../../renderer/src/index.ts";
   import { GALAXY_TRUE } from "../../../renderer/src/recipes.ts";
-  import { catalogueEdge, nearbyAt, type HomeGalaxy, type NearbyRead, type NearGalaxy, type Vec3 } from "../../../ui-contract/src/index.ts";
+  import { catalogueEdge, nearbyAt, type Grade, type HomeGalaxy, type NearbyRead, type NearGalaxy, type Vec3 } from "../../../ui-contract/src/index.ts";
 
   let {
     read,
@@ -19,6 +19,7 @@
     camera,
     exposure = 1,
     ev = 1,
+    grade = null,
     size = 1,
     handed = 0,
     satellites = true,
@@ -40,6 +41,8 @@
     exposure?: number;
     /** The camera's own brightness over auto's. */
     ev?: number;
+    /** True: the camera's contrast and filter (renderer grade.ts). */
+    grade?: Grade | null;
     /** How many times its own size each is drawn, as bright on its face (a readable picture from far off). */
     size?: number;
     /** How far our galaxy is drawn by its own level, 0 to 1: it and its satellites go from here as they come there. */
@@ -139,7 +142,7 @@
     };
     const lightClouds = [...cloud(made.field, steps, 1), ...cloud(made.sats, null, satellites ? 1 - handed : 0), ...cloud(made.ours, null, 1 - handed)];
     const q = f.quality;
-    return { scene: { look: "true", items: [], rings: [], lightClouds, finish: { exposure: ev, stretch: TELESCOPE.stretch, ...(q ? { render_scale: q.render_scale } : {}) }, space: true, ground: SPACE_CSS }, camera: at.cam };
+    return { scene: { look: "true", items: [], rings: [], lightClouds, finish: { exposure: ev, stretch: TELESCOPE.stretch, ...(grade ? { grade } : {}), ...(q ? { render_scale: q.render_scale } : {}) }, space: true, ground: SPACE_CSS }, camera: at.cam };
   }
   /** No GPU: a spot for each galaxy, as bright as its light. */
   function paint2d(g: CanvasRenderingContext2D, f: StageFrame) {
@@ -179,7 +182,7 @@
     };
   });
   $effect(() => {
-    void [stage, made, steps, w, h, satellites, ev];
+    void [stage, made, steps, w, h, satellites, ev, grade];
     untrack(() => stage?.invalidate());
   });
   $effect(() => {

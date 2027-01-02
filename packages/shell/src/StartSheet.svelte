@@ -16,6 +16,7 @@
   import { opensKey, pickLine, safeHref, shownLines, type PackIntro, type StartLine, type StartLinesDoc, type StartOpens } from "../../ui-contract/src/index.ts";
   import { reducedMotion } from "../../chart-grammar/src/index.ts";
   import { loadPref, savePref } from "./prefs.ts";
+  import { appCopy } from "./device/app-copy.svelte.ts";
 
   export type Starter = "alpha_centauri" | "sirius" | "procyon" | "61_cygni" | "kepler_16";
   export type StartAction = StartOpens | { door: "sol" | "carry" | "grow" | "bring" | "chart"; then?: "ahead" } | { door: "starter"; starter: Starter };
@@ -57,6 +58,7 @@
     onabout,
     onsystem,
     onfresh,
+    ondevice,
   }: {
     doc: StartLinesDoc & { atlas: AtlasEntry[] };
     built: ReadonlySet<string>;
@@ -77,6 +79,8 @@
     onsystem?: (id: string) => void;
     /** Start fresh (alpha aid, Alex 27 Nov: "just during alpha - at beta we can calm down"). */
     onfresh?: () => void;
+    /** Keep the app on this device, and see what ever leaves it (OF1). */
+    ondevice?: () => void;
   } = $props();
 
   const readList = (k: string): string[] => {
@@ -221,7 +225,7 @@
     </div>
 
     <footer class="foot">
-      <p>Works in the browser, with nothing to install. Your work is kept on this device.</p>
+      <p>Runs on your own device, with no account. Your work is kept here.{#if ondevice}{" "}<button type="button" class="linkbtn" data-start-device onclick={ondevice}>{appCopy.offered || appCopy.ready ? "A newer version is out" : appCopy.state === "yes" ? "Kept here: opens with no connection" : "Use it with no connection"}</button>{/if}</p>
       <label><input type="checkbox" checked={skip} onchange={(e) => setSkip((e.currentTarget as HTMLInputElement).checked)} /> Open straight to the chart next time</label>
       <button type="button" class="linkbtn" data-door="chart" onclick={() => open({ door: "chart" })}>Go to the chart ›</button>
     </footer>

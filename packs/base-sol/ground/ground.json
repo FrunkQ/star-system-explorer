@@ -227,6 +227,17 @@
     }
    ]
   },
+  "pluto": {
+   "source": "pluto-newhorizons-300m",
+   "data_spacing_m": 300,
+   "datum": "the pack's radius 1188 km (the map is against 1188.3 km)",
+   "made_from": "USGS Astrogeology Pluto_NewHorizons_Global_DEM_300m_Jul2017_16bit.tif (one pass by New Horizons, 14 July 2015: 45% of the world; the rest keeps generated ground)",
+   "files": ["packs/base-sol/ground/pluto-L0.srg", "packs/base-sol/ground/pluto-L1.srg"],
+   "seen_files": ["packs/base-sol/ground/pluto-seen-L0.srg"],
+   "names": "packs/base-sol/ground/names-pluto.json",
+   "sums": [212867095, 834930443],
+   "seen_sums": [172952050]
+  },
   "venus": {
    "source": "venus-magellan-4641m",
    "data_spacing_m": 4641,

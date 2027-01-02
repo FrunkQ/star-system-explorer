@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| IF3-climate: `crates/sse-surface/src/frozen_air.rs` `of_climate` | The climate does not know of the ice store: it lays its own frost by latitude, with an edge as straight as a parallel, and the ground's brightness does not feed back. Frost it lays on the belt where the Sun rises every day is dropped, as that dark ground is too warm for it | The climate runs before the ground is known | The store handed to the climate, so the air's pressure follows the ice through the year | Open |

@@ -26,7 +26,7 @@ export type { LightCloud } from "./gpu-light-cloud.ts";
 export { NEAR, nearVolumes, widths, type NearVolumes, type VolumeKind } from "./near-volumes.ts";
 export { GIVEN, keptShare, softVolumes, splitVolume, widest, type LiveVolume, type SoftVolume, type Looking, type SplitLook, type VolumeRoots, type VolumeSource } from "./soft-volumes.ts";
 export { VOLUME_TILE, volumeTile } from "./volume-tile.ts";
-export { inverseRadius, spotCloud, type GlowSpot } from "./glow-spots.ts";
+export { spotCloud, type GlowSpot } from "./glow-spots.ts";
 // V10a: True in the system view, each world wrapped in its own surface.
 export { equirect, infraredSoft, starCss, thermalGrey, THERMAL_DECADES, THERMAL_IR_M, trueSurface } from "./true-look.ts";
 export type { TrueTexture } from "./true-look.ts";
@@ -154,7 +154,7 @@ export { windowed } from "./hull-windows.ts";
 export { litRooms, ROOM_NITS } from "./lit-rooms.ts";
 export { asDesigned, lookOf, assemblyAt, assemblySteps, craftModel, dayAt, dayOf, dressed, everyPart, heldBuilds, packDesigns } from "./assembly.ts";
 export type { Assembly, AssemblyElement, CraftDesign, Placement as AssemblyPlacement } from "./assembly.ts";
-export { engineRing, rocketLine, rocketRecipe } from "./rockets.ts";
+export { engineRing, rocketLine, rocketRecipe, withTop } from "./rockets.ts";
 export type { Rocket, RocketStage } from "./rockets.ts";
 export type { ShipMesh, SkinSpec, Surface, SurfaceBuffers, SurfaceLook } from "./ship-mesh.ts";
 // GH9: every collision leaves its mark: warps, ripples, rings, lopsided discs, drawn from the kernel's dated marks.
@@ -281,14 +281,14 @@ export { DIFFERENTIAL_ROTATION, rateShare, spotsAt } from "./live-star.ts";
 export { meanColour, ringsAssumed, trueLook } from "./true-body.ts";
 export { trueStill, trueTurn, type TrueStill, type TrueTurn } from "./true-still.ts";
 export type { TrueBody, TrueLook } from "./true-body.ts";
-// Hot things glow in Visible and plumes above the limb (third audit R10 to R12, track TRUE).
+// Hot things glow in Visible (third audit R11 and R12, track TRUE), and eruptions stand over the ground (VE1 to VE3).
 export { PLANT_FIRE_K, flamesOver, type Flame } from "./gpu-fire.ts";
 export { groundThen, readerThen } from "./face-then.ts";
 export { airFactsThen, CHAR, FIRE_SMOKE, hazeUnder, readAirThen, seaStandsAt, steamSky, withSeaAt, type ThenAir } from "./ground-then.ts";
 export { daylightDilution, daylightFlux, drawnGlow, GLOW_FLOOR, hotGlow } from "./hot-glow.ts";
 export type { Daylight, HotGlow } from "./hot-glow.ts";
-export { plumeBrightness, plumeFacts, plumeGrains, plumeNote } from "./plumes.ts";
-export type { PlumeFacts } from "./plumes.ts";
+export { eruptionDraw, eruptionNote, eruptionsHold, plumesSeen, plumesSeenNote } from "./eruptions.ts";
+export type { EruptionDraw, EruptionFacts, PlumeSeen } from "./eruptions.ts";
 // Lava tube openings cut into the ground at a landing site (third audit, TRUE6).
 export { caveCut, caveOpenings, nearestOpening, openingLine } from "./cave-mouths.ts";
 export type { CaveOpening } from "./cave-mouths.ts";
@@ -308,9 +308,9 @@ export { putSet, type PutSet } from "./put-set.ts";
 export { readStains, stainFacts, stainHue, stainNote, stainPrepared, stainTiles, stainTilesSteps, STAIN_GRAIN_UM } from "./stain-look.ts";
 export type { StainFact, StainHue, StainReader } from "./stain-look.ts";
 // Small bodies' own shapes in True (SB3, small-body.ts).
-export { figureRadius, meanRadius, smallBodyColour, smallBodyMesh, smallBodyOutline, smallBodyShape } from "./small-body.ts";
-export { COMET_REFERENCES, comaSpot, cometNote, cometTails, hexLinear, ionColour, isActive, linearCss, showing, tailGrains } from "./comet.ts";
-export type { CometActivity } from "./comet.ts";
+export { figureRadius, meanRadius, smallBodyColour, smallBodyMesh, smallBodyShape, smallBodyOutline } from "./small-body.ts";
+export { COMET_NIT, cometCloud, cometDrawn, cometNote, cometReach_m, hasLight, hexLight } from "./comet.ts";
+export type { CometActivity, CometDrawn, CometLight, CometPuff } from "./comet.ts";
 export { loadSystemAurorae, type AuroraSystemReader } from "./true-aurora.ts";
 export type { SmallFigure, SmallLobe, SmallMesh } from "./small-body.ts";
 // The other worlds over a landing site, and an eclipse's light there (ground-worlds.ts).
@@ -326,8 +326,8 @@ export { cloudOverhead, pastDrops, wetness, deckExposure, deckMeter, glowOver, g
 export { CHANNEL_K } from "./gpu-flash.ts";
 export type { CloudDeck, GroundWeather } from "./ground-weather.ts";
 // Aurorae (VP-AU5): the plan from read_field and the air, and its exposure.
-export { auroraAlong } from "./aurora-curtains.ts";
-export { AURORA_REFERENCES, auroraSky, lineName, cieXyz, COLOUR_VISION_CD_M2, exposeAurora, loadAurora, skyGlowAlong, starFluxAt, toSite, kiloRayleighRadiance, lineRgb, oxygenShare, OXYGEN_STAND_IN, planAurora, RAYLEIGH_PH_M2_S_SR } from "./aurora.ts";
+export { auroraAlong, ovalsOf } from "./aurora-curtains.ts";
+export { AURORA_REFERENCES, auroraInAir, auroraOnGround, auroraSky, lineName, cieXyz, COLOUR_VISION_CD_M2, exposeAurora, loadAurora, skyGlowAlong, starFluxAt, toSite, kiloRayleighRadiance, lineRgb, oxygenShare, OXYGEN_STAND_IN, planAurora, RAYLEIGH_PH_M2_S_SR } from "./aurora.ts";
 export type { AuroraDraw, AuroraDrawLayer, AuroraSession, AuroraSky, AuroraEmissionJson, AuroraExposure, AuroraJson, AuroraLayer, AuroraOvalJson, AuroraPlan, AuroraWorld } from "./aurora.ts";
 // Close-up: the camera down to a grazing orbit over a world in True, and the ground under it.
 export { CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, CLOSE_REACH, STAR_CLOSE_SHARE, closeMin, outlineRadius, grazeLook, groundUnder, groundAhead, globeAxes, intoAxes, fromAxes, standOver, type Axes, orbitEye, orbitOf, zoomNear, type GroundView, type Orbit } from "./close-up.ts";
@@ -379,7 +379,7 @@ export { checkDress, MAX_DOCKS, farLook, readHullTables, wear, type HullDress, t
 export { dressOf, formMiddle, hasHull, hullsOf, nextPort, portedHull, type FormDress, type FormMiddle, type OpenPort } from "./form-hull.ts";
 export { hullOf, usualFeatures, type Hull, type HullShape } from "./hull-sheets.ts";
 export { HullTiles, type HullPort } from "./hull-tiles.ts";
-export { linear255 } from "./srgb.ts";
+export { linear255, linearCss } from "./srgb.ts";
 export { nameInk, nameLines, type NameInk } from "./name-paint.ts";
 export { drawWisps, wispsAbout, type Wisp } from "./wisps.ts";
 export { contourSheet, patchReader, WET_M, type ContourSheet } from "./contour-map.ts";

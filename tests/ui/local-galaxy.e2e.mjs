@@ -7,7 +7,8 @@ import "./chart-first.mjs";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { desk, go, view } from "./nav.mjs";
-import { chromium, cli, collectErrors, serve } from "./harness.mjs";
+import { groundTrip } from "./ground-trip.mjs";
+import { chromium, cli, collectErrors, serve, startAt } from "./harness.mjs";
 import { TRUE } from "./true.mjs";
 
 const { screens } = cli();
@@ -67,6 +68,27 @@ try {
   await page.waitForFunction(() => Number(document.querySelector(".ys [data-local-said]")?.getAttribute("data-local-said")) > 20, null, { timeout: 60000 });
   const n = Number(await ys.locator("[data-local-said]").getAttribute("data-local-said"));
   assert.equal(await ys.locator("[data-field-star]").count(), n, "every star read is drawn");
+
+  // Every star carries its arrow (where its velocity takes it in 10,000 years, against the centre); against the
+  // stars' average the centre gets one of its own too.
+  const arrowsNow = Number(await map.locator("[data-motion-arrows]").getAttribute("data-motion-arrows"));
+  assert.ok(arrowsNow >= n * 0.8, `arrows on the stars (${arrowsNow} of ${n})`);
+  await ys.locator("[data-map-against]").selectOption("lsr");
+  await page.waitForFunction(() => document.querySelector(".ys [data-arrow].ours") !== null, null, { timeout: 10000 });
+  await ys.locator("[data-map-against]").selectOption("centre");
+  // The HUD's Paths of motion take them away: Names leaves no lines.
+  await view(page, "HUD", "Names");
+  assert.equal(await map.locator("[data-motion-arrows]").count(), 0, "no arrows with the lines off");
+  await view(page, "HUD", "Names and lines");
+  await map.locator("[data-motion-arrows]").waitFor({ state: "attached", timeout: 10000 });
+
+  // LG2: the centre system's close passes, read when opened: real over the campaign's time, drawn elsewhere.
+  const passes = ys.locator("[data-close-passes]");
+  assert.equal(await passes.count(), 1, "the centre system offers its close passes");
+  await passes.locator("summary").click();
+  await page.waitForFunction(() => document.querySelector(".ys [data-close-passes]")?.getAttribute("data-close-passes") !== "" || /no star of its own|could not/.test(document.querySelector(".ys [data-close-passes]")?.textContent ?? ""), null, { timeout: 60000 });
+  assert.match(await passes.innerText(), /real pass|No star of the galaxy's own has passed|no star of its own among the galaxy's/);
+  await shot("1e-close-passes");
 
   // Every overlay from the one choice (SSE3's list): subsector borders without numbers, the compass with and without
   // distances, then Traveller hexes numbered once zoomed in far enough to read.
@@ -283,6 +305,13 @@ try {
   await shot("7-list");
 
   assert.deepEqual(errors, [], "no page errors");
+
+  // UR7: and the last of the way, from a whole system to the ground of a world in it and back up, in Wireframe.
+  const down = await browser.newPage({ viewport: { width: 560, height: 620 } });
+  const its = collectErrors(down);
+  await startAt(down, server.base, "sol");
+  await groundTrip(down, "Wireframe", "8-wheel-to-ground", (p, name) => screens && p.screenshot({ path: `${screens}/${name}.png` }));
+  assert.deepEqual(its, [], "nor on the way to the ground");
   console.log(`local-galaxy e2e: ok (${n} galaxy stars within 10 pc)`);
   await browser.close();
 } finally {

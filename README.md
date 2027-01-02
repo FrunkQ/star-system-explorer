@@ -99,7 +99,10 @@ a real history behind it. One setting gives every old-style screen its look: gre
 more pairs or any single colour, on a tube or a vector display. Packs add real places, rules and craft, and each can carry pages that explain it. The store
 for packs and campaigns is [Explorers](https://explorers.starsystemx.com).
 
-Three helpers are there if you want them, using your own AI key, which never leaves your browser: Orac works on
+You can keep the whole app on your device, and packs from Explorers with it, then turn your connection off and carry on.
+**This device** in the More menu does it, and lists everything the app ever asks of anyone else, and when.
+
+Three helpers are there if you want them, using your own AI key, which goes only to the AI provider you chose: Orac works on
 the physics, Minerva writes, and Tars answers questions.
 
 ## Where it is today

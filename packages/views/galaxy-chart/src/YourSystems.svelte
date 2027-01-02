@@ -18,12 +18,13 @@
   import { NamesHere } from "../../reference/src/index.ts";
   import { YOUR_SYSTEMS_CONTROLS } from "./controls.ts";
   import HomeCell from "./HomeCell.svelte";
+  import ClosePasses from "./ClosePasses.svelte";
   import PlaceSystem from "./PlaceSystem.svelte";
   import { StarEngines } from "../../star-engines/src/index.ts";
   import LocalMap, { type MapSky, type MapStar, type MapSystem } from "./LocalMap.svelte";
   import { constant, exposureScale, longerWords, type CameraMetered, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { assetId, keepAsset, listAssets, removeAsset, reviseAsset } from "../../../ui-contract/src/index.ts";
-  import { LOCAL_REACHES_PC, MAP_FADES, MAP_FADE_WORDS, MAP_GRIDS, MAP_GRID_WORDS, PARSEC_GRIDS, MAP_TURNS, bearingTo, mapDistance, parsecInUnit, readLocalStars, sayNumber, starOnMap, systemShort, type LocalStar, type LocalStars, type MapFade, type MapGrid, type ViewStyle } from "../../../ui-contract/src/index.ts";
+  import { LOCAL_REACHES_PC, MOTION_FRAMES, MOTION_SPANS_MYR, MOTION_SPAN_WORDS, motionOnMap, type MotionFrame, MAP_FADES, MAP_FADE_WORDS, MAP_GRIDS, MAP_GRID_WORDS, PARSEC_GRIDS, MAP_TURNS, bearingTo, mapDistance, parsecInUnit, readLocalStars, sayNumber, starOnMap, systemShort, type LocalStar, type LocalStars, type MapFade, type MapGrid, type ViewStyle } from "../../../ui-contract/src/index.ts";
   import { pathsOnMap, type StarEnginesRead } from "../../../ui-contract/src/index.ts";
   import { commitFields, drawAt, mapPointAt, nearestPlaced, pointNear, positionEdits, type MapPoint } from "../../../ui-contract/src/index.ts";
   import { AreaKey, Overlays, PEN_WORDS, Pencilled, penOf, penStyle, type Pen } from "../../../chart-grammar/src/index.ts";
@@ -210,8 +211,8 @@
   const root = $derived(all[0]?.system.split("/")[0] ?? "");
   const prefKey = $derived(`sse4.local-map.${root}`);
   type MapPicture = { url: string; width: number; aspect: number; cx: number; cy: number; rot_deg: number; opacity: number };
-  type MapPrefs = { grid: MapGrid; fade: MapFade; stretch: number; reach: number; centre: string | null; flatDistances: boolean; picture: MapPicture | null };
-  const DEFAULT_PREFS: MapPrefs = { grid: "squares", fade: "view", stretch: 1, reach: 10, centre: null, flatDistances: false, picture: null };
+  type MapPrefs = { grid: MapGrid; fade: MapFade; motion: number; against: MotionFrame; stretch: number; reach: number; centre: string | null; flatDistances: boolean; picture: MapPicture | null };
+  const DEFAULT_PREFS: MapPrefs = { grid: "squares", fade: "view", motion: 0.01, against: "centre", stretch: 1, reach: 10, centre: null, flatDistances: false, picture: null };
   let prefs = $state<MapPrefs>({ ...DEFAULT_PREFS });
   let prefsFor = "";
   $effect(() => {
@@ -275,18 +276,25 @@
     });
   });
   // Laid round the centre on the map; a campaign system's own slot star is the system itself, so it is not drawn twice.
+  // Each star's arrow: its velocity against the centre (the kernel's own), or against the local standard of rest.
+  const span = $derived((MOTION_SPANS_MYR as readonly number[]).includes(prefs.motion) ? prefs.motion : 0.1);
+  const against = $derived<MotionFrame>(MOTION_FRAMES.includes(prefs.against) ? prefs.against : "centre");
+  // They are the HUD's Paths of motion (hud.ts): one tick takes them away, and True opens without them.
+  const pathsOn = $derived(hudLayerOn(YOUR_SYSTEMS_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW, hud, "orbits"));
+  const motionOf = (v: readonly [number, number, number] | null) => (v && local && pathsOn ? motionOnMap(v, span, unit, against === "lsr" ? local.centre_v_lsr_kms : undefined) : null);
+  const systemMotion = $derived(new Map((local?.systems ?? []).map((x) => [x.system, motionOf(x.v_kms)])));
   const fieldStars = $derived.by<MapStar[]>(() => {
     if (!local || !centre?.position) return [];
     const out: MapStar[] = [];
     for (const s of local.stars) {
       if (s.system || s.centre) continue;
       const at = starOnMap(s, centre.position, unit);
-      if (at) out.push({ at, star: s });
+      if (at) out.push({ at, star: s, motion: motionOf(s.v_kms) });
     }
     return out;
   });
   const mapSystems = $derived<MapSystem[]>(
-    (placed.length ? placed : centre && fieldStars.length ? [centre] : []).map((x) => ({ system: x.system, title: x.title, position: x.position!, pen: penFor(x), life: x.summary.life.length > 0, stars: x.summary.stars, href: link(x), unnamed: penFor(x) === "pencil" && x !== centre })),
+    (placed.length ? placed : centre && fieldStars.length ? [centre] : []).map((x) => ({ system: x.system, title: x.title, position: x.position!, pen: penFor(x), life: x.summary.life.length > 0, stars: x.summary.stars, href: link(x), unnamed: penFor(x) === "pencil" && x !== centre, motion: x.system === centre?.system && against === "centre" ? null : (systemMotion.get(x.system) ?? (x.system === centre?.system && local ? motionOf([0, 0, 0]) : null)) })),
   );
 
   // ── GZ18: True, the neighbourhood as light ──
@@ -333,6 +341,7 @@
           known,
           camera: shown.camera,
           skyLight: shown.skyLight,
+          grade: shown.grade,
           on: shown.sky !== false,
           onmetered: (m) => ((metered = m), (ctx.workspace.metered = m)),
           ontimes: (t) => (times = t),
@@ -633,6 +642,21 @@
             {#each LOCAL_REACHES_PC as r (r)}<option value={String(r)}>within {r} pc of {centre.title}</option>{/each}
           </select>
         </label>
+        {#if prefs.reach}
+          <label>Arrows
+            <select value={String(span)} onchange={(e) => setPref("motion", Number((e.currentTarget as HTMLSelectElement).value))} data-map-motion>
+              {#each MOTION_SPANS_MYR as m (m)}<option value={String(m)}>{m ? `where they go in ${MOTION_SPAN_WORDS[m]}` : MOTION_SPAN_WORDS[m]}</option>{/each}
+            </select>
+          </label>
+          {#if span}
+            <label>against
+              <select value={against} onchange={(e) => setPref("against", (e.currentTarget as HTMLSelectElement).value as MotionFrame)} data-map-against>
+                <option value="centre">{centre.title}</option>
+                <option value="lsr">the stars round it on average</option>
+              </select>
+            </label>
+          {/if}
+        {/if}
       {/if}
       {#if ctx.session.seat.authority === "gm" && ctx.session.starEngines && centre}
         <button type="button" class="door" aria-expanded={enginesOpen} onclick={() => (enginesOpen = !enginesOpen)} data-map-engines-door>Move {centre.title} {enginesOpen ? "‹" : "›"}</button>
@@ -741,6 +765,7 @@
         </ul>
       {/if}
       <HomeCell session={ctx.session} campaign={all.map((x) => x.system)} cangrow={ctx.session.seat.authority === "gm"} ongrown={(system, title, note, hash) => ctx.adopted?.([{ system, title }], note, hash)} />
+      {#if centre && local && ctx.session.seat.authority === "gm"}<ClosePasses session={ctx.session} system={centre.system} title={centre.title} now_myr={local.t_myr} />{/if}
     </div>
     <p class="hint">
       {#if style === "true"}Drag to turn it, shift-drag to slide, wheel to fly to the star under your pointer, and on into a system or out to the galaxy; double-click to put it back. {light ? "Every star is where it is in the galaxy, with its own light and colour; the sky behind is the one seen from here. " : ""}

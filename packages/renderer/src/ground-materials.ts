@@ -694,6 +694,14 @@ export function reflectanceTable(): Float32Array {
   return t;
 }
 
+/** The least and the most of each number in the table's first two rows. Any mix of structures lies between. */
+export function reflectanceSpan(): { least: readonly number[]; most: readonly number[] } {
+  const t = reflectanceTable();
+  const rows = STRUCTURES.map((_, i) => t.subarray(i * 12, i * 12 + 8));
+  const of = (pick: (...v: number[]) => number) => Array.from({ length: 8 }, (_, c) => pick(...rows.map((r) => r[c]!)));
+  return { least: of(Math.min), most: of(Math.max) };
+}
+
 /** The first two rows of that table for a matt surface: no surge, dust, gloss or roughness. */
 export const MATT: readonly number[] = [0, 1, 0, 0, 1, 0, 1, 0];
 

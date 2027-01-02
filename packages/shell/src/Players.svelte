@@ -14,6 +14,7 @@
 -->
 <script lang="ts">
   import SiteUpdate from "./SiteUpdate.svelte";
+  import { reloadToMatch } from "./device/app-copy.svelte.ts";
   import FillScreen from "./FillScreen.svelte";
   import SeatFrame from "./players/SeatFrame.svelte";
   import RoleTabs from "./players/RoleTabs.svelte";
@@ -256,6 +257,9 @@
   const clearGround = clean && new URLSearchParams(location.search).get("ground") === "none";
   const bare = $derived(embed.mode !== "page" || clean);
   if (clearGround) document.body.classList.add("sse-clear-ground");
+  // A kept copy of the app fetches the newest build before it reloads to match the game master (OF1).
+  let matching = $state(false);
+  let matchNote = $state<string | null>(null);
   let link = $state<ReplicaStatus>({ state: "joining" });
   let stateHash = $state("");
   // How this screen reached the room: the site's relay (other devices) or this browser.
@@ -827,7 +831,7 @@
             {#if link.state === "joining"}{say(words.joining)}
             {:else if link.state === "resync"}Catching up with the game master ({link.reason})…
             {:else if link.state === "offline"}{say(words.away)}
-            {:else if link.state === "reload"}<strong>{link.reason}</strong> <button type="button" onclick={() => location.reload()}>Reload</button>{/if}
+            {:else if link.state === "reload"}<strong>{link.reason}</strong> <button type="button" data-link-reload disabled={matching} onclick={async () => ((matching = true), (matchNote = await reloadToMatch()), (matching = false))}>{matching ? "Fetching the newest version…" : "Reload"}</button>{#if matchNote} <span data-match-note>{matchNote}</span>{/if}{/if}
           </div>
         {/if}
       {/snippet}

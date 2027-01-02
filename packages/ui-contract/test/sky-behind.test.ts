@@ -70,11 +70,20 @@ test("a sky wanted soon is read once, in its turn, with no brighter step first, 
   try {
     const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
     const asked: { limit_mag?: number; behind?: boolean }[] = [];
-    const reader = Object.assign(Object.create(s) as typeof s, { skyFromHere: (a: Parameters<typeof s.skyFromHere>[0]) => (asked.push(a), s.skyFromHere(a)) });
+    // Its turn is the clicks' own: two parts asked at once and a click would wait behind both.
+    let going = 0, most = 0;
+    const reader = Object.assign(Object.create(s) as typeof s, {
+      skyFromHere: (a: Parameters<typeof s.skyFromHere>[0]) => {
+        asked.push(a);
+        most = Math.max(most, ++going);
+        return s.skyFromHere(a).finally(() => void going--);
+      },
+    });
     const store = new SkyStore();
     const sky = await store.until(reader, null, 5.5, true);
     assert.ok(sky.points.n > 0);
     assert.ok(asked.length > 0 && asked.every((a) => !a.behind), "not behind the pictures");
+    assert.equal(most, 1, "one part at a time");
     assert.equal(new Set(asked.map((a) => a.limit_mag)).size, 1, "one step only");
     const n = asked.length;
     assert.equal(await store.until(reader, null, 5.5), sky, "the same sky for the next to ask");
@@ -111,4 +120,24 @@ test("a sky wanted soon does not wait on the same sky being read behind the pict
     await new Promise((r) => setTimeout(r, 0));
   }
   assert.deepEqual(heard, [5.5, 6.5], "deeper each time");
+});
+
+// The system picture asks for its brightest stars ahead of the world pictures, and for the whole sky once the worlds in
+// view are read: the second waits for the first, rather than read the same stars beside it.
+test("only the brightest step goes first, once, and a whole sky asked meanwhile picks up after it", { timeout: 5000 }, async () => {
+  const sky = (limit: number) => ({ points: { n: 1, address: [`star:${limit}`], dir: [1, 0, 0], distance_pc: [1], light_time_yr: [1], teff_k: [5000], luminosity_lsun: [1], double: [false], pinned: [false], mag: { B: [1], V: [1] } }, sun_mag: { B: -26, V: -26 } });
+  const asked: string[] = [];
+  const reader = {
+    universe: { id: "kestrel", seed: "k" },
+    skyFromHere: async (a: Record<string, unknown>) => {
+      asked.push(`${a.limit_mag} ${a.behind}`);
+      await new Promise((r) => setTimeout(r, 0));
+      return { ok: true as const, sky: sky(Number(a.limit_mag)) };
+    },
+  };
+  const store = new SkyStore();
+  store.read(reader, "u:kestrel/sys:0", () => {}, { upTo: 4, first: true });
+  await store.until(reader, "u:kestrel/sys:0", 6.5);
+  assert.deepEqual([...new Set(asked)], ["4 first", "5.5 true", "6.5 true"]);
+  assert.equal(asked.length, 3 * 8, "no part read twice");
 });

@@ -78,6 +78,14 @@ pub fn from_lat_lon(lat_deg: f64, lon_deg: f64) -> V3 {
     from_lat_lon_rad(lat_deg.to_radians(), lon_deg.to_radians())
 }
 
+/// The `k`th of `n` places spread evenly over a sphere, each a golden turn on from the last and an even step north.
+pub fn even_place(k: usize, n: usize) -> V3 {
+    let z = -1.0 + 2.0 * (k as f64 + 0.5) / n.max(1) as f64;
+    let r = m::sqrt((1.0 - z * z).max(0.0));
+    let lo = (k as f64 * 0.618_033_988_749_894_9).fract() * 2.0 * m::PI;
+    [r * m::cos(lo), r * m::sin(lo), z]
+}
+
 /// East and north at a latitude and longitude, radians. Defined at the poles
 /// too, where the longitude picks them.
 #[inline]

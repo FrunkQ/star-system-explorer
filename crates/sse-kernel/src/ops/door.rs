@@ -86,9 +86,10 @@ impl Kernel {
         // The reference Solar System is read under the stack in force.
         self.reference = None;
         let mut ms = Vec::new();
-        for (i, p) in packs.iter().enumerate() {
+        // Each is let go as soon as it is read: a browser kernel never gives back the most it has held.
+        for (i, p) in packs.into_iter().enumerate() {
             ms.push(
-                sse_pack::PackManifest::from_value(p)
+                sse_pack::PackManifest::from_value(&p)
                     .map_err(|e| err("bad_pack", format!("pack {i}: {e}")))?,
             );
         }

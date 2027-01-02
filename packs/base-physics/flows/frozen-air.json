@@ -1,0 +1,337 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.frozen-air",
+  "version": "0.1.0",
+  "hook": "ice.frozen_air",
+  "starts": [
+    {
+      "at": "world.resolved",
+      "when": {
+        "if": "all",
+        "of": [
+          {
+            "if": "range",
+            "field": "atmosphere.surface_pressure",
+            "above": 0,
+            "below": 10
+          },
+          {
+            "if": "range",
+            "field": "body.surface_gravity",
+            "above": 0
+          }
+        ]
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "name": "temperature",
+      "kind": "climate.surface_temperature"
+    },
+    {
+      "name": "frost",
+      "kind": "climate.surface_temperature"
+    },
+    {
+      "name": "gravity",
+      "kind": "body.surface_gravity"
+    },
+    {
+      "name": "sunlight",
+      "kind": "icy.sunlight"
+    },
+    {
+      "name": "methane",
+      "kind": "icy.air_share"
+    },
+    {
+      "name": "year",
+      "kind": "icy.time_step"
+    },
+    {
+      "name": "latent",
+      "kind": "icy.latent_heat"
+    },
+    {
+      "name": "gas",
+      "kind": "material.molar_mass"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "breath",
+      "atom": "sse.icy.air_from_ice"
+    },
+    {
+      "id": "store",
+      "atom": "sse.icy.ice_store"
+    },
+    {
+      "id": "plain",
+      "atom": "sse.icy.plain_share"
+    },
+    {
+      "id": "haze",
+      "atom": "sse.icy.haze_fall"
+    },
+    {
+      "id": "top",
+      "atom": "sse.icy.plain_haze"
+    },
+    {
+      "id": "winter",
+      "atom": "sse.icy.winter_ice"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.temperature",
+      "to": "breath.ground"
+    },
+    {
+      "from": "in.frost",
+      "to": "breath.frost"
+    },
+    {
+      "from": "in.gravity",
+      "to": "store.gravity"
+    },
+    {
+      "from": "store.depth",
+      "to": "plain.depth"
+    },
+    {
+      "from": "in.sunlight",
+      "to": "haze.sunlight"
+    },
+    {
+      "from": "in.methane",
+      "to": "haze.methane"
+    },
+    {
+      "from": "haze.fall",
+      "to": "top.fall"
+    },
+    {
+      "from": "haze.dark",
+      "to": "top.dark"
+    },
+    {
+      "from": "in.frost",
+      "to": "winter.frost"
+    },
+    {
+      "from": "in.year",
+      "to": "winter.year"
+    },
+    {
+      "from": "in.latent",
+      "to": "winter.latent"
+    },
+    {
+      "from": "in.gas",
+      "to": "winter.gas"
+    },
+    {
+      "from": "in.methane",
+      "to": "winter.methane"
+    },
+    {
+      "from": "haze.fall",
+      "to": "winter.fall"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "icy.air_from_ice",
+      "from": "breath.breath"
+    },
+    {
+      "kind": "icy.ice_thickness",
+      "from": "store.depth"
+    },
+    {
+      "kind": "icy.plain_part",
+      "from": "plain.share"
+    },
+    {
+      "kind": "icy.haze_rate",
+      "from": "haze.fall"
+    },
+    {
+      "kind": "icy.air_share",
+      "from": "haze.dark"
+    },
+    {
+      "kind": "icy.haze_share",
+      "from": "top.share"
+    },
+    {
+      "kind": "icy.ice_mass",
+      "from": "winter.winter"
+    },
+    {
+      "kind": "icy.methane_left",
+      "from": "winter.left"
+    },
+    {
+      "kind": "icy.haze_mass",
+      "from": "winter.haze"
+    }
+  ],
+  "tests": [
+    {
+      "name": "Pluto: its plain covers about a twentieth of it, as Sputnik Planitia does (White et al. 2017)",
+      "inputs": {
+        "temperature": {
+          "value": 38,
+          "unit": "k"
+        },
+        "frost": {
+          "value": 37.4,
+          "unit": "k"
+        },
+        "gravity": {
+          "value": 0.62,
+          "unit": "m_s2"
+        },
+        "sunlight": {
+          "value": 0.87,
+          "unit": "w_m2"
+        },
+        "methane": {
+          "value": 0.005,
+          "unit": "one"
+        },
+        "year": {
+          "value": 7820000000.0,
+          "unit": "s"
+        },
+        "latent": {
+          "value": 250000.0,
+          "unit": "j_kg"
+        },
+        "gas": {
+          "value": 0.028,
+          "unit": "kg_mol"
+        }
+      },
+      "expect": {
+        "icy.plain_part": {
+          "value": 0.045,
+          "unit": "one",
+          "tol": 0.012
+        },
+        "icy.air_from_ice": {
+          "value": 0.88,
+          "unit": "one",
+          "tol": 0.1
+        },
+        "icy.ice_mass": {
+          "value": 1400,
+          "unit": "kg_m2",
+          "tol": 200
+        },
+        "icy.haze_rate": {
+          "value": 1.2e-13,
+          "unit": "kg_m2_sec",
+          "tol": 3e-14
+        }
+      }
+    },
+    {
+      "name": "Triton: the same ice, and hardly any of its haze is brown",
+      "inputs": {
+        "temperature": {
+          "value": 38,
+          "unit": "k"
+        },
+        "frost": {
+          "value": 37.5,
+          "unit": "k"
+        },
+        "gravity": {
+          "value": 0.78,
+          "unit": "m_s2"
+        },
+        "sunlight": {
+          "value": 1.5,
+          "unit": "w_m2"
+        },
+        "methane": {
+          "value": 0.0001,
+          "unit": "one"
+        },
+        "year": {
+          "value": 5200000000.0,
+          "unit": "s"
+        },
+        "latent": {
+          "value": 250000.0,
+          "unit": "j_kg"
+        },
+        "gas": {
+          "value": 0.028,
+          "unit": "kg_mol"
+        }
+      },
+      "expect": {
+        "icy.air_share": {
+          "value": 0.05,
+          "unit": "one",
+          "tol": 0.02
+        },
+        "icy.air_from_ice": {
+          "value": 0.9,
+          "unit": "one",
+          "tol": 0.1
+        }
+      }
+    },
+    {
+      "name": "A cold world whose air is far too thin to freeze at its temperature keeps none",
+      "inputs": {
+        "temperature": {
+          "value": 60,
+          "unit": "k"
+        },
+        "frost": {
+          "value": 37.4,
+          "unit": "k"
+        },
+        "gravity": {
+          "value": 0.62,
+          "unit": "m_s2"
+        },
+        "sunlight": {
+          "value": 0.87,
+          "unit": "w_m2"
+        },
+        "methane": {
+          "value": 0.005,
+          "unit": "one"
+        },
+        "year": {
+          "value": 7820000000.0,
+          "unit": "s"
+        },
+        "latent": {
+          "value": 250000.0,
+          "unit": "j_kg"
+        },
+        "gas": {
+          "value": 0.028,
+          "unit": "kg_mol"
+        }
+      },
+      "expect": {
+        "icy.air_from_ice": {
+          "value": 0,
+          "unit": "one",
+          "tol": 0.001
+        }
+      }
+    }
+  ]
+}

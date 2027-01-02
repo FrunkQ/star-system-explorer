@@ -480,6 +480,11 @@ impl Store {
         }
     }
 
+    /// Every result but the last `keep` read lets its own working go ([`Weigh::WORKING`]).
+    pub fn cool(&self, keep: usize) {
+        self.lock().cool(keep);
+    }
+
     /// Bytes held now.
     pub fn held(&self) -> usize {
         self.lock().held
@@ -502,6 +507,16 @@ impl Store {
     /// Whether a result is held under `key` (it may be dropped at any time).
     pub fn holds(&self, key: &Key) -> bool {
         self.lock().entries.contains_key(key)
+    }
+
+    /// File a result another kernel worked out for stage `S` (design 3.7) under the key that kernel filed it under:
+    /// the build, the physics and the whole record are in the key, so only the same ask can ever find it.
+    pub fn file<S: Stage>(&self, key: Key, value: S::Out) {
+        let bytes = value.bytes();
+        let mut i = self.lock();
+        if i.mode != Mode::Off {
+            i.insert(key, Arc::new(value), bytes, S::ID, S::HANDED_OVER);
+        }
     }
 }
 
@@ -572,6 +587,26 @@ pub fn holds<S: Stage>(ask: &S::Ask<'_>) -> bool {
     in_force().is_some_and(|(store, ctx)| {
         store.mode() != Mode::Off && store.holds(&key_of::<S>(&ctx, ask))
     })
+}
+
+/// The result held under `key` for stage `S`, without what it would take to work it out. In [`Mode::Check`] none, so
+/// the caller goes the long way round and [`get`] compares the two.
+pub fn held<S: Stage>(key: &Key) -> Option<Arc<S::Out>> {
+    let (store, _) = in_force()?;
+    let mut i = store.lock();
+    if i.mode != Mode::On {
+        return None;
+    }
+    let v = i.entries.get(key)?.value.clone();
+    i.touch(key);
+    i.counts.entry(S::ID).or_default().hits += 1;
+    drop(i);
+    v.downcast::<S::Out>().ok()
+}
+
+/// Whether the store in force holds `key`.
+pub fn holds_key(key: &Key) -> bool {
+    in_force().is_some_and(|(store, _)| store.holds(key))
 }
 
 thread_local! {

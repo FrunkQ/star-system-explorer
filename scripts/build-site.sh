@@ -50,6 +50,8 @@ cat dist/build.json
 if ! grep -q '"channel": "release"' dist/build.json; then
   printf '/*\n  X-Robots-Tag: noindex\n' >> dist/_headers
 fi
+# The list of the app's files again, now that the site has all of them, and while the kernel is still among them (OF1).
+node scripts/build-offline.mjs dist
 # The kernel bucket: the kernel and the page's code kept under their hashes before the deploy names them.
 node scripts/keep-kernel.mjs dist
 echo "site ready in dist/"

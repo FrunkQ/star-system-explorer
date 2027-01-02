@@ -5,7 +5,7 @@
 <script lang="ts" generics="T">
   import { dialWindow, type DialStop } from "../../ui-contract/src/index.ts";
 
-  let { label, note = "", stops, at, onpick, quiet = false, disabled = false, hook, span = 2 }: { label: string; note?: string; stops: readonly DialStop<T>[]; at: number; onpick: (i: number) => void; quiet?: boolean; disabled?: boolean; hook?: string; /** stops shown either side of the mark */ span?: number } = $props();
+  let { label, note = "", onnote, stops, at, onpick, quiet = false, disabled = false, hook, span = 2 }: { label: string; note?: string; /** pressing the note puts the dial back */ onnote?: () => void; stops: readonly DialStop<T>[]; at: number; onpick: (i: number) => void; quiet?: boolean; disabled?: boolean; hook?: string; /** stops shown either side of the mark */ span?: number } = $props();
   const cells = $derived(dialWindow(stops, at, span));
   const turn = (d: number) => {
     const i = Math.max(0, Math.min(stops.length - 1, at + d));
@@ -28,7 +28,7 @@
 </script>
 
 <div class="dial" class:quiet class:disabled data-dial={hook} data-dial-at={at}>
-  <div class="head"><span class="k">{label}</span>{#if note}<span class="note">{note}</span>{/if}</div>
+  <div class="head"><span class="k">{label}</span>{#if note && onnote}<button type="button" class="note" onclick={onnote} data-dial-note>{note}</button>{:else if note}<span class="note">{note}</span>{/if}</div>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <div class="tape" role="slider" tabindex={disabled ? -1 : 0} aria-label={label} aria-valuemin={0} aria-valuemax={stops.length - 1} aria-valuenow={at} aria-valuetext={stops[at]?.label ?? ""} aria-disabled={disabled} onkeydown={key} onwheel={wheel}>
     {#each cells as c, k (k)}
@@ -62,6 +62,16 @@
     font-size: 10px;
     color: var(--cb-accent);
     white-space: nowrap;
+  }
+  button.note {
+    min-height: 0;
+    padding: 0;
+    line-height: inherit;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    text-decoration: underline;
+    cursor: pointer;
   }
   .tape {
     position: relative;
