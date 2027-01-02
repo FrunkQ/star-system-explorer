@@ -103068,6 +103068,15 @@
     {
      "format": "sse.design/1",
      "id": "guillemot",
+     "sizes": {
+      "across_m": {
+       "": [
+        66.91,
+        16,
+        12.94
+       ]
+      }
+     },
      "name": "Guillemot cloud diver",
      "class": "ship",
      "about": "A nuclear ship that flies down into a giant's air and back. It falls on its tiled belly, then stands on its engines. Nearly all of it is hydrogen, so it fills up at a station before it climbs out",
