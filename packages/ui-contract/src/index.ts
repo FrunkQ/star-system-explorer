@@ -399,6 +399,7 @@ export type { BuiltFrom, LandingBuilt, LandingDeck, LaunchShow } from "./landing
 export { addressSlug, isAuthored, isWithin, keyOf, kindOf, lastOf, parentAddress, readAddress, rootOf, systemOf } from "./address.ts";
 export { canPlaceWorlds, forAudience, partyFor, knowsAllPlaced, maySee, playersGet, sendFix, AXIS, type SendFix, type Look, type WorksOf } from "./players-see.ts";
 export { newestOnly } from "./newest.ts";
+export { KeptRead } from "./kept-read.ts";
 export { someNames, speaksOf, tableHides, type Hides } from "./card-secrets.ts";
 export { layShips, missingWords, shipsForCard, type ShipOnCard, type ShipsOnCard } from "./card-ships.ts";
 export { addPart, draftFaults, draftKey, draftName, pencilOf, draftsFrom, findThing, getAt, itemRows, keptAt, lookUp, partRows, setAt, setField, yoursIn, YOURS_PACK, MAKING_ON } from "./making.ts";
