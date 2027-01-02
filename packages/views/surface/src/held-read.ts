@@ -1,5 +1,6 @@
 // A craft held in a world's air (HL1), read from the kernel and measured from its build: for the view beside her, and for
 // the front of a card taken there, which is drawn from the same reads.
+import type { Arrive } from "../../../ui-contract/src/index.ts";
 import { sayNumber, fromPresent, readPartsFile, shipChoices, stackPalette, weatherDay, type AirSeat, type LineHangs, type PartsPalette, type Pose, type ViewSession } from "../../../ui-contract/src/index.ts";
 import { HeldMotion, partsLetDown, readFromHere, skyTable, sunDirection, type BuildRecipe } from "../../../renderer/src/index.ts";
 import { afloatIn, type Afloat } from "./built-here.ts";
@@ -66,4 +67,10 @@ export async function photographHeld(o: { session: ViewSession; system: string; 
   const view = { ...poseLook(pose), fov: (pose.fov_deg * Math.PI) / 180, sun, sun_radius: 0.001, exposure: pose.exposure.mode === "long" ? ("long" as const) : ("as-lit" as const) };
   paintHeld(canvas.getContext("2d")!, { fh, table: skyTable(fh, station, mu0), mu0, view, station, x: held.thing, seat: seat.seat, now: held.thing.motion.at(seat.t_s), air: null, t_s: seat.t_s, layer: document.createElement("canvas") }, canvas.width, canvas.height);
   return { canvas, ms: performance.now() - t0, note: `${x.name}, held on her engines at ${sayNumber(x.p_bar, 2)} bar.` };
+}
+
+/** An arrival over a place on a world with no ground (UR7c): where the wheel came down to its air, and from where. */
+export interface InTheAir extends Arrive {
+  lat_deg: number;
+  lon_deg: number;
 }

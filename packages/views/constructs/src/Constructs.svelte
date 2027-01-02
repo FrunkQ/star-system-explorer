@@ -13,7 +13,7 @@
   import WhoKnows from "./WhoKnows.svelte";
   import { keepGrown, mineOf, type StandsApart } from "./put-base.ts";
   import { builtRound } from "../../surface/src/built-here.ts";
-  import { designById, PLACED_IS_KNOWN, readPartsFile, type PartsPalette, BOOKKEEPING, ageYears, fromPresent, PRESENT_S, PICTURE_FIELDS, FUEL_FIELDS, KG_PER_T, MANIFEST_WORDS, PERSON, CARGO, aboardLog, flightLines, LOG_RANK, entryFrom, type AboardEntry, type RecordRead, IN_SYSTEM_SHIPS, navShipOf, shipChoices, buildOf, designRefOf, STATE_FIELD, type ShipState, stateWay, shipDesignsHere, sumsAskOf, navFor, secondsToYears, DESIGN_FIELD, type NavShip, byKind, constructsIn, factOf, sincePresent, kindOf, placeHash, knownAt, shipLog, systemShort, templateOf, eyesShow, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type ConstructTemplate, type Json, type ShipLogEntry, type PlayerSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { DOORS_FIELD, designById, PLACED_IS_KNOWN, readPartsFile, type PartsPalette, BOOKKEEPING, ageYears, fromPresent, PRESENT_S, PICTURE_FIELDS, FUEL_FIELDS, KG_PER_T, MANIFEST_WORDS, PERSON, CARGO, aboardLog, flightLines, LOG_RANK, entryFrom, type AboardEntry, type RecordRead, IN_SYSTEM_SHIPS, navShipOf, shipChoices, buildOf, designRefOf, STATE_FIELD, type ShipState, stateWay, shipDesignsHere, sumsAskOf, navFor, secondsToYears, DESIGN_FIELD, type NavShip, byKind, constructsIn, factOf, sincePresent, kindOf, placeHash, knownAt, shipLog, systemShort, templateOf, eyesShow, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type ConstructTemplate, type Json, type ShipLogEntry, type PlayerSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { KnownTo, dateWords, defaultCalendar, fromPackCalendar, opensFrom } from "../../../chart-grammar/src/index.ts";
   import { fieldWords, valueWords } from "./words.ts";
   import { Aboard, Picture } from "../../manifest/src/index.ts";
@@ -70,7 +70,7 @@
   const currentTemplate = $derived(current ? templateOf(current, templates) : undefined);
   const shownFacts = $derived.by(() => {
     if (!current) return [];
-    const all = current.facts.filter((f) => f.field !== "name" && f.field !== STATE_FIELD && !PICTURE_FIELDS.includes(f.field) && !(Object.values(FUEL_FIELDS) as string[]).includes(f.field) && (depth === "engine" || !BOOKKEEPING.includes(f.field)));
+    const all = current.facts.filter((f) => f.field !== "name" && f.field !== STATE_FIELD && f.field !== DOORS_FIELD && !PICTURE_FIELDS.includes(f.field) && !(Object.values(FUEL_FIELDS) as string[]).includes(f.field) && (depth === "engine" || !BOOKKEEPING.includes(f.field)));
     return depth === "curious" ? all.filter((f) => f.field.startsWith("construct.")).slice(0, 4) : all;
   });
 

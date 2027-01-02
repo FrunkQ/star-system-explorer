@@ -341,6 +341,34 @@ export function skyRadiance(ga: GroundAir, z0: number, d: readonly number[], sun
   scatterAlong(ga, z0, d, sun, rayLength(ga, z0, d[2]!), out, steps);
 }
 
+/** A world's light in a few colours, per unit sunlight: what stands in for True's air while its shaders are being built. */
+export interface FewColours {
+  /** The sky just over the level line, and straight up. */
+  low: Rgb;
+  high: Rgb;
+  /** On level ground: the sun's and the sky's. */
+  ground: Rgb;
+  /** How much of what is seen along the level the air takes, per metre. */
+  per_m: Rgb;
+}
+export function fewColours(ga: GroundAir, z0: number, toward: readonly number[], sun: readonly number[]): FewColours {
+  const n = Math.hypot(toward[0]!, toward[1]!) || 1;
+  const z = Math.max(0, z0);
+  const out: FewColours = { low: [0, 0, 0], high: [0, 0, 0], ground: [0, 0, 0], per_m: [0, 0, 0] };
+  skyRadiance(ga, z, [(0.9945 * toward[0]!) / n, (0.9945 * toward[1]!) / n, 0.1045], sun, out.low);
+  skyRadiance(ga, z, [0, 0, 1], sun, out.high);
+  const [beam, sky, trans]: [Rgb, Rgb, Rgb] = [[0, 0, 0], [0, 0, 0], [1, 1, 1]];
+  sunThrough(ga, 0, sun[2]!, beam);
+  skyOnGround(ga, sun[2]!, 0, sky);
+  const L = ga.shape.scale_height * ga.radius_m;
+  scatterAlong(ga, 0, [(toward[0]! / n) * 1, (toward[1]! / n) * 1, 0], sun, L, [0, 0, 0], 8, trans);
+  for (let c = 0; c < 3; c++) {
+    out.ground[c] = beam[c]! * Math.max(0, sun[2]!) + sky[c]!;
+    out.per_m[c] = -Math.log(Math.max(1e-6, trans[c]!)) / Math.max(1, L);
+  }
+  return out;
+}
+
 /** Sunlight reaching height z0 with the sun at zenith cosine μ, per unit at the top of the air (the table). */
 export function sunThrough(ga: GroundAir, z0: number, mu: number, out: number[]): void {
   readTransmittance(ga.luts, z0 / ga.radius_m, mu, out);

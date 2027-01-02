@@ -17,8 +17,10 @@ import type { ReferenceTile } from "./ReferenceTile";
 import type { RoleAudience } from "./RoleAudience";
 import type { SkyCone } from "./SkyCone";
 import type { StartFact } from "./StartFact";
+import type { StormAt } from "./StormAt";
 import type { SurfaceTile } from "./SurfaceTile";
 import type { TileRequest } from "./TileRequest";
+import type { ToldInstead } from "./ToldInstead";
 import type { TryEngine } from "./TryEngine";
 
 export type Request = { "op": "hello" } | { "op": "load_stack", packs: unknown[], } | { "op": "pack_fingerprint", packs?: unknown[], } | { "op": "plan_push", 
@@ -157,7 +159,7 @@ at_s?: bigint, } | { "op": "draw", address: string, stream: string, counter: num
  * A draft `provides.other.observe` setup to build with instead of
  * the stack's (a preview before Apply). Nothing is recorded.
  */
-observe?: unknown, } | { "op": "atoms", ids?: Array<string>, } | { "op": "scan_toggle", address: string, audience: string, at_s: bigint, } | { "op": "grant", address: string, audience: string, view?: string, default?: boolean, at_s: bigint, } | { "op": "known_to", address: string, field?: string, roles?: Array<RoleAudience>, at_s?: bigint, } | { "op": "set_known", address: string, audience: string, landmark: string | null, field?: string, scope?: unknown, from_s?: bigint, at_s: bigint, } | { "op": "undo_known", undo: string, at_s: bigint, } | { "op": "known_in", bounds: string, at_s?: bigint, } | { "op": "look_ahead", system: unknown, target_myr: number, settings?: unknown, } | { "op": "set_system_age", system: string, age_myr: number, composition?: string, } | { "op": "commit_look_ahead", branch: string, accept?: string, 
+observe?: unknown, } | { "op": "atoms", ids?: Array<string>, } | { "op": "scan_toggle", address: string, audience: string, at_s: bigint, } | { "op": "grant", address: string, audience: string, view?: string, default?: boolean, at_s: bigint, } | { "op": "known_to", address: string, field?: string, roles?: Array<RoleAudience>, at_s?: bigint, } | { "op": "set_known", address: string, audience: string, landmark: string | null, field?: string, scope?: unknown, told?: ToldInstead, from_s?: bigint, at_s: bigint, } | { "op": "undo_known", undo: string, at_s: bigint, } | { "op": "known_in", bounds: string, at_s?: bigint, } | { "op": "look_ahead", system: unknown, target_myr: number, settings?: unknown, } | { "op": "set_system_age", system: string, age_myr: number, composition?: string, } | { "op": "commit_look_ahead", branch: string, accept?: string, 
 /**
  * For `system_age`: `follow` (default) or `keep`, as `set_system_age`.
  */
@@ -190,7 +192,11 @@ pins?: unknown,
  * mass, age, metals) with `now_gyr` the galaxy's now plus campaign time
  * elapsed, unless given. Not with `birth` or `envelope`.
  */
-from_star?: string, } | { "op": "read_world_stack", body?: string, stack?: unknown, } | { "op": "weather", want: string, world?: string, system?: string, body?: string, at_s?: number, conditions?: unknown, day?: number, tile?: [number, number, number, number], n?: number, lat?: number, lon?: number, 
+from_star?: string, } | { "op": "read_world_stack", body?: string, stack?: unknown, 
+/**
+ * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+ */
+branch?: string, } | { "op": "weather", want: string, world?: string, system?: string, body?: string, at_s?: number, conditions?: unknown, day?: number, tile?: [number, number, number, number], n?: number, lat?: number, lon?: number, 
 /**
  * `want: "patch"`: half the patch's width, km, round `lat`, `lon`.
  */
@@ -224,7 +230,17 @@ light_t_k?: number,
  * `want: "place"`: the height pressed on above the datum, m, and
  * whether it is under the sea. Neither given: the band's own mix.
  */
-height_m?: number, sea?: boolean, } | { "op": "read_light", fixture?: string, bodies?: unknown[], } | { "op": "bake", table: string, subject?: unknown, tier?: string, values?: boolean, } | { "op": "read_light_paths", fixture?: string, bodies?: unknown[], table?: boolean, } | { "op": "detect", targets: unknown[], sensors: unknown[], radar?: unknown, 
+height_m?: number, sea?: boolean, 
+/**
+ * `want: "place"`: whether ice covers it. Ice below the datum of a
+ * world with a sea is that sea frozen over: the weather is on the
+ * ice, not at `height_m`, which is the sea's floor.
+ */
+ice?: boolean, 
+/**
+ * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+ */
+branch?: string, } | { "op": "read_light", fixture?: string, bodies?: unknown[], } | { "op": "bake", table: string, subject?: unknown, tier?: string, values?: boolean, } | { "op": "read_light_paths", fixture?: string, bodies?: unknown[], table?: boolean, } | { "op": "detect", targets: unknown[], sensors: unknown[], radar?: unknown, 
 /**
  * The setting's range bands (a measure, RK11): each detection's
  * distance and range are labelled with them.
@@ -233,7 +249,7 @@ range_bands?: unknown[], } | { "op": "read_air_optics", airs: unknown[], wavelen
 /**
  * BX2: keys where on the orbit a death falls and its kick ("sse4" if left out).
  */
-seed?: string, } | { "op": "read_novae", node: unknown, from_myr: number, to_myr: number, z?: number, seed?: string, limit?: number, } | { "op": "pair_flow", node: unknown, age_myr: number, z?: number, seed?: string, } | { "op": "pair_now", pairs: unknown[], } | { "op": "read_white_dwarf", mass_msun: number, z?: number, ages_myr: Array<number>, address: string, belt?: unknown, seed?: string, } | { "op": "read_neutron_star", mass_msun: number, z?: number, ages_myr: Array<number>, address: string, glitches?: unknown, bursts?: unknown, seed?: string, } | { "op": "read_scattering", items: unknown[], } | { "op": "read_shadow_light", items: unknown[], } | { "op": "formation_record", system: string, } | { "op": "describe_star", mass_msun: number, age_yr: number, feh?: number, } | { "op": "star_zones", luminosity_w: number, teff_k: number, offered?: unknown, } | { "op": "fog_of_war", seats: unknown[], } | { "op": "read_limb", discs: unknown[], } | { "op": "effect_at_range", asks: unknown[], } | { "op": "hazard_map", asks: unknown[], fixture?: string, body?: string, ship?: unknown, line?: string, } | { "op": "read_spectrum", targets: unknown[], observer?: unknown, } | { "op": "read_activity", stars: unknown[], seed?: string, 
+seed?: string, } | { "op": "read_novae", node: unknown, from_myr: number, to_myr: number, z?: number, seed?: string, limit?: number, } | { "op": "pair_flow", node: unknown, age_myr: number, z?: number, seed?: string, } | { "op": "pair_now", pairs: unknown[], } | { "op": "read_white_dwarf", mass_msun: number, z?: number, ages_myr: Array<number>, address: string, belt?: unknown, seed?: string, } | { "op": "read_neutron_star", mass_msun: number, z?: number, ages_myr: Array<number>, address: string, glitches?: unknown, bursts?: unknown, seed?: string, } | { "op": "read_scattering", items: unknown[], } | { "op": "read_shadow_light", items: unknown[], } | { "op": "read_eclipse", items: unknown[], } | { "op": "formation_record", system: string, } | { "op": "describe_star", mass_msun: number, age_yr: number, feh?: number, } | { "op": "star_zones", luminosity_w: number, teff_k: number, offered?: unknown, } | { "op": "fog_of_war", seats: unknown[], } | { "op": "read_limb", discs: unknown[], } | { "op": "effect_at_range", asks: unknown[], } | { "op": "hazard_map", asks: unknown[], fixture?: string, body?: string, ship?: unknown, line?: string, } | { "op": "read_spectrum", targets: unknown[], observer?: unknown, } | { "op": "read_activity", stars: unknown[], seed?: string, 
 /**
  * A date in seconds: a whole number is read exactly (TP1).
  */
@@ -248,12 +264,76 @@ at_s?: number, from_s?: number, to_s?: number, samples?: number, } | { "op": "re
  * the ground's dose as a share of open space, belt extent, and
  * whether the field is measured, computed, none or unresolved).
  */
-system?: string, at_s?: bigint, } | { "op": "read_composition", system: string, body?: string, level?: string, at_s?: bigint, } | { "op": "small_body", system: string, member?: string, cloud?: string, rank?: bigint, 
+system?: string, at_s?: bigint, 
+/**
+ * Of an adopted system: the star's ejections that have reached its
+ * worlds (`read_activity` says which and when). While one blows past,
+ * its wind stands in for the everyday one, so the world's bubble
+ * shrinks and its aurora brightens and spreads; that world's answer
+ * carries the `storm`, with how long it lasts.
+ */
+storms?: Array<StormAt>, 
+/**
+ * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+ */
+branch?: string, } | { "op": "read_composition", system: string, body?: string, level?: string, at_s?: bigint, } | { "op": "small_body", system: string, member?: string, cloud?: string, rank?: bigint, 
 /**
  * SB4: distance from the star for an icy body's activity, AU
  * (where its orbit puts it, the answer's `place`, when left out).
  */
-r_au?: number, } | { "op": "ring_structure", system?: string, cloud?: string, ask?: unknown, variant?: bigint, samples?: number, window?: [number, number], } | { "op": "make_small_body", system: string, address: string, kind: string, diameter_km?: number, mass_kg?: number, a_au: number, e?: number, 
+r_au?: number, } | { "op": "comet_light", 
+/**
+ * The system it is in.
+ */
+system: string, 
+/**
+ * The body: a world's address, or a belt member's (`<cloud>/obj:<k>`).
+ */
+body: string, 
+/**
+ * The date (the campaign's now when left out).
+ */
+at_s?: number, 
+/**
+ * Facts of a body that is not in the record, by name. With no date for its orbit it is at its closest to the star.
+ */
+facts?: Record<string, number | string>, } | { "op": "belt_members", 
+/**
+ * The system it is in.
+ */
+system: string, 
+/**
+ * The belt's or cloud's address.
+ */
+cloud: string, 
+/**
+ * The first member wanted, counted from the largest (1 when left out).
+ */
+from?: number, 
+/**
+ * How many (12 when left out, 100 at most).
+ */
+count?: number, } | { "op": "comets_near", 
+/**
+ * The system.
+ */
+system: string, 
+/**
+ * The date (the campaign's now when left out).
+ */
+at_s?: number, 
+/**
+ * How far ahead one still to come counts, seconds (a year when left out, a century at most).
+ */
+ahead_s?: number, 
+/**
+ * Most listed of each kind, near the star and still to come (3 when left out, 20 at most).
+ */
+most?: number, } | { "op": "ring_structure", system?: string, cloud?: string, ask?: unknown, variant?: bigint, samples?: number, window?: [number, number], 
+/**
+ * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+ */
+branch?: string, } | { "op": "make_small_body", system: string, address: string, kind: string, diameter_km?: number, mass_kg?: number, a_au: number, e?: number, 
 /**
  * RW16a, the small-body designer's pins (each optional; left out,
  * the field decides): `pair` single, contact or separated; `makeup`
@@ -411,7 +491,19 @@ galaxy_floor_msun?: number, z?: number, t_gyr?: number, centre?: [number, number
 /**
  * At most this many frames, evenly spaced, always ending on the epoch.
  */
-frames_max?: number, } | { "op": "survey_caves", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, lat_deg: number, lon_deg: number, radius_km?: number, } | { "op": "read_living_cover", system?: string, body?: string, fixture?: string, at_s?: number, tiles?: Array<SurfaceTile>, packed?: boolean, points?: Array<[number, number]>, suppose?: boolean, 
+frames_max?: number, 
+/**
+ * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+ */
+branch?: string, } | { "op": "read_eruptions", system?: string, body?: string, fixture?: string, 
+/**
+ * The date. Left out: the universe's present, as the ground is then.
+ */
+at_s?: number, } | { "op": "survey_caves", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, lat_deg: number, lon_deg: number, radius_km?: number, 
+/**
+ * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+ */
+branch?: string, } | { "op": "read_living_cover", system?: string, body?: string, fixture?: string, at_s?: number, tiles?: Array<SurfaceTile>, packed?: boolean, points?: Array<[number, number]>, suppose?: boolean, 
 /**
  * The star's light on the world at the date shown over its light
  * now (its luminosity over the square of the orbit, then over now).
@@ -431,11 +523,19 @@ air_left?: number,
 /**
  * The weight of the steam overhead at that date, Pa. Left out: none.
  */
-steam_pa?: number, } | { "op": "read_ground_character", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, tiles?: Array<SurfaceTile>, packed?: boolean, points?: Array<[number, number]>, site?: GroundSite, } | { "op": "read_dams", system?: string, body?: string, fixture?: string, at_s?: number, quick?: boolean, wall?: Array<[number, number]>, crest_m?: number, through?: [number, number], height_m?: number, freeboard_m?: number, most?: number, near?: Array<[number, number]>, within_m?: number, storm?: DamStorm, } | { "op": "plan_descent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, lander: unknown, lat_deg: number, lon_deg: number, entry?: unknown, 
+steam_pa?: number, 
+/**
+ * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+ */
+branch?: string, } | { "op": "read_ground_character", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, tiles?: Array<SurfaceTile>, packed?: boolean, points?: Array<[number, number]>, site?: GroundSite, 
+/**
+ * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+ */
+branch?: string, } | { "op": "read_dams", system?: string, body?: string, fixture?: string, at_s?: number, quick?: boolean, wall?: Array<[number, number]>, crest_m?: number, through?: [number, number], height_m?: number, freeboard_m?: number, most?: number, near?: Array<[number, number]>, within_m?: number, storm?: DamStorm, } | { "op": "plan_descent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, lander: unknown, lat_deg: number, lon_deg: number, entry?: unknown, 
 /**
  * GC2: a built deck at the site, judged in place of the bare ground.
  */
-deck?: { name: string; rated_kg: number; radius_m: number; height_m?: number }, 
+deck?: { name: string; rated_kg: number; radius_m: number; height_m?: number; catches?: boolean }, 
 /**
  * The rough air on the way down (the weather column's bands, metres
  * above the site): the answer then has `ride`, how far the craft
@@ -450,7 +550,35 @@ rough?: { from_m: number; to_m: number; turbulence: number }[],
  * the feet sink), or null where it leaves no mark (a deck, a liquid,
  * no engine, not landed).
  */
-blast?: { exit_width_m: number; engines?: number; engine_ring_m?: number; nozzle_height_m: number; feet?: { count: number; width_m: number; give_m: number } }, } | { "op": "plan_ascent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, rocket: unknown, lat_deg: number, lon_deg: number, 
+blast?: { exit_width_m: number; engines?: number; engine_ring_m?: number; nozzle_height_m: number; feet?: { count: number; width_m: number; give_m: number } }, 
+/**
+ * FL1: the hull that meets the liquid, where the site is a sea, a lake or a river, and how far
+ * it hangs from upright: the answer then has `splash` (how hard it is stopped, whether it floats,
+ * which way up, and how it bobs until it lies still) and a verdict of splashed-down, sinks or
+ * broken-by-the-splash. Left out: a site under a liquid is no place to land.
+ */
+splash?: { hull: Record<string, unknown>; lean_deg?: number }, 
+/**
+ * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+ */
+branch?: string, } | { "op": "float_craft", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, hull: Record<string, unknown>, lat_deg: number, lon_deg: number, 
+/**
+ * How far it leans from upright: 0 on its foot, 90 level with its deck up, 180 on its nose
+ * (default the firmest way it can rest).
+ */
+lean_deg?: number, 
+/**
+ * How fast it comes down on the liquid, m/s.
+ */
+speed_m_s?: number, 
+/**
+ * The waves going by, and how far each one's way is from the hull's own heading, degrees.
+ */
+waves?: { wavelength_m: number; amplitude_m: number; period_s: number; along_deg?: number }[], 
+/**
+ * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+ */
+branch?: string, } | { "op": "plan_ascent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, rocket: unknown, lat_deg: number, lon_deg: number, 
 /**
  * The way it heads, degrees east of north (default 90, east).
  */
@@ -463,7 +591,23 @@ orbit_m?: number,
 /**
  * Height of the pad's table above the ground, m.
  */
-pad_height_m?: number, } | { "op": "plan_hop", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, 
+pad_height_m?: number, 
+/**
+ * FL2: it stands in the liquid at the place in place of a pad, on ballast if it needs it to
+ * stay upright, lets the ballast go and lights its engines under the surface. The answer then
+ * has `afloat`.
+ */
+afloat?: boolean, 
+/**
+ * LA5: it leaves from the air in place of a pad, let go by what held it up: `{height_m}` over the ground, or a
+ * craft as `plan_descent`'s `lander` gives one (`{design}`, `{build}`), from where its own gas bag holds it. The
+ * answer then has `aloft`.
+ */
+aloft?: unknown, 
+/**
+ * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+ */
+branch?: string, } | { "op": "plan_hop", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, 
 /**
  * The craft, as `plan_descent` takes a lander: a template's id,
  * `{ship}` on its own numbers, or the numbers themselves.
@@ -518,13 +662,25 @@ reserve?: number,
  * trip back is flown on what the trip out leaves, and the reserve is
  * meant to be left at the end of both.
  */
-back_cargo_kg?: number, } | { "op": "survey_surface", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, tiles?: Array<SurfaceTile>, quick?: boolean, limit?: number, register?: boolean, 
+back_cargo_kg?: number, 
+/**
+ * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+ */
+branch?: string, } | { "op": "survey_surface", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, tiles?: Array<SurfaceTile>, quick?: boolean, limit?: number, register?: boolean, 
 /**
  * The climate (its zones, winds and warmth) as it is at another date
  * of its star's life; the four are `read_living_cover`'s. The ground
  * is today's, a dried sea's floor bare. Left out: as now.
  */
-starlight?: number, sea_left?: number, air_left?: number, steam_pa?: number, } | { "op": "systems" } | { "op": "life_view", body?: string, fixture?: string, } | { "op": "export_chronicle" } | { "op": "import_chronicle", export: unknown, } | { "op": "add_note", address: string, links?: Array<string>, text: string, tags?: Array<string>, 
+starlight?: number, sea_left?: number, air_left?: number, steam_pa?: number, 
+/**
+ * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+ */
+branch?: string, } | { "op": "systems" } | { "op": "life_view", body?: string, fixture?: string, 
+/**
+ * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+ */
+branch?: string, } | { "op": "export_chronicle" } | { "op": "import_chronicle", export: unknown, } | { "op": "audience_copy", audience: string, lens?: string, grounds?: Array<string>, since?: string, } | { "op": "take_copy", copy: unknown, } | { "op": "add_note", address: string, links?: Array<string>, text: string, tags?: Array<string>, 
 /**
  * The writing seat (default `gm`).
  */
@@ -549,13 +705,31 @@ source?: string, at_s: bigint, } | { "op": "designs", at_s?: bigint, history?: b
 /**
  * The year to read it at (else the part's own).
  */
-year?: bigint, } | { "op": "check_set", pack: unknown, } | { "op": "disclosures", audience: string, at_s: bigint, } | { "op": "rules_step", at_s: bigint, } | { "op": "rules_pending" } | { "op": "rules_decide", proposal: string, approve: boolean, at_s?: bigint, } | { "op": "rules_policy", rule: string, approval: unknown, at_s: bigint, } | { "op": "rules" } | { "op": "orbits_at", system: string, at_s: Array<bigint>, bodies?: unknown[], audience?: string, } | { "op": "ship_power", ship: unknown, flux_w_m2?: number, at_s?: bigint, 
+year?: bigint, } | { "op": "check_set", pack: unknown, } | { "op": "disclosures", audience: string, at_s: bigint, } | { "op": "rules_step", at_s: bigint, } | { "op": "rules_pending" } | { "op": "rules_decide", proposal: string, approve: boolean, at_s?: bigint, } | { "op": "rules_policy", rule: string, approval: unknown, at_s: bigint, } | { "op": "rules" } | { "op": "orbits_at", system: string, at_s: Array<bigint>, bodies?: unknown[], 
+/**
+ * Bodies to place among those on record, for this reading only (a comet
+ * of `comets_near`): as `bodies`. One on record stands as recorded.
+ */
+also?: unknown[], audience?: string, } | { "op": "ship_power", ship: unknown, flux_w_m2?: number, at_s?: bigint, 
 /**
  * The radiator panels (base-ships `ship_design.radiator`:
  * `{emissivity, two_sided}`). Given, the answer's `radiators` sizes
  * each temperature's panels through `sse.ship.radiator_area`.
  */
-radiator?: unknown, } | { "op": "ship_sums", ship?: unknown, build?: unknown, year?: number, shell_m2?: number, waste_per_jet?: number, legs?: { dv_m_s: number, cargo_t?: number }[], refuel?: boolean, reserve?: number, 
+radiator?: unknown, } | { "op": "fleet_plan", 
+/**
+ * The ships, by kind: weights in tonnes, pushes and exhaust in km/s.
+ */
+fleets: unknown[], 
+/**
+ * The tanks in orbit and their tankers; absent, ships are filled where they stand.
+ */
+stores?: unknown, 
+/**
+ * MS4: also answer `days`: every tanker flight and every ship's
+ * filling with its store and day, and what each store lost.
+ */
+days?: boolean, } | { "op": "ship_sums", ship?: unknown, build?: unknown, year?: number, shell_m2?: number, waste_per_jet?: number, legs?: { dv_m_s: number, cargo_t?: number }[], refuel?: boolean, reserve?: number, 
 /**
  * One engine's thrust, N: with `legs`, the answer gives each
  * engine's thrust-to-weight at the start of the first leg.
@@ -579,11 +753,79 @@ states?: unknown[],
  * YD19: the state it is in: the sums are of the build as it stands
  * there, with what it let go gone.
  */
-state?: string, } | { "op": "station_sums", population: number, living?: string, gravity_g?: number, power_w?: number, mass_kg?: number, 
+state?: string, } | { "op": "tow_line", 
+/**
+ * The one that pulls, a kept or a pack's design, and the state she is in.
+ */
+design: string, state?: string, 
+/**
+ * What she has aboard now.
+ */
+aboard?: { crew?: number, cargo_t?: number, propellant_t?: number, fuel_shares?: Record<string, number> }, at_s?: bigint, 
+/**
+ * What is towed: a design as it stands, or a mass.
+ */
+load: { design?: string, state?: string, aboard?: { crew?: number, cargo_t?: number, propellant_t?: number }, mass_t?: number }, 
+/**
+ * The line; what is on its end is `load`'s.
+ */
+line: { length_m: number, radius_m: number, density_kg_m3: number, strength_j_kg: number, end_mass_kg: number, end_radius_m?: number }, 
+/**
+ * Share of her engines' most, 0 to 1; absent, all of it.
+ */
+throttle?: number, burn_s: number, 
+/**
+ * Line lying loose between them at the start, m.
+ */
+slack_m?: number, 
+/**
+ * How far off her line of flight what she tows starts, m.
+ */
+aside_m?: number, 
+/**
+ * How hard what she tows holds itself back once she stops, N.
+ */
+brakes_n?: number, 
+/**
+ * How near the line's two ends may come before the craft touch, m.
+ */
+meet_m?: number, run_s: number, } | { "op": "hang_line", 
+/**
+ * The world whose air it is let down into: its address, or a weather fixture's name.
+ */
+world: string, lat?: number, 
+/**
+ * How high its star stands; absent, as at noon in mid year.
+ */
+sun_height_deg?: number, 
+/**
+ * The pressure the line's end hangs at; absent, the middle of the world's deepest living layer.
+ */
+end_bar?: number, 
+/**
+ * The ship, a kept or a pack's design, and the state she is in.
+ */
+design: string, state?: string, 
+/**
+ * What she has aboard now.
+ */
+aboard?: { crew?: number, cargo_t?: number, propellant_t?: number, fuel_shares?: Record<string, number> }, at_s?: bigint, 
+/**
+ * Her length and width, and where the line is made fast: ahead of her centre of mass, and out from it.
+ */
+hull: { length_m: number, width_m: number, fast_at_m?: [number, number] }, line: { length_m: number, radius_m: number, density_kg_m3: number, strength_j_kg: number, end_mass_kg: number, end_radius_m?: number }, 
+/**
+ * How far she leans from upright, the way she flies.
+ */
+lean_deg: number, run_s?: number, 
+/**
+ * Which of many equally likely runs.
+ */
+draw?: number, } | { "op": "station_sums", population: number, living?: string, gravity_g?: number, power_w?: number, mass_kg?: number, 
 /**
  * A port (shipyard, dock, refined fuel): the rules' bonus berths.
  */
-port?: boolean, berths?: number, flux_w_m2?: number, frame?: { spin_radius_m?: number, height_m?: number, pyramid?: boolean, reach_m: number, size_m: number }, } | { "op": "built_forms", system: string, at_s?: bigint, 
+port?: boolean, berths?: number, flux_w_m2?: number, frame?: { spin_radius_m?: number, height_m?: number, pyramid?: boolean, reach_m: number, size_m: number }, } | { "op": "built_forms", system: string, audience?: string, at_s?: bigint, 
 /**
  * The star or world to try one at.
  */
@@ -595,7 +837,19 @@ try_form?: { type: string, settings?: Record<string, number> },
 /**
  * The structure standing there that the one tried takes the place of.
  */
-instead_of?: string, } | { "op": "warm_to", world: string, 
+instead_of?: string, } | { "op": "built_ground", system: string, audience?: string, at_s?: bigint, 
+/**
+ * The structure whose ground is wanted.
+ */
+address?: string, 
+/**
+ * The star to try one at.
+ */
+try_at?: string, 
+/**
+ * The one to try: its kind and the figures set.
+ */
+try_form?: { type: string, settings?: Record<string, number> }, } | { "op": "warm_to", world: string, 
 /**
  * The mean surface temperature wanted, K.
  */
@@ -725,7 +979,7 @@ dry_run?: boolean,
  * way keeps what its burns have used, by the rocket law at its exhaust speed, and `tanks` in the reply says
  * what is left. Without it the split is even by change of speed, and a tank the record never set is left alone.
  */
-ship?: unknown, writer?: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_figures", construct: string, at_s: bigint, ship?: unknown, light_to?: string, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_now", construct: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "ships_at", at_s: bigint, audience?: string, fixture?: string, nav?: unknown, system?: string, } | { "op": "hold_flights", source: string, system?: string, logs: unknown[], public?: boolean, 
+ship?: unknown, writer?: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_figures", construct: string, at_s: bigint, ship?: unknown, light_to?: string, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_now", construct: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "ships_at", at_s: bigint, audience?: string, fixture?: string, nav?: unknown, system?: string, follow?: string, } | { "op": "hold_flights", source: string, system?: string, logs: unknown[], public?: boolean, 
 /**
  * What the logs' dates count from: `"origin"` (default, universe
  * seconds) or `"present"` (seconds from the universe's present, as
@@ -779,7 +1033,15 @@ fixture?: string, nav?: unknown, system?: string, at_s: bigint, } | { "op": "poi
 /**
  * The pressure round it, Pa; absent: none, in space.
  */
-outside_pa?: number, at_s: bigint, } | { "op": "destroy_craft", address: string, cause: string, at_m: { [key in string]?: [number, number, number] }, push_m_s2?: number, outside_pa?: number, 
+outside_pa?: number, at_s: bigint, } | { "op": "doors_of", address: string, visitor?: string, at_s: bigint, } | { "op": "ask_door", address: string, 
+/**
+ * The key of the part it is in.
+ */
+door: string, open: boolean, visitor?: string, 
+/**
+ * When that craft is through the door.
+ */
+through_s?: bigint, at_s: bigint, } | { "op": "destroy_craft", address: string, cause: string, at_m: { [key in string]?: [number, number, number] }, push_m_s2?: number, outside_pa?: number, 
 /**
  * Which way it points, where the record does not say.
  */
@@ -824,7 +1086,11 @@ route_tier?: string, at_s: bigint, } | { "op": "roll_profile", program: string, 
  * Also the campaign's own systems that have a place among the
  * stars, wherever they are: `own: [{system, name, star, xyz_pc}]`.
  */
-own?: boolean, } | { "op": "local_stars", centre?: string, position_pc?: [number, number, number], radius_pc?: number, t_myr?: number, systems?: Array<string>, limit?: number, } | { "op": "star_engines", 
+own?: boolean, } | { "op": "local_stars", centre?: string, position_pc?: [number, number, number], radius_pc?: number, t_myr?: number, systems?: Array<string>, limit?: number, 
+/**
+ * How long to follow the stars through the reach, seconds from the date (at most a million years).
+ */
+stream_s?: number, } | { "op": "star_engines", 
 /**
  * The system whose star is pushed.
  */
@@ -918,7 +1184,13 @@ part?: number, } | { "op": "sky_glow", position_pc?: [number, number, number], t
  * so a long picture read is asked as eight short ones and laid end
  * to end. The whole-sky figures are the part's.
  */
-part?: number, } | { "op": "plan_voyage", from: string, 
+part?: number, 
+/**
+ * For a picture that adds the strands of torn galaxies up itself:
+ * the map without them, and `strands` with what they would add
+ * (default false: the whole glow).
+ */
+strands_apart?: boolean, } | { "op": "plan_voyage", from: string, 
 /**
  * Between the stars only: the ship drifts here (`{at_pc, v_km_s}`, as `flight_now` gives them) and starts
  * from there instead of `from`, which is then the star the search is centred on. It stops, turns and goes,
@@ -963,7 +1235,12 @@ evidence?: string, apply?: boolean, } | { "op": "make_thing", address: string, l
  * does until they are shown it; or the address of a thing already
  * there, and it is as known as that. Left out, as what it is under.
  */
-known?: string, } | { "op": "campaign_tags" } | { "op": "read_matter", table?: string, id?: string, } | { "op": "phase_at", substance: string, p_pa: number, t_k: number, } | { "op": "read_reach", constant: string, value?: number, } | { "op": "dressing", scope: string, at_s?: bigint, } | { "op": "adopt_dressing", candidate: string, name?: string, 
+known?: string, } | { "op": "campaign_tags" } | { "op": "tags_in", scope?: string, 
+/**
+ * The date the tags that flows put on are read at; the campaign's
+ * now where left out.
+ */
+at_s?: number | bigint, } | { "op": "edit_tag", id: string, label?: string, about?: string, colour?: string, carries?: { [key in string]: string }, group?: string, group_label?: string, gone?: boolean, } | { "op": "edit_tag_group", id: string, colour?: string, carries?: { [key in string]: string }, } | { "op": "read_matter", table?: string, id?: string, } | { "op": "phase_at", substance: string, p_pa: number, t_k: number, } | { "op": "read_reach", constant: string, value?: number, } | { "op": "dressing", scope: string, at_s?: bigint, } | { "op": "adopt_dressing", candidate: string, name?: string, 
 /**
  * Who knows of it from its first moment: `gm_only`, and no player
  * does until they are shown it; or the address of a thing already

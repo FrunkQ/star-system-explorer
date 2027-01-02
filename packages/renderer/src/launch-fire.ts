@@ -3,7 +3,7 @@
 // the same picture. The flame's width comes from the kernel (`jet_m`, `jet_deg`: a jet held to its nozzle's width in
 // thick air and wide open with none); how bright it is comes from what burns; its length, and how the cloud rolls, are
 // picture values (fudge register, LP3-fire). Pure: launch-scene-gpu.ts draws it.
-import { constant, keyedShare, type AscentPlan, type AscentSample, type RocketBurn } from "../../ui-contract/src/index.ts";
+import { constant, keyedShare, stayed, type AscentPlan, type AscentSample, type RocketBurn } from "../../ui-contract/src/index.ts";
 import { hotGlow, type Daylight } from "./hot-glow.ts";
 import { FLAMES, type Exhaust } from "./landing-film.ts";
 import type { RocketJet } from "./rocket-stages.ts";
@@ -114,6 +114,8 @@ export interface PadFire {
   length_m: number;
   /** The wind there, east and north, m/s. */
   wind: readonly [number, number];
+  /** It leaves a liquid: what is thrown up is that, as spray and vapour, with no smoke in it. */
+  liquid?: boolean;
 }
 /** How many balls the cloud is made of. */
 export const PUFFS = 190;
@@ -132,7 +134,7 @@ export function padCloud(p: AscentPlan, f: PadFire, key: string): (t_s: number) 
   if (lit === undefined || air < 0.05) return () => [];
   const flow = burningAt(p, tel[0]!).reduce((a, k) => a + flowOf(p.rocket.stages[k]!), 0);
   const big = Math.sqrt(flow / BIG_FLOW);
-  const gone = tel.find((s) => s.t_s > 0 && strikes(s.altitude_m, f.length_m) <= 0)?.t_s ?? (p.verdict === "stays-on-the-pad" ? 0 : 20);
+  const gone = tel.find((s) => s.t_s > 0 && strikes(s.altitude_m, f.length_m) <= 0)?.t_s ?? (stayed(p) ? 0 : 20);
   const over = (t: number) => {
     let i = tel.findIndex((s) => s.t_s >= t);
     if (i < 0) i = tel.length - 1;
@@ -141,7 +143,7 @@ export function padCloud(p: AscentPlan, f: PadFire, key: string): (t_s: number) 
   const thrown = Array.from({ length: THROWN }, (_, i) => {
     const u = (n: string) => keyedShare(`${key}/thrown-${i}/${n}`);
     const w = 2 * Math.PI * ((i + u("w")) / THROWN);
-    return { born: lit + 0.15 + 2.6 * u("t"), way: [Math.sin(w), Math.cos(w)] as const, up: 0.5 + u("up"), size: 0.7 + 0.6 * u("s"), white: 0.2 + 0.6 * u("c"), seed: u("seed") };
+    return { born: lit + 0.15 + 2.6 * u("t"), way: [Math.sin(w), Math.cos(w)] as const, up: 0.5 + u("up"), size: 0.7 + 0.6 * u("s"), white: f.liquid ? 1 : 0.2 + 0.6 * u("c"), seed: u("seed") };
   });
   const made = Array.from({ length: PUFFS - THROWN }, (_, i) => {
     const u = (n: string) => keyedShare(`${key}/puff-${i}/${n}`);
@@ -152,7 +154,7 @@ export function padCloud(p: AscentPlan, f: PadFire, key: string): (t_s: number) 
     const turn = led ? (u("turn") - 0.5) * 1.15 : 0;
     const way: [number, number] = [w[0] * Math.cos(turn) - w[1] * Math.sin(turn), w[0] * Math.sin(turn) + w[1] * Math.cos(turn)];
     const hit = strikes(over(born), f.length_m);
-    return { born, way, led, quick: (0.45 + 0.75 * u("v")) * (0.4 + 0.6 * hit), size: 0.7 + 0.7 * u("s"), up: u("up"), lasts: 26 + 40 * u("l"), hit, white: Math.min(1, 0.45 + 0.8 * u("c")), seed: u("seed") };
+    return { born, way, led, quick: (0.45 + 0.75 * u("v")) * (0.4 + 0.6 * hit), size: 0.7 + 0.7 * u("s"), up: u("up"), lasts: 26 + 40 * u("l"), hit, white: f.liquid ? 1 : Math.min(1, 0.45 + 0.8 * u("c")), seed: u("seed") };
   });
   return (t_s) => {
     const out: Puff[] = [];

@@ -15,8 +15,8 @@
   import Afloat from "./Afloat.svelte";
   import { DOCKED_T } from "./afloat-docks.ts";
   import { plainJson } from "./put-base.ts";
-  import { byKind, firstHeightKm, GROUND_KINDS, kindOfDesign, orbitSet, packDesigns, packGroups, placeWords, PLACED_IS_KNOWN, poisFromPlaces, PRESENT_S, putConstructs, readPartsFile, sayNumber, scatterSpots, SCATTER_MOST, sincePresent, spotBeside, systemOfPlace, templatesFor, type BaseSums, type ConstructPlace, type DesignGroup, keptSet, type KeptSet, type ShipDesign, type ConstructTemplate, type GroundSpot, type Json, type MadeFrom, type PointOfInterest, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
-  import { aloftWords, comesToBases, hungUnder, settleSet, type BuildRecipe } from "../../../renderer/src/index.ts";
+  import { byKind, firstHeightKm, GROUND_KINDS, kindOfDesign, orbitSet, packDesigns, packGroups, placeWords, PLACED_IS_KNOWN, poisFromPlaces, PRESENT_S, putConstructs, readPartsFile, sayNumber, scatterSpots, SCATTER_MOST, sincePresent, spotBeside, systemOfPlace, templatesFor, type BaseSums, type ConstructPlace, type DesignGroup, keptSet, type KeptSet, type ShipDesign, type ConstructTemplate, type GroundSpot, type Json, type MadeFrom, type PointOfInterest, type ViewSession, type Workspace, type PartsPalette } from "../../../ui-contract/src/index.ts";
+  import { aloftWords, comesToBases, hungUnder, settleSet, type BuildRecipe, withSizes } from "../../../renderer/src/index.ts";
 
   let {
     session,
@@ -55,6 +55,7 @@
     return k?.set.length ? { set: k } : {};
   };
   // The designs a thing here can be built to: the campaign's own, then its packs'.
+  let palette: PartsPalette | null = null;
   let groupsKept = $state.raw<{ pack: string; group: DesignGroup }[]>([]);
   let designs = $state.raw<{ id: string; label: string; about: string; kind: string; pack: string; set?: KeptSet; build?: BuildRecipe }[]>([]);
   const buildIn = (d: Pick<ShipDesign, "made">) => {
@@ -66,6 +67,7 @@
     void Promise.all([s.designs?.() ?? Promise.resolve({ ok: false as const }), readPartsFile()]).then(([r, file]) => {
       const own = r.ok ? r.designs.map((d) => ({ id: d.id, label: d.name || d.design.name || d.id, about: d.design.about ?? "", kind: kindOfDesign(d.design.class), pack: "your Shipyard", ...setOf(d.design), ...buildIn(d.design) })) : [];
       const theirs = [...packDesigns(s.stack().base), ...(file?.designs ?? []).map((design) => ({ pack: "the parts pack", design }))].map(({ pack, design: d }) => ({ id: d.id, label: d.name || d.id, about: d.about ?? "", kind: kindOfDesign(d.class), pack, ...setOf(d), ...buildIn(d) }));
+      palette = file?.palette ?? null;
       groupsKept = [...packGroups(s.stack().base), ...(file?.groups ?? []).map((group) => ({ pack: "the parts pack", group }))];
       const seen = new Set<string>();
       designs = [...own, ...theirs].filter((d) => !seen.has(d.id) && seen.add(d.id));
@@ -187,7 +189,7 @@
             const spot = settled.spots[i];
             return { from: madeOf(t.design), name: `${label} ${t.name}`, at: i === 0 && !moved ? on : spot ? { ...on, ground: spot } : { ...on, height_km: t.height_km!, ground: undefined }, ...(t.wrecked !== undefined ? { wrecked: t.wrecked } : {}), ...(t.gm_only ? { gm_only: true } : {}) };
           })
-        : chosen.stands && on ? [{ from: chosen.from, name: label, at: on }, ...chosen.stands.set.map((t) => ({ from: { design: { id: `${label}-${t.id}`, kind: "site", label: t.name, made: plainJson({ build: t.build }) } }, name: `${label} ${t.name}`, at: { ...on, ground: spotBeside({ lat_deg: on.ground.lat_deg, lon_deg: on.ground.lon_deg }, on.radius_m, t.east_m, t.north_m) } }))] : null;
+        : chosen.stands && on ? [{ from: chosen.from, name: label, at: on }, ...chosen.stands.set.map((t) => ({ from: { design: { id: `${label}-${t.id}`, kind: "site", label: t.name, made: plainJson(withSizes({ build: t.build }, palette)) } }, name: `${label} ${t.name}`, at: { ...on, ground: spotBeside({ lat_deg: on.ground.lat_deg, lon_deg: on.ground.lon_deg }, on.radius_m, t.east_m, t.north_m) } }))] : null;
     // Whoever lives there has something to drive, and a dock where there is a shore (WC1).
     const down = !on || high ? [] : set ? set.flatMap((s) => (s.at.around === "world" && s.at.ground && !("gm_only" in s) ? [{ name: s.name, design: "design" in s.from ? s.from.design.id : "", at: s.at.ground, ...("design" in s.from && s.from.design.made ? { made: (s.from.design.made as unknown as { build: BuildRecipe }).build } : {}) }] : [])) : spots.length === 1 && "design" in chosen.from && !chosen.vehicle ? [{ name: label, design: chosen.from.design.id, at: on.ground }] : [];
     const came = down.length ? await comesToBases(session, on!, down).catch(() => []) : [];

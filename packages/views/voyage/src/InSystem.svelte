@@ -743,7 +743,7 @@
         <button type="button" class="go" data-next disabled={flying || !current} onclick={nextStop}>{flyingParty ? `Fly ${party?.name} there` : mode === "explore" ? "Next stop: go there" : "Arrive there"}</button>
         {#if visited.length > 1}<button type="button" class="quiet-btn" data-restart onclick={restart}>Back to the start</button>{/if}
         {#if flyingParty}<p class="muted">Fly commits the plan: {party?.name} leaves at its window and the campaign's clock carries it there, watched or not.</p>{/if}
-        <AtWorld {ctx} ask={atAsk} arriving={arriving} name={v ? nameOf(v.to) : undefined} />
+        <AtWorld {ctx} ask={atAsk} arriving={arriving} name={v ? nameOf(v.to) : undefined} arrives_t={v?.legs.at(-1)?.propellant_left_t} />
       {/if}
     {/if}
   </div>

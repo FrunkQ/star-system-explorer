@@ -68,6 +68,11 @@ export interface BellyShip {
   hull: [V3, V3];
   /** Its feet's soles when they are down. */
   feet: V3[];
+  /** Its legs in the order of its feet, where they all slide straight down and can go further both ways (each in and out from where it stands, metres). */
+  legs?: { keys: string[]; in_m: number; out_m: number };
+  /** What it does next once it stands (a ramp let down, its knees bent), its engines as they are: what its maker calls it,
+   * how long it takes, its parts part of the way there, and how much further each leg reaches then (legs' own order, metres). */
+  next?: { name: string; s: number; onTheWay(k: number): ReadonlyMap<string, Matrix4>; lean_m: number[] };
   /** How wide each foot's sole is, and how tall its legs stand, metres. */
   sole_m: { width: number; leg: number };
   /** Its nozzles when they are down: each mouth's middle and radius. */
@@ -99,6 +104,13 @@ function bellShares(q: PlacedPart, at: ArrayLike<number>): number[] | null {
     out.push(bellHeat(BELL_K, v.addScaledVector(way, -along).length(), throat, exit) / BELL_K);
   }
   return out;
+}
+
+/** Things in order round their own middle, seen from above. */
+function roundOf<T>(all: readonly T[], at: (t: T) => V3): T[] {
+  const p = all.map((t) => ({ t, p: at(t) }));
+  const mid = p.reduce((a, q) => a + q.p[0] / p.length, 0);
+  return p.sort((a, b) => Math.atan2(a.p[1], a.p[0] - mid) - Math.atan2(b.p[1], b.p[0] - mid)).map((q) => q.t);
 }
 
 /** The build in both states; null when it has no part on the palette, no feet or no engine to stand it up. */
@@ -166,13 +178,27 @@ export function bellyShip(recipe: BuildRecipe, states: readonly ShipState[], pal
     }
     return { ship: { positions: new Float32Array(pos), normals: new Float32Array(nor), colours: new Float32Array(col), hot: new Float32Array(hot), bells: new Float32Array(bells), coords: new Float32Array(crd), places: new Float32Array(plc), faces: { plate: new Uint32Array(faces.plate), tiles: new Uint32Array(faces.tiles), frames: new Uint32Array(faces.frames), glass: new Uint32Array(faces.glass) }, bounds, moves }, moved };
   };
-  const down = drawn(states[0] ?? null);
-  const up = drawn(states[1] ?? states[0] ?? null);
+  // How it stands and how it meets the air, by name; a craft that has neither named stands in its first and flies in its next.
+  const named = (id: string) => states.find((s) => s.id === id);
+  const stands = named("landed") ?? states[0] ?? null;
+  const flies = named("entry") ?? states[1] ?? stands;
+  const down = drawn(stands);
+  const up = drawn(flies);
   const carried = (key: string, at: V3): V3 => {
     const m = down.moved.get(key);
     return m ? (new Vector3(...at).applyMatrix4(m).toArray() as V3) : at;
   };
-  const legs = placed.filter((q) => q.part.kind === "legs");
+  // In order round the craft, as its footing wants them.
+  const legs = roundOf(placed.filter((q) => q.part.kind === "legs"), (q) => carried(q.key, partToBuild(q, [q.part.shape.length_m / 2, 0, 0])));
+  const slides = legs.map((q): [number, number] | null => {
+    const m = q.part.motion;
+    const at = m?.kind === "slide" ? m.poses[stands?.poses?.[q.key] ?? ""] : undefined;
+    if (!m || at === undefined) return null;
+    const [a, b] = [carried(q.key, partToBuild(q, [0, 0, 0])), carried(q.key, partToBuild(q, [m.axis[0], m.axis[1], m.axis[2]]))];
+    const all = Object.values(m.poses);
+    return a[2] - b[2] > 0.99 * Math.hypot(...m.axis) ? [at - Math.min(...all), Math.max(...all) - at] : null;
+  });
+  const reach = slides.length && slides.every((s) => s && s[0] > 0 && s[1] > 0) ? { keys: legs.map((q) => q.key), in_m: Math.min(...slides.map((s) => s![0])), out_m: Math.min(...slides.map((s) => s![1])) } : null;
   const sole_m = { width: 2 * Math.max(0, ...legs.map((q) => q.part.shape.radius_m)), leg: Math.max(0, ...legs.map((q) => q.part.shape.length_m)) };
   const feet = legs.map((q): V3 => {
     const c = carried(q.key, partToBuild(q, [q.part.shape.length_m / 2, 0, 0]));
@@ -183,8 +209,9 @@ export function bellyShip(recipe: BuildRecipe, states: readonly ShipState[], pal
   const lamps = [...partLamps(placed), ...runningLights(placed, lightsSetting(recipe, placed))].map((l) => ({ ...l, at: carried(l.key, l.at) }));
   const mid = feet.reduce((a, f) => a + f[0] / feet.length, 0);
   const bow: [number, number] = [hi[0] - mid + 0.5, (lo[2] + hi[2]) / 2 - down.ship.bounds[0][2]];
-  const onTheWay = (k: number) => {
-    const { moved } = shipPose(placed, states[1] ?? states[0] ?? null, states[0] ?? null, k);
+  /** Each moving part between two states, carried from where it is with the craft standing. */
+  const between = (a: ShipState | null, b: ShipState | null) => (k: number) => {
+    const { moved } = shipPose(placed, a, b, k);
     const out = new Map<string, Matrix4>();
     for (const key of new Set([...moved.keys(), ...down.moved.keys()])) {
       const back = down.moved.get(key)?.clone().invert() ?? new Matrix4();
@@ -192,6 +219,11 @@ export function bellyShip(recipe: BuildRecipe, states: readonly ShipState[], pal
     }
     return out;
   };
+  const onTheWay = between(flies, stands);
+  const asNow = (to: ShipState) => placed.every((q) => q.part.kind !== "engine" || to.poses?.[q.key] === stands?.poses?.[q.key]);
+  const then = (reach && stands?.to?.map((t) => ({ s: t.s, to: named(t.state) })).find(({ to }) => to && to !== flies && asNow(to))) || null;
+  const pose = (q: PlacedPart, at: ShipState | null) => q.part.motion?.poses[at?.poses?.[q.key] ?? ""] ?? 0;
+  const next = then && { name: then.to!.name ?? then.to!.id, s: then.s ?? 10, onTheWay: between(stands, then.to!), lean_m: legs.map((q) => pose(q, then.to!) - pose(q, stands)) };
   const rooms = litRooms(recipe, placed.filter((q) => !down.moved.has(q.key) && !up.moved.has(q.key)), [], { whole: placed });
-  return { ...(rooms ? { rooms } : {}), onTheWay, entry: up.ship, landed: down.ship, hull: [lo, hi], feet, sole_m, jets, lamps, bow };
+  return { ...(rooms ? { rooms } : {}), onTheWay, entry: up.ship, landed: down.ship, hull: [lo, hi], feet, ...(reach ? { legs: reach } : {}), ...(next ? { next } : {}), sole_m, jets, lamps, bow };
 }

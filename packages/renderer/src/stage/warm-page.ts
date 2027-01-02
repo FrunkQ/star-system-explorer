@@ -1,5 +1,5 @@
 // The page's side of preparing True ahead (warm.ts): when it is quiet, what its device is, and the worker.
-import { deviceCaps, deviceSpeed, onPlacementChange, quality } from "../device.ts";
+import { deviceCaps, quality, speedSettled } from "../device.ts";
 import { clipmapTier, type ClipmapTier } from "../ground-clipmap.ts";
 import { LIBRARY } from "../passes.ts";
 import { LAND_TRUE } from "../recipes.ts";
@@ -25,12 +25,8 @@ function hardware(): boolean {
 /** How the ground is drawn on this device, its speed measured first where it never was (the ground would measure it). */
 async function groundTier(): Promise<ClipmapTier> {
   const caps = await deviceCaps();
-  if (!(await deviceSpeed(caps)))
-    await new Promise<void>((res) => {
-      const off = onPlacementChange(() => (off(), res()));
-      setTimeout(() => (off(), res()), 20_000);
-    });
-  const run = new TrueRun({ recipe: LAND_TRUE, library: LIBRARY, pixels: innerWidth * innerHeight, backend: caps.backend, source: "render.land" });
+  const { backend } = await speedSettled(caps);
+  const run = new TrueRun({ recipe: LAND_TRUE, library: LIBRARY, pixels: innerWidth * innerHeight, backend, source: "render.land" });
   await run.place();
   const { tier } = run.settings();
   run.dispose();

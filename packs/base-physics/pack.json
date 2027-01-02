@@ -109182,6 +109182,121 @@
             "checks": [
               {
                 "finite": true,
+                "min": 1,
+                "port": "lowest",
+                "says": "the lowest point must be a metre or more from the centre, got {}"
+              },
+              {
+                "finite": true,
+                "min": 1,
+                "port": "centre_distance",
+                "says": "the distance from the centre must be a metre or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "G": 4900000000000.0,
+                  "b": 35.1275640366016,
+                  "q": 1752400.0,
+                  "r": 1911400.0,
+                  "s": 1708.072604922647,
+                  "tolerance": 1e-9
+                },
+                {
+                  "G": 42828000000000.0,
+                  "b": 81.67995001405552,
+                  "q": 3389500.0,
+                  "r": 3728450.0,
+                  "s": 3638.2938383013648,
+                  "tolerance": 1e-9
+                },
+                {
+                  "G": 900000000000000.0,
+                  "b": 229.78378847121348,
+                  "q": 9000000.0,
+                  "r": 9900000.0,
+                  "s": 10235.32631438318,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "To come down from orbit you slow down, and only a little: a few dozen metres a second out of thousands. Gravity does the rest, and half a turn later you are low over the ground and going faster than when you began.",
+                "science": "A round orbit at r and the long oval from r down to q share a point. Their speeds there, both from the energy of an orbit, differ by b. At the other end of the oval the craft moves at s, faster than a round orbit there by about as much again."
+              },
+              "formula": "b = sqrt(G / r) - sqrt(2 * G * q / (r * (r + q)))\ns = sqrt(2 * G * r / (q * (r + q)))",
+              "inputs": {
+                "G": {
+                  "kind": "launch.gravity_strength",
+                  "name": "the world's mass times the constant of gravity",
+                  "unit": "m3 s-2"
+                },
+                "q": {
+                  "kind": "launch.lowest",
+                  "name": "how near the centre it is to come",
+                  "unit": "m"
+                },
+                "r": {
+                  "kind": "launch.centre_distance",
+                  "name": "distance of its round orbit from the world's centre",
+                  "unit": "m"
+                }
+              },
+              "name": "The burn that brings a craft down out of its orbit",
+              "outputs": {
+                "b": {
+                  "kind": "flight.leaving_burn",
+                  "name": "speed to take off, half a turn before the lowest point",
+                  "unit": "m s-1"
+                },
+                "s": {
+                  "kind": "flight.lowest_speed",
+                  "name": "its speed at the lowest point",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/C2011-0-69685-1",
+                "text": "Curtis 2014, Orbital Mechanics for Engineering Students",
+                "where": "chapter 6, the first half of a Hohmann transfer"
+              }
+            },
+            "id": "sse.flight.leaving_orbit",
+            "inputs": [
+              {
+                "letter": "G",
+                "port": "gravity_strength"
+              },
+              {
+                "letter": "r",
+                "port": "centre_distance"
+              },
+              {
+                "letter": "q",
+                "port": "lowest"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "b",
+                "port": "leaving_burn"
+              },
+              {
+                "letter": "s",
+                "port": "lowest_speed"
+              }
+            ],
+            "references": [
+              "Curtis, H. D. 2014, Orbital Mechanics for Engineering Students, 3rd edition, Butterworth-Heinemann, chapter 6: Hohmann transfers. doi:10.1016/C2011-0-69685-1"
+            ],
+            "shown": "b = √(μ/r) − √(2 μ q / (r (r + q))), s = √(2 μ r / (q (r + q)))",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
                 "min": 1e-6,
                 "port": "nose_up",
                 "says": "the angle must be above zero, got {}"
@@ -150862,6 +150977,20 @@
         "range": null
       },
       {
+        "description": "speed a craft takes off to come down out of its orbit",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.leaving_burn",
+        "range": null
+      },
+      {
         "description": "time a craft's steering takes to level its path",
         "dim": [
           0,
@@ -151027,6 +151156,20 @@
           0
         ],
         "id": "flight.lowest",
+        "range": null
+      },
+      {
+        "description": "speed of a craft at the lowest point of its way down from orbit",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.lowest_speed",
         "range": null
       },
       {

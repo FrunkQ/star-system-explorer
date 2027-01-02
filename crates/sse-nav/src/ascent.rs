@@ -1284,6 +1284,8 @@ impl Flight<'_> {
                                 z / 1000.0,
                                 a.va
                             )
+                        } else if self.wet.is_some() {
+                            format!("well clear at {:.0} m/s, tipping over", a.va)
                         } else {
                             format!("clear of the tower at {:.0} m/s, tipping over", a.va)
                         },

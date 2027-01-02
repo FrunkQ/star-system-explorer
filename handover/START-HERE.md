@@ -270,6 +270,7 @@ package log. Track letters (AT, XO, GZ and the rest) are for code and logs only,
 | `status/hoppers.md` | HP: a landed craft hops to another place on its world |
 | `status/any-ship.md` | LA: whether and how any craft can land anywhere, from its own parts |
 | `status/dive.md` | DV: ships diving to stations that float in deep air |
+| `status/fuelling.md` | FU: how much fuel to load for a launch or a landing |
 | `status/east-west-climate.md` | East-west climate |
 | `status/climate-zones.md` | Climate zones and extremes |
 | `status/ocean-currents.md` | OC: heat carried by seas |

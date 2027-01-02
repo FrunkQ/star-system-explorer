@@ -262,6 +262,7 @@ jobs:
       - run: node tests/ui/base-maker.e2e.mjs --screens ui-screens/base-maker
       # A drop ship brings a vehicle down, lets it go and leaves without it, a player's screen watching.
       - run: node tests/ui/drop-ship.e2e.mjs --screens ui-screens/drop-ship
+      - run: node tests/ui/ramp-down.e2e.mjs --screens ui-screens/ramp-down
       # A helicopter flown by hand past where the ground used to end, and why one stays down on the Moon.
       - run: node tests/ui/flying.e2e.mjs --screens ui-screens/flying
       - run: node tests/ui/base-afloat.e2e.mjs --screens ui-screens/base-afloat
@@ -416,7 +417,7 @@ jobs:
       matrix:
         include:
           - group: 1
-            tests: body-pictures bookmarks chart-feel clip cluster delivery editing embed foam galaxy galaxy-names galaxy3d groundworks hollows known-replay kernels known takeoff
+            tests: afloat body-pictures bookmarks chart-feel clip cluster delivery editing embed foam galaxy galaxy-names galaxy3d groundworks hollows known-replay kernels known takeoff
             expected: ""
           - group: 2
             tests: any-ship bug-hunt catch find-anywhere for-all-mankind landing-table listen mag pack-systems page-turn party picker place-notes place playbook power reference replay run-through view-controls

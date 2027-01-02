@@ -67,3 +67,14 @@ in True, Tarn drawn as a disc, Look at keeps the frame and the scale, Sky from h
 `window.e2e` gained a from-a-moon step. place, bookmarks, system3d, walk and walks e2e pass; ui:test 1774 pass.
 Headless Sol: the Moon In space draws Earth 28 px and the Sun; Look at Earth by the door turns to it; the link
 reopens it. The Earthrise picture itself still wants the PC (faces read slowly in the cloud browser).
+
+## ERISE4: a press on a far world keeps the frame (10 Dec 2026)
+On the PC (RTX 4070, live site after PR 1066) a press on Earth from the Moon framed Earth, and a short Orbit drag that
+landed on it jumped there. Cause: `pressAt` ran `press`, whose framing ladder frames what it presses (`pressFrames`
+on Explore). A body of the rest of the system now only selects where it is drawn; Frame, Orbit and Enter stay in the
+object menu and the steps strip. `in-space.e2e` presses the planet at the line of sight (red before, green after).
+Seen on the same run, not this package's: no stars in True next to the sunlit Moon and Earth. LT6 draws faint light at
+its true brightness and Auto meters a grey card in sunlight at the selected world, so stars sit about 2000 times under
+the picture's floor; Manual at 30 s shows them (and burns Earth white), as a real camera would. Earth's blocky patches
+at 275 mm come from its world picture (finer tiles), not from this drawing, which hands Earth to the same store and
+asks finer ground by its drawn size like any world.

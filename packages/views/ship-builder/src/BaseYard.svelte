@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { buildOfPlan, isSized, linkWords, linksOf, loadsOf, makeBase, planOfBuild, powerWords, shipsFuelled, storeWords, groundReach, restyled, shellOf, waresOf, withPiece, withPower, type BasePlan, type BuildRecipe, type MadeBase, type SetPiece } from "../../../renderer/src/index.ts";
+  import { withSizes, buildOfPlan, isSized, linkWords, linksOf, loadsOf, makeBase, planOfBuild, powerWords, shipsFuelled, storeWords, groundReach, restyled, shellOf, waresOf, withPiece, withPower, type BasePlan, type BuildRecipe, type MadeBase, type SetPiece } from "../../../renderer/src/index.ts";
   import { designIdOf, designOfSet, PLACED_IS_KNOWN, firstHeightKm, keptSet, kindOfDesign, packDesigns, readBaseSpot, readPartsFile, say, sayNumber, worldRadiusM, type BaseDesignRules, type BaseSpot, type BaseSums, type PartsFile, type RoomStyle, type ShipDesign, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { BasePicture, findBaseSite, FloorPlan, fuelled, POWER_CHOICES, movedApart, putBase, standsApart, withPlan } from "../../constructs/src/index.ts";
 
@@ -203,7 +203,7 @@
     const [base, ...rest] = now.pieces;
     const fuel = fuelled(power);
     const { compound: _, made: __, ...words } = (mine.find((d) => d.id === id) ?? {}) as Partial<ShipDesign>;
-    const next = designOfSet(id, label, { ...base!.recipe, name: label }, { people: crowd(), ...(fuel.length ? { power: fuel } : {}), set: rest.map((p) => ({ id: p.id, ...(p.design ? { design: p.design } : {}), name: p.name.trim(), build: p.recipe, east_m: p.east_m, north_m: p.north_m })) }, words);
+    const next = withSizes(designOfSet(id, label, { ...base!.recipe, name: label }, { people: crowd(), ...(fuel.length ? { power: fuel } : {}), set: rest.map((p) => ({ id: p.id, ...(p.design ? { design: p.design } : {}), name: p.name.trim(), build: p.recipe, east_m: p.east_m, north_m: p.north_m })) }, words), palette);
     const r = await session.keepDesign(next);
     busy = false;
     if (!r.ok) return void (note = `${label} was not kept: ${r.message}.`);

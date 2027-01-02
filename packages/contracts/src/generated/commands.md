@@ -1702,10 +1702,40 @@ S5's descent scene: survey a world as `survey_surface` does (a `fixture`, or a `
 | `lat_deg` | number (degrees) | required |  |
 | `lon_deg` | number (degrees) | required |  |
 | `entry` | EntryState | optional |  |
-| `deck` | Deck | optional | GC2: a built deck at the site, judged in place of the bare ground. |
+| `deck` | Deck | optional | GC2: a built deck at the site, judged in place of the bare ground. With `length_m` it is a runway, `radius_m` half its width: what rolls to a stop must do it in that length. |
 | `rough` | list of RoughAir | optional | The rough air on the way down (the weather column's bands, metres above the site): the answer then has `ride`, how far the craft rocks and how hard it is jolted at each telemetry line. |
 | `blast` | Blaster | optional | LB1: the ship's nozzles (each one's mouth and their number, how far from the middle they stand, their height above the feet) and its feet: the answer then has `blast`, what the landing does to open ground (a swept dish, a pit, the widest stone rolled away, how far the feet sink), or null where it leaves no mark (a deck, a liquid, no engine, not landed). |
 | `splash` | Splash | optional | FL1: the hull that meets the liquid, where the site is a sea, a lake or a river, and how far it hangs from upright: the answer then has `splash` (how hard it is stopped, whether it floats, which way up, and how it bobs until it lies still) and a verdict of splashed-down, sinks or broken-by-the-splash. Left out: a site under a liquid is no place to land. |
+| `loads` | Ask | optional | FU1: fly it at a range of fuel loads instead of once. The answer then has `fuelling` in place of the flight: each load with what it burns and what it leaves, and the loads worth naming (`least`, `fill` with the reserve left, `most_left`, `heaviest`). With `flights` it stops early; give `flown` back to go on. |
+| `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
+
+## `plan_visit`
+
+LA10: a whole visit to a place on a world: down from orbit with its cargo, and back up again. `craft` is `{design}` or `{build}`, judged on its own parts, or a lander as in `plan_descent`. It comes down with `propellant_kg` aboard (absent: what its maker has it land with, else full tanks) and `cargo_down_kg`, may be given `refuel_kg` there, and goes up with `cargo_up_kg`. `up` is the rocket it goes up as, where part of it stays behind (stages as in `plan_ascent`; absent: the whole craft, on the engines that hold it up). `deck` is the pad or runway there. It leaves and comes back to one round orbit, `orbit_m` over the mean radius (absent: where trips between worlds park, raised clear of the air), and the burn out of it is counted. The answer has `can` (yes, no or unknown) and `words`, what is left at each step, and where it cannot get back on what it has, `needs_kg`: the least it must be given there to do it.
+
+- heavy, reads; needs seat; settling
+- Answers: `visit_planned`
+- Edge: a plan_descent and up to six plan_ascents of the same surveyed world (a few seconds native, longer out of air as deep as Titan's)
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | optional |  |
+| `body` | text | optional |  |
+| `fixture` | text | optional |  |
+| `at_s` | date (universe seconds) | optional |  |
+| `options` | SurveyOptions | optional |  |
+| `quick` | true or false | optional |  |
+| `craft` | any JSON | required |  |
+| `lat_deg` | number (degrees) | required |  |
+| `lon_deg` | number (degrees) | required |  |
+| `propellant_kg` | number (kilograms) | optional |  |
+| `cargo_down_kg` | number (kilograms) | optional |  |
+| `cargo_up_kg` | number (kilograms) | optional |  |
+| `refuel_kg` | number (kilograms) | optional |  |
+| `up` | any JSON | optional |  |
+| `deck` | Deck | optional |  |
+| `heading_deg` | number (degrees) | optional |  |
+| `orbit_m` | number (metres) | optional |  |
 | `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `float_craft`
@@ -1755,6 +1785,7 @@ LP1's climb, the landing's mirror: survey a world as `plan_descent` does, stand 
 | `orbit_m` | number (metres) | optional | The orbit's height above the world's mean radius, m (default the lowest clear of the air). |
 | `pad_height_m` | number (metres) | optional | Height of the pad's table above the ground, m. |
 | `afloat` | true or false | optional | FL2: it stands in the liquid at the place in place of a pad, on ballast if it needs it to stay upright, lets the ballast go and lights its engines under the surface. The answer then has `afloat`. |
+| `loads` | Ask | optional | FU1: fly it at a range of fuel loads instead of once. The answer then has `fuelling` in place of the flight: each load with what it burns and what it leaves, and the loads worth naming (`least`, `fill` with the reserve left, `most_left`, `heaviest`). With `flights` it stops early; give `flown` back to go on. |
 | `aloft` | any JSON | optional | LA5: it leaves from the air in place of a pad, let go by what held it up: `{height_m}` over the ground, or a craft as `plan_descent`'s `lander` gives one (`{design}`, `{build}`), from where its own gas bag holds it. The answer then has `aloft`. |
 | `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
@@ -2416,6 +2447,33 @@ HL1: one craft towing another, or a lump of stated mass, on a line in empty spac
 | `meet_m` | number (metres) | optional | How near the line's two ends may come before the craft touch, m. |
 | `run_s` | number (seconds) | required |  |
 
+## `plan_dive`
+
+DV1: a dive from a craft's parking orbit to a level in a world's air, a stop there, and the climb back: whether it can, in words, with the fuel and time each way, how its hull stands the pressure and the warmth, and what it gains by filling up. Any craft, any world with air. Too deep is told, never refused.
+
+- heavy, reads; needs seat; settling
+- Answers: `dive_planned`
+- Edge: the world's own conditions, one way down and up to three climbs (a second native)
+
+| argument | type | | what |
+|---|---|---|---|
+| `world` | text | required | The world: its address, or a weather fixture's name. |
+| `lat` | number | optional |  |
+| `bar` | number | optional | How deep: the pressure of the level. Absent: where `station` floats, or where `ship` is in the air. |
+| `station` | text | optional | The station it goes to, by address: its level, and where over the world it is as the craft gets there. |
+| `ship` | text | optional | The craft's own address: it leaves and comes back to the orbit it goes round in, and in the air already (or docked to something there) only the climb is planned. |
+| `ahead` | true or false | optional | It comes from a parking orbit it is not in yet, on a journey planned ahead: where the record has it is not asked. |
+| `lon` | number | optional | Over what longitude it is to get to its level (default 0). |
+| `start_s` | integer (seconds) | optional | When it starts down, or up (default `at_s`). |
+| `craft` | any JSON | required | The craft, as `plan_descent`'s `lander` gives one. |
+| `aboard_t` | number (tonnes) | optional | What it has aboard in its parking orbit, t (default full). |
+| `docked` | true or false | optional | It hangs on a station there, its engines at rest; else they hold it up. |
+| `takes_t` | number (tonnes) | optional | The most propellant it can take on there, t (default none). |
+| `stays_s` | number (seconds) | optional |  |
+| `parking_radii` | number | optional | The parking orbit, in the world's radii from its middle (default the one `ship` is in, else the planner's). |
+| `at_s` | date (universe seconds) | optional |  |
+| `true_limit` | true or false | optional | Tell where its hull really gives way too: the GM's alone, refused to any other seat. Without it only its makers' rating is told. |
+
 ## `hang_line`
 
 HL1: a ship held low over a world on her engines, leaning the way she flies, with a line let down into its air: the speed her lean goes with, how the line lies and how hard it pulls, what stirs the air there, and with `run_s` that many seconds of how they shake (moments of rock, jolt and pull, and the line's shapes).
@@ -2551,6 +2609,8 @@ BM1: what a base on the ground needs of its people and its spot: the wall that h
 | `wares` | list of text | optional | Which of the rules' `stores.wares` its people work at, by id: what a gas field, a refinery or a mine keeps till a ship takes it. |
 | `aloft_bar` | number | optional | It floats in the world's air (BM4) at this pressure, bar; 0 asks for the level as warm as its people keep it. The air there stands in for the ground's, and the answer's `aloft` says what it is. |
 | `fill` | text | optional | What its envelope is filled with, one of the rules' `float.fills`; left out, the first that lifts enough. |
+| `hangs_t` | number (tonnes) | optional | Something already made that hangs under the envelope (DV2), t: a station or a ship given one; with no people asked for, that alone. |
+| `docks_t` | number (tonnes) | optional | What craft may weigh, docked to it at once, t: its envelope holds them up as well. |
 | `links` | list of text | optional | What its dishes are for (BM7), ids of the rules' `radio.links`: who it talks to and what it listens for. The answer's `links` say how many dishes each takes and how wide; one whose distance is a share of the world's own from its star needs the `world`. |
 
 ## `log_flight`
@@ -3079,6 +3139,37 @@ DS1: how near a craft's hull is to coming apart: every joint between two parts, 
 | `at_m` | map | optional |  |
 | `push_m_s2` | number (m/s²) | optional |  |
 | `outside_pa` | number | optional | The pressure round it, Pa; absent: none, in space. |
+| `at_s` | date (universe seconds) | required |  |
+
+## `doors_of`
+
+DK2: a craft's or a building's doors that another can go through, as they stand at `at_s`: open, shut or moving, and whether each opens by itself for a visitor. With `visitor`, how that craft goes behind each, from the sizes kept on the two designs; `fit` is null where either is not known yet, which is never a no. Who is inside now is not counted here.
+
+- light, reads; needs seat; settling
+- Answers: `doors_are`
+- Edge: one pass over a build's parts, and a door's walls each way round
+
+| argument | type | | what |
+|---|---|---|---|
+| `address` | address | required |  |
+| `visitor` | text | optional |  |
+| `at_s` | date (universe seconds) | required |  |
+
+## `ask_door`
+
+DK2: ask one door to open or shut, nothing else on the craft moving. It takes its own time; `there_s` is when it is done. By hand it stays as it is left. For a craft that comes or goes (`visitor`, its address) it opens, and shuts by itself from `through_s`, or from the last one's with several; with no `through_s` it stays open until that craft asks again, with one or with `open: false`. A door open already, by hand or by the craft's state, is left alone. One the game master keeps shut answers `granted: false` with the reason in words, and nothing is written.
+
+- light, writes (shared); touches system, flights, record; needs gm; settling
+- Answers: `door_asked`
+- Edge: one universe event, and one for each later ask of its doors already written
+
+| argument | type | | what |
+|---|---|---|---|
+| `address` | address | required |  |
+| `door` | text | required | The key of the part it is in. |
+| `open` | true or false | required |  |
+| `visitor` | text | optional |  |
+| `through_s` | integer (seconds) | optional | When that craft is through the door. |
 | `at_s` | date (universe seconds) | required |  |
 
 ## `destroy_craft`

@@ -2547,6 +2547,121 @@
    }
   },
   {
+   "id": "sse.flight.leaving_orbit",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "gravity_strength",
+     "letter": "G"
+    },
+    {
+     "port": "centre_distance",
+     "letter": "r"
+    },
+    {
+     "port": "lowest",
+     "letter": "q"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "leaving_burn",
+     "letter": "b"
+    },
+    {
+     "port": "lowest_speed",
+     "letter": "s"
+    }
+   ],
+   "checks": [
+    {
+     "port": "lowest",
+     "min": 1,
+     "finite": true,
+     "says": "the lowest point must be a metre or more from the centre, got {}"
+    },
+    {
+     "port": "centre_distance",
+     "min": 1,
+     "finite": true,
+     "says": "the distance from the centre must be a metre or more, got {}"
+    }
+   ],
+   "references": [
+    "Curtis, H. D. 2014, Orbital Mechanics for Engineering Students, 3rd edition, Butterworth-Heinemann, chapter 6: Hohmann transfers. doi:10.1016/C2011-0-69685-1"
+   ],
+   "shown": "b = √(μ/r) − √(2 μ q / (r (r + q))), s = √(2 μ r / (q (r + q)))",
+   "equation": {
+    "name": "The burn that brings a craft down out of its orbit",
+    "formula": "b = sqrt(G / r) - sqrt(2 * G * q / (r * (r + q)))\ns = sqrt(2 * G * r / (q * (r + q)))",
+    "inputs": {
+     "G": {
+      "kind": "launch.gravity_strength",
+      "unit": "m3 s-2",
+      "name": "the world's mass times the constant of gravity"
+     },
+     "r": {
+      "kind": "launch.centre_distance",
+      "unit": "m",
+      "name": "distance of its round orbit from the world's centre"
+     },
+     "q": {
+      "kind": "launch.lowest",
+      "unit": "m",
+      "name": "how near the centre it is to come"
+     }
+    },
+    "outputs": {
+     "b": {
+      "kind": "flight.leaving_burn",
+      "unit": "m s-1",
+      "name": "speed to take off, half a turn before the lowest point"
+     },
+     "s": {
+      "kind": "flight.lowest_speed",
+      "unit": "m s-1",
+      "name": "its speed at the lowest point"
+     }
+    },
+    "source": {
+     "text": "Curtis 2014, Orbital Mechanics for Engineering Students",
+     "doi": "10.1016/C2011-0-69685-1",
+     "where": "chapter 6, the first half of a Hohmann transfer"
+    },
+    "explain": {
+     "curious": "To come down from orbit you slow down, and only a little: a few dozen metres a second out of thousands. Gravity does the rest, and half a turn later you are low over the ground and going faster than when you began.",
+     "science": "A round orbit at r and the long oval from r down to q share a point. Their speeds there, both from the energy of an orbit, differ by b. At the other end of the oval the craft moves at s, faster than a round orbit there by about as much again."
+    },
+    "examples": [
+     {
+      "G": 4900000000000.0,
+      "r": 1911400.0,
+      "q": 1752400.0,
+      "b": 35.1275640366016,
+      "s": 1708.072604922647,
+      "tolerance": 1e-09
+     },
+     {
+      "G": 42828000000000.0,
+      "r": 3728450.0,
+      "q": 3389500.0,
+      "b": 81.67995001405552,
+      "s": 3638.2938383013648,
+      "tolerance": 1e-09
+     },
+     {
+      "G": 900000000000000.0,
+      "r": 9900000.0,
+      "q": 9000000.0,
+      "b": 229.78378847121348,
+      "s": 10235.32631438318,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.flight.belly_first",
    "version": "1.0.0",
    "cost": "trivial",

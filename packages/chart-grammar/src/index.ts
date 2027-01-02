@@ -54,6 +54,7 @@ export { default as GlassSlider } from "./GlassSlider.svelte";
 export { crtGlass, curvedGlass } from "./crt-glass.svelte.ts";
 export { oldScreens } from "./old-screens.svelte.ts";
 export { speedMarks } from "./speed-marks.svelte.ts";
+export { default as FuelLoads } from "./FuelLoads.svelte";
 export { default as SpeedMark } from "./SpeedMark.svelte";
 export { default as Legend } from "./Legend.svelte";
 export { markExtent, markPattern } from "./extent.ts";

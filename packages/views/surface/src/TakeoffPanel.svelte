@@ -3,19 +3,24 @@
   watch it go. The bar under the film is the landing's: who is looking, the moment, and how fast.
 -->
 <script lang="ts">
-  import { ASCENT_WORDS, say, sayNumber, type PartsPalette } from "../../../ui-contract/src/index.ts";
-  import { PAD_LOOKS, PAD_WORDS, TAKEOFF_CAMERAS, TAKEOFF_CAMERA_WORDS, type PadLook } from "../../../renderer/src/index.ts";
+  import { ASCENT_WORDS, say, stayed, sayNumber, type PartsPalette } from "../../../ui-contract/src/index.ts";
+  import { LAUNCH_LOOKS, LAUNCH_WORDS, TAKEOFF_CAMERAS, TAKEOFF_CAMERA_WORDS, type LaunchLook } from "../../../renderer/src/index.ts";
   import { padOf, rocketsIn, type Takeoff, type TakeoffChoice } from "./takeoff.svelte.ts";
 
-  let { takeoff, packs, palette, onstand, onchange, onclose }: { takeoff: Takeoff; packs: readonly { id: string }[]; palette: PartsPalette | null; onstand: () => void; onchange: () => void; onclose: () => void } = $props();
+  import { FuelLoads } from "../../../chart-grammar/src/index.ts";
+  import type { FuelReader } from "../../../ui-contract/src/index.ts";
+
+  let { takeoff, reads, packs, palette, liquid = false, onstand, onchange, onclose }: { takeoff: Takeoff; /** Who flies it at other fuel loads. */ reads?: FuelReader; packs: readonly { id: string }[]; palette: PartsPalette | null; /** The place is open liquid: a rocket may stand in it. */ liquid?: boolean; onstand: () => void; onchange: () => void; onclose: () => void } = $props();
 
   const held = $derived(palette ? rocketsIn(packs, palette) : null);
   let find = $state("");
   const shown = $derived((held?.rockets ?? []).filter((r) => r.name.toLowerCase().includes(find.trim().toLowerCase())).slice(0, 200));
   let picked = $state("");
+  let weighing = $state(false);
   const choice = $derived(shown.find((r) => r.id === picked) ?? shown.find((r) => /saturn v/i.test(r.name)) ?? shown[0] ?? null);
-  let picks = $state<PadLook | null>(null);
-  const look = $derived<PadLook>(picks ?? padOf(choice));
+  let picks = $state<LaunchLook | null>(null);
+  const looks = $derived(LAUNCH_LOOKS.filter((l) => l !== "afloat" || liquid));
+  const look = $derived<LaunchLook>(picks && looks.includes(picks) ? picks : padOf(choice));
   let said = $state("");
   async function stand() {
     if (!choice) return;
@@ -34,7 +39,7 @@
     if (!p) return takeoff.planning ? "Working out its climb…" : "";
     const o = p.ascent.outcome;
     const push = `it pushes ${sayNumber(o.thrust_to_weight, 3)} times its own weight`;
-    return p.verdict === "stays-on-the-pad" ? `${ASCENT_WORDS[p.verdict]}: ${push}.` : `${ASCENT_WORDS[p.verdict] ?? p.verdict}: ${push}, ${say(o.max_q_pa, "pressure").text} of wind at its worst, ${sayNumber(o.peak_g, 2)} g at the most.${takeoff.home ? ` Its first stage comes back to the arms ${Math.round(takeoff.home.from_s + (takeoff.home.path.at(-1)?.[0] ?? 0))} seconds after it leaves.` : takeoff.homeSays ? ` Its first stage does not come home: ${takeoff.homeSays}.` : ""}`;
+    return stayed(p) ? `${ASCENT_WORDS[p.verdict]}: ${push}.` : `${ASCENT_WORDS[p.verdict] ?? p.verdict}: ${push}, ${say(o.max_q_pa, "pressure").text} of wind at its worst, ${sayNumber(o.peak_g, 2)} g at the most.${takeoff.home ? ` Its first stage comes back to the arms ${Math.round(takeoff.home.from_s + (takeoff.home.path.at(-1)?.[0] ?? 0))} seconds after it leaves.` : takeoff.homeSays ? ` Its first stage does not come home: ${takeoff.homeSays}.` : ""}`;
   });
 </script>
 
@@ -53,19 +58,27 @@
   {:else}
     {#if held.rockets.length > 12}<label>Find <input type="search" size="10" bind:value={find} data-rocket-find /></label>{/if}
     <label>Rocket <select value={choice?.id} onchange={(e) => (picked = e.currentTarget.value)} data-rocket-pick>{#each shown as r (r.id)}<option value={r.id}>{r.name}</option>{/each}</select></label>
-    <label>Pad <select value={look} onchange={(e) => (picks = e.currentTarget.value as PadLook)} title={PAD_WORDS[look].says} data-pad-pick>{#each PAD_LOOKS as l (l)}<option value={l}>{PAD_WORDS[l].label}</option>{/each}</select></label>
+    <label>Pad <select value={look} onchange={(e) => (picks = e.currentTarget.value as LaunchLook)} title={LAUNCH_WORDS[look].says} data-pad-pick>{#each looks as l (l)}<option value={l}>{LAUNCH_WORDS[l].label}</option>{/each}</select></label>
     <button onclick={() => void stand()} disabled={!choice} data-rocket-stand>{takeoff.standing ? "Stand this one instead" : "Stand it here"}</button>
     {#if takeoff.standing}
       <button onclick={() => (takeoff.launch(), onchange())} disabled={!takeoff.plan} data-rocket-launch>{takeoff.gone ? "Launch it again" : "Launch"}</button>
+      {#if reads?.fuelLoads && takeoff.asked}<button onclick={() => (weighing = !weighing)} aria-expanded={weighing} title="Fly it at other fuel loads: how little gets it to orbit, and when more is only extra weight" data-rocket-fuel>How much fuel?</button>{/if}
       <button onclick={() => (takeoff.leave(), onchange())} data-rocket-away>Take it away</button>
     {/if}
   {/if}
   {#if choice?.worked_out}<span class="says" data-rocket-worked-out>Its nose cone is worked out from its top stage. Its launch record doesn't list one.</span>{/if}
   <button onclick={onclose} data-rockets-close>Close</button>
+  {#if weighing && reads && takeoff.asked}<div class="fuel"><FuelLoads reader={reads} trip={{ way: "up", ...takeoff.asked }} aboard_kg={takeoff.asked.rocket.stages.reduce((sum, s) => sum + s.propellant_kg, 0)} note={takeoff.asked.rocket.stages.length > 1 ? "Every stage is filled to the same share." : ""} /></div>{/if}
   {#if said || words}<span class="says" role="status" data-rocket-says>{said || words}</span>{/if}
 {/if}
 
 <style>
+  .fuel {
+    flex-basis: 100%;
+    min-width: 0;
+    padding: 8px 12px;
+    background: var(--sse-ground);
+  }
   .views {
     display: flex;
     flex-wrap: wrap;
