@@ -1,7 +1,7 @@
 // SB3: small bodies' figures as meshes.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CRATER_DEPTH, craterHeight, cratersOf, figureRadius, meanRadius, seedOf, smallBodyColour, smallBodyMesh, smallBodyShape, type SmallFigure } from "../src/small-body.ts";
+import { CRATER_DEPTH, craterHeight, cratersOf, figureRadius, meanRadius, seedOf, smallBodyColour, smallBodyMesh, smallBodyOutline, smallBodyShape, type SmallFigure } from "../src/small-body.ts";
 
 const itokawa: SmallFigure = { kind: "irregular", axes_m: [267, 147, 104], lobes: [], relief: 0.1, albedo: 0.25, weathering: 0.5 };
 // Arrokoth-like: two flattened lobes touching, the larger on the left of the barycentre.
@@ -90,4 +90,23 @@ test("a lump carries craters at saturation: one about as wide as its radius, som
   const shape = smallBodyShape(f, "u:home/sys:sol/body:3/body:0");
   const plain = figureRadius(f, c.at) / meanRadius(f);
   assert.ok(shape.mean(c.at) < plain - 0.12, `${shape.mean(c.at)} against ${plain}`);
+});
+
+test("the flat outline is the lump's own silhouette from over its pole, long axis across (issue 1564)", () => {
+  const key = "u:t/sys:0/cloud:0/obj:9";
+  const smooth = smallBodyOutline({ ...itokawa, relief: 0 }, key);
+  const R = meanRadius(itokawa);
+  assert.ok(Math.abs(Math.max(...smooth.map(([x]) => x)) * R - 267) < 267 * 0.12, "its long end, within its craters");
+  assert.ok(Math.abs(Math.max(...smooth.map(([, y]) => y)) * R - 147) < 147 * 0.15, "its waist");
+  // No point of the mesh lies outside it: at each bearing of the mesh, the outline reaches as far.
+  const m = smallBodyMesh(itokawa, key, 48);
+  const o = smallBodyOutline(itokawa, key, 48);
+  for (let k = 0; k < m.positions.length; k += 3) {
+    const [x, y] = [m.positions[k]!, m.positions[k + 1]!];
+    const i = Math.round((Math.atan2(y, x) * 48) / (2 * Math.PI) + 48) % 48;
+    assert.ok(Math.hypot(x, y) <= Math.hypot(...o[i]!) + 0.02, `${x} ${y}`);
+  }
+  // Two lobes show a neck.
+  const two = smallBodyOutline(arrokoth, key).map((p) => Math.hypot(...p));
+  assert.ok(Math.min(...two) < 0.75 * Math.max(...two));
 });
