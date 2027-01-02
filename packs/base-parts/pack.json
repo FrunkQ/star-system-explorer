@@ -18296,6 +18296,13 @@
         "src": "geometry",
         "mark": "derived",
         "why": "worked out from its outlines"
+       },
+       "mass_t": {
+        "v": 6.2,
+        "unit": "t",
+        "src": "authored",
+        "mark": "cited",
+        "why": "ours: the light drop ship's hold (1.3 t at 17 m long) grown by area to 37 m, as a skin and frame grow: the bay, its door, the hull's main frame, and the plates, ducts, engine arms and docking ports fixed to it"
        }
       },
       "points": [
@@ -101925,6 +101932,7 @@
          "clock_deg": 0,
          "along": 0.3515625,
          "out_m": -12.4,
+         "mass_in": "hold",
          "paint": "#545B57"
         },
         {
@@ -101934,21 +101942,24 @@
          "place": "hull",
          "clock_deg": 0,
          "along": 0.3515625,
-         "out_m": -12.4
+         "out_m": -12.4,
+         "mass_in": "hold"
         },
         {
          "key": "dock-top",
          "part": "docking-port",
          "on": "cabin",
          "place": "port",
-         "point": "top"
+         "point": "top",
+         "mass_in": "hold"
         },
         {
          "key": "dock-belly",
          "part": "docking-port-sinking",
          "on": "cabin",
          "place": "port",
-         "point": "belly"
+         "point": "belly",
+         "mass_in": "hold"
         },
         {
          "key": "tiles",
@@ -101974,6 +101985,7 @@
          "on": "tail",
          "place": "front",
          "sink_m": 8.0,
+         "mass_in": "hold",
          "paint": "#454B49"
         },
         {
@@ -101982,6 +101994,7 @@
          "on": "tank",
          "place": "front",
          "sink_m": 2.2,
+         "mass_in": "hold",
          "paint": "#454B49"
         },
         {
@@ -102310,6 +102323,7 @@
          "clock_deg": 0,
          "along": 0.3515625,
          "out_m": -12.4,
+         "mass_in": "hold",
          "paint": "#545B57"
         },
         {
@@ -102319,21 +102333,24 @@
          "place": "hull",
          "clock_deg": 0,
          "along": 0.3515625,
-         "out_m": -12.4
+         "out_m": -12.4,
+         "mass_in": "hold"
         },
         {
          "key": "dock-top",
          "part": "docking-port",
          "on": "cabin",
          "place": "port",
-         "point": "top"
+         "point": "top",
+         "mass_in": "hold"
         },
         {
          "key": "dock-belly",
          "part": "docking-port-sinking",
          "on": "cabin",
          "place": "port",
-         "point": "belly"
+         "point": "belly",
+         "mass_in": "hold"
         },
         {
          "key": "tiles",
@@ -102359,6 +102376,7 @@
          "on": "tail",
          "place": "front",
          "sink_m": 8.0,
+         "mass_in": "hold",
          "paint": "#454B49"
         },
         {
@@ -102367,6 +102385,7 @@
          "on": "tank",
          "place": "front",
          "sink_m": 2.2,
+         "mass_in": "hold",
          "paint": "#454B49"
         },
         {

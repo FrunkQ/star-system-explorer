@@ -34602,8 +34602,8 @@
          "clock_deg": 0,
          "along": 0.3515625,
          "out_m": -5.697297,
-         "paint": "#545B57",
          "mass_in": "hold",
+         "paint": "#545B57",
          "length_m": 17.0,
          "radius_m": 2.848649
         },
@@ -34661,8 +34661,8 @@
          "on": "tail",
          "place": "front",
          "sink_m": 3.675676,
-         "paint": "#454B49",
          "mass_in": "hold",
+         "paint": "#454B49",
          "length_m": 2.297297,
          "radius_m": 2.848649
         },
@@ -34672,8 +34672,8 @@
          "on": "tank",
          "place": "front",
          "sink_m": 1.010811,
-         "paint": "#454B49",
          "mass_in": "hold",
+         "paint": "#454B49",
          "length_m": 2.297297,
          "radius_m": 2.848649
         },

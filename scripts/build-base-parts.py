@@ -1055,7 +1055,8 @@ def armour_parts():
     L = drop_ship.LONG
     part("armour-tail", "armoured hull, tail tank", "tank", 5.5, 8.5, R, [S.hull(5.5, 14)], **tank)
     part("armour-tank", "armoured hull, tank section", "tank", 14, 12.8, R, [S.hull(14, 26.8)], **tank)
-    part("armour-hold", "armoured hull, cargo hold", "bay", 0, drop_ship.HOLD_TO, R, drop_ship.hold(), volume=True)
+    part("armour-hold", "armoured hull, cargo hold", "bay", 0, drop_ship.HOLD_TO, R, drop_ship.hold(), volume=True,
+         figures={"mass_t": fig(6.2, "t", "authored", why="ours: the light drop ship's hold (1.3 t at 17 m long) grown by area to 37 m, as a skin and frame grow: the bay, its door, the hull's main frame, and the plates, ducts, engine arms and docking ports fixed to it")})
     part("armour-cabin", "armoured hull, cabin", "habitat", 26.8, 5.2, R, S.cabin(), volume=True, more_points=drop_ship.docks(1))
     part("armour-nose", "armoured hull, nose", "shell", 32, 5.0, R, S.nose())
     part("armour-plates", "armoured hull, its bolted plates", "shell", 0, L, R, S.armour())
@@ -1340,13 +1341,14 @@ LANDER_DESIGNS = [
                {"key": "tank", "part": "armour-tank", "on": "tail", "place": "front", "paint": "#545B57"},
                {"key": "cabin", "part": "armour-cabin", "on": "tank", "place": "front", "paint": "#545B57"},
                {"key": "nose", "part": "armour-nose", "on": "cabin", "place": "front", "paint": "#4C5350"},
-               *[{"key": k, "part": p, "on": "tank", "place": "hull", "clock_deg": 0, "along": round((18.5 - 14) / 12.8, 9), "out_m": -12.4, **c} for k, p, c in (("plates", "armour-plates", {"paint": "#545B57"}), ("works", "armour-works", {}))],
-               {"key": "dock-top", "part": "docking-port", "on": "cabin", "place": "port", "point": "top"},
-               {"key": "dock-belly", "part": "docking-port-sinking", "on": "cabin", "place": "port", "point": "belly"},
+               # What is fixed to the hull's frame is in what the hold weighs, so it is not weighed again as a shell of its own.
+               *[{"key": k, "part": p, "on": "tank", "place": "hull", "clock_deg": 0, "along": round((18.5 - 14) / 12.8, 9), "out_m": -12.4, "mass_in": "hold", **c} for k, p, c in (("plates", "armour-plates", {"paint": "#545B57"}), ("works", "armour-works", {}))],
+               {"key": "dock-top", "part": "docking-port", "on": "cabin", "place": "port", "point": "top", "mass_in": "hold"},
+               {"key": "dock-belly", "part": "docking-port-sinking", "on": "cabin", "place": "port", "point": "belly", "mass_in": "hold"},
                {"key": "tiles", "part": "belly-tiles", "on": "tank", "place": "hull", "clock_deg": 180, "along": round((18.5 - 14) / 12.8, 9), "out_m": -12.4, "paint": "#303234"},
                {"key": "fins", "part": "tail-fins", "on": "hold", "place": "front", "sink_m": 3.0, "paint": "#454B49"},
-               {"key": "arms-aft", "part": "engine-arms", "on": "tail", "place": "front", "sink_m": 14 - drop_ship.ARMS[0], "paint": "#454B49"},
-               {"key": "arms-fore", "part": "engine-arms", "on": "tank", "place": "front", "sink_m": round(26.8 - drop_ship.ARMS[1], 6), "paint": "#454B49"},
+               {"key": "arms-aft", "part": "engine-arms", "on": "tail", "place": "front", "sink_m": 14 - drop_ship.ARMS[0], "mass_in": "hold", "paint": "#454B49"},
+               {"key": "arms-fore", "part": "engine-arms", "on": "tank", "place": "front", "sink_m": round(26.8 - drop_ship.ARMS[1], 6), "mass_in": "hold", "paint": "#454B49"},
                *[x for k, on, sink in (("aft", "tail", 14 - drop_ship.PODS[0]), ("fore", "tank", 26.8 - drop_ship.PODS[1])) for side, c in (("right", 90), ("left", 270)) for x in (
                    {"key": f"engine-{k}-{side}", "part": "engine-particle-bed", "on": on, "place": "front", "sink_m": round(sink, 6), "ring_m": 9.4, "clock_deg": c, "paint": "#5D6460"},
                    {"key": f"plate-{k}-{side}", "part": "pod-tiles", "on": f"engine-{k}-{side}", "place": "hull", "clock_deg": 180, "along": 0.5, "paint": "#303234"},

@@ -37,6 +37,12 @@ The Dunlin is 21.28 t with 8.83 t of hydrogen (was 19.78 and 8.07): its cabin is
 to match. The test flies it: it lands on a world like Earth at 2.2 m/s, under its heat limit, and leaves with 10.3 km/s where
 10.1 is needed. The Kittiwake's `lander` figures are as they were.
 
+By its parts the Kittiwake weighs 60.1 t empty. It was 47.8 t, with the hold "not known". The hold now has a weight (6.2 t, the
+Dunlin's hold grown by area), which stands for the frame and all that is fixed to it: plates, ducts, engine arms, ports. The
+first push counted those again as shells and made it 84.9 t; the `hanging-line` area's recorded answers caught that, and were
+recorded afresh at the new weight. The rest of the growth is a bigger cabin and nose. Its stated 37 t is still well under what
+its parts add up to, as before.
+
 ## Traps
 
 - A kept craft with no state is drawn in its first one, so `space` comes first. `bellyShip` finds `landed` and `entry` by id.

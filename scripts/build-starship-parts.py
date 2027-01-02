@@ -547,9 +547,6 @@ def light_ship():
             "engine-particle-bed": "gas-core-pod", "floodlight": "landing-lamp"}
     parts = [q for q in d["made"]["build"]["parts"] if q["part"] != "beacon"]
     for q in parts:
-        # Already in what the hold weighs: it stands for the hull's main frame and all that is fixed to it.
-        if q["key"] in ("plates", "works", "arms-aft", "arms-fore", "dock-top", "dock-belly"):
-            q["mass_in"] = "hold"
         for k in ("ring_m", "out_m", "sink_m"):
             if k in q:
                 q[k] = round(q[k] * LIGHT, 6)

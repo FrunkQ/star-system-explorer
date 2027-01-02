@@ -139,6 +139,18 @@ test("in space a drop ship's four engines push it straight on: what leans cancel
   }
 });
 
+test("what is fixed to a drop ship's frame is in its hold's weight, not weighed again as a shell of its own", () => {
+  const known = [...other("packs/base-parts").palette.parts, ...other("store-packs/starship-parts").palette.parts] as { id: string; figures: { mass_t?: { v: number } } }[];
+  for (const d of DROP_SHIPS) {
+    const parts = d.made.build.parts as { key: string; part: string; mass_in?: string }[];
+    const hold = parts.find((q) => q.key === "hold")!;
+    assert.ok(known.find((q) => q.id === hold.part)!.figures.mass_t!.v > 0, `${d.id}: the hold says what it weighs`);
+    const fixed = parts.filter((q) => /^(armour-plates|armour-works|engine-arms|docking-port)/.test(q.part));
+    assert.equal(fixed.length, 6, d.id);
+    for (const q of fixed) assert.equal(q.mass_in, "hold", `${d.id}: ${q.key}`);
+  }
+});
+
 test("a drop ship stands on the legs its engines carry, a shoe each side of every nozzle and none through its belly", () => {
   for (const d of DROP_SHIPS) {
     const { placed } = placeBuild(d.made.build, PALETTE);
