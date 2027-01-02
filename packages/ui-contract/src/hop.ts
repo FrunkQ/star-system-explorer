@@ -197,6 +197,8 @@ export interface VisitPlan {
   label: string;
   can: "yes" | "no" | "unknown";
   words: string;
+  /** The round orbit it leaves and comes back to, metres over the mean radius. */
+  orbit_m: number;
   holds_kg: number;
   comes_down_with_kg: number;
   landed_with_kg?: number;
