@@ -862,8 +862,6 @@ fn iron_the_core_left_is_in_the_rock() {
 #[test]
 fn shadowed_ice_and_impact_platinum_are_counted() {
     let mut k = open_sol(&[]);
-    // The Moon finds no cold trap yet: its tilt is kept to its own orbit (6.7°),
-    // where the Sun sees 1.5° (RF1 log, Left).
     for name in ["Mercury", "Moon"] {
         let body = composition(&mut k, name, "orbit")["address"].clone();
         let s = send(
@@ -881,10 +879,7 @@ fn shadowed_ice_and_impact_platinum_are_counted() {
                 .find(|e| e["id"] == id)
                 .map_or(0.0, |e| e["kg"].as_f64().unwrap())
         };
-        assert!(
-            held("ice-shadowed", "h2o") > 1.0e9 || name == "Moon",
-            "{name} {s:.400}"
-        );
+        assert!(held("ice-shadowed", "h2o") > 1.0e9, "{name} {s:.400}");
         assert!(held("nickel-impact", "pt") > 0.0 && held("nickel-impact", "ir") > 0.0);
     }
 }
@@ -1300,10 +1295,18 @@ fn mining_out_a_rock_takes_its_label() {
     let pack = serde_json::json!({
         "format": "sse.pack/2", "id": "test.mine", "version": "0.1.0",
         "kind": ["universe"], "kernel_range": "^0.1", "licence": "Apache-2.0",
-        "provides": {"other": {
+        "provides": {
+        "quantity_kinds": [{"id": "resource.ice.held", "dim": [0, 1, 0, 0, 0, 0, 0], "range": null,
+                            "description": "ice held"}],
+        "flows": [{"format": "sse.flow/1", "id": "test.mine.tags", "version": "0.1.0", "hook": "test.tags",
+            "starts": [{"at": "resources.counted"}],
+            "inputs": [{"name": "ice", "kind": "resource.ice.held"}],
+            "nodes": [{"id": "icy", "atom": "tag.add", "params": {"above": 1.0},
+                       "config": {"tag": "test.icy", "unit": "kg"}}],
+            "wires": [{"from": "in.ice", "to": "icy.value"}]}],
+        "other": {
             "resources": {"kinds": [
-                {"id": "ice", "name": "Ice", "matter": "h2o", "reach": "whole",
-                 "label": {"tag": "test.icy", "min_kg": 1.0}}
+                {"id": "ice", "name": "Ice", "matter": "h2o", "reach": "whole"}
             ]},
             "tags": {"groups": [{"id": "test", "label": "Test", "applies_to": ["body"]}],
                      "tags": [{"id": "test.icy", "label": "icy", "group": "test", "source": "derived"}]}
@@ -1383,7 +1386,12 @@ fn mining_out_a_rock_takes_its_label() {
     );
     let b = read(&mut k, 7200);
     assert_eq!(b["labels"], serde_json::json!([]), "{b}");
-    assert_eq!(b["kinds"][0]["label"]["earned"], false, "{b}");
+    // Every reader of tags says the same, at each date.
+    for (at_s, on) in [(10, true), (7200, false)] {
+        let t = send(&mut k, serde_json::json!({"op": "tags_in", "at_s": at_s}));
+        let said = t["tags"]["things"][&rock]["on"].to_string();
+        assert_eq!(said.contains("test.icy"), on, "{at_s} {said}");
+    }
     // Earlier, it still had it; and an empty rock cannot be mined again.
     assert_eq!(read(&mut k, 10)["labels"], serde_json::json!(["test.icy"]));
     let r = send(

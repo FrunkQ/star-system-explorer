@@ -139,7 +139,9 @@
   import { trying } from "./scenarios/trying.svelte.ts";
   import { draftsFrom, MakingDesk } from "../../ui-contract/src/index.ts";
   import { makeKinds } from "./making/kinds.ts";
+  import { canLight, deskTries } from "../../ui-contract/src/index.ts";
   import LitKey from "./tags/LitKey.svelte";
+  import TagGroups from "../../chart-grammar/src/TagGroups.svelte";
   import { TAG_SCREENS } from "./tags/your-tags.svelte.ts";
   import { followTags } from "./tags/feed.svelte.ts";
   import { planHere } from "./scenarios/here.svelte.ts";
@@ -2045,10 +2047,14 @@
   const shown = $derived(relabel(ahead && ahead.snapshots[aheadAt] ? sceneAt(timed, ahead, ahead.snapshots[aheadAt]!, aheadRunning) : timed, layerLabels));
   // TG10: the campaign's tags, for the card, Find, the lit map and Your tags; the GM's own screens only.
   let findAsk = $state.raw<{ q?: string; n: number; from?: HTMLElement | null } | null>(null);
+  // What the campaign's own chains last put on or took off: the tags are read again where that moves.
+  const tagged = $derived(JSON.stringify(Object.values(ws.own ?? {}).flatMap((rows) => rows.flatMap((r) => (r.tags ? [[r.flow, r.thing, r.tags]] : [])))));
+  const countedSystem = $derived(scene.system);
   $effect(() => {
-    const s = session;
+    const [s, system] = [session, countedSystem];
+    void tagged;
     if (!s || s.seat.authority !== "gm") return void (ws.tags = null);
-    return followTags(s, (t) => (ws.tags = t));
+    return followTags(s, (t) => (ws.tags = t), system);
   });
   // RF1: what this system's worlds hold, read while a resource is lit.
   let litWorlds = $state.raw<WorldResources[] | null>(null);
@@ -3754,20 +3760,22 @@
     if (levelPicture) c.picture = levelPicture;
     return c;
   };
-  function crossTo(to: Level): boolean {
-    const system = viewing?.system ?? "";
+  function crossTo(to: Level, _from?: Level, into?: string): boolean {
+    const system = (to === "system" ? into : null) ?? viewing?.system ?? "";
     const scale = LEVEL_SCALE[to];
     if (!session || !scale) return false;
     crossing = to;
     // It is home the wheel goes in to and out from, whatever galaxy was picked on the way.
     if (cellHalo(ws.selection)) ws.select(null);
-    goPlace({ scale, system, ...(to === "web" ? { id: WHOLE_WEB_ID } : to === "filament" ? { id: FILAMENT_WEB_ID } : to === "galaxy" ? { id: "home" } : {}) });
+    goPlace({ scale, system, ...(to === "local" ? { screen: LOCAL_GALAXY_SCREEN } : to === "web" ? { id: WHOLE_WEB_ID } : to === "filament" ? { id: FILAMENT_WEB_ID } : to === "galaxy" ? { id: "home" } : {}) });
     return true;
   }
   $effect(() => {
     // Gone somewhere else than the wheel was going: its picture does not stay on.
-    const there = !!crossing && LEVEL_SCALE[crossing] === railScale && ws.screen !== LOCAL_GALAXY_SCREEN;
-    if (!there) (crossing = null), levelPicture?.drop();
+    const there = !!crossing && LEVEL_SCALE[crossing] === railScale && (crossing === "local") === (ws.screen === LOCAL_GALAXY_SCREEN);
+    // Down to the ground the last picture stays until the ground has drawn its own (`hold`).
+    const landing = railScale === "world" && ws.screen === "surface";
+    if (!there) (crossing = null), !(landing && levelPicture?.held) && levelPicture?.drop();
   });
   $effect(() => () => levelPicture?.dispose());
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
@@ -3985,7 +3993,7 @@
     <main class="problem" aria-busy="true"><p>Opening the chart…</p></main>
   {:else}
     <div class="middle">
-      {#if ws.tags && ws.litTags && ws.screen !== "tags"}<LitKey marks={litMarks(ws.tags, ws.litTags)} systems={[base.system, ...adoptedSystems.map((a) => a.system)]} onoff={() => void drive("light_tags")} />{/if}
+      {#if ws.tags && ws.litTags && ws.screen !== "tags" && canLight(ws.tags, ws.litTags)}<LitKey marks={litMarks(ws.tags, ws.litTags)} of={{ tags: ws.tags, lit: ws.litTags, session, edits: !deskTries(ws.desk) }} systems={[base.system, ...adoptedSystems.map((a) => a.system)]} onoff={() => void drive("light_tags")} />{/if}
       {#if litWorlds && ws.litResource}<LitKey marks={litResource(litWorlds, ws.litResource)} systems={[]} onoff={() => void drive("light_resource")} />{/if}
       {#if litWorlds && ws.litRefuel}<LitKey marks={litRefuel(litWorlds, litShip)} systems={[]} onoff={() => void drive("light_refuel")} />{/if}
       <div class="between" bind:this={between} data-between-levels hidden></div>
@@ -4258,6 +4266,11 @@
   <OldScreens value={oldScreens.now} onchange={(c) => void drive("old_screens", oldScreensArgs(c))} />
   <h3>Films</h3>
   <p class="row"><label><input type="checkbox" checked={speedMarks.on} onchange={(e) => void drive("speed_marks", { on: e.currentTarget.checked })} data-speed-marks /> Show how fast a film is running (×2, ×5) in its corner, here and on players' screens</label></p>
+  {#if session && ws.tags}
+    <h3>Tag groups</h3>
+    <p class="hint">Untick the ones you are not interested in: they appear nowhere, here or on players' screens. Nothing else changes, and a flow that starts on one of their tags still runs.</p>
+    <TagGroups read={ws.tags} {session} disabled={deskTries(ws.desk)} />
+  {/if}
   <h3>New campaign</h3>
   <p class="hint" data-universe>This campaign's universe is {ROOT}{universe.id === SAMPLE_UNIVERSE.id ? ", the sample" : ""}, made from the seed “{universe.seed}”. The same seed always makes the same universe.</p>
   {#if confirmFresh}

@@ -100,6 +100,21 @@ export function nearExposure(near: WayStars, eye_pc: Vec3, pixel_sr: number, sky
   const v = l[Math.floor((1 - SHOWN_SHARE) * (near.n - 1))]!;
   return v > 0 ? Math.max(sky_scale, (SHOWN_AT * pixel_sr) / v) : sky_scale;
 }
+/** How far the longer exposure is given, 0 to 1: wholly from within `AMONG` [0] times the neighbourhood's own reach, not at
+ * all from [1] times it (fudge UR5b-among). */
+const AMONG = [5, 12] as const;
+const reaches = new WeakMap<WayStars, number>();
+function amongShare(near: WayStars, eye: Vec3): number {
+  let r = reaches.get(near);
+  if (r === undefined) {
+    r = 0;
+    for (let i = 0; i < near.n; i++) r = Math.max(r, Math.hypot(near.at_pc[3 * i]!, near.at_pc[3 * i + 1]!, near.at_pc[3 * i + 2]!));
+    reaches.set(near, r);
+  }
+  if (!(r > 0)) return 1;
+  const u = Math.max(0, Math.min(1, Math.log((AMONG[1] * r) / Math.max(1e-9, Math.hypot(...eye))) / Math.log(AMONG[1] / AMONG[0])));
+  return u * u * (3 - 2 * u);
+}
 function luxAt(w: WayStars, i: number, eye: Vec3): number {
   const [x, y, z] = [w.at_pc[3 * i]! - eye[0], w.at_pc[3 * i + 1]! - eye[1], w.at_pc[3 * i + 2]! - eye[2]];
   return (w.lux_1pc[3 * i]! + w.lux_1pc[3 * i + 1]! + w.lux_1pc[3 * i + 2]!) / 3 / Math.max(1e-12, x * x + y * y + z * z);
@@ -142,9 +157,13 @@ export interface LocalLight {
  * whatever its distance, as the zoom draws the star it goes to.
  */
 export function localLight(f: LocalField, eye_pc: Vec3, pixel_sr: number, how: LocalExposure, now_ms: number, from_ms = -Infinity): LocalLight {
-  // With no star beyond read yet, the neighbourhood sets its own.
-  const scale = how === "eye" ? eyeScale(pixel_sr) : wayExposure(f.all, eye_pc, pixel_sr);
-  const nearScale = how === "lifted" ? nearExposure(f.near, eye_pc, pixel_sr, scale) : scale;
+  // With no star beyond read yet, the neighbourhood sets its own where there is one exposure for all. Where it has a longer
+  // one of its own anyway, the rest waits at the eye's; and with the sky part read it fills no more stars than the sky has yet.
+  // Set by a few hundred near stars, every one of them burned out.
+  const beyond = f.all.n - f.near.n;
+  const scale = how === "eye" || (how === "lifted" && !beyond) ? eyeScale(pixel_sr) : wayExposure(f.all, eye_pc, pixel_sr, how === "lifted" ? beyond : undefined);
+  // From well outside it the neighbourhood is stars among the rest, not a lit ball of its own.
+  const nearScale = how === "lifted" ? scale * (nearExposure(f.near, eye_pc, pixel_sr, scale) / scale) ** amongShare(f.near, eye_pc) : scale;
   const clouds: LightCloud[] = f.beyond.map(({ stars, at_ms }) => ({ key: stars.key, at: NONE, sigma: NONE, rgb: NONE, points: stars.at_pc, points_rgb: stars.lux_1pc, points_most: LONG_CLIP, origin: eye_pc, scale, pixel_sr, alpha: at_ms <= from_ms ? 1 : eyeAdapts(now_ms - at_ms) }));
   if (f.near.n) {
     const ladder = glareLadder((Math.sqrt(pixel_sr) * 180) / Math.PI, RUNGS);

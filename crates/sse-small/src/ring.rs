@@ -451,7 +451,10 @@ fn j2_of(h: &RingHost, g: f64) -> f64 {
         if p > 0.0 && h.mass_kg > 0.0 {
             let w = 2.0 * m::PI / p;
             let q = w * w * h.radius_m * h.radius_m * h.radius_m / (g * h.mass_kg);
-            return ((2.0 * f - q) / 3.0).max(0.0);
+            return sse_physics::run("sse.plane.bulge", &[f, q])
+                .ok()
+                .and_then(|o| o.first().copied())
+                .unwrap_or(0.0);
         }
     }
     0.0

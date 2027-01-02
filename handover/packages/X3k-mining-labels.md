@@ -46,3 +46,5 @@ is metal-rich yet. The inventory thread owns the compositions; the test uses an 
 
 - Pack-declared making and consuming effects (a refinery), each named so every change in a total has a cause.
 - A computed mining rate from the drill's power and the rock's strength, in place of the authored fact.
+
+Replaced 2 Jan 2027: the labels are put on by tag blocks in the flow `sse.base-resources.tags` (see RF1).

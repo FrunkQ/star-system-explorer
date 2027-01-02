@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| UR7-opening. The camera coming down from orbit to the ground, `surface/src/Surface.svelte` `ORBIT_LIGHT`, `OPENS_MS` | The ground is first drawn at the exposure worlds have from orbit, a sunlight of 3 whatever the star gives, and the camera opens to its own reading there over 2.5 s | From orbit one exposure serves every world in the picture; on the ground the camera reads what is in view. Changed at once, Mars went from brown to pink | One meter for both, reading what is in the picture at every height (UR7) | stand-in |

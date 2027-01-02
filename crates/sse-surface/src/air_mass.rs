@@ -113,7 +113,7 @@ mod tests {
             .map(|q| f64::from(u8::from((20..45).contains(&(q % n)))))
             .collect();
         let reach: Vec<(f64, f64)> = (0..rows)
-            .map(|i| sse_climate::ebm::air_reach(1.8e6, (i as f64 - 30.0) * 0.5))
+            .map(|i| sse_climate::ebm::air_reach(1.8e6, (i as f64 - 30.0) * 0.5, 2.16e5))
             .collect();
         let c = land_air(4.4e5, &reach, &ground);
         let mean = |i: usize| c[i * n + 20..i * n + 45].iter().sum::<f64>() / 25.0;

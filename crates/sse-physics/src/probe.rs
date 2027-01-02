@@ -64,6 +64,7 @@ impl Blocks {
             workings: self.workings.clone(),
             code: self.code.clone(),
             hash: sse_core::ContentHash::of(&(self.hash.hex(), id, why)).expect("text hashes"),
+            above: self.above.clone(),
         }
     }
 }

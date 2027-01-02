@@ -1463,7 +1463,7 @@
   },
   {
    "id": "sse.surface.air_mass_reach",
-   "version": "2.0.0",
+   "version": "3.0.0",
    "cost": "trivial",
    "inputs": [
     {
@@ -1473,6 +1473,10 @@
     {
      "port": "air_stirring",
      "letter": "K"
+    },
+    {
+     "port": "remade",
+     "letter": "tau"
     }
    ],
    "outputs": [
@@ -1485,18 +1489,7 @@
      "letter": "Wt"
     }
    ],
-   "params": [
-    {
-     "param": "air_mass_time",
-     "letter": "tau",
-     "default": 216000.0,
-     "range": [
-      21600.0,
-      1728000.0
-     ],
-     "description": "time air near the ground takes to take on the temperature of new ground beneath it, s: 2.5 days. Cold continental air crossing a warmer sea is most transformed within 2 to 3 days of meeting it (Kanno et al. 2026, 39 Januaries of trajectories over the northwest Pacific). A model value read off Earth's air"
-    }
-   ],
+   "params": [],
    "references": [
     "McKinnon, K. A., Stine, A. and Huybers, P. 2013, Journal of Climate 26, 7852: the time air parcels have spent over land and over ocean, weighted back along their paths, explains 84% of the extratropical annual cycle's variance; an energy balance with land and ocean and an advecting atmosphere reproduces it. doi:10.1175/JCLI-D-13-00021.1",
     "Kanno, Y., Yamamoto, A. et al. 2026, Journal of Climate, Wintertime marine cold air outbreaks over the northwest Pacific: Lagrangian climatology and downstream impacts; the most pronounced air-mass transformation occurs within 2 to 3 days of the air first meeting the ocean. doi:10.1175/JCLI-D-25-0620.1"
@@ -1517,9 +1510,9 @@
       "name": "how readily storms stir the air sideways"
      },
      "tau": {
-      "kind": "model.air_mass_time",
+      "kind": "climate.air_remade_time",
       "unit": "s",
-      "name": "time the ground takes to remake the air"
+      "name": "time the ground takes to remake the air over it"
      }
     },
     "outputs": {
@@ -1541,7 +1534,7 @@
     },
     "explain": {
      "curious": "Air coming off the sea keeps the sea's mild temperature for a while after it crosses the coast, and air coming off a frozen continent keeps its cold out over the sea. The wind carries it one way, and storms stir it both ways, so no place is out of the sea's reach only because its winds are light.",
-     "science": "The share c of the air that has come over land obeys u ∂c/∂x − K ∇²c = (ground − c) / τ. Past a coast it fades exponentially, over the longer length downwind and the shorter one upwind. Their product is K τ and their difference u τ. With no stirring the first is |u| τ and the second nothing. One time τ for every world."
+     "science": "The share c of the air that has come over land obeys u ∂c/∂x − K ∇²c = (ground − c) / τ. Past a coast it fades exponentially, over the longer length downwind and the shorter one upwind. Their product is K τ and their difference u τ. With no stirring the first is |u| τ and the second nothing. The time τ is the world's own (sse.climate.air_remade_time)."
     },
     "examples": [
      {

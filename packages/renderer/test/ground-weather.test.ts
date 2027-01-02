@@ -1,7 +1,7 @@
 // The weather over the ground view (WX1): the kernel's cloud and falling drops as the shaders take them.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { airUnderDeck, deckAt, deckTable, deckDrift, DECK_CELLS, cloudLetsThrough, cloudOverhead, lumpEdge, deckExposure, deckMeter, deckPattern, deckSeen, DECK_N, groundWeather, landing, pastDrops, shellsAt, SHELLS, splashLasts, underDeck, UNDER_N, wetAlbedo, wetness, type FallsHere, shellPath } from "../src/ground-weather.ts";
+import { airUnderDeck, deckAt, deckTable, deepest, fallsRound, rowAt, deckDrift, DECK_CELLS, cloudLetsThrough, cloudOverhead, lumpEdge, deckExposure, deckMeter, deckPattern, deckSeen, DECK_N, groundWeather, landing, pastDrops, shellsAt, SHELLS, splashLasts, underDeck, UNDER_N, wetAlbedo, wetness, type FallsHere, shellPath } from "../src/ground-weather.ts";
 import { adaptedExposureView, groundAir, skyOnGround, sunLux, sunThrough, type ViewSample } from "../src/ground-air.ts";
 import { patchAt, type CloudPatch } from "../src/ground-cloud-patch.ts";
 import type { PlaceWeather } from "../../ui-contract/src/index.ts";
@@ -301,4 +301,28 @@ test("OB4: the cloud's table is read between its texels at the place asked for",
   assert.deepEqual(patchAt(p, 0, 0).map((x) => Math.round(x * 1e6) / 1e6), [0.5, 0.5]);
   const [u, v] = patchAt(p, 2e5, 0);
   assert.ok(Math.abs(u - (0.5 + 0.5 * Math.sqrt(0.1))) < 1e-6 && Math.abs(v - 0.5) < 1e-6);
+});
+
+test("virga: what dries up lands on nobody, hangs in its shafts over a part-covered sky, and is read row by row", () => {
+  const row = (height_m: number, width_m: number, fall_m_s: number, extinction_m: number, flake: number, left: number) => ({ height_m, width_m, fall_m_s, extinction_m, flake, left });
+  const way = { base_m: 2600, melts_m: 2000, dries_m: 600, rows: [row(2600, 3e-3, 1, 2e-3, 1, 1), row(2000, 1e-3, 4, 2e-4, 0, 0.9), row(600, 1e-4, 0.3, 0, 0, 0)] };
+  const falls: FallsHere = { ...rain, kind: "virga", width_m: 3e-3, fall_m_s: 1, count_m3: 300, splash: 0, splash_height_m: 0, share: 1, way };
+  const sky = place({ cloud_cover: 1, clouds: [{ kind: "cumulus", of: "water", cover: 1, base_m: 2600, top_m: 3600, optical_depth: 12 }], falling: "virga", falling_mm_day: 1, falls });
+  const w = groundWeather(sky, 100)!;
+  assert.equal(w.falls, null, "none of it on the ground");
+  assert.equal(fallsRound(w, [0, 0, 102], 0), null, "nor round an eye there");
+  assert.equal(fallsRound(w, [0, 0, 5000], 0), null, "nor over the cloud");
+  const up = fallsRound(w, [0, 0, 2699], 0)!;
+  assert.ok(up.flake > 0.99 && up.fall_m_s < 1.01, "flakes just under the cloud");
+  const melted = fallsRound(w, [0, 0, 2100], 0)!;
+  assert.ok(melted.flake === 0 && Math.abs(melted.fall_m_s - 4) < 1e-9);
+  assert.ok(Math.abs(melted.count_m3 / up.count_m3 - up.fall_m_s / 4) < 1e-9, "falling faster, they stand further apart");
+  assert.equal(rowAt(way, 2300).width_m, 2e-3, "halfway between two rows");
+  assert.equal(rowAt(way, 9000), way.rows[0]);
+  assert.equal(rowAt(way, 0), way.rows[2]);
+  // Of a cloud half the sky over, the quarter that rains leaves gaps between its shafts.
+  const some = groundWeather({ ...sky, now: { ...sky.now, clouds: [{ ...sky.now.clouds[0]!, cover: 0.5 }], falls: { ...falls, share: 0.25 } } }, 0)!;
+  const in_it = Array.from({ length: 400 }, (_, i) => fallsRound(some, [700 * (i % 20), 700 * Math.floor(i / 20), 2300], 0)).filter(Boolean).length / 400;
+  assert.ok(in_it > 0.08 && in_it < 0.5, `${in_it}`);
+  assert.ok(deepest(1) === 1 && deepest(0.1) > 3);
 });

@@ -29,6 +29,17 @@ pub const EVERYONE: &str = "everyone";
 /// In a rule (a tag grant): every audience except the GM's. Never a seat's audience.
 pub const PLAYERS: &str = "players";
 
+/// Joins audiences into one (CN2): a screen that plays several roles sees as
+/// `cartographer+pilot` and knows whatever any of them knows. Only a seat or
+/// a read names a joined audience; a view, a grant or a reveal is always given
+/// to one of its members, so each role keeps its own knowledge.
+pub const JOIN: char = '+';
+
+/// The audiences `audience` sees as: itself, or each one it joins.
+pub fn members(audience: &str) -> impl Iterator<Item = &str> {
+    audience.split(JOIN)
+}
+
 /// The op-table need any seat meets.
 pub const NEED_SEAT: &str = "seat";
 /// The op-table need only the GM meets.
@@ -152,15 +163,17 @@ pub fn audience_name(a: &str) -> Result<(), String> {
 }
 
 /// May a seat with this authority see as this audience? The GM's seat sees as
-/// `gm`; a player seat as `everyone` (the table) or a named audience.
+/// `gm`; a player seat as `everyone` (the table), a named audience, or several
+/// of those joined ([`JOIN`]).
 pub fn seat_audience(authority: Authority, audience: &str) -> Result<(), String> {
     match authority {
         Authority::Gm if audience == GM => Ok(()),
         Authority::Gm => Err(format!(
             "the game master's seat sees as {GM:?}, not {audience:?}"
         )),
-        Authority::Player if audience == EVERYONE => Ok(()),
-        Authority::Player => audience_name(audience),
+        Authority::Player => members(audience)
+            .filter(|a| *a != EVERYONE)
+            .try_for_each(audience_name),
     }
 }
 
@@ -177,7 +190,9 @@ pub fn sees(viewer: &str, item: &[String], tier: Option<&str>, shown: Option<&[S
     if viewer == GM {
         return true;
     }
-    let audience = item.iter().any(|a| a == EVERYONE || a == viewer);
+    let audience = item
+        .iter()
+        .any(|a| a == EVERYONE || members(viewer).any(|m| a == m));
     audience
         && match tier {
             None => true,

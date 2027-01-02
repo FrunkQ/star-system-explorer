@@ -114,6 +114,9 @@ mod flight_figures_tests;
 mod flights;
 #[cfg(test)]
 mod flights_tests;
+mod flow_tags;
+#[cfg(test)]
+mod flow_tags_tests;
 #[cfg(test)]
 mod fly_tests;
 #[cfg(test)]
@@ -863,17 +866,38 @@ fn campaign_tags(u: &Universe, stack: &tags::TagSet) -> Result<tags::TagSet, Res
     }
     let mut errs = vec![];
     set.add("campaign", block, &mut errs);
+    // What the GM gave a group, or a pack's tag, to carry.
+    for (f, v) in rec.facts.get(&u.root).into_iter().flatten() {
+        let Value::Text(t) = v else { continue };
+        let read = || -> Result<tags::Look, Response> {
+            sse_core::json::from_text(t).map_err(|e| err("bad_record", format!("{f}: {e}")))
+        };
+        if let Some(id) = f.strip_prefix(tags::LOOK_GROUP) {
+            if let Some((_, g)) = set.groups.get_mut(id) {
+                g.wear(read()?.over(&g.look()));
+            }
+        } else if let Some(id) = f.strip_prefix(tags::LOOK_TAG) {
+            if let Some((_, d)) = set.tags.get_mut(id) {
+                d.wear(read()?.over(&d.look()));
+            }
+        }
+    }
     Ok(set)
 }
 
 /// Add a freely typed tag to the campaign's own declarations.
 fn declare_campaign_tag(u: &mut Universe, tag: &str) -> Result<(), Response> {
-    declare_campaign_tag_as(u, tag, tag)
+    declare_campaign_tag_as(u, tag, tag, None)
 }
 
 /// Add a tag to the campaign's own declarations under the label the GM
-/// knew it by (a V3 import keeps V3's label).
-fn declare_campaign_tag_as(u: &mut Universe, tag: &str, label: &str) -> Result<(), Response> {
+/// knew it by (a V3 import keeps V3's label and colour).
+fn declare_campaign_tag_as(
+    u: &mut Universe,
+    tag: &str,
+    label: &str,
+    colour: Option<&String>,
+) -> Result<(), Response> {
     let d = tags::TagDecl {
         id: tag.to_string(),
         label: label.to_string(),
@@ -882,7 +906,8 @@ fn declare_campaign_tag_as(u: &mut Universe, tag: &str, label: &str) -> Result<(
         group: None,
         source: tags::Source::Authored,
         tier: None,
-        colour: None,
+        colour: colour.cloned(),
+        carries: BTreeMap::new(),
         gone: false,
     };
     keep_campaign_tag(
@@ -1320,6 +1345,7 @@ fn natural_kg(
         sheet,
         kinds,
         kept,
+        None,
         None,
     );
     match r {
@@ -2396,6 +2422,7 @@ impl Kernel {
         for (a, f) in u.record.state_at(at).facts {
             state.facts.entry(a).or_default().extend(f);
         }
+        let said = self.flow_tags(at_s);
         let mut tags = BTreeMap::new();
         for (a, f) in &state.facts {
             let subject = sse_sift::Subject {
@@ -2408,17 +2435,15 @@ impl Kernel {
                 now_s: at_s,
                 ..Default::default()
             };
-            let t: std::collections::BTreeSet<String> = self
-                .observe
-                .rules
-                .apply_authored(
-                    &subject,
-                    &BTreeMap::new(),
-                    &sse_sift::authored_tags(f),
-                    Some(&u.seed),
-                )
-                .into_keys()
-                .collect();
+            let t: std::collections::BTreeSet<String> = flow_tags::tags_on(
+                &self.observe.rules,
+                &subject,
+                &sse_sift::authored_tags(f),
+                Some(&u.seed),
+                said.get(&a.to_string()),
+            )
+            .into_keys()
+            .collect();
             if !t.is_empty() {
                 tags.insert(a.clone(), t);
             }
@@ -3763,6 +3788,7 @@ impl Kernel {
             }
         }
         let none = BTreeMap::new();
+        let said = self.flow_tags(at_s);
         for (a, f) in &state.facts {
             let subject = sse_sift::Subject {
                 address: Some(a.clone()),
@@ -3774,16 +3800,14 @@ impl Kernel {
                 now_s: at_s,
                 ..Default::default()
             };
-            for t in self
-                .observe
-                .rules
-                .apply_authored(
-                    &subject,
-                    &BTreeMap::new(),
-                    authored.get(a).unwrap_or(&none),
-                    Some(&u.seed),
-                )
-                .into_keys()
+            for t in flow_tags::tags_on(
+                &self.observe.rules,
+                &subject,
+                authored.get(a).unwrap_or(&none),
+                Some(&u.seed),
+                said.get(&a.to_string()),
+            )
+            .into_keys()
             {
                 tags.entry(a.clone()).or_default().insert(t);
             }

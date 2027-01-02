@@ -41,6 +41,13 @@ try {
   assert.equal(await said(jupiter, "iron"), "out of reach");
   assert.equal(await said(jupiter, "methane"), "not known");
 
+  // What it holds tags it, by a tag block of a flow that says its limit, without anyone opening a card first.
+  const tag = page.locator("[data-tag='resource.hydrogen']").first();
+  await tag.waitFor({ timeout: 30000 });
+  await tag.click();
+  assert.match((await page.locator("[data-tag-why]").first().innerText()).replace(/\s+/g, " "), /^Found by the flow/);
+  await tag.click();
+
   // Pressing one lights it on the map, with a key; lighting another takes its place; the same press turns it off.
   await page.locator(`[data-resources="${jupiter}"] [data-resource="hydrogen"]`).click();
   const key = page.locator("[data-lit-key]");

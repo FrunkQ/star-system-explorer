@@ -1,11 +1,11 @@
 // Tags on things, as the screens show and change them (TG10, handover/packages/TG10-tags-on-screen.md).
 //
-// A tag is a label: a pack's rule puts it on, or the GM does, and the GM always wins. The kernel's `tags_in` says what
+// A tag is a label: a pack's rule puts it on, or a flow's own tag block, or the GM does, and the GM always wins. The kernel's `tags_in` says what
 // is on everything, why, and who knows; everything here is plain functions over that one read, so the card, Find, the
 // map's lit marks and Your tags cannot disagree. No tag is ever an input to the physics that ships.
 import type { Json } from "./json.ts";
 import { knownAt } from "./known.ts";
-import type { PackDoc } from "./physics.ts";
+import { publishedSaid, type PackDoc } from "./physics.ts";
 import type { AppliedEdit, Workspace } from "./view.ts";
 import type { IntentResult, ViewSession } from "./session.ts";
 import { commitEdit, commitFields } from "./edit.ts";
@@ -19,14 +19,32 @@ import { stackPacks } from "./packs-edit.ts";
 import { PACK_FORMAT } from "./pack-check.ts";
 import { pushSlug } from "./push.ts";
 import { aboutOf } from "./pack-label.ts";
+import { isPicture } from "./brand.ts";
 
-/** One tag on one thing. `tier` is the rung of the disclosure ladder it is known from; `set_tier` when the GM chose it. `told`: the roles told of it (true) or kept from it (false), whatever the rest know. */
-export interface TagOn { tag: string; by: "gm" | "rule"; rule?: string; why?: { field: string; value: Json }[]; tier: string; set_tier?: true; told?: Record<string, boolean> }
+/** One tag on one thing. `flow` is the flow whose tag block put it on, and `at_s` the date it was run for. `tier` is the rung of the disclosure ladder it is known from; `set_tier` when the GM chose it. `told`: the roles told of it (true) or kept from it (false), whatever the rest know. */
+export interface TagOn { tag: string; by: "gm" | "rule" | "flow"; rule?: string; flow?: string; at_s?: number; /** SI units of the number a flow went by. */ dim?: string; why?: { field: string; value: Json }[]; tier: string; set_tier?: true; told?: Record<string, boolean> }
 export interface TagThing { name?: string; on: TagOn[]; held?: string[] }
-export interface TagGroup { id: string; label: string; about?: string; colour?: string; applies_to?: string[]; exclusive?: boolean; pack: string }
-export interface TagDecl { id: string; label: string; about?: string; why?: string; group?: string; source?: string; tier?: string; colour?: string; gone?: boolean; pack: string }
+/** What a tag or a group carries besides its colour, by kind (TG16): `image` today, open to more. A group's are its tags' until one has its own. */
+export type Carries = Record<string, string>;
+export interface TagGroup { id: string; label: string; about?: string; colour?: string; carries?: Carries; applies_to?: string[]; exclusive?: boolean; pack: string }
+export interface TagDecl { id: string; label: string; about?: string; why?: string; group?: string; source?: string; tier?: string; colour?: string; carries?: Carries; gone?: boolean; pack: string }
 /** The kernel's `tags_in`: every tag on every thing, and every tag and group declared. */
-export interface TagsRead { things: Record<string, TagThing>; tags: TagDecl[]; groups: TagGroup[]; tiers: string[] }
+export interface TagsRead {
+  things: Record<string, TagThing>;
+  tags: TagDecl[];
+  groups: TagGroup[];
+  tiers: string[];
+  /** The pictures the tags name, by what names them (`asset:<id>`, `builtin:<id>`): filled in by whoever holds them, never by the kernel. */
+  images?: Record<string, TagPicture>;
+  /** The same read with the groups that are turned off in it, where any is (`shownTags`). */
+  whole?: TagsRead;
+}
+/** A picture ready to draw: a flag, a company's symbol. */
+export interface TagPicture {
+  src: string;
+  /** A light mark for a dark ground (the built-in ones): drawn in the page's ink. */
+  mono?: boolean;
+}
 /** What is lit on the map: one tag, or every tag of a group, each in its own colour. */
 export type LitTags = { tag: string } | { group: string };
 
@@ -60,11 +78,68 @@ const NAMED: readonly (readonly [RegExp, (typeof TAG_PALETTE)[number]])[] = [
 ];
 /** A colour as a tag may give it. A pack is somebody else's file and this goes into a style: a hex colour or nothing. */
 const hex = (c: string | undefined): string | undefined => (c && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(c) ? c : undefined);
-/** What "Light up a group" colours by: a tag's own colour, else its place among its group's tags, so two tags of one
- * group never share a colour until the palette runs out. A group's own colour marks the group, not its tags. */
+/** What a tag carries of one kind: its own, else its group's (TG16). Any kind: "image", or one a pack or a GM made up. */
+export const carried = (r: TagsRead, tag: string, kind: string): string | undefined => declOf(r, tag)?.carries?.[kind] ?? groupOf(r, tag)?.carries?.[kind];
+/** The kind a picture is carried under. */
+export const TAG_IMAGE = "image";
+/** The picture something carries, where it is one and is to hand. A pack may give a small picture of its own in place of a name for one. */
+export function refPicture(r: TagsRead, ref: string | undefined): TagPicture | undefined {
+  if (!ref) return undefined;
+  const p = ref.startsWith("data:") ? { src: ref } : r.images?.[ref];
+  return p && isPicture(p.src) ? p : undefined;
+}
+/** A tag's picture (a flag, a company's symbol): its own, else its group's. Beside `tagColour`, all a screen needs to draw a tag. */
+export const tagImage = (r: TagsRead, tag: string): TagPicture | undefined => refPicture(r, carried(r, tag, TAG_IMAGE));
+/** What a category can keep quiet, for a cleaner view (TG16, Alex 1 Jan 2027). It is a look and no secret: who knows a tag is settled elsewhere. */
+export const TAG_MUTES = ["names", "colours", "images"] as const;
+export type TagMute = (typeof TAG_MUTES)[number];
+/** The kind a category's mutes are carried under: the muted ones with a space between, or "none" over a pack's. */
+export const TAG_MUTE = "mute";
+export const mutesIn = (said: string | undefined): ReadonlySet<TagMute> => new Set(TAG_MUTES.filter((m) => said?.split(" ").includes(m)));
+/** What a tag keeps quiet on the map and on players' cards: its category's. */
+export const tagMutes = (r: TagsRead, tag: string): ReadonlySet<TagMute> => mutesIn(carried(r, tag, TAG_MUTE));
+/** Say all a category mutes; what is left out shows again. */
+export async function muteGroup(s: ViewSession, g: TagGroup, muted: ReadonlySet<TagMute>): Promise<string | null> {
+  const said = TAG_MUTES.filter((m) => muted.has(m)).join(" ");
+  // A pack's category may come with something muted, so nothing muted has to be said there.
+  const r = await s.editTagGroup({ id: g.id, carries: { [TAG_MUTE]: said || (g.pack === CAMPAIGN_TAGS ? "" : "none") } });
+  return r.ok ? null : r.message;
+}
+/** The kind a group turned off is marked under: it appears nowhere, and nothing else changes (TG16, Alex 1 Jan 2027). */
+export const TAG_OFF = "off";
+export const groupOff = (g: Pick<TagGroup, "carries"> | undefined): boolean => g?.carries?.[TAG_OFF] === "yes";
+/** Show a group of tags in this world again, or put it out of sight everywhere. */
+export async function turnGroup(s: ViewSession, g: TagGroup, on: boolean): Promise<string | null> {
+  // A pack's group may come turned off, so "no" has to be said there.
+  const r = await s.editTagGroup({ id: g.id, carries: { [TAG_OFF]: on ? (g.pack === CAMPAIGN_TAGS ? "" : "no") : "yes" } });
+  return r.ok ? null : r.message;
+}
+export const wholeRead = (r: TagsRead): TagsRead => r.whole ?? r;
+/** A read as every screen takes it: nothing of a group that is turned off. Only what is shown: the tags stay on things,
+ * in the kernel, where a flow that starts on one still finds it. */
+export function shownTags(r: TagsRead): TagsRead {
+  if (!r.groups.some(groupOff)) return r;
+  const off = (tag: string) => groupOff(groupOf(r, tag));
+  const things = Object.entries(r.things).flatMap(([a, t]): [string, TagThing][] => {
+    const on = t.on.filter((x) => !off(x.tag));
+    const held = t.held?.filter((x) => !off(x));
+    const { held: _, ...rest } = t;
+    return on.length || held?.length ? [[a, { ...rest, on, ...(held?.length ? { held } : {}) }]] : [];
+  });
+  return { ...r, things: Object.fromEntries(things), tags: r.tags.filter((t) => !off(t.id)), groups: r.groups.filter((g) => !groupOff(g)), whole: r };
+}
+/** Whether what is lit is still to be seen: its group may have been turned off since. */
+export const canLight = (r: TagsRead, lit: LitTags): boolean => !r.whole || ("group" in lit ? r.groups.some((g) => g.id === lit.group) : !groupOff(groupOf(r.whole, lit.tag)));
+/** Every picture the tags of a read name that has to be fetched. */
+export const imageRefs = (r: Pick<TagsRead, "tags" | "groups">): string[] => [...new Set([...r.tags, ...r.groups].flatMap((x) => x.carries?.[TAG_IMAGE] ?? []).filter((x) => !x.startsWith("data:")))];
+
+/** A tag's colour: its own, else the one its group gives all its tags (TG16), else its place among its group's tags, so
+ * two tags of a group nobody coloured never share one until the palette runs out. */
 export function tagColour(r: TagsRead, tag: string): string {
   const own = hex(declOf(r, tag)?.colour);
   if (own) return own;
+  const given = hex(groupOf(r, tag)?.colour);
+  if (given) return given;
   const g = groupOf(r, tag)?.id;
   const kin = r.tags.filter((t) => groupOf(r, t.id)?.id === g).map((t) => t.id).sort();
   const taken = new Set<string>(kin.flatMap((id) => hex(declOf(r, id)?.colour)?.toLowerCase() ?? []));
@@ -89,12 +164,12 @@ export function knownWords(r: TagsRead, t: Pick<TagOn, "tier">): string {
 }
 
 /** The facts a rule read, in the reader's units: "rotation period 44 days". */
-export function tagWhyWords(why: TagOn["why"], cls = ""): string {
+export function tagWhyWords(why: TagOn["why"], cls = "", dim?: string): string {
   return (why ?? [])
     .flatMap((w) => {
       if (w.value === null || typeof w.value === "object") return [];
       const v = w.value;
-      return [`${factWords(w.field)}: ${typeof v === "number" ? sayValue(w.field, v, cls) : v === true ? "yes" : v === false ? "no" : v}`];
+      return [`${factWords(w.field)}: ${typeof v === "number" ? (dim ? publishedSaid(w.field, { value: v, dim }, cls) : sayValue(w.field, v, cls)) : v === true ? "yes" : v === false ? "no" : v}`];
     })
     .join(", ");
 }
@@ -160,7 +235,7 @@ export function offers(r: TagsRead, address: string, typed: string, most = 8): T
 const slug = (words: string) => words.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
 export function newTagId(r: TagsRead, label: string, group?: string): string {
   const base = `${group ? `${group}.` : ""}${slug(label) || "tag"}`;
-  const taken = new Set(r.tags.map((t) => t.id));
+  const taken = new Set(wholeRead(r).tags.map((t) => t.id));
   for (let n = 1; ; n++) {
     const id = n === 1 ? base : `${base}-${n}`;
     if (!taken.has(id)) return id;
@@ -170,11 +245,11 @@ export function newTagId(r: TagsRead, label: string, group?: string): string {
 export function groupAsk(r: TagsRead, words: string): { group: string; group_label?: string } | null {
   const w = words.trim();
   if (!w) return null;
-  const have = r.groups.find((g) => g.label.toLowerCase() === w.toLowerCase());
+  const have = wholeRead(r).groups.find((g) => g.label.toLowerCase() === w.toLowerCase());
   if (have) return { group: have.id };
   const base = slug(w) || "group";
   // "trade" is kept for the economy pack (kernel tags.rs).
-  const taken = new Set([...r.groups.map((g) => g.id), "trade"]);
+  const taken = new Set([...wholeRead(r).groups.map((g) => g.id), "trade"]);
   let id = base;
   for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
   return { group: id, group_label: w };
@@ -206,17 +281,53 @@ export async function typeTag(s: ViewSession, ws: Workspace, r: TagsRead, addres
   if (!label) return "Type a tag's name first";
   if (label.length > 64) return "A tag's name is 64 letters at most";
   const g = groupAsk(r, group);
-  const have = sameTag(r, label, g?.group);
+  const have = sameTag(r, label, g?.group) ?? sameTag(wholeRead(r), label, g?.group);
+  const unseen = groupOf(wholeRead(r), have?.id ?? "") ?? wholeRead(r).groups.find((x) => x.id === g?.group);
+  if (groupOff(unseen)) return `${unseen!.label} is turned off in this world: tick it in Your tags first`;
   if (have?.source === "derived") return `${have.label} is worked out by a pack from the world's facts: give yours another name`;
   const id = have?.id ?? newTagId(r, label, g?.group);
   if (!have || have.gone) {
-    // Its colour is settled as it is made, so a tag added later never changes the ones on the map.
+    // Its colour is settled as it is made, so a tag added later never changes the ones on the map. In a group that has
+    // a colour it takes none: it is the group's until the GM gives it its own.
     const decl: TagDecl = { id, label, pack: CAMPAIGN_TAGS, ...(g ? { group: g.group } : {}) };
     const colour = tagColour({ ...r, tags: [...r.tags, decl], groups: g?.group_label ? [...r.groups, { id: g.group, label: g.group_label, pack: CAMPAIGN_TAGS }] : r.groups }, id);
-    const made = await s.editTag({ id, label: have?.label ?? label, gone: false, ...(have ? {} : { colour, ...(g ?? {}) }) });
+    const made = await s.editTag({ id, label: have?.label ?? label, gone: false, ...(have ? {} : { ...(hex(r.groups.find((x) => x.id === g?.group)?.colour) ? {} : { colour }), ...(g ?? {}) }) });
     if (!made.ok) return made.message;
   }
   return setTag(s, ws, r, address, id, true);
+}
+
+/**
+ * The tag a flow's block is to put on, by the words typed for it: the one of that name whoever declares it, or a new
+ * one of the campaign's own.
+ */
+export async function tagForFlow(s: ViewSession, r: TagsRead, words: string): Promise<{ ok: true; id: string } | { ok: false; message: string }> {
+  const label = words.trim().replace(/^#+/, "").trim();
+  if (!label) return { ok: false, message: "Type a tag's name first" };
+  if (label.length > 64) return { ok: false, message: "A tag's name is 64 letters at most" };
+  // A group turned off in this world is off for the eye only: a flow still puts its tags on.
+  const all = wholeRead(r);
+  const have = all.tags.find((t) => t.id === label) ?? sameTag(all, label);
+  if (have && !have.gone) return { ok: true, id: have.id };
+  const id = have?.id ?? newTagId(r, label);
+  const made = await s.editTag({ id, label: have?.label ?? label, gone: false, ...(have ? {} : { colour: tagColour({ ...r, tags: [...r.tags, { id, label, pack: CAMPAIGN_TAGS }] }, id) }) });
+  return made.ok ? { ok: true, id } : made;
+}
+
+/** What is dressed: one tag, or every tag of a group that has nothing of its own. */
+export type Dressed = { tag: string } | { group: string };
+/** Give a tag or a group a colour or a picture; an empty text goes back to what is under it (the group's, the pack's). */
+export async function dressTag(s: ViewSession, of: Dressed, look: { colour?: string; image?: string }): Promise<string | null> {
+  const change = { ...(look.colour !== undefined ? { colour: look.colour } : {}), ...(look.image !== undefined ? { carries: { [TAG_IMAGE]: look.image } } : {}) };
+  const r = "tag" in of ? await s.editTag({ id: of.tag, ...change }) : await s.editTagGroup({ id: of.group, ...change });
+  return r.ok ? null : r.message;
+}
+/** What a pack itself gives one of its tags or groups, before the GM dressed it. */
+export function packLook(packs: readonly PackDoc[], of: Dressed): { colour?: string; carries?: Carries } {
+  const kind = "tag" in of ? "tags" : "groups";
+  const id = "tag" in of ? of.tag : of.group;
+  const all = packs.flatMap((p) => (p.provides as { other?: { tags?: Partial<Record<"tags" | "groups", { id: string; colour?: string; carries?: Carries }[]>> } } | undefined)?.other?.tags?.[kind] ?? []);
+  return all.filter((x) => x.id === id).at(-1) ?? {};
 }
 
 /** Who knows a tag on this one thing. */
@@ -269,23 +380,47 @@ export interface LitMarks {
   /** What is lit, in words, for the key. */
   title: string;
   /** The key: each tag with its colour and how many carry it. */
-  key: { tag: string; label: string; colour: string; count: number }[];
+  key: { tag: string; label: string; colour: string; picture?: TagPicture; count: number }[];
   /** Colours by address, in the key's order. */
   marks: Map<string, string[]>;
+  /** What stands beside each mark, by address, in the key's order: a tag's picture, its name, or both. */
+  badges: Map<string, LitBadge[]>;
 }
+/** A tag beside a mark on the map, less what its category mutes. */
+export interface LitBadge { tag: string; picture?: TagPicture; name?: string }
 export const sameLit = (a: LitTags | null | undefined, b: LitTags | null | undefined): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /** Everything a lit tag or group marks, each in its tag's own colour. */
 export function litMarks(r: TagsRead, lit: LitTags): LitMarks {
   const want = (tag: string) => ("tag" in lit ? tag === lit.tag : groupOf(r, tag)?.id === lit.group);
   const n = tagCounts(r);
-  const key = [...n.keys()].filter(want).map((tag) => ({ tag, label: tagLabel(r, tag), colour: tagColour(r, tag), count: n.get(tag)! })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  const key = [...n.keys()].filter(want).map((tag) => ({ tag, label: tagLabel(r, tag), colour: tagColour(r, tag), ...(tagImage(r, tag) ? { picture: tagImage(r, tag)! } : {}), count: n.get(tag)! })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
   const marks = new Map<string, string[]>();
+  const badges = new Map<string, LitBadge[]>();
+  const quiet = new Map(key.map((k) => [k.tag, tagMutes(r, k.tag)]));
   for (const [a, t] of Object.entries(r.things)) {
-    const c = key.filter((k) => t.on.some((x) => x.tag === k.tag)).map((k) => k.colour);
-    if (c.length) marks.set(a, c);
+    const on = key.filter((k) => t.on.some((x) => x.tag === k.tag));
+    // Two tags that wear their group's colour are one ring.
+    const c = new Set(on.filter((k) => !quiet.get(k.tag)!.has("colours")).map((k) => k.colour));
+    if (c.size) marks.set(a, [...c]);
+    const b = distinct(on.map((k) => ({ tag: k.tag, ...(k.picture && !quiet.get(k.tag)!.has("images") ? { picture: k.picture } : {}), ...(quiet.get(k.tag)!.has("names") ? {} : { name: k.label }) })));
+    if (b.length) badges.set(a, b);
   }
-  return { title: "tag" in lit ? tagLabel(r, lit.tag) : (r.groups.find((g) => g.id === lit.group)?.label ?? lit.group), key, marks };
+  return { title: "tag" in lit ? tagLabel(r, lit.tag) : (r.groups.find((g) => g.id === lit.group)?.label ?? lit.group), key, marks, badges };
+}
+/** Those that say something, each once: tags that share a picture and have their names muted are one picture. */
+const distinct = (l: readonly LitBadge[]): LitBadge[] => l.filter((x, i) => (x.picture || x.name) && l.findIndex((y) => y.name === x.name && y.picture?.src === x.picture?.src) === i);
+
+/** The same a level up: each system has beside it the tags of everything in it, for the map of systems. */
+export function badgesOfSystems(m: LitMarks, systems: readonly string[]): Map<string, LitBadge[]> {
+  const out = new Map<string, LitBadge[]>();
+  const order = m.key.map((k) => k.tag);
+  for (const s of systems) {
+    const all = [...m.badges].filter(([a]) => a === s || a.startsWith(`${s}/`)).flatMap(([, l]) => l);
+    const b = distinct(all.sort((x, y) => order.indexOf(x.tag) - order.indexOf(y.tag)));
+    if (b.length) out.set(s, b);
+  }
+  return out;
 }
 
 /** The same marks a level up: each system coloured by everything in it, for the map of systems. */
@@ -331,9 +466,17 @@ export const packName = (packs: readonly PackDoc[], id: string | undefined): str
 };
 
 /** The campaign's own tags, and its automatic ones, as a pack to give to somebody else. */
-export function tagsAsPack(r: TagsRead, rules: readonly OwnRule[], title: string): PackDoc {
+export function tagsAsPack(read: TagsRead, rules: readonly OwnRule[], title: string): PackDoc {
+  const r = wholeRead(read);
   const own = ownDeclarations(rules);
-  const clean = <T extends { pack: string }>({ pack: _, ...x }: T) => x as unknown as Json;
+  // A pack is a file of its own, so a picture goes in it whole, not as a name only this campaign knows.
+  const clean = <T extends { pack: string; carries?: Carries }>({ pack: _, carries, ...x }: T) => {
+    const ref = carries?.[TAG_IMAGE];
+    const picture = ref?.startsWith("asset:") ? refPicture(r, ref)?.src : ref;
+    const { [TAG_IMAGE]: _ref, [TAG_OFF]: _off, ...rest } = carries ?? {};
+    const all = { ...rest, ...(picture ? { [TAG_IMAGE]: picture } : {}) };
+    return { ...x, ...(Object.keys(all).length ? { carries: all } : {}) } as unknown as Json;
+  };
   const tags = r.tags.filter((t) => t.pack === CAMPAIGN_TAGS && !t.gone);
   const used = new Set(tags.map((t) => t.group).filter(Boolean));
   const groups = r.groups.filter((g) => used.has(g.id) && !own?.groups.some((x) => (x as { id: string }).id === g.id));

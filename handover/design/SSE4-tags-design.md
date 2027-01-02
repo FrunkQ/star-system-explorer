@@ -287,6 +287,8 @@ It is a rule tag whose answer is a thing instead of a label, and it obeys the sa
 | TG13 | Two shipped universe packs written for SSE4: a generic near-future hard science fiction setting and an original space opera setting, each with templates, factions, labelling rules, dressing rules and a political lens | Build Traveller pack (it already owns stock ships and bases; its own bases move onto dressing rules) | TG12 | each pack dresses the Sol and Kestrel fixtures with at least one port, one base and one faction presence, all explained; stacking either over the Traveller pack loads clean; every tag they use is declared |
 | TG14 | Dressing in the chart room: ghost markers, adopt and hold off on the object card, "dress this system" and the first-visit switch under Workshop | Build chart room shell | TG12, TG10 | screenshots at desktop and phone in both GM modes; candidates never appear in a player view before adoption |
 | TG15 | Pack shelves on the Explorers site | Integrate Explorers site with SSE4 | TG1, TG12 | see below |
+| TG16 | What a tag carries: a colour and an image, a group's by default and a tag's own where it has one; later building styles and chains that change them (Alex, 1 Jan 2027) | Give tags colours, flags and more | TG10 | `handover/packages/TG16-what-a-tag-carries.md` |
+| TG17 | Two general flow blocks, `tag.add` and `tag.remove`, with the limit as a setting of the block (Alex, 1 Jan 2027: a tag a feature earns is put on in its flow, where users can fine tune it). Replaces `tag_rules` for what physics finds; rules stay for facts. Log: `packages/TG17-tags-from-flows.md` | Tag worlds with features physics finds | TG10 | see its log |
 
 **What the Explorers thread needs for pack shelves (TG15).**
 

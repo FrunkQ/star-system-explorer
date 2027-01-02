@@ -225,12 +225,12 @@ write("packs/world-hooks/pack.json", pack(
      "applies_to": ["body"]},
     hook_tags, [{"id": f"{h}.v1", "tag": h, "applies_to": ["body"], "when": w} for h, _, w, _, _ in HOOKS]))
 
-# Resource labels (TG8 part 2, X3k): resource kinds with the `resource.*`
-# label a place carries while it holds enough. Read off held amounts
-# (natural - extracted + stock, X3j), so a mined-out rock loses its label by
-# itself. Thresholds are label choices, not physics: round numbers, said so.
+# Resource tags (TG8 part 2, X3k): a place carries a `resource.*` tag while it
+# holds enough. One flow puts them on, a tag block for each (Alex, 1 Jan 2027),
+# read off held amounts (natural - extracted + stock, X3j), so a mined-out rock
+# loses its tag by itself. The limits are choices, not physics: round numbers, said so.
 # What a place lists (RF1): matter a base could dig, pump or scoop, under the
-# heading it shows. Their amounts need no threshold; the four below carry labels.
+# heading it shows. Their amounts need no threshold; the four below carry tags.
 LISTED = [
     ("iron", "Iron", "fe", "surface", "Metals", "for steel, hulls and buildings"),
     ("nickel", "Nickel", "ni", "surface", "Metals", "for alloys that stand heat and cold"),
@@ -251,21 +251,37 @@ LISTED = [
 ]
 FAMILY = {"water": "Ices and the rest", "hydrogen": "Gases", "helium-3": "Gases"}
 RESOURCES = [
-    ("metal", "Iron and nickel", "fe", "whole", {"min_per_kg": 0.4},
+    ("metal", "Iron and nickel", "fe", "whole", 0.4,
      "resource.metal-rich", "metal-rich", "at least 40% iron by mass, as Mercury (Earth is about 32%): an iron world or the core of a broken one"),
-    ("water", "Water", "h2o", "surface", {"min_kg": 1.0e18},
+    ("water", "Water", "h2o", "surface", 1.0e18,
      "resource.water", "water", "at least 10^18 kg of water at the surface, a small sea's worth or a thick ice cap"),
-    ("hydrogen", "Hydrogen", "h", "envelope", {"min_kg": 1.0e20},
+    ("hydrogen", "Hydrogen", "h", "envelope", 1.0e20,
      "resource.hydrogen", "hydrogen", "a hydrogen envelope to skim for fuel (at least 10^20 kg)"),
-    ("helium-3", "Helium-3", "he3", "envelope", {"min_kg": 1.0e12},
+    ("helium-3", "Helium-3", "he3", "envelope", 1.0e12,
      "resource.helium-3", "helium-3", "helium-3 in a giant's envelope, at the birth cloud's isotope share (at least a million tonnes)"),
 ]
+# The metal tag goes by the share of the world's mass, the others by kilograms.
+SHARE = "metal"
+KG = [0, 1, 0, 0, 0, 0, 0]
+def tag_node(i, tag, limit):
+    return {"id": f"{i}-tag", "atom": "tag.add", "params": {"above": limit}, "config": {"tag": tag, **({} if i == SHARE else {"unit": "kg"})}}
+resource_flow = {
+    "format": "sse.flow/1", "id": "sse.base-resources.tags", "version": "0.1.0", "hook": "resources.tags",
+    "starts": [{"at": "resources.counted"}],
+    "inputs": [{"name": "mass", "kind": "body.mass"}] + [{"name": i, "kind": f"resource.{i}.held"} for i, *_ in RESOURCES],
+    "nodes": [{"id": "share", "atom": "logic.divide"}] + [tag_node(i, t, th) for i, _, _, _, th, t, _, _ in RESOURCES],
+    "wires": [{"from": f"in.{SHARE}", "to": "share.a"}, {"from": "in.mass", "to": "share.b"}]
+             + [{"from": "share.value" if i == SHARE else f"in.{i}", "to": f"{i}-tag.value"} for i, *_ in RESOURCES],
+}
 resource_doc = {
     "format": "sse.pack/2", "id": "sse.base-resources", "version": "0.1.0", "kind": ["universe"], "kernel_range": "^0.1",
     "licence": "Apache-2.0",
-    "provides": {"other": {
-        "about": {"label": "Resources", "text": "What a world holds that a ship could take: kinds counted off its composition, kept on the books (mined out, stocked), and a label while enough is left."},
-        "resources": {"kinds": [{"id": i, "name": n, "matter": m, "reach": r, **({"family": FAMILY[i]} if i in FAMILY else {}), "label": {"tag": t, **th}, "about": a}
+    "provides": {"flows": [resource_flow],
+     "quantity_kinds": [{"id": f"resource.{i}.held", "dim": KG, "range": None, "description": f"{n.lower()} a place holds now: what is there, less what was taken, plus what was put there"}
+                        for i, n, *_ in RESOURCES],
+     "other": {
+        "about": {"label": "Resources", "text": "What a world holds that a ship could take: kinds counted off its composition, kept on the books (mined out, stocked), and a tag while enough is left."},
+        "resources": {"kinds": [{"id": i, "name": n, "matter": m, "reach": r, **({"family": FAMILY[i]} if i in FAMILY else {}), "about": a}
                                 for i, n, m, r, th, t, _, a in RESOURCES]
                                + [{"id": i, "name": n, "matter": m, "reach": r, "family": f, "about": a} for i, n, m, r, f, a in LISTED]},
         "tags": {"about": "Tags this pack names (tags design, TG1): labels only, never an input to physics.",

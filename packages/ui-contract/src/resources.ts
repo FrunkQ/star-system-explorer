@@ -24,6 +24,8 @@ export interface WorldResources {
   body: string;
   label: string;
   kinds: ResourceAmount[];
+  /** The tags the flows put on it for what it holds. */
+  labels?: string[];
   /** Asked with a ship (RF2): whether it could fill its tanks here. */
   refuel?: RefuelHere;
 }
@@ -88,7 +90,7 @@ export function litResource(worlds: readonly WorldResources[], kind: string): Li
   const key: LitMarks["key"] = TONES.map((colour, i) => ({ tag: `${kind}-${i}`, label: WORDS[i]!, colour: colour as string, count: count[i]! })).filter((k) => k.count > 0);
   const dark = have.filter((h) => h.k.known === false && !h.k.out_of_reach && !some(h.k)).length;
   if (dark) key.push({ tag: `${kind}-unknown`, label: "Not known", colour: "transparent", count: dark });
-  return { title: have[0] ? named(have[0].k) : kind, key, marks };
+  return { title: have[0] ? named(have[0].k) : kind, key, marks, badges: new Map() };
 }
 
 const ANSWERS = [
@@ -102,7 +104,7 @@ export function litRefuel(worlds: readonly WorldResources[], name: string): LitM
   const key: LitMarks["key"] = ANSWERS.map(([a, label, colour]) => ({ tag: `refuel-${a}`, label, colour: colour as string, count: at(a).length })).filter((k) => k.count > 0);
   const dark = at("unknown").length;
   if (dark) key.push({ tag: "refuel-unknown", label: "Not known", colour: "transparent", count: dark });
-  return { title: `Where ${name} can refuel`, key, marks: new Map(ANSWERS.flatMap(([a, , colour]) => at(a).map((w) => [w.body, [colour]] as [string, string[]]))) };
+  return { title: `Where ${name} can refuel`, key, marks: new Map(ANSWERS.flatMap(([a, , colour]) => at(a).map((w) => [w.body, [colour]] as [string, string[]]))), badges: new Map() };
 }
 
 /** The same in words for the ship's card: each way of refuelling with its worlds, then what nothing says, then why not elsewhere. */

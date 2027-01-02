@@ -6,7 +6,7 @@
   it is green and why). Presentation only.
 -->
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import GalaxyScars from "./GalaxyScars.svelte";
   import GalaxyEdgeOn from "./GalaxyEdgeOn.svelte";
   import GalaxyTorn from "./GalaxyTorn.svelte";
@@ -15,10 +15,10 @@
   import { Galaxy3D } from "../../galaxy-3d/src/index.ts";
   import { CompositeStack, InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
   import { GALAXY_CONTROLS } from "./controls.ts";
-  import { type LevelPicture, markStrengthAt, MOTION, restMoment, TAILS, tornPaths, tornStars } from "../../../renderer/src/index.ts";
+  import { LEVEL_WIDTHS, type LevelPicture, pageHand, readWayStars, wayPlace, type WayPlace, type WayStars, markStrengthAt, MOTION, restMoment, TAILS, tornPaths, tornStars } from "../../../renderer/src/index.ts";
   import { PRESENT_S, constant, type GalaxyMotion, type GalaxySpin, type GalaxyTails, spinWords, sayNumber, discNames, frameDate, partShows, pictureTime, type FrameMark, announcePlace, canNameGalaxy, cellHalo, galaxyLabel, nameGalaxy, type GalaxyNames, leadingArmWords, LEADING_ARM_SEEN, GROUP_WORDS, LAYER_WORDS, MORPHOLOGY_WORDS, NAMED_HALOES, armPath, cosmicAxis, DEFAULT_VIEW, dex, hudOn, TELESCOPE_LENS, viewOptions, editWords, toggleRemoval, commitEdit, deskTries, exposureScale, type CameraMetered, GALAXY_EDITS, discFrame, epochTicks, greenAt, logCurve, ringAt, ringShades, sci, timesSun, type GalaxyChart, type GalaxyEdit, type GalaxyMark, type Group, type Json, type RingLayer, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
 
-  let { ctx, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
+  let { ctx, scene, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
   // The one set of view controls (V9t): Chart is the face-on diagram below; 3D and True turn the disc (Galaxy3D).
   const viewed = $derived(viewOptions(GALAXY_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW));
   const shownView = $derived(viewed.shown);
@@ -188,6 +188,28 @@
       if (motionFor === key) motion = m;
     });
   });
+  // The way on in (UR5b): where the campaign's own system stands in our galaxy, which the wheel closes on, and, once it is
+  // coming in, the stars that place's sky has, each where it is. Asked for through the one want list.
+  let way = $state.raw<WayPlace | null>(null);
+  let wayStars = $state.raw<WayStars | null>(null);
+  let nearing = $state(false);
+  const goesIn = $derived(!!ctx.picture && !!scene.system && !!chart?.home);
+  $effect(() => {
+    const sys = scene.system;
+    void ctx.workspace.revision;
+    if (!goesIn) return;
+    const asked = ctx.session.want(`way:place:${sys}`, 1, () => wayPlace(ctx.session, sys));
+    void asked.answer.then((p) => p && (way = p));
+    return asked.drop;
+  });
+  $effect(() => {
+    const [sys, at] = [scene.system, way];
+    if (!goesIn || shownView.style !== "true" || !nearing || !at || untrack(() => wayStars)) return;
+    const asked = ctx.session.want(`way:stars:${sys}`, 2, () => readWayStars(ctx.session, sys, at, null, 1));
+    void asked.answer.then((s) => s && (wayStars = s)).catch(() => {});
+    return asked.drop;
+  });
+  const wayIn = $derived(way ? { address: scene.system, kpc: way.pc.map((x) => x / 1e3) as [number, number, number] } : null);
   const follows = $derived(shownView.style === "true" && !!motion?.satellites.length);
   /** The moment shown, whole seconds from the origin (the chart's now is the present itself). At rest it is the chart's own
    * date, where a galaxy it collides with, or what that left, is there then: that picture is drawn as a moment of the play. */
@@ -224,7 +246,38 @@
   });
 
   const W = 520;
-  const f = $derived(chart ? discFrame(W, W, chart) : null);
+  // The page, zoomed and slid by the wheel and the hand (UR4e): how wide it is, kpc, and what is in its middle.
+  const KPC_M = constant("pc") * 1e3;
+  const pageKpc = $derived(chart ? W / discFrame(W, W, chart).k : 0);
+  let zoomed = $state(1);
+  let slid = $state.raw<[number, number]>([0, 0]);
+  const f = $derived.by(() => {
+    if (!chart) return null;
+    const d = discFrame(W, W, chart);
+    const k = d.k * zoomed;
+    return { ...d, k, cx: d.cx - slid[0] * k, cy: d.cy + slid[1] * k };
+  });
+  let pageEl = $state<HTMLElement | undefined>();
+  /** Going in, the page closes on the campaign's own place, as far as the star map (UR5b). */
+  const GOES_IN = LEVEL_WIDTHS.find((l) => l.level === "galaxy")!.down! * 1e3;
+  const inTo = $derived(goesIn && !turned ? wayIn : null);
+  const GOES_UP = LEVEL_WIDTHS.find((l) => l.level === "galaxy")!.up! * 1e3;
+  $effect(() => {
+    const [el, front] = [pageEl, ctx.picture as LevelPicture | undefined];
+    if (turned || !el || !front || !chart) return;
+    return untrack(() => {
+      const p = front.page(el, {
+        level: "galaxy",
+        frame: () => (chart?.home && chart.at_gyr >= chart.now_gyr - 1e-6 ? { home: [0, 0, 0], m_per_unit: KPC_M } : null),
+        goal: () => (inTo ? [inTo.kpc[0], inTo.kpc[1], 0] : null),
+        // Its middle comes back to the galaxy's as it goes, so the galaxies round it are met about ours.
+        arrive: ({ eye, look }) => ((zoomed = pageKpc / (Math.hypot(eye[0] - look[0], eye[1] - look[1], eye[2] - look[2]) * 1e3)), (slid = [look[0] * 1e3, look[1] * 1e3])),
+        hand: pageHand({ width: () => pageKpc / zoomed, at: () => slid, put: (w, at) => ((zoomed = pageKpc / w), (slid = at)), least: () => (inTo ? GOES_IN * 0.9 : pageKpc / 8), home: () => (inTo ? { at: [inTo.kpc[0], inTo.kpc[1]], by: GOES_IN } : null), widest: () => Math.max(pageKpc, chart?.home ? GOES_UP * 1.1 : 0) }),
+        drawn: () => tick(),
+      });
+      return () => p.dispose();
+    });
+  });
   // The stars other galaxies lost here, on streams and shells: on the disc in its own frame, and whole beside it.
   const torn = $derived(chart?.light ? tornStars(chart.light.children ?? []) : null);
   const tornOnDisc = $derived(torn && f ? tornPaths(torn, "above", f) : null);
@@ -394,14 +447,15 @@
 
 <div class="gal" data-galaxy={chart?.halo ?? ""} data-morphology={chart?.morphology ?? ""} data-leading-seen={seenArms} bind:this={root}>
   <!-- The picture (the one frame, UF1): the disc fills the stage; everything said about it is in the card. -->
-  <div class="picture" bind:clientWidth={picW} bind:clientHeight={picH}>
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex (the page takes + and − here) -->
+  <div class="picture" class:page={!turned} tabindex={turned ? undefined : 0} bind:this={pageEl} bind:clientWidth={picW} bind:clientHeight={picH}>
     {#if failed}
       <p class="note" role="alert">Could not chart the galaxy: {failed}</p>
     {:else if chart && f}
       <div class="disc">
         {#if turned}
             <div class="frame3d">
-              {#snippet turnedDisc(band: string, base: boolean)}<Galaxy3D picture={viewed.composite ? null : ((ctx.picture as LevelPicture | undefined) ?? null)} chart={chart!} {motion} {tails} {moment} running={playing !== null} wire={shownView.style === "wireframe" ? shownView.wire : null} look={shownView.style === "true" ? "true" : "3d"} {band} telescope={viewed.lens.id === TELESCOPE_LENS} multi={shownView.camera.mode === "multi"} hidden={ctx.workspace.view?.hidden} seen={shownView.seen} hud={base && shownView.hud} names={base && namesOn} sunPath={base && sunPathOn} edges={base && edgesOn} reframe={shownView.framed} onturned={() => ctx.workspace.turned?.()} onport={base ? onport : undefined} exposure={shownView.style === "true" ? exposureScale(shownView.camera, metered?.auto_s, metered?.eye_scale) : 1} onmetered={base ? (m) => ((metered = m), (ctx.workspace.metered = m)) : undefined} />{/snippet}
+              {#snippet turnedDisc(band: string, base: boolean)}<Galaxy3D picture={viewed.composite ? null : ((ctx.picture as LevelPicture | undefined) ?? null)} chart={chart!} place={goesIn && !viewed.composite ? wayIn : null} stars={goesIn && nearing && shownView.style === "true" ? wayStars : null} onnear={() => (nearing = true)} {motion} {tails} {moment} running={playing !== null} wire={shownView.style === "wireframe" ? shownView.wire : null} look={shownView.style === "true" ? "true" : "3d"} {band} telescope={viewed.lens.id === TELESCOPE_LENS} multi={shownView.camera.mode === "multi"} hidden={ctx.workspace.view?.hidden} seen={shownView.seen} hud={base && shownView.hud} names={base && namesOn} sunPath={base && sunPathOn} edges={base && edgesOn} reframe={shownView.framed} onturned={() => ctx.workspace.turned?.()} onport={base ? onport : undefined} exposure={shownView.style === "true" ? exposureScale(shownView.camera, metered?.auto_s, metered?.eye_scale) : 1} onmetered={base ? (m) => ((metered = m), (ctx.workspace.metered = m)) : undefined} />{/snippet}
               {#if viewed.composite}
                 <!-- Composite (XO17): the galaxy drawn once per band and laid into one picture. -->
                 <CompositeStack layers={viewed.layers} dark={shownView.style === "true" ? true : undefined}>{#snippet children(band, base)}{@render turnedDisc(band, base)}{/snippet}</CompositeStack>
@@ -425,6 +479,10 @@
             {#if edgesOn}{#each chart.rings.filter((g, i) => i % 4 === 3 && g.inner_kpc < f.outer_kpc) as g, i (i)}<circle class="hud-edge" cx={f.cx} cy={f.cy} r={g.outer_kpc * f.k} data-hud-edge />{/each}{/if}
             {#if sunPathOn && chart.sun_radius_kpc > 0}<circle class="hud-sun" cx={f.cx} cy={f.cy} r={chart.sun_radius_kpc * f.k} data-hud-sun><title>The Sun's orbit round the centre, {chart.sun_radius_kpc.toFixed(1)} kpc</title></circle>{/if}
             <circle class="sun" cx={f.cx + chart.sun_radius_kpc * f.k} cy={f.cy} r="4"><title>Where the disc's stars and dust are most like the Sun's surroundings</title></circle>
+            {#if inTo}
+              {@const [x, y] = [f.cx + inTo.kpc[0] * f.k, f.cy - inTo.kpc[1] * f.k]}
+              <g class="place" data-place-mark><circle cx={x} cy={y} r="8"><title>Your systems</title></circle>{#if W / f.k < 12}<text x={x + 13} y={y + 4}>Your systems</text>{/if}</g>
+            {/if}
             {#if ring}<circle class="pick" cx={f.cx} cy={f.cy} r={ring.radius_kpc * f.k} />{/if}
             <circle class="core" cx={f.cx} cy={f.cy} r="3" />
             {#if namesOn}
@@ -709,6 +767,12 @@
     position: absolute;
     inset: 0;
   }
+  .picture.page {
+    overflow: hidden;
+    touch-action: none;
+    cursor: grab;
+    outline-offset: -2px;
+  }
   .picture > .note {
     padding: 24px 24px 24px 80px;
   }
@@ -868,6 +932,17 @@
     stroke-width: 2;
     stroke-dasharray: 5 3;
     pointer-events: none;
+  }
+  .place circle {
+    fill: none;
+    stroke: var(--sse-accent);
+    stroke-width: 1.5;
+  }
+  .place text {
+    fill: var(--sse-ink);
+    font-family: var(--sse-font-display);
+    font-style: italic;
+    font-size: 14px;
   }
   .core {
     fill: var(--sse-ink);

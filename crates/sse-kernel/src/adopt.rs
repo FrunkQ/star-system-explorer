@@ -1307,7 +1307,9 @@ pub(crate) fn radius_from_makeup(mass: f64, r: &BTreeMap<String, Value>) -> Opti
 /// SH1: what passes between the world at `a` and its star, from the facts:
 /// its planet (when `host` is a planet, not the star), its own moons, and
 /// its rings with their optical depth. Angles on record are radians; a
-/// moon's inclination is to its planet's equator, as the catalogues give it.
+/// moon's inclination is to the plane its orbit keeps to
+/// (`crate::orbits::planes`), between its planet's equator and its planet's
+/// orbit.
 fn shade_of(
     a: &Address,
     host: &Address,
@@ -1324,6 +1326,26 @@ fn shade_of(
         |r: &BTreeMap<String, Value>| r.get("body.kind").and_then(as_text) == Some("ring");
     let mut out = Shade::default();
     let me = &facts[a];
+    // The tilt of the plane an orbit of size `d` round `planet` keeps to,
+    // against the planet's own orbit, degrees.
+    let plane_tilt = |planet: &Address, thing: &Address, d: f64| -> f64 {
+        let tilt = num(&facts[planet], "body.obliquity").unwrap_or(0.0);
+        if tilt == 0.0 {
+            return 0.0;
+        }
+        let inner: f64 = facts
+            .iter()
+            .filter(|(x, r)| {
+                *x != thing && sse_core::body::host_of(x, Some(r)).as_ref() == Some(planet)
+            })
+            .filter_map(|(_, r)| {
+                let b = num(r, "orbit.semi_major_axis").filter(|b| *b < d)?;
+                Some(num(r, "body.mass")? * b * b)
+            })
+            .sum();
+        let lean = crate::orbits::planes::lean(facts, planet, thing, d, tilt, inner);
+        (tilt - lean) * 180.0 / m::PI
+    };
     // Its planet, whose shadow it passes through.
     if !around_star {
         if let (Some(hr), Some(d)) = (facts.get(host), num(me, "orbit.semi_major_axis")) {
@@ -1332,7 +1354,7 @@ fn shade_of(
                     label: format!("{}'s shadow", name(host, hr)),
                     radius_m: rp,
                     orbit_m: d,
-                    equator_tilt_deg: Some(deg(hr, "body.obliquity").unwrap_or(0.0)),
+                    equator_tilt_deg: Some(plane_tilt(host, a, d)),
                     inclination_deg: deg(me, "orbit.inclination").unwrap_or(0.0),
                 });
             }
@@ -1371,7 +1393,7 @@ fn shade_of(
                 label: name(x, r),
                 radius_m: rm,
                 orbit_m: d,
-                equator_tilt_deg: None,
+                equator_tilt_deg: Some(plane_tilt(a, x, d)),
                 inclination_deg: deg(r, "orbit.inclination").unwrap_or(0.0),
             });
         }
@@ -1948,6 +1970,16 @@ pub(crate) fn bodies_from_facts(
         }
         out.push(body);
     }
+    // MP3: a moon's seasons are by its tilt to its planet's orbit. Here as it
+    // stands at the present; `worlds_with` has the date's.
+    if !moons.is_empty() {
+        let sys = star.parent().unwrap_or_else(|| star.clone());
+        let seasons = crate::orbits::seasons(facts, &sys, crate::clock::present_s());
+        for (i, _) in &moons {
+            let tilt = seasons.get(&out[*i].address).and_then(|x| x.tilt_deg);
+            out[*i].obliquity_deg = tilt.or(out[*i].obliquity_deg);
+        }
+    }
     crate::tides::tide_budgets(facts, catalogued, &mut out, &moons, spec.age_myr, s);
     out
 }
@@ -2425,13 +2457,15 @@ fn worlds_with(
         // The shift that does not follow the date: the system's own age
         // shift, and on no asked date the campaign's elapsed time.
         let fixed_gyr = shift_gyr - date_shift_gyr;
-        let mut by_date: BTreeMap<i64, BTreeMap<Address, f64>> = BTreeMap::new();
+        let mut by_date: BTreeMap<i64, BTreeMap<Address, crate::orbits::Season>> = BTreeMap::new();
         for b in &mut bodies {
             let at = atlas_date(spec.as_ref(), t, b.age_gyr, shift_gyr, fixed_gyr);
-            let ls = by_date
+            let all = by_date
                 .entry(at)
-                .or_insert_with(|| crate::orbits::perihelion_seasons(&facts, system, at));
-            b.perihelion_ls_deg = ls.get(&b.address).copied();
+                .or_insert_with(|| crate::orbits::seasons(&facts, system, at));
+            let season = all.get(&b.address).copied().unwrap_or_default();
+            b.perihelion_ls_deg = season.perihelion_ls_deg;
+            b.obliquity_deg = season.tilt_deg.or(b.obliquity_deg);
         }
     }
     let spec = spec.map(|mut sp| {
