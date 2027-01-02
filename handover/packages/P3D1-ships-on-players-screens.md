@@ -275,4 +275,10 @@ The land's shader text is a third longer than on 30 Dec (209,000 to 283,000 lett
 tops. Built on the RTX 4070 with either or both cut out it took 7.6 to 9.7 s, and 6.6 and 10.4 s whole: no clear saving there.
 The last shader the first picture waited for was the standing rock's and cave faces', 7 s after the land's: asked for only once
 they are known (about 15 s). On a device measured quick an empty mesh now has it built with the land's (`gpu-standing.ts`, as
-the plants'); a slow one is left as it was, for most grounds have no such rock. Owed: both of these, seen on the PC.
+the plants'); a slow one is left as it was, for most grounds have no such rock. Seen on the PC,
+two landings: the first real ground at 19.7 and 17.9 s with its trees, and 20 s of turning the view at 16.8 ms a frame (38 to
+47 before), no step down.
+
+The ground in `aurora.e2e` still stayed at Light on the PC. A page measured its speed for one kind of drawing only, and True's
+preparing had asked first, for WebGPU; the view, in WebGL2, was told for ever that its speed was on the way. Each kind is now
+measured once, one after the other (`deviceSpeed`, `device.ts`; `device-speed.test.ts`, red before). Not yet seen on the PC.

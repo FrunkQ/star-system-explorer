@@ -51,3 +51,27 @@ test("a speed kept from an earlier visit is found whichever way it was measured,
     else delete (globalThis as { localStorage?: unknown }).localStorage;
   }
 });
+
+test("each kind of drawing is measured once, one after the other, and neither stands in the other's way", async () => {
+  const d = await page(5);
+  const asked: string[] = [];
+  let busy = 0;
+  const measure = async (c: Capabilities) => {
+    asked.push(c.backend!);
+    assert.equal(++busy, 1, "never two at once");
+    await new Promise((r) => setTimeout(r, 5));
+    busy--;
+    return { ...result, backend: c.backend } as ProbeResult;
+  };
+  let told = 0;
+  d.onPlacementChange(() => told++);
+  const gl = { ...caps, backend: "webgl2" } as Capabilities;
+  assert.equal(await d.deviceSpeed(caps, measure), null);
+  assert.equal(await d.deviceSpeed(gl, measure), null);
+  assert.equal(await d.deviceSpeed(gl, measure), null);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(asked, ["webgpu", "webgl2"]);
+  assert.equal(told, 2, "a view hears of its own");
+  for (const c of [gl, caps, gl]) assert.equal((await d.deviceSpeed(c, measure))?.backend, c.backend);
+  assert.equal(asked.length, 2);
+});
