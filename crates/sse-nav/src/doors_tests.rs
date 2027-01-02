@@ -41,39 +41,39 @@ fn part(v: J) -> BuiltPart {
 fn a_door_stands_as_asked_else_as_its_state_says_else_as_built() {
     let door = part(json!({"key": "a", "part": "bay", "door": {"side": "top"}}));
     let gate = part(json!({"key": "a", "part": "room-garage", "opening": "gate"}));
-    let open = |p: &BuiltPart, s: Option<&State>, a: Option<&Asked>, t: f64| stands(p, s, a, t);
-    assert!(open(&door, None, None, 0.0).open, "a door is built open");
-    assert!(!open(&gate, None, None, 0.0).open, "and a gate shut");
+    let open = |p: &BuiltPart, s: Option<&State>, a: Option<&Asked>, t: i64| stands(p, s, a, t);
+    assert!(open(&door, None, None, 0).open, "a door is built open");
+    assert!(!open(&gate, None, None, 0).open, "and a gate shut");
     let ramp = part(
         json!({"key": "a", "part": "bay", "shut": false, "door": {"side": "stern", "falls_deg": 13.3}}),
     );
     assert!(
-        !open(&ramp, None, None, 0.0).open,
+        !open(&ramp, None, None, 0).open,
         "a ramp past level is built shut"
     );
     let shut: State = serde_json::from_value(json!({"id": "x", "poses": {"a": "shut"}})).unwrap();
-    assert!(!open(&door, Some(&shut), None, 0.0).open);
+    assert!(!open(&door, Some(&shut), None, 0).open);
     let asked = Asked {
         s: 60.0,
         hand: Some(Hand {
             open: true,
-            since_s: 100.0,
+            since_s: 100,
             within: Some("x".into()),
         }),
         ..Asked::default()
     };
-    let on_the_way = open(&door, Some(&shut), Some(&asked), 130.0);
+    let on_the_way = open(&door, Some(&shut), Some(&asked), 130);
     assert!(!on_the_way.open);
     assert_eq!(
         on_the_way.moving,
         Some(Moving {
             to_open: true,
-            there_s: 160.0
+            there_s: 160
         })
     );
-    assert!(open(&door, Some(&shut), Some(&asked), 160.0).open);
+    assert!(open(&door, Some(&shut), Some(&asked), 160).open);
     let other: State = serde_json::from_value(json!({"id": "y", "poses": {"a": "shut"}})).unwrap();
-    let put = open(&door, Some(&other), Some(&asked), 160.0);
+    let put = open(&door, Some(&other), Some(&asked), 160);
     assert!(!put.open, "put in another state since, that one says");
 }
 
@@ -114,13 +114,13 @@ fn a_door_stands_as_the_screens_draw_it_for_everyone_it_opened_for() {
     for c in all["cases"].as_array().unwrap() {
         let asked: Asked = serde_json::from_value(c["asked"].clone()).unwrap();
         for r in c["at"].as_array().unwrap() {
-            let s = stands(&gate, Some(&x), Some(&asked), r[0].as_f64().unwrap());
+            let s = stands(&gate, Some(&x), Some(&asked), r[0].as_i64().unwrap());
             let moving = r[2] == true;
             let goes_to = s.moving.map_or(s.open, |m| m.to_open);
             assert_eq!(goes_to, r[1] == true, "{} {r}: {s:?}", c["say"]);
             assert_eq!(s.moving.is_some(), moving, "{} {r}: {s:?}", c["say"]);
             if let Some(m) = s.moving {
-                assert_eq!(Some(m.there_s), r[3].as_f64(), "{} {r}", c["say"]);
+                assert_eq!(Some(m.there_s), r[3].as_i64(), "{} {r}", c["say"]);
             }
         }
     }

@@ -274,12 +274,12 @@ pub struct Asked {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub visits: BTreeMap<String, Visit>,
 }
-/// Opened or shut by hand. All dates are seconds from the universe's present.
+/// Opened or shut by hand. All dates are whole seconds from the universe's present.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Hand {
     pub open: bool,
-    pub since_s: f64,
+    pub since_s: i64,
     /// The state the craft stood in: put in another since, its doors stand as
     /// that one says.
     #[serde(default, rename = "in", skip_serializing_if = "Option::is_none")]
@@ -289,20 +289,19 @@ pub struct Hand {
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Visit {
-    pub from_s: f64,
+    pub from_s: i64,
     /// None: it stands in the way until it says so.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub until_s: Option<f64>,
+    pub until_s: Option<i64>,
     #[serde(default, rename = "in", skip_serializing_if = "Option::is_none")]
     pub within: Option<String>,
 }
 impl Visit {
-    fn end_s(&self, s: f64) -> f64 {
-        self.until_s
-            .map_or(f64::INFINITY, |u| u.max(self.from_s + s))
+    fn end_s(&self, s: i64) -> i64 {
+        self.until_s.map_or(i64::MAX, |u| u.max(self.from_s + s))
     }
     /// Whether the door is still kept open for it, or on its way there.
-    pub fn holds(&self, s: f64, now_s: f64) -> bool {
+    pub fn holds(&self, s: i64, now_s: i64) -> bool {
         self.from_s <= now_s && now_s < self.end_s(s)
     }
 }
@@ -311,12 +310,17 @@ impl Visit {
 /// later writing of the same craft's doors, so the order they were asked in
 /// does not count.
 pub enum Ask {
-    Hand(Hand, f64),
+    Hand(Hand, i64),
     Visit(String, Visit),
 }
 impl Asked {
+    /// How long it takes, in whole seconds: there by the end of its last one.
+    pub fn whole_s(&self) -> i64 {
+        self.s.ceil() as i64
+    }
     /// This door with one more thing asked of it.
     pub fn with(mut self, ask: &Ask) -> Asked {
+        let s = self.whole_s();
         match ask {
             Ask::Hand(h, at_s) => {
                 if self.hand.as_ref().is_none_or(|x| x.since_s <= h.since_s) {
@@ -332,7 +336,7 @@ impl Asked {
                 match self.visits.get_mut(who) {
                     // It comes again later: one stay, where the two touch.
                     Some(x) if x.from_s > v.from_s => {
-                        if v.end_s(self.s) >= x.from_s {
+                        if v.end_s(s) >= x.from_s {
                             x.from_s = v.from_s;
                         }
                     }
@@ -358,13 +362,13 @@ pub struct Stands {
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Moving {
     pub to_open: bool,
-    pub there_s: f64,
+    pub there_s: i64,
 }
 
 /// How a door stands at `now_s` (seconds from the present): open while a craft
 /// it opened for is not through, else as it was left by hand, else as the
 /// craft's state says, else as it is built.
-pub fn stands(p: &BuiltPart, state: Option<&State>, asked: Option<&Asked>, now_s: f64) -> Stands {
+pub fn stands(p: &BuiltPart, state: Option<&State>, asked: Option<&Asked>, now_s: i64) -> Stands {
     let left = left_as(p, state, asked, now_s);
     let held = asked.and_then(|a| held_open(a, state, now_s));
     match left.moving {
@@ -376,9 +380,9 @@ pub fn stands(p: &BuiltPart, state: Option<&State>, asked: Option<&Asked>, now_s
 
 /// How it stands but for visitors: by hand, by the craft's state, or as built
 /// (a door open and a gate shut, unless its part says).
-pub fn left_as(p: &BuiltPart, state: Option<&State>, asked: Option<&Asked>, now_s: f64) -> Stands {
+pub fn left_as(p: &BuiltPart, state: Option<&State>, asked: Option<&Asked>, now_s: i64) -> Stands {
     let here = state.map(|s| s.id.as_str());
-    let hand = asked.and_then(|a| Some((a.s, a.hand.as_ref()?)));
+    let hand = asked.and_then(|a| Some((a.whole_s(), a.hand.as_ref()?)));
     if let Some((s, h)) = hand.filter(|(_, h)| h.within.as_deref() == here) {
         return if now_s < h.since_s + s {
             on_its_way(h.open, h.since_s + s)
@@ -401,7 +405,7 @@ fn built_shut(p: &BuiltPart) -> bool {
 fn still(open: bool) -> Stands {
     Stands { open, moving: None }
 }
-fn on_its_way(to_open: bool, there_s: f64) -> Stands {
+fn on_its_way(to_open: bool, there_s: i64) -> Stands {
     Stands {
         open: false,
         moving: Some(Moving { to_open, there_s }),
@@ -410,25 +414,26 @@ fn on_its_way(to_open: bool, there_s: f64) -> Stands {
 
 /// What its visitors make of it: one opening for all whose stays touch, shut
 /// after the last. None once it is shut again.
-fn held_open(a: &Asked, state: Option<&State>, now_s: f64) -> Option<Stands> {
+fn held_open(a: &Asked, state: Option<&State>, now_s: i64) -> Option<Stands> {
+    let s = a.whole_s();
     let here = state.map(|s| s.id.as_str());
-    let mut stays: Vec<(f64, f64)> = a
+    let mut stays: Vec<(i64, i64)> = a
         .visits
         .values()
         .filter(|v| v.within.as_deref() == here && v.from_s <= now_s)
-        .map(|v| (v.from_s, v.end_s(a.s)))
+        .map(|v| (v.from_s, v.end_s(s)))
         .collect();
-    stays.sort_by(|x, y| x.0.total_cmp(&y.0));
+    stays.sort_unstable();
     let (from_s, end_s) =
         stays
             .into_iter()
             .reduce(|g, v| if v.0 <= g.1 { (g.0, g.1.max(v.1)) } else { v })?;
-    if now_s < from_s + a.s {
-        Some(on_its_way(true, from_s + a.s))
+    if now_s < from_s + s {
+        Some(on_its_way(true, from_s + s))
     } else if now_s < end_s {
         Some(still(true))
-    } else if now_s < end_s + a.s {
-        Some(on_its_way(false, end_s + a.s))
+    } else if now_s < end_s.saturating_add(s) {
+        Some(on_its_way(false, end_s.saturating_add(s)))
     } else {
         None
     }
