@@ -1574,6 +1574,25 @@ Time-lapse frames: a world's surface (a `fixture`, or a `body` of an adopted `sy
 | `frames_max` | integer | optional | At most this many frames, evenly spaced, always ending on the epoch. |
 | `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
+## `record_caves`
+
+The caves a world is known for (its deepest), found by searching the whole world once: where each is, how deep, its pits, halls and passages, and why it is there. An empty list where no ground suits one.
+
+- heavy, reads; needs seat; settling
+- Answers: `record_caves_found`
+- Edge: a survey as survey_surface, then one search of the whole world (a few seconds), kept for the world
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | optional |  |
+| `body` | text | optional |  |
+| `fixture` | text | optional |  |
+| `at_s` | date (universe seconds) | optional |  |
+| `quick` | true or false | optional |  |
+| `lat_deg` | number (degrees) | optional | The site the parts' places (`x_m` east, `y_m` north) are measured from; left out, each cave's own way in. |
+| `lon_deg` | number (degrees) | optional |  |
+| `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
+
 ## `read_eruptions`
 
 VE1: what a world's volcanoes are doing at a date: the plumes standing over it then, each with where it is, how high and wide, how long its grains fly and how much light its dust turns aside, and every lava floor with the bare lava that glows on it. All of it is the flows `sse.base.eruption` and `sse.base.eruption-spell` on the heat its inside erupts. A world that erupts nothing says why.

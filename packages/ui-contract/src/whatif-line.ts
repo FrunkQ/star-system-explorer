@@ -8,7 +8,7 @@ type Fn = (...a: unknown[]) => unknown;
 /** Reads that take the what-if as an argument of its own, and which argument it is. */
 const PLACED: Readonly<Record<string, number>> = { pictureKey: 2, surfaceTiles: 2, coarseGround: 3, surfaceTilesAt: 3, surfaceLandmarks: 3, surveyHeat: 2, resolvedSystem: 2, bodyResult: 3 };
 /** Reads that take it in what they ask, and where that is. */
-const ASKED: Readonly<Record<string, number>> = { surveyClimate: 2, surfaceFrames: 0, weather: 0, livingCover: 0, groundCharacter: 0, readField: 0, ringStructure: 0, lifeView: 0, readWorldStack: 0, surveyCaves: 0, planDescent: 0, planAscent: 0, planHop: 0 };
+const ASKED: Readonly<Record<string, number>> = { surveyClimate: 2, surfaceFrames: 0, weather: 0, livingCover: 0, groundCharacter: 0, readField: 0, ringStructure: 0, lifeView: 0, readWorldStack: 0, surveyCaves: 0, recordCaves: 0, planDescent: 0, planAscent: 0, planHop: 0 };
 
 const lines = new WeakMap<ViewSession, Map<string, ViewSession>>();
 const campaigns = new WeakMap<ViewSession, ViewSession>();

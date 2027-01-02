@@ -235,6 +235,7 @@
         planDescent: (ask) => session!.planDescent(ask),
         planAscent: (ask) => session!.planAscent(ask),
         surveyCaves: (ask) => session!.surveyCaves(ask),
+        recordCaves: (ask) => session!.recordCaves(ask),
         groundCharacter: (ask) => session!.groundCharacter(ask),
         livingCover: (ask) => session!.livingCover(ask),
       };

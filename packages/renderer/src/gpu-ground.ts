@@ -14,7 +14,7 @@
 //   softness of this star's disc), and round four ways for how much sky a point sees.
 // Light and air are the surface view's own (gpu-surface.ts passes them in), so the ground is lit like everything else.
 import { cornerProperty, faceDepth, placeOnFace } from "./corner.ts";
-import { AdditiveBlending, NormalBlending, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, FloatType, Group, HalfFloatType, InstancedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, LineSegments, Mesh, NearestFilter, RedFormat, RepeatWrapping, RGBAFormat, type Sprite, UnsignedByteType, Vector2, Vector3, Vector4 } from "three";
+import { AdditiveBlending, NormalBlending, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, FloatType, Group, HalfFloatType, InstancedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, LineSegments, Mesh, NearestFilter, RedFormat, RepeatWrapping, RGBAFormat, type Sprite, UnsignedByteType, Vector2, Vector3, Vector4, type Object3D } from "three";
 import type { WireLook } from "./wire-look.ts";
 import { dotSprite } from "./screen-dots.ts";
 import { wireStride } from "../../ui-contract/src/index.ts";
@@ -69,6 +69,11 @@ const PARAMS = 9;
 export interface GroundLight {
   /** Light reflected by a surface of reflectance `alb` and normal `n` at camera-relative `p`, its sun share `shadow` and sky share `sky` (radiance, before the air). */
   lit(alb: N, n: N, p: N, shadow: N, sky: N): N;
+  /**
+   * The direct sun's part of that alone, `alb` the reflectance for the sun's own angle. The lamps come with `lit`: taken
+   * here too they shone twice, and only on bumps turned to the sun, which spotted every lamp-lit floor (2 Jan 2027).
+   */
+  sunned(alb: N, n: N, p: N, shadow: N): N;
   /** The colour seen: `c` at camera-relative `p` through the air, exposed (vec3); `share`, the daylight that air has (all). */
   seen(c: N, p: N, share?: N): N;
   /** The ink of the diagram looks (vec3). */
@@ -149,6 +154,8 @@ export interface GroundGpu {
   readonly casters: Group;
   /** `c`: any baked ground of the size this was made for. Re-centre on the eye, bake what is new (a whole new level only while under `budget` nodes this frame; at least one), upload what changed. */
   place(c: GroundClipmap, f: GroundFrame, budget?: number): { finest: number; drawn: number; triangles: number; baked: number; rocks: number; rocks_version: number; busy: boolean; standing: number; plants: PlantsDrawn & { version: number } };
+  /** What of this is not seen from inside a cave with no way to the sky: everything but the rock itself. */
+  sealed(): Object3D[];
   /** The standing rock to draw in the ground's material (ground-standing.ts; null: none). */
   setStanding(m: StandingMesh | null): void;
   dispose(): void;
@@ -856,7 +863,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const [topP, topQ] = numbersOf(kTop);
       const sunUp = asin(clamp(uSun.z, float(-1), float(1)));
       const clearSun = select(uSun.z.lessThan(-0.1), float(0), smoothstep(vShade.x.sub(uSunR), vShade.x.add(uSunR), sunUp));
-      const sunPart = light.lit(sunReflectBy(mix(heldTo(vNumbersP, 0), topP, wNear), mix(heldTo(vNumbersQ, 4), topQ, wNear), alb, nrm, p), nrm, p, clearSun.mul(min(openSky.add(0.25), float(1))).mul(sunVisOf(light, p, nrm)).mul(mix(texelLit, float(1), max(cover, fb))), float(0));
+      const sunPart = light.sunned(sunReflectBy(mix(heldTo(vNumbersP, 0), topP, wNear), mix(heldTo(vNumbersQ, 4), topQ, wNear), alb, nrm, p), nrm, p, clearSun.mul(min(openSky.add(0.25), float(1))).mul(sunVisOf(light, p, nrm)).mul(mix(texelLit, float(1), max(cover, fb))));
       const skyPart = light.lit(alb, nrm, p, float(0), vShade.y.mul(openSky));
       return vec4(light.seen(sunPart.add(skyPart).add(bounceOf(light, alb, p, nrm).mul(openSky)), p), 1);
     })();
@@ -917,6 +924,9 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   return {
     group,
     casters,
+    sealed() {
+      return group.children.filter((x) => x !== standing.group && x.visible);
+    },
     setStanding(m) {
       standing.set(m);
       standingRefined = -1;

@@ -5,6 +5,7 @@
 import type { Belt, CometsNear } from "./small-bodies.ts";
 import type { OrbitPlaced } from "./orbits.ts";
 import { systemKnown } from "./player-system.ts";
+import { cavesForPlayers } from "./record-caves.ts";
 import { shipsFrom } from "./ships.ts";
 /** One orbital stability check (kernel `orbit_stability`): level 0 lasts, 1 watch, 2 will not last, 3 the orbits cross. */
 export interface StabilityCheck {
@@ -379,6 +380,8 @@ export interface ViewSession {
   surveyCaves(ask: { system: string; body: string; lat_deg: number; lon_deg: number; radius_km?: number; branch?: string }): Promise<{ ok: true; caves: Json } | { ok: false; code: string; message: string }>;
   /** GU3's ground character below the fact floor: packed per-sample tiles (at most 16) and the landforms placed round a site. */
   groundCharacter(ask: GroundCharacterAsk): Promise<{ ok: true; ground: GroundCharacterRead } | { ok: false; code: string; message: string }>;
+  /** The caves a world is known for (its deepest), found by searching the whole world once: seconds the first time, so ask behind the picture. Places are measured from `lat_deg`, `lon_deg` when given. A player who may land there gets only those that reach within 5 km of the site, and no words about them. */
+  recordCaves(ask: { system: string; body: string; lat_deg?: number; lon_deg?: number; branch?: string }): Promise<{ ok: true; caves: import("./record-caves.ts").RecordCave[] } | { ok: false; code: string; message: string }>;
   /** VG2's living cover: what grows on a world's own ground, tile by tile, and what its plants look like. */
   livingCover(ask: import("./living.ts").LivingCoverAsk): Promise<{ ok: true; living: import("./living.ts").LivingRead } | { ok: false; code: string; message: string }>;
   /** A world's one climate (W7a), from a quick survey (kernel `survey_surface`, about half a second, cached by the kernel); GM only. */
@@ -2153,6 +2156,20 @@ export class Session implements ViewSession {
     if (!this.#mayLand(ask.system, ask.body)) return { ok: false, code: "not_gm", message: "only the game master surveys a world's caves" };
     const r = await this.#call({ op: "survey_caves", system: ask.system, body: ask.body, quick: true, lat_deg: ask.lat_deg, lon_deg: ask.lon_deg, ...(ask.radius_km ? { radius_km: ask.radius_km } : {}), ...(ask.branch ? { branch: ask.branch } : {}) });
     return r.type === "caves_surveyed" ? { ok: true, caves: ((r as unknown as { caves: { caves?: Json } }).caves.caves ?? null) as Json } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async recordCaves(ask: { system: string; body: string; lat_deg?: number; lon_deg?: number; branch?: string }): Promise<{ ok: true; caves: import("./record-caves.ts").RecordCave[] } | { ok: false; code: string; message: string }> {
+    const gm = this.seat.authority === "gm";
+    if (!this.#mayLand(ask.system, ask.body) || (!gm && ask.lat_deg === undefined)) return { ok: false, code: "not_gm", message: "only the game master reads which caves a world is known for" };
+    const site = ask.lat_deg === undefined || ask.lon_deg === undefined ? {} : { lat_deg: ask.lat_deg, lon_deg: ask.lon_deg };
+    // The list asks behind everything else, as the sky does: the search takes seconds the first time. The ground at a
+    // site asks with the ground's own pictures: its rock is one of them.
+    const read = (k: KernelClient) => call(k, { op: "record_caves", system: ask.system, body: ask.body, quick: true, ...site, ...(ask.branch ? { branch: ask.branch } : {}) }, true);
+    const r = await this.#track(() => (ask.lat_deg === undefined ? this.#backdrop(read) : this.#picture(read)), true);
+    if (r.type !== "record_caves_found") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+    const caves = (r as unknown as { found: { caves?: import("./record-caves.ts").RecordCave[] } }).found.caves ?? [];
+    if (gm) return { ok: true, caves };
+    return { ok: true, caves: cavesForPlayers(caves) };
   }
 
   async groundCharacter(ask: GroundCharacterAsk): Promise<{ ok: true; ground: GroundCharacterRead } | { ok: false; code: string; message: string }> {

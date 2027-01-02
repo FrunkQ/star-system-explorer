@@ -270,6 +270,8 @@ mod radiation;
 mod reach_gate_tests;
 #[cfg(test)]
 mod real_ground_tests;
+#[cfg(test)]
+mod record_tests;
 mod reference;
 mod scenario;
 mod sea;

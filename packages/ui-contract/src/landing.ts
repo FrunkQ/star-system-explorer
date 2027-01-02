@@ -481,6 +481,7 @@ export interface LandingGround {
   planAscent?: import("./session.ts").ViewSession["planAscent"];
   planHop?: import("./session.ts").ViewSession["planHop"];
   surveyCaves?: import("./session.ts").ViewSession["surveyCaves"];
+  recordCaves?: import("./session.ts").ViewSession["recordCaves"];
   groundCharacter?: import("./session.ts").ViewSession["groundCharacter"];
   livingCover?: import("./session.ts").ViewSession["livingCover"];
 }

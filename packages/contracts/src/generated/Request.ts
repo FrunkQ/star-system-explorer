@@ -495,6 +495,14 @@ frames_max?: number,
 /**
  * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
  */
+branch?: string, } | { "op": "record_caves", system?: string, body?: string, fixture?: string, at_s?: number, quick?: boolean, 
+/**
+ * The site the parts' places (`x_m` east, `y_m` north) are measured from; left out, each cave's own way in.
+ */
+lat_deg?: number, lon_deg?: number, 
+/**
+ * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+ */
 branch?: string, } | { "op": "read_eruptions", system?: string, body?: string, fixture?: string, 
 /**
  * The date. Left out: the universe's present, as the ground is then.

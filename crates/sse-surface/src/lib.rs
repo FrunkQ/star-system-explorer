@@ -51,6 +51,7 @@ pub mod plumes;
 pub mod profiles;
 pub mod rain;
 pub mod rays;
+pub mod record_caves;
 pub mod regimes;
 pub mod rocks;
 pub mod scenario;

@@ -1,0 +1,18 @@
+[
+ {
+  "op": "load_stack",
+  "packs": [
+   "$pack:base-physics"
+  ]
+ },
+ {
+  "op": "record_caves",
+  "fixture": "Earth",
+  "quick": true
+ },
+ {
+  "op": "record_caves",
+  "fixture": "Moon",
+  "quick": true
+ }
+]

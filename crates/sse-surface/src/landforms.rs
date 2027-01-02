@@ -231,6 +231,9 @@ pub struct LandformTable {
     /// numbers on the sheet ([`crate::solids`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub solids: Option<crate::solids::SolidSettings>,
+    /// The records a world's caves may hold ([`crate::record_caves`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub records: Vec<crate::record_caves::RecordRule>,
     #[serde(default)]
     pub references: Vec<String>,
 }
@@ -273,6 +276,9 @@ impl LandformTable {
         let ids: BTreeSet<&str> = self.rows.iter().map(|r| r.id.as_str()).collect();
         if ids.len() != self.rows.len() {
             return Err("landforms: two rows share an id".into());
+        }
+        for r in &self.records {
+            r.check(&self.rows)?;
         }
         for r in &self.rows {
             let bad = |what: &str| Err(format!("landform {}: {what}", r.id));
@@ -502,18 +508,13 @@ impl<'w, 'a> Reader<'w, 'a> {
         }
     }
 
-    /// The floor sample under a direction, its band and character; None
-    /// where the floor tile cannot be read.
-    pub fn at(&mut self, d: [f64; 3]) -> Option<(Sample, Band, Character)> {
+    /// A tile of this reader's level, whole; None where it cannot be read.
+    pub(crate) fn tile(&mut self, key: TileKey) -> Option<&crate::atlas::Tile> {
+        self.kept(key).map(|k| &k.tile)
+    }
+
+    fn kept(&mut self, key: TileKey) -> Option<&Kept> {
         let atlas: &Atlas = self.world.atlas;
-        let level = self.level;
-        let (f, u, v) = face_of(d);
-        let n = (1u64 << level) as f64;
-        let fu = (u + 1.0) * 0.5 * n;
-        let fv = (v + 1.0) * 0.5 * n;
-        let x = (m::floor(fu).max(0.0) as u64).min((1u64 << level) - 1) as u32;
-        let y = (m::floor(fv).max(0.0) as u64).min((1u64 << level) - 1) as u32;
-        let key = TileKey::new(f, level, x, y)?;
         if !self.tiles.contains_key(&key) {
             // From the store when the atlas is kept (stage `surface.tile`),
             // so the floor tiles of the landform read are the same ones the
@@ -535,12 +536,27 @@ impl<'w, 'a> Reader<'w, 'a> {
             let band = self.world.band(lat);
             self.tiles.insert(key, Kept { tile, band });
         }
-        let k = self.tiles.get(&key)?;
+        self.tiles.get(&key)
+    }
+
+    /// The floor sample under a direction, its band and character; None
+    /// where the floor tile cannot be read.
+    pub fn at(&mut self, d: [f64; 3]) -> Option<(Sample, Band, Character)> {
+        let world = self.world;
+        let level = self.level;
+        let (f, u, v) = face_of(d);
+        let n = (1u64 << level) as f64;
+        let fu = (u + 1.0) * 0.5 * n;
+        let fv = (v + 1.0) * 0.5 * n;
+        let x = (m::floor(fu).max(0.0) as u64).min((1u64 << level) - 1) as u32;
+        let y = (m::floor(fv).max(0.0) as u64).min((1u64 << level) - 1) as u32;
+        let key = TileKey::new(f, level, x, y)?;
+        let k = self.kept(key)?;
         let s = k.tile.samples as f64;
         let si = ((fu - x as f64) * s).clamp(0.0, s - 1.0) as usize;
         let sj = ((fv - y as f64) * s).clamp(0.0, s - 1.0) as usize;
         let sample = Sample::of(&k.tile, sj * k.tile.samples as usize + si);
-        let ch = self.world.character_at(&sample, &k.band, d);
+        let ch = world.character_at(&sample, &k.band, d);
         Some((sample, k.band.clone(), ch))
     }
 }

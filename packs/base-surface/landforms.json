@@ -1237,6 +1237,16 @@
    ],
    "charted_by": "channel_width_m"
   },
+  "deepest-cave": {
+   "pattern": "{} Abyss",
+   "notable": [
+    {
+     "field": "depth_m",
+     "at_least": 0.0
+    }
+   ],
+   "charted_by": ""
+  },
   "lava-tube": {
    "pattern": "{} Tube",
    "notable": [
@@ -1360,5 +1370,55 @@
    }
   }
  },
+ "records": [
+  {
+   "id": "deepest-cave",
+   "name": "Deepest cave",
+   "why": "Water sinks into soluble rock and comes out at a spring far below, and a cave can go down as far as that drop",
+   "of": "solution-cave",
+   "search_points": 24000,
+   "search_closely": 200,
+   "search_tiles": 8,
+   "reach_m": 20000,
+   "uses": 1.6,
+   "pit_m": [
+    25,
+    160
+   ],
+   "pit_width_m": [
+    8,
+    26
+   ],
+   "great_pit": 0.3,
+   "gallery_m": [
+    40,
+    160
+   ],
+   "gallery_width_m": [
+    4,
+    10
+   ],
+   "gallery_grade": 0.06,
+   "hall_every": 3,
+   "hall_m": [
+    40,
+    110
+   ],
+   "lamp_lux": 6,
+   "lamp_k": 4300,
+   "great_hall_m": 180,
+   "side_chance": 0.35,
+   "river_m": 480,
+   "river_width_m": 16,
+   "river_grade": 0.01,
+   "roof_m": 20,
+   "catchment_km2": 12,
+   "widest": 3,
+   "references": [
+    "Klimchouk, A. et al. 2009, International Journal of Speleology 38, 127: the deep caves of the Arabika massif, flights of shafts down to springs at sea level and below.",
+    "Audra, P. et al. 2004, Geodinamica Acta 17, 389: the effect of the Messinian Deep Stage on karst development around the Mediterranean Sea; caves cut while the sea stood far lower lie deep below today's springs. doi:10.3166/ga.17.389-400"
+   ]
+  }
+ ],
  "references": []
 }
