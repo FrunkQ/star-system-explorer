@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| DS2-drop-ship. `SPLAY`, `LEG_DOWN`, `LEG_KNEEL`, `LEG_TALL` and `ARMS` in `scripts/drop_ship.py` | Typed: the engines lean 15 degrees in space, the legs go out 1.5 m to stand, 0.35 and 2.0 m to tip, and the arms stand where the four pushes fall within about a metre of the weight, full or empty | Checked against the drawn shape (flames clear of the pods, the ramp on the ground) and each part's own weight, but not worked out from them | The lean from the plume's own spread, and the engines' places and throttles from the ship's weight as it burns its fuel | stand-in |

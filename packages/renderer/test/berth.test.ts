@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stackPalette } from "../../ui-contract/src/index.ts";
-import { berthOf, dockPlaces, steadiestWay, usualBerth, usualPlace } from "../src/berth.ts";
+import { berthOf, dockPlaces, meetingWay, steadiestWay, usualBerth, usualPlace } from "../src/berth.ts";
 import { drawnShares, hangingHeading, hangs, spaceModel, type SpaceModel } from "../src/space-built.ts";
 import { berthed, headed, headingId, HEADINGS, stood, type Berth, type Triad, type V3 } from "../src/space-stand.ts";
 import type { BuildRecipe } from "../src/ship-build.ts";
@@ -42,19 +42,25 @@ test("two doors meet, centre to centre and face to face", () => {
   near([dot(faces, at.facing)], [-1]);
 });
 
-test("the drop ship rides on its carrier's airlock, back to back, and touches without passing through", () => {
+test("the drop ship rides on its carrier's airlock by the docking port on its back, turned so that the two doors meet", () => {
   const at = usualPlace(dockPlaces(carrier));
   const by = usualPlace(dockPlaces(drop));
   assert.match(at.label, /airlock, on top/i);
-  assert.equal(by.id, "top");
-  const { berth } = berthOf(carrier, at, drop, by);
-  near(berth.x, [1, 0, 0]);
-  near(berth.y, [0, -1, 0]);
-  // Its middle is over the airlock, clear above the hull by its own half height or a little less, where it nests.
+  assert.deepEqual([by.id.startsWith("dock-top"), by.door_m! > 0], [true, true], "it is held by the docking port on its own roof");
+  // Nose forward its stern would lie on the carrier's round hull and hold the two doors four metres apart; nose to tail they meet.
+  assert.ok(berthOf(carrier, at, drop, by).gap_m > 1);
+  assert.equal(meetingWay(carrier, at, drop, by), 180);
+  const { berth, gap_m } = berthOf(carrier, at, drop, by, 180);
+  assert.equal(gap_m, 0);
+  near(berth.x, [-1, 0, 0]);
+  near(berth.y, [0, 1, 0]);
+  near(placeIn(berth, drop, carrier, by.at), at.at);
   const mid = placeIn(berth, drop, carrier, drop.centre_m);
-  near([mid[0], mid[1]], [at.at[0], at.at[1]], 0.5);
   assert.ok(mid[2] > at.at[2] && mid[2] < carrier.centre_m[2] + carrier.across_m[2] / 2 + drop.across_m[2], `${mid[2]}`);
   assert.deepEqual(usualBerth(carrier, drop), berth);
+  const elegant = model("sse.starship-parts.avocet");
+  const own = usualPlace(dockPlaces(elegant));
+  assert.equal(berthOf(carrier, at, elegant, own, meetingWay(carrier, at, elegant, own)).gap_m, 0, "and so does the Avocet");
 });
 
 test("hulls with no door just touch, and at every place one is held no further off than its size needs", () => {
