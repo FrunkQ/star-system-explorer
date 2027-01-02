@@ -15,7 +15,7 @@ export const SHIPPED_RECIPES: readonly RecipeDoc[] = [surveyRelief as RecipeDoc,
 export const SYSTEM_TRUE = systemTrue as RecipeDoc;
 
 /** The recipe for Land in True (VP4 part 2b): the finish and the drawing size; the ground's detail is the ladder's. */
-export const LAND_TRUE = landTrue as RecipeDoc;
+export const LAND_TRUE = landTrue as unknown as RecipeDoc;
 
 /** The recipe for a galaxy in True (UR3e): the finish, and the drawing size before anything else. */
 export const GALAXY_TRUE = galaxyTrue as RecipeDoc;

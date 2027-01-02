@@ -84,8 +84,33 @@ test("the water is a ribbon at its surface carrying the flow; ice is dry and whi
   assert.ok(ice.wet.every((w) => w === 0) && ice.flow.every((f) => f === 0) && ice.albedo[0]! > 0.5);
   assert.equal(riverMesh([eastward("dry", { width_m: 0, depth_m: 0, speed_m_s: 0 })], local, R, 9.8), null);
   // The walk stands on the water, not the bed, and on the ground off it.
-  assert.ok(Math.abs(riverWaterAt([eastward("flowing")], local, 0, 10) - 98) < 1e-6);
-  assert.ok(Number.isNaN(riverWaterAt([eastward("flowing")], local, 0, 40)));
+  assert.ok(Math.abs(riverWaterAt([eastward("flowing")], local)(0, 10) - 98) < 1e-6);
+  assert.ok(Number.isNaN(riverWaterAt([eastward("flowing")], local)(0, 40)));
+});
+
+test("the water found near by is what asking every stretch of every river finds", () => {
+  const rivers = [eastward("flowing"), eastward("frozen", { width_m: 900, z_m: 97 }), eastward("dry", { width_m: 5000 })];
+  const water = riverWaterAt(rivers, local);
+  const all = (x: number, y: number): number => {
+    let best = Number.NaN;
+    for (const r of rivers.slice(0, 2))
+      for (let i = 0; i + 1 < r.vertices.length; i++) {
+        const [a, b] = [r.vertices[i]!, r.vertices[i + 1]!];
+        const [p, q] = [a, b].map((v) => local([Math.cos((v.lat_deg * Math.PI) / 180) * Math.cos((v.lon_deg * Math.PI) / 180), Math.cos((v.lat_deg * Math.PI) / 180) * Math.sin((v.lon_deg * Math.PI) / 180), Math.sin((v.lat_deg * Math.PI) / 180)])) as [[number, number], [number, number]];
+        const [bx, by] = [q[0] - p[0], q[1] - p[1]];
+        const t = Math.min(1, Math.max(0, ((x - p[0]) * bx + (y - p[1]) * by) / (bx * bx + by * by)));
+        if (Math.hypot(x - p[0] - t * bx, y - p[1] - t * by) > (a.width_m + t * (b.width_m - a.width_m)) / 2) continue;
+        best = Number.isNaN(best) ? a.z_m + t * (b.z_m - a.z_m) : Math.max(best, a.z_m + t * (b.z_m - a.z_m));
+      }
+    return best;
+  };
+  let wet = 0;
+  for (let x = -6000; x <= 6000; x += 370) for (let y = -700; y <= 700; y += 23) {
+    const [got, want] = [water(x, y), all(x, y)];
+    if (!Number.isNaN(want)) wet++;
+    assert.ok(Object.is(got, want) || Math.abs(got - want) < 1e-9, `${x}, ${y}: ${got} against ${want}`);
+  }
+  assert.ok(wet > 100);
 });
 
 test("froth follows the Froude number: none in calm flow, the most where the flow breaks", () => {

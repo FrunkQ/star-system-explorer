@@ -9,7 +9,8 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { builtModel, createStage, drawGlares, drawHung, nameInk, type NameInk, type SeenLamp, LOOK_DOWN, standOff, readFromHere, skyTable, drawInside, type Stage, type StageFrame, levelAt, pressureAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type OrbitCam, type SkyTable, type BuildRecipe, type BuiltModel } from "../../../renderer/src/index.ts";
+  import { builtModel, createStage, drawGlares, drawHung, nameInk, type NameInk, type SeenLamp, LOOK_DOWN, standOff, readFromHere, skyTable, drawInside, type Stage, type StageFrame, levelAt, pressureAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type InsideView, type OrbitCam, type SkyTable, type BuildRecipe, type BuiltModel } from "../../../renderer/src/index.ts";
+  import type { InsidePicture } from "../../../renderer/src/inside-picture.ts";
   import { dropInk, fallsPast, strokesPast } from "../../../renderer/src/from-here.ts";
   import { fallingName, pictureNow, readPartsFile, say, sayNumber, shipChoices, type PartsPalette, type LineHangs, type ViewSession, stackPalette } from "../../../ui-contract/src/index.ts";
   import { afloatIn, type Afloat } from "./built-here.ts";
@@ -269,7 +270,8 @@
   let began = 0;
 
   // ── Drawing ───────────────────────────────────────────────────────────────────────────────
-  // The picture is the world stage's plain picture (step D): a per-pixel march on the processor, at 640 by 360 (320
+  // The picture is the world stage's plain picture (step D). Where the card is up to it the air and its clouds are drawn
+  // there (inside-picture.ts) and what floats, falls and hangs is laid over by hand; elsewhere all is by hand: a per-pixel march on the processor, at 640 by 360 (320
   // by 180 while flying, so the flight keeps pace; twice as fine beside something that floats, for its edges, once the view is still), drawn by the stage when something changes and every frame while
   // flying; the stage owns the canvas, its size and the frames.
   let canvas = $state<HTMLCanvasElement | undefined>();
@@ -277,7 +279,33 @@
   let table: SkyTable | null = null;
   let stage = $state.raw<Stage | null>(null);
   // Its lamps go over the picture kept from the last time it was painted, so a flash costs no march.
-  let still: ImageData | null = null;
+  let still: HTMLCanvasElement | null = null;
+  let kept: CanvasRenderingContext2D | null = null;
+  /** The card's own picture of the air, where this device is up to it; until it is ready, and elsewhere, it is drawn by hand. */
+  let card: InsidePicture | null = null;
+  let onCard = $state(false);
+  /** Which of a resting picture's looks comes next; 0 while anything moves. */
+  let nth = 0;
+  let nextLook: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    let gone = false;
+    const again = () => ((lampsOnly = false), (nth = 0), stage?.invalidate());
+    void import("../../../renderer/src/inside-picture.ts").then((m) => (gone ? null : m.openInsidePicture(again))).then((c) => (gone ? c?.dispose() : ((card = c), c && again())), () => undefined);
+    return () => ((gone = true), card?.dispose(), (card = null), (onCard = false), clearTimeout(nextLook));
+  });
+  /** The air on the card, and the next look asked for while the view rests. */
+  function sky(view: InsideView, width: number, height: number): HTMLCanvasElement | null {
+    const got = card?.draw({ fh: fh!, p_bar: station!, mu0, view, width, height, look: nth }) ?? null;
+    if (onCard !== !!got) onCard = !!got;
+    return got;
+  }
+  function looksOn(moves: boolean) {
+    clearTimeout(nextLook);
+    if (moves || !onCard) return void (nth = 0);
+    if (nth >= (besideOne && !held ? 4 : 8)) return;
+    nth++;
+    nextLook = setTimeout(() => ((lampsOnly = false), stage?.invalidate()), 5);
+  }
   let lampsSeen: SeenLamp[] = [];
   let lampsOnly = false;
   let beat: ReturnType<typeof setTimeout> | undefined;
@@ -285,23 +313,29 @@
   const past = $derived(fh && station !== null ? fallsPast(fh, station) : null);
   const ink = $derived(past && fh && station !== null ? `rgb(${dropInk(fh, station, mu0, exposure).map(Math.round).join()})` : "");
   const falling = $derived(!!past && !reduced && !held);
+  /** The steps a soft stroke is laid in, widest first, as shares of its width and length. */
+  const SOFT = [1.3, 1.05, 0.8, 0.55, 0.3];
   function strokes(g: CanvasRenderingContext2D, w: number, h: number) {
     if (!past) return;
     g.save();
     [g.strokeStyle, g.lineCap] = [ink, "round"];
     for (const s of strokesPast(past, { yaw, pitch, fov: FOV }, reduced ? 0 : clockS(), w, h)) {
-      [g.globalAlpha, g.lineWidth] = [s.shows, s.wide];
-      g.beginPath();
-      g.moveTo(...s.a);
-      g.lineTo(...s.b);
-      g.stroke();
+      // Out of focus and moving, it is thickest down its middle and thins to its sides and ends, never an even rod.
+      for (const k of s.wide < 2.5 ? [1] : SOFT) {
+        const [mx, my] = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2];
+        [g.globalAlpha, g.lineWidth] = [s.wide < 2.5 ? s.shows : (1.6 * s.shows) / SOFT.length, s.wide * k];
+        g.beginPath();
+        g.moveTo(mx + (s.a[0] - mx) * k, my + (s.a[1] - my) * k);
+        g.lineTo(mx + (s.b[0] - mx) * k, my + (s.b[1] - my) * k);
+        g.stroke();
+      }
     }
     g.restore();
   }
   function flash(g: CanvasRenderingContext2D, h: number) {
     // While something falls the kept picture serves every frame, until something else changes.
     lampsOnly = falling;
-    g.putImageData(still!, 0, 0);
+    g.drawImage(still!, 0, 0);
     strokes(g, still!.width, h);
     const left_s = drawGlares(g, lampsSeen, h, flashing && !reduced ? pictureNow() / 1000 : null);
     clearTimeout(beat);
@@ -330,7 +364,8 @@
         station = Math.min(fh.ends_bar, pressureAt(fh, z) * (1 - k) + held.held!.end_bar * k);
         table = skyTable(fh, station, mu0);
       }
-      const drawn = paintHeld(g, { fh, table, mu0, view: { yaw: look.yaw, pitch: look.pitch, fov: FOV, sun, sun_radius: sunRadius, exposure, ...(riding ? { at: [riding[0], riding[1]] as const } : {}) }, station, x: things, seat, now, riding, t_s: t ?? 0, air: heldAir, layer: (heldLayer ??= document.createElement("canvas")) }, f.width, f.height);
+      const drawn = paintHeld(g, { fh, table, mu0, view: { yaw: look.yaw, pitch: look.pitch, fov: FOV, sun, sun_radius: sunRadius, exposure, ...(riding ? { at: [riding[0], riding[1]] as const } : {}) }, station, x: things, seat, now, riding, t_s: t ?? 0, air: heldAir, layer: (heldLayer ??= document.createElement("canvas")), ...(card ? { sky, look: nth, coarse: onCard ? 2 : undefined } : {}) }, f.width, f.height);
+      looksOn(turning || rode !== null);
       heldAir = drawn.air;
       canvas!.dataset.afloatPixels = String(drawn.pixels);
       canvas!.dataset.heldRock = String(Math.round((now.lean * 180e3) / Math.PI) / 1e3);
@@ -338,11 +373,16 @@
       lampsSeen = [];
       return;
     }
-    const img = g.createImageData(f.width, f.height);
     const view = { yaw, pitch, fov: FOV, sun, sun_radius: sunRadius, exposure };
-    drawInside(fh, table, view, f.width, f.height, img.data);
+    const air = sky(view, f.width, f.height);
+    looksOn(flying || turning);
+    const onto = (kept ??= document.createElement("canvas").getContext("2d")!);
+    if (onto.canvas.width !== f.width || onto.canvas.height !== f.height) [onto.canvas.width, onto.canvas.height] = [f.width, f.height];
+    if (air) onto.drawImage(air, 0, 0);
     const model = besideOne && !besideOne.held ? modelOf(besideOne) : null;
-    if (besideOne && model) {
+    const img = air && !model ? null : air ? onto.getImageData(0, 0, f.width, f.height) : onto.createImageData(f.width, f.height);
+    if (img && !air) drawInside(fh, table, view, f.width, f.height, img.data);
+    if (besideOne && model && img) {
       // Its middle rides at its level: seen from over or under it while the eye is on its way.
       const [e, n, foot] = standOff(model);
       const drawn = drawHung(fh, station, mu0, view, [{ model, name: nameOf(model), at: [e, n, foot + levelAt(fh, besideOne.p_bar).z_m - levelAt(fh, station).z_m] }], f.width, f.height, img.data);
@@ -353,7 +393,8 @@
       delete canvas!.dataset.afloatPixels;
       lampsSeen = [];
     }
-    still = img;
+    if (img) onto.putImageData(img, 0, 0);
+    still = onto.canvas;
     flash(g, f.height);
   }
   $effect(() => {
@@ -362,7 +403,7 @@
       host: viewEl,
       canvas2d: canvas,
       backend: "canvas2d",
-      pixelRatio: (w) => (flying ? 320 : besideOne && !turning ? (shaking ? 960 : 1280) : 640) / Math.max(1, w),
+      pixelRatio: (w) => (onCard && !besideOne ? (flying || turning ? 1280 : 1920) : flying ? (onCard ? 640 : 320) : besideOne && !turning ? (shaking ? 960 : 1280) : 640) / Math.max(1, w),
       animate: () => flying || shaking || rode !== null || falling,
       paintPlain: paint,
       // The one camera controller on the canvas: looking about from where the line hangs is the controller's look
@@ -386,8 +427,9 @@
     };
   });
   $effect(() => {
-    void [fh, station, mu0, exposure, sun, flying, besideOne, turning, flashing, things, seat];
+    void [fh, station, mu0, exposure, sun, flying, besideOne, turning, flashing, things, seat, onCard];
     lampsOnly = false;
+    nth = 0;
     untrack(() => stage)?.invalidate();
   });
   /** The view is being turned: drawn coarser until it rests. */
@@ -395,6 +437,7 @@
   $effect(() => {
     void [yaw, pitch];
     lampsOnly = false;
+    nth = 0;
     untrack(() => stage)?.moved();
     turning = true;
     const rest = setTimeout(() => (turning = false), 250);

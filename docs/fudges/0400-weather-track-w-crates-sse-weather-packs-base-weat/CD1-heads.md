@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| CD1-heads. `HEADS`, `headAt` in `packages/renderer/src/gpu-cloud-volume.ts`; `FILLS` in `gpu-inside-clouds.ts` | Seen close to, a deck's cloud stands in heads from 0.45 to 1.25 of the deck's own thickness, higher toward the middle of each cloud, laid by the same pattern as its gaps; inside a giant the open room between heads is made up by 1/0.65 more depth in them | The kernel gives one base, one top, a share of cloud and a depth for a whole deck, not where each cloud's top is | Cloud top heights from the deck's own rising air and how much it varies from place to place | looks only; nothing reads it back |

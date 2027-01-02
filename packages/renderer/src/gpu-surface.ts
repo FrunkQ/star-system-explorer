@@ -20,7 +20,7 @@ import { ECLIPSE_ROWS, type EclipseLight } from "./ground-worlds.ts";
 import { CubeRenderTarget, LineBasicNodeMaterial, MeshBasicNodeMaterial, PointsNodeMaterial, type Node } from "three/webgpu";
 import type { StageDevice } from "./stage/stage.ts";
 import { coarserGrid, vectorSpotColour, VECTOR_SPOT_PX, flatLitFill, FLAT_LIT_AMBIENT, wireColour, cellsOf, WIRE_COVERS, wireGround, wireQuadEdges, type WireLook } from "./wire-look.ts";
-import { wireStride } from "../../ui-contract/src/index.ts";
+import { inSlices, pictureTime, wireStride } from "../../ui-contract/src/index.ts";
 import { createSeaSky } from "./gpu-sea-sky.ts";
 import { GLINT_FALLBACK } from "./eclipse.ts";
 import { makeAuroraSky, type AuroraSkyGpu } from "./gpu-aurora-sky.ts";
@@ -53,6 +53,7 @@ import { discSlopes, frothToDraw, MAX_TRAINS, RIPPLES, ripplesLeft, SHOAL, train
 import { Discard, Fn, If, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fract, fwidth, length, log, max, min, mix, normalize, normalWorld, modelWorldMatrix, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, uniformArray, vec2, vec3, vec4, acos, atan, clamp, sign, texture, uv, varying, cubeTexture, cameraProjectionMatrix, positionView } from "three/tsl";
 import { createLampNodes } from "./gpu-lights.ts";
 import { airHere, NO_AIR, type StageLight } from "./lights.ts";
+import { VOLUME_TIERS } from "./gpu-cloud-volume.ts";
 import { createWeather, type WeatherFrame } from "./gpu-weather.ts";
 import { createFire, type Flame } from "./gpu-fire.ts";
 import { createLandingDust } from "./gpu-landing-dust.ts";
@@ -232,7 +233,7 @@ export interface SurfaceFrame {
    * True look, from the view's quality controller (true-run.ts, recipe land-true): the glare ladder's rungs and size,
    * the drawing size, and at rest the running mean's frame index and the sub-pixel shift (VP4 part 2b, VP5).
    */
-  quality?: { /** Looks at each pixel's edges (finish.ts `samples`). */ samples?: number; rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number; jitter?: [number, number] };
+  quality?: { /** Looks at each pixel's edges (finish.ts `samples`). */ samples?: number; rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number; jitter?: [number, number]; /** How far the clouds are given depth (gpu-cloud-volume.ts): 3 whole and as sharp in motion, 2 whole, 1 fewer steps, 0 or absent flat. */ clouds?: number };
   /** True look: the aurora over the site (aurora.ts `auroraSky`, VP-AU7), drawn by gpu-aurora-sky.ts. */
   aurora?: AuroraSky | null;
   /**
@@ -1010,7 +1011,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const up = vec3(refl.x, refl.y, max(refl.z, float(SKY_LEVEL)));
     const night = vec3(0, 0, 0).toVar();
     If(seaSky.uOn.greaterThan(0).and(wet.greaterThan(0.5)), () => night.assign(seaSky.mirrored(view, nFine, fine, mirrors)));
-    const mirrored = weather.through(skyAlong(up).add(night), up, float(1e7));
+    const mirrored = weather.through(skyAlong(up).add(night), up, float(1e7), true);
     // The star's disc mirrored, and every other body's: one law (sea.ts `seaGlint`), the wave slopes too fine to draw spreading each into a path.
     const glintOf = (to: Node<"vec3">, wider: Node<"float">) => seaGlintNode(nFine, to, view.negate(), fine.add(wider), mirrors);
     const glint = uSunRgb.mul(sunT(at)).mul(weather.sunShare(at)).mul(glintOf(uSun, uSunWide)).toVar();
@@ -2042,7 +2043,15 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       });
       // True through the shared finish (VP1): half-float light, the eye's glare (the sun's disc and glint bloom by
       // the CIE curve), PBR Neutral and dither; the exposure is already in the materials (`uExp`).
+      // A film is taken frame by frame (the picture time is held), so nothing of it need be made smaller for speed.
+      // WebGPU alone: WebGL2 through Direct3D draws the march wrongly (handover/packages/CD1-clouds-with-depth.md).
+      const depth = isTrue && backend === "webgpu" && f.weather?.here?.deck ? (f.quality?.clouds ?? 0) : 0;
+      weather.volume.show(depth >= 2 && pictureTime.held() ? VOLUME_TIERS.film : depth >= 3 ? { ...VOLUME_TIERS.full, most: Infinity } : depth >= 2 ? VOLUME_TIERS.full : depth >= 1 ? VOLUME_TIERS.some : null);
       let missing = false;
+      if (depth > 0) {
+        const rs = Math.max(0.25, Math.min(1, f.quality?.render_scale ?? 1));
+        missing = !weather.volume.draw(renderer, camera, f.width * rs, f.height * rs, pxAngle / rs, f.quality?.accumulate);
+      }
       const late = (missed: ReadonlySet<Object3D>) => {
         missing = true;
         let hole = !trueWhole;

@@ -1,0 +1,68 @@
+{
+ "above-1080": {
+  "inside": true,
+  "w": 1920,
+  "h": 1080,
+  "sun": 40,
+  "sun_az": 60,
+  "fov": 60,
+  "p_bar": 0.4,
+  "pitch": -12,
+  "frames": 60
+ },
+ "above-720": {
+  "inside": true,
+  "w": 1280,
+  "h": 720,
+  "sun": 40,
+  "sun_az": 60,
+  "fov": 60,
+  "p_bar": 0.4,
+  "pitch": -12,
+  "frames": 60
+ },
+ "tops-1080": {
+  "inside": true,
+  "w": 1920,
+  "h": 1080,
+  "sun": 40,
+  "sun_az": 60,
+  "fov": 60,
+  "p_bar": 0.56,
+  "pitch": -3,
+  "frames": 60
+ },
+ "tops-720": {
+  "inside": true,
+  "w": 1280,
+  "h": 720,
+  "sun": 40,
+  "sun_az": 60,
+  "fov": 60,
+  "p_bar": 0.56,
+  "pitch": -3,
+  "frames": 60
+ },
+ "under-1080": {
+  "inside": true,
+  "w": 1920,
+  "h": 1080,
+  "sun": 40,
+  "sun_az": 60,
+  "fov": 60,
+  "p_bar": 1.0,
+  "pitch": 18,
+  "frames": 60
+ },
+ "under-720": {
+  "inside": true,
+  "w": 1280,
+  "h": 720,
+  "sun": 40,
+  "sun_az": 60,
+  "fov": 60,
+  "p_bar": 1.0,
+  "pitch": 18,
+  "frames": 60
+ }
+}
