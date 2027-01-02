@@ -245,6 +245,7 @@ try {
         seen = await settled(`${take} at ${u} ${look}`, seen);
         await picture(join(out, "look", `${take}-${u.toFixed(3)}${look && `-${look.replace(/[#:/]/g, "-")}`}.jpg`));
         const s = await now();
+        (report.looks ??= []).push({ take, look, ...s });
         log(take, u, "height", Math.round(s.altitude_m), "m", s.camera, "exposure", s.exposure?.toFixed(3), s.quality);
       }
     }
