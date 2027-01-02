@@ -377,6 +377,8 @@ jobs:
       # Consoles (CN1): what stays on each player's screen, secrets waiting for the GM; the big screen from any view.
       - run: node tests/ui/consoles.e2e.mjs --screens ui-screens/consoles
       - run: node tests/ui/big-screen.e2e.mjs --screens ui-screens/big-screen
+      # Roles (CN2): ready-made ones, and one screen that plays several and knows what any of them knows.
+      - run: node tests/ui/roles.e2e.mjs --screens ui-screens/roles
       # Mission plans: a pack's plan changed by its figures and flown (MS1 to MS4), and a plan made by hand (MS5).
       - run: node tests/ui/scenarios.e2e.mjs --screens ui-screens/scenarios
       - run: node tests/ui/plan-maker.e2e.mjs --screens ui-screens/plan-maker
