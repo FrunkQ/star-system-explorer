@@ -39,8 +39,7 @@ the Solar System to the ground of Mars with no blank frame. Unit: `system3d-acro
 - A blur (`filter: drop-shadow`) on a drawing that is zoomed far into costs 4 to 8 s a frame in software: Vector's grid glow is now
   a wide faint stroke. The page left stays over the next level as it goes in, so what is slow on it holds up the next level too.
 
-**Not done.** The ground (UR7): Land is still a page with a picture
-of its own and a light meter of its own, and the way back up is a cut. A map seen exactly
+**Not done.** The ground was left to UR7 (its log). A map seen exactly
 edge on in Wireframe has no point under the hand, so the wheel does not go in there. Chart has its own look at each level and no wheel
 into a system (Alex, 1 Jan 2027). Players' screens have no live upper levels and keep a picture each. **Not looked at:** a real
 graphics card, a phone.

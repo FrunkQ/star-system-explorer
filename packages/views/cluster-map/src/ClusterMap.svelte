@@ -77,6 +77,7 @@
     {home}
     picture={(ctx.picture as LevelPicture | undefined) ?? null}
     exposure={exposureScale(shown.camera, null)}
+    grade={shown.grade}
     reframe={shown.framed}
     onturned={() => ctx.workspace.turned?.()}
     {onport}

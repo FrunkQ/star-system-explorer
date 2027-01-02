@@ -10,6 +10,8 @@ import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { Fn, If, Loop, abs, clamp, cos, cross, dFdx, dFdy, dot, exp, float, floor, fract, hash, instanceIndex, int, ivec2, length, log2, max, min, mix, normalize, pow, select, sin, smoothstep, sqrt, step, texture, textureLoad, uniform, uv, varying, vec2, vec3, vec4, positionLocal } from "three/tsl";
 import type { FlashAsk } from "../../ui-contract/src/index.ts";
 import { tableUv, type AirTables } from "./air-tables.ts";
+import type { AuroraSky } from "./aurora.ts";
+import { makeAuroraGround } from "./gpu-aurora-ground.ts";
 import { createFlash } from "./gpu-flash.ts";
 import { fresnelNode } from "./sea-node.ts";
 import { PATCH_N, type CloudPatch } from "./ground-cloud-patch.ts";
@@ -82,6 +84,8 @@ export interface WeatherFrame {
   under?: UnderDeck | null;
   /** The light on level ground under a clear sky here, red, green, blue (the drawing's units). */
   daylight: readonly [number, number, number];
+  /** The aurora over the site and the way to the star: what it throws on the cloud, its light at the site being in `daylight` already. */
+  aurora?: { sky: AuroraSky; sun: readonly [number, number, number] } | null;
   ground_albedo: number;
   /** The ground's own light where it is hot enough to glow, in the drawing's units: it lights the deck from below. */
   ground_glow?: readonly [number, number, number] | null;
@@ -101,6 +105,8 @@ export interface WeatherGpu {
   airGlow(clear: Node<"vec3">, trans: Node<"vec3">): Node<"vec3">;
   /** Light `c` from distance `dist` along the unit direction `d`, through the drops and the cloud between. */
   through(c: Node<"vec3">, d: Node<"vec3">, dist: Node<"float">): Node<"vec3">;
+  /** How much of a wide glow beyond, along `d` from `dist`, goes on through the cloud and the drops between (the aurora). */
+  lets(d: Node<"vec3">, dist: Node<"float">): Node<"float">;
   /** How much of a far thing along `d` the deck leaves to be seen (the stars). */
   clearAlong(d: Node<"vec3">): Node<"float">;
   /** How much of the glow of lamps on the ground, along `d` to `dist`, the deck between leaves to an eye in it or over it. */
@@ -172,6 +178,9 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
   const uFine = uniform(new Vector3(1e-3, 0, 0)); // the underside's own lumps: repeats a metre, and their drift
   const uBroad = uniform(new Vector3(1e-5, 0, 0)); // the tops' broad pattern: repeats a metre, and its drift
   const uDay = uniform(new Vector3(0, 0, 0)); // light on level ground under a clear sky
+  const aurora = makeAuroraGround();
+  /** That light at a point of the site's plane: an aurora lights the cloud under it more than the rest. */
+  const dayAt = (xy: N): N => max(uDay.add(aurora.lean(xy as Node<"vec2">)), vec3(0, 0, 0));
   const uHot = uniform(new Vector3(0, 0, 0)); // the light of ground hot enough to glow
   // What falls: the light it takes out a metre leaving the cloud, at uFalls.x and at uFalls.y (heights) and under it;
   // uFalls.z the share of the cloud it falls from in shafts, or below 0 where it falls all round.
@@ -344,7 +353,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     const lets = mix(uSoaks, float(1).div(round.y.mul(SOAK_PER_DEPTH).add(1)), uPatched);
     const slant = float(1).div(lets).sub(1).mul(max(len.div(thickness), float(1)));
     const on = select(lands.or(uEyeZ.lessThan(uTop)), float(0), max(float(1).div(slant.add(1)).sub(exp(thin)), float(0)).mul(met));
-    const above = uDay.mul(slant.div(slant.add(1))).div(Math.PI).mul(tops);
+    const above = dayAt(xy).mul(slant.div(slant.add(1))).div(Math.PI).mul(tops);
     const lit = flashOn(d.mul(min(from, float(4e5)))).div(Math.PI);
     // Seen from over it through the air above it, hundreds of kilometres of it by the horizon. What lies beyond carries the
     // air's light already, so the part of that which goes on through the cloud (`on`) is not counted again.
@@ -438,6 +447,10 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     const low = mix(mix(c, deck.light, deck.hides), glow, murk);
     const high = mix(mix(c, glow, murk), deck.light, deck.hides).add(c.mul(deck.on));
     return select(uEyeZ.lessThan(uBase), low, high);
+  };
+  const lets = (d: N, dist: N): N => {
+    const { hides, on } = deckOn(d, dist);
+    return float(1).sub(hides).add(on).mul(pastDrops(d, dist));
   };
   /** A look past the last of the drawn ground from under the deck, as the deck's own far edge: nothing clear shows between the two. */
   const farEdge = (d: N): N => select(uEyeZ.lessThan(uBase), vec3(d.x, d.y, max(d.z, float(2e-3))), d);
@@ -604,6 +617,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     skyUnder,
     airGlow,
     through,
+    lets,
     clearAlong,
     lampsClear,
     straight,
@@ -645,6 +659,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
         uFine.value.set(per * Math.max(1, Math.round(fine / per)), w1(w!.wind[0], fine), w1(w!.wind[1], fine));
       }
       uDay.value.set(...f.daylight);
+      aurora.set(f.aurora?.sky ?? null, f.aurora?.sun ?? [0, 0, 1], f.radius_m, f.over);
       uHot.value.set(...((isTrue && f.ground_glow) || [0, 0, 0]));
       const lets = uSoaks.value;
       const ground: [number, number, number] = d && f.under ? f.under.ground : [lets, lets, lets];

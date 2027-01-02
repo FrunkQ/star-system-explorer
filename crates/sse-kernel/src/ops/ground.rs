@@ -313,6 +313,148 @@ impl Kernel {
         Ok(Response::SurfaceSurveyed { survey })
     }
 
+    /// VE1: a world's volcanoes at a date, from its one ground.
+    pub(crate) fn read_eruptions(
+        &mut self,
+        args::ReadEruptions {
+            system,
+            body,
+            fixture,
+            at_s,
+        }: args::ReadEruptions,
+    ) -> Result<Response, Response> {
+        let w = self.world_ask(fixture, system, body, at_s)?;
+        let (_, b, read_s, sv, _, _) = crate::survey::surveyed(self.world_from(&w), None, true)?;
+        let at_s = at_s.or(read_s).unwrap_or_else(crate::clock::present_s);
+        // Five places of a unit vector are some tens of metres on Io.
+        let place = |d: [f64; 3]| d.map(|x| sse_core::math::round(x * 1e5) / 1e5);
+        let ground_m = |d: [f64; 3]| {
+            let level = sse_surface::eruption::GROUND_LEVEL;
+            sse_core::math::round(sv.atlas.height_at(d, level))
+        };
+        let none = sse_surface::vents::Vents::default();
+        let vs = sv.atlas.vents().unwrap_or(&none);
+        let (mut plumes, mut resting) = (vec![], 0);
+        let mut holds: Option<[f64; 2]> = None;
+        let from_present_s = at_s.saturating_sub(crate::clock::present_s()) as f64;
+        for v in &vs.vents {
+            let Some(s) = v
+                .spell(from_present_s)
+                .filter(|s| throws(s, &mut holds, &mut resting))
+            else {
+                continue;
+            };
+            plumes.push(Eruption {
+                id: v.id.clone(),
+                kind: v.kind.clone(),
+                dir: place(v.dir),
+                ground_m: ground_m(v.dir),
+                power_w: v.power_w,
+                height_m: v.plume_height_m,
+                ring_m: v.ring_radius_m,
+                jet_m_s: v.work.jet_m_s,
+                flight_s: v.work.flight_s,
+                gas_kg_s: v.work.gas_kg_s,
+                dust_kg: v.work.dust_kg,
+                veil: v.work.veil,
+                cone_deg: v.work.cone.to_degrees(),
+                onward: v.work.onward,
+                whiteness: v.work.whiteness,
+                slow: false,
+                drift_m_s: None,
+                since_s: s.since_s,
+                until_s: s.until_s,
+            });
+        }
+        let mut why = vec![];
+        // VE3: the same eruption with water or ice for lava.
+        let lane = sse_core::draw::lane32::place_seed(&sv.seed, &b.address);
+        let mut cold = vec![];
+        if let Some((p, work)) = sse_surface::plumes::worked(&b, &sv.envelope, &sv.seed) {
+            cold = sse_surface::eruption::sea_jets(&p, &work, lane);
+            why.extend(p.why);
+        }
+        let air = sv.climate.as_ref().map(|c| &c.climate);
+        if let Some(c) = air.filter(|_| sv.atlas.frozen_air().is_some()) {
+            // The Sun's height moves with its year, and the geysers with it.
+            let soon_s = c.conditions.year_days * sse_core::sheet::DAY / 400.0;
+            let sun = sse_surface::eruption::sunlit(
+                &sv.settings,
+                &sv.atlas,
+                &c.conditions,
+                sv.season(),
+                sv.turned,
+                lane,
+                [from_present_s, soon_s],
+            );
+            why.push(geysers_say(&sun));
+            cold.extend(sun);
+            holds = Some(holds.map_or([soon_s; 2], |h| h.map(|x| x.min(soon_s))));
+        }
+        for v in &cold {
+            if (v.spell.as_ref()).is_some_and(|s| !throws(s, &mut holds, &mut resting)) {
+                continue;
+            }
+            let lat = sse_core::sphere::lat_lon(v.dir).0;
+            // Up where it drifts, clear of the ground's drag: the whole wind,
+            // not the share of it felt at the ground.
+            let felt = sv.settings.climate.strengths.eddy_share.max(1e-3);
+            let wind = air.map(|c| {
+                let east = c.wind10_at(lat).0;
+                let aloft = c.wind_at(lat).abs() / felt;
+                [if east < 0.0 { -aloft } else { aloft }, 0.0]
+            });
+            plumes.push(Eruption {
+                id: v.id.clone(),
+                kind: v.kind.into(),
+                dir: place(v.dir),
+                ground_m: ground_m(v.dir),
+                power_w: 0.0,
+                height_m: v.plume.height_m,
+                ring_m: v.plume.ring_m,
+                jet_m_s: v.plume.jet_m_s,
+                flight_s: v.plume.flight_s,
+                gas_kg_s: v.source.gas_kg_s,
+                dust_kg: v.plume.dust_kg,
+                veil: v.plume.veil,
+                cone_deg: v.source.cone.to_degrees(),
+                onward: v.plume.onward,
+                whiteness: v.source.whiteness,
+                slow: v.kind == "ocean",
+                drift_m_s: wind.filter(|_| v.plume.adrift),
+                since_s: v.spell.map_or(0.0, |s| s.since_s),
+                until_s: v.spell.map_or(0.0, |s| s.until_s),
+            });
+        }
+        let first = vs.vents.first().map_or_else(Default::default, |v| v.work);
+        if !vs.vents.is_empty() {
+            why.extend(vs.why.iter().cloned());
+        } else if why.is_empty() {
+            why.push(
+                "Its inside sends up no heat by eruption now, or too little for one vent.".into(),
+            );
+        }
+        Ok(Response::EruptionsRead {
+            at_s,
+            erupted_w: vs.budget_w,
+            lava_k: first.lava_k,
+            crust_k: first.crust_k,
+            floors: vs
+                .vents
+                .iter()
+                .map(|v| LavaFloor {
+                    dir: place(v.dir),
+                    radius_m: sse_core::math::round(v.patera_radius_m),
+                    glow_m2: sse_core::math::round(v.work.glow_m2),
+                })
+                .collect(),
+            plumes,
+            resting,
+            holds_s: holds,
+            why,
+        })
+    }
+
     pub(crate) fn survey_caves(&mut self, a: args::SurveyCaves) -> Result<Response, Response> {
         self.on_line(a.branch.clone(), |k| k.survey_caves_here(a))
     }
@@ -779,4 +921,27 @@ impl Kernel {
             _ => return Err(err("bad_request", "give a fixture or a body")),
         })
     }
+}
+
+/// Whether a vent throws in this spell; counts it where it rests, and narrows
+/// how long before and after the date the answer stands.
+fn throws(s: &sse_surface::vents::Spell, holds: &mut Option<[f64; 2]>, resting: &mut u32) -> bool {
+    let h = holds.get_or_insert([s.since_s, s.until_s]);
+    *h = [h[0].min(s.since_s), h[1].min(s.until_s)];
+    *resting += u32::from(!s.throwing);
+    s.throwing
+}
+
+/// One plain sentence on what sunlight throws out of a world's ice.
+fn geysers_say(all: &[sse_surface::eruption::ColdVent]) -> String {
+    let up = || all.iter().filter(|v| v.spell.is_some_and(|s| s.throwing));
+    let most = up().map(|v| v.warming_k).fold(0.0, f64::max);
+    if most <= 0.0 {
+        return "No geyser stands over its clear ice now: each place rests for a long time between spells, and weak sunlight leaves most of them asleep.".into();
+    }
+    format!(
+        "Sunlight through its clear ice warms the ground under it by up to {most:.1} K, enough for the ice's own gas to burst out in {} {} now.",
+        up().count(),
+        if up().count() == 1 { "place" } else { "places" }
+    )
 }

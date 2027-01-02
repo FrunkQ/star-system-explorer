@@ -4,7 +4,7 @@
 // toward zero phase.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HORIZON_SIZE, KIT_SIZE, kitHorizon, cliffOf, reflectanceTable, KitMaker, STRUCTURE, STRUCTURES, byteWidth, kitHas, kitPicture, overlayCover, packRecipe, recipeOf, repeatWidth, structureHeight, structurePicture, sunRatio, hapkeRoughness, widthByte, type RecipeIn } from "../src/ground-materials.ts";
+import { HORIZON_SIZE, KIT_SIZE, kitHorizon, cliffOf, reflectanceSpan, reflectanceTable, KitMaker, STRUCTURE, STRUCTURES, byteWidth, kitHas, kitPicture, overlayCover, packRecipe, recipeOf, repeatWidth, structureHeight, structurePicture, sunRatio, hapkeRoughness, widthByte, type RecipeIn } from "../src/ground-materials.ts";
 import { GroundClipmap, type ClipmapSetup } from "../src/ground-clipmap.ts";
 import { seedOf } from "../src/place-noise.ts";
 import { faceOf, type SurfaceTile } from "../../ui-contract/src/index.ts";
@@ -209,4 +209,11 @@ test("the airless regolith's pits are as shallow as small craters are, so a low 
   const dark = (sun_deg: number) => horizon.reduce((n, h) => n + ((h / 255) * 90 > sun_deg ? 1 : 0), 0) / horizon.length;
   assert.ok(dark(29) < 0.02, `under a sun 29 degrees up ${(100 * dark(29)).toFixed(1)}% lies in shadow (it was 10%)`);
   assert.ok(dark(5) > 0.2, "and a grazing sun still picks its pits out");
+});
+
+test("the span of the reflectance's numbers holds every structure's, and nothing the sum divides by reaches nought", () => {
+  const { least, most } = reflectanceSpan();
+  const t = reflectanceTable();
+  for (let i = 0; i < t.length; i += 12) for (let c = 0; c < 8; c++) assert.ok(t[i + c]! >= least[c]! && t[i + c]! <= most[c]!, `row ${i / 12}, number ${c}`);
+  for (const c of [1, 4, 6]) assert.ok(least[c]! > 0.01, `number ${c}: ${least[c]}`);
 });

@@ -14,6 +14,7 @@
   import { fromSystemScene, placedBodies } from "../../system-3d/src/bodies.ts";
   import { onTrue, trueAirs, trueRough, trueSurfaces } from "./true-store.ts";
   import { thenLook, wantThen } from "./true-then.ts";
+  import { eruptionsWorn, wantEruptions } from "./eruptions-worn.ts";
   import { cameraFrom, globeAxes } from "./true-globe-camera.ts";
 
   let {
@@ -67,6 +68,15 @@
     return { surface: trueRough.get(key) ?? null, air: null, date: undefined };
   });
 
+  // VE2: its volcanoes at the date in view, once its ground is here. A look ahead's world shows none: they are another date's.
+  $effect(() => {
+    void version;
+    const [sys, a, tm] = [scene.system, address, ctx.workspace.time?.view_s];
+    void tm;
+    untrack(() => wantEruptions(ctx, sys, a));
+  });
+  const erupts = $derived((void version, look.date === undefined && look.surface ? eruptionsWorn(scene, address) : null));
+
   // The world's axes and where its star is, in the system's frame (the scene's `orbit.axes`, else its tilt as the main
   // view leans it: true-globe-camera.ts `globeAxes`; the star at the origin).
   const sub = $derived(scene.subjects.find((s) => s.address === address));
@@ -86,8 +96,9 @@
     const h = host ? placed.get(host)?.at_m : undefined;
     return m && h ? [h[0] - m[0], h[1] - m[1], h[2] - m[2]] : null;
   });
-  // How far out it reaches, in its radii: a ringed world is framed whole, rings and all.
-  const reach = $derived(Math.max(1, ...(body?.rings ?? []).map((r) => (radius_m ? r.outer_m / radius_m : 1))));
+  // How far out it reaches, in its radii: a ringed world is framed whole, rings and all, and a
+  // volcano's plume to its top.
+  const reach = $derived(Math.max(1, ...(body?.rings ?? []).map((r) => (radius_m ? r.outer_m / radius_m : 1)), ...(erupts?.draw.plumes ?? []).map((p) => 1 + p.height)));
 
   // The sky's stars from this system, as True has them (the one sky store), read once the globe has drawn.
   let sky = $state<KeptSky | null>(null);
@@ -175,6 +186,7 @@
         ...(a?.stretch && toward ? { stretch: a.stretch, toward } : {}),
         ...(body?.rings ? { rings: body.rings, ...(body.ring_kernel ? { ring_kernel: body.ring_kernel } : {}) } : {}),
         ...(figure ? { figure } : {}),
+        ...(erupts ? { eruptions: erupts } : {}),
         pole: z,
       }),
     };
@@ -185,12 +197,12 @@
   }
   // A new turn, look, sky or light draws again, then sharpens at rest.
   $effect(() => {
-    void [stage, look, lon, lat, stars, sunFrom, axes, size, figure, reach, toward, body];
+    void [stage, look, erupts, lon, lat, stars, sunFrom, axes, size, figure, reach, toward, body];
     untrack(() => stage?.invalidate());
   });
 </script>
 
-<canvas class="true-globe" bind:this={canvas} data-true-globe={look.surface ? "drawn" : "waiting"} data-true-date={look.date ?? "now"} data-true-wanted={faceUnder(scene.worlds_then?.[address])?.key ?? "now"} style:width="{size}px" style:height="{size}px"></canvas>
+<canvas class="true-globe" bind:this={canvas} data-true-globe={look.surface ? "drawn" : "waiting"} data-true-date={look.date ?? "now"} data-plumes={erupts?.draw.plumes.length ?? 0} data-true-wanted={faceUnder(scene.worlds_then?.[address])?.key ?? "now"} style:width="{size}px" style:height="{size}px"></canvas>
 
 <style>
   /* A square of black space with its sky's stars, as the Body screen draws it (Alex, 2 Dec): cut round, the space a

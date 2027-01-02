@@ -153,6 +153,7 @@ pub(crate) struct CraterLaws {
     fading_time: Law,
     creep_done: Law,
     shape: Law,
+    ice: Law,
     roof: Law,
     /// Heat flow between two dates.
     pub(crate) heat: Law,
@@ -176,6 +177,7 @@ impl CraterLaws {
             fading_time: held("sse.crater.fading_time"),
             creep_done: held("sse.crater.creep_done"),
             shape: held("sse.crater.fresh_shape"),
+            ice: held("sse.crater.ice_gives_way"),
             roof: held("sse.crater.roof_cut"),
             heat: held("sse.heat.flow_between"),
         }
@@ -253,15 +255,38 @@ impl CraterLaws {
     pub(crate) fn fresh_shape(
         &self,
         s: &ImpactSettings,
-        g: f64,
+        ground: &CraterGround,
         d_km: f64,
     ) -> (&'static str, f64, f64, f64) {
-        fresh_shape(&self.shape, s, g, d_km)
+        fresh_shape(&self.shape, &self.ice, s, ground, d_km)
     }
 
     /// Ground cut deeper than a roof by `n` craters per km².
     pub(crate) fn roof_cut(&self, n: f64, d_km: f64, depth_m: f64, roof_m: f64) -> f64 {
         ask(&self.roof, &[n, d_km, depth_m, roof_m])
+    }
+}
+
+/// The ground a crater is made in: the pull there, how deep it is ice, and
+/// what its rock and its ice bear.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct CraterGround {
+    pub gravity: f64,
+    /// How deep the ground is ice, km (0: rock).
+    pub ice_km: f64,
+    pub rock: crate::core::Bearing,
+    pub ice: crate::core::Bearing,
+}
+
+impl CraterGround {
+    pub fn new(gravity: f64, ice_km: f64) -> Self {
+        let (rock, ice) = crate::core::Bearing::in_force();
+        CraterGround {
+            gravity,
+            ice_km,
+            rock,
+            ice,
+        }
     }
 }
 
@@ -285,20 +310,33 @@ pub(crate) fn form_number(form: &str) -> u8 {
     FORMS.iter().position(|f| *f == form).unwrap_or(0) as u8
 }
 
-/// A new crater's (form, depth, rim, peak) from the held shape block.
+/// A new crater's (form, depth, rim, peak) from the held shape block, and the
+/// one that says how icy ground gives way.
 pub(crate) fn fresh_shape(
     law: &Law,
+    ice: &Law,
     s: &ImpactSettings,
-    g: f64,
+    ground: &CraterGround,
     d_km: f64,
 ) -> (&'static str, f64, f64, f64) {
+    let in_ice = [
+        d_km,
+        ground.ice_km,
+        ground.rock.strength,
+        ground.rock.density,
+        ground.ice.strength,
+        ground.ice.density,
+    ];
+    let [ice_share, give_way] = ask_all(ice, &in_ice);
     let x = [
         d_km,
-        g,
+        ground.gravity,
         s.g_ref_m_s2,
         s.simple_complex_km,
         s.peak_ring_km,
         s.multi_ring_km,
+        ice_share,
+        give_way,
     ];
     let [depth, rim, peak, form] = ask_all(law, &x);
     (FORMS[(form as usize).min(3)], depth, rim, peak)

@@ -11,7 +11,7 @@
 //
 // The camera looks straight on (orthographic) from three radii out, the globe at unit size: only small numbers reach
 // the GPU (rendering rule 3). Presentation only: nothing here reaches the kernel or the state hash.
-import { cubeDirection, SURFACE_COVERS, topHeight, type SurfaceTile } from "../../ui-contract/src/index.ts";
+import { cubeDirection, SURFACE_COVERS, topHeight, type Grade, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { lightDir, lookup, viewRotation, type Prepared } from "./surface.ts";
 import type { Plan } from "./recipe.ts";
 import type { GpuItem, GpuRing } from "./gpu.ts";
@@ -54,6 +54,8 @@ export interface GlobeLook {
   wire?: { look: WireLook; line: string; ground: string; coast: string; faint: string } | null;
   /** The camera's brightness over the recipe's exposure (ui-contract camera.ts `exposureScale`); absent: 1. */
   exposure_scale?: number;
+  /** The camera's contrast and filter (grade.ts). */
+  grade?: Grade | null;
 }
 
 /**
@@ -307,6 +309,7 @@ export function globeScene(g: GlobeLook): { scene: StageScene; camera: StageCame
     if (!l.air && atm && g.air) item.air = airOf(g.air, num(atm.thickness, 1));
     if (item.air) top = Math.max(top, (1 + 10 * item.air.shape.scale_height) * 1.01);
     if (l.rings) top = Math.max(top, l.rings.outer * 1.01);
+    for (const p of l.eruptions?.draw.plumes ?? []) top = Math.max(top, (1 + p.height) * 1.01);
     if (g.aurora) {
       item.aurora = { key: `aurora:${g.aurora.layers.length}|${g.aurora.top}`, draw: g.aurora, pole: frame[2] };
       top = Math.max(top, g.aurora.top * 1.01);
@@ -356,7 +359,7 @@ export function globeScene(g: GlobeLook): { scene: StageScene; camera: StageCame
     rings: [...(grat ? graticule(frame, num(grat.spacing_deg, 30), num(grat.opacity, 0.3)) : []), ...ringLines],
     ground: "#000000",
     clear: true,
-    ...(physical ? { light: { from: lamp }, finish: { exposure: num(atm?.exposure, 1) * (g.exposure_scale ?? 1), glare: false } } : {}),
+    ...(physical ? { light: { from: lamp }, finish: { exposure: num(atm?.exposure, 1) * (g.exposure_scale ?? 1), glare: false, ...(g.grade ? { grade: g.grade } : {}) } } : {}),
   };
   const camera: StageCamera = { forward: [0, 0, -1], up: [0, 1, 0], fovY: 0.5, ortho: { width: 2 * top, height: 2 * top, near: 0.1, far: 10 } };
   return { scene, camera };

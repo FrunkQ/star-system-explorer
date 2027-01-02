@@ -828,6 +828,10 @@ impl crate::Kernel {
             if let Some(level) = crate::features::generated(&a) {
                 let _ = self.keep_feature(&a, level, sse_resolve::Keep::Name);
             }
+            // A body of a belt or cloud becomes real when it is named (R4).
+            if crate::small::in_cloud(&a).is_some() {
+                self.keep_small(&a, sse_resolve::Keep::Name)?;
+            }
         }
         let u = self.universe()?;
         let e = event(
