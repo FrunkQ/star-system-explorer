@@ -60,6 +60,8 @@ try {
   await row.locator("[data-dive-go]").click();
   await row.locator("[data-dive-why]").waitFor({ timeout: 4000 }).then(said, () => {});
   await shot(gm, "4-set-out");
+  // The kernel answers one thing at a time: the way down is worked out before its orders are read.
+  await row.getByText("Setting out").waitFor({ state: "hidden", timeout: 60000 });
 
   // Its standing orders can name the station too.
   await gm.locator("[data-orders-open]").click({ timeout: 30000 });
