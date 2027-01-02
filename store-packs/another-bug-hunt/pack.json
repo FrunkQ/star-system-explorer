@@ -462,18 +462,18 @@
          "note": "by volume"
         },
         "field.tilt": {
-         "v": 47.0,
+         "v": 52.0,
          "unit": "deg",
          "src": "pack-choice",
          "check": "authored",
-         "note": "its own field, as strong as its core makes it, leans as far as Neptune's does (47 degrees), so the lights round its magnetic poles pass over warm jungle and not only over the ends of the world"
+         "note": "its own field, as strong as its core makes it, leans between Neptune's (47 degrees) and Uranus's (59), so the lights round its magnetic poles pass over warm jungle and not only over the ends of the world"
         },
         "field.tilt_longitude": {
-         "v": -122.0,
+         "v": -155.0,
          "unit": "deg",
          "src": "pack-choice",
          "check": "authored",
-         "note": "the side it leans to: over the colony's hills"
+         "note": "the side it leans to: west of the colony, so the lights in a storm lie across the way a ship comes in to land"
         },
         "life.pigment.flora": {
          "v": "chlorophyll",

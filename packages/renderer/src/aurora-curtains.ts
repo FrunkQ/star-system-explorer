@@ -110,6 +110,8 @@ export const RAYS: readonly { k: number; a: number; dir: readonly [number, numbe
 ];
 /** How far a ray wanders, radians of its own wave, and over how many of its waves. */
 export const SWAY = { by: 2.8, over: 2.7 };
+/** Each wave of rays comes and goes along the curtain, by this much of its strength and over this many of its waves, so they stand in groups with calm between and never as an even comb. */
+export const PATCH = { by: 0.95, over: 5.3 };
 /** Curtains' places across the oval: spread over this share of its width, each wandering by this share. */
 export const SPREAD = 0.85;
 export const WANDER = 0.1;
@@ -164,7 +166,8 @@ export function ovalLight(o: AuroraOval, axis: V, mid: V, p: V, seen = 0): numbe
     let rays = 1;
     for (const w of RAYS) {
       const kr = w.k / o.curtain;
-      rays *= 1 + w.a * Math.exp(-0.5 * (kr * seen) ** 2) * Math.sin(kr * dot(f, w.dir) + SWAY.by * Math.sin((kr / SWAY.over) * dot(f, STRETCHES[0]!.dir)));
+      const patch = 1 + PATCH.by * Math.sin((kr / PATCH.over) * dot(f, STRETCHES[1]!.dir) + w.k);
+      rays *= 1 + w.a * patch * Math.exp(-0.5 * (kr * seen) ** 2) * Math.sin(kr * dot(f, w.dir) + SWAY.by * Math.sin((kr / SWAY.over) * dot(f, STRETCHES[0]!.dir)));
     }
     for (let i = 0; i < o.count; i++) {
       const at = o.width * (SPREAD * ((i + 0.5) / o.count - 0.5) + WANDER * Math.sin((1.7 / o.width) * dot(f, STRETCHES[1]!.dir) + 2.4 * i));

@@ -87,8 +87,8 @@ fn samsa_vi_s_field_leans_as_the_pack_says() {
     let six = format!("{at}/body:5");
     let r = ask(&mut k, json!({"op": "resolved_system", "system": at}));
     let f = &r["facts"][&six];
-    assert!((f["field.tilt"].as_f64().unwrap() - 0.8203).abs() < 1e-3);
-    assert!((f["field.tilt_longitude"].as_f64().unwrap() + 2.1293).abs() < 1e-3);
+    assert!((f["field.tilt"].as_f64().unwrap() - 0.9076).abs() < 1e-3);
+    assert!((f["field.tilt_longitude"].as_f64().unwrap() + 2.7053).abs() < 1e-3);
     let r = ask(&mut k, json!({"op": "read_field", "system": at}));
     let b = r["bodies"]
         .as_array()
@@ -99,5 +99,5 @@ fn samsa_vi_s_field_leans_as_the_pack_says() {
     let o = &b["aurora"]["ovals"][0];
     let low = o["spin_latitude_range_deg"][0].as_f64().unwrap();
     let magnetic = o["magnetic_latitude_deg"].as_f64().unwrap();
-    assert!((magnetic - low - 47.0).abs() < 1e-6, "{o}");
+    assert!((magnetic - low - 52.0).abs() < 1e-6, "{o}");
 }

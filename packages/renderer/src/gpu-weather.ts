@@ -659,7 +659,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
         uFine.value.set(per * Math.max(1, Math.round(fine / per)), w1(w!.wind[0], fine), w1(w!.wind[1], fine));
       }
       uDay.value.set(...f.daylight);
-      aurora.set(f.aurora?.sky ?? null, f.aurora?.sun ?? [0, 0, 1], f.radius_m);
+      aurora.set(f.aurora?.sky ?? null, f.aurora?.sun ?? [0, 0, 1], f.radius_m, f.over);
       uHot.value.set(...((isTrue && f.ground_glow) || [0, 0, 0]));
       const lets = uSoaks.value;
       const ground: [number, number, number] = d && f.under ? f.under.ground : [lets, lets, lets];

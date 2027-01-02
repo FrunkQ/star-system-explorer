@@ -44,6 +44,7 @@ try {
   ok(r.lamp.over < 1e-3, "a lamp under a thick deck is lost from above");
   ok(r.aurora.clear > 0.99 && r.aurora.under < 0.5, "an aurora shows whole in a clear sky and is hidden by a thick deck");
   ok(r.aurora.litAt > 0.5 && r.aurora.darkAt < 0.02 * r.aurora.litAt, "a cloud's top under an aurora is lit by it, and one far from it is not");
+  for (const v of r.aurora.views) ok(v.apart < 0.1 * v.light + 0.01, `an aurora seen from ${v.h_km} km up, looking ${v.pitch} degrees, is the same drawn from space and as the sky: ${v.apart.toFixed(4)} apart of ${v.light.toFixed(4)}`);
   ok(r.far.below > 0.7, "cloud straight below is white");
   ok(Math.abs(r.far.horizon - 0.4) < 0.1, "by the horizon it goes into the haze of the air before it, no hard white line");
   ok(r.written === 1, "a surface's colour is written once in its shader, not in each branch of the choice under it (WebGL2 took 32 s to build the land's)");

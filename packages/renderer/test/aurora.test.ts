@@ -413,3 +413,17 @@ test("AU4: an aurora lights the ground under it by the light its sky holds, and 
   const far = 30 * (Math.PI / 180);
   assert.ok(auroraOnGround(a, night, [0, -Math.sin(far), Math.cos(far)])[1] < 1e-3 * sheet, "none far toward the equator");
 });
+
+test("from space the ovals go round with the world: a field's lean keeps its longitude as the ground turns (AU4)", async () => {
+  const { auroraTurn } = await import("../src/gpu-aurora.ts");
+  const { Vector3 } = await import("three");
+  const day = (a: number) => [[Math.cos(a), Math.sin(a), 0], [-Math.sin(a), Math.cos(a), 0], [0, 0, 1]];
+  for (const a of [0, 1, 3]) {
+    // A lean toward longitude 0, which the turn has carried to the angle a.
+    const at = new Vector3(0.6, 0, 0.8).applyMatrix4(auroraTurn({ rel: [0, 0, -5], radius: 2, frame: day(a) }, [0, 0, 1]));
+    const want = [1.2 * Math.cos(a), 1.2 * Math.sin(a), 1.6 - 5];
+    for (let i = 0; i < 3; i++) assert.ok(Math.abs(at.getComponent(i) - want[i]!) < 1e-9, `${a}: ${at.toArray()}`);
+  }
+  const pole = new Vector3(0, 0, 1).applyMatrix4(auroraTurn({ rel: [0, 0, 0], radius: 1 }, [0, 1, 0]));
+  assert.ok(Math.abs(pole.y - 1) < 1e-9, "without axes of its own, by its pole");
+});

@@ -409,6 +409,8 @@ function lineColour(l: AuroraLayer, mode: AuroraExposure, value: number): [numbe
 export interface AuroraSky {
   /** The magnetic axis in the site's frame (x east, y north, z up). */
   axis: [number, number, number];
+  /** The globe's own axes in that frame (longitude 0, 90° east, the spin pole): the ribbons' folds keep their places over the world, whoever looks. */
+  globe?: [[number, number, number], [number, number, number], [number, number, number]];
   /** Shells in globe radii (the ground is 1); light per unit of the star's light at the top of the air, lifted. */
   layers: AuroraDrawLayer[];
   /** The exposure line for the HUD. */
@@ -459,7 +461,8 @@ export function auroraSky(plan: AuroraPlan, radius_m: number, site: { lat_deg: n
   const layers = shells.map((sh, i) => ({ ...sh, rgb: lineColour(plan.layers[i]!, mode, seenRadiance(plan.layers[i]!) * per * lift) }));
   const real = lift > 1 ? ` (×${lift.toExponential(1).replace("e+", "×10^")})` : "";
   const says = mode === "long" ? `Long exposure: faint light is lifted${real}, so the aurora shows in full colour.` : mode === "camera" ? "True brightness, in the colour a camera records; how much shows is up to the shutter." : "True brightness: the aurora as bright as it is, grey where it is too faint for colour vision. A longer shutter brings it out.";
-  return { axis, layers, says, lift };
+  const from = (v: V3) => toSite(v, site.lat_deg, site.lon_deg);
+  return { axis, globe: [from([1, 0, 0]), from([0, 1, 0]), from([0, 0, 1])], layers, says, lift };
 }
 
 /**
@@ -477,6 +480,16 @@ export function auroraOnGround(a: Pick<AuroraSky, "axis" | "layers"> | null, sun
     thrownDown(o).forEach((x, c) => (out[c]! += k * x));
   }
   return out;
+}
+
+/**
+ * The aurora's light in the air where the eye is: its radiance averaged over every way it comes, the sky's above and
+ * what ground (or cloud) of this reflectance sends back up. Air that only scatters, standing in light that comes from
+ * all round, sends on this much in place of what it stops, so a look through thick air along the horizon fades to
+ * it and not to black.
+ */
+export function auroraInAir(a: Pick<AuroraSky, "axis" | "layers"> | null, sun: readonly number[], albedo: number): [number, number, number] {
+  return auroraOnGround(a, sun).map((e) => (e * (1 + albedo)) / (2 * Math.PI)) as [number, number, number];
 }
 
 /**
