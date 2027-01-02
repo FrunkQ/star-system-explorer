@@ -385,7 +385,8 @@ fn the_catalogued_solar_system_pack_loads() {
         .map(|s| s["id"].as_str().unwrap())
         .collect();
     let bodies = sol["bodies"].as_array().unwrap();
-    assert_eq!(bodies.len(), 44);
+    // The last two to come are Phoebe, whose dust darkens Iapetus (IF1), and Halley's Comet (SB5).
+    assert_eq!(bodies.len(), 45);
     for b in bodies {
         for (_, v) in b["values"].as_object().unwrap() {
             assert!(srcs.contains(&v["src"].as_str().unwrap()), "{b}");
