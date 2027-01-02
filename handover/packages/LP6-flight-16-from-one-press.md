@@ -37,7 +37,7 @@ True, so it runs on the PC (`tests/ui/pc-true.json`); here it was run with the s
   side happens to face the Sun.
 - The weather is our own for that day: rain at Starbase under low cloud, which hides the middle of the climb.
 - The twenty-two hours between are one trip round.
-- A True look and a 4K film on the PC.
+- A True look and the 4K film on the PC (script below).
 
 Seen on the graphics card (31 Dec) and mended here: a stage of many engines has its flame gathered into nine (nineteen now), picked round
 its rings; engines of one ring differed in the last figure of how far out they are, so six of the nine stood on one side and
@@ -55,3 +55,8 @@ into a way down, pushed "Skip to the ground" along the film bar (`Surface.svelte
 A fourth, in the autosave (`campaign-store.ts` `recordOf`, `tests/ui/keep-turns.test.ts`): it read the campaign's record
 and then its state, so a change landing between the two left a save marked with the new state and holding the old record.
 A reload before the next save came back without that change. Now both are asked for again until they are of one moment.
+
+The film (2 Jan 2027): `scripts/trailer/postcard-film.mjs` presses each card of a pack's set and films what the app then
+plays, with its cuts, speed mark and sound, and joins the cards. On the flight's own date Starbase has rain under full
+cloud, so the film flies on 8 and 9 January 2027 (`--days-later 18`), both dry with a third of the sky covered; the cards
+keep the real date. The orbit goes through Earth's night, so the film cuts from dusk to dawn (`--ride-cut 9-22`).
