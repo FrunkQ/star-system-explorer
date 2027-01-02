@@ -145,7 +145,7 @@ fn what_it_says_is_what_it_flies() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-    assert_eq!(asked, 42);
+    assert_eq!(asked, 45);
 }
 
 /// Nobody tells the sums how fast these two fell or hit: only what they are made of.
