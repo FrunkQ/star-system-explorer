@@ -387,6 +387,7 @@
        "can_fly",
        "places_for",
        "plan_ascent",
+       "plan_dive",
        "float_craft",
        "plan_hop"
       ],
