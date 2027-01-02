@@ -296,34 +296,61 @@ export function riverMesh(rivers: readonly River[], local: (d: [number, number, 
   };
 }
 
-/** The water's surface at a local point when it lies on a flowing or frozen river's water (m east, north), else NaN: the walk stands on it, not on the bed. */
-export function riverWaterAt(rivers: readonly River[], local: (d: [number, number, number]) => [number, number], x: number, y: number): number {
-  let best = Number.NaN;
+/** Cells the rivers' stretches are kept by, m, and the most of them one stretch is laid in; a longer one is asked every time. */
+const WATER_CELL_M = 500;
+const WATER_CELLS = 400;
+
+/**
+ * The water's surface at a local point (m east, north) that lies on a flowing or frozen river's water, else NaN: the walk
+ * stands on it, not on the bed. The rivers are laid in the site's plane once and only those close by are asked: the view
+ * asks thousands of points a picture, and laying every river again for each took most of the page's time (22 of 38 ms,
+ * RTX 4070 in the jungle, 2 Jan 2027).
+ */
+export function riverWaterAt(rivers: readonly River[], local: (d: [number, number, number]) => [number, number]): (x: number, y: number) => number {
+  interface Stretch { ax: number; ay: number; bx: number; by: number; a: RiverVertex; b: RiverVertex }
+  const cells = new Map<number, Stretch[]>();
+  const long: Stretch[] = [];
+  const cell = (m: number): number => Math.floor(m / WATER_CELL_M);
   for (const r of rivers) {
     if (r.state !== "flowing" && r.state !== "frozen") continue;
-    let prev: [number, number] | null = null;
-    let pv: RiverVertex | null = null;
-    for (const v of r.vertices) {
+    const at = r.vertices.map((v) => {
       const la = (v.lat_deg * Math.PI) / 180;
       const lo = (v.lon_deg * Math.PI) / 180;
-      const p = local([Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)]);
-      if (prev && pv) {
-        const bx = p[0] - prev[0];
-        const by = p[1] - prev[1];
-        const l2 = bx * bx + by * by;
-        const t = l2 > 0 ? Math.min(1, Math.max(0, ((x - prev[0]) * bx + (y - prev[1]) * by) / l2)) : 0;
-        const d = Math.hypot(x - prev[0] - t * bx, y - prev[1] - t * by);
-        const w = pv.width_m + t * (v.width_m - pv.width_m);
-        if (d <= w / 2) {
-          const z = pv.z_m + t * (v.z_m - pv.z_m);
-          if (!(z <= best)) best = z;
-        }
+      return local([Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)]);
+    });
+    for (let i = 0; i + 1 < at.length; i++) {
+      const [[ax, ay], [qx, qy], a, b] = [at[i]!, at[i + 1]!, r.vertices[i]!, r.vertices[i + 1]!];
+      const half = Math.max(a.width_m, b.width_m) / 2;
+      if (!(half >= 0)) continue;
+      const s: Stretch = { ax, ay, bx: qx - ax, by: qy - ay, a, b };
+      const [x0, x1, y0, y1] = [cell(Math.min(ax, qx) - half), cell(Math.max(ax, qx) + half), cell(Math.min(ay, qy) - half), cell(Math.max(ay, qy) + half)];
+      if (!((x1 - x0 + 1) * (y1 - y0 + 1) <= WATER_CELLS) || Math.max(-x0, x1, -y0, y1) > 1e6) {
+        long.push(s);
+        continue;
       }
-      prev = p;
-      pv = v;
+      for (let cy = y0; cy <= y1; cy++)
+        for (let cx = x0; cx <= x1; cx++) {
+          const had = cells.get(cellKey(cx, cy));
+          if (had) had.push(s);
+          else cells.set(cellKey(cx, cy), [s]);
+        }
     }
   }
-  return best;
+  return (x, y) => {
+    let best = Number.NaN;
+    const ask = (s: Stretch): void => {
+      const l2 = s.bx * s.bx + s.by * s.by;
+      const t = l2 > 0 ? Math.min(1, Math.max(0, ((x - s.ax) * s.bx + (y - s.ay) * s.by) / l2)) : 0;
+      const d = Math.hypot(x - s.ax - t * s.bx, y - s.ay - t * s.by);
+      if (d > (s.a.width_m + t * (s.b.width_m - s.a.width_m)) / 2) return;
+      const z = s.a.z_m + t * (s.b.z_m - s.a.z_m);
+      if (!(z <= best)) best = z;
+    };
+    const near = Math.abs(x) < 1e6 * WATER_CELL_M && Math.abs(y) < 1e6 * WATER_CELL_M ? cells.get(cellKey(cell(x), cell(y))) : undefined;
+    if (near) for (const s of near) ask(s);
+    for (const s of long) ask(s);
+    return best;
+  };
 }
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
