@@ -16,7 +16,7 @@ function reader(sol: boolean, asks: string[]): AuroraSystemReader {
     },
     async resolvedSystem() {
       asks.push("resolved");
-      return { ok: true, result: { facts: { "s/body:1": { "field.tilt": 30 } }, surfaces: [] } };
+      return { ok: true, result: { facts: { "s/body:1": { "field.tilt": Math.PI / 6, "field.tilt_longitude": -Math.PI / 2 } }, surfaces: [] } };
     },
     async readAirOptics() {
       asks.push("optics");
@@ -33,11 +33,12 @@ test("the Solar System's worlds are matched by name in the measured fixture; a w
   assert.match(m.get("u:k/sys:sol/body:2")!.plan.note, /oval at 66° magnetic latitude/);
 });
 
-test("another system's worlds are matched by address and take their field tilt", async () => {
+test("another system's worlds are matched by address and take their field tilt, toward the longitude their record gives", async () => {
   const { map: m } = await loadSystemAurorae(reader(false, []), "s", [{ address: "s/body:1", label: "A", radius_m: 6e6 }, { address: "s/body:2", label: "B", radius_m: 6e6 }]);
   assert.deepEqual([...m.keys()], ["s/body:1"]);
   const axis = m.get("s/body:1")!.plan.axis;
   assert.ok(Math.abs(Math.acos(axis[2]) * (180 / Math.PI) - 30) < 1e-9, `axis ${axis}`);
+  assert.ok(Math.abs(axis[0]) < 1e-12 && axis[1] < -0.49, `toward 90° west: ${axis}`);
 });
 
 test("a star's ejection brightens the world it meets, only while it blows past, and says when to ask again", async () => {
