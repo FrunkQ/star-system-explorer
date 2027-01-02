@@ -44,6 +44,13 @@ fn a_door_stands_as_asked_else_as_its_state_says_else_as_built() {
     let open = |p: &BuiltPart, s: Option<&State>, a: Option<&Asked>, t: f64| stands(p, s, a, t);
     assert!(open(&door, None, None, 0.0).open, "a door is built open");
     assert!(!open(&gate, None, None, 0.0).open, "and a gate shut");
+    let ramp = part(
+        json!({"key": "a", "part": "bay", "shut": false, "door": {"side": "stern", "falls_deg": 13.3}}),
+    );
+    assert!(
+        !open(&ramp, None, None, 0.0).open,
+        "a ramp past level is built shut"
+    );
     let shut: State = serde_json::from_value(json!({"id": "x", "poses": {"a": "shut"}})).unwrap();
     assert!(!open(&door, Some(&shut), None, 0.0).open);
     let asked = Asked {
