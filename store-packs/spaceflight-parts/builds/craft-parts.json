@@ -7587,6 +7587,41 @@
      "src": "geometry",
      "mark": "derived",
      "why": "its profile turned about its axis"
+    },
+    "comes_home_kg": {
+     "v": 1130,
+     "unit": "kg",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "about what a Mercury weighed under its parachute, unverified"
+    },
+    "drogue_d_m": {
+     "v": 1.829,
+     "unit": "m",
+     "src": "https://si.edu/es/object/parachute-drogue-mercury:nasm_A19731085000",
+     "mark": "cited",
+     "why": "6 ft across"
+    },
+    "main_d_m": {
+     "v": 19.202,
+     "unit": "m",
+     "src": "https://www.airandspace.si.edu/es/collection-objects/parachute-ringsail-mercury/nasm_A19720466000",
+     "mark": "cited",
+     "why": "about 63 ft across, opened at about 10,000 ft"
+    },
+    "drogues_open_m": {
+     "v": 6400.8,
+     "unit": "m",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "about 21,000 ft, unverified (one source gives 40,000)"
+    },
+    "mains_open_m": {
+     "v": 3048.0,
+     "unit": "m",
+     "src": "https://www.airandspace.si.edu/es/collection-objects/parachute-ringsail-mercury/nasm_A19720466000",
+     "mark": "cited",
+     "why": "about 10,000 ft"
     }
    },
    "points": [
@@ -8153,6 +8188,48 @@
      "src": "geometry",
      "mark": "derived",
      "why": "its profile turned about its axis"
+    },
+    "comes_home_kg": {
+     "v": 1980,
+     "unit": "kg",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "about what a Gemini weighed under its parachute, unverified"
+    },
+    "home_lift_to_drag": {
+     "v": 0.2,
+     "unit": "1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "its weight was set off to one side to give a little lift, unverified"
+    },
+    "drogue_d_m": {
+     "v": 2.53,
+     "unit": "m",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "8.3 ft across, unverified"
+    },
+    "main_d_m": {
+     "v": 25.664,
+     "unit": "m",
+     "src": "https://www.airandspace.si.edu/es/collection-objects/parachute-main-gemini/nasm_A19680255000",
+     "mark": "cited",
+     "why": "84.2 ft across, opened near 10,500 ft"
+    },
+    "drogues_open_m": {
+     "v": 15240.0,
+     "unit": "m",
+     "src": "https://www.airandspace.si.edu/es/collection-objects/parachute-pilot-gemini/nasm_A19720500000",
+     "mark": "cited",
+     "why": "50,000 ft"
+    },
+    "mains_open_m": {
+     "v": 3200.4,
+     "unit": "m",
+     "src": "https://www.airandspace.si.edu/es/collection-objects/parachute-main-gemini/nasm_A20020433000",
+     "mark": "cited",
+     "why": "about 10,500 ft"
     }
    },
    "points": [
@@ -9299,6 +9376,62 @@
      "src": "geometry",
      "mark": "derived",
      "why": "its profile turned about its axis"
+    },
+    "comes_home_kg": {
+     "v": 5307,
+     "unit": "kg",
+     "src": "https://ntrs.nasa.gov/api/citations/19720063748/downloads/19720063748.pdf",
+     "mark": "cited",
+     "why": "11,700 lb under its parachutes from Apollo 10 on, as a search gives the report"
+    },
+    "home_lift_to_drag": {
+     "v": 0.3,
+     "unit": "1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "about 0.3 flown; Wikipedia gives 0.368, unverified"
+    },
+    "drogues_n": {
+     "v": 2,
+     "unit": "1",
+     "src": "https://en.wikipedia.org/wiki/Apollo_command_and_service_module",
+     "mark": "cited",
+     "why": "two ribbon drogues"
+    },
+    "drogue_d_m": {
+     "v": 5.029,
+     "unit": "m",
+     "src": "https://en.wikipedia.org/wiki/Apollo_command_and_service_module",
+     "mark": "cited",
+     "why": "16.5 ft across, opened at about 24,000 ft"
+    },
+    "mains_n": {
+     "v": 3,
+     "unit": "1",
+     "src": "https://en.wikipedia.org/wiki/Apollo_command_and_service_module",
+     "mark": "cited",
+     "why": "three ringsail mains"
+    },
+    "main_d_m": {
+     "v": 25.451,
+     "unit": "m",
+     "src": "https://en.wikipedia.org/wiki/Apollo_command_and_service_module",
+     "mark": "cited",
+     "why": "83.5 ft across, opened at 10,700 ft"
+    },
+    "drogues_open_m": {
+     "v": 7315.2,
+     "unit": "m",
+     "src": "https://en.wikipedia.org/wiki/Apollo_command_and_service_module",
+     "mark": "cited",
+     "why": "24,000 ft"
+    },
+    "mains_open_m": {
+     "v": 3261.36,
+     "unit": "m",
+     "src": "https://en.wikipedia.org/wiki/Apollo_command_and_service_module",
+     "mark": "cited",
+     "why": "10,700 ft"
     }
    },
    "points": [
@@ -15179,6 +15312,69 @@
      "src": "geometry",
      "mark": "derived",
      "why": "its profile turned about its axis"
+    },
+    "comes_home_kg": {
+     "v": 2950,
+     "unit": "kg",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "about what a Soyuz descent module weighs, unverified"
+    },
+    "home_lift_to_drag": {
+     "v": 0.26,
+     "unit": "1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "its weight is set off to one side to give a little lift, unverified"
+    },
+    "drogue_d_m": {
+     "v": 5.53,
+     "unit": "m",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "24 m2 of cloth, unverified (one source gives 16 m2)"
+    },
+    "main_d_m": {
+     "v": 35.68,
+     "unit": "m",
+     "src": "https://www1.ru/en/news/2026/08/02/426177-rostex-rasskazal-o-sekretax-prizemleniia-soiuza-gigantskii-parasiut-ploshhadiu-1000-m2-spasaet-ekipazi.html",
+     "mark": "cited",
+     "why": "about 1,000 m2 of cloth"
+    },
+    "drogues_open_m": {
+     "v": 10700,
+     "unit": "m",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "about 10.7 km, unverified"
+    },
+    "mains_open_m": {
+     "v": 8500,
+     "unit": "m",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "about 8.5 km, unverified"
+    },
+    "brake_n": {
+     "v": 99000,
+     "unit": "N",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "unverified: six solid rockets, 9 kg of charge in all, burned at about 2,200 m/s over the 0.2 s that Shenzhou's take"
+    },
+    "brake_s": {
+     "v": 0.2,
+     "unit": "s",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "as Shenzhou's, unverified"
+    },
+    "brakes_at_m": {
+     "v": 1.0,
+     "unit": "m",
+     "src": "https://www.esa.int/articles/the-return-home",
+     "mark": "cited",
+     "why": "1 m above the ground, to slow it to 1.5 m/s"
     }
    },
    "points": [
@@ -16518,6 +16714,69 @@
      "src": "geometry",
      "mark": "derived",
      "why": "its profile turned about its axis"
+    },
+    "comes_home_kg": {
+     "v": 3240,
+     "unit": "kg",
+     "src": "https://spaceflight101.com/spacecraft/?p=2354",
+     "mark": "estimated",
+     "why": "3,240 kg, unverified: the page may mean another module"
+    },
+    "home_lift_to_drag": {
+     "v": 0.3,
+     "unit": "1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "as a Soyuz's, unverified"
+    },
+    "drogue_d_m": {
+     "v": 5.53,
+     "unit": "m",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "as a Soyuz's, unverified"
+    },
+    "main_d_m": {
+     "v": 39.09,
+     "unit": "m",
+     "src": "https://news.cgtn.com/news/2021-09-17/Shenzhou-12-returned-How-important-is-the-parachute--13DorfQGnV6/index.html",
+     "mark": "cited",
+     "why": "1,200 m2 of cloth"
+    },
+    "drogues_open_m": {
+     "v": 10000,
+     "unit": "m",
+     "src": "https://en.wikipedia.org/wiki/Shenzhou_(spacecraft)",
+     "mark": "cited",
+     "why": "10 km"
+    },
+    "mains_open_m": {
+     "v": 8000,
+     "unit": "m",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "some 15 s after its drogue, unverified"
+    },
+    "brake_n": {
+     "v": 116000,
+     "unit": "N",
+     "src": "https://en.wikipedia.org/wiki/Shenzhou_(spacecraft)",
+     "mark": "cited",
+     "why": "four solid rockets of about 29 kN each"
+    },
+    "brake_s": {
+     "v": 0.2,
+     "unit": "s",
+     "src": "https://en.wikipedia.org/wiki/Shenzhou_(spacecraft)",
+     "mark": "cited",
+     "why": "about 200 milliseconds"
+    },
+    "brakes_at_m": {
+     "v": 1.0,
+     "unit": "m",
+     "src": "https://en.wikipedia.org/wiki/Shenzhou_(spacecraft)",
+     "mark": "cited",
+     "why": "about 1 m above the ground"
     }
    },
    "points": [
@@ -18257,6 +18516,62 @@
      "src": "geometry",
      "mark": "derived",
      "why": "its profile turned about its axis"
+    },
+    "comes_home_kg": {
+     "v": 7700,
+     "unit": "kg",
+     "src": "https://en.wikipedia.org/wiki/SpaceX_Dragon_2",
+     "mark": "cited",
+     "why": "7,700 kg empty"
+    },
+    "home_lift_to_drag": {
+     "v": 0.18,
+     "unit": "1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "about 0.18, unverified"
+    },
+    "drogues_n": {
+     "v": 2,
+     "unit": "1",
+     "src": "https://www.nasa.gov/humans-in-space/top-10-things-to-know-for-nasas-spacex-demo-2-return",
+     "mark": "cited",
+     "why": "two drogues at about 18,000 ft and 350 mph"
+    },
+    "drogue_d_m": {
+     "v": 5.8,
+     "unit": "m",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "about 19 ft across, unverified"
+    },
+    "mains_n": {
+     "v": 4,
+     "unit": "1",
+     "src": "https://www.nasa.gov/humans-in-space/top-10-things-to-know-for-nasas-spacex-demo-2-return",
+     "mark": "cited",
+     "why": "four mains at about 6,000 ft and 119 mph"
+    },
+    "main_d_m": {
+     "v": 35.357,
+     "unit": "m",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "about 116 ft across, unverified"
+    },
+    "drogues_open_m": {
+     "v": 5486.4,
+     "unit": "m",
+     "src": "https://www.nasa.gov/humans-in-space/top-10-things-to-know-for-nasas-spacex-demo-2-return",
+     "mark": "cited",
+     "why": "about 18,000 ft"
+    },
+    "mains_open_m": {
+     "v": 1828.8,
+     "unit": "m",
+     "src": "https://www.nasa.gov/humans-in-space/top-10-things-to-know-for-nasas-spacex-demo-2-return",
+     "mark": "cited",
+     "why": "about 6,000 ft"
     }
    },
    "points": [
@@ -20045,6 +20360,62 @@
      "src": "geometry",
      "mark": "derived",
      "why": "its profile turned about its axis"
+    },
+    "comes_home_kg": {
+     "v": 9300,
+     "unit": "kg",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "about what Orion's crew module weighs as it lands, unverified (NASA dropped a 21,000 lb stand-in)"
+    },
+    "home_lift_to_drag": {
+     "v": 0.27,
+     "unit": "1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "about 0.27, unverified"
+    },
+    "drogues_n": {
+     "v": 2,
+     "unit": "1",
+     "src": "https://www.nasa.gov/wp-content/uploads/2017/12/orion_parachutes.pdf",
+     "mark": "cited",
+     "why": "two drogues"
+    },
+    "drogue_d_m": {
+     "v": 7.01,
+     "unit": "m",
+     "src": "https://www.nasa.gov/wp-content/uploads/2017/12/orion_parachutes.pdf",
+     "mark": "cited",
+     "why": "23 ft across"
+    },
+    "mains_n": {
+     "v": 3,
+     "unit": "1",
+     "src": "https://www.nasa.gov/wp-content/uploads/2017/12/orion_parachutes.pdf",
+     "mark": "cited",
+     "why": "three mains"
+    },
+    "main_d_m": {
+     "v": 35.357,
+     "unit": "m",
+     "src": "https://www.nasa.gov/wp-content/uploads/2017/12/orion_parachutes.pdf",
+     "mark": "cited",
+     "why": "116 ft across"
+    },
+    "drogues_open_m": {
+     "v": 7620.0,
+     "unit": "m",
+     "src": "https://www.nasa.gov/wp-content/uploads/2017/12/orion_parachutes.pdf",
+     "mark": "cited",
+     "why": "25,000 ft"
+    },
+    "mains_open_m": {
+     "v": 2743.2,
+     "unit": "m",
+     "src": "https://www.nasa.gov/wp-content/uploads/2017/12/orion_parachutes.pdf",
+     "mark": "cited",
+     "why": "9,000 ft"
     }
    },
    "points": [
@@ -29381,6 +29752,27 @@
      "src": "geometry",
      "mark": "derived",
      "why": "its profile turned about its axis"
+    },
+    "belly_heat_w_m2": {
+     "v": 500000.0,
+     "unit": "W/m2",
+     "src": "nasa-shuttle-tps",
+     "mark": "estimated",
+     "why": "tiles and carbon-carbon: the tiled row of the ship builder's own rules, unverified"
+    },
+    "wheels_sink_m_s": {
+     "v": 2.93,
+     "unit": "m/s",
+     "src": "https://ibiblio.org/apollo/Shuttle/",
+     "mark": "cited",
+     "why": "Shuttle Crew Operations Manual OI-25 4.3: no more than 9.6 ft/s at main gear touchdown, up to 211,000 lb"
+    },
+    "wheels_speed_m_s": {
+     "v": 115.7,
+     "unit": "m/s",
+     "src": "https://ibiblio.org/apollo/Shuttle/",
+     "mark": "cited",
+     "why": "Shuttle Crew Operations Manual OI-25 2.14: main gear tires are rated at 225 knots maximum ground speed"
     }
    },
    "points": [
@@ -30042,6 +30434,27 @@
      "src": "geometry",
      "mark": "derived",
      "why": "its profile turned about its axis"
+    },
+    "belly_heat_w_m2": {
+     "v": 500000.0,
+     "unit": "W/m2",
+     "src": "nasa-shuttle-tps",
+     "mark": "estimated",
+     "why": "tiles and carbon-carbon: the tiled row of the ship builder's own rules, unverified"
+    },
+    "wheels_sink_m_s": {
+     "v": 2.93,
+     "unit": "m/s",
+     "src": "https://ibiblio.org/apollo/Shuttle/",
+     "mark": "cited",
+     "why": "Shuttle Crew Operations Manual OI-25 4.3: no more than 9.6 ft/s at main gear touchdown, up to 211,000 lb"
+    },
+    "wheels_speed_m_s": {
+     "v": 115.7,
+     "unit": "m/s",
+     "src": "https://ibiblio.org/apollo/Shuttle/",
+     "mark": "cited",
+     "why": "Shuttle Crew Operations Manual OI-25 2.14: main gear tires are rated at 225 knots maximum ground speed"
     }
    },
    "points": [
@@ -51493,7 +51906,30 @@
    "name": "Ingenuity's body, legs and solar panel",
    "kind": "truss",
    "alone": true,
-   "figures": {},
+   "figures": {
+    "mass_t": {
+     "v": 0.0017,
+     "unit": "t",
+     "src": "ingenuity-wiki",
+     "mark": "cited",
+     "why": "1.8 kg in all, less its rotors"
+    },
+    "feet": {
+     "v": 4,
+     "unit": "1",
+     "src": "ingenuity-wiki",
+     "mark": "cited",
+     "why": "four sprung legs"
+    },
+    "max_heat_flux_w_m2": {
+     "v": 2000,
+     "unit": "W m-2",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "a light shell of foil and plastic round a battery: about what would keep its skin at 160 C",
+     "check": "unverified"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -51863,7 +52299,71 @@
    "name": "Ingenuity's rotor, two blades",
    "kind": "truss",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "mass_t": {
+     "v": 0.0001,
+     "unit": "t",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: about 35 to 70 g each",
+     "check": "unverified"
+    },
+    "blade_m2": {
+     "v": 0.085,
+     "unit": "m2",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: its blades cover 0.148 of the ring they sweep, both rotors together",
+     "check": "unverified"
+    },
+    "disc_m2": {
+     "v": 0.575,
+     "unit": "m2",
+     "src": "ingenuity-rotor",
+     "mark": "estimated",
+     "why": "half of a ring 1.21 m across",
+     "check": "unverified"
+    },
+    "tip_m_s": {
+     "v": 177,
+     "unit": "m s-1",
+     "src": "ingenuity-wiki",
+     "mark": "estimated",
+     "why": "2,800 turns a minute, the fastest it was flown at",
+     "check": "unverified"
+    },
+    "lift_coef": {
+     "v": 0.8,
+     "unit": "1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: the most such thin blades lift in such thin air",
+     "check": "unverified"
+    },
+    "fly_w": {
+     "v": 175,
+     "unit": "W",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: about 350 W for both",
+     "check": "unverified"
+    },
+    "merit": {
+     "v": 0.5,
+     "unit": "1",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "from memory, not yet checked against NASA's papers: small blades in thin air waste about half",
+     "check": "unverified"
+    },
+    "turns_hz": {
+     "v": 2.2,
+     "unit": "Hz",
+     "src": "authored",
+     "mark": "estimated",
+     "why": "as fast as reads well on a screen; at its true speed it would seem to stand still"
+    }
+   },
    "points": [
     {
      "id": "front",

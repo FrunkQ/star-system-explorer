@@ -54,7 +54,7 @@ fn hold(p: &mut J, id: &str) {
 }
 
 /// The spaceflight pack in force, and the pack itself.
-fn with_spaceflight(k: &mut crate::Kernel) -> J {
+pub(crate) fn with_spaceflight(k: &mut crate::Kernel) -> J {
     let mut p = pack("store-packs/spaceflight-parts/pack.json");
     hold(&mut p, "spaceflight-parts");
     let r = send(k, json!({"op":"load_stack","packs":[p]}));
@@ -123,6 +123,12 @@ fn craft_come_down_on_the_sea_on_their_own_hulls() {
     );
     let v = cm["descent"]["outcome"]["touchdown_m_s"].as_f64().unwrap();
     assert!((9.0..10.0).contains(&v), "{v} m/s");
+    // Soyuz leaves all but its capsule behind in the air: that alone, of about 3 t, is what floats.
+    let soyuz = on(json!({"design":"soyuz-ms"}), None);
+    let kg = soyuz["splash"]["hull"]["mass_kg"].as_f64();
+    println!("soyuz on the sea: {} {}", soyuz["verdict"], soyuz["splash"]);
+    assert_eq!(soyuz["verdict"], "splashed-down", "{}", soyuz["hazards"]);
+    assert!(kg.is_none_or(|kg| (2000.0..3500.0).contains(&kg)), "{kg:?}");
     let deep = cm["splash"]["rest"]["under_m"].as_f64().unwrap();
     assert!((0.3..1.8).contains(&deep), "{}", cm["splash"]["rest"]);
     // Starship sets down on its engines, then falls over and lies on the water, as the first ones did.
@@ -187,4 +193,85 @@ fn what_it_says_is_what_it_flies() {
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     assert_eq!(asked, 45);
+}
+
+/// Nobody tells the sums how fast these two fell or hit: only what they are made of.
+#[test]
+fn the_ways_onto_mars_come_down_as_they_really_did() {
+    let mut k = crate::Kernel::new();
+    with_spaceflight(&mut k);
+    let mut ask =
+        |id: &str, on: &str| down(&mut k, on, json!({"design":id}), None)["descent"].take();
+    let hit = |v: &J| v["descent"]["outcome"]["touchdown_m_s"].as_f64().unwrap();
+    let said = |v: &J, kind: &str| -> String {
+        let e = v["descent"]["events"].as_array().unwrap();
+        let e = e.iter().find(|e| e["kind"] == kind);
+        e.unwrap_or_else(|| panic!("no {kind}: {v}"))["text"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    // NASA: 61.5 m/s as its rockets lit, 80 to 100 m up, let go at 21.5 m; 14 m/s as it hit.
+    let p = ask("mars-pathfinder-entry", "Mars");
+    assert_eq!(p["can_land"]["can"], "yes", "{}", p["can_land"]);
+    assert!(said(&p, "burn").contains(" 61 m/s"), "{}", said(&p, "burn"));
+    assert!((12.0..15.0).contains(&hit(&p)), "{}", hit(&p));
+    // Curiosity's engines lit at about 1.8 km, with room to spare, and its crane set it down on its wheels.
+    let c = ask("curiosity-entry", "Mars");
+    assert_eq!(c["can_land"]["can"], "yes", "{}", c["can_land"]);
+    let lit = said(&c, "burn");
+    let lit_km: f64 = lit.split(' ').nth(3).unwrap().parse().unwrap();
+    assert!((0.5..2.0).contains(&lit_km), "{}", said(&c, "burn"));
+    assert!(hit(&c) < 3.0, "{}", hit(&c));
+    // With no air there is nothing for a parachute to hold.
+    for id in ["mars-pathfinder-entry", "curiosity-entry"] {
+        assert_eq!(ask(id, "Moon")["can_land"]["can"], "no");
+        println!("{id} Earth: {}", ask(id, "Earth")["can_land"]);
+    }
+}
+
+/// LA7: blades push on the air and burn nothing, and solid rockets take off the last of a capsule's fall in its last metre.
+#[test]
+fn blades_and_last_rockets_bring_craft_down() {
+    let mut k = crate::Kernel::new();
+    with_spaceflight(&mut k);
+    let mut ask =
+        |id: &str, on: &str| down(&mut k, on, json!({"design":id}), None)["descent"].take();
+    let told = |id: &str, on: &str, v: &J| {
+        let e: Vec<&str> = v["descent"]["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e["text"].as_str().unwrap())
+            .collect();
+        println!("{id} on {on}: {}\n  {}", v["can_land"], e.join("\n  "));
+    };
+    let can = |v: &J| v["can_land"]["can"].as_str().unwrap().to_string();
+    let words = |v: &J| v["can_land"]["words"].as_str().unwrap().to_string();
+    let hit = |v: &J| v["descent"]["outcome"]["touchdown_m_s"].as_f64().unwrap();
+    let titan = ask("dragonfly-entry", "Titan");
+    told("dragonfly-entry", "Titan", &titan);
+    let moon = ask("dragonfly-entry", "Moon");
+    told("dragonfly-entry", "Moon", &moon);
+    let mars = ask("dragonfly-entry", "Mars");
+    told("dragonfly-entry", "Mars", &mars);
+    let little = ask("ingenuity", "Mars");
+    told("ingenuity", "Mars", &little);
+    for id in ["soyuz-ms", "shenzhou"] {
+        let v = ask(id, "Earth");
+        told(id, "Earth", &v);
+        // Really about 7 m/s under the parachute, and 1.5 to 2 as it touches.
+        assert!((0.5..3.0).contains(&hit(&v)), "{id} {}", hit(&v));
+    }
+    assert_eq!(can(&titan), "yes", "{}", words(&titan));
+    assert!(hit(&titan) < 3.0);
+    assert_eq!(titan["descent"]["outcome"]["propellant_used_kg"], 0.0);
+    assert_eq!(can(&moon), "no");
+    assert!(
+        words(&moon).contains("no air here for its blades"),
+        "{}",
+        words(&moon)
+    );
+    assert_eq!(can(&mars), "no");
+    assert_eq!(can(&little), "no", "it needs something to carry it in");
 }

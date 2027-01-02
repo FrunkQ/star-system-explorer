@@ -159,6 +159,7 @@ impl Kernel {
         let mut raisers = None;
         let mut space = None;
         let mut map = None;
+        let mut spring_day = None;
         // A place on land gets its own share of its band's rain, off the ground the map shows.
         let rain_share = match (&want[..], &conditions, &system, &body, height_m) {
             ("place", None, Some(s), Some(b), Some(_)) if sea != Some(true) => {
@@ -189,6 +190,7 @@ impl Kernel {
                 let (c, e, b, moons, m, worlds) = self.body_weather(&system, &body, at_s, over)?;
                 epoch_myr = e;
                 map = m;
+                spring_day = at_s.and_then(|t| self.spring_day(&system, &b, &c, &worlds, t));
                 if want == "place" {
                     space = serde_json::from_value(c.clone())
                         .ok()
@@ -225,6 +227,7 @@ impl Kernel {
             block,
             epoch_myr,
             raisers,
+            spring_day,
             sheet: self.observe.reference.clone(),
             colour: colour.unwrap_or(false),
             light_t_k,
@@ -244,6 +247,28 @@ impl Kernel {
             }
         }
         Ok(read)
+    }
+
+    // plumbing: the date's place in the year, from the sum the ground's snow is drawn by.
+    /// A day the northern spring of `b` began on, near `at_s`, as the weather counts days: from where the world's
+    /// orbit has it at that date (`orbits::year_mean_anomalies`), the sum the ground's snow and sea ice are drawn by.
+    /// None where nothing places the world.
+    pub(crate) fn spring_day(
+        &self,
+        system: &str,
+        b: &sse_surface::Body,
+        c: &serde_json::Value,
+        w: &crate::adopt::Worlds,
+        at_s: i64,
+    ) -> Option<f64> {
+        let u = self.universe.as_ref()?;
+        let c: sse_climate::Conditions = serde_json::from_value(c.clone()).ok()?;
+        let at = system.parse().ok()?;
+        let ma = *crate::orbits::year_mean_anomalies(&w.facts, &at, at_s, Some(&u.seed))
+            .get(&b.address)?;
+        Some(
+            crate::clock::weather_day(at_s) - sse_climate::ebm::year_phase_at(&c, ma) * c.year_days,
+        )
     }
 
     pub(crate) fn survey_surface(&mut self, a: args::SurveySurface) -> Result<Response, Response> {
@@ -570,9 +595,19 @@ impl Kernel {
             orbit_m,
             pad_height_m,
             afloat,
+            aloft,
             ..
         }: args::PlanAscent,
     ) -> Result<Response, Response> {
+        let aloft = match &aloft {
+            None => None,
+            Some(v) => Some(
+                match v.get("height_m").and_then(serde_json::Value::as_f64) {
+                    Some(h) => ascent::Aloft::At(h),
+                    None => ascent::Aloft::Craft(Box::new(self.flies(v, at_s)?)),
+                },
+            ),
+        };
         let w = self.world_ask(fixture, system, body, at_s)?;
         let hidden = self.works_hidden(&w)?;
         let works = |radius_m: f64| self.works_laid_on(&w, &hidden, radius_m, true);
@@ -587,6 +622,7 @@ impl Kernel {
             orbit_m,
             pad_height_m: pad_height_m.unwrap_or(0.0),
             afloat: afloat.unwrap_or(false),
+            aloft: aloft.as_ref(),
             works: &works,
         })?;
         Ok(Response::AscentPlanned { ascent })
