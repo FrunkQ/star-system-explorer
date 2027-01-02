@@ -14,3 +14,6 @@ Finished work that had never reached main, found by comparing every branch with 
 - Bushes up to 3 m stood on dry ground as thick as on wet: what looked like green trees on the Taklamakan (39 N, 83 E).
   They are now lower and fewer as the ground dries (`ground-plants.ts` `BUSH_WET`). Nothing says yet that a plant drops
   or browns its leaves in frost, so they are still green at -3 °C. A look on the PC is owed.
+- An autosave that couldn't read the campaign from the engine gave up without a word, and it stayed unkept until the next
+  change. It now asks again (0.6 s, then up to 10 s apart) and says so from the third failure (`readToKeep`,
+  `campaign-store.ts`; `keep-again.test.ts`). Found by reading the code, not from a failure seen.
