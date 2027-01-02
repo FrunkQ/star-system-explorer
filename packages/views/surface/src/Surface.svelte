@@ -63,7 +63,7 @@
   import { ClimbDisplay, groundFrame, ShipFrame } from "../../ship-display/src/index.ts";
   import BuiltNames from "./BuiltNames.svelte";
   import { filterLayers } from "../../../skins/player/src/filters.ts";
-  import { crtGlass, curvedGlass, DAY_S, FilterChain, GlassSlider, InfoPanel, oldScreens, SpeedMark, onPhone, opensFrom, reducedMotion, WeatherCard } from "../../../chart-grammar/src/index.ts";
+  import { crtGlass, curvedGlass, DAY_S, FilterChain, GlassSlider, FuelLoads, InfoPanel, oldScreens, SpeedMark, onPhone, opensFrom, reducedMotion, WeatherCard } from "../../../chart-grammar/src/index.ts";
   import { hearHere, NO_AIR, type HeardNow } from "../../../sound/src/here.ts";
   import { homePose, rocketAt } from "../../../renderer/src/index.ts";
   import { climbKnocks, landerSound, rocketSound, stageBurns } from "../../../sound/src/craft-sound.ts";
@@ -555,6 +555,7 @@
   /** What is flown down, as every later ask and the players' screens give it: the design's own landing figures, or those its parts came to. */
   const flies = (): string | Record<string, unknown> => (flownPick?.lander ? { ...flownPick.lander, ...blastAsked } : null) ?? (flownPick && plan ? plan.lander : (JSON.parse(landerKey) as string | Record<string, unknown>));
   let planning = $state(false);
+  let weighing = $state(false);
   let planFailed = $state<string | null>(null);
   let pgen = 0;
   $effect(() => {
@@ -5417,6 +5418,9 @@
           {#each plan.hazards as z (z.kind)}<li class={z.level} data-hazard={z.kind} data-level={z.level}><span class="lv">{z.level}</span> {z.kind}: {z.why}</li>{/each}
         </ul>
         <details><summary>How the site was read</summary><ul>{#each plan.site.why as y, i (i)}<li>{y}</li>{/each}{#each plan.descent.outcome.why as y, i (i)}<li>{y}</li>{/each}</ul></details>
+        {#if choosing && !watching && reads?.fuelLoads && subject && plan.lander.engine}
+          <details bind:open={weighing} data-land-fuel><summary>How much fuel should it carry?</summary>{#if weighing}<FuelLoads reader={reads} trip={{ way: "down", system, body: subject.address, lat_deg: site.lat, lon_deg: site.lon, lander: JSON.parse(landerKey), ...(deckText !== "null" ? { deck: JSON.parse(deckText) } : {}) }} aboard_kg={plan.lander.engine.propellant_kg} />{/if}</details>
+        {/if}
         {#if choosing}
           {#if !watching}<div class="times" data-times>{@render hourControls()}</div>{/if}
           {#if watching}<p class="quiet" data-watch-phase>{phase === "loading" ? "Reading the ground…" : "Waiting for the game master to land."}</p>{:else}<button class="land" onclick={() => land()} disabled={phase === "loading"} data-land>{phase === "loading" ? "Reading the ground…" : worst === "danger" ? "Land anyway" : "Land"}</button>{/if}
@@ -5617,7 +5621,7 @@
             {#each takeoff.events.slice(-1) as e (e.t_s + e.kind)}<p>T{e.t_s < 0 ? "-" : "+"}{fmtT(Math.abs(e.t_s))} {e.text}</p>{/each}
           </div>
         {/if}
-        {#if !watching}<div class="walk film"><TakeoffPanel {takeoff} liquid={afloatHere} packs={ctx!.session.stack().base} palette={shipsPack?.palette ?? null} onstand={viewPad} onchange={() => groundStage?.invalidate()} onclose={() => (rocketsOut = false)} /></div>{/if}
+        {#if !watching}<div class="walk film"><TakeoffPanel {takeoff} {reads} liquid={afloatHere} packs={ctx!.session.stack().base} palette={shipsPack?.palette ?? null} onstand={viewPad} onchange={() => groundStage?.invalidate()} onclose={() => (rocketsOut = false)} /></div>{/if}
       {:else if watching}
         <p class="walk quiet" data-following>Following the game master on the ground{drone ? " (drone)" : ""}.</p>
       {:else}

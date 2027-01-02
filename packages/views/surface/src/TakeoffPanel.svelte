@@ -7,12 +7,16 @@
   import { LAUNCH_LOOKS, LAUNCH_WORDS, TAKEOFF_CAMERAS, TAKEOFF_CAMERA_WORDS, type LaunchLook } from "../../../renderer/src/index.ts";
   import { padOf, rocketsIn, type Takeoff, type TakeoffChoice } from "./takeoff.svelte.ts";
 
-  let { takeoff, packs, palette, liquid = false, onstand, onchange, onclose }: { takeoff: Takeoff; packs: readonly { id: string }[]; palette: PartsPalette | null; /** The place is open liquid: a rocket may stand in it. */ liquid?: boolean; onstand: () => void; onchange: () => void; onclose: () => void } = $props();
+  import { FuelLoads } from "../../../chart-grammar/src/index.ts";
+  import type { FuelReader } from "../../../ui-contract/src/index.ts";
+
+  let { takeoff, reads, packs, palette, liquid = false, onstand, onchange, onclose }: { takeoff: Takeoff; /** Who flies it at other fuel loads. */ reads?: FuelReader; packs: readonly { id: string }[]; palette: PartsPalette | null; /** The place is open liquid: a rocket may stand in it. */ liquid?: boolean; onstand: () => void; onchange: () => void; onclose: () => void } = $props();
 
   const held = $derived(palette ? rocketsIn(packs, palette) : null);
   let find = $state("");
   const shown = $derived((held?.rockets ?? []).filter((r) => r.name.toLowerCase().includes(find.trim().toLowerCase())).slice(0, 200));
   let picked = $state("");
+  let weighing = $state(false);
   const choice = $derived(shown.find((r) => r.id === picked) ?? shown.find((r) => /saturn v/i.test(r.name)) ?? shown[0] ?? null);
   let picks = $state<LaunchLook | null>(null);
   const looks = $derived(LAUNCH_LOOKS.filter((l) => l !== "afloat" || liquid));
@@ -58,15 +62,23 @@
     <button onclick={() => void stand()} disabled={!choice} data-rocket-stand>{takeoff.standing ? "Stand this one instead" : "Stand it here"}</button>
     {#if takeoff.standing}
       <button onclick={() => (takeoff.launch(), onchange())} disabled={!takeoff.plan} data-rocket-launch>{takeoff.gone ? "Launch it again" : "Launch"}</button>
+      {#if reads?.fuelLoads && takeoff.asked}<button onclick={() => (weighing = !weighing)} aria-expanded={weighing} title="Fly it at other fuel loads: how little gets it to orbit, and when more is only extra weight" data-rocket-fuel>How much fuel?</button>{/if}
       <button onclick={() => (takeoff.leave(), onchange())} data-rocket-away>Take it away</button>
     {/if}
   {/if}
   {#if choice?.worked_out}<span class="says" data-rocket-worked-out>Its nose cone is worked out from its top stage. Its launch record doesn't list one.</span>{/if}
   <button onclick={onclose} data-rockets-close>Close</button>
+  {#if weighing && reads && takeoff.asked}<div class="fuel"><FuelLoads reader={reads} trip={{ way: "up", ...takeoff.asked }} aboard_kg={takeoff.asked.rocket.stages.reduce((sum, s) => sum + s.propellant_kg, 0)} note={takeoff.asked.rocket.stages.length > 1 ? "Every stage is filled to the same share." : ""} /></div>{/if}
   {#if said || words}<span class="says" role="status" data-rocket-says>{said || words}</span>{/if}
 {/if}
 
 <style>
+  .fuel {
+    flex-basis: 100%;
+    min-width: 0;
+    padding: 8px 12px;
+    background: var(--sse-ground);
+  }
   .views {
     display: flex;
     flex-wrap: wrap;

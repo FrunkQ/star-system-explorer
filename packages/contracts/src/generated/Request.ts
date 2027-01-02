@@ -560,6 +560,12 @@ blast?: { exit_width_m: number; engines?: number; engine_ring_m?: number; nozzle
  */
 splash?: { hull: Record<string, unknown>; lean_deg?: number }, 
 /**
+ * FU1: fly it at a range of fuel loads instead of once. The answer then has `fuelling` in place of the
+ * flight: each load with what it burns and what it leaves, and the loads worth naming (`least`, `fill` with the
+ * reserve left, `most_left`, `heaviest`). With `flights` it stops early; give `flown` back to go on.
+ */
+loads?: { most_kg?: number; reserve?: number; leave_kg?: number; flown?: Record<string, unknown>[]; flights?: number }, 
+/**
  * A what-if branch to read the world on instead of the main line, as in `resolved_system`.
  */
 branch?: string, } | { "op": "plan_visit", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, craft: unknown, lat_deg: number, lon_deg: number, propellant_kg?: number, cargo_down_kg?: number, cargo_up_kg?: number, refuel_kg?: number, up?: unknown, deck?: { name: string; rated_kg: number; radius_m: number; length_m?: number; height_m?: number; catches?: boolean }, heading_deg?: number, orbit_m?: number, 
@@ -603,6 +609,12 @@ pad_height_m?: number,
  * has `afloat`.
  */
 afloat?: boolean, 
+/**
+ * FU1: fly it at a range of fuel loads instead of once. The answer then has `fuelling` in place of the
+ * flight: each load with what it burns and what it leaves, and the loads worth naming (`least`, `fill` with the
+ * reserve left, `most_left`, `heaviest`). With `flights` it stops early; give `flown` back to go on.
+ */
+loads?: { most_kg?: number; reserve?: number; leave_kg?: number; flown?: Record<string, unknown>[]; flights?: number }, 
 /**
  * LA5: it leaves from the air in place of a pad, let go by what held it up: `{height_m}` over the ground, or a
  * craft as `plan_descent`'s `lander` gives one (`{design}`, `{build}`), from where its own gas bag holds it. The

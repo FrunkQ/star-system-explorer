@@ -8,13 +8,15 @@
   does every sum; this only words the answer.
 -->
 <script lang="ts">
-  import { chanceWords, difficultyLadderOf, gameDifficulty, verdictWords, worstDangers, type ShipAtWorld, type ShipAtWorldAsk, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { chanceWords, difficultyLadderOf, gameDifficulty, verdictWords, worstDangers, type ShipAtWorld, type ShipAtWorldAsk, type FuelTrip, type ViewContext } from "../../../ui-contract/src/index.ts";
   import type { ShipRecord } from "../../../renderer/src/index.ts";
+  import { FuelLoads } from "../../../chart-grammar/src/index.ts";
   import { ShipAtWorldView } from "../../ship/src/index.ts";
 
   // `arriving`: how the voyage gets there, in words, when the ask carries the leg's own speed.
   // `name`: the world's name as the chart shows it, used when the kernel's report carries only its address.
-  let { ctx, ask, arriving, name }: { ctx: ViewContext; ask: ShipAtWorldAsk | null; arriving?: string; name?: string } = $props();
+  // `arrives_t`: what the voyage leaves in its tanks as it gets there, tonnes.
+  let { ctx, ask, arriving, name, arrives_t }: { arrives_t?: number; ctx: ViewContext; ask: ShipAtWorldAsk | null; arriving?: string; name?: string } = $props();
   // A game pack's own task ladder (X3h): its numbers beside SSE4's words, on the GM's screens only; nothing rolled.
   const ladder = $derived.by(() => {
     void ctx.workspace.revision;
@@ -44,6 +46,18 @@
   });
 
   const acts = $derived((world?.checks ?? []).filter((c) => c.verdict !== "not-here"));
+  // A burn off the ground or down to it, where how much to load is a choice (FU1): the same ship on full tanks, at the
+  // equator with the world's spin behind it, since a voyage names no landing site.
+  const KG = 1000;
+  let climbing = $state(false);
+  const fuelFor = $derived.by((): Partial<Record<string, { trip: FuelTrip; most_kg: number }>> => {
+    const [s, w, system] = [ship as unknown as { wet_t?: number; dry_t?: number } | null, world, ask?.system];
+    const full_t = (s?.wet_t ?? 0) - (s?.dry_t ?? 0);
+    if (!s || !w || !system || !(full_t > 0) || !ctx.session.fuelLoads || ctx.session.seat.authority !== "gm") return {};
+    const craft = { ship: { ...s, propellant_t: full_t } };
+    const at = { system, body: w.body, lat_deg: 0, lon_deg: 0 };
+    return { "powered-landing": { trip: { way: "down", lander: craft, ...at }, most_kg: full_t * KG }, "take-off": { trip: { way: "up", rocket: craft, ...at }, most_kg: full_t * KG } };
+  });
   const notHere = $derived((world?.checks ?? []).filter((c) => c.verdict === "not-here"));
 </script>
 
@@ -65,6 +79,18 @@
               {#if gameDifficulty(ladder, { p_wrong: d.chance.p, role: d.role })}{@const g = gameDifficulty(ladder, { p_wrong: d.chance.p, role: d.role })!}<span class="game" data-game-difficulty title={`${g.system}: a typical operator's task for this chance, from the game pack; nothing is rolled`}>{g.words}</span>{/if}
             </p>
           {/each}
+          {#if fuelFor[c.id]}
+            {@const f = fuelFor[c.id]!}
+            {#if f.trip.way === "down"}
+              <FuelLoads reader={ctx.session} trip={f.trip} ask={{ most_kg: f.most_kg }} aboard_kg={arrives_t !== undefined ? arrives_t * KG : undefined} note="Flown at the equator, from a full tank down." />
+            {:else}
+              <!-- A climb is hundreds of trial climbs at every load: flown when asked for. -->
+              <details data-fuel-up bind:open={climbing}>
+                <summary>How much fuel to leave with?</summary>
+                {#if climbing}<FuelLoads reader={ctx.session} trip={f.trip} ask={{ most_kg: f.most_kg }} note="Flown at the equator, from a full tank down." />{/if}
+              </details>
+            {/if}
+          {/if}
           {#if c.would_pass?.length}<p class="muted">Safer with {c.would_pass.join("; or ")}.</p>{/if}
           <details>
             <summary>Why?</summary>

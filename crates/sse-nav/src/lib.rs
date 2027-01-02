@@ -38,6 +38,7 @@ pub mod flightplan;
 pub mod float;
 pub mod forms;
 pub mod ftl;
+pub mod fuelling;
 pub mod glide;
 pub mod ground;
 pub mod hang;
@@ -114,6 +115,8 @@ pub struct NavSettings {
     pub float: float::FloatPack,
     /// A landed craft's hop to another place on its world (HP1).
     pub hop: hop::HopPack,
+    /// How closely fuel loads are looked at (FU1).
+    pub fuelling: fuelling::FuellingPack,
     /// A ship at a world: aerocapture, entry, landing and take-off.
     pub entry: entry::EntrySettings,
     /// Ship templates by id.

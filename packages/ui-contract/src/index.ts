@@ -119,6 +119,7 @@ export { areaShares, areasFromHoldings, insideRings, itemArea, letterArea, neare
 export * from "./landing.ts";
 export * from "./floating.ts";
 export * from "./launching.ts";
+export * from "./fuelling.ts";
 export * from "./hop.ts";
 export * from "./hop-picture.ts";
 export * from "./points-of-interest.ts";

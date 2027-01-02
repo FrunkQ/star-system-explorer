@@ -3651,6 +3651,15 @@ pub enum Request {
             type = "{ hull: Record<string, unknown>; lean_deg?: number }"
         )]
         splash: Option<crate::afloat::Splash>,
+        /// FU1: fly it at a range of fuel loads instead of once. The answer then has `fuelling` in place of the
+        /// flight: each load with what it burns and what it leaves, and the loads worth naming (`least`, `fill` with the
+        /// reserve left, `most_left`, `heaviest`). With `flights` it stops early; give `flown` back to go on.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ most_kg?: number; reserve?: number; leave_kg?: number; flown?: Record<string, unknown>[]; flights?: number }"
+        )]
+        loads: Option<sse_nav::fuelling::Ask>,
         /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
         #[serde(default)]
         #[ts(optional)]
@@ -3838,6 +3847,15 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         afloat: Option<bool>,
+        /// FU1: fly it at a range of fuel loads instead of once. The answer then has `fuelling` in place of the
+        /// flight: each load with what it burns and what it leaves, and the loads worth naming (`least`, `fill` with the
+        /// reserve left, `most_left`, `heaviest`). With `flights` it stops early; give `flown` back to go on.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ most_kg?: number; reserve?: number; leave_kg?: number; flown?: Record<string, unknown>[]; flights?: number }"
+        )]
+        loads: Option<sse_nav::fuelling::Ask>,
         /// LA5: it leaves from the air in place of a pad, let go by what held it up: `{height_m}` over the ground, or a
         /// craft as `plan_descent`'s `lander` gives one (`{design}`, `{build}`), from where its own gas bag holds it. The
         /// answer then has `aloft`.

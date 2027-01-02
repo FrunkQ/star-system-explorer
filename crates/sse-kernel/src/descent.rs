@@ -38,6 +38,8 @@ pub(crate) struct Ask<'a> {
     pub blast: Option<&'a sse_nav::blast::Blaster>,
     /// The hull that meets a liquid, where the place is one (FL1).
     pub splash: Option<&'a crate::afloat::Splash>,
+    /// Flown at a range of loads in place of once (FU1).
+    pub loads: Option<&'a sse_nav::fuelling::Ask>,
     /// It starts from a parking orbit and burns to leave it (LA10).
     pub parked: Option<Parked>,
 }
@@ -150,7 +152,7 @@ pub(crate) fn heating_k(d: &sse_nav::descent::DescentPack, gas: &str) -> f64 {
 
 /// Engines push less in thick air, whatever figure their maker gives: no more than its own parts' engines keep of theirs.
 // plumbing: one share laid on another's figure; the push in air is a block's, asked for the parts
-fn thinned_by_air(l: &mut Lander, keeps: f64) {
+pub(crate) fn thinned_by_air(l: &mut Lander, keeps: f64) {
     let Some(e) = l.engine.as_mut().filter(|e| !e.on_air) else {
         return;
     };
@@ -317,6 +319,22 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         Some(k) => k.catches,
         None => a.splash.is_some() && liquid.is_some(),
     };
+    if let Some(ask) = a.loads {
+        let world = crate::fuelling::Down {
+            nav: &nav,
+            w: &w,
+            way: &way,
+            pressure_pa,
+        };
+        let mut o = serde_json::json!({
+            "body": body.address.to_string(), "label": body.label, "source": source, "site": rep,
+            "gravity_m_s2": g, "fuelling": crate::fuelling::down(&world, a.lander, ask)?,
+        });
+        if let Some(t) = at_s {
+            o["at_s"] = t.into();
+        }
+        return Ok(o);
+    }
     let judged = flies.parts.as_ref().map(|(c, rules)| {
         comes_down(
             c,
