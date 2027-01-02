@@ -1174,7 +1174,7 @@ pub fn error_kind(code: &str) -> &'static str {
         | "needs_files" => "needs_setup",
         "not_found" | "not_provided" => "not_found",
         "missing_input" | "dimension" | "empty_batch" | "exclusive_tag" | "mixed_batch"
-        | "not_a_giant" => "bad_argument",
+        | "not_a_giant" | "not_aloft" => "bad_argument",
         "already_adopted" | "already_imported" | "already_made" | "not_from_a_sheet" | "taken"
         | "grown_from_star" | "is_a_copy" | "copy_behind" | "copy_differs" | "not_kept" => {
             "conflict"
