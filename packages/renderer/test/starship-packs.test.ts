@@ -3,10 +3,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Box3, Vector3, type BufferAttribute } from "three";
+import { Box3, Matrix4, Vector3, type BufferAttribute } from "three";
 import { buildSize, placeBuild, type BuildRecipe } from "../src/ship-build.ts";
 import { partShapes } from "../src/builder-shapes.ts";
-import type { PartsPalette } from "../../ui-contract/src/index.ts";
+import { bellyShip } from "../src/belly-lander.ts";
+import { dockPlaces, skinOf } from "../src/berth.ts";
+import { nozzlesAft } from "../src/drive-light.ts";
+import { shipPose, type ShipPose } from "../src/ship-states.ts";
+import { solidPieces } from "../src/solid-pieces.ts";
+import { spaceModel } from "../src/space-built.ts";
+import type { PartsPalette, ShipState } from "../../ui-contract/src/index.ts";
 
 const other = (p: string) => JSON.parse(readFileSync(new URL(`../../../${p}/pack.json`, import.meta.url), "utf8")).provides.other;
 const base = other("packs/base-parts").palette as PartsPalette;
@@ -65,4 +71,88 @@ test("a radiator that gives a taper narrows to its tip", () => {
   };
   assert.ok(Math.abs(widthAt("radiator-vane", 0.9, 1.1) / widthAt("radiator-vane", 0, 0.1) - 0.4) < 0.01);
   assert.ok(Math.abs(widthAt("radiator-panel", 0.9, 1.1) / widthAt("radiator-panel", 0, 0.1) - 1) < 0.01);
+});
+
+/** The drop ships: the app's own, and the one built at its smaller size. */
+const DROP_SHIPS = [other("packs/base-parts").designs.find((d: { id: string }) => d.id === "kittiwake"), ...other("store-packs/starship-parts").designs] as { id: string; states: ShipState[]; made: { build: BuildRecipe } }[];
+
+test("a drop ship's engines are held: each pod turns in its arm's knuckle, folded back, down, leaning and all the way between", () => {
+  assert.equal(DROP_SHIPS.length, 2);
+  for (const d of DROP_SHIPS) {
+    const { placed } = placeBuild(d.made.build, PALETTE);
+    const entry = d.states.find((s) => s.id === "entry")!;
+    const boxes = (key: string) => solidPieces({ key, shape: placed.find((q) => q.key === key)!.part.shape, x0: placed.find((q) => q.key === key)!.x0, y: placed.find((q) => q.key === key)!.y, z: placed.find((q) => q.key === key)!.z }, "drive", key);
+    for (const q of placed.filter((x) => x.part.kind === "engine")) {
+      const arm = boxes(q.key.includes("aft") ? "arms-aft" : "arms-fore").filter((p) => Math.sign(p.prism!.foot[0]![0]) === Math.sign(q.y));
+      for (const to of d.states) for (const k of [0, 0.25, 0.5, 0.75, 1]) {
+        const back = (shipPose(placed, entry, to, k).moved.get(q.key) ?? new Matrix4()).clone().invert();
+        // The knuckle's own points that lie inside the pod, where the pod now is.
+        const pod = boxes(q.key).map((p) => ({ p, lo: [p.x0, Math.min(...p.prism!.foot.map((c) => c[0])) + q.y, Math.min(...p.prism!.foot.map((c) => c[1])) + q.z], hi: [p.x1, Math.max(...p.prism!.foot.map((c) => c[0])) + q.y, Math.max(...p.prism!.foot.map((c) => c[1])) + q.z] }));
+        const held = arm.flatMap((p) => p.prism!.foot.map((c) => new Vector3(p.x0, c[0], c[1]).applyMatrix4(back))).filter((v) => pod.some(({ lo, hi }) => v.toArray().every((x, i) => x >= lo[i]! && x <= hi[i]!)));
+        assert.ok(held.length > 0, `${d.id} ${q.key} hangs loose ${k} of the way to ${to.id}`);
+      }
+    }
+  }
+});
+
+test("a drop ship has a docking port on its back and one underneath, which draws in behind the tiles for the air", () => {
+  for (const d of DROP_SHIPS) {
+    const model = (state: string) => spaceModel(d.made.build, PALETTE, { surfaces: {} } as never, [], { state: d.states.find((s) => s.id === state)! } as never)!;
+    const doors = dockPlaces(model("space")).filter((p) => p.door_m);
+    assert.deepEqual(doors.map((p) => p.facing.map((x) => Math.round(x) + 0)), [[0, 0, 1], [0, 0, -1]], d.id);
+    const skin = skinOf(model("space")).tri;
+    const over = (sign: number) => Math.max(...Array.from({ length: skin.length / 3 }, (_, i) => i).filter((i) => Math.abs(skin[3 * i]! - doors[0]!.at[0]) < 1.5 && Math.abs(skin[3 * i + 1]!) < 1).map((i) => sign * skin[3 * i + 2]!));
+    for (const [p, sign] of [[doors[0]!, 1], [doors[1]!, -1]] as const) assert.ok(Math.abs(over(sign) - sign * p.at[2]) < 0.12, `${d.id}: a port stands clear of the hull round it`);
+    const tiles = (s: string) => dockPlaces(model(s)).find((p) => p.door_m && p.facing[2] < -0.5)!.at[2];
+    assert.ok(tiles("entry") - tiles("space") > 0.5, `${d.id}: it draws in`);
+  }
+});
+
+test("in space a drop ship's four engines push it straight on: what leans cancels, and no flame meets the engine behind", () => {
+  for (const d of DROP_SHIPS) {
+    const { placed } = placeBuild(d.made.build, PALETTE);
+    const space = d.states[0]!;
+    assert.equal(space.id, "space", "a craft never put in a state is in its first");
+    const { moved } = shipPose(placed, space, space, 1);
+    const pods = placed.filter((q) => q.part.kind === "engine").map((q) => {
+      const { length_m: L, radius_m: R } = q.part.shape;
+      const m = moved.get(q.key) ?? new Matrix4();
+      const at = (x: number) => new Vector3(q.x0 + x, q.y, q.z).applyMatrix4(m);
+      return { key: q.key, mouth: at(0), nose: at(L), push: at(L).sub(at(0)).normalize(), R };
+    });
+    assert.equal(pods.length, 4);
+    assert.equal(nozzlesAft(placed, { moved } as ShipPose).length, 4, "all four are lit");
+    const sum = pods.reduce((a, p) => a.add(p.push), new Vector3());
+    const turn = pods.reduce((a, p) => a.add(p.mouth.clone().cross(p.push)), new Vector3());
+    assert.ok(Math.hypot(sum.y, sum.z) < 1e-9 && turn.length() < 1e-9, `${d.id}: ${sum.toArray()} ${turn.toArray()}`);
+    assert.ok(sum.x > 0.93 * 4, `${d.id} keeps most of its push: ${sum.x / 4}`);
+    for (const fore of pods.filter((p) => p.key.includes("fore"))) {
+      const aft = pods.find((p) => p.key === fore.key.replace("fore", "aft"))!;
+      // The flame's own width and five degrees more, past every point of the engine behind, its case and all.
+      for (const k of [0, 0.25, 0.5, 0.75, 1]) {
+        const p = aft.mouth.clone().lerp(aft.nose, k);
+        const along = fore.mouth.clone().sub(p).dot(fore.push);
+        const off = fore.mouth.clone().addScaledVector(fore.push, -along).distanceTo(p);
+        assert.ok(off > 0.85 * fore.R + along * Math.tan((5 * Math.PI) / 180) + aft.R, `${d.id} ${fore.key}: ${off.toFixed(2)} m`);
+      }
+    }
+  }
+});
+
+test("a drop ship stands on the legs its engines carry, a shoe each side of every nozzle and none through its belly", () => {
+  for (const d of DROP_SHIPS) {
+    const { placed } = placeBuild(d.made.build, PALETTE);
+    const legs = placed.filter((q) => q.part.kind === "legs");
+    assert.deepEqual(legs.map((q) => q.built.on), placed.filter((q) => q.part.kind === "engine").map((q) => q.key));
+    const s = bellyShip(d.made.build, d.states, PALETTE)!;
+    const floor = s.landed.bounds[0][2];
+    const on = new Map<string, number[]>();
+    for (const m of s.landed.moves) for (let i = m.from; i < m.to; i++) if (s.landed.positions[3 * i + 2]! < floor + 1e-3) on.set(m.key, [...(on.get(m.key) ?? []), s.landed.positions[3 * i + 1]!]);
+    assert.deepEqual([...on.keys()].sort(), legs.map((q) => q.key).sort(), "only the legs touch the ground");
+    for (const q of legs) {
+      const ys = on.get(q.key)!.map((y) => y - q.y);
+      const nozzle = s.jets[0]!.r_m;
+      assert.ok(ys.every((y) => Math.abs(y) > nozzle) && ys.some((y) => y > 0) && ys.some((y) => y < 0), `${q.key}: the flame goes out between its shoes`);
+    }
+  }
 });

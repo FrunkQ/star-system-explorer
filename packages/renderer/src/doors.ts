@@ -20,6 +20,8 @@ export interface BuiltDoor {
   /** The part stands on its stern, as a building or a rocket on its tail does: a door in its side starts at that floor, and
    * `long_m` is how high it is. */
   floor?: "stern";
+  /** A ramp in an end: how far under level it goes on down to the ground, degrees. */
+  falls_deg?: number;
 }
 
 /** The two ways a door stands, as a ship's states name them. */
@@ -96,14 +98,28 @@ function widthAt(along: readonly [number, number][], a: number): number {
   return along.at(-1)![1];
 }
 
+/** The hull of a flat-sided part: the first of its bodies, where that is its own skin and runs all its length. */
+function hullOf(s: PartShape): PartSolid | null {
+  const b = s.solids?.[0];
+  return b && !b.tone && b.stations[0]!.at < 1e-6 && b.stations.at(-1)!.at > 1 - 1e-6 && b.stations.every((x) => x.corners.length === b.stations[0]!.corners.length) ? b : null;
+}
+/** The sides a part can have its door in: a flat-sided hull's own outline is only its own at its ends. */
+export const doorSides = (p: Part): readonly DoorSide[] => (p.shape.solids ? ["nose", "stern"] : ["nose", "stern", "top", "underside", "starboard", "port-side"]);
+
 /** Whether a part can have a door: a body with room in it. */
 export function takesDoor(p: Part): boolean {
   const s = p.shape;
-  return ["bay", "habitat", "pod", "tank", "shell", "deck", "stage"].includes(p.kind) && ["lathe", "box"].includes(s.hint) && !s.solids && s.look !== "room" && s.look !== "marking" && s.look !== "table" && !p.form;
+  return ["bay", "habitat", "pod", "tank", "shell", "deck", "stage"].includes(p.kind) && ["lathe", "box"].includes(s.hint) && (!s.solids || hullOf(s) !== null) && s.look !== "room" && s.look !== "marking" && s.look !== "table" && !p.form;
 }
 
 /** The most a door in a side can be, metres: along the ship (or wide), and across. */
 export function doorLimits(p: Part, side: DoorSide): { long_m: number; across_m: number } {
+  const own = hullOf(p.shape);
+  if (own) {
+    const { at, w } = flatEnd(p, own, side === "nose" ? "nose" : "stern");
+    const [ys, zs] = [at.map((c) => c[0]), at.map((c) => c[1])];
+    return { long_m: Math.max(0.2, Math.max(...ys) - Math.min(...ys) - 2 * w), across_m: Math.max(0.2, Math.max(...zs) - Math.min(...zs) - 2 * w) };
+  }
   const b = bodyOf(p);
   const L = p.shape.length_m;
   const flat = b.round ? 0.9 : 0.94;
@@ -192,9 +208,66 @@ function opened(l: Leaf): Leaf["bits"] {
   return out;
 }
 
+/** A flat-sided hull's outline at an end, metres, and how thick its wall is. */
+function flatEnd(p: Part, hull: PartSolid, end: "nose" | "stern"): { at: P2[]; w: number } {
+  const at = hull.stations.at(end === "nose" ? -1 : 0)!.corners.map(([y, z]): P2 => [y * p.shape.radius_m, z * p.shape.radius_m]);
+  const zs = at.map((c) => c[1]);
+  const half = (Math.max(...zs) - Math.min(...zs)) / 2;
+  return { at, w: Math.min(half / 4, Math.max(WALL.least, Math.min(WALL.most, 2 * WALL.share * half))) };
+}
+
+/** A flat-sided hull hollowed out behind a door in one of its ends. What else is on the part stays as it is. */
+function dooredFlat(p: Part, hull: PartSolid, d: BuiltDoor): { shape: PartShape; leaves: Leaf[]; room: DoorRoom } {
+  const { length_m: L, radius_m: R } = p.shape;
+  const end = d.side === "nose" ? "nose" : "stern";
+  const { w } = flatEnd(p, hull, end);
+  const rings = hull.stations.map((s) => {
+    const c = s.corners.map(([y, z]): P2 => [y * R, z * R]);
+    const zs = c.map((q) => q[1]);
+    const mid = (Math.max(...zs) + Math.min(...zs)) / 2;
+    const k = 1 - w / ((Math.max(...zs) - Math.min(...zs)) / 2);
+    return { x: s.at * L, out: c, in: c.map(([y, z]): P2 => [y * k, mid + (z - mid) * k]), mid };
+  });
+  const n = hull.stations[0]!.corners.length;
+  const share = (c: readonly P2[]) => c.map(([y, z]): P2 => [y / R, z / R]);
+  const solids: PartSolid[] = Array.from({ length: n }, (_, i): PartSolid => {
+    const j = (i + 1) % n;
+    return { stations: rings.map((r) => ({ at: r.x / L, corners: share([r.out[i]!, r.out[j]!, r.in[j]!, r.in[i]!]) })) };
+  });
+  const [face, back] = end === "nose" ? [rings.at(-1)!, rings[0]!] : [rings[0]!, rings.at(-1)!];
+  const [x0, x1] = end === "nose" ? [L - w, L] : [0, w];
+  solids.push(prism(end === "nose" ? 0 : L - w, end === "nose" ? w : L, back.in, L, R));
+  const [hl, lo, hi] = [d.long_m / 2, face.mid - d.across_m / 2, face.mid + d.across_m / 2];
+  const between = (q: readonly P2[], a: number, b: number) => clip(clip(q, [0, 1], b), [0, -1], -a);
+  const mid = clip(clip(face.in, [1, 0], hl), [-1, 0], hl);
+  for (const q of [clip(face.in, [1, 0], -hl), clip(face.in, [-1, 0], -hl), clip(mid, [0, 1], lo), clip(mid, [0, -1], -hi)]) if (real(q)) solids.push(prism(x0, x1, q, L, R));
+  const hole = between(clip(clip(face.in, [1, 0], hl - GAP), [-1, 0], hl - GAP), lo + GAP, hi - GAP);
+  const at = end === "nose" ? L : 0;
+  const o = end === "nose" ? 1 : -1;
+  const leaves: Leaf[] = [];
+  if (d.opens === "ramp") leaves.push({ bits: [{ from: x0, to: x1, corners: hole }], hinge: { axis: [0, 1, 0], at: [at, 0, Math.min(...hole.map((c) => c[1])) - w], deg: (90 + (d.falls_deg ?? 0)) * o } });
+  else
+    for (const s of [-1, 1]) {
+      const q = clip(hole, [-s, 0], -GAP / 2);
+      const edge = Math.max(...q.map((c) => s * c[0]));
+      if (d.opens === "slide") leaves.push({ bits: [{ from: at + (o > 0 ? GAP : -GAP - w), to: at + (o > 0 ? GAP + w : -GAP), corners: q }], slide: { axis: [0, s, 0], m: edge } });
+      else leaves.push({ bits: [{ from: x0, to: x1, corners: q }], hinge: { axis: [0, 0, 1], at: [at, s * (edge + w), 0], deg: 90 * s * o } });
+    }
+  // A deck level with the sill, and the room over it as wide and tall as its smaller end.
+  const size = (q: readonly P2[]) => Math.abs(area(q));
+  const hall = rings.reduce((a, r) => (size(r.in) < size(a) ? r.in : a), rings[0]!.in);
+  const under = between(hall, lo - w, lo);
+  if (real(under)) solids.push(prism(w, L - w, under, L, R, { tone: "trim" }));
+  solids.push(...p.shape.solids!.slice(1));
+  const room: DoorRoom = { door: d, o: [o, 0, 0], u: [0, 1, 0], v: [0, 0, 1], open: { u: [-hl, hl], v: [lo, hi] }, face_m: at, floor_m: lo, hall: clip(hall, [0, -1], -lo), from_m: w, to_m: L - w };
+  return { shape: { ...p.shape, solids }, leaves, room };
+}
+
 /** The part with its door cut and its inside hollow, and the leaves that shut it. */
 export function doored(p: Part, given: BuiltDoor): { shape: PartShape; leaves: Leaf[]; room: DoorRoom } {
   const d = doorAsBuilt(p, given);
+  const own = hullOf(p.shape);
+  if (own) return dooredFlat(p, own, d);
   const b = bodyOf(p);
   const { length_m: L, radius_m: R } = p.shape;
   const w = b.wall_m;
@@ -358,6 +431,8 @@ export interface DoorRoom {
 /** A part with a door laid out: the part itself hollow, and its leaves as parts clipped to it, as they are built (open unless `shut`). */
 export function layDoor(q: PlacedPart, door: BuiltDoor, shut: boolean): { part: Part; leaves: PlacedPart[] } {
   const { shape, leaves } = doored(q.part, door);
+  // Cut again along the ship only at a quarter turn: a ramp that goes on past level is always built shut, and its state opens it.
+  if (door.falls_deg) shut = true;
   const { length_m: L, radius_m: R } = shape;
   return {
     part: { ...q.part, shape },

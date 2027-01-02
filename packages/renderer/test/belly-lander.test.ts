@@ -4,12 +4,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DEFAULT_LANDERS } from "../../ui-contract/src/index.ts";
-import { Box3, Vector3, type BufferAttribute, type Mesh } from "three";
+import { Box3, Matrix4, Vector3, type BufferAttribute, type Mesh } from "three";
 import { vec4 } from "three/tsl";
 import { createLander, type LanderShip } from "../src/surface-lander.ts";
 import { stencil } from "../src/livery.ts";
 import { Library, readLooks, bellyShip, facePlaces, placeBuild, type FaceWear, bellNow, craftLight, craftUp, flipUp, flipTurn, filmView, onCraft, shipFooting, touchdown, touchdownWords, type BellyShip, type PosedShip } from "../src/index.ts";
-import { spotClear } from "../src/index.ts";
+import { buildPieces, feetAt, settle, shipMesh, shipPose, spotClear } from "../src/index.ts";
 
 const pack = JSON.parse(readFileSync(new URL("../../../packs/base-parts/pack.json", import.meta.url), "utf8"));
 const design = pack.provides.other.designs.find((d: { id: string }) => d.id === "kittiwake");
@@ -189,4 +189,45 @@ test("a kept spot is chosen again only when something came to stand on it", () =
   // The best to be had when it was chosen, with the same things here: kept, not chosen again every frame.
   assert.equal(spotClear([10, 0], 5, [base], 1), true);
   assert.equal(spotClear(undefined, 5, [base], 0), true);
+});
+
+test("driven legs keep the drop ship level on uneven ground, and every foot is on it", () => {
+  const f = shipFooting(ship.landed as never, ship);
+  assert.ok(ship.legs && ship.legs.in_m > 1 && ship.legs.out_m > 0.4, JSON.stringify(ship.legs));
+  const H = ship.landed.bounds[1][2] - ship.landed.bounds[0][2];
+  const onSlope = (deg: number) => {
+    const g = Math.tan((deg * Math.PI) / 180);
+    const ground = (x: number, y: number) => g * (0.8 * x + 0.6 * y);
+    return { r: settle(f, H, 30, [4, 2], ground), ground };
+  };
+  const easy = onSlope(2);
+  assert.ok(easy.r.tilt_deg < 0.01 && easy.r.hanging_m === 0, `${easy.r.tilt_deg}`);
+  assert.ok(Math.max(...easy.r.legs_m) - Math.min(...easy.r.legs_m) > 0.4, "its legs are all alike");
+  for (const s of [easy, onSlope(8)]) {
+    const [bx, by] = s.r.slope;
+    feetAt(f, H, 30, s.r.at_m, s.r.slope).forEach(([x, y], i) => {
+      const sole = s.r.base_m + bx * (x - s.r.at_m[0]) + by * (y - s.r.at_m[1]) - s.r.legs_m[i]!;
+      assert.ok(Math.abs(sole - s.ground(x, y)) < 0.01, `foot ${i} ${sole - s.ground(x, y)} m off the ground`);
+      assert.ok(s.r.legs_m[i]! <= ship.legs!.out_m + 1e-6 && s.r.legs_m[i]! >= -ship.legs!.in_m - 1e-6);
+    });
+  }
+  const steep = onSlope(8).r.tilt_deg;
+  assert.ok(steep > 1 && steep < 7, `on 8 degrees it leans ${steep}`);
+});
+
+test("with its after legs drawn in and its fore legs out, the ramp lies on the ground its feet stand on", () => {
+  const { placed } = placeBuild(design.made.build, pack.provides.other.palette);
+  const state = design.states.find((s: { id: string }) => s.id === "unloading");
+  const { moved } = shipPose(placed, state, state, 1);
+  const low = (key: string) => {
+    const q = placed.find((p) => p.key === key)!;
+    const pts = buildPieces([q]).flatMap((p) => Object.values(shipMesh({ pieces: [p] }, { segments: 8, panel_m: 1 }).surfaces).flatMap((b) => [...Array(b.positions.length / 3)].map((_, i) => new Vector3().fromArray(b.positions, 3 * i).applyMatrix4(moved.get(key) ?? new Matrix4()))));
+    return pts;
+  };
+  const sole = (k: string) => low(`leg-${k}-left`).reduce((a, p) => (p.z < a.z ? p : a));
+  const [aft, fore] = [sole("aft"), sole("fore")];
+  const ground = (x: number) => aft.z + ((fore.z - aft.z) * (x - aft.x)) / (fore.x - aft.x);
+  const tip = low("hold.door-1").map((p) => p.z - ground(p.x));
+  assert.ok(Math.abs(Math.min(...tip)) < 0.2, `its tip is ${Math.min(...tip)} m off the ground`);
+  assert.ok((Math.atan2(aft.z - fore.z, fore.x - aft.x) * 180) / Math.PI > 3, "it does not tip");
 });

@@ -412,7 +412,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     own.add(ownRooms);
   };
   /** A belly lander's two models: engines astern in the air, down for the ground. */
-  let ownStates: { entry: Group; landed: Group; stand(k: number): void } | null = null;
+  let ownStates: { entry: Group; landed: Group; stand(k: number, give?: readonly number[]): void } | null = null;
   const dropOwn = () => {
     for (const p of ownParts) {
       disposeWireEdges(p.mesh.geometry);
@@ -534,12 +534,15 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     const units = new Matrix4().makeScale(1 / H, 1 / H, 1 / H).multiply(new Matrix4().makeTranslation(-mid, 0, -lo[2]));
     const metres = units.clone().invert();
     const v = new Vector3();
-    let stood = 1;
+    let stood = "1";
     /** Its engines and feet part of the way down: those parts' own points are moved, on the model that has them down. */
-    const stand = (k: number) => {
-      if (k === stood) return;
-      stood = k;
-      const now = b.onTheWay(k);
+    const stand = (k: number, give?: readonly number[]) => {
+      const as = `${k}|${give?.map((d) => d.toFixed(3)) ?? ""}`.replace(/\|$/, "");
+      if (as === stood) return;
+      stood = as;
+      const now = new Map(b.onTheWay(k));
+      // Each leg reaches down, or draws up, to the ground under its own foot.
+      b.legs?.keys.forEach((key, i) => now.set(key, new Matrix4().makeTranslation(0, 0, -(give?.[i] ?? 0)).multiply(now.get(key) ?? new Matrix4())));
       for (const { key, from, to } of b.landed.moves) {
         const m = now.get(key);
         if (!m) continue;
@@ -790,7 +793,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       const fl = p.flight;
       if (fl) group.quaternion.setFromAxisAngle(new Vector3(0, 0, 1), (-p.heading_deg * Math.PI) / 180).premultiply(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(...fl.up).normalize()));
       for (const l of legs) l.leg.visible = l.pad.visible = !fl || fl.legs_out;
-      if (ownStates) (ownStates.entry.visible = !!fl && !fl.engines_down), (ownStates.landed.visible = !ownStates.entry.visible), ownStates.stand(look === "true" && fl?.engines_down ? Math.min(1, fl.engines_down) : 1);
+      if (ownStates) (ownStates.entry.visible = !!fl && !fl.engines_down), (ownStates.landed.visible = !ownStates.entry.visible), ownStates.stand(look === "true" && fl?.engines_down ? Math.min(1, fl.engines_down) : 1, fl ? undefined : p.legs_m);
       showFace();
       const across = !!fl?.on_belly && !ownStates;
       if (across) flight.scale.set(0.5, base.r, base.r), flight.quaternion.copy(ACROSS);
