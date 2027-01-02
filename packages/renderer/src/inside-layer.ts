@@ -7,7 +7,7 @@
 //
 // With no card at all the page draws the flat decks by hand (from-here.ts `drawInside`).
 import type { WebGPURenderer } from "three/webgpu";
-import type { FromHere, InsideView, SkyTable } from "./from-here.ts";
+import { INSIDE_LOOKS, type FromHere, type InsideView, type SkyTable } from "./from-here.ts";
 import { deviceCaps, deviceSpeed, heat, isPhone, quality } from "./device.ts";
 import { VOLUME_TIERS, type VolumeTier } from "./gpu-cloud-volume.ts";
 import { createInsideAirGpu } from "./gpu-inside-air.ts";
@@ -16,8 +16,6 @@ import { LIBRARY } from "./passes.ts";
 import { place } from "./probe.ts";
 import { LAND_TRUE } from "./recipes.ts";
 
-/** A picture at rest is the mean of this many looks. */
-export const INSIDE_LOOKS = 8;
 /** A card that takes longer than this over a moving picture, by the middle of this many, takes the next step down, ms. */
 const SLOW_MS = 30;
 const JUDGED = 7;
@@ -37,13 +35,13 @@ export interface InsideDrawn {
   deep: boolean;
   /** At rest it has more looks to take: draw again. */
   more: boolean;
-  /** The flat decks stand in while the deep ones' shaders are built. */
+  /** The flat decks stand in: it isn't known yet which way this device draws, or the deep ones' shaders are being built. */
   late: boolean;
 }
 
 export interface InsideLayer {
-  /** Draw the view over the whole canvas, as the screen shows it. */
-  draw(fh: FromHere, table: SkyTable, view: InsideView, w: number, h: number): InsideDrawn;
+  /** Draw the view over the whole canvas, as the screen shows it. `moving`: a card too slow for it goes a step down. */
+  draw(fh: FromHere, table: SkyTable, view: InsideView, w: number, h: number, moving?: boolean): InsideDrawn;
   /** Resolves once it knows which way this device draws it. */
   readonly placed: Promise<void>;
   dispose(): void;
@@ -62,14 +60,15 @@ export function createInsideLayer(renderer: WebGPURenderer, backend: "webgpu" | 
   let disposed = false;
   let last: { fh: FromHere; p_bar: number; mu0: number; view: InsideView; w: number; h: number; tier: VolumeTier } | null = null;
   let looks = 0;
-  const placed = insideTier(backend).then(
-    (t) => {
-      if (disposed || !t) return;
-      [tier, clouds] = [t, createInsideClouds()];
+  let known = false;
+  const placed = insideTier(backend)
+    .catch(() => null)
+    .then((t) => {
+      if (disposed) return;
+      known = true;
+      if (t) [tier, clouds] = [t, createInsideClouds()];
       again();
-    },
-    () => undefined,
-  );
+    });
   let took: number[] = [];
   let timing = false;
   /** How long the card was over the moving picture just handed to it. */
@@ -91,7 +90,7 @@ export function createInsideLayer(renderer: WebGPURenderer, backend: "webgpu" | 
   };
   return {
     placed,
-    draw(fh, table, view, w, h) {
+    draw(fh, table, view, w, h, moving = false) {
       if (clouds && tier) {
         const same = !!last && last.fh === fh && last.p_bar === table.p_bar && last.mu0 === table.mu0 && last.w === w && last.h === h && last.tier === tier && sameView(last.view, view);
         if (same && looks >= INSIDE_LOOKS) {
@@ -105,7 +104,7 @@ export function createInsideLayer(renderer: WebGPURenderer, backend: "webgpu" | 
         }
         looks = same ? looks + 1 : 0;
         if (clouds.draw(renderer, view, w, h, tier, looks || undefined)) {
-          if (!looks) void time();
+          if (!looks && moving) void time();
           return { deep: true, more: looks < INSIDE_LOOKS, late: false };
         }
         last = null;
@@ -113,7 +112,7 @@ export function createInsideLayer(renderer: WebGPURenderer, backend: "webgpu" | 
         return { deep: false, more: false, late: true };
       }
       flat.draw(fh, table, view, w, h);
-      return { deep: false, more: false, late: false };
+      return { deep: false, more: false, late: !known };
     },
     dispose() {
       disposed = true;

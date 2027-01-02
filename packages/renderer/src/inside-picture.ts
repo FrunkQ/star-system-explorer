@@ -3,7 +3,7 @@
 // (from-here.ts `drawInside`).
 import { skyTable, type FromHere, type InsideView } from "./from-here.ts";
 import { quality } from "./device.ts";
-import { createInsideLayer, INSIDE_LOOKS, insideTier } from "./inside-layer.ts";
+import { createInsideLayer, insideTier } from "./inside-layer.ts";
 import { buildsOf } from "./stage/builds.ts";
 import { openWorkDevice } from "./stage/device.ts";
 

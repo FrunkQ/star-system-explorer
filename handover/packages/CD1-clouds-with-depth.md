@@ -56,5 +56,7 @@ opens a renderer of its own; a postcard of a held craft does (`inside-picture.ts
 
 - A picture at rest is the mean of 8 looks, now kept on the card in linear light. After them nothing is marched: what
   falls or flashes over the air is drawn each frame on the picture kept.
+- The looks are the stage's own rest (`sharpens`, `rest`), so the picture is not called settled on one rough look, and a
+  fine screen gets its own dots. Only moving pictures are timed: one at rest can be four times the size.
 - `tests/ui/inside-air/check.mjs` holds it: flat first, 8 looks, the same picture again at no cost, and WebGL2 always flat.
 - The cloud lab takes `looks: 8` for a picture as it rests.

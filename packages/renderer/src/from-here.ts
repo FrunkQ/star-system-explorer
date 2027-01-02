@@ -523,6 +523,9 @@ export function strokesPast(past: NonNullable<ReturnType<typeof fallsPast>>, vie
   return out;
 }
 
+/** At rest the clouds with depth in them are the mean of this many looks (inside-layer.ts). */
+export const INSIDE_LOOKS = 8;
+
 export interface InsideView {
   /** Facing, radians east of north, and looking up (positive) or down. */
   yaw: number;

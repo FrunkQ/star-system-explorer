@@ -9,8 +9,8 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { builtModel, createStage, drawGlares, drawHung, nameInk, type NameInk, type SeenLamp, LOOK_DOWN, standOff, insideAirLayer, readFromHere, skyTable, drawInside, type InsideLayer, type InsideView, type LevelPicture, type Stage, type StageFrame, levelAt, pressureAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type OrbitCam, type SkyTable, type BuildRecipe, type BuiltModel } from "../../../renderer/src/index.ts";
-  import { dropInk, fallsPast, strokesPast } from "../../../renderer/src/from-here.ts";
+  import { builtModel, createStage, drawGlares, drawHung, nameInk, type NameInk, type SeenLamp, LOOK_DOWN, standOff, insideAirLayer, readFromHere, skyTable, drawInside, type InsideLayer, type InsideView, type LevelPicture, type RestStep, type Stage, type StageFrame, levelAt, pressureAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type OrbitCam, type SkyTable, type BuildRecipe, type BuiltModel } from "../../../renderer/src/index.ts";
+  import { dropInk, fallsPast, INSIDE_LOOKS, strokesPast } from "../../../renderer/src/from-here.ts";
   import { fallingName, pictureNow, readPartsFile, say, sayNumber, shipChoices, type PartsPalette, type LineHangs, type ViewSession, stackPalette } from "../../../ui-contract/src/index.ts";
   import { afloatIn, type Afloat } from "./built-here.ts";
   import { heldEye, paintHeld, rideEye, RIDE_S, type HeldAir, type HeldSeat, type HeldThing } from "./held-view.ts";
@@ -297,6 +297,8 @@
   let airCanvas = $state<HTMLCanvasElement | undefined>();
   const shares = untrack(() => !!picture && tier !== "canvas");
   let air: InsideLayer | null = null;
+  /** The card draws clouds with depth in it (inside-layer.ts). */
+  let deep = false;
   /** The card draws the air. */
   let onCard = false;
   /** The view the card is to draw the air for: the head leans with the hull it is on. */
@@ -345,7 +347,7 @@
   /** How many points across what goes over the air is drawn with: what floats is drawn by the processor. */
   const across = (own: number) => (flying && !onCard ? 320 : besideOne && !turning ? (shaking ? 960 : 1280) : onCard ? own : 640);
   /** A frame by the card: the air, and over it whatever there is. False: not drawn yet. */
-  function drawAir(f: StageFrame): boolean | "part" {
+  function drawAir(f: StageFrame, rest: RestStep | null): boolean | "part" {
     if (!air || !canvas || !fh || station === null) return false;
     onCard = true;
     const w = across(f.width);
@@ -356,10 +358,9 @@
     airView = null;
     paint(canvas.getContext("2d")!, { now: f.now, width: w, height: h });
     if (!table || !airView) return false;
-    const so = air.draw(fh, table, airView, f.width, f.height);
+    const so = air.draw(fh, table, airView, f.width, f.height, rest === null);
+    deep = so.deep;
     canvas.dataset.insideAir = so.deep ? "deep" : "flat";
-    // A view at rest is the mean of a few looks at the clouds: the next is asked for until it has them.
-    if (so.more) stage?.invalidate();
     // The picture the wheel came down from stands over this one until now.
     if (picture?.held === "ground") picture.reached();
     return so.late ? "part" : true;
@@ -369,7 +370,7 @@
   function drawPlain(g: CanvasRenderingContext2D, f: StageFrame) {
     // What the card's frames left over the air, if it has just gone.
     if (onCard && canvas && canvas !== g.canvas) canvas.width = canvas.width;
-    onCard = false;
+    onCard = deep = false;
     const w = across(f.width);
     const h = Math.round((w * f.height) / Math.max(1, f.width));
     few ??= document.createElement("canvas");
@@ -438,6 +439,10 @@
       backend: tier === "canvas" ? "canvas2d" : "auto",
       pixelRatio: "rest",
       drawLayer: drawAir,
+      // At rest the deep clouds are the mean of a few looks, and as sharp as the screen: one look more, as the first at a
+      // new size is a moving one.
+      sharpens: () => deep,
+      rest: INSIDE_LOOKS + 1,
       animate: () => flying || shaking || rode !== null || falling,
       paintPlain: drawPlain,
       // The one camera controller on the canvas: looking about from where the line hangs is the controller's look
@@ -464,7 +469,7 @@
       s.dispose();
       stage = null;
       air = null;
-      onCard = false;
+      onCard = deep = false;
     };
   });
   $effect(() => {

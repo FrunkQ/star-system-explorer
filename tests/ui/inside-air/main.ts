@@ -1,15 +1,16 @@
 // The view inside a giant's air by the card against the processor's, point by point. Built and run by check.mjs.
-import { drawInside, readFromHere, skyTable, type InsideView } from "../../../packages/renderer/src/from-here.ts";
+import { drawInside, INSIDE_LOOKS, readFromHere, skyTable, type InsideView } from "../../../packages/renderer/src/from-here.ts";
 import { RenderTarget } from "three";
 import { createInsideAirGpu } from "../../../packages/renderer/src/gpu-inside-air.ts";
-import { createInsideLayer, INSIDE_LOOKS } from "../../../packages/renderer/src/inside-layer.ts";
+import { createInsideLayer } from "../../../packages/renderer/src/inside-layer.ts";
 import { setQuality } from "../../../packages/renderer/src/device.ts";
+import { createStage } from "../../../packages/renderer/src/stage/stage.ts";
 import { openDevice } from "../../../packages/renderer/src/stage/device.ts";
 import lines from "../../golden/areas/from-here.jsonl?raw";
 
 interface Row { what: string; mean: number; off: number; worst: number; mid: number }
 /** How the layer over both ways of drawing it behaves where the whole picture is asked for. */
-interface Deep { first: string; rest: number; light: number; flat: number; turned: string; again: number }
+interface Deep { first: string; rest: number; light: number; flat: number; turned: string; again: number; rest_px: number; rested: string }
 const w = window as unknown as { __done?: { backend?: string; rows?: Row[]; deep?: Deep; error?: string } };
 const [W, H] = [320, 180];
 try {
@@ -91,7 +92,26 @@ try {
   }
   const kept = await look(view);
   const turned = await look({ ...view, yaw: 0.5 });
-  const deep: Deep = { first: word(one.so), rest, light: mid(at.px), flat: mid(one.px), turned: `${word(turned.so)}${turned.so.more ? ", more" : ""}`, again: kept.px.reduce((m, v, i) => Math.max(m, Math.abs(v - at.px[i]!)), 0) };
+  // On a page's own stage, as GoDown.svelte asks for it: come to rest it is whole, and as sharp as the screen.
+  const host = document.body.appendChild(Object.assign(document.createElement("div"), { style: "width:160px;height:90px" }));
+  const own = document.createElement("canvas");
+  host.append(own);
+  let on: ReturnType<typeof createInsideLayer> | null = null;
+  let seen = { deep: false, more: false, late: true };
+  let wide = 0;
+  const stage = createStage({
+    host, canvas: own, layer: {}, backend: "auto", pixelRatio: "rest", sharpens: () => seen.deep, rest: INSIDE_LOOKS + 1,
+    drawLayer: (f, step) => {
+      if (!on) return false;
+      [seen, wide] = [on.draw(fh, table, view, f.width, f.height, step === null), f.width];
+      return seen.late ? "part" : true;
+    },
+  });
+  on = await stage.setLayer((x) => createInsideLayer(x.renderer, x.backend, () => stage.invalidate()));
+  stage.invalidate();
+  await stage.port.settled("rest");
+  const rested = `${word(seen)}${seen.more ? ", more" : ""}`;
+  const deep: Deep = { first: word(one.so), rest, light: mid(at.px), flat: mid(one.px), turned: `${word(turned.so)}${turned.so.more ? ", more" : ""}`, rest_px: wide, rested, again: kept.px.reduce((m, v, i) => Math.max(m, Math.abs(v - at.px[i]!)), 0) };
   if (deep.first === "deep" && rest > INSIDE_LOOKS) deep.first = "too many looks";
   w.__done = { backend: d.backend, rows, deep };
 } catch (e) {
