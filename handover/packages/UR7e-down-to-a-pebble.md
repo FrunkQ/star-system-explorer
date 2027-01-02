@@ -35,3 +35,9 @@ WebGPU: no cut and no blank frame.
 - Coming up out of a giant the line said "Sinking, sped up"; it says "Rising".
 - Left: the first way up waits up to 4 s for a shader (3.6 s on this card), so a slower card may still cut once. Leaving the ground logs Svelte's
   `derived_inert` about 850 times, as the ground is still drawn while it fades; harmless so far as seen.
+
+## Pebbles left out on a slow machine (2 Jan)
+
+`gpu-rocks.ts` kept two lists of what is still to do: the one that picks the next class, and `busy`. The second left out the eye's own move, so where a
+frame had time for one step only, the ground said it was finished with the pebbles at the hand still to place. `busy` now asks the picker. Found by a test
+that failed on a loaded machine; the new test runs on a clock that gives each frame one step, and fails on the old code.

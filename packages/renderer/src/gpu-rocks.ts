@@ -482,20 +482,24 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
       const seen = seenFrom(c, up);
       // Too small to see from here now: its place in the count goes to the others.
       for (const k of byClass.keys()) if (!seen.includes(k)) (byClass.delete(k), stale.delete(k));
+      // The class the eye has moved furthest within, as a share of its reach (new ground: all of them, in turn), or -1.
+      const next = (): number => {
+        let pick = -1;
+        let worst = REPLACE_AFTER;
+        for (const k of seen) {
+          const reach = (widestOf(c, k) > SHAPE_FROM_M ? widths : widths / SMALL_FARTHER) * widestOf(c, k);
+          const was = byClass.get(k);
+          const moved = !was ? Infinity : stale.has(k) ? 1e9 : was.widths < widths * 0.8 || was.deep < deepFor(c, k) ? 1 : Math.hypot(eye[0] - was.x, eye[1] - was.y, up - was.up) / reach;
+          if (moved > worst) ((worst = moved), (pick = k));
+        }
+        return pick;
+      };
       const t0 = performance.now();
       const until = t0 + Math.max(PLACE_MS, PLACE_SHARE * (t0 - lastCall || 0));
       lastCall = t0;
       do {
         if (!job) {
-          // The class the eye has moved furthest within, as a share of its reach (new ground: all of them, in turn).
-          let pick = -1;
-          let worst = REPLACE_AFTER;
-          for (const k of seen) {
-            const reach = (widestOf(c, k) > SHAPE_FROM_M ? widths : widths / SMALL_FARTHER) * widestOf(c, k);
-            const was = byClass.get(k);
-            const moved = !was ? Infinity : stale.has(k) ? 1e9 : was.widths < widths * 0.8 || was.deep < deepFor(c, k) ? 1 : Math.hypot(eye[0] - was.x, eye[1] - was.y, up - was.up) / reach;
-            if (moved > worst) ((worst = moved), (pick = k));
-          }
+          const pick = next();
           if (pick < 0) break;
           job = placing(c, pick, [eye[0], eye[1]], up, [sun[0], sun[1], sun[2]], sun_radius);
         }
@@ -504,8 +508,9 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
       // The rocks sit in the site's frame; the eye is at the origin.
       group.position.set(-eye[0], -eye[1], -eye[2]);
       uEye.value.set(eye[0], eye[1], eye[2]);
-      // Still to do: a class on its way, marked stale (the sun moved, the ground changed) or never placed.
-      busy = job !== null || stale.size > 0 || seen.some((k) => (byClass.get(k)?.deep ?? -1) < deepFor(c, k));
+      // Still to do: a class on its way, or one whose turn would come next. Asked of the same rule that picks it: a list
+      // of reasons of its own once left out the eye's own move, and a slow machine stopped with pebbles still to place.
+      busy = job !== null || next() >= 0;
       let n = 0;
       for (const m of meshes) n += m.count;
       return n;
