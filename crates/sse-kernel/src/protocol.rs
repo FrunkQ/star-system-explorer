@@ -3507,11 +3507,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional, type = "unknown")]
         entry: Option<sse_nav::descent::EntryState>,
-        /// GC2: a built deck at the site, judged in place of the bare ground.
+        /// GC2: a built deck at the site, judged in place of the bare ground. With `length_m` it is a
+        /// runway, `radius_m` half its width: what rolls to a stop must do it in that length.
         #[serde(default)]
         #[ts(
             optional,
-            type = "{ name: string; rated_kg: number; radius_m: number; height_m?: number; catches?: boolean }"
+            type = "{ name: string; rated_kg: number; radius_m: number; length_m?: number; height_m?: number; catches?: boolean }"
         )]
         deck: Option<sse_nav::descent::Deck>,
         /// The rough air on the way down (the weather column's bands, metres
@@ -3545,6 +3546,75 @@ pub enum Request {
             type = "{ hull: Record<string, unknown>; lean_deg?: number }"
         )]
         splash: Option<crate::afloat::Splash>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
+    },
+    /// LA10: a whole visit to a place on a world: down from orbit with its cargo, and back up again. `craft`
+    /// is `{design}` or `{build}`, judged on its own parts, or a lander as in `plan_descent`. It comes down
+    /// with `propellant_kg` aboard (absent: what its maker has it land with, else full tanks) and
+    /// `cargo_down_kg`, may be given `refuel_kg` there, and
+    /// goes up with `cargo_up_kg`. `up` is the rocket it goes up as, where part of it stays behind (stages
+    /// as in `plan_ascent`; absent: the whole craft, on the engines that hold it up). `deck` is the pad or
+    /// runway there. The answer has `can` (yes, no or unknown) and `words`, what is left at each step, and
+    /// where it cannot get back on what it has, `needs_kg`: the least it must be given there to do it.
+    #[op(
+        heavy,
+        reads,
+        answers = "visit_planned",
+        edge = "a plan_descent and up to six plan_ascents of the same surveyed world (a few seconds native, longer out of air as deep as Titan's)"
+    )]
+    PlanVisit {
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        body: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        options: Option<sse_surface::survey::SurveyOptions>,
+        #[serde(default)]
+        #[ts(optional)]
+        quick: Option<bool>,
+        #[ts(type = "unknown")]
+        craft: serde_json::Value,
+        lat_deg: f64,
+        lon_deg: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        propellant_kg: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        cargo_down_kg: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        cargo_up_kg: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        refuel_kg: Option<f64>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        up: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ name: string; rated_kg: number; radius_m: number; length_m?: number; height_m?: number; catches?: boolean }"
+        )]
+        deck: Option<sse_nav::descent::Deck>,
+        #[serde(default)]
+        #[ts(optional)]
+        heading_deg: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        orbit_m: Option<f64>,
         /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
         #[serde(default)]
         #[ts(optional)]
@@ -8689,6 +8759,13 @@ pub enum Response {
     AscentPlanned {
         #[ts(type = "unknown")]
         ascent: serde_json::Value,
+    },
+    /// `plan_visit`: `{body, label, can (yes, no, unknown), words, comes_down_with_kg, landed_with_kg?,
+    /// leaves_with_kg?, back_with_kg?, needs_kg?, holds_kg?, down, up?}`: `down` is `plan_descent`'s answer and
+    /// `up` `plan_ascent`'s, without the flights moment by moment.
+    VisitPlanned {
+        #[ts(type = "unknown")]
+        visit: serde_json::Value,
     },
     /// `plan_hop`: `{body, label, source, at_s?, craft, from, gravity_m_s2,
     /// radius_m, reserve}`, and with a place to go to `{to, distance_km,

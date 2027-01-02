@@ -356,6 +356,9 @@ mod trust;
 mod trust_tests;
 #[cfg(test)]
 mod universe_pack_tests;
+mod visit;
+#[cfg(test)]
+mod visit_tests;
 mod voyage;
 #[cfg(test)]
 mod wake_tests;

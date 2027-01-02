@@ -1641,10 +1641,39 @@ S5's descent scene: survey a world as `survey_surface` does (a `fixture`, or a `
 | `lat_deg` | number (degrees) | required |  |
 | `lon_deg` | number (degrees) | required |  |
 | `entry` | EntryState | optional |  |
-| `deck` | Deck | optional | GC2: a built deck at the site, judged in place of the bare ground. |
+| `deck` | Deck | optional | GC2: a built deck at the site, judged in place of the bare ground. With `length_m` it is a runway, `radius_m` half its width: what rolls to a stop must do it in that length. |
 | `rough` | list of RoughAir | optional | The rough air on the way down (the weather column's bands, metres above the site): the answer then has `ride`, how far the craft rocks and how hard it is jolted at each telemetry line. |
 | `blast` | Blaster | optional | LB1: the ship's nozzles (each one's mouth and their number, how far from the middle they stand, their height above the feet) and its feet: the answer then has `blast`, what the landing does to open ground (a swept dish, a pit, the widest stone rolled away, how far the feet sink), or null where it leaves no mark (a deck, a liquid, no engine, not landed). |
 | `splash` | Splash | optional | FL1: the hull that meets the liquid, where the site is a sea, a lake or a river, and how far it hangs from upright: the answer then has `splash` (how hard it is stopped, whether it floats, which way up, and how it bobs until it lies still) and a verdict of splashed-down, sinks or broken-by-the-splash. Left out: a site under a liquid is no place to land. |
+| `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
+
+## `plan_visit`
+
+LA10: a whole visit to a place on a world: down from orbit with its cargo, and back up again. `craft` is `{design}` or `{build}`, judged on its own parts, or a lander as in `plan_descent`. It comes down with `propellant_kg` aboard (absent: what its maker has it land with, else full tanks) and `cargo_down_kg`, may be given `refuel_kg` there, and goes up with `cargo_up_kg`. `up` is the rocket it goes up as, where part of it stays behind (stages as in `plan_ascent`; absent: the whole craft, on the engines that hold it up). `deck` is the pad or runway there. The answer has `can` (yes, no or unknown) and `words`, what is left at each step, and where it cannot get back on what it has, `needs_kg`: the least it must be given there to do it.
+
+- heavy, reads; needs seat; settling
+- Answers: `visit_planned`
+- Edge: a plan_descent and up to six plan_ascents of the same surveyed world (a few seconds native, longer out of air as deep as Titan's)
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | optional |  |
+| `body` | text | optional |  |
+| `fixture` | text | optional |  |
+| `at_s` | date (universe seconds) | optional |  |
+| `options` | SurveyOptions | optional |  |
+| `quick` | true or false | optional |  |
+| `craft` | any JSON | required |  |
+| `lat_deg` | number (degrees) | required |  |
+| `lon_deg` | number (degrees) | required |  |
+| `propellant_kg` | number (kilograms) | optional |  |
+| `cargo_down_kg` | number (kilograms) | optional |  |
+| `cargo_up_kg` | number (kilograms) | optional |  |
+| `refuel_kg` | number (kilograms) | optional |  |
+| `up` | any JSON | optional |  |
+| `deck` | Deck | optional |  |
+| `heading_deg` | number (degrees) | optional |  |
+| `orbit_m` | number (metres) | optional |  |
 | `branch` | text | optional | A what-if branch to read the world on instead of the main line, as in `resolved_system`. |
 
 ## `float_craft`

@@ -289,14 +289,16 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
             let kg = (lander.mass_kg - out.outcome.propellant_used_kg).max(0.0);
             let mut all = k.hazards(kg, g);
             if let Some((rolls, _)) = strip.as_ref().filter(|_| !k.catches) {
+                let (long_m, way) = match k.length_m {
+                    Some(l) => (l, "long"),
+                    None => (2.0 * k.radius_m, "across"),
+                };
                 all.push(site_h(
                     "length",
-                    level(*rolls, 2.0 * k.radius_m),
+                    level(*rolls, long_m),
                     format!(
-                        "it rolls {:.0} m before it stops, {} is {:.0} m across",
-                        rolls,
-                        k.name,
-                        2.0 * k.radius_m
+                        "it rolls {:.0} m before it stops, {} is {:.0} m {way}",
+                        rolls, k.name, long_m
                     ),
                 ));
             }

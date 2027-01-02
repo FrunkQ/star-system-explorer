@@ -306,6 +306,8 @@ export interface LandingDeck {
   name: string;
   rated_kg: number;
   radius_m: number;
+  /** A runway's length; `radius_m` is then half its width. */
+  length_m?: number;
   height_m: number;
   /** It takes hold of what comes down (a tower's arms): the craft needs nothing of its own to stand on. */
   catches?: boolean;
