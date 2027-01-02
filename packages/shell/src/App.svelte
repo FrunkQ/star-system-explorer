@@ -20,6 +20,9 @@
   import { PublishSheet } from "./publish/publish.svelte.ts";
   import OldScreens from "./OldScreens.svelte";
   import YourData from "./YourData.svelte";
+  import ThisDevice from "./device/ThisDevice.svelte";
+  import { appCopy, listen as listenForApp } from "./device/app-copy.svelte.ts";
+  import { shelfFetch } from "./device/shelf.ts";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, latestProblem, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { SAMPLE_UNIVERSE, mintUniverse, reroot, listAssets, keepAsset, assetId, type Asset, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
   import { STARTER_IDS, clockFromSave, clockSaved, type SessionClock, ageYears, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
@@ -39,7 +42,7 @@
   import HelpDoor, { markNewsSeen, unseenNews, type HelpPage } from "./HelpDoor.svelte";
   import ReportThis from "./report/ReportThis.svelte";
   import { browserName, errorQuestion, notePress, quietError, recentPresses, setAskDoor, setReportDoor, type ReportContext } from "./report/report.ts";
-  import { loadReports, moved, refreshReports } from "./report/my-reports.ts";
+  import { loadReports, looksAtOpen, moved, refreshReports } from "./report/my-reports.ts";
   import { explorersRefresher } from "./report/through-explorers.ts";
   import { connection as connectionOfDevice } from "../../ui-contract/src/index.ts";
   import { BUILD, buildLine } from "./site.ts";
@@ -1098,6 +1101,7 @@
   const styleHost = createStyles(() => [...REGISTRY, ...PLAYER_STACK] as never, () => session?.device()?.tier ?? "standard");
   let failure = $state<string | null>(null);
   watchProblems();
+  listenForApp();
   // An error the page met that no message on screen shows (FB3; Alex 16 Dec 2026, Tars kicks in whenever an error is
   // shown): a small notice offers Ask Tars and Report this. Once per distinct message; the browser's own
   // housekeeping errors are left out.
@@ -1447,6 +1451,10 @@
     };
   }
   let campaignDialog: HTMLDialogElement | undefined = $state();
+  // This device (OF1): the app and packs kept here. Read afresh each time it opens.
+  let deviceDialog: HTMLDialogElement | undefined = $state();
+  let deviceOpens = $state(0);
+  const addedPacks = () => new Map((session?.stack().added ?? []).map((p) => [String((p as PackDoc).id), String((p as PackDoc).version)]));
   // Publish to Explorers (push to the store, PS4): one sheet from any pick; every step a screen command.
   let publishDialog: HTMLDialogElement | undefined = $state();
   const publishSheet = new PublishSheet({
@@ -1643,7 +1651,7 @@
   let explorersNote = $state<string | null>(null);
   // Explorers can be slow or down: each request has a time limit, so the Open door says why instead of waiting forever.
   const EXPLORERS_WAIT_MS = { listing: 15_000, file: 90_000 };
-  const timedFetch: typeof fetch = (u, init) => fetch(u, { ...init, signal: AbortSignal.timeout(String(u).endsWith("/file") ? EXPLORERS_WAIT_MS.file : EXPLORERS_WAIT_MS.listing) });
+  const timedFetch: typeof fetch = (u, init) => shelfFetch(u, { ...init, signal: AbortSignal.timeout(String(u).endsWith("/file") ? EXPLORERS_WAIT_MS.file : EXPLORERS_WAIT_MS.listing) });
   async function openFromExplorers(raw: string) {
     const r = await fetchExplorers(raw, timedFetch);
     if (!r.ok) return void (explorersNote = r.why);
@@ -1651,6 +1659,8 @@
     await offerFile(name, r.bytes, r.listing, raw);
     openCampaign();
   }
+  /** A pack kept on this device, offered to the open campaign as a chosen file is. */
+  const addKept = (link: string) => (deviceDialog?.close(), void openFromExplorers(link));
   async function reopenOffered() {
     if (!offered?.save) return;
     // A file names its packs (save size, 6 Dec 2026): each must be in this browser or fetched from Explorers first.
@@ -3581,6 +3591,7 @@
     report: (error) => ((reportError = error ?? latestProblem()), openHelp("report")),
     agents: (w = {}) => (w.tars !== undefined ? askTars(w.tars) : w.orac !== undefined ? askOrac(w.orac) : w.describe !== undefined ? describe(w.describe) : ((agentsOpen = true), agentsDialog?.showModal())),
     startSheet: () => (startOpen = true),
+    thisDevice: () => (deviceOpens++, deviceDialog?.showModal()),
     make: openMake,
     campaign: (pick) => {
       if (pick) given = null;
@@ -3766,7 +3777,9 @@
   // few hours); one that moved since last seen puts the same dot on Help, and Help opens on the Report page.
   let reportsDot = $state(false);
   // Reports sent through Explorers (FB4) are read there with this device's key, each time.
+  // Nothing is asked unless the person ticked it under Report a problem (OF1); what is already known still shows.
   void (() => {
+    if (!looksAtOpen()) return Promise.resolve(loadReports());
     const c = connectionOfDevice();
     return refreshReports(undefined, undefined, false, c ? explorersRefresher(c.token) : undefined);
   })().then((rs) => (reportsDot = moved(rs).length > 0));
@@ -3832,7 +3845,7 @@
 {#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} ready={!flownBy(r.card.pose?.about) || ws.camera?.about === r.card.pose?.about} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} nameOf={(id) => shipsFeed.heldName(id)} onmoving={(is) => (ws.rides = is)} onpick={() => { rideSays = ""; void drive("postcard_picture", { front: "here" }); return rideSays; }} onclose={() => ((riding = null), dropNext())} onend={() => flightEnded("ride")} />{/if}
 {#if coming}<div class="next-card" role="status" data-next-card={coming.id}><span>Next: {coming.name}</span><button type="button" onclick={() => void drive("postcard_next", { answer: "go" })} data-next-go>Go on</button><button type="button" onclick={() => void drive("postcard_next", { answer: "stay" })} data-next-stay>Stay here</button></div>{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
-{#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onabout={(pack) => void drive("about_pack", { pack })} onopen={fromStart} onsystem={(id) => ((startOpen = false), void drive("pack_system", { id }))} onfresh={() => void drive("fresh")} />{/if}
+{#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onabout={(pack) => void drive("about_pack", { pack })} onopen={fromStart} onsystem={(id) => ((startOpen = false), void drive("pack_system", { id }))} onfresh={() => void drive("fresh")} ondevice={() => void drive("this_device")} />{/if}
 <div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-framed={framed ? "" : undefined} data-filled={filled ? "" : undefined} data-peek={filled && (peek || finding) ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
   {#if filled}
     <!-- The top edge: the pointer there brings the bar back over the picture. -->
@@ -3935,6 +3948,7 @@
           <button type="button" data-more-open onclick={() => ((moreOpen = false), void drive("campaign", { pick: true }))}>Open a file… <kbd>Ctrl+O</kbd></button>
           <button type="button" onclick={() => ((moreOpen = false), void drive("campaign"))}>Campaign… <small>save, open, your data</small></button>
           <button type="button" onclick={() => ((moreOpen = false), void drive("make", { tab: "import" }))} title="Import a V3 save or grow a new system, and add it to the campaign">Make a system…</button>
+          <button type="button" data-more-device onclick={() => ((moreOpen = false), void drive("this_device"))}>This device… <small>{appCopy.offered || appCopy.ready ? "a newer version is out" : "work offline, what leaves it"}</small></button>
           <button type="button" data-more-start onclick={() => ((moreOpen = false), void drive("start_sheet"))}>Start sheet</button>
           <button type="button" aria-pressed={theme === "night-chart"} onclick={() => ((moreOpen = false), void drive("theme"))}>Night chart <kbd>N</kbd></button>
           <button type="button" data-more-help onclick={() => ((moreOpen = false), void drive("help"))}>Help and what's new{#if newsDot || reportsDot}<span class="news-dot" aria-hidden="true" title="Something new"></span>{/if} <kbd>?</kbd></button>
@@ -4050,6 +4064,7 @@
       </span>
       {#if share}
         <TableStatus
+          ondevice={() => void drive("this_device")}
           {share}
           {session}
           system={scene.system}
@@ -4161,6 +4176,10 @@
     <p class="row"><button type="button" data-lacks-put disabled={putting} onclick={() => void drive("postcard_lacks", { answer: "put" })}>{putting ? "Putting it there…" : w.put}</button> <button type="button" data-lacks-go disabled={putting} onclick={() => void drive("postcard_lacks", { answer: "without" })}>Go without it</button> <button type="button" disabled={putting} onclick={() => void drive("postcard_lacks", { answer: "stay" })}>Stay here</button></p>
   {/if}
 </dialog>
+<dialog bind:this={deviceDialog} class="help seats-dialog" aria-labelledby="this-device-title" data-this-device>
+  {#if deviceOpens}{#key deviceOpens}<ThisDevice save={keepNow} added={startOpen ? null : addedPacks()} onadd={addKept} />{/key}{/if}
+  <form method="dialog"><button type="submit">Close</button></form>
+</dialog>
 <dialog bind:this={campaignDialog} class="help seats-dialog" aria-label="Campaign">
   <h2>Campaign</h2>
   <p class="hint">{saveProblem ?? `The campaign is kept in this browser after every change (${savedWords.toLowerCase()}). Save it as a file to keep a copy, move it to another device or hand it on.`}</p>
@@ -4204,7 +4223,7 @@
                 <p data-needs-words>Fetched {needSheet.docs.length} {needSheet.docs.length === 1 ? "pack" : "packs"} ({needSheet.chose === "newest" ? "the newest versions" : "the versions it needs"}), and every file matches its listing.</p>
                 {#if needSheet.auto}<p class="hint" data-needs-auto>Fetched without asking, as you chose on this device. <button type="button" class="linkbtn" data-needs-ask-again onclick={askNeedsAgain}>Ask me next time</button></p>{/if}
               {:else if needed?.plan.packs.length || newestDiffers}
-                <p class="hint">Should it get them from Explorers?</p>
+                <p class="hint">{(needed?.plan.packs.length ? needed : newest)?.plan.kept ? "Should it add them from this device?" : "Should it get them from Explorers?"}</p>
                 <ul class="hint">{#each (needed?.plan.packs.length ? needed.plan.packs : newest?.plan.packs ?? []) as p (p.id)}<li data-needs-pack={p.id}>{p.id} {p.version}{p.maker ? `, by ${p.maker.name}` : ""}, {p.licence ?? "no licence given"}, {p.price === "free" ? "free" : p.price}, {bytesWords(p.byteSize)}{p.listed ? "" : ", withdrawn from Explorers by its maker"}</li>{/each}</ul>
                 {#if newestDiffers && needed?.plan.packs.length}<p class="hint" data-needs-newest-list>The newest instead: {newest!.plan.packs.map((p) => `${p.id} ${p.version}`).join(", ")}.</p>{/if}
                 <p class="row">

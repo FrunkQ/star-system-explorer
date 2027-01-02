@@ -2,6 +2,8 @@
 // file. Everything SSE4 keeps on a device is under the "sse4." prefix in local storage (the campaign, its set-aside
 // copy, settings, agent keys) plus the renderer's media store and the big packs a campaign uses (campaign-store.ts) in IndexedDB. Every call says what happened instead of
 // throwing: private windows and blocked storage are normal.
+import { forgetAppFiles } from "./device/forget.ts";
+import { SHELF_DB } from "./device/shelf.ts";
 import { CAMPAIGN_KEY, PACK_DB, SET_ASIDE_KEY, clearStored, stopKeeping } from "./campaign-store.ts";
 import { KEPT_EVENTS, MADE_PREFIX, isKeptEvents, roundTo } from "../../ui-contract/src/index.ts";
 
@@ -160,7 +162,7 @@ export function resetSettings(): number {
   return n;
 }
 
-/** Forget everything SSE4 keeps on this device: the campaign, its set-aside copy, settings, agent keys, media and kept packs. */
+/** Forget everything SSE4 keeps on this device: the campaign, its set-aside copy, settings, agent keys, media, kept packs and the app's own copy. */
 export async function clearAll(): Promise<void> {
   // First, so an autosave in flight cannot keep the campaign again while the rest is cleared.
   clearStored();
@@ -171,7 +173,8 @@ export async function clearAll(): Promise<void> {
       /* already gone */
     }
   }
-  for (const db of [MEDIA_DB, PACK_DB]) await forget(db);
+  for (const db of [MEDIA_DB, PACK_DB, SHELF_DB]) await forget(db);
+  await forgetAppFiles();
 }
 
 /** How long Clear all waits on one store's delete before it reloads anyway. */
