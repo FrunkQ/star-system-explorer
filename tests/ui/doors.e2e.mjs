@@ -57,6 +57,25 @@ try {
   await shot(page, "4-garage");
   step("the three ready examples open with their doors");
 
+  // The drop ship's stern is a ramp: it drops past level by its own slider, and a part slid back along its hull has one too.
+  await b.locator("[data-example-ships]").click();
+  await page.locator("[data-craft-find]").fill("Kittiwake");
+  await page.locator('[data-craft="kittiwake"]').click();
+  await stands("space");
+  await b.locator('.states [data-state="unloading"]').click();
+  await stands("unloading");
+  await pick("cargo hold");
+  assert.equal(await b.locator('[data-door] [data-door-opens="ramp"]').getAttribute("aria-pressed"), "true");
+  assert.deepEqual(await b.locator("[data-door] [data-door-side] option").allInnerTexts().then((t) => t.length), 2, "a flat-sided hull has a door in its ends alone");
+  await page.waitForTimeout(screens ? 5000 : 0);
+  await shot(page, "4b-ramp-down");
+  await b.locator("[data-door] [data-door-falls]").fill("20");
+  assert.match(await b.locator("[data-door] [data-door-falls] + output").innerText(), /^20°$/);
+  await pick("tail fins");
+  await b.locator("[data-slide-back]").fill("4");
+  assert.match(await b.locator("[data-slide-back] + output").innerText(), /^4(\.\d)? m$/);
+  step("a stern door drops as a ramp, and the fins slide along the hull");
+
   // A base's garage comes with a gate, which is the same door: shut until the floor plan opens it.
   await page.locator('[data-bench="bases"]').click();
   const yard = page.locator("[data-base-yard]");

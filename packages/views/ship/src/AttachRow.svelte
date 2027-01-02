@@ -17,7 +17,7 @@
   import LineRow from "./LineRow.svelte";
   import PumpRow from "./PumpRow.svelte";
   import { sayNumber, sayText, type FormHere, type ShipNow, type StateWay, type ViewSession } from "../../../ui-contract/src/index.ts";
-  import { berthOf, dockPlaces, doorPlaces, IN_WAYS, insideOf, insidePort, type DoorPlace, type InWay, type Within, hangingHeading, headingId, HEADINGS, spotsAlong, steadiestWay, usualPlace, WAYS_ROUND, type DockPlace, type SpaceModel } from "../../../renderer/src/index.ts";
+  import { berthOf, dockPlaces, doorPlaces, IN_WAYS, insideOf, insidePort, meetingWay, type DoorPlace, type InWay, type Within, hangingHeading, headingId, HEADINGS, spotsAlong, steadiestWay, usualPlace, WAYS_ROUND, type DockPlace, type SpaceModel } from "../../../renderer/src/index.ts";
   import { comes, endsOf, secondsNow, spinHeading, turnsAlone, usualLine } from "./join.ts";
 
   let {
@@ -120,7 +120,7 @@
     const s = ships.find((x) => x.construct === to);
     return built && s && turnsAlone(s, built.on, ships) ? (s.heading?.turn?.axis ?? built.on.pose?.spin?.axis) : undefined;
   });
-  const wayRound = $derived(round ?? (built && at && by && axle ? steadiestWay(built.on, at, built.own, by, axle as [number, number, number]) : 0));
+  const wayRound = $derived(round ?? (!built || !at || !by ? 0 : axle ? steadiestWay(built.on, at, built.own, by, axle as [number, number, number]) : meetingWay(built.on, at, built.own, by)));
   /** The way round it stands behind a door, once chosen: until then, the one that fits best. */
   let inWay = $state<InWay | null>(null);
   const room = $derived(built?.rooms.find((p) => p.id === onId) ?? null);
