@@ -40,7 +40,7 @@ try {
   const answer = page.locator("[data-scenario-answer]");
   const figure = (k) => page.locator(`[data-scenario-figure="${k}"] dd`).innerText();
   assert.equal(await answer.innerText(), "193 launches to put the first 12 people on Mars");
-  assert.deepEqual([await figure("ships"), await figure("tankers"), await figure("poured"), await figure("people")], ["25", "158", "14,203 t", "August 2031"]);
+  assert.deepEqual([await figure("ships"), await figure("tankers"), await figure("poured"), await figure("people")], ["25", "158", "14,430 t", "August 2031"]);
   await shot(page, "1-first-people");
 
   // A figure moved works the flights out again, says what the pack had, and goes back to it.
@@ -49,7 +49,7 @@ try {
   await slider.fill("200");
   await page.locator("[data-scenario-changed]").waitFor({ timeout: 30000 });
   assert.match(await page.locator("[data-scenario-changed]").innerText(), /where the pack has 193/);
-  assert.equal(await figure("tankers"), "86", "14,203 t needs 71 at least; the rest is what boils away and what is left in each store");
+  assert.equal(await figure("tankers"), "86", "14,430 t needs 73 at least; the rest is what boils away and what is left in each store");
   assert.equal(await figure("ships"), "25");
   await page.evaluate(() => globalThis.sse.drive("scenario_set", { figure: "cargo", value: 150 }));
   await page.locator("[data-scenario-warnings]").waitFor({ timeout: 30000 });

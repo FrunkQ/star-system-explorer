@@ -192,6 +192,7 @@ pub fn descent_golden() -> serde_json::Value {
                 air: &air,
                 sutton_graves_k: d.sutton_graves.get(*gas).copied().unwrap_or(d.sutton_graves_default),
                 surface_wind_m_s: 0.0,
+                spin_m_s: 0.0,
             };
             let e = EntryState { altitude_m: *h, speed_m_s: *v, flight_path_deg: *fpa };
             let o = descend(&d.run, &w, &d.landers[*lander], &e);

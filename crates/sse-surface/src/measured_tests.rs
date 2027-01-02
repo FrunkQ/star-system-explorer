@@ -62,6 +62,10 @@ fn every_shipped_world_decodes_to_the_packed_totals() {
                 "{id} coast level {l} decodes to other heights than were packed"
             );
         }
+        // IF3: how much of a part map was measured.
+        assert_eq!(mw.seen_sums(), e.seen_sums, "{id}");
+        assert_eq!(e.seen_sums.len(), e.seen_files.len(), "{id}");
+        assert_eq!(mw.has_unseen(), !e.seen_files.is_empty(), "{id}");
         // L7b: a patch's levels hold only their area's tiles, each decoded exactly as packed.
         for (i, p) in e.patches.iter().enumerate() {
             let held = mw.patch_levels(i).expect("patch held");
@@ -231,6 +235,22 @@ fn the_measured_ground_is_where_the_real_ground_is() {
     let moon = load("moon").unwrap();
     assert!(moon.height(dir(-53.0, 191.0 - 360.0), 1) < -4_000.0);
     assert!(moon.height(dir(5.0, 202.0 - 360.0), 1) > 3_000.0);
+    // Pluto: New Horizons saw Sputnik Planitia (20 N, 177 E), a flat floor over a kilometre under the mean and about six below the peaks at its
+    // edge (Tenzing Montes, 16 S, 176 E), and never the far side (Schenk et al. 2018).
+    let pluto = load("pluto").unwrap();
+    let plain =
+        [(20.0, 177.0), (30.0, 172.0), (10.0, 178.0)].map(|(a, o)| pluto.height(dir(a, o), 1));
+    assert!(
+        plain.iter().all(|h| (-1_600.0..-800.0).contains(h)),
+        "Sputnik Planitia reads {plain:?} m"
+    );
+    let peak = (0..40)
+        .map(|k| pluto.height(dir(-18.0 + 0.1 * k as f64, 176.0), 1))
+        .fold(f64::MIN, f64::max);
+    assert!(peak > plain[2] + 3_000.0, "Tenzing Montes reads {peak} m");
+    assert_eq!(pluto.seen(dir(20.0, 177.0)), 1.0);
+    assert_eq!(pluto.seen(dir(-10.0, 0.0)), 0.0);
+    assert_eq!(mars.seen(dir(-10.0, 0.0)), 1.0);
     // Venus: Maxwell Montes (65.2 N, 3.3 E) rises over 7 km above the mean radius.
     let venus = load("venus").unwrap();
     assert!(venus.height(dir(65.2, 3.3), 1) > 6_000.0);

@@ -191,13 +191,17 @@ fn what_ran_on_a_worker_is_noted_where_it_was_asked() {
         let mut k = fresh(Mode::On);
         let mars = body(&mut fresh(Mode::On), "Mars");
         k.physics = std::sync::Arc::new(k.physics.again());
+        // Io's vents run flows of their own while its ground is made.
+        let io = body(&mut fresh(Mode::On), "Io");
         let asks = [
             json!({"op":"resolved_system","system":SOL}).to_string(),
             globe(&mars),
+            globe(&io),
         ];
         if pool {
             pooled(&mut k, &asks, 3, true);
-            assert!(k.went().tasks > 38);
+            assert!(k.went().tasks > 40);
+            assert_eq!(k.went().refused, 0, "every result came back whole");
         } else {
             asks.iter().for_each(|a| drop(k.handle_json(a)));
         }
@@ -208,7 +212,10 @@ fn what_ran_on_a_worker_is_noted_where_it_was_asked() {
     };
     let alone = told(false);
     assert!(alone.1.len() >= 2, "{:?}", alone.1);
-    assert!(alone == told(true));
+    let pooled = told(true);
+    assert_eq!(alone.0, pooled.0);
+    assert_eq!(alone.1, pooled.1);
+    assert_eq!(alone.2, pooled.2);
 }
 
 #[test]
@@ -275,9 +282,9 @@ fn only_the_very_result_asked_for_is_filed() {
         panic!("answered at once");
     };
     // Every world's envelope first, side by side; not one tile is known of yet.
-    assert_eq!(k.workers_wanted(), 38);
+    assert_eq!(k.workers_wanted(), 40);
     let lost = k.next_job(0).unwrap();
-    assert!(k.worker_gone(0).is_empty(), "37 more to wait for");
+    assert!(k.worker_gone(0).is_empty(), "39 more to wait for");
     let mut ready = vec![];
     while let Some(job) = k.next_job(1) {
         assert_ne!(job, lost, "not tried on another kernel");
@@ -323,7 +330,7 @@ fn pool_bench() {
         ("open the system", vec![system.clone()]),
         ("Earth's globe", vec![globe(earth)]),
         ("Earth, 24 finer tiles", vec![ground(earth, 1, near)]),
-        ("all 38 worlds' globes", each(&names)),
+        ("all the worlds' globes", each(&names)),
         (
             "stars to 5.5, 8 parts",
             (0..8).map(|p| stars(5.5, p)).collect(),
@@ -371,7 +378,7 @@ fn pool_bench() {
 }
 
 /// A worker with nothing to do does not make another's atlas again for the last faces of a globe, as it did for 28 of the
-/// Solar System's 38 worlds: each costs the time of up to six tiles and the memory to make it.
+/// Solar System's 40 worlds: each costs the time of up to six tiles and the memory to make it.
 #[test]
 fn a_globes_atlas_is_made_once_however_many_workers_are_free() {
     let mut k = fresh(Mode::On);
@@ -513,7 +520,7 @@ fn a_job_two_asks_share_is_done_once_and_lost_to_both() {
         Asked::Answer(..) => panic!("answered at once"),
     };
     let two = [ticket(&mut k), ticket(&mut k)];
-    assert_eq!((k.went().tasks, k.workers_wanted()), (38, 38));
+    assert_eq!((k.went().tasks, k.workers_wanted()), (40, 40));
     let mut w = k.worker()();
     while let Some(job) = k.next_job(0) {
         if k.workers_wanted() == 0 {
@@ -528,5 +535,5 @@ fn a_job_two_asks_share_is_done_once_and_lost_to_both() {
         };
         assert!(a == right);
     }
-    assert_eq!((k.went().tasks, k.went().lost), (38, 1));
+    assert_eq!((k.went().tasks, k.went().lost), (40, 1));
 }

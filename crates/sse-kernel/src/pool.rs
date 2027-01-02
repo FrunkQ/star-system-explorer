@@ -170,6 +170,7 @@ enum Work {
 /// What comes back: the key the worker filed it under, and the result. None where it could not be worked out there.
 #[derive(Debug, Serialize, Deserialize)]
 enum Made {
+    #[serde(with = "whole_envelope")]
     Envelope(Box<SurfaceEnvelope>),
     Tile(Box<Result<Tile, Refusal>>),
     Sky(Result<Piece, String>),
@@ -182,6 +183,20 @@ struct Done {
     noted: Noted,
     /// How long each run of bytes is that follows: the bulky numbers, taken out of `made` in one order.
     runs: Vec<usize>,
+}
+
+/// A world's envelope with the figure it does not write out (`lumps_m`): one that arrives without it is not the same.
+mod whole_envelope {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+    use sse_surface::SurfaceEnvelope;
+    pub fn serialize<S: Serializer>(e: &SurfaceEnvelope, s: S) -> Result<S::Ok, S::Error> {
+        (e, e.lumps_m).serialize(s)
+    }
+    pub fn deserialize<'d, D: Deserializer<'d>>(d: D) -> Result<Box<SurfaceEnvelope>, D::Error> {
+        let (mut e, lumps_m) = <(Box<SurfaceEnvelope>, f64)>::deserialize(d)?;
+        e.lumps_m = lumps_m;
+        Ok(e)
+    }
 }
 
 impl Made {
@@ -680,6 +695,9 @@ fn run(ground: Option<Ground>, work: Work) -> Option<(Key, Made)> {
             if let Some(id) = &g.measured {
                 sse_surface::measured::load(id).ok()?;
             }
+            // The world's envelope ran for the kernel that asked long since; what its ground runs (a vent's flows) is news.
+            sse_surface::envelope(&s, &g.body);
+            Noted::take(&*sse_physics::now()?);
             let atlas = sse_surface::kept::atlas(&AtlasAsk::at(
                 &s,
                 sse_surface::detail::Level::Orbit,
@@ -689,8 +707,6 @@ fn run(ground: Option<Ground>, work: Work) -> Option<(Key, Made)> {
                 &g.opts,
                 g.measured.as_deref(),
             ));
-            // The world's envelope ran for the kernel that asked long since.
-            Noted::take(&*sse_physics::now()?);
             let ask = TileAsk::of_survey(&atlas, at, SurveyState::Surveyed, season)
                 .ok()?
                 .coarse(samples);

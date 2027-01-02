@@ -45,3 +45,12 @@ test("a glow under a screen's bottom step is not drawn", () => {
   assert.equal(drawnGlow(hotGlow(900, sun(0.05))), null);
   assert.ok(drawnGlow(hotGlow(1300, sun(50))));
 });
+
+test("trueLook wears a hot world's glow", async () => {
+  const { trueLook } = await import("../src/true-body.ts");
+  // A brown dwarf far out glows; a cold moon does not.
+  const hot = trueLook({ key: "b", star: false, colour: "#888", radius_m: 7e7, pole: [0, 0, 1], heat: { t_k: 1300, star: { t_k: 5772, r_m: 6.957e8, d_m: 50 * 1.496e11 } } });
+  assert.ok(hot.glow && hot.glow[0] === 1);
+  const cold = trueLook({ key: "c", star: false, colour: "#888", radius_m: 2.5e5, pole: [0, 0, 1], heat: { t_k: 75, star: { t_k: 5772, r_m: 6.957e8, d_m: 9.5 * 1.496e11 } } });
+  assert.equal(cold.glow, undefined);
+});

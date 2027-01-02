@@ -2,7 +2,7 @@
 // pixel looks through the glowing air under it (gpu-aurora-march.ts) from aurora.ts's plan: each line at its own
 // heights, along the oval, gathered into curtains as the kernel says. Light is added, never covering, and daylight
 // drowns it. The globe is unit-sized at the origin (rendering rule 3); the shell carries the globe's turn.
-import { BackSide, CustomBlending, FrontSide, Group, Matrix3, Matrix4, Mesh, OneFactor, SphereGeometry, Vector3, ZeroFactor } from "three";
+import { BackSide, CustomBlending, FrontSide, Group, Matrix3, Matrix4, Mesh, OneFactor, Quaternion, SphereGeometry, Vector3, ZeroFactor } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { Fn, dFdx, dFdy, dot, float, length, max, mix, normalize, positionLocal, uniform, vec3, vec4 } from "three/tsl";
 import type { AuroraDraw } from "./aurora.ts";
@@ -21,6 +21,18 @@ export interface AuroraGpu {
 
 /** Nearer the shell than this share of its radius, the camera looks from inside it (the near plane would cut the shell). */
 const INSIDE = 1.03;
+
+/**
+ * Where a world stands and how it is turned, for `set`. By its own axes where it has them: the field leans toward a
+ * longitude, so its ovals go round with the ground under them; else by its pole alone.
+ */
+export function auroraTurn(it: { rel: readonly number[]; radius: number; frame?: readonly (readonly number[])[] }, pole: readonly number[]): Matrix4 {
+  const v = (a: readonly number[]) => new Vector3(a[0], a[1], a[2]);
+  const q = new Quaternion();
+  if (it.frame) q.setFromRotationMatrix(new Matrix4().makeBasis(v(it.frame[0]!), v(it.frame[1]!), v(it.frame[2]!)));
+  else q.setFromUnitVectors(new Vector3(0, 0, 1), v(pole).normalize());
+  return new Matrix4().compose(v(it.rel), q, new Vector3(it.radius, it.radius, it.radius));
+}
 
 export function makeAurora(): AuroraGpu {
   const group = new Group();

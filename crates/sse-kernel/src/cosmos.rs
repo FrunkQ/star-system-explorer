@@ -99,7 +99,7 @@ thread_local! {
 /// the galaxies' laws are blocks, and an edited one must reach what is kept.
 /// The one constant they read is told apart too: a stack may give it a
 /// history.
-fn physics_key() -> (sse_core::ContentHash, u64) {
+pub(crate) fn physics_key() -> (sse_core::ContentHash, u64) {
     (
         sse_physics::in_force().hash(),
         sse_physics::constant_or_base("M_sun").map_or(0, f64::to_bits),

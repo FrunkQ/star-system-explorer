@@ -33,6 +33,8 @@ export interface StagedRocket {
   /** Its width at heights over its foot, where it changes, lowest first; and the widest its foot is with strap-ons. */
   widths_m: [number, number][];
   foot_m: number;
+  /** It hangs under a gas bag (LA5), so it starts from where that floats. */
+  hung: boolean;
   notes: string[];
 }
 
@@ -43,7 +45,15 @@ const off = (q: PlacedPart) => Math.hypot(q.y, q.z);
 const top = (q: PlacedPart) => q.x0 + q.part.shape.length_m;
 
 export function stagedRocket(recipe: BuildRecipe, palette: PartsPalette): StagedRocket | null {
-  const { placed, notes } = placeBuild(recipe, palette);
+  const { placed: all, notes } = placeBuild(recipe, palette);
+  // A gas bag lifts it and stays behind when it is let go (LA5), with all that lets go with the bag: none of it is flown.
+  const whole = new Map(all.map((q) => [q.key, q]));
+  const freed = (q: PlacedPart): string => {
+    for (let k: string | undefined = q.key; k !== undefined; k = whole.get(k)?.built.on) if (whole.get(k)?.built.lets_go) return k;
+    return q.key;
+  };
+  const bags = new Set(all.filter((q) => fig(q.part, "gas_molar_g") !== undefined).map(freed));
+  const placed = all.filter((q) => !bags.has(freed(q)));
   const by = new Map(placed.map((q) => [q.key, q]));
   // Each engine to the stage that counts its mass, or that it is clipped to: one on what the rocket carries is the load's own.
   const holds = (q: PlacedPart | undefined) => !!q && (fig(q.part, "propellant_t") ?? 0) > 0;
@@ -177,6 +187,7 @@ export function stagedRocket(recipe: BuildRecipe, palette: PartsPalette): Staged
     home,
     widths_m: widths,
     foot_m: 2 * Math.max(...low.map((q) => off(q) + q.part.shape.radius_m)),
+    hung: bags.size > 0,
     notes,
   };
 }

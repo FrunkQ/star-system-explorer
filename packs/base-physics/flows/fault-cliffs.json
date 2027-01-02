@@ -1,0 +1,91 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.fault-cliffs",
+  "version": "0.1.0",
+  "hook": "surface.fault_cliffs",
+  "starts": [
+    {"at": "world.resolved", "when": {"if": "range", "field": "fault.strain", "above": 0}}
+  ],
+  "inputs": [
+    { "name": "pulled_apart", "kind": "fault.strain" },
+    { "name": "shell", "kind": "layer.thickness" },
+    { "name": "heat_out", "kind": "layer.conductive_heat_flow" },
+    { "name": "surface_temperature", "kind": "climate.surface_temperature" },
+    { "name": "gravity", "kind": "body.surface_gravity" },
+    { "name": "radius", "kind": "body.radius" },
+    { "name": "ice_density", "kind": "material.ice_density" },
+    { "name": "sea_density", "kind": "material.liquid_density" },
+    { "name": "rigidity", "kind": "material.rigidity" },
+    { "name": "poisson_ratio", "kind": "material.poisson_ratio" }
+  ],
+  "nodes": [
+    { "id": "cold", "atom": "sse.fault.stiff_depth" },
+    { "id": "drop", "atom": "sse.fault.tallest_drop" },
+    { "id": "face", "atom": "sse.fault.cliff_face" },
+    { "id": "many", "atom": "sse.fault.how_many" }
+  ],
+  "wires": [
+    { "from": "in.heat_out", "to": "cold.heat_out" },
+    { "from": "in.surface_temperature", "to": "cold.surface_temperature" },
+    { "from": "in.shell", "to": "cold.shell" },
+    { "from": "cold.stiff_depth", "to": "drop.stiff_depth" },
+    { "from": "in.gravity", "to": "drop.gravity" },
+    { "from": "in.sea_density", "to": "drop.sea_density" },
+    { "from": "in.rigidity", "to": "drop.rigidity" },
+    { "from": "in.poisson_ratio", "to": "drop.poisson_ratio" },
+    { "from": "drop.drop", "to": "face.drop" },
+    { "from": "in.gravity", "to": "face.gravity" },
+    { "from": "in.ice_density", "to": "face.ice_density" },
+    { "from": "drop.grip", "to": "face.grip" },
+    { "from": "face.opening", "to": "many.opening" },
+    { "from": "drop.bend_length", "to": "many.bend_length" },
+    { "from": "in.radius", "to": "many.radius" },
+    { "from": "in.pulled_apart", "to": "many.pulled_apart" }
+  ],
+  "publishes": [
+    { "kind": "fault.drop", "from": "drop.drop" },
+    { "kind": "fault.bend_length", "from": "drop.bend_length" },
+    { "kind": "fault.face_width", "from": "face.face_width" },
+    { "kind": "fault.standing_height", "from": "face.stands_to" },
+    { "kind": "fault.length", "from": "many.length" },
+    { "kind": "fault.count", "from": "many.count" }
+  ],
+  "tests": [
+    {
+      "name": "Miranda while a deep ocean froze: Verona Rupes stands about 10 km in places (Beddingfield and Cartwright 2022, doi:10.3847/PSJ/ac9a4e), other faults of its rift system up to 8 km",
+      "inputs": {
+        "pulled_apart": { "value": 0.015, "unit": "one" },
+        "shell": { "value": 20, "unit": "km" },
+        "heat_out": { "value": 0.045, "unit": "w_m2" },
+        "surface_temperature": { "value": 60, "unit": "k" },
+        "gravity": { "value": 0.0793, "unit": "m_s2" },
+        "radius": { "value": 235.7, "unit": "km" },
+        "ice_density": { "value": 917, "unit": "kg_m3" },
+        "sea_density": { "value": 1000, "unit": "kg_m3" },
+        "rigidity": { "value": 3.5e9, "unit": "pa" },
+        "poisson_ratio": { "value": 0.33, "unit": "one" }
+      },
+      "expect": {
+        "fault.drop": { "value": 8.0, "unit": "km", "tol": 3.0 }
+      }
+    },
+    {
+      "name": "Titania as its first ocean froze: Messina Chasmata is up to 6 km deep (Beddingfield et al. 2023, doi:10.3847/PSJ/ad0367)",
+      "inputs": {
+        "pulled_apart": { "value": 0.007, "unit": "one" },
+        "shell": { "value": 200, "unit": "km" },
+        "heat_out": { "value": 0.0046, "unit": "w_m2" },
+        "surface_temperature": { "value": 60, "unit": "k" },
+        "gravity": { "value": 0.365, "unit": "m_s2" },
+        "radius": { "value": 788.9, "unit": "km" },
+        "ice_density": { "value": 917, "unit": "kg_m3" },
+        "sea_density": { "value": 1000, "unit": "kg_m3" },
+        "rigidity": { "value": 3.5e9, "unit": "pa" },
+        "poisson_ratio": { "value": 0.33, "unit": "one" }
+      },
+      "expect": {
+        "fault.drop": { "value": 4.5, "unit": "km", "tol": 2.0 }
+      }
+    }
+  ]
+}

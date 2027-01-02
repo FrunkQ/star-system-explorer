@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `tensile_strength` 1 MPa and `crush_ratio` 10 in `sse.fault.crust_strain`, `cohesion` 1 MPa in `sse.fault.tallest_drop` | one strength for a whole crust of cold ice, the same for every world | Hammond et al. 2016 take 1 MPa for Pluto. A cliff's height goes straight with the cohesion, so this is the number Miranda's cliffs lean on most. Not set to her: 1 MPa was taken before her cliffs were worked out | strength from the ice's temperature, grain, cracks already in it and how fast it is pulled | assumed; settings a GM can change |

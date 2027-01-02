@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| block `sse.eruption.spell` (`magma_rest`, `frost_rest`), flow `sse.base.eruption-spell` (VE1) | A vent throws and rests in a steady round of its own: thrown for the vent's life, resting as long again (magma gas) or a quarter as long (frost), from a phase drawn once | Pele-type plumes come and go over days to weeks and Prometheus-type ones stand for years (McEwen and Soderblom 1983; Geissler and McMillan 2008); no published pattern of rests | Pressure in each vent's reservoir, filled by melt and drained by the eruption | Stand-in (VE1) |

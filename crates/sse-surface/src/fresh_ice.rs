@@ -53,7 +53,14 @@ fn plume_ice(b: &Body, env: &SurfaceEnvelope, seed: &Seed) -> Option<(f64, f64)>
         "sse.surface.plume_fallout",
         &[p.vapour_kg_s, p.grain_speed_m_s, p.escape_speed_m_s, r],
     );
-    Some((o[0], o[1]))
+    // IF2: only grains that fly as far as the world is wide snow on all of it;
+    // slower ones land beside their cracks (`crate::tide_cracks`).
+    let far = run(
+        "sse.icy.crack_stain",
+        &[p.grain_speed_m_s, env.gravity_m_s2, 0.0, 0.0],
+    )[0];
+    let all_round = run("sse.surface.outweighs", &[2.0 * far, r])[0];
+    Some((o[0], o[1] * all_round))
 }
 
 /// Fresh ice settling on `worlds[i]`, or None when nothing settles there.

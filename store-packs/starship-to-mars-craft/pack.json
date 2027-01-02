@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.starship-to-mars-craft",
- "version": "0.1.3",
+ "version": "0.1.4",
  "kind": [
   "universe"
  ],
@@ -26,6 +26,35 @@
      "Published figures are marked as SpaceX's. The rest are our guesses and say so."
     ]
    },
+   "pages": [
+    {
+     "schema": "sse.page/1",
+     "id": "can-it-land",
+     "title": "Can it land?",
+     "blocks": [
+      {
+       "block": "words",
+       "words": "Most ships cannot land. The Land screen works out from a ship's own parts whether it can: its weight, its engines, its heat shield and what it stands on. Pick any craft there, on any world, and it says yes with the most propellant it can bring down, or no with the reason."
+      },
+      {
+       "block": "steps",
+       "title": "Three to try",
+       "steps": [
+        "The Mars crew ship, on Mars: it lands with its tanks full. On Earth, where it weighs more, it must burn some of that load first.",
+        "The Moon lander, on Earth: it stands on the same kind of engines but has no heat shield, so the air burns it. On the Moon it is at home.",
+        "Starship V3, anywhere: it has no legs, so it can come down only where something catches it. At Starbase that is the tower's arms."
+       ]
+      },
+      {
+       "block": "open",
+       "words": "Open the Land screen",
+       "opens": {
+        "screen": "surface"
+       }
+      }
+     ]
+    }
+   ],
    "about": {
     "label": "Starship to Mars: craft",
     "title": "Starship to Mars: craft",
@@ -72,6 +101,13 @@
         "src": "ours",
         "mark": "authored",
         "why": "our guess: the same tanks as the published ship"
+       },
+       "max_heat_flux_w_m2": {
+        "v": 77400.0,
+        "unit": "W/m2",
+        "src": "ours",
+        "mark": "derived",
+        "why": "a bare stainless hull glowing at 1,143 K, the usual limit of 304 steel heated now and then in air (870 C), at an emissivity of 0.8 for oxidised steel: both from memory, unverified"
        }
       },
       "points": [
@@ -222,6 +258,13 @@
         "src": "ours",
         "mark": "authored",
         "why": "our guess: one ship's tankful"
+       },
+       "max_heat_flux_w_m2": {
+        "v": 77400.0,
+        "unit": "W/m2",
+        "src": "ours",
+        "mark": "derived",
+        "why": "a bare stainless hull glowing at 1,143 K, the usual limit of 304 steel heated now and then in air (870 C), at an emissivity of 0.8 for oxidised steel: both from memory, unverified"
        }
       },
       "points": [
@@ -372,6 +415,13 @@
         "src": "ours",
         "mark": "authored",
         "why": "our guess: the same tanks as the published ship"
+       },
+       "max_heat_flux_w_m2": {
+        "v": 77400.0,
+        "unit": "W/m2",
+        "src": "ours",
+        "mark": "derived",
+        "why": "a bare stainless hull glowing at 1,143 K, the usual limit of 304 steel heated now and then in air (870 C), at an emissivity of 0.8 for oxidised steel: both from memory, unverified"
        }
       },
       "points": [
@@ -3065,6 +3115,13 @@
         "src": "spacex-starship",
         "mark": "cited",
         "why": "announced, in SpaceX's table of versions"
+       },
+       "max_heat_flux_w_m2": {
+        "v": 77400.0,
+        "unit": "W/m2",
+        "src": "ours",
+        "mark": "derived",
+        "why": "a bare stainless hull glowing at 1,143 K, the usual limit of 304 steel heated now and then in air (870 C), at an emissivity of 0.8 for oxidised steel: both from memory, unverified"
        }
       },
       "points": [
@@ -3215,6 +3272,13 @@
         "src": "ours",
         "mark": "authored",
         "why": "our guess: one ship's tankful"
+       },
+       "max_heat_flux_w_m2": {
+        "v": 77400.0,
+        "unit": "W/m2",
+        "src": "ours",
+        "mark": "derived",
+        "why": "a bare stainless hull glowing at 1,143 K, the usual limit of 304 steel heated now and then in air (870 C), at an emissivity of 0.8 for oxidised steel: both from memory, unverified"
        }
       },
       "points": [
@@ -3478,6 +3542,13 @@
         "src": "spacex-starship",
         "mark": "cited",
         "why": "announced, in SpaceX's table of versions"
+       },
+       "max_heat_flux_w_m2": {
+        "v": 77400.0,
+        "unit": "W/m2",
+        "src": "ours",
+        "mark": "derived",
+        "why": "a bare stainless hull glowing at 1,143 K, the usual limit of 304 steel heated now and then in air (870 C), at an emissivity of 0.8 for oxidised steel: both from memory, unverified"
        }
       },
       "points": [
@@ -3577,6 +3648,13 @@
         "src": "geometry",
         "mark": "derived",
         "why": "worked out from its outline"
+       },
+       "max_heat_flux_w_m2": {
+        "v": 1500000.0,
+        "unit": "W/m2",
+        "src": "ours",
+        "mark": "authored",
+        "why": "our guess: the tiles and the blanket under them come back from orbit whole; SpaceX has not published what they take"
        }
       },
       "points": [
@@ -4213,6 +4291,13 @@
         "mark": "cited",
         "why": "327 s at sea level; SpaceX has not published the figure for this engine",
         "check": "unverified"
+       },
+       "swivel_deg": {
+        "v": 15,
+        "unit": "deg",
+        "src": "ours",
+        "mark": "authored",
+        "why": "as far as the third ship's engine"
        }
       },
       "points": [
@@ -4290,6 +4375,13 @@
         "mark": "cited",
         "why": "380 s with no air round it; SpaceX has not published the figure for this engine",
         "check": "unverified"
+       },
+       "swivel_deg": {
+        "v": 0,
+        "unit": "deg",
+        "src": "ours",
+        "mark": "authored",
+        "why": "fixed in its mount, as the third ship's is"
        }
       },
       "points": [

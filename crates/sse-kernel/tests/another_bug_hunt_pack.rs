@@ -64,3 +64,40 @@ fn the_pack_reads_and_its_sites_can_be_built() {
         assert!(dry_t > least_t, "{}: {dry_t} t", d["id"]);
     }
 }
+
+/// AU4: the pack leans Samsa VI's own field as far as Neptune's does, in degrees, and the field is read leaning so: the
+/// oval round its magnetic poles reaches down to the jungle's latitudes.
+#[test]
+fn samsa_vi_s_field_leans_as_the_pack_says() {
+    let mut k = Kernel::new();
+    let r = ask(
+        &mut k,
+        json!({"op": "open_universe", "id": "home", "seed": "bug hunt"}),
+    );
+    assert_ne!(r["type"], "error", "{r}");
+    let pack = read("store-packs/another-bug-hunt/pack.json");
+    let sheet = &pack["provides"]["other"]["systems"]["samsa"];
+    let at = "u:home/sys:samsa";
+    let r = ask(
+        &mut k,
+        json!({"op": "enter_sheet", "system": at, "title": sheet["title"], "pack": "fan.another-bug-hunt", "id": "samsa",
+            "sheet": sheet, "evidence": "authored", "apply": true}),
+    );
+    assert_eq!(r["type"], "sheet_entered", "{r}");
+    let six = format!("{at}/body:5");
+    let r = ask(&mut k, json!({"op": "resolved_system", "system": at}));
+    let f = &r["facts"][&six];
+    assert!((f["field.tilt"].as_f64().unwrap() - 0.9076).abs() < 1e-3);
+    assert!((f["field.tilt_longitude"].as_f64().unwrap() + 2.7053).abs() < 1e-3);
+    let r = ask(&mut k, json!({"op": "read_field", "system": at}));
+    let b = r["bodies"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b["address"] == six.as_str())
+        .unwrap();
+    let o = &b["aurora"]["ovals"][0];
+    let low = o["spin_latitude_range_deg"][0].as_f64().unwrap();
+    let magnetic = o["magnetic_latitude_deg"].as_f64().unwrap();
+    assert!((magnetic - low - 52.0).abs() < 1e-6, "{o}");
+}

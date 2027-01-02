@@ -1,4 +1,4 @@
-use crate::descent::{descend, plan_down, plan_from_orbit, EntryState, World};
+use crate::descent::{descend, plan_down, plan_from_orbit, with_last_blast, EntryState, World};
 use crate::scenario::settings;
 use sse_core::math as m;
 
@@ -19,6 +19,7 @@ fn world<'a>(
         air,
         sutton_graves_k: k,
         surface_wind_m_s: 0.0,
+        spin_m_s: 0.0,
     }
 }
 
@@ -195,6 +196,9 @@ fn a_torch_ship_flies_down_from_orbit() {
         propellant_kg: 40_000.0,
         vacuum_thrust_n: None,
         vacuum_isp_s: None,
+        on_air: false,
+        over_push: None,
+        over_s: None,
     });
     let entry = descend(&d.run, &w, &ship, &e);
     assert_eq!(entry.outcome.result, "burned-up", "{:?}", entry.outcome);
@@ -312,7 +316,8 @@ fn a_ship_that_rolls_lands_on_mars_straight_from_earth() {
     ] {
         let o = descend(&d.run, &w, &belly_ship(dry, fuel, true), &e(v, path)).outcome;
         assert_eq!(o.result, "landed", "{dry} t at {v} m/s, {path}: {o:?}");
-        assert!(o.propellant_used_kg < 0.25 * dry * 1000.0, "{o:?}");
+        // A little over a quarter of its weight, the turn on its engines paid for.
+        assert!(o.propellant_used_kg < 0.26 * dry * 1000.0, "{o:?}");
         // The same ship held at one bank does not get down.
         let o = descend(&d.run, &w, &belly_ship(dry, fuel, false), &e(v, path)).outcome;
         assert_ne!(o.result, "landed", "{dry} t at {v} m/s, {path}: {o:?}");
@@ -398,4 +403,183 @@ fn small_worlds_with_almost_no_air_are_landed_on() {
         };
         assert_eq!(out.outcome.result, ends, "{name}");
     }
+}
+
+/// A ship turns upright with its engines lit, on the time its own weight, engines and swivel give it, and pays for it.
+#[test]
+fn a_belly_ship_lights_its_engines_and_they_turn_it() {
+    let s = settings();
+    let d = &s.descent;
+    let air = iso(1.225, 250.0, 0.029, 1.4, 9.81);
+    let w = world("Earth", 6371.0, 9.81, &air, d.sutton_graves["N2-O2"]);
+    let e = EntryState {
+        altitude_m: 125_000.0,
+        speed_m_s: 7800.0,
+        flight_path_deg: -1.5,
+    };
+    let fly = |turn_s: f64| {
+        let mut v = belly_ship(180.0, 60.0, true);
+        v.flip.as_mut().unwrap().s = turn_s;
+        let o = descend(&d.run, &w, &v, &e);
+        assert_eq!(o.outcome.result, "landed", "{turn_s} s: {:?}", o.outcome);
+        let lit = o.telemetry.iter().find(|t| t.thrust > 0.0).unwrap();
+        (o.outcome.propellant_used_kg, lit.altitude_m)
+    };
+    let (quick, slow) = (fly(0.0), fly(5.0));
+    // Slower to turn, it lights higher and burns more.
+    assert!(slow.1 > quick.1 + 250.0, "{quick:?} {slow:?}");
+    assert!(slow.0 > quick.0 + 1000.0, "{quick:?} {slow:?}");
+    assert!((400.0..1500.0).contains(&slow.1), "{slow:?}");
+}
+
+/// A craft that asks for a last blast (LA8) falls for longer, stops in a moment with its engines pushed past full, and
+/// settles: on any world whose pull its engines beat, for no more propellant than the even way down.
+#[test]
+fn a_last_blast_stops_it_late_and_hard() {
+    let s = settings();
+    let d = &s.descent;
+    // Mars, Earth, and a world that pulls nearly twice as hard under thick air.
+    for (r_km, g, rho, lifts) in [
+        (3389.5, 3.73, 0.016, 2.0),
+        (6371.0, 9.8, 1.2, 1.8),
+        (6371.0, 18.0, 3.0, 1.15),
+    ] {
+        let air = iso(rho, 250.0, 0.029, 1.4, g);
+        let w = world("any", r_km, g, &air, 1e-5);
+        let mut v = d.landers["moon-lander"].clone();
+        v.mass_kg = 90_000.0;
+        v.area_m2 = 120.0;
+        v.heat_limit_w_cm2 = 1e6;
+        v.touchdown_m_s = 4.0;
+        v.g_limit = 15.0;
+        v.jettison_kg = 0.0;
+        let e = v.engine.as_mut().unwrap();
+        e.thrust_n = lifts * g * v.mass_kg;
+        e.isp_s = 3000.0;
+        e.propellant_kg = 20_000.0;
+        let e = EntryState {
+            altitude_m: 60_000.0,
+            speed_m_s: 800.0,
+            flight_path_deg: -40.0,
+        };
+        let even = plan_down(&d.run, &w, &v, &e);
+        assert_eq!(even.outcome.result, "landed");
+        assert!(even.telemetry.iter().all(|t| t.thrust <= 1.0 + 1e-9));
+        let hard = with_last_blast(&d.run, &w, &mut v, &e, even.clone());
+        assert!(v.last_blast, "{:?}", hard.outcome);
+        assert_eq!(hard.outcome.result, "landed", "{:?}", hard.outcome);
+        let most = hard.telemetry.iter().map(|t| t.thrust).fold(0.0, f64::max);
+        assert!((1.4..=1.5 + 1e-9).contains(&most), "{most}");
+        // No longer past full than its engines may be.
+        let past: Vec<f64> = hard
+            .telemetry
+            .iter()
+            .filter(|t| t.thrust > 1.0 + 1e-9)
+            .map(|t| t.t_s)
+            .collect();
+        let past_s = past[past.len() - 1] - past[0];
+        assert!(
+            (0.5..=d.run.last_blast.s + 0.1).contains(&past_s),
+            "{past_s}"
+        );
+        assert!(hard.outcome.touchdown_m_s <= even.outcome.touchdown_m_s + 0.1);
+        assert!(hard.outcome.propellant_used_kg < 1.01 * even.outcome.propellant_used_kg);
+        assert!(hard.outcome.duration_s < even.outcome.duration_s);
+        // An engine that says it may not be pushed past full is not.
+        v.engine.as_mut().unwrap().over_push = Some(1.0);
+        let held = with_last_blast(&d.run, &w, &mut v, &e, even.clone());
+        assert_eq!(held.outcome.result, "landed");
+        assert!(held.telemetry.iter().all(|t| t.thrust <= 1.0 + 1e-9));
+        // Too weak to hold itself up, or with no engine at all: nothing changes but what it says.
+        v.engine.as_mut().unwrap().thrust_n = 0.9 * g * v.mass_kg;
+        let weak = plan_down(&d.run, &w, &v, &e);
+        let same = with_last_blast(&d.run, &w, &mut v, &e, weak.clone());
+        assert_eq!(same.telemetry, weak.telemetry);
+        assert!(!v.last_blast);
+        v.engine = None;
+        let falls = plan_down(&d.run, &w, &v, &e);
+        assert_eq!(
+            with_last_blast(&d.run, &w, &mut v, &e, falls.clone()),
+            falls
+        );
+    }
+}
+
+/// A way in is flown as the turning air sees it (LA9). With no air to feel, turning changes nothing but the speed of
+/// the ground at the end: a stone falls to it in the same time, whichever way round it came.
+#[test]
+fn a_turning_world_changes_no_fall_but_its_ground() {
+    let s = settings();
+    let none = |_: f64| (0.0, 0.0);
+    let mut stone = s.descent.landers["capsule"].clone();
+    (stone.chute, stone.drogue, stone.engine) = (None, None, None);
+    stone.lift_to_drag = 0.0;
+    let e = EntryState {
+        altitude_m: 60_000.0,
+        speed_m_s: 1500.0,
+        flight_path_deg: -8.0,
+    };
+    let fall = |spin: f64| {
+        let mut w = world("Moon", 1737.4, 1.62, &none, 0.0);
+        w.spin_m_s = spin;
+        descend(&s.descent.run, &w, &stone, &e).outcome
+    };
+    let still = fall(0.0);
+    for spin in [-400.0, 400.0, 1200.0] {
+        let o = fall(spin);
+        assert!((o.duration_s - still.duration_s).abs() < 0.3, "{o:?}");
+        assert!(
+            (o.touchdown_m_s < still.touchdown_m_s) == (spin > 0.0),
+            "{o:?}"
+        );
+    }
+}
+
+/// The Galileo probe met Jupiter's air at 47.4 km/s, 8.4 degrees below level, and felt 228 g at the most
+/// (its air above the clouds is about 160 K).
+#[test]
+fn the_galileo_probe_feels_what_it_felt() {
+    let s = settings();
+    let (r, g) = (7.1492e7, 24.787);
+    let (_, air) = crate::ascent_tests::giant_air(g, 165.0, 160.0, 0.00231, 0.3, 1.0);
+    let air = |z: f64| {
+        let a = air(z);
+        (a.density_kg_m3, a.sound_m_s)
+    };
+    let mut w = world(
+        "Jupiter",
+        r / 1000.0,
+        g,
+        &air,
+        s.descent.sutton_graves_default,
+    );
+    w.spin_m_s = crate::ascent::spin_along(r, 9.925 * 3600.0, 6.5, 90.0);
+    let mut probe = s.descent.landers["capsule"].clone();
+    (probe.chute, probe.drogue, probe.engine) = (None, None, None);
+    (probe.mass_kg, probe.area_m2, probe.cd) = (339.0, 1.26, 1.05);
+    (probe.nose_radius_m, probe.lift_to_drag, probe.g_limit) = (0.222, 0.0, 400.0);
+    probe.heat_limit_w_cm2 = 1.0e6;
+    // As the stars see it: the air's own speed up there put back on.
+    let (h, v, slant) = (450_000.0, 47_400.0, (-8.4_f64).to_radians());
+    let (u, sink) = (
+        v * m::cos(slant) + w.spin_m_s * (r + h) / r,
+        v * m::sin(slant),
+    );
+    let e = EntryState {
+        altitude_m: h,
+        speed_m_s: m::hypot(u, sink),
+        flight_path_deg: m::atan2(sink, u).to_degrees(),
+    };
+    let o = descend(&s.descent.run, &w, &probe, &e);
+    println!("{} {:?}", o.events[0].text, o.outcome);
+    w.spin_m_s = 0.0;
+    println!(
+        "still: {}",
+        descend(&s.descent.run, &w, &probe, &e).outcome.peak_g
+    );
+    assert!(
+        (190.0..270.0).contains(&o.outcome.peak_g),
+        "{:?}",
+        o.outcome
+    );
 }

@@ -1,0 +1,395 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.eruption-lava",
+  "version": "0.1.0",
+  "hook": "surface.eruption-lava",
+  "starts": [
+    {
+      "at": "vent.worked",
+      "when": {
+        "if": "range",
+        "field": "surface.vent_power",
+        "above": 0
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "name": "mantle_temperature",
+      "kind": "interior.mantle_temperature"
+    },
+    {
+      "name": "power",
+      "kind": "surface.vent_power"
+    },
+    {
+      "name": "ground_temperature",
+      "kind": "climate.surface_temperature"
+    },
+    {
+      "name": "half_power",
+      "kind": "surface.vent_half_power"
+    },
+    {
+      "name": "sulphurous",
+      "kind": "eruption.sulphurous"
+    },
+    {
+      "name": "style_draw",
+      "kind": "surface.vent_draw"
+    },
+    {
+      "name": "frost_draw",
+      "kind": "surface.vent_draw"
+    },
+    {
+      "name": "throat_draw",
+      "kind": "surface.vent_draw"
+    },
+    {
+      "name": "frost_melts",
+      "kind": "eruption.frost_triple_point"
+    },
+    {
+      "name": "frost_critical",
+      "kind": "material.critical_temperature"
+    },
+    {
+      "name": "frost_heat",
+      "kind": "material.latent_heat"
+    },
+    {
+      "name": "floor_flux",
+      "kind": "surface.lava_flux"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "melt",
+      "atom": "sse.eruption.lava_temperature"
+    },
+    {
+      "id": "lava",
+      "atom": "sse.eruption.lava_out"
+    },
+    {
+      "id": "chance",
+      "atom": "sse.surface.vent_degassing_chance"
+    },
+    {
+      "id": "gas",
+      "atom": "sse.eruption.gas_source"
+    },
+    {
+      "id": "frost",
+      "atom": "sse.eruption.frost_grains"
+    },
+    {
+      "id": "floor",
+      "atom": "sse.surface.lava_lake_radius"
+    },
+    {
+      "id": "glow",
+      "atom": "sse.eruption.glow"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.mantle_temperature",
+      "to": "melt.mantle_temperature"
+    },
+    {
+      "from": "in.power",
+      "to": "lava.power"
+    },
+    {
+      "from": "melt.lava_temperature",
+      "to": "lava.lava_temperature"
+    },
+    {
+      "from": "in.ground_temperature",
+      "to": "lava.ground_temperature"
+    },
+    {
+      "from": "in.power",
+      "to": "chance.power"
+    },
+    {
+      "from": "in.half_power",
+      "to": "chance.half_power"
+    },
+    {
+      "from": "in.sulphurous",
+      "to": "gas.sulphurous"
+    },
+    {
+      "from": "chance.chance",
+      "to": "gas.chance"
+    },
+    {
+      "from": "in.style_draw",
+      "to": "gas.style_draw"
+    },
+    {
+      "from": "in.frost_draw",
+      "to": "gas.frost_draw"
+    },
+    {
+      "from": "in.throat_draw",
+      "to": "gas.throat_draw"
+    },
+    {
+      "from": "in.power",
+      "to": "gas.power"
+    },
+    {
+      "from": "melt.lava_temperature",
+      "to": "gas.lava_temperature"
+    },
+    {
+      "from": "in.ground_temperature",
+      "to": "gas.ground_temperature"
+    },
+    {
+      "from": "lava.magma_gas",
+      "to": "gas.magma_gas"
+    },
+    {
+      "from": "in.frost_melts",
+      "to": "gas.frost_melts"
+    },
+    {
+      "from": "in.frost_critical",
+      "to": "gas.frost_critical"
+    },
+    {
+      "from": "in.frost_heat",
+      "to": "gas.frost_heat"
+    },
+    {
+      "from": "gas.style",
+      "to": "frost.style"
+    },
+    {
+      "from": "in.power",
+      "to": "floor.power"
+    },
+    {
+      "from": "in.floor_flux",
+      "to": "floor.flux"
+    },
+    {
+      "from": "in.power",
+      "to": "glow.power"
+    },
+    {
+      "from": "melt.lava_temperature",
+      "to": "glow.lava_temperature"
+    },
+    {
+      "from": "in.floor_flux",
+      "to": "glow.floor_flux"
+    },
+    {
+      "from": "in.ground_temperature",
+      "to": "glow.ground_temperature"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "lava_vent.style",
+      "from": "gas.style"
+    },
+    {
+      "kind": "lava_vent.gas_temperature",
+      "from": "gas.gas_temperature"
+    },
+    {
+      "kind": "lava_vent.held_pressure",
+      "from": "gas.held_pressure"
+    },
+    {
+      "kind": "lava_vent.gas_in_jet",
+      "from": "gas.gas_in_jet"
+    },
+    {
+      "kind": "lava_vent.gas_flow",
+      "from": "gas.gas_flow"
+    },
+    {
+      "kind": "lava_vent.dust_share",
+      "from": "gas.dust_share"
+    },
+    {
+      "kind": "lava_vent.grain_radius",
+      "from": "gas.grain_radius"
+    },
+    {
+      "kind": "lava_vent.grain_bends",
+      "from": "frost.grain_bends"
+    },
+    {
+      "kind": "lava_vent.grain_density",
+      "from": "frost.grain_density"
+    },
+    {
+      "kind": "lava_vent.grain_lag",
+      "from": "frost.grain_lag"
+    },
+    {
+      "kind": "lava_vent.cone",
+      "from": "frost.cone"
+    },
+    {
+      "kind": "lava_vent.whiteness",
+      "from": "frost.whiteness"
+    },
+    {
+      "kind": "eruption.lava_temperature",
+      "from": "melt.lava_temperature"
+    },
+    {
+      "kind": "eruption.lava_flow",
+      "from": "lava.lava_flow"
+    },
+    {
+      "kind": "surface.patera_radius",
+      "from": "floor.radius"
+    },
+    {
+      "kind": "eruption.glowing_area",
+      "from": "glow.glowing_area"
+    },
+    {
+      "kind": "eruption.crust_temperature",
+      "from": "glow.crust_temperature"
+    }
+  ],
+  "tests": [
+    {
+      "name": "Io's Pele: 2.2 TW of lava boils out about 11 tonnes of hot magma gas a second (Zhang et al. 2003)",
+      "inputs": {
+        "power": {
+          "value": 2200000000000.0,
+          "unit": "w"
+        },
+        "mantle_temperature": {
+          "value": 1984.0,
+          "unit": "k"
+        },
+        "ground_temperature": {
+          "value": 110.0,
+          "unit": "k"
+        },
+        "half_power": {
+          "value": 20000000000000.0,
+          "unit": "w"
+        },
+        "sulphurous": {
+          "value": 1.0,
+          "unit": "one"
+        },
+        "style_draw": {
+          "value": 0.05,
+          "unit": "one"
+        },
+        "frost_draw": {
+          "value": 0.5,
+          "unit": "one"
+        },
+        "throat_draw": {
+          "value": 0.5,
+          "unit": "one"
+        },
+        "frost_melts": {
+          "value": 197.7,
+          "unit": "k"
+        },
+        "frost_critical": {
+          "value": 430.64,
+          "unit": "k"
+        },
+        "frost_heat": {
+          "value": 444300.0,
+          "unit": "j_kg"
+        },
+        "floor_flux": {
+          "value": 300.0,
+          "unit": "w_m2"
+        }
+      },
+      "expect": {
+        "lava_vent.style": {
+          "value": 2.0,
+          "unit": "one",
+          "tol": 0.001
+        },
+        "lava_vent.gas_flow": {
+          "value": 11000.0,
+          "unit": "kg_s",
+          "tol": 3000.0
+        }
+      }
+    },
+    {
+      "name": "Io's Prometheus: a smaller vent's lava runs over frost and boils it",
+      "inputs": {
+        "power": {
+          "value": 100000000000.0,
+          "unit": "w"
+        },
+        "mantle_temperature": {
+          "value": 1984.0,
+          "unit": "k"
+        },
+        "ground_temperature": {
+          "value": 110.0,
+          "unit": "k"
+        },
+        "half_power": {
+          "value": 20000000000000.0,
+          "unit": "w"
+        },
+        "sulphurous": {
+          "value": 1.0,
+          "unit": "one"
+        },
+        "style_draw": {
+          "value": 0.5,
+          "unit": "one"
+        },
+        "frost_draw": {
+          "value": 0.01,
+          "unit": "one"
+        },
+        "throat_draw": {
+          "value": 0.5,
+          "unit": "one"
+        },
+        "frost_melts": {
+          "value": 197.7,
+          "unit": "k"
+        },
+        "frost_critical": {
+          "value": 430.64,
+          "unit": "k"
+        },
+        "frost_heat": {
+          "value": 444300.0,
+          "unit": "j_kg"
+        },
+        "floor_flux": {
+          "value": 300.0,
+          "unit": "w_m2"
+        }
+      },
+      "expect": {
+        "lava_vent.style": {
+          "value": 1.0,
+          "unit": "one",
+          "tol": 0.001
+        }
+      }
+    }
+  ]
+}

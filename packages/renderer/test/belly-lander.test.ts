@@ -113,8 +113,9 @@ test("a craft with a flip falls on its belly and turns onto its tail as its engi
   assert.ok(Math.abs(deg(flipUp([0, 0, -90], [0, 0, 1], [1, 0, 0], 0.35, 0.5), [0, 0, 1]) - 45) < 0.1);
   assert.ok(flipUp([0, 0, -90], [0, 0, 1], [1, 0, 0], 0.35, 1)[2] > 0.999);
   assert.equal(flipTurn(100, null, 6), 0);
-  assert.equal(flipTurn(94, 100, 6), 0);
-  assert.equal(flipTurn(100, 100, 6), 1);
+  assert.equal(flipTurn(100, 100, 6), 0);
+  assert.equal(flipTurn(103, 100, 6), 0.5);
+  assert.equal(flipTurn(106, 100, 6), 1);
 });
 
 test("only its bells are marked to glow, hotter toward the throat, and once the flame is out they only cool", () => {

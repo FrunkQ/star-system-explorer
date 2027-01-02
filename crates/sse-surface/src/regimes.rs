@@ -124,6 +124,11 @@ pub struct Landform {
     /// Diameter of a round landform, length of a linear one, km.
     pub size_km: f64,
     pub width_km: f64,
+    /// A fault cliff (TX): how far from its face the ground stays bent, km.
+    /// Its width is then its face's, top to foot, and its height the whole
+    /// drop, half of it above the land around and half below.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bend_km: Option<f64>,
     pub height_m: f64,
     pub formed_myr: f64,
     #[serde(default)]
@@ -189,6 +194,8 @@ pub struct RegimeSurface {
 /// What the regime grammars read beyond the envelope.
 #[derive(Clone, Debug, Default)]
 pub struct RegimeInputs<'a> {
+    /// The world itself: its water and heat say when its crust cracks.
+    pub body: Option<&'a crate::Body>,
     pub rotation_hours: Option<f64>,
     pub mass_earth: f64,
     /// S4's features: rifts open beside the tallest shield.
@@ -413,6 +420,7 @@ fn grow(
                 lon_deg: lon,
                 size_km: size,
                 width_km: width,
+                bend_km: None,
                 height_m: height,
                 formed_myr: t,
                 cover: rule.cover.clone(),
@@ -581,6 +589,10 @@ pub fn regime_surface(
             }
         }
     }
+    if let Some(b) = inputs.body {
+        out.landforms
+            .extend(fault_cliffs(s, env, &d, &clock, b, inputs.craters));
+    }
     // Rift systems open beside the tallest shield (Valles Marineris beside Tharsis).
     if regime == "stagnant-lid" {
         if let Some(sh) = inputs.impacts.and_then(|f| {
@@ -599,6 +611,7 @@ pub fn regime_surface(
                 let x = [radius_km, env.gravity_m_s2, d.unit(7_000), d.unit(7_001)];
                 let [length, width, depth] = ask_all(&held("sse.landform.rift_size"), &x);
                 let (lat, lon) = sphere::lat_lon(c);
+                let opened = sh.from_myr + 0.25 * (sh.to_myr - sh.from_myr);
                 out.landforms.push(Landform {
                     id: "rift@0".into(),
                     kind: "rift".into(),
@@ -608,13 +621,14 @@ pub fn regime_surface(
                     lon_deg: lon,
                     size_km: length,
                     width_km: width,
+                    bend_km: None,
                     height_m: -depth,
-                    formed_myr: sh.from_myr + 0.25 * (sh.to_myr - sh.from_myr),
+                    formed_myr: opened,
                     cover: None,
                     material: None,
                     cause: format!(
                         "A rift system {:.2} Gyr ago, split open by the load and uplift of {} beside it (as Valles Marineris beside Tharsis).",
-                        (epoch - (sh.from_myr + 0.25 * (sh.to_myr - sh.from_myr))) / 1000.0,
+                        (epoch - opened) / 1000.0,
                         sh.id
                     ),
                 });
@@ -642,6 +656,83 @@ pub fn regime_surface(
     if out.speculative {
         out.notes
             .push(format!("{regime}: speculative; landforms labelled so"));
+    }
+    out
+}
+
+/// The cliffs a world's icy crust has broken into that still stand
+/// (`faults.rs`), each worn by what has fallen and crept since.
+fn fault_cliffs(
+    s: &SurfaceSettings,
+    env: &SurfaceEnvelope,
+    d: &Draws,
+    clock: &Clock,
+    body: &crate::Body,
+    craters: Option<&CraterField>,
+) -> Vec<Landform> {
+    const KEYS: u64 = 1 << 60;
+    let epoch = clock.epoch;
+    let key = |n: u64, x: u64| KEYS + 8 * n + x;
+    let most = s.regime_features.max_per_kind as usize;
+    let all = crate::faults::made(
+        s,
+        body,
+        env,
+        epoch * crate::creep::MYR_S,
+        |n| d.unit(key(n, 0)),
+        most,
+    );
+    let length: f64 = all.iter().map(|c| c.size.length_m).sum();
+    let mut out = vec![];
+    for c in all {
+        let r = env.reference_radius_m;
+        let [apart, bend] = crate::faults::spacing_m(c.size.bend_m, length, r);
+        let t = c.age_s / crate::creep::MYR_S;
+        let crept = craters.map_or(0.0, |f| f.crept_since(t));
+        let face_km = crate::faults::worn_face_m(c.size.face_m, crept) / 1000.0;
+        // Erased as any fossil landform: by later renewal, and by craters
+        // as wide as its face.
+        let z = clock.renewal_between(t, epoch);
+        let kept = craters.map_or(1.0, |f| f.erasure_survival(face_km, t, epoch));
+        if d.unit(key(c.n, 1)) >= run("sse.chance.none_happen", &[z]) * kept {
+            continue;
+        }
+        let dir = d.direction(key(c.n, 2));
+        let east = unit(cross([0.0, 0.0, 1.0], dir));
+        let north = cross(dir, east);
+        // Any way, and either side may be the one that dropped.
+        let az = m::TAU * d.unit(key(c.n, 5));
+        let (ce, cn) = (m::cos(az), m::sin(az));
+        let axis = unit([
+            ce * east[0] + cn * north[0],
+            ce * east[1] + cn * north[1],
+            ce * east[2] + cn * north[2],
+        ]);
+        let (lat, lon) = sphere::lat_lon(dir);
+        out.push(Landform {
+            id: format!("scarp@f{}", c.n),
+            kind: "scarp".into(),
+            dir,
+            axis: Some(axis),
+            lat_deg: lat,
+            lon_deg: lon,
+            size_km: c.size.length_m / 1000.0,
+            width_km: face_km,
+            bend_km: Some(bend / 1000.0),
+            height_m: c.size.drop_m,
+            formed_myr: t,
+            cover: None,
+            material: None,
+            cause: format!(
+                "A fault cliff {:.2} Gyr ago: the ocean under the ice was freezing and swelling, and stretched the crust until it broke. The ice was {:.0} km thick then and lost {:.3} W/m². One side dropped {:.1} km before the next fault broke; at {:.3} m/s² the ice is strong enough to stand that tall. Such cliffs broke about {:.0} km apart.",
+                (epoch - t) / 1000.0,
+                c.shell_m / 1000.0,
+                c.heat_out_w_m2,
+                c.size.drop_m / 1000.0,
+                env.gravity_m_s2,
+                apart / 1000.0
+            ),
+        });
     }
     out
 }
@@ -805,6 +896,19 @@ impl CloudDeck {
 pub fn landform_height(l: &Landform, v: [f64; 3], radius_km: f64) -> (f64, bool) {
     let hw = 0.5 * l.width_km.max(1e-9);
     match l.axis {
+        Some(t) if l.bend_km.is_some() => {
+            let n = cross(l.dir, t);
+            let along = m::atan2(dot(v, t), dot(v, l.dir)) * radius_km;
+            let across = m::asin(dot(v, n).clamp(-1.0, 1.0)) * radius_km;
+            let u = along / (0.5 * l.size_km.max(1e-9));
+            let bend = l.bend_km.unwrap_or(0.0);
+            let reach = crate::faults::reach_m(bend, radius_km);
+            if u.abs() >= 1.0 || across.abs() >= reach {
+                return (0.0, false);
+            }
+            let p = profiles::fault(across, u, l.width_km, bend, reach, l.height_m);
+            (p, across.abs() < hw)
+        }
         Some(t) => {
             let n = cross(l.dir, t);
             let along = m::atan2(dot(v, t), dot(v, l.dir)) * radius_km;
@@ -848,6 +952,10 @@ pub fn landform_height(l: &Landform, v: [f64; 3], radius_km: f64) -> (f64, bool)
 pub fn landform_reach_cos(l: &Landform, radius_km: f64) -> f64 {
     let hw = 0.5 * l.width_km.max(1e-9);
     let ang = match l.axis {
+        Some(_) if l.bend_km.is_some() => {
+            let reach = crate::faults::reach_m(l.bend_km.unwrap_or(0.0), radius_km);
+            (0.5 * l.size_km + reach) / radius_km
+        }
         Some(_) => (0.5 * l.size_km + 6.0 * hw) / radius_km,
         None => 1.6 * hw / radius_km,
     };

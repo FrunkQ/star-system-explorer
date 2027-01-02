@@ -39,6 +39,7 @@ export const BODY_CONTROLS: ViewControlsSpec = {
   composite: { "3d": true, true: true, chart: "The flat map shows the ground alone: turn it to Chart 3D or True for Composite" },
   long: true,
   sky: true,
+  grade: true,
 };
 /** A star on the Body screen: its disc in visible light or X-rays, chosen with the one Lens like every other view (no
  * switch of its own; Alex 5 Dec, "kinda need to be aligned"). Other bands and the field are not drawn for a star yet. */
@@ -52,6 +53,8 @@ export const STAR_CONTROLS: ViewControlsSpec = {
   flat: undefined,
   chartTurns: true,
   composite: undefined,
+  // A star's disc is drawn by its own way, not the shared finish.
+  grade: undefined,
   hudDraws: [],
   hudWhy: { ...BODY_CONTROLS.hudWhy, names: "A star's disc carries no names", scale: "A star's disc has no grid laid on it yet", places: "Your places are marked on worlds, not on a star's disc" },
 };

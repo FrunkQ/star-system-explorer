@@ -542,6 +542,8 @@ pub struct CoverInputs<'a> {
     pub air: Air,
     /// The world holds water (oceans now, or a water fraction).
     pub water: bool,
+    /// How deep the ground is ice, km (`ice_ground::ice_depth_km`).
+    pub ice_km: f64,
     /// The one climate (W7a): the same one wear read.
     pub climate: &'a WorldClimate,
     /// Biosphere productivity relative to Earth's (0: lifeless).
@@ -702,6 +704,10 @@ pub struct PendingPin {
     pub at_myr: f64,
 }
 
+fn is_zero(x: &f64) -> bool {
+    *x == 0.0
+}
+
 /// S7's layers on one atlas.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Layers {
@@ -761,6 +767,9 @@ pub struct Layers {
     /// For authored craters' tolerances.
     pub impact_settings: crate::impacts::ImpactSettings,
     pub gravity: f64,
+    /// How deep the ground is ice, km (0: rock).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub ice_km: f64,
     /// PQ15: share of each grid cell's air that has come over land, 0 to
     /// 255 (rows from the south); empty on a world without land and sea.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1367,6 +1376,7 @@ pub fn layers(
         solid,
         impact_settings: s.impacts.clone(),
         gravity: g,
+        ice_km: inp.ice_km,
         current,
         currents: crate::ocean_cover::current_lines(
             &s.climate, kc, &liq, &hgt, nlat, nlon, step, rk, 3,
@@ -1575,6 +1585,7 @@ fn reshape(
                     lon_deg: lo,
                     size_km: len,
                     width_km: *width_km,
+                    bend_km: None,
                     height_m: *height_m,
                     formed_myr: *at_myr,
                     cover: None,
@@ -1591,7 +1602,11 @@ fn reshape(
             d_km,
             at_myr,
         } => {
-            let (shape, depth, rim, peak) = crate::impacts::crater_shape(&s.impacts, g, *d_km);
+            let (shape, depth, rim, peak) = crate::impacts::crater_shape(
+                &s.impacts,
+                &crate::laws::CraterGround::new(g, ly.ice_km),
+                *d_km,
+            );
             if *d_km > 2.0 * rk {
                 impossible = Some(format!(
                     "a crater {d_km:.0} km across is larger than the world ({:.0} km across) and would have shattered it",
@@ -2591,6 +2606,7 @@ mod slope_wind_tests {
         let inp = CoverInputs {
             air: Air::guess(&s.cover, &e, b.pressure_bar, false),
             water: false,
+            ice_km: 0.0,
             climate: &w,
             life: 0.0,
             plates: None,
