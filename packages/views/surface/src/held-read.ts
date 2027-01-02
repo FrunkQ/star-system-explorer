@@ -1,7 +1,8 @@
 // A craft held in a world's air (HL1), read from the kernel and measured from its build: for the view beside her, and for
 // the front of a card taken there, which is drawn from the same reads.
+import type { Arrive } from "../../../ui-contract/src/index.ts";
 import { sayNumber, fromPresent, readPartsFile, shipChoices, stackPalette, weatherDay, type AirSeat, type LineHangs, type PartsPalette, type Pose, type ViewSession } from "../../../ui-contract/src/index.ts";
-import { HeldMotion, partsLetDown, readFromHere, skyTable, sunDirection, type BuildRecipe, type InsideView } from "../../../renderer/src/index.ts";
+import { HeldMotion, partsLetDown, readFromHere, skyTable, sunDirection, type BuildRecipe } from "../../../renderer/src/index.ts";
 import { afloatIn, type Afloat } from "./built-here.ts";
 import { heldEye, paintHeld, type HeldThing } from "./held-view.ts";
 
@@ -64,16 +65,22 @@ export async function photographHeld(o: { session: ViewSession; system: string; 
   const canvas = document.createElement("canvas");
   [canvas.width, canvas.height] = [Math.round(o.width * (o.ratio ?? 1)), Math.round(o.height * (o.ratio ?? 1))];
   const view = { ...poseLook(pose), fov: (pose.fov_deg * Math.PI) / 180, sun, sun_radius: 0.001, exposure: pose.exposure.mode === "long" ? ("long" as const) : ("as-lit" as const) };
-  const { INSIDE_LOOKS, openInsidePicture } = await import("../../../renderer/src/inside-picture.ts");
-  const card = await openInsidePicture(undefined, canvas.width * canvas.height).catch(() => null);
-  const ask = (v: InsideView, width: number, height: number, look: number) => ({ fh, p_bar: station, mu0, view: v, width, height, look });
-  await card?.ready(ask(view, canvas.width, canvas.height, 1));
-  const sky = (v: InsideView, width: number, height: number): HTMLCanvasElement | null => {
-    let got: HTMLCanvasElement | null = null;
-    for (let k = 1; k <= INSIDE_LOOKS; k++) got = card?.draw(ask(v, width, height, k)) ?? null;
-    return got;
-  };
-  paintHeld(canvas.getContext("2d")!, { sky, fh, table: skyTable(fh, station, mu0), mu0, view, station, x: held.thing, seat: seat.seat, now: held.thing.motion.at(seat.t_s), air: null, t_s: seat.t_s, layer: document.createElement("canvas") }, canvas.width, canvas.height);
+  const { openInsidePicture } = await import("../../../renderer/src/inside-picture.ts");
+  const card = await openInsidePicture(canvas.width * canvas.height).catch(() => null);
+  const g = canvas.getContext("2d")!;
+  const paint = (clear: boolean) => paintHeld(g, { fh, table: skyTable(fh, station, mu0), mu0, view, station, x: held.thing!, seat: seat.seat, now: held.thing!.motion.at(seat.t_s), air: null, t_s: seat.t_s, layer: document.createElement("canvas"), clear }, canvas.width, canvas.height);
+  // The card's air goes under what hangs in it, for the view as the hull leans; with none the processor draws it all.
+  const sky = card && (await card.draw({ fh, p_bar: station, mu0, view: paint(true).seen, width: canvas.width, height: canvas.height }).catch(() => null));
   card?.dispose();
+  if (sky) {
+    g.globalCompositeOperation = "destination-over";
+    g.drawImage(sky, 0, 0);
+  } else paint(false);
   return { canvas, ms: performance.now() - t0, note: `${x.name}, held on her engines at ${sayNumber(x.p_bar, 2)} bar.` };
+}
+
+/** An arrival over a place on a world with no ground (UR7c): where the wheel came down to its air, and from where. */
+export interface InTheAir extends Arrive {
+  lat_deg: number;
+  lon_deg: number;
 }

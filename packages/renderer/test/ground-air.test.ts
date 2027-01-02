@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DataUtils } from "three";
 import { airShapeOf } from "../src/air-luts.ts";
-import { adaptedExposureIn, adaptedExposureView, airlessCaveExposure, airFromTables, horizonCosine, skyRow, VT_EL, sunLux, viewLooks, type ViewSample, airyG, cellNear, discRadiance, grainPhase, groundAir, hazeAt, heightAlong, holdDisc, faceDim, meanG, rayLength, scatterAlong, skyFromTables, skyOnGround, skyRadiance, sunThrough, viewTables } from "../src/ground-air.ts";
+import { adaptedExposureIn, adaptedExposureView, airlessCaveExposure, airFromTables, horizonCosine, skyRow, VT_EL, sunLux, viewLooks, type ViewSample, airyG, cellNear, discRadiance, grainPhase, groundAir, hazeAt, heightAlong, holdDisc, faceDim, meanG, rayLength, scatterAlong, skyFromTables, skyOnGround, skyRadiance, sunThrough, viewTables, fewColours } from "../src/ground-air.ts";
 import { glareLadder } from "../src/finish-glare.ts";
 import { adaptedExposure } from "../src/night-sky.ts";
 import { STRUCTURES } from "../src/ground-materials.ts";
@@ -155,6 +155,10 @@ test("GU1 on the Solar System: Mars tan at noon with a blue glow round the setti
     const earth = await worldAir(addresses.earth!, 45, 0);
     assert.ok(earth.haze && earth.haze.tau >= 0.04 && earth.haze.tau <= 0.5, `Earth's clear air holds its everyday haze (and spray where the wind blows): ${JSON.stringify(earth.haze)}`);
     const ge = groundAir({ ...earth.shape, ...(earth.haze ? { haze: earth.haze } : {}) }, 6.371e6);
+    // The plain picture that stands in while True's shaders are built has the same air: tan on Mars, blue on Earth (UR7d).
+    const [fm, fe] = [fewColours(ga, 2, [1, 0, 0], sunAt(50)), fewColours(ge, 2, [1, 0, 0], sunAt(50))];
+    assert.ok(fm.low[0] > fm.low[2] && fm.ground[0] > fm.ground[2], `Mars's stand-in is not blue: ${fm.low} on ${fm.ground}`);
+    assert.ok(fe.high[2] > fe.high[0] && fe.per_m.every((k) => k > 0), `Earth's is: ${fe.high}`);
     const ez = sky(ge, 60, [0, 0, 1]);
     console.log(`Earth: haze ${JSON.stringify(earth.haze)}; noon zenith ${ez.map((x) => x.toExponential(2))}`);
     assert.ok(ez[2]! > ez[1]! && ez[1]! > ez[0]!, `Earth's sky blue: ${ez}`);

@@ -81,6 +81,8 @@ export interface Arrive {
   height_m: number;
   heading_deg?: number;
   pitch_deg?: number;
+  /** The star's hour there, degrees from its noon, as it was lit from above: for a world with no ground to keep a clock on. */
+  hour_deg?: number;
   /** Where the zoom came down from, to go back up to past the top of the hover (never in a link). */
   back?: { place: Place; camera?: import("./pose.ts").Pose; /** Something was chosen there, its card open. */ chosen?: boolean };
 }
