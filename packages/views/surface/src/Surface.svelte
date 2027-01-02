@@ -3529,6 +3529,7 @@
           clear: clearList,
           woods: woodsList,
           worn: wornHere,
+          unread: charPending && !groundChar,
           ...(clipLiving ? (groundChar || !charPending ? { living: clipLiving } : { living_next: clipLiving }) : {}),
         })
       : null;

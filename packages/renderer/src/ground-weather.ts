@@ -254,13 +254,29 @@ export interface UnderDeck {
  * `cloudLetsThrough` in and sends the rest of what comes up back down; the ground sends nothing back, as there.
  */
 export function airUnderDeck(ga: GroundAir, deck: CloudDeck, eye_z: number): UnderDeck {
-  const { beta, absorb, haze, scale_height } = ga.shape;
-  const H = scale_height * ga.radius_m;
   const ground_z = Math.max(0, deck.base_m - deck.lift_m);
   const base_z = Math.max(ground_z, deck.base_m);
   const eye = Math.min(base_z, Math.max(ground_z, eye_z));
+  let kept = underKept.get(ga);
+  if (!kept) underKept.set(ga, (kept = []));
+  const at = kept.findIndex((k) => k.ground_z === ground_z && k.base_z === base_z && k.optical_depth === deck.optical_depth && k.eye === eye);
+  const one = at >= 0 ? kept.splice(at, 1)[0]! : { ground_z, base_z, optical_depth: deck.optical_depth, eye, air: underDeckAt(ga, deck.optical_depth, ground_z, base_z, eye) };
+  kept.push(one);
+  if (kept.length > UNDER_KEPT) kept.shift();
+  return one.air;
+}
+
+/** The last few asked for of each air, the newest last. A frame asks five times or so, of the eye and of the ground, and the
+ * answer is the same until the eye rises or the cloud changes: worked out each time it took 10 ms of every frame under
+ * Earth's cloud (RTX 4070's PC, 2 Jan 2027). Shared by all who ask: never write in one. */
+const underKept = new WeakMap<GroundAir, { ground_z: number; base_z: number; optical_depth: number; eye: number; air: UnderDeck }[]>();
+const UNDER_KEPT = 4;
+
+function underDeckAt(ga: GroundAir, optical_depth: number, ground_z: number, base_z: number, eye: number): UnderDeck {
+  const { beta, absorb, haze, scale_height } = ga.shape;
+  const H = scale_height * ga.radius_m;
   const gas = (lo: number, hi: number) => scale_height * (Math.exp(-lo / H) - Math.exp(-hi / H));
-  const soaks = cloudLetsThrough(deck.optical_depth);
+  const soaks = cloudLetsThrough(optical_depth);
   // A level look leaves a curved air after sqrt(pi R H / 2), not never.
   const level = (2 * H) / (Math.PI * ga.radius_m);
   const out: UnderDeck = { base: [0, 0, 0], ground: [0, 0, 0], here: [0, 0, 0], through: new Float32Array(UNDER_N * 3), glow: new Float32Array(UNDER_N * 3) };
@@ -297,7 +313,8 @@ export function airUnderDeck(ga: GroundAir, deck: CloudDeck, eye_z: number): Und
         let glow = 0;
         for (let s = 0; s < steps; s++) {
           // Steps crowd toward the eye, where a deep air's light comes from.
-          const [a, b] = [(s / steps) ** 2, ((s + 1) / steps) ** 2].map((x) => x * (all - from)) as [number, number];
+          const a = (s / steps) ** 2 * (all - from);
+          const b = ((s + 1) / steps) ** 2 * (all - from);
           const past = Math.exp(-(b - a) / mu);
           glow += through * (1 - past) * share * J0 * at(from + (a + b) / 2)[0];
           through *= past;

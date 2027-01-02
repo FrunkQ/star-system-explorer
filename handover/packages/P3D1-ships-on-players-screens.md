@@ -263,9 +263,16 @@ Light at 22 s, 1 s before the last of its shaders at High was ready, and then wa
 The card took 3 ms a frame; the frames came every 34 to 44 ms, and what they drew was the flat stand-in. A moving frame drawn
 while its shaders are still being built is no longer judged on a device measured quick, nor are the slow frames just after
 (`standsIn`, `true-run.ts`; asked in `stage.ts` `tick`). A whole picture that stays slow is lowered as before, and a slow or
-unmeasured device gives way at once as before. Checked in `true-run.test.ts`. Owed: the first real ground's time, on the PC.
+unmeasured device gives way at once as before. Checked in `true-run.test.ts`. On the PC, three landings: the first real ground
+at 25.3, 26.7 and 29.6 s, its trees with it, and no step down in the whole run.
+
+Its frames still came every 38 to 50 ms with the card at 5 to 8, so a few seconds of turning the view would have lowered it
+after all. A third of the page's work was `airUnderDeck` (`ground-weather.ts`), the air between the ground and the cloud,
+worked out some five times a frame for the eye and for the ground: 10 ms of each. It is now kept until the eye rises or the
+cloud changes; what it gives is the same to the last bit.
 
 The land's shader text is a third longer than on 30 Dec (209,000 to 283,000 letters), much of it the rain shafts and the cloud
 tops. Built on the RTX 4070 with either or both cut out it took 7.6 to 9.7 s, and 6.6 and 10.4 s whole: no clear saving there.
-The last shader the first picture waits for is the standing rock's and cave faces', asked for only once they are known (about
-15 s, ready at 23 s). Built ahead for every ground it would cost slow devices a long build that most grounds never use, so it is left.
+The last shader the first picture waited for was the standing rock's and cave faces', 7 s after the land's: asked for only once
+they are known (about 15 s). On a device measured quick an empty mesh now has it built with the land's (`gpu-standing.ts`, as
+the plants'); a slow one is left as it was, for most grounds have no such rock. Owed: both of these, seen on the PC.
