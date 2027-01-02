@@ -267,6 +267,11 @@ export const SURFACE_DEVICE = { logDepth: true } as const;
 export async function surfaceLayer(d: StageDevice) {
   return (await import("./gpu-surface.ts")).surfaceLayer(d);
 }
+/** The air inside a world as a layer's scene (UR7c), likewise loaded only when it is drawn. */
+export async function insideAirLayer(d: StageDevice) {
+  return (await import("./gpu-inside-air.ts")).createInsideAirGpu(d.renderer);
+}
+export type { InsideAirGpu } from "./gpu-inside-air.ts";
 // The size comparison's turning globes (3D, True, Wireframe).
 export { circleSteps, globeFrame, graticule, bodySeconds, hoursPerSecond, nearSide, ringEdge, SECONDS_PER_TURN, spinAt } from "./lineup-3d.ts";
 export type { Frame as GlobeFrame, GlobeLine, LineupView } from "./lineup-3d.ts";

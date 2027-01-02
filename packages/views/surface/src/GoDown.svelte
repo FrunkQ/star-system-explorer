@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { builtModel, createStage, drawGlares, drawHung, nameInk, type NameInk, type SeenLamp, LOOK_DOWN, standOff, readFromHere, skyTable, drawInside, type Stage, type StageFrame, levelAt, pressureAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type OrbitCam, type SkyTable, type BuildRecipe, type BuiltModel } from "../../../renderer/src/index.ts";
+  import { builtModel, createStage, drawGlares, drawHung, nameInk, type NameInk, type SeenLamp, LOOK_DOWN, standOff, insideAirLayer, readFromHere, skyTable, drawInside, type InsideAirGpu, type InsideView, type LevelPicture, type Stage, type StageFrame, levelAt, pressureAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type OrbitCam, type SkyTable, type BuildRecipe, type BuiltModel } from "../../../renderer/src/index.ts";
   import { dropInk, fallsPast, strokesPast } from "../../../renderer/src/from-here.ts";
   import { fallingName, pictureNow, readPartsFile, say, sayNumber, shipChoices, type PartsPalette, type LineHangs, type ViewSession, stackPalette } from "../../../ui-contract/src/index.ts";
   import { afloatIn, type Afloat } from "./built-here.ts";
@@ -22,7 +22,7 @@
 
   // `depth`: the one HUD's Depth element (design 21.5, UF4), the station's pressure, temperature and height from the one
   // bar level over the picture, by its own tick.
-  let { session, system, body, label, day, since_present_s, first, sunRadius = 0.001, depth = true, startAt = null, startFrom = null, onseat, flashing = false, onground }: { session: ViewSession; system: string; body: string; label: string; day: number; /** The same moment on the flight logs' axis, for what floats there. */ since_present_s?: number; first?: unknown; sunRadius?: number; depth?: boolean; /** The clock runs, so lamps that flash do; else they burn steady. */ flashing?: boolean; /** UR8: something afloat to start beside. */ startAt?: string | null; /** And how a card watched it. */ startFrom?: { seat: AirSeat; pose: Pose } | null; /** Told how a held craft is watched, for a card; null when none is. */ onseat?: (at: { pose: Pose; seat: () => AirSeat } | null) => void; /** Back to the ground, on a world that has one. */ onground?: () => void } = $props();
+  let { session, system, body, label, day, since_present_s, first, sunRadius = 0.001, depth = true, startAt = null, startFrom = null, onseat, flashing = false, picture, tier = "auto", onground }: { session: ViewSession; system: string; body: string; label: string; day: number; /** The same moment on the flight logs' axis, for what floats there. */ since_present_s?: number; first?: unknown; sunRadius?: number; depth?: boolean; /** The clock runs, so lamps that flash do; else they burn steady. */ flashing?: boolean; /** The one picture every level is drawn in (UR7); none on a players' screen. */ picture?: LevelPicture; /** The tier asked for ("canvas": the processor draws). */ tier?: string; /** UR8: something afloat to start beside. */ startAt?: string | null; /** And how a card watched it. */ startFrom?: { seat: AirSeat; pose: Pose } | null; /** Told how a held craft is watched, for a card; null when none is. */ onseat?: (at: { pose: Pose; seat: () => AirSeat } | null) => void; /** Back to the ground, on a world that has one. */ onground?: () => void } = $props();
 
   let fh = $state<FromHere | null>(null);
   let failed = $state<string | null>(null);
@@ -269,10 +269,17 @@
   let began = 0;
 
   // ── Drawing ───────────────────────────────────────────────────────────────────────────────
-  // The picture is the world stage's plain picture (step D): a per-pixel march on the processor, at 640 by 360 (320
-  // by 180 while flying, so the flight keeps pace; twice as fine beside something that floats, for its edges, once the view is still), drawn by the stage when something changes and every frame while
-  // flying; the stage owns the canvas, its size and the frames.
+  // The air is drawn by the card, in the one picture every level shares where there is one (UR7c), and what floats, falls
+  // and flashes goes over it on a clear canvas of its own (`canvas`). With no card the processor marches the same air at
+  // 640 by 360 (320 by 180 while flying, so the flight keeps pace) on that canvas itself.
   let canvas = $state<HTMLCanvasElement | undefined>();
+  let airCanvas = $state<HTMLCanvasElement | undefined>();
+  const shares = untrack(() => !!picture && tier !== "canvas");
+  let air: InsideAirGpu | null = null;
+  /** The card draws the air. */
+  let onCard = false;
+  /** The view the card is to draw the air for: the head leans with the hull it is on. */
+  let airView: InsideView | null = null;
   let viewEl = $state<HTMLDivElement | undefined>();
   let table: SkyTable | null = null;
   let stage = $state.raw<Stage | null>(null);
@@ -308,10 +315,43 @@
     if (Number.isFinite(left_s) && !flying) beat = setTimeout(() => ((lampsOnly = true), stage?.invalidate()), 1000 * left_s + 5);
   }
   $effect(() => () => clearTimeout(beat));
-  function paint(g: CanvasRenderingContext2D, f: StageFrame) {
+  /** How many points across what goes over the air is drawn with: what floats is drawn by the processor. */
+  const across = (own: number) => (flying && !onCard ? 320 : besideOne && !turning ? (shaking ? 960 : 1280) : onCard ? own : 640);
+  /** A frame by the card: the air, and over it whatever there is. False: not drawn yet. */
+  function drawAir(f: StageFrame): boolean {
+    if (!air || !canvas || !fh || station === null) return false;
+    onCard = true;
+    const w = across(f.width);
+    const h = Math.round((w * f.css_h) / Math.max(1, f.css_w));
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    [canvas.style.width, canvas.style.height] = [`${f.css_w}px`, `${f.css_h}px`];
+    airView = null;
+    paint(canvas.getContext("2d")!, { now: f.now, width: w, height: h });
+    if (!table || !airView) return false;
+    air.draw(fh, table, airView, f.width, f.height);
+    return true;
+  }
+  /** A frame by the processor: as many points as it keeps pace with, spread over the page's own. */
+  let few: HTMLCanvasElement | null = null;
+  function drawPlain(g: CanvasRenderingContext2D, f: StageFrame) {
+    // What the card's frames left over the air, if it has just gone.
+    if (onCard && canvas && canvas !== g.canvas) canvas.width = canvas.width;
+    onCard = false;
+    const w = across(f.width);
+    const h = Math.round((w * f.height) / Math.max(1, f.width));
+    few ??= document.createElement("canvas");
+    if (few.width !== w) few.width = w;
+    if (few.height !== h) few.height = h;
+    paint(few.getContext("2d")!, { now: f.now, width: w, height: h });
+    g.drawImage(few, 0, 0, f.width, f.height);
+  }
+  function paint(g: CanvasRenderingContext2D, f: Pick<StageFrame, "now" | "width" | "height">) {
     if (flying) step(f.now);
     if (!fh || station === null) return;
     if (!table || table.p_bar !== station || table.mu0 !== mu0) table = skyTable(fh, station, mu0);
+    const view: InsideView = { yaw, pitch, fov: FOV, sun, sun_radius: sunRadius, exposure };
+    airView = view;
     if (lampsOnly && still?.width === f.width && still.height === f.height && !flying) return void flash(g, f.height);
     if (things && held && !flying) {
       const t = shaking ? clockS() : null;
@@ -330,8 +370,8 @@
         station = Math.min(fh.ends_bar, pressureAt(fh, z) * (1 - k) + held.held!.end_bar * k);
         table = skyTable(fh, station, mu0);
       }
-      const drawn = paintHeld(g, { fh, table, mu0, view: { yaw: look.yaw, pitch: look.pitch, fov: FOV, sun, sun_radius: sunRadius, exposure, ...(riding ? { at: [riding[0], riding[1]] as const } : {}) }, station, x: things, seat, now, riding, t_s: t ?? 0, air: heldAir, layer: (heldLayer ??= document.createElement("canvas")) }, f.width, f.height);
-      heldAir = drawn.air;
+      const drawn = paintHeld(g, { fh, table, mu0, view: { yaw: look.yaw, pitch: look.pitch, fov: FOV, sun, sun_radius: sunRadius, exposure, ...(riding ? { at: [riding[0], riding[1]] as const } : {}) }, station, x: things, seat, now, riding, t_s: t ?? 0, air: heldAir, layer: (heldLayer ??= document.createElement("canvas")), clear: onCard }, f.width, f.height);
+      [heldAir, airView] = [drawn.air, drawn.seen];
       canvas!.dataset.afloatPixels = String(drawn.pixels);
       canvas!.dataset.heldRock = String(Math.round((now.lean * 180e3) / Math.PI) / 1e3);
       still = null;
@@ -339,8 +379,7 @@
       return;
     }
     const img = g.createImageData(f.width, f.height);
-    const view = { yaw, pitch, fov: FOV, sun, sun_radius: sunRadius, exposure };
-    drawInside(fh, table, view, f.width, f.height, img.data);
+    if (!onCard) drawInside(fh, table, view, f.width, f.height, img.data);
     const model = besideOne && !besideOne.held ? modelOf(besideOne) : null;
     if (besideOne && model) {
       // Its middle rides at its level: seen from over or under it while the eye is on its way.
@@ -357,14 +396,17 @@
     flash(g, f.height);
   }
   $effect(() => {
-    if (!canvas || !viewEl) return;
+    if (!canvas || !viewEl || (!shares && !airCanvas)) return;
+    const seat = shares ? picture!.sit(viewEl, { level: "ground", frame: () => null, arrive: () => undefined }) : null;
     const s = createStage({
       host: viewEl,
-      canvas2d: canvas,
-      backend: "canvas2d",
-      pixelRatio: (w) => (flying ? 320 : besideOne && !turning ? (shaking ? 960 : 1280) : 640) / Math.max(1, w),
+      ...(seat ? { shared: seat } : { canvas: airCanvas!, canvas2d: canvas }),
+      layer: {},
+      backend: tier === "canvas" ? "canvas2d" : "auto",
+      pixelRatio: "rest",
+      drawLayer: drawAir,
       animate: () => flying || shaking || rode !== null || falling,
-      paintPlain: paint,
+      paintPlain: drawPlain,
       // The one camera controller on the canvas: looking about from where the line hangs is the controller's look
       // around (the picture follows the hand, the field across the height), its arrows too; no zoom, so the wheel stays
       // the page's. The depth is the line's, not the camera's, so the port reports no pose yet and says why.
@@ -380,9 +422,16 @@
       },
     });
     stage = s;
+    void s.setLayer(insideAirLayer).then((a) => {
+      if (stage !== s) return;
+      air = a;
+      s.invalidate();
+    });
     return () => {
       s.dispose();
       stage = null;
+      air = null;
+      onCard = false;
     };
   });
   $effect(() => {
@@ -463,7 +512,8 @@
   {:else}
     <div class="stage">
       <div class="view" bind:this={viewEl}>
-        <canvas bind:this={canvas} aria-label="The view from {fmtP(station)} bar inside {label}; drag to look about" data-godown-canvas></canvas>
+        {#if !shares}<canvas class="air" bind:this={airCanvas} aria-hidden="true"></canvas>{/if}
+        <canvas bind:this={canvas} class="over" aria-label="The view from {fmtP(station)} bar inside {label}; drag to look about" data-godown-canvas></canvas>
         <div class="hud">
           {#if depth}<p data-godown-depth><strong>{fmtP(station)} bar</strong> · {here ? fmtT(here.t_k) : ""} · {here ? fmtZ(here.z_m) : ""} {overGround ? "above the ground" : "from the 1 bar level"}</p>{/if}
           <p data-godown-light>{mu0 > 0 ? lightWords(light) : "Night: only the air's own glow"}{inDeck ? ` · inside the ${inDeck.condensate.replace(/ cloud$/, "")} cloud` : ""}</p>
@@ -553,7 +603,16 @@
     display: block;
     cursor: grab;
     touch-action: none;
+  }
+  .view {
     background: var(--sse-ink);
+  }
+  .view canvas.over,
+  .view canvas.air {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
   }
   .hud {
     position: absolute;

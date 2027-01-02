@@ -95,3 +95,5 @@ if (failed) process.exit(1);
 console.log("ladder GPU check passed");
 // The other thing asked of True's shaders on a graphics device: that each stage reads no more textures than a card allows.
 await import("./texture-room/check.mjs");
+// And that the air inside a giant is the same picture on the card as on the processor.
+await import("./inside-air/check.mjs");

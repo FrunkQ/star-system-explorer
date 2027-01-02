@@ -64,6 +64,9 @@ try {
   await gm.waitForFunction(() => !document.querySelector("[data-godown]")?.hasAttribute("data-flying"), undefined, { timeout: 60000 });
   await gm.waitForFunction(() => Number(document.querySelector("[data-godown-canvas]")?.getAttribute("data-afloat-pixels")) > 8000, undefined, { timeout: 60000 });
   const eye = Number(await gm.locator("[data-godown]").getAttribute("data-station"));
+  // The air is a level of the one picture (UR7c): its canvas is in the view, and no other draws on the page.
+  assert.equal(await gm.locator("[data-godown] .view canvas.gpu").count(), 1, "the one picture's canvas draws the air");
+  assert.equal(await gm.locator("[data-godown] .view canvas.air").count(), 0, "and no second canvas");
   assert.ok(Math.abs(Math.log(eye / at)) < 0.05, `the eye is at ${eye} bar, it floats at ${at}`);
   await shot(gm, "3-beside-it");
 
