@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| UR6-sky-over-a-disc. The web's galaxies seen through our own, `renderer/src/gpu-light-cloud.ts` `VEIL` | Over our disc each is drawn at the disc's exposure, out to 5 of its scale lengths (its outer arms, as drawn, are at about 6), and at the web's far longer one past 8; the disc is taken as ten times flatter than it is wide | At one exposure for the whole picture either the disc burns white or the sky round it is empty; composite photographs of galaxies blend a long and a short exposure in this way | One exposure for the whole picture, with the web's own galaxies as light in it (design 18.6) | stand-in |

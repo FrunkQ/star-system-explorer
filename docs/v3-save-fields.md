@@ -39,7 +39,7 @@ Classes:
 | `temporal` | A | Calendars and the time anchor; mapped onto V4 seconds from the origin. |
 | `playerPresets`, `playerAssets`, `contentCredits`, `coverAssetId`, `mapBackground` | P | Player views and assets. Presets map to the nearest V4 default view and theme. |
 | `rulePackOverrides` | A | Into the GM's own pack. |
-| `coiCategories[]`: `id`, `label`, `color`, `textColor`, `single`, `enabled`, `required`, `tags[]` | A | Tag categories the GM changed from V3's shipped set (V3.1 writes only those; see `v3-colours.md`). Per-tag colours are not in the save. Into the campaign's tag categories. |
+| `coiCategories[]`: `id`, `label`, `color`, `textColor`, `single`, `enabled`, `required`, `tags[]` | A | Tag categories the GM changed from V3's shipped set (V3.1 writes only those; see `v3-colours.md`). Per-tag colours are not in the save. Into the campaign's tag groups, colour and all; an unchanged shipped category keeps V3's name and colour from `v3-tags.json` (TG16). |
 | `poiPacks[]`, `reasonsConfig` | A | GM-made points-of-interest packs and reasons-to-visit settings, written only when the GM made some. |
 | `travellerMetadata`, `importedSubsectors` | A | Into the Traveller pack's records (X3a). |
 | `appVersion`, `baseMapVersion`, `baseMapUpgradeDeclined`, `baseMapUpgradeDismissed`, `keptCopyForVersion`, `broadcastId`, `gridCenterId` | X | V3 bookkeeping. `appVersion` goes in the report header. |
