@@ -365,7 +365,11 @@ pub fn dive(pack: &DescentPack, climb: &AscentPack, w: &Deep, v: &Diver, stop: S
         let d = d.outcome;
         let on_the_way_kg = braked_kg + d.propellant_used_kg;
         // It stops in the air: there is nothing to touch down on.
-        out.hazards.extend(hazards(&lander, &d).into_iter().filter(|h| h.kind != "touchdown"));
+        out.hazards.extend(
+            hazards(&lander, &d)
+                .into_iter()
+                .filter(|h| h.kind != "touchdown"),
+        );
         out.at_level_kg = (aboard - on_the_way_kg).max(0.0);
         out.down = Some(Way {
             spent_kg: fare + on_the_way_kg,

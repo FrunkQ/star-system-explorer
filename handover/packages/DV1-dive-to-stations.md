@@ -47,12 +47,12 @@ Always a GM deceiion. Although you could write a flow to connect overpressure to
 | From the 1 bar level, full | Guillemot comes back with |
 |---|---|
 | Saturn | 8 t of 451 |
-| Neptune | 25 t |
+| Neptune | 24 t |
 | Uranus | 42 t |
 | Jupiter | can't hold itself up: its engines push 0.59 of its weight |
 
-These move when LA9's climb replaces the holding back in `dive.rs` (`held_back`, to be dropped then). Fudge rows DV1-climb-loads,
-DV1-braked-entry, DV2-docked-weight, DV3-creak.
+Flown with LA9's climb, whose engines ease off by themselves in thick air. Fudge rows DV1-climb-loads, DV1-braked-entry,
+DV2-docked-weight, DV3-creak.
 
 ## Checks
 

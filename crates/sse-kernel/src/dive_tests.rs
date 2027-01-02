@@ -39,6 +39,8 @@ fn census() {
     for (w, bar) in [
         ("venus", 0.55),
         ("saturn", 1.0),
+        ("neptune", 1.0),
+        ("uranus", 1.0),
         ("jupiter", 1.0),
         ("saturn/body:titan", 1.0),
     ] {
