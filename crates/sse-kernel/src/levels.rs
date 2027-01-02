@@ -58,16 +58,16 @@ pub const PLUGINS: &[(&str, &str)] = &[
         "sse_surface::landforms, stamps, regimes: at most one landform a cell of each size class, by the landform table, and the world's own from its interior",
     ),
     (
+        "cosmos.stars.stream",
+        "sse_kernel::local_stars::stream: the stars whose orbits bring them through a reach in a window, frame by frame of the fill",
+    ),
+    (
         "surface.caves",
         "sse_surface::caves: lava tubes from the lava that made them, and the landform table's passages cell by cell",
     ),
     (
         "ground.rocks.golombek",
         "sse_surface::rocks: at most one rock a cell of each size class, from the ground's rock share (Golombek and Rapp 1997), as the renderer draws them",
-    ),
-    (
-        "cosmos.stars.stream",
-        "sse_kernel::local_stars::stream: the stars whose orbits bring them through a reach in a window, frame by frame of the fill",
     ),
 ];
 
