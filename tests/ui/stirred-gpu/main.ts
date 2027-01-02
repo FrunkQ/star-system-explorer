@@ -73,6 +73,24 @@ function withHorizon(t: CarryTable): CarryTable {
       w.__done = { backend: out.backend, cells: [], ms: 0 };
       return;
     }
+    if (location.search.includes("banded")) {
+      // The band a place falls in, where a giant's equatorial stream is wider than an even share (`band_edge`): Saturn's
+      // table read by generations, whose ages differ from band to band, so a place filed in the wrong band reads wrong.
+      const saturn = (fixture as unknown as { saturn: { table: CarryTable } }).saturn.table;
+      if (!saturn.band_edge) throw new Error("the kernel's Saturn has no band edge to check");
+      const { stir_horizon_days: _h, read_ages_days: _a, read_weights: _w, old_weight: _o, ...banded } = saturn;
+      const side = 16;
+      const at = new Float32Array(side * side * 2);
+      for (let k = 0; k < side * side; k++) at.set([-89.3 + (178.6 * k) / (side * side - 1), 20], k * 2);
+      const got = await carryOnGpu(r, packCarry(banded as CarryTable), at, side, side, { probe: { kind: 0, h: 0 } });
+      out.cells = [];
+      for (let k = 0; k < side * side; k++) {
+        const ages = readsOf(banded as CarryTable, at[k * 2]!).ages;
+        out.cells.push({ k, gpu: [got[k * 4 + 2]!, got[k * 4 + 3]!], cpu: [at[k * 2]!, ...ages], km: [Math.max(Math.abs(got[k * 4 + 2]! - ages[0]!), Math.abs(got[k * 4 + 3]! - ages[1]!))], stretch: [] });
+      }
+      w.__done = out;
+      return;
+    }
     if (location.search.includes("wind")) {
       // The wind itself round every storm alive, out past where its shield ends, against the processor's: the worst miss, m/s.
       const c = new Carrier(t0Table);

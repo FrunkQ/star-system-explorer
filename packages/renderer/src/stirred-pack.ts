@@ -3,7 +3,7 @@
 // The eddies are filed on a grid of 5° cells by bins of days, each row's longitude counted in a frame turning with
 // that row's own wind from each bin's start; a place sums its own cell's list (stirred-gpu.ts `eddySum`).
 
-import { bandOf, readsOf, wrap, zonalWind, type CarryTable } from "./stirred-carry.ts";
+import { bandLat, bandOf, readsOf, wrap, zonalWind, type CarryTable } from "./stirred-carry.ts";
 import { constant } from "../../ui-contract/src/index.ts";
 
 export const DEG = 180 / Math.PI;
@@ -167,7 +167,7 @@ export function packCarry(t: CarryTable): PackedCarry {
     // A latitude inside band b (bands as bandOf files them).
     const j = Math.max(t.jets, 1);
     const k = b % j;
-    const lat = ((90 * (k + 0.5)) / j) * (b < j ? 1 : -1);
+    const lat = bandLat(t, k + 0.5) * (b < j ? 1 : -1);
     if (bandOf(t, lat) !== b) throw new Error(`band ${b} misfiled`);
     const r = readsOf(t, lat).ages;
     if (r.length > MOST_READS) throw new Error(`${r.length} read ages; the GPU reads at most ${MOST_READS}`);

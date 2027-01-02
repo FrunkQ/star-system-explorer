@@ -391,20 +391,35 @@ export class Folds {
     const px = [0, 0, 0, 0];
     const mean = [0, 0, 0];
     let mw = 0;
+    // The oldest age's places, and which pixels a storm holds.
+    const n = width * height;
+    const held = new Uint8Array(n);
+    const last = new Float64Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      held[i] = Number.isNaN(this.stormRate(-90 + (180 * (Math.floor(i / width) + 0.5)) / height, -180 + (360 * ((i % width) + 0.5)) / width)) ? 0 : 1;
+      last.set(placeOf(this.ages.length - 1, i), i * 2);
+    }
     for (let y = 0; y < height; y++) {
       const cw = Math.cos((-90 + (180 * (y + 0.5)) / height) / DEG);
       for (let x = 0; x < width; x++) {
         const i = y * width + x;
         acc.fill(0);
-        const held = !Number.isNaN(this.stormRate(-90 + (180 * (y + 0.5)) / height, -180 + (360 * (x + 0.5)) / width));
-        let last: [number, number] = [0, 0];
+        const inside = held[i]!;
         for (let k = 0; k < this.ages.length; k++) {
-          last = placeOf(k, i);
-          readLinear(held ? face : freeFace, last[0], last[1], px);
+          const at = k === this.ages.length - 1 ? [last[i * 2]!, last[i * 2 + 1]!] : placeOf(k, i);
+          readLinear(inside ? face : freeFace, at[0]!, at[1]!, px);
           for (let c = 0; c < 4; c++) acc[c]! += this.weights[k]! * px[c]!;
         }
-        readLinear(held ? oldFace : freeMixed, last[0], last[1], px);
-        for (let c = 0; c < 4; c++) acc[c]! += this.oldWeight * px[c]!;
+        // The old cloud, most of the picture, over the whole pixel: a fold thinner than one would else show as beads.
+        const near = (xx: number, yy: number) => {
+          const j = clamp(yy, 0, height - 1) * width + ((xx + width) % width);
+          return held[j] === inside ? j : i;
+        };
+        const taps = oldTaps(last, i, near(x - 1, y), near(x + 1, y), near(x, y - 1), near(x, y + 1));
+        for (const [la, lo] of taps) {
+          readLinear(inside ? oldFace : freeMixed, la, lo, px);
+          for (let c = 0; c < 4; c++) acc[c]! += (this.oldWeight * px[c]!) / taps.length;
+        }
         const o = i * 4;
         for (let c = 0; c < 3; c++) {
           out[o + c] = toSrgb(acc[c]!);
@@ -447,6 +462,27 @@ export class Folds {
     }
     return any ? { ...f, data } : f;
   }
+}
+
+/** Reads of the old cloud across a pixel each way (the GPU's too: giant-picture-gpu.ts). */
+export const OLD_TAPS = 4;
+/**
+ * Where a pixel's old cloud is read: `OLD_TAPS` squared places spread evenly over it, each between the
+ * pixel's own read place (lat, lon in turn) and those of its neighbours on that side: a fold that turns back at the pixel
+ * is followed both ways. The pixel itself stands in for a neighbour it cannot be read across to.
+ */
+export function oldTaps(at: ArrayLike<number>, i: number, west: number, east: number, south: number, north: number): [number, number][] {
+  const to = (j: number): [number, number] => [at[j * 2]! - at[i * 2]!, wrap(at[j * 2 + 1]! - at[i * 2 + 1]!)];
+  const [w, e, s, n] = [to(west), to(east), to(south), to(north)];
+  const out: [number, number][] = [];
+  for (let v = 0; v < OLD_TAPS; v++)
+    for (let u = 0; u < OLD_TAPS; u++) {
+      const [fu, fv] = [(u + 0.5) / OLD_TAPS - 0.5, (v + 0.5) / OLD_TAPS - 0.5];
+      const [ew, ns] = [fu < 0 ? w : e, fv < 0 ? s : n];
+      const [x, y] = [Math.abs(fu), Math.abs(fv)];
+      out.push([clamp(at[i * 2]! + x * ew[0] + y * ns[0], -90, 90), wrap(at[i * 2 + 1]! + x * ew[1] + y * ns[1])]);
+    }
+  return out;
 }
 
 const LIN = new Float64Array(256).map((_, v) => {

@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| Which of a belt's tall storms rise behind a great oval (`sse.weather.wake_share`, `sse.weather.wake_length`) | The share is the recharge time over itself plus the time the belt's air takes to come round to the oval again; the wake is as long as the belt's wind carries air in one eddy's life, out to 3 half-heights from the oval's middle | Most of Jupiter's storms are seen beside and behind the Great Red Spot (Li et al. 2004), but no published law for how many or how far was found | A model of the belt's air being lifted as it passes an oval | this project's reading |

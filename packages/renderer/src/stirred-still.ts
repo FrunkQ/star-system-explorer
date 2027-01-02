@@ -11,6 +11,7 @@
 
 import type { TrueTexture } from "./true-look.ts";
 import { readsOf, wrap, type CarryTable } from "./stirred-carry.ts";
+import { oldTaps } from "./stirred-folds.ts";
 
 /** The places of a `width` × `height` face's pixel centres, lat and lon in degrees, row by row from the south. */
 export function placesFor(width: number, height: number): Float32Array {
@@ -154,6 +155,9 @@ export function composeStill(face: TrueTexture, t: CarryTable, read: Float32Arra
   const topNs = levels.length - 1;
   const acc = new Float32Array(width * height * 4);
   const fine = pw === width && ph === height;
+  // The oldest age's places alone.
+  const oldest = new Float64Array(fine ? width * height * 2 : 0);
+  for (let i = 0; i < oldest.length; i += 2) oldest.set(read.subarray((i / 2) * reads * 2 + (reads - 1) * 2, (i / 2 + 1) * reads * 2), i);
   // Where picture pixel (i, j) reads age `gen`: its own read place, or on a coarser grid its offset from its own place
   // taken between the grid's four nearest pixels' offsets from theirs.
   const placeOf = (i: number, j: number, gen: number, lat: number, lon: number): [number, number] => {
@@ -210,7 +214,17 @@ export function composeStill(face: TrueTexture, t: CarryTable, read: Float32Arra
         }
       }
       // Cloud older than the horizon: the mixed face's, where the path's last read place is.
-      if (r.old > 0) sample(mixed ?? levels[0]![0]!, la, lo, acc, k, r.old);
+      if (r.old <= 0) continue;
+      const from = mixed ?? levels[0]![0]!;
+      // Over the whole pixel, as a fold thinner than one would else show as beads; on a coarser read grid its places are
+      // already smooth from pixel to pixel.
+      if (!fine) {
+        sample(from, la, lo, acc, k, r.old);
+        continue;
+      }
+      const me = j * width + i;
+      const taps = oldTaps(oldest, me, j * width + ((i + width - 1) % width), j * width + ((i + 1) % width), j > 0 ? me - width : me, j < height - 1 ? me + width : me);
+      for (const [a, b] of taps) sample(from, a, b, acc, k, r.old / taps.length);
     }
   }
   const data = new Uint8Array(width * height * 4);

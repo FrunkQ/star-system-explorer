@@ -22,7 +22,7 @@
 //
 // The table is filed for the GPU in stirred-pack.ts.
 
-import { ClampToEdgeWrapping, DataTexture, type Texture, FloatType, Mesh, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RedFormat, RGBAFormat, RenderTarget, RGFormat, Scene } from "three";
+import { ClampToEdgeWrapping, DataTexture, type Texture, FloatType, Mesh, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RedFormat, RGBAFormat, RenderTarget, RGFormat, Scene, Vector2 } from "three";
 import { MeshBasicNodeMaterial, type WebGPURenderer } from "three/webgpu";
 import { Fn, If, Loop, mix, step as step2, abs, atan, ceil, clamp, cross, dot, exp, float, floor, int, ivec2, length, max, min, normalize, screenCoordinate, select, sqrt, outputStruct, property, textureLoad, uniform, vec2, vec3, vec4 } from "three/tsl";
 import { CELL_DEG, COLS, EDDY_TEXELS, GRID_D, ROWS, SPLIT, STORM_TEXELS, W, legSteps, type PackedCarry } from "./stirred-pack.ts";
@@ -120,6 +120,8 @@ export function carryProgram() {
   const dtS = uniform(1);
   const dtPoly = uniform(1);
   const jets = uniform(1);
+  /** Where the equator's own stream ends (kernel `GiantBands`): the bands inside it and its latitude; even bands put it at the pole. */
+  const bandEdge = uniform(new Vector2(1, 90));
   const bins = uniform(1);
   const listW = uniform(W);
   /** Four sides, told as a number the compiler cannot know, so it leaves the loop a loop. */
@@ -172,6 +174,7 @@ export function carryProgram() {
     dtS.value = t.dt_s;
     dtPoly.value = t.dt_poly_s;
     jets.value = Math.max(t.jets, 1);
+    bandEdge.value.set(t.band_edge?.[0] ?? jets.value, t.band_edge?.[1] ?? 90);
     bins.value = p.bins;
     listW.value = p.listW;
   };
@@ -579,7 +582,9 @@ export function carryProgram() {
   const ij = () => ivec2(int(screenCoordinate.x), int(screenCoordinate.y));
   /** The ages a place's cloud is read at, by its band (stirred-pack.ts `ages`, up to MOST_READS). */
   const agesAt = (lat: N): N => {
-    const k = min(floor(min(abs(lat).div(90), 1).mul(jets)), jets.sub(1));
+    const a = min(abs(lat), 90);
+    const x = select(a.lessThan(bandEdge.y), bandEdge.x.mul(a).div(bandEdge.y), bandEdge.x.add(jets.sub(bandEdge.x).mul(a.sub(bandEdge.y)).div(max(float(90).sub(bandEdge.y), 1e-6))));
+    const k = min(floor(x), jets.sub(1));
     return at(textures.ages, k.add(select(lat.greaterThanEqual(0), float(0), jets))).toVar();
   };
   /** Read age `k` (a uniform or a number) of a vec4 of ages, and the one before it (0 before the first). */

@@ -1,7 +1,7 @@
 // A giant's mixed face (track JB, package JB3; design handover/design/SSE4-jet-barriers-design.md 5.4): the picture of
 // its old cloud, stirred finer than a pixel. Each row is the face's mean round that latitude, spread north and south
-// by the kernel's own spreading rate and renewed at the deck's rate, so each band shows flat in its own mean colour
-// with a sharp edge at every jet that holds and a soft one where a jet leaks. The rates come from the weather op's
+// by the kernel's own spreading rate and renewed at the deck's rate, so each band takes its own mean colour
+// (with what its eddies lift or clear over it) and a sharp edge at every jet that holds and a soft one where a jet leaks. The rates come from the weather op's
 // `want: "mixing"` (crates/sse-weather/src/mixing.rs); nothing here is a number of its own. Inside a storm's shield the
 // old cloud is the storm's own, so the face is kept there.
 //
@@ -157,7 +157,10 @@ export function mixedFace(face: TrueTexture, p: MixingProfile, radius_m: number,
       const k = keep[y * w + x]!;
       const o = (y * w + x) * 4;
       for (let ch = 0; ch < 3; ch++) {
-        const v = k * toLinear(data[o + ch]!) + (1 - k) * solved[ch]![y]!;
+        // A place's departure from its row is its eddies' own doing (kernel `eddies::lifts`, already the share that
+        // lasts against the deck's renewal), held up as they turn, so it stays; only the rows themselves spread.
+        const here = toLinear(data[o + ch]!);
+        const v = k * here + (1 - k) * (solved[ch]![y]! + here - rows[ch]![y]!);
         out[o + ch] = toSrgb(v);
         mean[ch]! += cw * out[o + ch]!;
       }
