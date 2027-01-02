@@ -6,7 +6,7 @@ import { Vector3, Vector4 } from "three";
 import type { Node } from "three/webgpu";
 import { If, Loop, abs, acos, atan, clamp, cos, cross, dot, exp, float, floor, fract, length, max, min, mix, mod, normalize, screenCoordinate, select, sin, smoothstep, sqrt, uniform, vec2, vec3 } from "three/tsl";
 import type { AuroraDrawLayer } from "./aurora.ts";
-import { CURTAINS_MAX, FOLDS, FWHM, GROUPS, LINES_MAX, MARCH_STEPS, OVALS_MAX, RAYS, REACH, SPREAD, STRETCHES, WANDER, WANDER_AT, ovalsOf, piecesRound, roundFrom } from "./aurora-curtains.ts";
+import { CURTAINS_MAX, FOLDS, FWHM, GROUPED, GROUPS, LINES_MAX, MARCH_STEPS, OVALS_MAX, RAYS, REACH, SALT, SPREAD, STRETCHES, WANDER, WANDER_AT, ovalsOf, piecesRound, roundFrom } from "./aurora-curtains.ts";
 
 type F = Node<"float">;
 type V3 = Node<"vec3">;
@@ -28,8 +28,8 @@ export interface AuroraMarch {
   along(p: V3, d: V3, seen: (s: F) => F, beyond?: V3): V3;
 }
 
-/** The processor's `uneven` (aurora-curtains.ts): chance heights joined smoothly, `round` of the way round `pieces` of them. */
-const uneven = (round: F, pieces: F): F => {
+/** The processor's `uneven` (aurora-curtains.ts): chance heights joined smoothly, `round` of the way round `pieces` of them, from the `salt`-th on. */
+const uneven = (round: F, pieces: F, salt: F): F => {
   const chance = (n: F) => {
     const a = fract(n.mul(0.1031)).toVar();
     const b = a.mul(a.add(33.33)).toVar();
@@ -38,7 +38,7 @@ const uneven = (round: F, pieces: F): F => {
   const x = round.mul(pieces).toVar();
   const n = floor(x).toVar();
   const t = x.sub(n).toVar();
-  return mix(chance(mod(n, pieces)), chance(mod(n.add(1), pieces)), t.mul(t).mul(float(3).sub(t.mul(2))));
+  return mix(chance(mod(n, pieces).add(salt)), chance(mod(n.add(1), pieces).add(salt)), t.mul(t).mul(float(3).sub(t.mul(2))));
 };
 
 const uTurn = uniform(0);
@@ -147,6 +147,7 @@ export function makeAuroraMarch(steps = MARCH_STEPS): AuroraMarch {
                   const along0 = dot(f, vec3(...STRETCHES[0]!.dir)).toVar();
                   const along1 = dot(f, vec3(...STRETCHES[1]!.dir)).toVar();
                   const ribbons = float(0).toVar();
+                  const which = float(0).toVar();
                   for (let j = 0; j < CURTAINS_MAX; j++) {
                     const at = o.width.mul(float(j + 0.5).div(o.count).sub(0.5).mul(SPREAD).add(sin(along1.mul(float(1.7).div(o.width)).add(2.4 * j + WANDER_AT)).mul(WANDER)));
                     const x = c.sub(at).div(wide.div(FWHM)).toVar();
@@ -156,7 +157,10 @@ export function makeAuroraMarch(steps = MARCH_STEPS): AuroraMarch {
                       STRETCHES.forEach((w, n2) => {
                         m2 = m2.mul(sin((n2 ? along1 : along0).mul(float(w.k).div(o.width)).add(1.9 * j + w.k)).mul(w.a).add(1));
                       });
-                      ribbons.addAssign(m2.mul(exp(x.mul(x).mul(-0.5))));
+                      const b = m2.mul(exp(x.mul(x).mul(-0.5))).toVar();
+                      // Where two curtains cross, the rays are the stronger one's.
+                      If(b.greaterThan(ribbons), () => void which.assign(SALT.curtain * (j + 1)));
+                      ribbons.addAssign(b);
                     });
                   }
                   If(ribbons.greaterThan(0), () => {
@@ -166,11 +170,11 @@ export function makeAuroraMarch(steps = MARCH_STEPS): AuroraMarch {
                     const round = select(turn.lessThan(0), turn.add(1), turn).toVar();
                     const runs = dot(d, normalize(cross(vec3(uAxis), n))).mul(ds).div(Math.sqrt(12)).toVar();
                     const least = length(vec2(px, runs)).mul(Math.PI).div(o.curtain).toVar();
-                    const group = uneven(round, o.groups).add(1).toVar();
+                    const strong = uneven(round, o.groups, which).mul(0.5).add(0.5).mul(GROUPED.more).add(GROUPED.least).toVar();
                     let rays: F = float(1);
                     RAYS.forEach((w, n2) => {
                       const ks = least.div(w.c);
-                      rays = rays.mul(float(1).add(exp(ks.mul(ks).mul(-0.5)).mul(group.mul(w.a * 0.5).add(w.a * 0.2)).mul(uneven(round, o.pieces[n2]!))));
+                      rays = rays.mul(float(1).add(exp(ks.mul(ks).mul(-0.5)).mul(strong.mul(w.a)).mul(uneven(round, o.pieces[n2]!, which.add(SALT.size * (n2 + 1))))));
                     });
                     glow.addAssign(o.contrast.mul(o.curtain.div(wide)).mul(rays).mul(ribbons));
                   });

@@ -427,3 +427,13 @@ test("from space the ovals go round with the world: a field's lean keeps its lon
   const pole = new Vector3(0, 0, 1).applyMatrix4(auroraTurn({ rel: [0, 0, 0], radius: 1 }, [0, 1, 0]));
   assert.ok(Math.abs(pole.y - 1) < 1e-9, "without axes of its own, by its pole");
 });
+
+test("no two curtains share the gaps in their rays, and rays never die out along one (AU4)", async () => {
+  const { uneven, GROUPED, RAYS, SALT } = await import("../src/aurora-curtains.ts");
+  const run = (salt: number) => Array.from({ length: 400 }, (_, i) => uneven(i / 400, 300, salt));
+  const same = (a: number[], b: number[]) => a.reduce((n, x, i) => n + (Math.abs(x - b[i]!) < 0.05 ? 1 : 0), 0) / a.length;
+  assert.ok(same(run(SALT.curtain), run(2 * SALT.curtain)) < 0.15);
+  assert.ok(same(run(SALT.curtain + SALT.size), run(SALT.curtain + 2 * SALT.size)) < 0.15);
+  assert.equal(uneven(0, 300, 5), uneven(1 - 1e-15, 300, 5), "the last meets the first");
+  assert.ok(GROUPED.least * Math.max(...RAYS.map((w) => w.a)) > 0.3);
+});

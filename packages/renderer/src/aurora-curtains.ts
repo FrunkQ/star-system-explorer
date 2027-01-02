@@ -123,6 +123,10 @@ export const RAYS: readonly { c: number; a: number }[] = [
 ];
 /** Rays stand in groups: their strength comes and goes over this many curtain widths. */
 export const GROUPS = 9.3;
+/** A ray's strength over its `a`, where its group is weakest and by how much it grows to where the group is strongest. */
+export const GROUPED = { least: 0.45, more: 0.7 };
+/** Where each curtain, and each size of ray in it, starts in the run of chance heights: no two share their gaps. */
+export const SALT = { curtain: 37, size: 101 };
 /** How many pieces of `c` curtain widths go round an oval: a whole number, so the last meets the first. */
 export const piecesRound = (o: Pick<AuroraOval, "colatitude" | "curtain">, c: number): number => Math.max(1, Math.round((2 * Math.PI * Math.sin(o.colatitude)) / (o.curtain * c)));
 /** Two ways square to the axis, fixed in the globe: places along an oval are counted from the first. */
@@ -139,13 +143,13 @@ const chance = (n: number): number => {
   p *= p + p;
   return fr(p) * 2 - 1;
 };
-/** Chance heights joined smoothly, `round` (0 to 1) of the way round `pieces` of them. */
-export const uneven = (round: number, pieces: number): number => {
+/** Chance heights joined smoothly, `round` (0 to 1) of the way round `pieces` of them, from the `salt`-th on. */
+export const uneven = (round: number, pieces: number, salt = 0): number => {
   const x = round * pieces;
   const n = Math.floor(x);
   const t = x - n;
   const k = t * t * (3 - 2 * t);
-  return chance(n % pieces) * (1 - k) + chance((n + 1) % pieces) * k;
+  return chance((n % pieces) + salt) * (1 - k) + chance(((n + 1) % pieces) + salt) * k;
 };
 /** Curtains' places across the oval: spread over this share of its width, each wandering by this share. */
 export const SPREAD = 0.85;
@@ -200,17 +204,18 @@ export function ovalLight(o: AuroraOval, axis: V, mid: V, p: V, seen = 0): numbe
     }
     const c = from(g) - o.colatitude;
     const wide = Math.hypot(o.curtain, seen * FWHM * 0.5);
-    let rays = 1;
     const [e1, e2] = roundFrom(axis);
     const turn = Math.atan2(dot(q, e2), dot(q, e1)) / (2 * Math.PI);
     const round = turn < 0 ? turn + 1 : turn;
-    const group = 1 + uneven(round, piecesRound(o, GROUPS));
-    for (const w of RAYS) rays *= 1 + (w.a * group * 0.5 + w.a * 0.2) * Math.exp(-0.5 * ((Math.PI * seen) / (o.curtain * w.c)) ** 2) * uneven(round, piecesRound(o, w.c));
     for (let i = 0; i < o.count; i++) {
       const at = o.width * (SPREAD * ((i + 0.5) / o.count - 0.5) + WANDER * Math.sin((1.7 / o.width) * dot(f, STRETCHES[1]!.dir) + 2.4 * i + WANDER_AT));
       let m = 1;
       for (const w of STRETCHES) m *= 1 + w.a * Math.sin((w.k / o.width) * dot(f, w.dir) + 1.9 * i + w.k);
       const x = (c - at) / (wide / FWHM);
+      const salt = SALT.curtain * (i + 1);
+      const strong = GROUPED.least + GROUPED.more * (0.5 + 0.5 * uneven(round, piecesRound(o, GROUPS), salt));
+      let rays = 1;
+      RAYS.forEach((w, j) => (rays *= 1 + w.a * strong * Math.exp(-0.5 * ((Math.PI * seen) / (o.curtain * w.c)) ** 2) * uneven(round, piecesRound(o, w.c), salt + SALT.size * (j + 1))));
       light += o.contrast * (o.curtain / wide) * m * rays * Math.exp(-0.5 * x * x);
     }
   }
