@@ -13,7 +13,7 @@
 </script>
 
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { isCloudBody, BLACK_HOLE, LIGHT_ASKED, reachStart, pressFrames, sayNumber, primaryOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, DEFAULT_VIEW, readShapes, skyStore, SKY_LIFT_SAYS, SKY_STEPS, type KeptSky, type SmallShape, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort, SKY_FILLS_SAYS } from "../../../ui-contract/src/index.ts";
   import { SYSTEM_CHART_CONTROLS } from "./controls.ts";
   import SkyCard from "./SkyCard.svelte";
@@ -852,6 +852,9 @@
   // (system-3d small-sample.ts), read once per system after the worlds' surfaces (they share the kernel), GM seat only.
   let smalls = $state<{ key: string; list: SmallSample[] } | null>(null);
   const smallsKept = new Map<string, SmallSample[]>();
+  /** False once this view has closed: a read still under way then asks for nothing more. */
+  let here = true;
+  onDestroy(() => (here = false));
   let smallsAsking = "";
   $effect(() => {
     const sys = scene.system;
@@ -863,10 +866,10 @@
     untrack(() =>
       void (async () => {
         const kept = smallsKept.get(sys);
-        const list = kept ?? (await readSmallSample(ctx.session as unknown as SmallReader, sys, belts, () => scene.system === sys && looksTrue));
+        const list = kept ?? (await readSmallSample(ctx.session as unknown as SmallReader, sys, belts, () => here && scene.system === sys && looksTrue));
         smallsAsking = "";
         // Cut short (another system, or True left): nothing kept, it is asked again next time.
-        if (scene.system !== sys || !looksTrue) return;
+        if (!here || scene.system !== sys || !looksTrue) return;
         smallsKept.set(sys, list);
         smalls = { key: sys, list };
       })(),
@@ -887,9 +890,9 @@
     auroraeAsking = key;
     untrack(() =>
       void (async () => {
-        const { map, holds } = await loadSystemAurorae(ctx.session as unknown as AuroraSystemReader, sys, worlds, () => scene.system === sys && looksTrue, day);
+        const { map, holds } = await loadSystemAurorae(ctx.session as unknown as AuroraSystemReader, sys, worlds, () => here && scene.system === sys && looksTrue, day);
         auroraeAsking = "";
-        if (scene.system !== sys || !looksTrue) return;
+        if (!here || scene.system !== sys || !looksTrue) return;
         aurorae = { key, holds, map };
       })(),
     );
@@ -909,9 +912,9 @@
     const subjects = scene.subjects;
     untrack(() =>
       void (async () => {
-        const map = await readShapes(ctx.session, sys, subjects, () => scene.system === sys && looksTrue);
+        const map = await readShapes(ctx.session, sys, subjects, () => here && scene.system === sys && looksTrue);
         lumpsAsking = "";
-        if (lumpKey !== key || !looksTrue) return;
+        if (!here || lumpKey !== key || !looksTrue) return;
         lumps = { key, map };
       })(),
     );
@@ -930,9 +933,9 @@
     ringsAsking = key;
     untrack(() =>
       void (async () => {
-        const list = ringsKept.get(key) ?? (await readRings(ctx.session as unknown as RingReader, plain, () => ringKey === key && looksTrue));
+        const list = ringsKept.get(key) ?? (await readRings(ctx.session as unknown as RingReader, plain, () => here && ringKey === key && looksTrue));
         ringsAsking = "";
-        if (ringKey !== key || !looksTrue) return;
+        if (!here || ringKey !== key || !looksTrue) return;
         ringsKept.set(key, list);
         kernelRings = { key, list };
       })(),
@@ -1058,7 +1061,9 @@
   $effect(() => {
     if (!looksTrue || !bodies3d.length) return;
     const sys = scene.system;
-    const top = bodies3d.find((b) => b.parent === null);
+    // As they are now: the answer may come after this view has closed.
+    const bodies = bodies3d;
+    const top = bodies.find((b) => b.parent === null);
     const teff = top?.t_k;
     const rs = top?.radius_m;
     if (!top || !teff || !rs) return;
@@ -1071,8 +1076,8 @@
     umbrasFor = key;
     // From the star: a body's own distance if it circles the star, else its parent's.
     const fromStar = (id: string) => {
-      let b = bodies3d.find((x) => x.id === id);
-      while (b && b.parent !== null && b.parent !== top.id) b = bodies3d.find((x) => x.id === b!.parent);
+      let b = bodies.find((x) => x.id === id);
+      while (b && b.parent !== null && b.parent !== top.id) b = bodies.find((x) => x.id === b!.parent);
       return b?.a_m ?? null;
     };
     void readUmbras(ctx.session as unknown as UmbraReader, sys, pairs, { teff_k: teff, radius_m: rs, distance_m: fromStar }).then((m) => {

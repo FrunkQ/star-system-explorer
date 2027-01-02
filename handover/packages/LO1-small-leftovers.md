@@ -17,3 +17,7 @@ Finished work that had never reached main, found by comparing every branch with 
 - An autosave that couldn't read the campaign from the engine gave up without a word, and it stayed unkept until the next
   change. It now asks again (0.6 s, then up to 10 s apart) and says so from the third failure (`readToKeep`,
   `campaign-store.ts`; `keep-again.test.ts`). Found by reading the code, not from a failure seen.
+- Local stars in True: a motion arrow is as clear as its star and is left out where the star can't be seen; the chosen
+  star's and the campaign's own always show (`local-stars.ts` `shown`, `LocalMap.svelte`).
+- The system picture's background reads (small bodies, auroras, lumps, rings) went on asking the kernel after it had closed,
+  and Svelte warned `derived_inert`: 409 times in one walk from a system to Local stars, none now (`SystemPicture.svelte` `here`).
