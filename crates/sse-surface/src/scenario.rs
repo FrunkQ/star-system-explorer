@@ -191,6 +191,7 @@ pub fn impacts_golden() -> serde_json::Value {
                 history: &hist,
                 water: &water,
                 pressure_bar: f.body.pressure_bar,
+                ice_km: crate::ice_ground::ice_depth_km(&f.body, &e),
                 plates: Some(&h),
                 ground: Some(crate::impacts::FloodGround(&flood)),
             };
@@ -227,6 +228,7 @@ pub fn regimes_golden() -> serde_json::Value {
             let e = envelope(&s, &f.body);
             let rot = (f.body.label == "Jupiter").then_some(9.93);
             let inp = RegimeInputs {
+                body: None,
                 rotation_hours: rot,
                 mass_earth: f.body.mass_earth,
                 impacts: None,
@@ -288,6 +290,7 @@ pub fn cover_golden() -> serde_json::Value {
         let inp = CoverInputs {
             air: Air::guess(&s.cover, &e, b.pressure_bar, true),
             water: true,
+            ice_km: crate::ice_ground::ice_depth_km(&b, &e),
             climate: &cl,
             life: 1.0,
             plates: Some(&h),
@@ -327,6 +330,7 @@ pub fn cover_golden() -> serde_json::Value {
             history: &hist,
             water: &water,
             pressure_bar: 0.0,
+            ice_km: crate::ice_ground::ice_depth_km(&b, &e),
             plates: None,
             ground: Some(crate::impacts::FloodGround(&flood)),
         };
@@ -341,6 +345,7 @@ pub fn cover_golden() -> serde_json::Value {
         let inp = CoverInputs {
             air: Air::guess(&s.cover, &e, 0.0, false),
             water: false,
+            ice_km: crate::ice_ground::ice_depth_km(&b, &e),
             climate: &cl,
             life: 0.0,
             plates: None,

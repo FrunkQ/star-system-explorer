@@ -148,6 +148,25 @@ export function searchUrls(codes: readonly string[], repo = REPORT_REPO): string
   return out;
 }
 
+// Looking for replies as the app opens is the person's choice, off until they tick it (OF1, 2 Jan 2027: nothing is asked
+// of anyone outside this device unasked). Opening Report a problem always looks.
+const LOOK = "sse4.reports.look";
+export function looksAtOpen(): boolean {
+  try {
+    return localStorage.getItem(LOOK) === "yes";
+  } catch {
+    return false;
+  }
+}
+export function lookAtOpen(on: boolean): void {
+  try {
+    if (on) localStorage.setItem(LOOK, "yes");
+    else localStorage.removeItem(LOOK);
+  } catch {
+    /* blocked storage: the choice is simply not kept */
+  }
+}
+
 /** How often the app asks GitHub, and how long a report is followed after it ends. */
 export const CHECK_EVERY_MS = 3 * 3600_000;
 export const FOLLOW_DAYS = 120;

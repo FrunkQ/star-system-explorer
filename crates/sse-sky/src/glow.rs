@@ -305,7 +305,8 @@ fn mix_of(lit: &[Vec<Lit>], weights: &[f64], share: ByAge, bands: usize) -> Mix 
             }
         }
         ClassLight {
-            abs_mag: v.into_iter().map(|(q, _)| q.abs_mag).collect(),
+            // A list of its own: made from `v` itself it would hold on to all of `v`'s room, three times what it fills.
+            abs_mag: v.iter().map(|(q, _)| q.abs_mag).collect(),
             faint,
         }
     };

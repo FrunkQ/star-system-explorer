@@ -25,7 +25,7 @@ const RB2: [&str; 21] = [
     "sse.ocean.wind_stress",
 ];
 
-fn physics(edit: Option<&str>) -> std::sync::Arc<sse_physics::Physics> {
+pub(crate) fn physics(edit: Option<&str>) -> std::sync::Arc<sse_physics::Physics> {
     let mut packs: Vec<sse_pack::PackManifest> = ["base-reference", "base-physics"]
         .iter()
         .map(|n| {

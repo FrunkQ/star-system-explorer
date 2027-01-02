@@ -1,63 +1,64 @@
-// SB4 part 2: comets in True from the kernel's activity (comet.ts).
+// SB5: comets in True from the kernel's own light (comet.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { comaSpot, cometNote, cometTails, ionColour, isActive, showing, tailGrains, type CometActivity } from "../src/comet.ts";
+import { readFileSync } from "node:fs";
+import { COMET_NIT, cometCloud, cometDrawn, cometNote, cometReach_m, hasLight, type CometLight } from "../src/comet.ts";
 
-// A CO2-driven member at 11.8 AU, as the kernel's small-bodies contract case answers (tests/golden/areas/small-bodies.jsonl).
-const co2: CometActivity = { r_au: 11.77, active: true, dominant: "co2", gas_kg_s: 69623, dust_kg_s: 69623, coma_km: 17159908, dust_tail_km: 7990, ion_tail_km: 2.77e10 };
+// A five-kilometre comet at its closest to its star, as the kernel answers (the small-bodies contract case).
+const comet = (() => {
+  const file = new URL("../../../tests/golden/areas/small-bodies.jsonl", import.meta.url);
+  const line = readFileSync(file, "utf8").split("\n").find((l) => l.includes('"comet_lit"'))!;
+  return (JSON.parse(line) as { comet: CometLight }).comet;
+})();
+const stand = { key: "k", lux: 1e5, star_rgb: [1, 1, 1] as const, place: (p: [number, number, number]) => p, per_nit: 0 };
+const y = (rgb: Float32Array, i: number) => 0.2126 * rgb[3 * i]! + 0.7152 * rgb[3 * i + 1]! + 0.0722 * rgb[3 * i + 2]!;
 
-test("a quiet body draws nothing; an active one draws a coma and both tails", () => {
-  assert.equal(isActive({ ...co2, active: false }), false);
-  assert.equal(isActive({ ...co2, gas_kg_s: 0.5, dust_kg_s: 0.5 }), false, "under a kilogram a second is too faint to show");
-  const quiet = cometTails({ ...co2, active: false });
-  assert.equal(quiet.dust.length + quiet.ion.length, 0);
-  const t = cometTails(co2);
-  assert.ok(t.dust.length > 0 && t.ion.length > 0);
+test("every cloud keeps the light the kernel gives it, whatever the drawing's scale", () => {
+  assert.ok(hasLight(comet));
+  for (const k of [1, 1e-9]) {
+    const d = cometDrawn(comet, { ...stand, place: (p) => [p[0] * k, p[1] * k, p[2] * k] });
+    comet.puffs.forEach((p, i) => {
+      if (p.of !== "dust") return;
+      // Whole light = luminance at the middle × 8π²σ² (gpu-light-cloud.ts), in metres.
+      const sigma_m = d.sigma[i]! / k;
+      const lumens = y(d.rgb, i) * 8 * Math.PI ** 2 * sigma_m ** 2;
+      const want = 4 * Math.PI * p.light * 1e5;
+      assert.ok(Math.abs(lumens / want - 1) < 1e-3, `${p.of} ${i}: ${lumens} lm, the kernel gives ${want}`);
+    });
+  }
 });
 
-test("each tail reaches the kernel's length and no further, straight away from the star", () => {
-  const t = cometTails(co2);
-  let maxDust = 0;
-  let maxIon = 0;
-  for (let i = 0; i < t.dust.length; i += 3) (maxDust = Math.max(maxDust, t.dust[i]!)), assert.ok(t.dust[i]! > 0, "every grain is on the side away from the star");
-  for (let i = 0; i < t.ion.length; i += 3) maxIon = Math.max(maxIon, t.ion[i]!);
-  assert.ok(maxDust <= 7990e3 && maxDust > 0.8 * 7990e3, `dust tail ${maxDust} m`);
-  assert.ok(maxIon <= 2.77e13 && maxIon > 0.8 * 2.77e13, `ion tail ${maxIon} m`);
+test("a round cloud of gas stays round and a stretched one keeps its shape to scale", () => {
+  const d = cometDrawn(comet, stand);
+  comet.puffs.forEach((p, i) => p.spread_m2.forEach((s, c) => assert.ok(Math.abs(d.shape[6 * i + c]! - s) <= 1e-3 * Math.max(...p.spread_m2.slice(0, 3)), `${i} ${c}`)));
 });
 
-test("grains thin out along a tail as one over the distance from the head (equal numbers in each factor of ten)", () => {
-  const L = 1e10;
-  const g = tailGrains(L, 1e7, 6000, 5);
-  const s0 = Math.min(L * 1e-3, 1e6);
-  const decades = Math.log10(L / s0);
-  const lower = [...Array(6000).keys()].filter((i) => g[i * 3]! < s0 * 10 ** (decades / 2)).length;
-  // Half the decades hold half the grains under 1/s; under an even spread the first half would hold under 1%.
-  assert.ok(Math.abs(lower / 6000 - 0.5) < 0.05, `share in the first half of the decades ${lower / 6000}`);
-  for (let i = 0; i < 6000; i++) assert.ok(Math.hypot(g[i * 3 + 1]!, g[i * 3 + 2]!) <= 1e7 + 1e-6, "within the tail's width");
+test("the gas tail lies straight away from the star and what glows has its own colour", () => {
+  const r = comet.r_m;
+  const far = comet.puffs.filter((p) => p.of === "h2o+").sort((a, b) => Math.hypot(...b.at_m) - Math.hypot(...a.at_m))[0]!;
+  const cos = (far.at_m[0] * r[0] + far.at_m[1] * r[1] + far.at_m[2] * r[2]) / Math.hypot(...far.at_m) / Math.hypot(...r);
+  assert.ok(cos > 0.97, `${cos}`);
+  const d = cometDrawn(comet, stand);
+  const c2 = comet.puffs.findIndex((p) => p.of === "c2");
+  assert.ok(d.rgb[3 * c2 + 1]! > d.rgb[3 * c2]! && d.rgb[3 * c2 + 1]! > d.rgb[3 * c2 + 2]!, "a coma's carbon glows green");
+  // Halley's gas tail: 3.5 watts of carbon monoxide's violet to each of water's red. The eye's luminance is nearly all
+  // the red's, yet the light is violet.
+  const ions = comet.puffs.filter((p) => p.of === "h2o+").slice(0, 1).flatMap((p) => [p, { ...p, of: "co+", light: 3.5 * p.light }]);
+  const two = cometDrawn({ ...comet, glow_nm: { "h2o+": [[615, 1]], "co+": [[426, 0.6], [470, 0.4]] }, puffs: ions }, stand);
+  const [red, green, blue] = [0, 1, 2].map((k) => two.rgb[k]! + two.rgb[3 + k]!) as [number, number, number];
+  assert.ok(blue > red && red > green, `${[red, green, blue]}`);
 });
 
-test("brighter with more production, on a log scale capped at full", () => {
-  assert.equal(showing(1), 0);
-  assert.ok(showing(1e3) > showing(10));
-  assert.equal(showing(1e9), 1);
-  assert.ok(Math.abs(showing(1e3) - 0.5) < 1e-9);
+test("one exposure for every comet, and its reach is where it is still seen", () => {
+  const faint = { ...comet, puffs: comet.puffs.map((p) => ({ ...p, light: p.light / 1000 })) };
+  assert.equal(cometDrawn(comet, stand).scale, 1 / COMET_NIT);
+  assert.equal(cometDrawn(faint, stand).scale, 1 / COMET_NIT, "a faint comet is not lifted to look like a great one");
+  assert.ok(cometReach_m(faint, 1e5) < cometReach_m(comet, 1e5));
+  const c = cometCloud(cometDrawn(comet, stand), [2, 4, 6], 2, 1e-6);
+  assert.deepEqual([c.origin, c.size], [[-1, -2, -3], 2]);
 });
 
-test("the ion tail is blue for a CO or CO2 comet and warmer for a water one", () => {
-  const blue = ionColour(co2);
-  assert.ok(blue[2] > blue[0], `CO+ ${blue}`);
-  const water = ionColour({ ...co2, dominant: "h2o" });
-  assert.ok(water[0] > water[2], `H2O+ ${water}`);
-});
-
-test("the coma falls off from its centre and is dark at its edge", () => {
-  // The coma's light falls as one over the distance: nested emitters, each octave of radius holding light in
-  // proportion to its size; their middles add to the strength.
-  const p = comaSpot("c", [0, 0, 0], 2, [1, 1, 1], 0.8);
-  const at = (r: number) => p.parts.reduce((s, q) => s + q.rgb[0] * Math.exp(-(r * r) / (2 * q.sigma * q.sigma)), 0);
-  assert.ok(Math.abs(at(0) - 0.8) < 1e-12);
-  assert.ok(at(0.02) > at(0.05) && at(0.05) > at(0.2));
-  // Between the inner and outer widths the fall is near 1/ρ: twice as far, about half as bright.
-  assert.ok(Math.abs(at(0.1) / at(0.05) - 0.5) < 0.15, `${at(0.1) / at(0.05)}`);
-  assert.match(cometNote("Belt, 10th largest", co2), /carbon dioxide/);
+test("its words say what it gives off", () => {
+  assert.match(cometNote("Halley", comet, 1e5), /^Halley is awake: its water ice turns to gas at .* a second and carries off .* of dust\./);
+  assert.equal(cometNote("Halley", { ...comet, puffs: [] }, 1e5), "");
 });

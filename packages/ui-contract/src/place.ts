@@ -82,7 +82,7 @@ export interface Arrive {
   heading_deg?: number;
   pitch_deg?: number;
   /** Where the zoom came down from, to go back up to past the top of the hover (never in a link). */
-  back?: { place: Place; camera?: import("./pose.ts").Pose };
+  back?: { place: Place; camera?: import("./pose.ts").Pose; /** Something was chosen there, its card open. */ chosen?: boolean };
 }
 
 /** The place that puts the eye over a site on a world's ground (Land), without the descent: see `Arrive`. */

@@ -191,6 +191,18 @@ def fitted(pid, name, kind, length, area, about):
             "scale": {**FIXED, "src": "fits the body it lies on"}, "credit": "authored", **FLEW}
 
 
+def tiled(part):
+    """The heat the tiles take: the figure the ship's landing has always been flown with."""
+    part["figures"]["max_heat_flux_w_m2"] = fig(1.5e6, "W/m2", "ours", "our guess: the tiles and the blanket under them come back from orbit whole; SpaceX has not published what they take", "authored")
+    return part
+
+
+def steel(part):
+    """The heat a bare steel hull sheds, glowing at the hottest its metal bears: 0.8 x 5.670e-8 x 1143^4."""
+    part["figures"]["max_heat_flux_w_m2"] = fig(77400.0, "W/m2", "ours", "a bare stainless hull glowing at 1,143 K, the usual limit of 304 steel heated now and then in air (870 C), at an emissivity of 0.8 for oxidised steel: both from memory, unverified", "derived")
+    return part
+
+
 def engine(pid, name, radius, figures, why):
     return {"id": pid, "name": name, "kind": "engine", "alone": False, "cooled": True, "figures": figures, "points": [pt("mount", "front", [BELL_L, 0, 0], [1, 0, 0], 1.0, ("propellant", "power"))],
             "shape": {"hint": "lathe", "length_m": BELL_L, "radius_m": radius, "profile": [[0, 1], [0.62, 0.4], [1, 0.4]], "shape_src": why}, "scale": FIXED, "mix": CH4, "energy_from": "fuel", "credit": "authored", **FLEW}
@@ -199,15 +211,16 @@ def engine(pid, name, radius, figures, why):
 def parts():
     push, g = SEA_N, 9.80665e-3
     speed = lambda isp, where: fig(isp * g, "km s-1", WIKI, f"{isp} s {where}; SpaceX has not published the figure for this engine", check="unverified")
+    swivel = lambda deg, why: fig(deg, "deg", "ours", why, "authored")
     out = [
-        (body("starship-v3-hull", "Starship V3 hull and tanks", BODY_L, SHIP_LINE, {
+        (steel(body("starship-v3-hull", "Starship V3 hull and tanks", BODY_L, SHIP_LINE, {
             "dry_t": fig(DRY, "t", GCAT, "GCAT's weight for the third ship with its tanks empty; it varies by ship, and SpaceX has not published one"),
-            "propellant_t": fig(TANKFUL, "t", SPACEX, "the ship's published tankful")}, (CATCH_X - 0.27, width_at(CATCH_X))), ship_hull),
-        (fitted("starship-v3-tiles", "Heat tiles, belly side", "shield", BODY_L, belly_m2(), "the belly half of the hull, as the ship is tiled"), ship_tiles),
+            "propellant_t": fig(TANKFUL, "t", SPACEX, "the ship's published tankful")}, (CATCH_X - 0.27, width_at(CATCH_X)))), ship_hull),
+        (tiled(fitted("starship-v3-tiles", "Heat tiles, belly side", "shield", BODY_L, belly_m2(), "the belly half of the hull, as the ship is tiled")), ship_tiles),
         (fitted("starship-v3-flaps", "Four flaps", "shell", BODY_L, 100.0, "two big flaps at the stern and two small ones by the nose, measured off SpaceX's side view"), ship_flaps),
-        (body("super-heavy-v3-hull", "Super Heavy V3 hull and tanks", TANK_L, [[0, 1], [1, 1]], {
+        (steel(body("super-heavy-v3-hull", "Super Heavy V3 hull and tanks", TANK_L, [[0, 1], [1, 1]], {
             "dry_t": fig(BOOSTER_DRY, "t", GCAT, "GCAT's weight for the third booster, empty"),
-            "propellant_t": fig(BOOSTER_TANKFUL, "t", SPACEX, "the booster's published tankful")}, (FIN_X - 1.55, R)), booster_hull),
+            "propellant_t": fig(BOOSTER_TANKFUL, "t", SPACEX, "the booster's published tankful")}, (FIN_X - 1.55, R))), booster_hull),
         (fitted("super-heavy-v3-fins", "Three grid fins", "shell", FIN_L, 3 * FIN_REACH * FIN_WIDE, "three fixed fins, sunk back from the front of the hull to where they stand; size and place measured off SpaceX's side view"), fin_grid),
         ({"id": "super-heavy-v3-ring", "name": "Hot-staging ring", "kind": "shell", "alone": False, "figures": {"area_m2": fig(2 * math.pi * R * RING_L, "m2", "geometry", "round the ring", "derived")},
           "points": [pt("front", "front", [RING_L, 0, 0], [1, 0, 0]), pt("behind", "behind", [0, 0, 0], [-1, 0, 0])],
@@ -215,10 +228,10 @@ def parts():
           "scale": FIXED, "credit": "authored", **FLEW}, hot_stage),
         (engine("raptor-3-sea", "Raptor 3, sea level", 0.65, {
             "thrust_n": fig(push * 350 / 327, "N", SPACEX, "its sea-level push, raised as its exhaust speeds up with no air round it", "derived"),
-            "exhaust_km_s": speed(350, "with no air round it"), "thrust_sea_n": fig(push, "N", SPACEX, "250 tonnes of push at sea level"), "exhaust_sea_km_s": speed(327, "at sea level")},
+            "exhaust_km_s": speed(350, "with no air round it"), "thrust_sea_n": fig(push, "N", SPACEX, "250 tonnes of push at sea level"), "exhaust_sea_km_s": speed(327, "at sea level"), "swivel_deg": swivel(15, "about 15 degrees, as SpaceX has said of the engine; from memory, unverified")},
             "the bell below its mount; its mouth 1.3 m across, as Wikipedia lists the engine"), lambda: raptor(0.65)),
         (engine("raptor-3-vacuum", "Raptor 3, vacuum", 1.15, {
-            "thrust_n": fig(VACUUM_N, "N", SPACEX, "what is left of the ship's published 1,600 tonnes of push once its three other engines are taken off; GCAT lists 255 tonnes", "derived"), "exhaust_km_s": speed(380, "with no air round it")},
+            "thrust_n": fig(VACUUM_N, "N", SPACEX, "what is left of the ship's published 1,600 tonnes of push once its three other engines are taken off; GCAT lists 255 tonnes", "derived"), "exhaust_km_s": speed(380, "with no air round it"), "swivel_deg": swivel(0, "fixed in its mount")},
             "the bell below its mount; its mouth 2.3 m across is estimated, as no width is published"), lambda: raptor(1.15)),
     ]
     return [{**p, "form": shape()} for p, shape in out]

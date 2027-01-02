@@ -85,7 +85,12 @@ pub fn elapsed_myr(ch: &Chronicle) -> f64 {
 /// is read there), so a date reads it `at - present_s` later. A span, so the
 /// double is fine at galaxy scale.
 pub fn galaxy_myr(now_myr: f64, at_s: i64) -> f64 {
-    now_myr + at_s.saturating_sub(present_s()) as f64 / JULIAN_YEAR_S / 1.0e6
+    in_galaxy(now_myr, at_s)
+}
+
+/// A date of the clock on the galaxy's own history, whose present is `now`, in its million years.
+pub fn in_galaxy(now: f64, at_s: i64) -> f64 {
+    now + at_s.saturating_sub(present_s()) as f64 / JULIAN_YEAR_S / 1.0e6
 }
 
 /// A galaxy line's time at the campaign's now, Myr after the origin.
@@ -151,4 +156,12 @@ pub fn timeless_set(
         ..author_event(kind, UniverseTime::ORIGIN, ch.next_stamp(), set, publisher)
     };
     Event::new(body).map_err(|e| format!("{e}"))
+}
+
+// plumbing: a date as the weather counts it; the whole days are counted as integers, so none are lost to rounding.
+/// Days from the universe's origin to a date, as the weather op's `day`.
+pub(crate) fn weather_day(at_s: i64) -> f64 {
+    let day_s = sse_core::sheet::DAY as i64;
+    let (days, rest) = (at_s.div_euclid(day_s), at_s.rem_euclid(day_s));
+    days as f64 + rest as f64 / sse_core::sheet::DAY
 }

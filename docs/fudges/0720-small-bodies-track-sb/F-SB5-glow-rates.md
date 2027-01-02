@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-SB5-glow-rates | pack `comet.radicals`, `comet.volatiles[].ion` | How fast water, CO2 and CO lose an electron near the Sun (3.3e-7, 6.6e-7, 3.8e-7 a second), how much C2 a water-rich comet makes, how long it takes and lasts, and the light of C2 and H2O+ are recalled survey values, each in one band. Only CO+'s bands are read from their source (Rousselot et al. 2024, table 1). CN and NH2 are left out | The tables that hold them could not be opened here | Huebner and Mukherjee 2015 for the rates; A'Hearn et al. 1995 for C2; Lutz 1987 for H2O+; each band of each | Values not checked |

@@ -1,0 +1,236 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.eruption-sunlit",
+  "version": "0.1.0",
+  "hook": "surface.eruption-sunlit",
+  "starts": [
+    {
+      "at": "vent.worked",
+      "when": {
+        "if": "range",
+        "field": "eruption.sunlight",
+        "above": 0
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "name": "sunlight",
+      "kind": "eruption.sunlight"
+    },
+    {
+      "name": "ice_depth",
+      "kind": "eruption.ice_depth"
+    },
+    {
+      "name": "ice_temperature",
+      "kind": "climate.surface_temperature"
+    },
+    {
+      "name": "boil_heat",
+      "kind": "material.latent_heat"
+    },
+    {
+      "name": "molar_mass",
+      "kind": "material.molar_mass"
+    },
+    {
+      "name": "pressure",
+      "kind": "atmosphere.surface_pressure"
+    },
+    {
+      "name": "catch_draw",
+      "kind": "surface.vent_draw"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "warm",
+      "atom": "sse.eruption.sunlit_ice"
+    },
+    {
+      "id": "dust",
+      "atom": "sse.eruption.dark_grains"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.sunlight",
+      "to": "warm.sunlight"
+    },
+    {
+      "from": "in.ice_depth",
+      "to": "warm.ice_depth"
+    },
+    {
+      "from": "in.ice_temperature",
+      "to": "warm.ice_temperature"
+    },
+    {
+      "from": "in.boil_heat",
+      "to": "warm.boil_heat"
+    },
+    {
+      "from": "in.molar_mass",
+      "to": "warm.molar_mass"
+    },
+    {
+      "from": "in.pressure",
+      "to": "warm.pressure"
+    },
+    {
+      "from": "in.catch_draw",
+      "to": "warm.catch_draw"
+    },
+    {
+      "from": "warm.style",
+      "to": "dust.style"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "sunlit_vent.style",
+      "from": "warm.style"
+    },
+    {
+      "kind": "sunlit_vent.gas_temperature",
+      "from": "warm.gas_temperature"
+    },
+    {
+      "kind": "sunlit_vent.held_pressure",
+      "from": "warm.held_pressure"
+    },
+    {
+      "kind": "sunlit_vent.gas_in_jet",
+      "from": "warm.gas_in_jet"
+    },
+    {
+      "kind": "sunlit_vent.gas_flow",
+      "from": "warm.gas_flow"
+    },
+    {
+      "kind": "sunlit_vent.dust_share",
+      "from": "warm.dust_share"
+    },
+    {
+      "kind": "sunlit_vent.grain_radius",
+      "from": "warm.grain_radius"
+    },
+    {
+      "kind": "sunlit_vent.grain_bends",
+      "from": "dust.grain_bends"
+    },
+    {
+      "kind": "sunlit_vent.grain_density",
+      "from": "dust.grain_density"
+    },
+    {
+      "kind": "sunlit_vent.grain_lag",
+      "from": "dust.grain_lag"
+    },
+    {
+      "kind": "sunlit_vent.cone",
+      "from": "dust.cone"
+    },
+    {
+      "kind": "sunlit_vent.whiteness",
+      "from": "dust.whiteness"
+    },
+    {
+      "kind": "eruption.warming",
+      "from": "warm.warming"
+    }
+  ],
+  "tests": [
+    {
+      "name": "Triton: weak sunlight under clear nitrogen ice warms the ground by about 4 degrees, which drives out several hundred kilograms of gas a second (Soderblom et al. 1990)",
+      "inputs": {
+        "sunlight": {
+          "value": 0.85,
+          "unit": "w_m2"
+        },
+        "ice_depth": {
+          "value": 3.0,
+          "unit": "m"
+        },
+        "ice_temperature": {
+          "value": 38.0,
+          "unit": "k"
+        },
+        "boil_heat": {
+          "value": 250000.0,
+          "unit": "j_kg"
+        },
+        "molar_mass": {
+          "value": 0.028,
+          "unit": "kg_mol"
+        },
+        "pressure": {
+          "value": 1.4,
+          "unit": "pa"
+        },
+        "catch_draw": {
+          "value": 0.8,
+          "unit": "one"
+        }
+      },
+      "expect": {
+        "sunlit_vent.style": {
+          "value": 4.0,
+          "unit": "one",
+          "tol": 0.001
+        },
+        "sunlit_vent.gas_temperature": {
+          "value": 42.0,
+          "unit": "k",
+          "tol": 1.0
+        },
+        "sunlit_vent.gas_flow": {
+          "value": 300.0,
+          "unit": "kg_s",
+          "tol": 150.0
+        }
+      }
+    },
+    {
+      "name": "A tenth of the sunlight does not break the ice",
+      "inputs": {
+        "sunlight": {
+          "value": 0.085,
+          "unit": "w_m2"
+        },
+        "ice_depth": {
+          "value": 3.0,
+          "unit": "m"
+        },
+        "ice_temperature": {
+          "value": 38.0,
+          "unit": "k"
+        },
+        "boil_heat": {
+          "value": 250000.0,
+          "unit": "j_kg"
+        },
+        "molar_mass": {
+          "value": 0.028,
+          "unit": "kg_mol"
+        },
+        "pressure": {
+          "value": 1.4,
+          "unit": "pa"
+        },
+        "catch_draw": {
+          "value": 0.8,
+          "unit": "one"
+        }
+      },
+      "expect": {
+        "sunlit_vent.style": {
+          "value": 0.0,
+          "unit": "one",
+          "tol": 0.001
+        }
+      }
+    }
+  ]
+}

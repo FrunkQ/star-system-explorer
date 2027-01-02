@@ -24,7 +24,7 @@ sys.path.append(str(ROOT / "scripts" / "spaceflight"))
 import starship as v3  # noqa: E402
 
 CRAFT = "fan.starship-to-mars-craft"
-VERSION = "0.1.3"
+VERSION = "0.1.4"
 SAID, OURS = "planned", "estimated"
 SRC = {SAID: "spacex-plan", OURS: "estimate"}
 
@@ -47,7 +47,7 @@ V4_SEA_N, V4_VAC_N = 10000 / 33 * 9806.65 * 350 / 327, (2700 - 3 * 10000 / 33) /
 V4_S = (3 * V4_SEA_N + 6 * V4_VAC_N) / (3 * V4_SEA_N / SEA_S + 6 * V4_VAC_N / VAC_S)
 # What a landing on Mars takes, tonnes, as the app flies it (the test holds these), and what is kept over for course
 # fixes and a poor day.
-LAND = {"ship": 55.0, "crew": 38.0, "mars-ship": 50.0, "v4": 94.0}
+LAND = {"ship": 58.0, "crew": 40.0, "mars-ship": 53.0, "v4": 100.0}
 FIX_KM_S, SPARE = 0.05, 1.10
 # Off Mars and straight on for Earth, and what the ship keeps for the trip and its landing on Earth.
 HOME_KM_S, HOME_KEEP, HOME_CARGO = 6.1, 25.0, 20.0

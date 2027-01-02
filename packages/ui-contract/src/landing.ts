@@ -62,6 +62,8 @@ export interface DescentSample {
   heat_w_cm2: number;
   phase: string;
   thrust: number;
+  /** How far a winged craft's nose is above the wind it meets (LA3). */
+  nose_up_deg?: number;
 }
 
 /** Rough air between two heights above the site, 0 still to 1 the worst: the weather column's bands. */
@@ -102,12 +104,17 @@ export interface DescentPlan {
   air_at_site: { density_kg_m3: number; sound_m_s: number; gas: string | null };
   gravity_m_s2: number;
   hazards: DescentHazard[];
+  /** Only for a craft judged from its own parts: whether it can land here, in plain words, and the most propellant it can bring down. */
+  can_land?: { can: "yes" | "no" | "unknown"; words: string; fails?: { asks: string; why: string }[]; propellant_kg: number; /** The one part of its build that comes down, where the rest is left behind. */ only?: string };
+  /** Only for a craft with a gas bag (LA5): whether the bag holds it up over this spot, and where. */
+  held_up?: { words: string; held: { is: "floats" | "too_heavy" | "too_hot"; [k: string]: unknown } };
   /** The deck it was asked to come down on, as asked. */
   deck?: LandingDeck;
   /** landed, landed-on-a-bad-site, hard-landing, crash, burned-up, out-of-fuel, still-descending. */
   verdict: string;
   descent: {
-    outcome: { result: string; touchdown_m_s: number; duration_s: number; peak_g: number; peak_heat_w_cm2: number; propellant_used_kg: number; downrange_km: number; method: string; needs_engines: boolean; why: string[]; chute_terminal_m_s?: number };
+    /** `roll`: it came down on wings and wheels (LA3), and `touchdown_m_s` is how fast it sank. */
+    outcome: { result: string; touchdown_m_s: number; duration_s: number; peak_g: number; peak_heat_w_cm2: number; propellant_used_kg: number; downrange_km: number; method: string; needs_engines: boolean; why: string[]; chute_terminal_m_s?: number; roll?: { speed_m_s: number; distance_m: number; seconds: number; approach_m_s: number; approach_deg: number; slowest_m_s: number; wheels_speed_m_s: number } };
     events: DescentEvent[];
     telemetry: DescentSample[];
   };
@@ -300,6 +307,8 @@ export interface LandingDeck {
   rated_kg: number;
   radius_m: number;
   height_m: number;
+  /** It takes hold of what comes down (a tower's arms): the craft needs nothing of its own to stand on. */
+  catches?: boolean;
 }
 
 /** A rocket on its pad at the site, or leaving it (LP3): what a seat needs to draw and fly the same one. */

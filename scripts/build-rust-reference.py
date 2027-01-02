@@ -102,6 +102,7 @@ def build():
     # A few phase properties every crate reaches for, per substance that has
     # them (the reader holds the rest).
     for prop, doc in [("triple_point_k", "Triple point temperature, K"), ("triple_point_pa", "Triple point pressure, Pa"),
+                      ("critical_point_k", "Critical point temperature, K"),
                       ("density_solid", "Density of the solid at its reference state, kg/m3"),
                       ("density_liquid", "Density of the liquid at its reference state, kg/m3"),
                       ("latent_vaporisation", "Latent heat of vaporisation, J/kg"),

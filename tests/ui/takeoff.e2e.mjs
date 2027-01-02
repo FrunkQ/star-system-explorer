@@ -66,7 +66,13 @@ try {
   // On its pad: what it will do is said before it goes.
   await gm.locator("[data-rockets-open]").click();
   await gm.locator("[data-rocket-pick]").waitFor({ timeout: 60000 });
+  // A rocket whose record lists no fairing is given one, and the panel says so.
+  await gm.locator("[data-rocket-find]").fill("Falcon 9 (FT5)");
+  await gm.locator("[data-rocket-worked-out]").waitFor();
+  await gm.locator("[data-rocket-find]").fill("Saturn V");
+  assert.ok(!(await gm.locator("[data-rocket-pick] option").allInnerTexts()).includes("Saturn V"), "the bare Saturn V gives way to the whole one");
   await gm.locator("[data-rocket-find]").fill("Saturn V with");
+  assert.equal(await gm.locator("[data-rocket-worked-out]").count(), 0, "Apollo's top is recorded");
   await gm.locator("[data-rocket-stand]").click();
   // Too long says which was late: the kernel's climb (data-rocket is still "standing") or the picture (not drawn).
   await gm.waitForSelector(`${S}[data-rocket='ready'][data-rocket-drawn]`, { timeout: 60000 }).catch(async () => assert.fail(`not on its pad after 60 s: ${JSON.stringify(await gm.locator(S).evaluate((e) => ({ rocket: e.getAttribute("data-rocket"), drawn: e.getAttribute("data-rocket-drawn"), says: e.querySelector("[data-rocket-says]")?.textContent ?? null })))}`));
@@ -87,7 +93,7 @@ try {
   assert.equal(await gm.locator(".sound").first().getAttribute("data-started"), "true", "sound is on by default");
   const heard = (p) => p.evaluate(() => { const h = globalThis.sseHeard(); return h && { from: h.now.flight?.heard, burns: (h.now.flight?.burn ?? []).some((b) => b > 0), rate: h.now.rate, engines: h.place.craft?.engines.length, air: h.place.air.density_kg_m3 }; });
   const seen = [];
-  for (const u of [0.08, 0.2, 0.42]) {
+  for (const u of [0.05, 0.126, 0.265]) {
     await slide("data-takeoff-at", u);
     await gm.waitForFunction((v) => Math.abs((JSON.parse(document.querySelector("[data-surface]").getAttribute("data-film-now") ?? "{}").u ?? -1) - v) < 0.002, u, { timeout: 15000 });
     seen.push(await now(gm));
@@ -102,9 +108,9 @@ try {
   assert.equal(loud.rate, 0, "stopped, it is silent");
 
   // The players' screen: the same moment, from the view the game master picks.
-  await slide("data-takeoff-at", 0.42);
+  await slide("data-takeoff-at", 0.265);
   await gm.locator('[data-takeoff-view="beside"]').click();
-  await pl.waitForFunction(() => { const f = JSON.parse(document.querySelector("[data-surface]").getAttribute("data-film-now") ?? "{}"); return f.camera === "beside" && Math.abs(f.u - 0.42) < 0.01; }, null, { timeout: 20000 }).catch(async () => assert.fail(`the player is at ${JSON.stringify(await now(pl))} (${await pl.locator(S).evaluate((e) => ['data-rocket', 'data-phase', 'data-rocket-drawn'].map((k) => e.getAttribute(k)).join(' '))}), the game master at ${JSON.stringify(await now(gm))}`));
+  await pl.waitForFunction(() => { const f = JSON.parse(document.querySelector("[data-surface]").getAttribute("data-film-now") ?? "{}"); return f.camera === "beside" && Math.abs(f.u - 0.265) < 0.01; }, null, { timeout: 20000 }).catch(async () => assert.fail(`the player is at ${JSON.stringify(await now(pl))} (${await pl.locator(S).evaluate((e) => ['data-rocket', 'data-phase', 'data-rocket-drawn'].map((k) => e.getAttribute(k)).join(' '))}), the game master at ${JSON.stringify(await now(gm))}`));
   assert.equal(Math.round((await now(pl)).altitude_m / 50), Math.round((await now(gm)).altitude_m / 50), "worked out alike on both kernels");
   await shot(pl, "takeoff-3-player");
   for (const p of [gm, pl]) assert.equal((await heard(p)).from, "alongside", "the camera flies beside it, and both screens hear it from there");
@@ -119,12 +125,12 @@ try {
   assert.equal(await marks(gm).count(), 0, "nothing said of a film that is stopped");
   await speedMarks(false);
   await gm.locator('[data-takeoff-view="film"]').click();
-  await slide("data-takeoff-at", 0.36);
+  await slide("data-takeoff-at", 0.228);
   await slide("data-takeoff-pace", 1);
-  await gm.waitForFunction(() => (JSON.parse(document.querySelector("[data-surface]").getAttribute("data-film-now") ?? "{}").u ?? 0) > 0.375, null, { timeout: 20000 });
+  await gm.waitForFunction(() => (JSON.parse(document.querySelector("[data-surface]").getAttribute("data-film-now") ?? "{}").u ?? 0) > 0.237, null, { timeout: 20000 });
   assert.equal(await marks(gm).count(), 0, "turned off, it stays off while the film runs");
   await speedMarks(true);
-  await slide("data-takeoff-at", 0.36);
+  await slide("data-takeoff-at", 0.228);
   for (const p of [gm, pl]) await marks(p).waitFor({ timeout: 20000 });
   assert.match(await marks(gm).getAttribute("data-speed-mark"), /^×[2-8]$/);
   await shot(gm, "takeoff-6-speed-mark");
