@@ -3033,32 +3033,33 @@ pub(crate) fn ground_of(
     ))
 }
 
-/// A world's Orbit-level ground atlas as the globe draws it: the options
-/// its system gives, at the system's date.
-fn orbit_ground(
-    s: &sse_surface::SurfaceSettings,
-    facts: &Facts,
+/// The record of a world's Orbit-level ground atlas as the globe draws it: the options its system gives, filled into
+/// `opts` and lent to it, at the system's date.
+#[allow(clippy::too_many_arguments)]
+fn orbit_ask<'a>(
+    s: &'a sse_surface::SurfaceSettings,
+    facts: &'a Facts,
     bodies: &[sse_surface::Body],
     envelopes: &[sse_surface::SurfaceEnvelope],
-    b: &sse_surface::Body,
-    seed: &Seed,
+    b: &'a sse_surface::Body,
+    seed: &'a Seed,
     shift_gyr: f64,
-) -> sse_kept::Keyed<Result<sse_surface::survey::Survey, String>> {
-    let mut opts = sse_surface::survey::SurveyOptions::default();
-    ground_opts(&mut opts, s, facts, bodies, envelopes, b, seed);
-    ground_of(
+    opts: &'a mut sse_surface::survey::SurveyOptions,
+) -> sse_surface::kept::AtlasAsk<'a> {
+    ground_opts(opts, s, facts, bodies, envelopes, b, seed);
+    sse_surface::kept::AtlasAsk::new(
         s,
         sse_surface::detail::Level::Orbit,
         b,
         seed,
         (b.age_gyr + shift_gyr).max(0.0),
-        &opts,
+        opts,
         measured_id(facts.get(&b.address)),
     )
 }
 
 /// KR2c: the key of what a world's picture is drawn from: its Orbit atlas's
-/// key in the store (the record [`orbit_ground`] asks with: settings, seed,
+/// key in the store (the record [`orbit_ask`] asks with: settings, seed,
 /// snapped date and options: every fact the ground reads, at the atlas's
 /// grain) and its surface record `v`. Not the raw facts: those age every
 /// second (a meteoroid flux moves at its last digit in a day), so hashing them
@@ -3076,17 +3077,8 @@ fn picture_key(
     v: &serde_json::Value,
 ) -> Option<String> {
     let mut opts = sse_surface::survey::SurveyOptions::default();
-    ground_opts(&mut opts, s, facts, bodies, envelopes, b, seed);
-    let atlas =
-        sse_kept::key::<sse_surface::kept::GroundAtlas>(&sse_surface::kept::AtlasAsk::new(
-            s,
-            sse_surface::detail::Level::Orbit,
-            b,
-            seed,
-            (b.age_gyr + shift_gyr).max(0.0),
-            &opts,
-            measured_id(facts.get(&b.address)),
-        ))?;
+    let ask = orbit_ask(s, facts, bodies, envelopes, b, seed, shift_gyr, &mut opts);
+    let atlas = sse_kept::key::<sse_surface::kept::GroundAtlas>(&ask)?;
     let mut h = sse_kept::Hashing::new("sse-kernel.picture");
     h.bytes(&atlas.0);
     h.value(v).expect("plain data");
@@ -3254,56 +3246,10 @@ pub(crate) const PACKED_CHANNELS: &[(&str, usize, bool)] = &[
 /// base64 text, or raw bytes on the binary lane). A channel the plain tile
 /// leaves out (empty) is left out here too.
 pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Value {
-    fn le<T: Copy, const N: usize>(xs: &[T], f: impl Fn(T) -> [u8; N]) -> Vec<u8> {
-        xs.iter().flat_map(|&x| f(x)).collect()
-    }
-    let t = &mut tile;
-    let take = std::mem::take::<Vec<u8>>;
-    let chans: [(&str, Vec<u8>); 19] = [
-        (
-            "elevation_dm",
-            le(&std::mem::take(&mut t.elevation_dm), i32::to_le_bytes),
-        ),
-        ("material", take(&mut t.material)),
-        ("cover", take(&mut t.cover)),
-        (
-            "slope_ddeg",
-            le(&std::mem::take(&mut t.slope_ddeg), u16::to_le_bytes),
-        ),
-        (
-            "surface_age_myr",
-            le(&std::mem::take(&mut t.surface_age_myr), u32::to_le_bytes),
-        ),
-        (
-            "albedo",
-            le(&std::mem::take(&mut t.albedo), u16::to_le_bytes),
-        ),
-        ("flow", take(&mut t.flow)),
-        ("wetness", take(&mut t.wetness)),
-        ("deposit", take(&mut t.deposit)),
-        ("structure", take(&mut t.structure)),
-        (
-            "colour",
-            le(&std::mem::take(&mut t.colour), u32::to_le_bytes),
-        ),
-        ("maturity", take(&mut t.maturity)),
-        ("snow", take(&mut t.snow)),
-        ("dust", take(&mut t.dust)),
-        ("sand", take(&mut t.sand)),
-        ("plume_s", take(&mut t.plume_s)),
-        ("plume_so2", take(&mut t.plume_so2)),
-        (
-            "top_rgb",
-            le(&std::mem::take(&mut t.top_rgb), u16::to_le_bytes),
-        ),
-        (
-            "lake_dm",
-            le(&std::mem::take(&mut t.lake_dm), u32::to_le_bytes),
-        ),
-    ];
     let mut packed = serde_json::Map::new();
-    for ((k, bytes), (name, width, signed)) in chans.into_iter().zip(PACKED_CHANNELS) {
+    for ((k, channel), (name, width, signed)) in tile.channels().into_iter().zip(PACKED_CHANNELS) {
         debug_assert_eq!(k, *name);
+        let bytes = channel.take();
         // The six channels every tile carries are sent even when empty, as before.
         let always = matches!(
             k,
@@ -3340,7 +3286,8 @@ impl TileAt<'_> {
         let b = found.ok_or_else(|| "no surface body at that address".to_string())?;
         // L7: a real world whose heights are not loaded yet has its tiles refused (needs files).
         measured_of(self.facts.get(&b.address))?;
-        let ground = orbit_ground(
+        let mut opts = sse_surface::survey::SurveyOptions::default();
+        let ground = orbit_ask(
             self.s,
             self.facts,
             self.bodies,
@@ -3348,9 +3295,22 @@ impl TileAt<'_> {
             b,
             self.seed,
             self.shift_gyr,
+            &mut opts,
         );
         // PQ15: the season is the date's, asked of the kept atlas.
         let season = self.year_ma.get(&b.address).copied();
+        let reply = |tile: &Result<sse_surface::atlas::Tile, sse_surface::atlas::Refusal>| {
+            // The tile is kept as raw numbers; JSON and base64 only for the reply.
+            match tile {
+                Ok(tile) if self.packed => Ok(packed_tile(tile.clone())),
+                Ok(tile) => Ok(serde_json::to_value(tile).expect("plain data")),
+                Err(r) => Err(format!("{r:?}")),
+            }
+        };
+        if let Some(kept) = crate::pool::tile(&ground, key, season, tr.samples) {
+            return reply(&*kept?);
+        }
+        let ground = sse_surface::kept::atlas(&ground);
         let ask = sse_surface::kept::TileAsk::of_survey(
             &ground,
             key,
@@ -3358,12 +3318,7 @@ impl TileAt<'_> {
             season,
         )?
         .coarse(tr.samples);
-        // The tile is kept as raw numbers; JSON and base64 only for the reply.
-        match sse_surface::kept::tile(&ask).as_ref() {
-            Ok(tile) if self.packed => Ok(packed_tile(tile.clone())),
-            Ok(tile) => Ok(serde_json::to_value(tile).expect("plain data")),
-            Err(r) => Err(format!("{r:?}")),
-        }
+        reply(&sse_surface::kept::tile(&ask))
     }
 }
 
@@ -3653,6 +3608,7 @@ fn worlds_worked_out(
 ) -> Result<Worlds, Response> {
     let s = sse_surface::settings();
     let mut w = worlds_with(ch, system, at_s, run, &s, sets)?;
+    crate::pool::envelopes(&s, &w.bodies)?;
     let envelopes = envelopes_of(&s, &w.bodies);
     work_out_facts(&s, seed, &mut w, &envelopes, run);
     Ok(w)
@@ -3772,6 +3728,7 @@ pub(crate) fn resolved_system(
     // The tiles are the same either way: a tile reads the world's envelope,
     // its siblings' (fresh ice from plumes), its catalogued gases and its
     // distance from the star, all built here exactly as below.
+    crate::pool::envelopes(&s, &w.bodies)?;
     let envelopes = envelopes_of(&s, &w.bodies);
     let dust = if ask.only {
         w.aged_to_date(&s);
@@ -4037,8 +3994,10 @@ pub(crate) fn resolved_system(
                 if tiles.iter().any(|tr| tr.body == b.address.to_string())
                     && measured_of(facts.get(&b.address)).is_ok()
                 {
-                    let ground =
-                        orbit_ground(&s, &facts, &bodies, &envelopes, b, seed, shift_gyr);
+                    let mut o = sse_surface::survey::SurveyOptions::default();
+                    let ground = sse_surface::kept::atlas(&orbit_ask(
+                        &s, &facts, &bodies, &envelopes, b, seed, shift_gyr, &mut o,
+                    ));
                     if let Ok(g) = ground.as_ref() {
                         let a = &g.atlas;
                         let mut st = sse_surface::stains::stains_of(b, e, a);

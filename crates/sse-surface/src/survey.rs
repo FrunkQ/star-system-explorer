@@ -22,6 +22,8 @@ use sse_core::{math as m, sphere};
 pub const SURVEY_VERSION: &str = "surface-survey-v1";
 
 /// What the survey needs beyond the body: the GM's and the campaign's inputs.
+/// Sent to worker kernels as it is written out: no `serde(skip)` here (see
+/// [`crate::SurfaceEnvelope`]).
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct SurveyOptions {
     /// Day length, hours; a locked world's orbital period when not given.

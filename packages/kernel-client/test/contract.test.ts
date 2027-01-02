@@ -14,9 +14,11 @@ export function nodeClient(compiled?: CompiledKernel): { client: KernelClient; w
   const worker = new Worker(new URL("../src/worker.ts", import.meta.url));
   const port: Port = { postMessage: (m) => worker.postMessage(m), onMessage: (cb) => worker.on("message", cb) };
   const jsUrl = new URL("packages/kernel-client/wasm/sse_wasm.js", root).href;
-  if (compiled) return { client: new KernelClient(port, { jsUrl, compiled }), worker };
+  // `SSE_POOL=3`: the goldens through a pool of kernels.
+  const pool = Number(process.env.SSE_POOL ?? 0);
+  if (compiled) return { client: new KernelClient(port, { jsUrl, compiled, pool }), worker };
   const wasmBytes = readFileSync(new URL("packages/kernel-client/wasm/sse_wasm_bg.wasm", root));
-  return { client: new KernelClient(port, { jsUrl, wasmBytes }), worker };
+  return { client: new KernelClient(port, { jsUrl, wasmBytes, pool }), worker };
 }
 
 // Run a body on a fresh worker and always end the worker. A failed assertion then fails the test at

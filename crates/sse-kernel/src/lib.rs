@@ -257,6 +257,9 @@ mod physics_tests;
 mod place_chain;
 #[cfg(test)]
 mod place_chain_tests;
+pub mod pool;
+#[cfg(test)]
+mod pool_tests;
 #[cfg(test)]
 mod power_books_tests;
 #[cfg(test)]
@@ -1118,6 +1121,8 @@ pub struct Kernel {
     /// lives here, keyed by its record, the physics hash and the kernel
     /// stamp; dropping any of it changes no answer.
     kept: sse_kept::Store,
+    /// EXPERIMENT: the work given out to other kernels ([`pool`]).
+    queue: pool::Queue,
     /// The kernel stamp in every key: the hash of the kernel's own code where
     /// the host gives it ([`Kernel::set_stamp`]), else the crate version.
     stamp: String,
@@ -1850,6 +1855,7 @@ impl Kernel {
             reports: vec![],
             reference: None,
             kept: sse_kept::Store::new(keep_mode(), sse_kept::DEFAULT_BUDGET),
+            queue: Default::default(),
             stamp: format!("sse-kernel {KERNEL_VERSION}"),
             caller: sse_core::access::Caller::gm(),
             rules: None,
@@ -1978,6 +1984,10 @@ impl Kernel {
 
     /// Handle one JSON request; always returns one JSON response.
     pub fn handle_json(&mut self, req: &str) -> String {
+        #[cfg(test)]
+        if let Some(answer) = pool_tests::through_a_pool(self, req) {
+            return answer;
+        }
         let resp = match serde_json::from_str::<Request>(req) {
             Ok(r) => self.handle(r),
             Err(e) => parse_error(req, e),

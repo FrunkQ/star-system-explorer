@@ -386,7 +386,8 @@ pub struct Orbit {
 
 /// One world, as the surface envelope sees it. Every world in a universe,
 /// grown or catalogued, is built from its facts by the kernel's one builder
-/// (`adopt::bodies_from_facts`, BV3); fixtures fill it directly.
+/// (`adopt::bodies_from_facts`, BV3); fixtures fill it directly. It is sent
+/// to worker kernels as it is written out: see [`SurfaceEnvelope`].
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Body {
     pub address: Address,
@@ -715,6 +716,13 @@ pub struct RegimeEvent {
     pub cause: String,
 }
 
+/// What kind of surface a world has, over its life.
+///
+/// It comes back from a worker kernel as it is written out, and one that
+/// lost a field on the way is refused and worked out a second time. A field
+/// marked `serde(skip)` here therefore goes into `whole_envelope` in
+/// sse-kernel's `pool.rs` as well. On [`Body`], `SurveyOptions` or a `Tile`
+/// one would keep that world's work off the workers altogether (DL14).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct SurfaceEnvelope {
     pub address: Address,
